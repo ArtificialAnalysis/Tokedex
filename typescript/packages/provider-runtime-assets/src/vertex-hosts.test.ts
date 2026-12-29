@@ -3,7 +3,7 @@ import { createUpstreamCapabilityAuthority, CatalogueArtifactSchema, projectUpst
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { RouterError } from '@tokedex/core';
-import { createInMemoryContinuationLeaseStore, createInvocationSecretRegistry, FidelityError, type CanonicalResponseRequest, type ModelStreamEvent, type IngressRequestContext } from '@tokedex/core/ir';
+import { createInMemoryContinuationLeaseStore, createInvocationSecretRegistry, type CanonicalResponseRequest, type ModelStreamEvent, type IngressRequestContext } from '@tokedex/core/ir';
 import { decodeCanonicalResponsesRequest, encodeCanonicalResponsesResponse } from '@tokedex/codecs/responses';
 import { decodeCompiledAnthropicRequest } from '@tokedex/codecs/anthropic';
 import { decodeCompiledGoogleGenerateContentRequest, encodeCompiledGoogleGenerateContentResponse } from '@tokedex/codecs/google';
@@ -87,7 +87,7 @@ function manifest(options: Options): AdapterManifest {
     ...source, adapterId: FAMILY[options.operationFrom ?? options.family].adapterId, trustedImplementationId: options.implementationId ?? family.host.implementationId,
     operations: [{ ...operation, authProfileId: VERTEX_SERVICE_ACCOUNT_PROFILE_ID, behaviorCeiling: behaviorsOf(options),
       continuationDomainIds: [options.domain ?? family.domain] }],
-  } as AdapterManifest;
+  };
 }
 
 // Each extra behavior with the parameter bindings its installed ceiling carries.
@@ -217,7 +217,7 @@ function serve(options: Options) {
   } });
   const registry = createRequestAuthorizerRegistry({ kinds: ['static-header', 'oauth2-jwt-bearer'], fetch: tokenFetch, workloadIdentity, now: () => Date.UTC(2026, 0, 2, 3, 4, 5) });
   const authentication: CompiledAuthenticationResolver = {
-    resolve: (identity, op) => registry.authorizer(resolveAuthProfile(op) as never,
+    resolve: (identity, op) => registry.authorizer(resolveAuthProfile(op),
       { tenantId: 'production', providerTenantId: identity.deployment.providerTenantId, reference: identity.deployment.credentialResolverRef.reference },
       { candidateId: 'fixture', read: () => { counts.reads += 1; counts.keyReads += 1; if (options.federated) throw new Error('unexpected key read'); return env[identity.deployment.credentialResolverRef.reference] ?? ''; },
         readCompanion: (name) => {
@@ -384,9 +384,9 @@ for (const family of ['gemini', 'claude', 'chat'] as const) {
       assert.equal(terminal.response.provider, FAMILY[family].host.providerId);
       assert.equal(served.sent[0]?.url, `${origin}${EXPECTED_URL[family].streamed}`);
       assert.equal(served.sent[0]?.headers.get('authorization'), `Bearer ${ACCESS_TOKEN}`);
-      if (family === 'chat') assert.equal((JSON.parse(served.sent[0]!.body) as Record<string, unknown>)['stream'], true, 'one path; the body chooses streaming');
+      if (family === 'chat') assert.equal((JSON.parse(served.sent[0].body) as Record<string, unknown>)['stream'], true, 'one path; the body chooses streaming');
       if (family === 'claude') {
-        const body = JSON.parse(served.sent[0]!.body) as Record<string, unknown>;
+        const body = JSON.parse(served.sent[0].body) as Record<string, unknown>;
         assert.equal(body['stream'], true, 'streamRawPredict keeps stream in the body');
         assert.equal(body['anthropic_version'], 'vertex-2023-10-16');
       }
@@ -433,7 +433,7 @@ for (const family of ['gemini', 'claude', 'chat'] as const) {
       const error = await served.respond().then(() => undefined, (caught: unknown) => caught);
       assert.ok(error !== undefined, token);
       assert.equal(served.sent.length, 0, token);
-      const text = JSON.stringify(error, Object.getOwnPropertyNames(error as object)) + String(error);
+      const text = JSON.stringify(error, Object.getOwnPropertyNames(error)) + String(error);
       for (const secret of [served.exchanges[0]!.assertion, 'BEGIN PRIVATE KEY', PRIVATE_KEY.split('\n')[1]!.slice(0, 32)]) assert.equal(text.includes(secret), false, `${token} leaks`);
     }
   });
@@ -447,7 +447,7 @@ for (const family of ['gemini', 'claude', 'chat'] as const) {
       const error = await served.respond().then(() => undefined, (caught: unknown) => caught);
       assert.ok(error !== undefined, String(status));
       assert.equal(served.sent.length, 1, 'one send, no redirect followed');
-      const text = JSON.stringify(error, Object.getOwnPropertyNames(error as object)) + String(error);
+      const text = JSON.stringify(error, Object.getOwnPropertyNames(error)) + String(error);
       for (const secret of [ACCESS_TOKEN, served.exchanges[0]!.assertion, 'BEGIN PRIVATE KEY']) assert.equal(text.includes(secret), false, `${status} leaks`);
     }
   });

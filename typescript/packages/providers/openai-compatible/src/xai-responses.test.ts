@@ -106,6 +106,21 @@ describe('xAI Responses client', () => {
     }
   });
 
+  it('classifies the original 404 before normalizing a flat error', async () => {
+    for (const [body, target] of [
+      ['{"error":"missing","model_id":"other"}', 'other'],
+      ['{"error":"missing"}', 'unspecified'],
+      [JSON.stringify({ error: 'missing', padding: 'é'.repeat(32768) }), undefined],
+      [new ReadableStream<Uint8Array>({ start(controller) { controller.error(new Error('read failed')); } }), undefined],
+    ] as const) {
+      const { provider } = client(() => new Response(body, { status: 404 }));
+      const error = await provider.invoke!(REQUEST, context(provider)).catch((caught: unknown) => caught);
+      assert.ok(error instanceof ProviderError);
+      assert.equal(error.data.upstream?.notFound, target);
+      if (target === undefined) assert.equal(error.data.upstream, undefined);
+    }
+  });
+
   it('maps a flat not-found body, keeping the code and never the team id', async () => {
     const { provider } = client(() => new Response(JSON.stringify({
       code: 'not-found',

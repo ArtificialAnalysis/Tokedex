@@ -81,6 +81,42 @@
       "request_parameters": {},
       "status": 200
     },
+    "Qwen/Qwen4-35B-A3B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Noted — violet-731.",
+              "reasoning": "The user is giving me context: a project codename \"violet-731\" for later in the conversation. They ask me to acknowledge briefly. There's nothing problematic here — it's a simple acknowledgment request. I should just acknowledge briefly as asked.\n\nThere's no hidden concern here. Just acknowledge.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_21900005cbb3d4bc",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "xhigh"
+      },
+      "status": 200
+    },
     "deepseek-ai/DeepSeek-V4-Flash-0731": {
       "body": {
         "choices": [
@@ -359,45 +395,6 @@
             "cached_tokens": 0,
             "created_cache_tokens": 0,
             "multimodal_tokens": null
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
-    "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "Acknowledged. Project codename: **violet-731**.",
-              "reasoning": "The user wants me to acknowledge a project codename \"violet-731\" for future context.\nI should keep the acknowledgment brief as requested.",
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_74e7c3b169b2ca3d",
-        "model": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B",
-        "object": "chat.completion",
-        "service_tier": null,
-        "system_fingerprint": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "audio_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
           },
           "total_tokens": 0
         }

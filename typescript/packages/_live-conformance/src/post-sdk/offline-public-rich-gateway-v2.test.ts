@@ -20,7 +20,6 @@ const publicToolId = 'weather_call_1';
 const chatTool = JSON.stringify({ choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id: publicToolId, type: 'function', function: { name: 'get_weather', arguments: '{"city":"Paris"}' }, extra_content: { google: { thought_signature: 'U0lHTkVE' } } }] } }] });
 const responseTool = JSON.stringify({ output: [{ type: 'function_call', id: 'fc_weather_1', call_id: publicToolId, name: 'get_weather', arguments: '{"city":"Paris"}', status: 'completed', extra_content: { google: { thought_signature: 'U0lHTkVE' } } }] });
 const messageTool = JSON.stringify({ content: [{ type: 'tool_use', id: publicToolId, name: 'get_weather', input: { city: 'Paris' }, signature: 'U0lHTkVE' }] });
-const messageText = JSON.stringify({ content: [{ type: 'text', text: 'Paris is 22C.' }] });
 function publicWire(protocol: PostSdkOfflinePublicRichCellV2['clientDialectId'], turn: number, signed = false): string {
   const answer = turn === 2 ? 'Paris is 22C.' : 'Summary: Paris is 22C.';
   if (protocol === 'openai.chat-completions') { const message = turn === 1 ? JSON.parse(chatTool).choices[0].message : { role: 'assistant', content: answer }; if (!signed && turn === 1) delete message.tool_calls[0].extra_content; return JSON.stringify({ id: `chat-${turn}`, object: 'chat.completion', created: 1, choices: [{ finish_reason: turn === 1 ? 'tool_calls' : 'stop', message }], usage: { prompt_tokens: turn, completion_tokens: 1, total_tokens: turn + 1 } }); }

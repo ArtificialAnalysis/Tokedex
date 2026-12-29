@@ -1,7 +1,8 @@
 import { sealArtifact } from './artifact-digests.js';
 import { assertCatalogueUpstreamCapabilities, UpstreamCapabilityError, projectUpstreamCapabilities } from './upstream-capabilities.js';
 import { AdapterRegistrySnapshotSchema, TenantConfigurationSchema, CatalogueArtifactSchema, type CatalogueArtifact, type AdapterRegistrySnapshot } from './schemas.js';
-import { compileProviderConfiguration, validateCompiledProviderConfiguration } from './compiler.js';
+import { compileProviderConfiguration } from './compiler/compile.js';
+import { validateCompiledProviderConfiguration } from './compiler/validate.js';
 import { BehaviorContractRegistrySnapshotSchema, type BehaviorContractRegistrySnapshot, type CompiledOperationContract } from './schemas.js';
 import { createUpstreamCapabilityAuthority, type UpstreamCapabilityAuthority } from './upstream-capabilities.js';
 import { bindsClassifiedResponsesControl } from './behavior-coverage.js';

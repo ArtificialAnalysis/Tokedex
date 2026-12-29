@@ -1,0 +1,125 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "chat-block-order-messages/call-text-strict-buffered",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "fixture/block-order",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "max_completion_tokens": 64,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "response cannot be represented without losing required state",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
+      "body": {
+        "model": "qwen4-35b-a3b",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Reply ready."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 64,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false,
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "output_config": {
+          "effort": "xhigh"
+        },
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "response cannot be represented without losing required state",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "8bc187a41315a1f68ac8efbc509fbc8818a468fe71c54191fb9ee15390cc7165"
+}

@@ -3,108 +3,6 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "deepinfra",
   "responses": {
-    "MiniMaxAI/MiniMax-M3": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731. 97 is prime.",
-              "reasoning_content": "The user wants me to reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime. Stdout was \"AA_MATRIX_TOOL_731\". I'll respond concisely.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_b075f79cbc69bcbf",
-        "model": "MiniMaxAI/MiniMax-M3",
-        "object": "chat.completion",
-        "service_tier": null,
-        "usage": {
-          "completion_tokens": 0,
-          "estimated_cost": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cache_write_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
-      "status": 200
-    },
-    "Qwen/Qwen3-14B": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "\n\nAA_MATRIX_TOOL_731  \n97 is prime.",
-              "reasoning_content": "\nOkay, let's see. The user asked to run the command `printf AA_MATRIX_TOOL_731` and then respond with that output plus the statement that 97 is prime.\n\nFirst, I need to execute the shell command. The bash tool was used with the correct arguments. The output from the shell was \"AA_MATRIX_TOOL_731\", which matches what was requested. The exit code was 0, so that's good—the command ran successfully.\n\nNext, I need to confirm that 97 is a prime number. A prime number is a number greater than 1 that has no divisors other than 1 and itself. Let's check 97. The square root of 97 is approximately 9.8, so I need to check divisibility by primes up to 9. Those primes are 2, 3, 5, and 7. \n\n97 is not even, so not divisible by 2. 9+7=16, which isn't divisible by 3. 97 doesn't end with 0 or 5, so not divisible by 5. Dividing 97 by 7 gives about 13.85, which isn't an integer. So, 97 isn't divisible by any of these, confirming it's prime.\n\nNow, compiling the response: the output from the command and the statement about 97 being prime. The user wanted both parts, so I'll present them clearly. No further actions needed since the task is complete.\n",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_b030f480e9daafa1",
-        "model": "Qwen/Qwen3-14B",
-        "object": "chat.completion",
-        "service_tier": null,
-        "usage": {
-          "completion_tokens": 0,
-          "estimated_cost": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": null,
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
-      "status": 200
-    },
-    "Qwen/Qwen3-32B": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "\n\nAA_MATRIX_TOOL_731  \n**97 is prime**  \n\nThe command output was verified as expected. 97 is a prime number (divisible only by 1 and itself). All requirements were fulfilled in a single shell invocation.",
-              "reasoning_content": "\nOkay, let me see. The user wants me to run the command `printf AA_MATRIX_TOOL_731` exactly once using the shell tool. Then, after reading the output, I need to reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n\nFirst, I need to make sure that the bash command is set up correctly. The command should be \"printf AA_MATRIX_TOOL_731\" with a description that's short. The mode is sync, and initial_wait is 30 seconds, which is the default. Since this is a simple command, it should execute quickly and return the correct output. \n\nAfter running the command, the output should be captured. The user provided an example where the output was AA_MATRIX_TOOL_731 with a shellId message. Then, the next step is to confirm the output and include the prime statement. \n\n97 is a prime number because it has no divisors other than 1 and itself. Checking primes up to its square root, which is around 9.8, so checking 2, 3, 5, 7. None divide 97 evenly, so it's prime. \n\nSo the response should be the output from the command followed by the statement. The user's example response uses bold for labels and the correct structure. I need to ensure that the response is concise, as per the guidelines, and follows the required format without any extra information.\n",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_faad97e1d9fb6a9b",
-        "model": "Qwen/Qwen3-32B",
-        "object": "chat.completion",
-        "service_tier": null,
-        "usage": {
-          "completion_tokens": 0,
-          "estimated_cost": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": null,
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
-      "status": 200
-    },
     "Qwen/Qwen3.5-27B": {
       "body": {
         "choices": [
@@ -363,80 +261,6 @@
       },
       "status": 200
     },
-    "XiaomiMiMo/MiMo-V2.6-Pro": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731. 97 is prime.",
-              "reasoning_content": "Now reply with marker and statement.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_1c7ec7da904da49e",
-        "model": "XiaomiMiMo/MiMo-V2.6-Pro",
-        "object": "chat.completion",
-        "service_tier": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
-          "estimated_cost": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cache_write_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
-      "status": 200
-    },
-    "deepseek-ai/DeepSeek-R1-0528": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "\nAA_MATRIX_TOOL_731  \n97 is a prime number.",
-              "name": null,
-              "reasoning_content": "\nWe are instructed to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`.\n We have already made that call and received the stdout: \"AA_MATRIX_TOOL_731\".\n Now, we must reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime.\n Since we are not calling any more functions, we can just output the required text.\n",
-              "role": "assistant",
-              "tool_calls": []
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_0dae8112c95f8af3",
-        "model": "deepseek-ai/DeepSeek-R1-0528",
-        "object": "chat.completion",
-        "service_tier": "default",
-        "usage": {
-          "completion_tokens": 0,
-          "estimated_cost": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cache_write_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "deepseek-ai/DeepSeek-V3.2": {
       "body": {
         "choices": [
@@ -498,82 +322,6 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "estimated_cost": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cache_write_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
-      "status": 200
-    },
-    "deepseek-ai/DeepSeek-V4-Flash-0731": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731\n\nThe statement that 97 is prime is true — 97 is a prime number.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_065ecc496f1a402e",
-        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
-        "object": "chat.completion",
-        "service_tier": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
-          "estimated_cost": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cache_write_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
-      "status": 200
-    },
-    "deepseek-ai/DeepSeek-V4-Pro-0813": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731 — 97 is prime.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_8e9715aa90db1a28",
-        "model": "deepseek-ai/DeepSeek-V4-Pro-0813",
-        "object": "chat.completion",
-        "service_tier": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -706,39 +454,6 @@
       },
       "status": 200
     },
-    "google/gemma-4-26B-A4B-it": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731 and 97 is prime.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_d48628c68ef7a892",
-        "model": "google/gemma-4-26B-A4B-it",
-        "object": "chat.completion",
-        "service_tier": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
-          "estimated_cost": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": null,
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "google/gemma-4-31B-it": {
       "body": {
         "choices": [
@@ -815,80 +530,6 @@
       },
       "status": 200
     },
-    "inclusionAI/Ling-3.2-flash": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731\n\n97 is prime — it has no divisors other than 1 and itself (it's not divisible by 2, 3, 5, or 7, and √97 < 10).",
-              "reasoning_content": "The command ran once and printed AA_MATRIX_TOOL_731. Now I reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_1170707ac34d2428",
-        "model": "inclusionAI/Ling-3.2-flash",
-        "object": "chat.completion",
-        "service_tier": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
-          "estimated_cost": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cache_write_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
-      "status": 200
-    },
-    "meta-models/Muse-Glimmer-30B": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731\n97 is prime",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_488bfb5bdf3aaa3c",
-        "model": "meta-models/Muse-Glimmer-30B",
-        "object": "chat.completion",
-        "service_tier": null,
-        "usage": {
-          "completion_tokens": 0,
-          "estimated_cost": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cache_write_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
-      "status": 200
-    },
     "moonshotai/Kimi-K2.6": {
       "body": {
         "choices": [
@@ -910,42 +551,6 @@
         "model": "moonshotai/Kimi-K2.6",
         "object": "chat.completion",
         "service_tier": "default",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
-          "estimated_cost": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cache_write_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
-    "moonshotai/Kimi-K3.1-Pro": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731\n\n97 is prime.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_572edcaa4478ab8d",
-        "model": "moonshotai/Kimi-K3.1-Pro",
-        "object": "chat.completion",
-        "service_tier": null,
         "usage": {
           "completion_tokens": 0,
           "completion_tokens_details": {
@@ -1188,45 +793,6 @@
       },
       "status": 200
     },
-    "thinkingmachines/Inkling-2-Mini": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731. 97 is prime.",
-              "reasoning_content": "The user wants me to reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. The command output was \"AA_MATRIX_TOOL_731\". Let me reply concisely.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_02c7a1bdee671d50",
-        "model": "thinkingmachines/Inkling-2-Mini",
-        "object": "chat.completion",
-        "service_tier": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
-          "estimated_cost": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cache_write_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
-      "status": 200
-    },
     "thinkingmachines/Inkling-2-Small": {
       "body": {
         "choices": [
@@ -1283,44 +849,6 @@
         "created": 1700000000,
         "id": "chatcmpl_mock_442709150ce0c7ac",
         "model": "thinkingmachines/Inkling-Small",
-        "object": "chat.completion",
-        "service_tier": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
-          "estimated_cost": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cache_write_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
-      "status": 200
-    },
-    "zai-org/GLM-4.6": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "\nAA_MATRIX_TOOL_731 and 97 is prime.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_c61f402da4c18560",
-        "model": "zai-org/GLM-4.6",
         "object": "chat.completion",
         "service_tier": null,
         "usage": {

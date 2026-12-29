@@ -27,6 +27,7 @@ import {
   type PreparedRunToolCall,
   type RunOptions,
   type RunRequestOptions,
+  discardTurn,
   type RunResult,
   type RunStep,
 } from './run.js';
@@ -296,6 +297,12 @@ async function* runStreamGenerator(
 
       const step: RunStep = { stepNumber, response, toolCallsExecuted: [] };
       steps.push(step);
+      if (discardTurn(response)) {
+        await emitStep(normalized.onStep, step);
+        yield { type: 'step.completed', step };
+        yield { type: 'run.completed', result: { finalResponse: response, steps, messages, usage, terminationReason: 'incomplete' } };
+        return;
+      }
       messages = [...messages, assistantMessage(response)];
       await emitStep(normalized.onStep, step);
       yield { type: 'step.completed', step };
@@ -353,6 +360,12 @@ async function* runStreamGenerator(
         toolCallsExecuted: [],
       };
       steps.push(outputStep);
+      if (discardTurn(outputResponse)) {
+        await emitStep(normalized.onStep, outputStep);
+        yield { type: 'step.completed', step: outputStep };
+        yield { type: 'run.completed', result: { finalResponse: outputResponse, steps, messages, usage, terminationReason: 'incomplete' } };
+        return;
+      }
       messages = [...messages, assistantMessage(outputResponse)];
       await emitStep(normalized.onStep, outputStep);
       yield { type: 'step.completed', step: outputStep };

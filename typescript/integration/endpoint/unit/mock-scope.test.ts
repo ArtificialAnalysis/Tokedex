@@ -1,6 +1,6 @@
 import { fixtureValue } from "./fixture-values.ts";
 import { reasoningInventory } from "./reasoning-inventory.fixtures.ts";
-import { credentialsFor, ids, routedFixtures } from "./routed-fixtures.ts";
+import { credentialsFor, routedFixtures } from "./routed-fixtures.ts";
 import {
   NARROW_HOST,
   WIDE_HOST,
@@ -9,8 +9,7 @@ import {
   sharedHostScope,
 } from "./shared-host-catalogue.fixtures.ts";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "vitest";
@@ -34,25 +33,18 @@ import { buildContinuationLossCells } from "../matrix/continuation-loss-cells.ts
 import { buildDirectGroupCells } from "../matrix/direct-group-cells.ts";
 import { buildDirectRecordCells } from "../matrix/direct-record-cells.ts";
 import { buildFableRecordCells } from "../matrix/fable-record-cells.ts";
-import {
-  buildProviderPinCells,
-  PROVIDER_PIN_SCOPE,
-} from "../matrix/provider-pin-cells.ts";
 import { INDEX_GROUPS_RECORD_SCOPE } from "../matrix/index-groups-record-cells.ts";
-import { FIXTURE_SCHEMA, fixtureId, fixturePath } from "../mock/fixtures.ts";
+import { FIXTURE_SCHEMA, fixturePath } from "../mock/fixtures.ts";
 import {
   admissionKey,
   cachedMemberAdmission,
 } from "../mock/member-admission.ts";
 import { PROVIDER_WIRES, compiledWire } from "../mock/providers.ts";
-import { dispositionAccepted } from "../report/classify.ts";
 import {
-  assertEightKeyRecordingCoverage,
+  assertSevenKeyRecordingCoverage,
   DEEPINFRA_NEW_MODEL_SLUGS,
   FAST_MEMBER_RECORD_CELLS,
   LIVE_FOLLOWUP_CELLS,
-  LIVE_MEMBER_CELLS,
-  LIVE_MEMBER_RESPONSES_CELLS,
   LIVE_RECORD_CELLS,
   LIVE_RECORD_FOLLOWUP_CELLS,
   SCOPE_NAMES,
@@ -64,7 +56,6 @@ import {
   pinnedCell,
   recordOutputs,
   requiredFixtureKeys,
-  requiredFixtures,
   assertNamedHostsAdmitEveryKey,
   committedRecordings,
   hostKeyExemptions,
@@ -82,19 +73,12 @@ import {
 import {
   reasoningToolReplayDebt,
   replayDebt,
-  withoutReplayDebt,
 } from "../mock/recording-known-gaps.ts";
-import {
-  checkRequalification,
-  notReQualified,
-} from "../mock/not-re-qualified.ts";
 import knownGaps from "../mock/recording-known-gaps.json" with { type: "json" };
 import { integrationDisposition } from "../report/classify.ts";
 
 const HISTORICAL_PLANS: Readonly<Record<string, readonly string[]>> = {
   "fast-members": FAST_MEMBER_RECORD_CELLS,
-  "live-members": LIVE_MEMBER_CELLS,
-  "live-member-responses": LIVE_MEMBER_RESPONSES_CELLS,
   "live-record": LIVE_RECORD_CELLS,
   "live-record-followup": LIVE_RECORD_FOLLOWUP_CELLS,
   "live-followup": LIVE_FOLLOWUP_CELLS,
@@ -211,10 +195,7 @@ test("replay skips a cell that needs a known-gap recording, and only that cell",
     "an agent-tool gap is missing reasoning, not a missing recording",
   );
   // Only Stirrup sends the finish turn, so only its tool cell needs that recording.
-  for (const [client, debt] of [
-    ["stirrup-agent", 1],
-    ["copilot-cli", 0],
-  ] as const) {
+  for (const [client, debt] of [["stirrup-agent", 1]] as const) {
     const cell = routed("agent-tool-turn", client);
     const toolRoute = cellRoute(scope, cell)!;
     const toolMember = toolRoute.deployments[0]!;
@@ -304,9 +285,7 @@ function hostAdmits(host: string, cell: MatrixCell) {
 // The record scopes bind compiled members only.
 const COMPILED_MEMBER_SCOPES: ReadonlySet<string> = new Set([
   INDEX_GROUPS_RECORD_SCOPE,
-  PROVIDER_PIN_SCOPE,
   "fable-record",
-  "fable-agent-record",
   "deepinfra-record",
   "deepinfra-new-models-record",
   "fireworks-record",
@@ -314,14 +293,11 @@ const COMPILED_MEMBER_SCOPES: ReadonlySet<string> = new Set([
   "xai-responses-record",
   "xai-responses-finish-record",
   "xai-responses-include-record",
-  "xai-responses-messages-record",
   "direct-record",
   "fast-members",
   "live-record",
   "live-record-followup",
   "live-followup",
-  "live-members",
-  "live-member-responses",
 ]);
 
 // This builds the whole replay matrix and resolves every record scope, so its time grows
@@ -403,20 +379,11 @@ test("scopes cover exactly the runnable matrix, never static cells", async () =>
     plannedMin: p2.cells.reduce((total) => total + 2, 0),
     max: Infinity,
   });
-  const undispatched = scope.cells.filter(
-    (cell) =>
-      cell.client === "copilot-cli" &&
-      cell.scenario === "agent-tool-turn" &&
-      cell.fidelity === "strict",
-  );
   assert.deepEqual(scope.exchangeRange, {
-    plannedMin:
-      scope.cells.reduce(
-        (total, cell) =>
-          total + (cell.scenario === "non-agent-one-shot" ? 1 : 2),
-        0,
-      ) -
-      undispatched.length * 2,
+    plannedMin: scope.cells.reduce(
+      (total, cell) => total + (cell.scenario === "non-agent-one-shot" ? 1 : 2),
+      0,
+    ),
     max: Infinity,
   });
   assert.equal(recordOutputs(scope).writesFixtures, false);
@@ -426,7 +393,6 @@ test("scopes cover exactly the runnable matrix, never static cells", async () =>
   const expectedKeys = [
     "agent-finish",
     "agent-post-tool",
-    "agent-seed",
     "agent-summarize",
     "agent-tool",
     "one-shot",
@@ -465,10 +431,7 @@ test("scopes cover exactly the runnable matrix, never static cells", async () =>
         )
         .map((deployment) => deployment.limits?.contextWindowTokens);
       assert.ok(windows.every((window) => typeof window === "number"));
-      assert.equal(
-        route!.contextWindowTokens,
-        Math.max(...(windows as number[])),
-      );
+      assert.equal(route!.contextWindowTokens, Math.max(...windows));
       // The scope records only the route's DeepInfra member.
       upstream.add(
         hostRecordMember(scope.name, "deepinfra", cell.id, route!)
@@ -498,7 +461,7 @@ test("scopes cover exactly the runnable matrix, never static cells", async () =>
   }
   // One table for every predicate below; each ran it per matrix cell before.
   const directSlugs = hostDirectMatrixSlugs();
-  const matrix = (await buildMatrix({ contract: "mocked-phased" })).filter(
+  const matrix = (await buildMatrix()).filter(
     (cell) => cell.static_limitation === undefined,
   );
   const ids = (cells: readonly MatrixCell[]) =>
@@ -515,9 +478,6 @@ test("scopes cover exactly the runnable matrix, never static cells", async () =>
     compaction: ids(
       matrix.filter((cell) => isCompactionScenario(cell.scenario)),
     ),
-    "codex-seed": [
-      "agent-native-compaction::codex-cli::responses::anthropic/claude-haiku-5.5::strict",
-    ],
     fault: ids(buildFaultCells()),
     "continuation-loss": ids(buildContinuationLossCells()),
     "direct-groups": ids(buildDirectGroupCells()),
@@ -559,11 +519,6 @@ test("scopes cover exactly the runnable matrix, never static cells", async () =>
       ),
     ),
     "fable-record": ids(buildFableRecordCells()),
-    "fable-agent-record": ids(
-      buildFableRecordCells().filter(
-        (cell) => cell.scenario === "agent-tool-turn",
-      ),
-    ),
     [INDEX_GROUPS_RECORD_SCOPE]: (
       readCatalogue(undefined, "routes").modelGroups ?? []
     )
@@ -575,7 +530,6 @@ test("scopes cover exactly the runnable matrix, never static cells", async () =>
             "model-group.time-per-task.v1",
       )
       .flatMap((group) => [
-        `agent-tool-turn::codex-cli::responses::${group.publicModelId}::strict`,
         `agent-tool-turn::stirrup-agent::responses::${group.publicModelId}::strict`,
       ]),
     ...Object.fromEntries(
@@ -585,7 +539,6 @@ test("scopes cover exactly the runnable matrix, never static cells", async () =>
       ]),
     ),
     "direct-record": ids(buildDirectRecordCells()),
-    [PROVIDER_PIN_SCOPE]: ids(buildProviderPinCells()),
     "non-agent": ids(
       matrix.filter((cell) => cell.scenario.startsWith("non-agent-")),
     ),
@@ -595,7 +548,7 @@ test("scopes cover exactly the runnable matrix, never static cells", async () =>
     ],
     "pinned-live": [...new Set(unauditedPins().map((pin) => pin.cell_id))],
   };
-  const currentPins = (await buildMatrix({ contract: "mocked-phased" }))
+  const currentPins = (await buildMatrix())
     .filter((cell) => cell.static_limitation === undefined)
     .slice(0, 2)
     .map((cell) => fixturePin(cell.id));
@@ -816,155 +769,10 @@ test("the pinned cells' record runs keep their recordings apart and never write 
   }
 });
 
-test("compiled lanes keep Codex compaction evidence tied to its address and have every required fixture", async () => {
-  const migrated = [
-    "anthropic/claude-haiku-5.5",
-    "google/gemini-3.8-flash",
-    "openai/gpt-6-luna",
-  ];
-  const historicalPins = [
-    "agent-native-compaction::codex-cli::responses::aa/anthropic::best_effort",
-    "agent-native-compaction::codex-cli::responses::aa/google::best_effort",
-    "agent-native-compaction::codex-cli::responses::aa/openai::best_effort",
-    "agent-native-compaction::codex-cli::responses::aa/openai::strict",
-  ];
-  for (const targetKind of ["gateway-compiled", "worker-compiled"]) {
-    const scope = await resolveScope("all", { targetKind, gate: true });
-    const codex = scope.cells.filter(
-      (cell) =>
-        cell.client === "codex-cli" &&
-        cell.scenario === "agent-native-compaction" &&
-        ![
-          "x-ai/grok-4.7",
-          ...Object.values(hostDirectMatrixSlugs()).flat(),
-        ].includes(cell.slug),
-    );
-    assert.deepEqual(
-      codex.map((cell) => cell.id).sort(),
-      migrated
-        .flatMap((slug) =>
-          ["strict", "best_effort"].map(
-            (fidelity) =>
-              `agent-native-compaction::codex-cli::responses::${slug}::${fidelity}`,
-          ),
-        )
-        .sort(),
-      targetKind,
-    );
-    for (const cell of codex) {
-      assert.ok(!pinnedCell(cell.id, targetKind), `${targetKind}: ${cell.id}`);
-    }
-    for (const old of historicalPins) {
-      assert.ok(pinnedCell(old, targetKind), `${targetKind}: ${old}`);
-      assert.ok(!scope.cellIds.includes(old), old);
-      for (const ordinary of ["worker", "gateway"]) {
-        assert.ok(pinnedCell(old, ordinary), `${ordinary}: ${old}`);
-      }
-    }
-    const missing: string[] = [];
-    for (const tuple of await requiredFixtures(scope)) {
-      if (!existsSync(fixturePath(tuple))) missing.push(fixtureId(tuple));
-    }
-    const unrecorded = new Set<string>(
-      codex.flatMap(({ id }) => notReQualified(id)?.fixtures ?? []),
-    );
-    assert.deepEqual(
-      missing.sort(),
-      [...unrecorded].sort(),
-      `${targetKind}: every other fixture it needs is committed`,
-    );
-    const replayScope = withoutReplayDebt(scope);
-    const checked = await checkRequalification(replayScope);
-    assert.equal(checked.exposure.size, 0, targetKind);
-    const firstGap = compiledCellFixtures(replayScope).find(
-      ({ cellId, tuple }) =>
-        unrecorded.has(fixtureId(tuple)) &&
-        notReQualified(cellId)?.fixtures.some(
-          (key) => key === fixtureId(tuple),
-        ),
-    );
-    if (firstGap !== undefined) {
-      const { model, tuple } = firstGap;
-      await assert.rejects(
-        checkRequalification(replayScope, {
-          ...checked.fixtures,
-          [fixtureId(tuple)]: {
-            ...tuple,
-            schema: FIXTURE_SCHEMA,
-            responses: {
-              [model]: { status: 200, body: { model } },
-            },
-          },
-        }),
-        /shrink the NOT QUALIFIED list/u,
-      );
-    }
-  }
-  // The old strict refusal wasn't a historical pin either.
-  assert.equal(
-    pinnedCell(
-      "agent-native-compaction::codex-cli::responses::aa/anthropic::strict",
-      "worker",
-    ),
-    false,
-  );
-});
-
-test("a refusal-only rule holds its cell to the refusal on its target alone, and the cell needs no fixture there", async () => {
-  const google =
-    "agent-native-compaction::codex-cli::responses::google/gemini-3.8-flash::strict";
-  const anthropic =
-    "agent-native-compaction::codex-cli::responses::anthropic/claude-haiku-5.5::strict";
-  const cellIds = [google, anthropic];
-  const worker = await resolveScope("cells", { targetKind: "worker", cellIds });
-  const gateway = await resolveScope("cells", {
-    targetKind: "gateway",
-    cellIds,
-  });
-  assert.deepEqual(
-    [...worker.families.get(google)!],
-    ["expected_public_contract_rejection"],
-  );
-  // Served there is out of family, so a refusal-only claim fails closed.
-  const refused = {
-    green: true,
-    outcome: "expected_public_contract_rejection",
-  };
-  const served = { green: true, outcome: "semantic_pass_reduced_evidence" };
-  assert.equal(
-    dispositionAccepted(refused, worker.families.get(google)!),
-    true,
-  );
-  assert.equal(
-    dispositionAccepted(served, worker.families.get(google)!),
-    false,
-  );
-  assert.deepEqual(
-    [...gateway.families.get(google)!],
-    ["expected_public_contract_rejection"],
-  );
-  // Only the cell a replay can serve needs Codex's seed recordings.
-  const keys = (await requiredFixtures(worker)).map(fixtureId);
-  const codexSeeds = (provider: string) =>
-    keys.filter((key) =>
-      new RegExp(
-        `^${provider}/[^/]+/agent-seed-(?:tool|post-tool|summarize)$`,
-        "u",
-      ).test(key),
-    );
-  assert.deepEqual(
-    [...worker.families.get(anthropic)!],
-    ["expected_public_contract_rejection"],
-  );
-  assert.deepEqual(codexSeeds("anthropic"), []);
-  assert.deepEqual(codexSeeds("google"), []);
-});
-
 test("recording coverage rejects zero work and incomplete per-model keys rather than pooling models", () => {
   const keys = [
     "agent-finish",
     "agent-post-tool",
-    "agent-seed",
     "agent-summarize",
     "agent-tool",
     "one-shot",
@@ -978,35 +786,35 @@ test("recording coverage rejects zero work and incomplete per-model keys rather 
   const expectedA = new Set(["fixture-model-a"]);
   const expectedBoth = new Set(["fixture-model-a", "fixture-model-b"]);
   assert.doesNotThrow(() =>
-    assertEightKeyRecordingCoverage("fixture-record", expectedA, needs),
+    assertSevenKeyRecordingCoverage("fixture-record", expectedA, needs),
   );
   assert.throws(
-    () => assertEightKeyRecordingCoverage("fixture-record", expectedA, []),
-    /eight-key/,
+    () => assertSevenKeyRecordingCoverage("fixture-record", expectedA, []),
+    /seven-key/,
   );
   assert.throws(
-    () => assertEightKeyRecordingCoverage("fixture-record", new Set(), []),
-    /eight-key/,
+    () => assertSevenKeyRecordingCoverage("fixture-record", new Set(), []),
+    /seven-key/,
   );
   for (const key of keys) {
     assert.throws(
       () =>
-        assertEightKeyRecordingCoverage(
+        assertSevenKeyRecordingCoverage(
           "fixture-record",
           expectedA,
           needs.filter((need) => need.tuple.key !== key),
         ),
-      /eight-key/,
+      /seven-key/,
     );
   }
   assert.throws(
     () =>
-      assertEightKeyRecordingCoverage("fixture-record", expectedBoth, needs),
+      assertSevenKeyRecordingCoverage("fixture-record", expectedBoth, needs),
     /every exposed model/,
   );
   assert.throws(
     () =>
-      assertEightKeyRecordingCoverage("fixture-record", expectedBoth, [
+      assertSevenKeyRecordingCoverage("fixture-record", expectedBoth, [
         ...needs,
         { model: "fixture-model-b", tuple: { key: "one-shot" } },
       ]),
@@ -1120,7 +928,6 @@ test("a host key exemption needs every sending cell refused there or a committed
       slug,
       fidelity: "best_effort",
     }) as MatrixCell;
-  const copilot = cell("copilot-cli");
   const curl = cell("curl");
   const members = () => ["host-m"];
   const model = (id: string) => id.replace("host-", "");
@@ -1142,10 +949,35 @@ test("a host key exemption needs every sending cell refused there or a committed
         model,
       ),
     ].map((pair) => pair.replace("\u0000", " "));
-  assert.deepEqual(exempt([copilot], refused), ["m agent-post-tool"]);
+  assert.deepEqual(exempt([curl], refused), ["m agent-post-tool"]);
+  // With only finish calls there is no post-tool text turn to record.
+  const finish = cell("stirrup-agent");
+  assert.deepEqual(exempt([finish], admitted), ["m agent-post-tool"]);
+  assert.throws(() => exempt([finish, curl], admitted), /curl.*record it/u);
   assert.throws(
-    () => exempt([copilot], admitted),
-    /^Error: s exempts agent-post-tool, but agent-tool-turn::copilot-cli::chat-completions::m::best_effort can send it to host-m; record it$/u,
+    () => exempt([{ ...curl, scenario: "non-agent-one-shot" }], admitted),
+    /which no cell sends/u,
+  );
+  assert.deepEqual(
+    [
+      ...hostKeyExemptions(
+        "s",
+        new Set(["agent-post-tool"]),
+        [curl, cell("stirrup-agent", "finish-only")],
+        (candidate) => [candidate.slug],
+        refused,
+        () => false,
+        (member) => member,
+      ),
+    ],
+    [
+      admissionKey("m", "agent-post-tool"),
+      admissionKey("finish-only", "agent-post-tool"),
+    ],
+  );
+  assert.throws(
+    () => exempt([curl], admitted),
+    /^Error: s exempts agent-post-tool, but agent-tool-turn::curl::chat-completions::m::best_effort can send it to host-m; record it$/u,
   );
   // A key with no known controls reaches every member.
   assert.throws(() => exempt([curl], () => undefined), /curl.*record it$/u);
@@ -1164,7 +996,7 @@ test("a host key exemption needs every sending cell refused there or a committed
       exempt(
         [curl],
         () => undefined,
-        (member, key) => member === "other-m" || key === "agent-seed",
+        (member, key) => member === "other-m" || key === "agent-finish",
       ),
     /record it$/u,
   );
@@ -1308,69 +1140,6 @@ test("a host-record scope records its host's one member on a route and refuses z
   );
 });
 
-test("a provider-pin scope reaches only each cell's pinned members, readies exactly those and records only the pinned hosts", async () => {
-  const scope = await resolveScope(PROVIDER_PIN_SCOPE, {
-    environment: {},
-    targetKind: "gateway-compiled",
-  });
-  assert.ok(scope.cells.length > 0);
-  const reached = new Set<string>();
-  for (const cell of scope.cells) {
-    assert.ok(cell.providers !== undefined && cell.providers.length > 0);
-    assert.ok(cell.id.endsWith(`::provider=${cell.providers.join(",")}`));
-    const route = cellRoute(scope, cell);
-    assert.ok(route !== undefined && route.deployments.length > 0, cell.id);
-    for (const deployment of route.deployments) {
-      assert.ok(cell.providers.includes(deployment.providerId), cell.id);
-      reached.add(deployment.deploymentId);
-    }
-  }
-  assert.deepEqual([...(scope.replayReady ?? [])].sort(), [...reached].sort());
-  assert.deepEqual(
-    [...(scope.recordHosts ?? [])].sort(),
-    [...new Set(scope.cells.flatMap((cell) => cell.providers ?? []))].sort(),
-  );
-  // An unsupported cached search proves the refusal only. The same pinned
-  // deployment still needs both recorded turns for an ordinary tool client.
-  const needs = compiledCellFixtures(scope, { recording: true });
-  for (const provider of ["azure", "amazon-bedrock"]) {
-    const codex = scope.cells.find(
-      (cell) =>
-        cell.client === "codex-cli" && cell.providers?.includes(provider),
-    );
-    assert.ok(codex);
-    assert.deepEqual(
-      [...fixtureValue(scope.families.get(codex.id))],
-      ["expected_public_contract_rejection"],
-    );
-    assert.ok(!needs.some((need) => need.cellId === codex.id));
-    const pi = scope.cells.find(
-      (cell) =>
-        cell.client === "pi" &&
-        cell.slug === codex.slug &&
-        cell.fidelity === codex.fidelity &&
-        cell.providers?.includes(provider),
-    );
-    assert.ok(pi);
-    assert.deepEqual(
-      needs
-        .filter(
-          ({ cellId, tuple }) =>
-            cellId === pi.id && tuple.provider === provider,
-        )
-        .map(({ tuple }) => tuple.key)
-        .sort(),
-      ["agent-post-tool", "agent-tool"],
-    );
-  }
-  // An unpinned scope readies no replay-unready member.
-  const unpinned = await resolveScope("agent-tool", {
-    environment: {},
-    targetKind: "gateway-compiled",
-  });
-  assert.equal(unpinned.replayReady?.size ?? 0, 0);
-});
-
 test("a record run that names its hosts loads only their keys, and refuses a host or a cell the other side does not reach", async () => {
   // A pinned cell never runs on the compiled gateway, so a record run cannot list it.
   const oneShot = (await buildMatrix()).filter(
@@ -1434,42 +1203,4 @@ test("a record run that names its hosts loads only their keys, and refuses a hos
     requiredRecordCredentials(mixed, [secondHost!]),
     new RegExp(`cells reach no named record host: ${elsewhere.id}$`, "u"),
   );
-});
-
-test("a client that streams every request needs no recording from a member that does not bind streaming", async () => {
-  const shared = await resolveScope("cells", {
-    ...sharedHostScope(),
-    cellIds: [sharedCell("agent-tool-turn", "stirrup-agent")],
-  });
-  // The narrow host's member serves the shared Group buffered only.
-  const authority = structuredClone(shared.authority!);
-  const narrow = authority.deployments.find(
-    (deployment) =>
-      deployment.providerId === NARROW_HOST &&
-      shared.authority!.deploymentGroups.some(
-        (group) =>
-          group.publicModelId === shared.cells[0]!.slug &&
-          group.deploymentIds.includes(deployment.deploymentId),
-      ),
-  )!;
-  for (const operation of narrow.operations ?? [])
-    operation.effectiveBehaviorBindings =
-      operation.effectiveBehaviorBindings.filter(
-        (binding) =>
-          !(authority.behaviorContractDefinitions ?? []).some(
-            (definition) =>
-              definition.behaviorContractId === binding.behaviorContractId &&
-              definition.capabilityId === "streaming.lifecycle",
-          ),
-      );
-  const scope = { ...shared, authority };
-  const providers = (client: string) =>
-    (cellRoute(scope, { ...shared.cells[0]!, client })?.deployments ?? []).map(
-      (deployment) => deployment.providerId,
-    );
-  assert.deepEqual(
-    providers("stirrup-agent").sort(),
-    [NARROW_HOST, WIDE_HOST].sort(),
-  );
-  assert.deepEqual(providers("copilot-cli"), [WIDE_HOST]);
 });

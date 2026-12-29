@@ -55,6 +55,10 @@ export const sharedConfig: ViteUserConfig = defineConfig({
     testTimeout: 300_000,
     hookTimeout: 300_000,
     includeTaskLocation: true,
+    // tsx reads the names of its whole cache folder at every start, and every
+    // checkout on a computer shares that folder. It grows until each program a
+    // test starts takes seconds, so tests leave it alone.
+    env: { TSX_DISABLE_CACHE: '1' },
     setupFiles: [join(TYPESCRIPT_ROOT, 'packages/gateway/src/test-setup.fixtures.ts')],
     server: { deps: { external: [WORKSPACE_DIST] } },
   },

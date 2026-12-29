@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/strict-refuses-a-thinking-budget-pinned-to-a-member-that-ignores-budgets",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "minimax"
+        },
+        "body": {
+          "model": "fixture/levelless-second-messages",
+          "max_tokens": 2048,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "thinking": {
+            "type": "enabled",
+            "budget_tokens": 1024
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request cannot be represented by this deployment without losing required state: $.reasoning.budgetTokens"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request cannot be represented by this deployment without losing required state: $.reasoning.budgetTokens"
+    }
+  },
+  "caseDigest": "dc66a259c6ab4f7d787658fe811c3f1b026fa0ca62fcc6e6d35ca57297dc90f7"
+}

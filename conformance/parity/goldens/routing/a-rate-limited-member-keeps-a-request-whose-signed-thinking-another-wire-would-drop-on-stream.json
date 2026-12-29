@@ -1,0 +1,206 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-rate-limited-member-keeps-a-request-whose-signed-thinking-another-wire-would-drop-on-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "fixture/two-wires",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "A plan.",
+                  "signature": "tokedex.minimax-thinking.v1:\"fixture-minimax-signature\""
+                },
+                {
+                  "type": "text",
+                  "text": "Yes, on fixture/two-wires."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ],
+          "max_tokens": 64,
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 429,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "rate_limited",
+            "type": "rate_limit_error",
+            "message": "request rate limited"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "MiniMax-M3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "A plan.",
+                "signature": "fixture-minimax-signature"
+              },
+              {
+                "type": "text",
+                "text": "Yes, on fixture/two-wires."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Go on."
+          }
+        ],
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "MiniMax-M3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "A plan.",
+                "signature": "fixture-minimax-signature"
+              },
+              {
+                "type": "text",
+                "text": "Yes, on fixture/two-wires."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Go on."
+          }
+        ],
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "MiniMax-M3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "A plan.",
+                "signature": "fixture-minimax-signature"
+              },
+              {
+                "type": "text",
+                "text": "Yes, on fixture/two-wires."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Go on."
+          }
+        ],
+        "max_tokens": 64,
+        "stream": true,
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 429,
+    "error": {
+      "code": "rate_limited",
+      "type": "rate_limit_error",
+      "message": "request rate limited"
+    }
+  },
+  "caseDigest": "f489cd0693bc05213224d4601e9fd84e8ee36da59eba4eadc6553a72e7dc8483"
+}

@@ -49,23 +49,15 @@ import {
   type AccessJson,
   type AccessKeyRecord,
   type AccessTx,
-  type AuthzResource,
-  type ControlPrincipal,
-  type KeyOwner,
   type KeyWriteValidation,
   isModelId,
   isUpstreamProviderId,
-  type ModelCatalogue,
-  type Mutation,
   type ScopeFilterResult,
-  type SpendReader,
 } from '../contract/index.js';
-import type { BindingWorkspaces } from './identity.js';
 import { documentOf, findWorkspace, withModelAccess, withProviderAccess, withWorkspace, writeDocument, type BudgetSetting, type PolicyDocument, type WorkspaceDocument } from './document.js';
 import { keyOutsideLimits, keyWorkspace, validateKeyWrite } from './keys.js';
 import {
   DEFAULT_WORKSPACE_ID,
-  POLICY_FIELDS,
   SEEDED_TEMPLATES,
   WORKSPACE_PURPOSES,
   WORKSPACE_ROLE_IDS,
@@ -74,7 +66,6 @@ import {
   moneyText,
   parseIdpBindings,
   parseAccessWorkspaces,
-  parseMoneyCap,
   parseName,
   parsePolicyLayer,
   parseSlug,
@@ -82,20 +73,32 @@ import {
   policyLayerView,
   slugFrom,
   type IdpBinding,
-  type KeyTemplate,
   type PolicyLayer,
   type WorkspacePurpose,
   type WorkspaceRecord,
-  type WorkspaceStatus,
   bindingView,
 } from './model.js';
 import { exportYaml, documentFile, parsePolicyFile } from './policy-file.js';
-import { assertTightensOnly, effectivePolicy, effectivePolicyView, keyBudgetCeiling, type EffectivePolicy, type PolicySource } from './policy.js';
-import { CLAMP_CHOICES, assertAcknowledged, computeReview, principalScope, reviewJson, reviewStale, type AccessReview, type Remediation, type ReviewKind } from './review.js';
+import { effectivePolicy, effectivePolicyView } from './policy.js';
+import { assertAcknowledged, computeReview, principalScope, reviewJson, reviewStale, type AccessReview, type Remediation, type ReviewKind } from './review.js';
 import { grantsForIntents, syntheticActiveUser } from './roles.js';
 import { assertNoStagedAdmin, bindingEdits, stagedBase } from './staged-bindings.js';
 import { parseSpendReportQuery, spendReport, spendReportCsv, spendReportFilename, spendReportJson } from './spend-report.js';
-import { deniedModelsIn, deniedProvidersIn, keyAccess, openWorkspace, peopleByWorkspace, peopleIn, policyOf, type WorkspacesSnapshot, type WorkspacesState } from './state.js';
+import { deniedModelsIn, deniedProvidersIn, keyAccess, openWorkspace, peopleByWorkspace, peopleIn, policyOf, type WorkspacesState } from './state.js';
+import type {
+  WorkspaceRouteContext,
+  WorkspaceRoutes,
+  ReviewMode,
+  PendingInviteRef,
+  BindingsChange,
+  ModelReach,
+  ProviderReach,
+  DeploymentPrice,
+} from './route-context.js';
+import { writtenFields, reads, assertChangesTighten, assertKeyDefaultFits, assertMayApply } from './change-checks.js';
+import { spendReach, keyPreviewTarget } from './route-resources.js';
+import { budgetOf, acknowledgeOf, remediationOf } from './request-fields.js';
+import type { ModelAvailability, WorkspaceAvailability } from './availability.js';
 
 const V1 = '/control/v1';
 
@@ -106,212 +109,6 @@ interface ServedNow {
 
 const WS = '/workspaces/:workspaceId';
 
-/**
- * What the workspaces routes are handed by the control plane that mounts
- * them: the model the gate authorized against, and the gate's own decision
- * for each request. They register handlers only, never middleware: the gate
- * refuses a request no row matches, and the route coverage test holds every
- * handler to a row.
- */
-export interface WorkspaceRouteContext {
-  snapshot(): WorkspacesSnapshot;
-  /**
-   * Every key record of the model `snapshot()` was built from, revoked
-   * tombstones included: what a review reads to say which keys a change
-   * would narrow, since a snapshot entry folds a key's own model list and
-   * rate into its workspace's layers and drops revoked keys.
-   */
-  keys(): readonly AccessKeyRecord[];
-  /** One record of that model, revoked or not; a lookup, where `keys()` copies them all. */
-  key(keyId: string): AccessKeyRecord | undefined;
-  /** The principal the single gate resolved for this request. */
-  principal(c: Context): ControlPrincipal;
-  /**
-   * The row filter the gate computed for a `list` row: exactly the rows a
-   * read of each one would admit, so the handler shows only those. A scoped
-   * reader reaches the row only when it `filtersRows`. `none` for any other
-   * row, so a handler that reads it where it should not shows nothing.
-   */
-  listFilter(c: Context): ScopeFilterResult;
-  mutate<R>(c: Context, mutation: Mutation<R>): Promise<R>;
-  /** Ledger and budget reads, scoped and redacted for this request's principal. */
-  spend(c: Context): SpendReader;
-  /** The ids the providers file configures, whether or not SSO runs: what a new or changed binding may name. */
-  identityProviders(): readonly string[];
-  /**
-   * Applies changed bindings to the people a provider provisions with their
-   * groups over SCIM, in the change's own commit, from the workspaces as it
-   * writes them: their roles and group default budgets move now, not at their
-   * next sign-in. Answers what to report once the change commits.
-   */
-  syncProvisioned?(tx: AccessTx, workspaces: BindingWorkspaces): () => void;
-  /**
-   * The group keys a provider pushed over SCIM, each with that group's
-   * current display name, when its pushed groups decide roles; undefined for
-   * any other provider, whose bindings match the groups in its tokens instead.
-   */
-  pushedGroups?(providerId: string): ReadonlyMap<string, string> | undefined;
-  /**
-   * The models the gateway serves, as the mint checks a key's `allowedModels`
-   * against them, what serves each (`reach`) and the providers it routes to,
-   * for a workspace's availability; undefined before one loads.
-   */
-  catalogue(workspaceId?: string): (ModelCatalogue & { readonly reach?: readonly ModelReach[]; readonly providers?: readonly ProviderReach[] }) | undefined;
-  /**
-   * What each reviewed deployment costs now, by id, read once per request:
-   * the price a workspace's readers see of the models they can call. Absent
-   * where the gateway keeps no price list.
-   */
-  deploymentPrices?(): (deploymentId: string) => DeploymentPrice | undefined;
-  /** The invites still pending and unexpired that hand out a role in the workspace, in id order: what an archive or a restore revokes. */
-  pendingInvitesInto(workspaceId: string): Promise<readonly PendingInviteRef[]>;
-  now(): number;
-}
-
-/** One model a key may name, and what serves it: the providers its deployments call, those ready now, and whether it can serve. */
-export interface ModelReach {
-  readonly id: string;
-  readonly kind: string;
-  readonly providers: readonly string[];
-  readonly readyProviders: readonly string[];
-  /** The deployments that answer it (a router's are its candidates'): what its price is read from. */
-  readonly deploymentIds?: readonly string[];
-  readonly available: boolean;
-}
-
-/**
- * What one deployment costs, as the price list prices it: per million
- * tokens, or null with no price. Where the price comes from (an override, its
- * note, the catalogue's sources) is the price list's alone.
- */
-export interface DeploymentPrice {
-  readonly provider: string;
-  /** The upstream model, as spend reports bill it. */
-  readonly model: string;
-  readonly price: { readonly input: string; readonly output: string; readonly cachedInput?: string; readonly cacheWrite?: string } | null;
-  readonly free: boolean;
-}
-
-/** One upstream provider the gateway routes to, and whether one of its deployments is ready. */
-export interface ProviderReach {
-  readonly id: string;
-  readonly displayName: string;
-  readonly ready: boolean;
-}
-
-/**
- * Why a workspace's keys can or cannot call a model, most fundamental first.
- * A paused workspace's inference keys are suspended until it is resumed, so
- * there every model is `workspace_paused`, whatever else holds.
- */
-export type ModelAvailability = 'workspace_paused' | 'needs_provider_key' | 'provider_off' | 'restricted' | 'not_listed' | 'available';
-
-/** One model in a workspace's availability. */
-export interface ModelAvailabilityEntry {
-  readonly id: string;
-  readonly kind: string;
-  /** The providers its deployments call; a router's are its candidates'. */
-  readonly providers: readonly string[];
-  readonly status: ModelAvailability;
-  /** Whether model access keeps it from the workspace, whatever reason `status` gives first. */
-  readonly restricted: boolean;
-  /** Its providers turned off in the workspace. */
-  readonly providersOff: readonly string[];
-  /**
-   * While it is `available` there, what a call to it costs on each
-   * deployment the workspace's keys can reach now (a ready provider that is
-   * on there), one entry per provider and upstream model; absent otherwise,
-   * and where the gateway keeps no price list.
-   */
-  readonly prices?: readonly DeploymentPrice[];
-}
-
-/** One upstream provider in a workspace's availability. */
-export interface ProviderAvailabilityEntry {
-  readonly id: string;
-  readonly displayName: string;
-  /** Turned off in the workspace (whatever its credentials), else connected when one of its deployments is ready. */
-  readonly status: 'off' | 'connected' | 'not_configured';
-  /** Every model it serves, whether or not the workspace's keys can call it. */
-  readonly models: number;
-  /**
-   * The models the workspace's keys can call through it now: `available`
-   * there, with a ready deployment on it, and it on there. None where it is
-   * off, not configured, or the workspace is paused.
-   */
-  readonly callableModels: number;
-}
-
-/** `GET /control/v1/workspaces/:workspaceId/availability`. */
-export interface WorkspaceAvailability {
-  readonly object: 'workspace_availability';
-  readonly workspaceId: string;
-  /** The workspace's own status; when `paused`, every model is `workspace_paused`. */
-  readonly workspaceStatus: WorkspaceStatus;
-  readonly modelAccess: { readonly mode: 'all' | 'listed'; readonly listed: readonly string[] | null; readonly source: PolicySource | null };
-  readonly models: readonly ModelAvailabilityEntry[];
-  readonly providers: readonly ProviderAvailabilityEntry[];
-}
-
-/** A pending invite into a workspace, with the reference a mutation prefetches it by: invites are not in the snapshot. */
-export interface PendingInviteRef {
-  readonly id: string;
-  readonly email: string | null;
-  readonly targetLabel: string;
-  readonly ref: EntityRef;
-}
-
-/**
- * The resource a `workspace` row authorizes against: the workspace itself.
- * An unknown one is undefined, which the gate answers 404, as it does one
- * outside the caller's reach.
- */
-export function workspaceResource(params: Readonly<Record<string, string>>, vs: WorkspacesState): AuthzResource | undefined {
-  const workspaceId = params['workspaceId'] ?? '';
-  return vs.workspaces.has(workspaceId) ? { workspaceId } : undefined;
-}
-
-/**
- * A workspace's spend as a principal reaches it: the workspace, as the
- * principal's own spend there. A reader of the whole workspace's spend
- * reaches it, and so does a developer, whose `spend.read` there covers their
- * own keys; the report then shows that reader those keys alone.
- */
-function spendReach(workspaceId: string, principal: ControlPrincipal): AuthzResource {
-  return { workspaceId, userId: principalUserId(principal) };
-}
-
-/** What a workspace's spend report authorizes against (`spendReach`); an unknown workspace is undefined, so 404. */
-export function workspaceSpendResource(params: Readonly<Record<string, string>>, vs: WorkspacesState, principal: ControlPrincipal): AuthzResource | undefined {
-  const workspaceId = params['workspaceId'] ?? '';
-  return vs.workspaces.has(workspaceId) ? spendReach(workspaceId, principal) : undefined;
-}
-
-/**
- * The template a key preview names and the owner its key would have: the
- * caller's own personal key, or the workspace's. The gate and the handler
- * both read it, so the two never disagree about what is previewed.
- */
-export function keyPreviewTarget(workspaceId: string, body: Record<string, unknown>, principal: ControlPrincipal): { readonly template: KeyTemplate | undefined; readonly owner: KeyOwner } {
-  const template = body['templateId'] === undefined ? undefined : typeof body['templateId'] === 'string' ? findTemplate(body['templateId']) : undefined;
-  if (body['templateId'] !== undefined && template === undefined) throw invalid('templateId', 'templateId names no template');
-  const kind = body['owner'] ?? (template?.kind === 'workspace' ? 'workspace' : 'personal');
-  if (kind !== 'personal' && kind !== 'workspace') throw invalid('owner', 'owner is personal or workspace');
-  if (kind === 'workspace') return { template, owner: { kind: 'service', userId: null, workspaceId } };
-  if (principal.kind !== 'user') throw invalid('owner', 'only a signed-in person holds a personal key');
-  return { template, owner: { kind: 'personal', userId: principal.userId, workspaceId } };
-}
-
-/**
- * What a key preview is authorized against: where its key would land,
- * exactly as `key_body` authorizes the mint of its draft. Never undefined,
- * and it never asks whether the workspace exists: an unknown workspace is
- * refused exactly as one out of reach, `permission` field and all.
- */
-export function keyPreviewResource(params: Readonly<Record<string, string>>, body: unknown, principal: ControlPrincipal): AuthzResource {
-  return keyResource(keyPreviewTarget(params['workspaceId'] ?? '', isRecord(body) ? body : {}, principal).owner);
-}
-
 // ── Small helpers ────────────────────────────────────────────────────────────
 
 interface WorkspaceMembers {
@@ -319,86 +116,8 @@ interface WorkspaceMembers {
   readonly people: readonly string[];
 }
 
-function acknowledgeOf(body: Record<string, unknown>): string | undefined {
-  const value = body['acknowledge'];
-  if (value === undefined) return undefined;
-  if (typeof value !== 'string' || !/^sha256:[0-9a-f]{64}$/.test(value)) throw invalid('acknowledge', 'acknowledge is the review\'s digest (sha256:…)');
-  return value;
-}
-
-function remediationOf(body: Record<string, unknown>): Remediation | null {
-  const raw = body['remediation'];
-  if (raw === undefined || raw === null) return null;
-  if (!isRecord(raw)) throw invalid('remediation', 'remediation is { clampExpiryDays: 1 | 7 | 30 }');
-  onlyFields(raw, ['clampExpiryDays'], 'remediation');
-  const days = raw['clampExpiryDays'];
-  if (!(CLAMP_CHOICES as readonly unknown[]).includes(days)) throw invalid('remediation.clampExpiryDays', 'clampExpiryDays is 1, 7 or 30');
-  return { clampExpiryDays: days as Remediation['clampExpiryDays'] };
-}
-
-function budgetOf(body: Record<string, unknown>, field: string, current: BudgetSetting | null): BudgetSetting | null {
-  if (body[field] === undefined) return current;
-  if (body[field] === null) return null;
-  return parseMoneyCap(body[field], field);
-}
-
-function reads(principal: ControlPrincipal, permission: string, workspaceId: string | null): boolean {
-  return principalAllows(principal, permission, workspaceId === null ? {} : { workspaceId });
-}
-
 function budgetJson(setting: BudgetSetting | null): AccessJson {
   return setting === null ? null : { window: setting.window, limit: moneyText(setting.limitNanoUsd) };
-}
-
-/** A per-key default must fit the caps above it, on every write, not just issuance. */
-function assertKeyDefaultFits(setting: BudgetSetting | null, policy: EffectivePolicy, param: string): void {
-  if (setting === null) return;
-  const ceiling = keyBudgetCeiling(policy, setting.window);
-  if (ceiling !== null && setting.limitNanoUsd > ceiling) {
-    throw new AccessApiError('exceeds_policy', `${param} is above the most a key may be given in this ${setting.window} (${moneyText(ceiling)})`, { param });
-  }
-}
-
-/**
- * The fields of a layer that a change writes: those `next` holds and
- * `previous` did not hold as they are. A layer is judged by these alone.
- */
-function writtenFields(previous: PolicyLayer | undefined, next: PolicyLayer): PolicyLayer {
-  if (previous === undefined) return next;
-  const written: { -readonly [K in keyof PolicyLayer]: PolicyLayer[K] } = {};
-  for (const field of POLICY_FIELDS) {
-    if (next[field] !== undefined && JSON.stringify(next[field]) !== JSON.stringify(previous[field])) Object.assign(written, { [field]: next[field] });
-  }
-  return written;
-}
-
-/**
- * A layer written by this change must tighten what is above it. Only what
- * the change writes is judged: each of a workspace's guardrail, rules and
- * per-key default on its own, and within a layer only the fields it changes.
- * An org that tightens past a workspace's existing guardrail, or a guardrail
- * that tightens past its existing rules, makes what is below redundant, not
- * wrong, and editing something else, a rate beside a list the guardrail has
- * since narrowed, must not be refused over it.
- */
-function assertChangesTighten(before: PolicyDocument, document: PolicyDocument): void {
-  const org = effectivePolicy([{ source: 'org', layer: document.org.policy }]);
-  if (JSON.stringify(before.org.keyBudgetDefault) !== JSON.stringify(document.org.keyBudgetDefault)) assertKeyDefaultFits(document.org.keyBudgetDefault, org, 'org.keyBudgetDefault');
-  for (const workspace of document.workspaces) {
-    if (workspace.status === 'archived') continue;
-    const previous = findWorkspace(before, workspace.id);
-    const written = (member: 'guardrail' | 'rules' | 'keyBudgetDefault') => previous === undefined || JSON.stringify(previous[member]) !== JSON.stringify(workspace[member]);
-    const at = workspace.id === DEFAULT_WORKSPACE_ID ? 'workspaces.default' : `workspaces.${workspace.slug}`;
-    if (written('guardrail')) assertTightensOnly(writtenFields(previous?.guardrail, workspace.guardrail), org, `${at}.guardrail`);
-    if (written('rules')) {
-      const withGuardrail = effectivePolicy([{ source: 'org', layer: document.org.policy }, { source: 'guardrail', layer: workspace.guardrail }]);
-      assertTightensOnly(writtenFields(previous?.rules, workspace.rules), withGuardrail, `${at}.rules`);
-    }
-    if (written('keyBudgetDefault')) {
-      const all = effectivePolicy([{ source: 'org', layer: document.org.policy }, { source: 'guardrail', layer: workspace.guardrail }, { source: 'rules', layer: workspace.rules }]);
-      assertKeyDefaultFits(workspace.keyBudgetDefault, all, `${at}.keyBudgetDefault`);
-    }
-  }
 }
 
 interface ReviewedChange {
@@ -436,31 +155,6 @@ interface ReviewedChange {
    * scoped approver's review names no other workspace's keys.
    */
   readonly reviewWorkspaceIds?: readonly string[];
-}
-
-/** Whether a reviewed change only answers its review, or commits. Each route decides; `reviewed()` never reads the request for it. */
-export type ReviewMode = 'preview' | 'commit';
-
-/** One workspace's bindings as a change leaves them, in the API's form; with `expectedBase`, the workspace as it was when the change was staged (`stagedBase`). */
-export interface BindingsEdit {
-  readonly workspaceId: string;
-  readonly bindings: unknown;
-  readonly expectedBase?: string;
-}
-
-export interface BindingsChange {
-  readonly edits: readonly BindingsEdit[];
-  readonly acknowledge: string | undefined;
-  readonly nonce?: string;
-  /** The staged change a person is approving: its review and event are the organisation's, and Admin bindings are refused again. */
-  readonly staged?: { readonly id: string; readonly stagedBy: { readonly userId: string; readonly keyId: string }; readonly stagedAt: number };
-}
-
-/** What the workspace routes lend the staged-change routes. */
-export interface WorkspaceRoutes {
-  bindings(c: Context, mode: ReviewMode, change: BindingsChange): Promise<AccessReview | undefined>;
-  /** A binding as a workspace's detail shows it: with `pushed` when its provider's pushed groups decide roles. */
-  shownBinding(binding: IdpBinding): Record<string, AccessJson>;
 }
 
 /** Registers the handlers on the `/control/v1` app, each for a pattern a row in `WORKSPACE_ROUTE_ROWS` declares. */
@@ -1104,7 +798,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
     const proposed: AccessKeyRecord = {
       keyId: '00000000000000000000000000', type: 'inference', name: 'preview', description: null, status: 'active', owner, createdAt: now, createdBy: { kind: 'system', id: null },
       updatedAt: now, expiresAt: lifetime === null ? null : now + lifetime * 86_400_000, disabledAt: null, revokedAt: null, revokedReason: null, allowedModels, allowedProviders, grants: null, preset: null,
-      limits: { rpm: rpm as number | null }, tags: [], extensions: template === undefined ? {} : { [WORKSPACES_NAMESPACE]: { templateId: template.id } }, secrets: [], heldBy: null, recordRevision: 0,
+      limits: { rpm }, tags: [], extensions: template === undefined ? {} : { [WORKSPACES_NAMESPACE]: { templateId: template.id } }, secrets: [], heldBy: null, recordRevision: 0,
     };
     let outcome: KeyWriteValidation;
     try {
@@ -1480,34 +1174,4 @@ function templateView(template: (typeof SEEDED_TEMPLATES)[number]): Record<strin
     asksHeldBy: template.asksHeldBy,
     seeded: true,
   };
-}
-
-/**
- * A policy file is checked entry by entry against what the applier holds: the
- * org's policy and every workspace's guardrail need `workspaces.manage`, a
- * workspace's rules its `workspace_rules.manage`, and its identity-provider
- * bindings its `idp_bindings.manage`. Nothing is applied unless all of it may be.
- */
-function assertMayApply(principal: ControlPrincipal, before: PolicyDocument, after: PolicyDocument): void {
-  if (principal.kind === 'master') return;
-  const need = (permission: string, workspaceId: string | null, path: string) => {
-    if (!reads(principal, permission, workspaceId)) throw new AccessApiError('permission_denied', `${path} needs ${permission}`, { param: path, permission });
-  };
-  if (JSON.stringify(before.org) !== JSON.stringify(after.org)) need('workspaces.manage', null, 'org');
-  for (const next of after.workspaces) {
-    const previous = findWorkspace(before, next.id);
-    const at = `workspaces.${next.slug}`;
-    if (previous === undefined) {
-      need('workspaces.manage', null, at);
-      if (next.idpBindings.length > 0) need('idp_bindings.manage', next.id, `${at}.idpBindings`);
-      continue;
-    }
-    const { rules: previousRules, idpBindings: previousBindings, ...previousRest } = previous;
-    const { rules, idpBindings, ...rest } = next;
-    if (JSON.stringify(previousRest) !== JSON.stringify(rest)) need('workspaces.manage', null, at);
-    if (JSON.stringify(previousRules) !== JSON.stringify(rules)) need('workspace_rules.manage', next.id, `${at}.rules`);
-    if (JSON.stringify(previousBindings) !== JSON.stringify(idpBindings)) need('idp_bindings.manage', next.id, `${at}.idpBindings`);
-  }
-  if (JSON.stringify(before.modelAccess) !== JSON.stringify(after.modelAccess)) need('workspaces.manage', null, 'modelAccess');
-  if (JSON.stringify(before.providerAccess) !== JSON.stringify(after.providerAccess)) need('workspaces.manage', null, 'providerAccess');
 }

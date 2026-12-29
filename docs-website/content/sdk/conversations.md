@@ -285,7 +285,7 @@ Give every Router the same shared stores with `Router::builder().continuation(�
 
 :::when api=chat,messages,gemini
 
-Load the history from your own database in any process and send it. The Router needs nothing else.
+Load the history from your own database and send it with each request.
 
 :::
 
@@ -294,6 +294,22 @@ Load the history from your own database in any process and send it. The Router n
 The default in-memory store holds up to 4,096 turns per owner, subject to a 64 MiB per-owner byte limit. Each stored turn, including replay history and routing metadata, must fit in 1,500,000 UTF-8 bytes. A request can fit and still exceed this limit once the provider has answered. In gateway mode this returns HTTP 413 with code `continuation_too_large`.
 
 When a shared store does not answer, or the call outlives its hold on the stored turn, the call fails with the kind [[ServiceUnavailable|Unavailable|Conflict]]. Python and Rust fail with `Conflict` when another call is continuing the same turn. Send the request again.
+
+:::
+
+:::when api=responses,messages
+
+**Signed web search needs the original process in embedded mode.** A Messages provider can sign search results as part of its thinking history. Keep the original search IDs and signatures in order, even when streaming. Only the process that issued the IDs can recover the provider’s private results, even with a shared store.
+
+Reuse the same Router, model, provider and tool definitions. If you need to continue in a different process, use the gateway from the first turn or start a new conversation with the visible answer and source URLs as plain text.
+
+:::
+
+:::when api=messages
+
+Keep each signed `server_tool_use` search call immediately before its `web_search_tool_result`. The SDK refuses a continuation that would reorder the signed blocks.
+
+Each search attempt counts towards `max_uses`, including failed searches. Resuming a paused turn or returning only a tool result keeps the count. New user content starts a fresh turn.
 
 :::
 
@@ -325,7 +341,11 @@ Repeat `tools` even with `previous_response_id`. For manual replay, keep every `
 
 :::when api=messages
 
-Send the gateway’s complete assistant `content` array in order, including thinking signatures, server tool calls and results. Keep the gateway’s signature markers intact so it can identify which provider issued them.
+Send the gateway’s complete assistant `content` array in order, including thinking signatures, server tool calls and results. Keep the signature and redacted thinking data intact, including any markers the Router adds. Return the same fields when you use a declared custom model.
+
+A thinking label is a routing hint supplied by the caller. The Router checks whether the catalogue permits that provider and model combination, but the label does not prove who produced the block.
+
+The Router treats an unmarked signature as Claude history on a catalogue Claude route. A custom Claude model needs its own marked reply. If you saved unmarked thinking from another model, start a new conversation with a summary of the visible messages before switching to Claude.
 
 :::
 

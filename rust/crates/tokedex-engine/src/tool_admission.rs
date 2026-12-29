@@ -2,17 +2,93 @@
 use crate::routing::Target;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
-use tokedex_codecs::canonical::unsupported;
-use tokedex_codecs::public_wire::web_search::{
-    UNSUPPORTED_SEARCH, has_nested_search, hosted_search_path,
+use tokedex_codecs::canonical::{
+    names_caller, pathed_items, refuse_unsent_custom_fields, shared_custom_tool_name_issues,
+    shared_tool_name_issues, unsupported,
 };
-use tokedex_core::errors::RouterError;
+use tokedex_codecs::public_wire::web_search::{
+    UNSUPPORTED_SEARCH, has_nested_search, history_marked_twice, hosted_search_path,
+    visible_history,
+};
+use tokedex_core::errors::{
+    FidelityError, FidelityPhase, RouterError, mark_candidate_local_refusal,
+};
 use tokedex_core::ir::{FidelityDegradation, FidelityDegradationAction};
 
 fn contains(value: &Value, entry: &str) -> bool {
     value
         .as_array()
         .is_some_and(|items| items.iter().any(|item| item == entry))
+}
+
+/// Refuses what a custom tool, or a replayed call or result of one, loses when it is sent as a
+/// function: a field a function has no place for.
+pub(super) fn refuse_custom_losses(request: &Value) -> Result<(), RouterError> {
+    for (index, tool) in request["tools"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        if tool["type"] == "custom" {
+            refuse_unsent_custom_fields(tool, &format!("$.tools[{index}]"))?;
+        }
+    }
+    for (item, path) in pathed_items(request) {
+        if matches!(
+            item["type"].as_str(),
+            Some("custom_tool_call" | "custom_tool_call_output")
+        ) {
+            refuse_unsent_custom_fields(item, &path)?;
+        }
+    }
+    Ok(())
+}
+
+/// Refuses a replayed custom call or result that holds more than the reviewed custom tool contract
+/// does: a raw field, on it or on a part of its output, or the program that made it on an API with
+/// no field for that. Each Responses host is judged by whether it takes the caller.
+pub(super) fn refuse_custom_controls(request: &Value, dialect: &str) -> Result<(), RouterError> {
+    for (item, path) in pathed_items(request).filter(|(item, _)| {
+        matches!(
+            item["type"].as_str(),
+            Some("custom_tool_call" | "custom_tool_call_output")
+        )
+    }) {
+        let extended = |node: &Value| node["extensions"].is_object();
+        let control = if extended(item) {
+            "extensions".into()
+        } else if dialect != "openai.responses" && names_caller(item) {
+            "caller".into()
+        } else if let Some(index) = item["output"]
+            .as_array()
+            .and_then(|parts| parts.iter().position(extended))
+        {
+            format!("output[{index}].extensions")
+        } else {
+            continue;
+        };
+        return Err(unsupported(
+            &format!("{path}.{control}"),
+            "unqualified custom tool control",
+        ));
+    }
+    Ok(())
+}
+
+/// Refuses each tool that takes a custom tool's name: a custom tool's calls come
+/// back as function calls, told apart by name. Beside a custom tool, Chat refuses
+/// functions that share a name too.
+pub(super) fn refuse_shared_names(request: &Value, dialect: &str) -> Result<(), RouterError> {
+    let issues = if dialect == "openai.chat-completions" {
+        shared_tool_name_issues(request)
+    } else {
+        shared_custom_tool_name_issues(request)
+    };
+    if issues.is_empty() {
+        return Ok(());
+    }
+    Err(mark_candidate_local_refusal(FidelityError::new(issues, FidelityPhase::Request)).into())
 }
 
 /// Lower only the selected member's copy, after admitting the original custom
@@ -25,6 +101,7 @@ pub(super) fn string_functions(
     describes_format: bool,
 ) -> Result<(), RouterError> {
     let mut names = BTreeSet::new();
+    let mut functions = BTreeSet::new();
     for (index, tool) in request
         .get_mut("tools")
         .and_then(Value::as_array_mut)
@@ -32,10 +109,11 @@ pub(super) fn string_functions(
         .flatten()
         .enumerate()
     {
-        if matches!(tool["type"].as_str(), Some("custom" | "function"))
-            && !names.insert(tool["name"].as_str().unwrap_or_default().to_owned())
-        {
-            return Err(unsupported("$.tools", "ambiguous custom tool name"));
+        if matches!(tool["type"].as_str(), Some("custom" | "function")) {
+            names.insert(tool["name"].as_str().unwrap_or_default().to_owned());
+        }
+        if tool["type"] == "function" {
+            functions.insert(tool["name"].as_str().unwrap_or_default().to_owned());
         }
         if tool["type"] == "custom" {
             let format = tool
@@ -78,6 +156,26 @@ pub(super) fn string_functions(
             }
         }
     }
+    if dialect == "openai.chat-completions" {
+        let mut customs: BTreeSet<_> = names.difference(&functions).cloned().collect();
+        for item in ["input", "instructions"]
+            .into_iter()
+            .flat_map(|field| request[field].as_array().into_iter().flatten())
+        {
+            let name = item["name"].as_str().unwrap_or_default().to_owned();
+            match item["type"].as_str() {
+                Some("custom_tool_call") => customs.insert(name),
+                Some("function_call") => functions.insert(name),
+                _ => continue,
+            };
+        }
+        if !customs.is_disjoint(&functions) {
+            return Err(unsupported(
+                "$.input",
+                "custom and function tool names collide",
+            ));
+        }
+    }
     for field in ["input", "instructions"] {
         for (index, item) in request
             .get_mut(field)
@@ -92,7 +190,7 @@ pub(super) fn string_functions(
             ) {
                 continue;
             }
-            if !item["namespace"].is_null() || !item["caller"].is_null() {
+            if !item["namespace"].is_null() {
                 return Err(unsupported(
                     &format!("$.{field}[{index}]"),
                     "custom tool replay metadata",
@@ -247,6 +345,7 @@ pub(super) fn translate_search(
     slice: &Value,
     operation: &Value,
     decisions: &[Value],
+    signed_search: bool,
 ) -> Result<Option<FidelityDegradation>, RouterError> {
     let responses = target.group["clientDialectId"] == "openai.responses";
     let client = target.group["clientDialectId"].as_str().unwrap_or_default();
@@ -288,7 +387,7 @@ pub(super) fn translate_search(
         && client == dialect
         && request["toolChoice"] == json!({"type":"web_search"})
         && target.deployment["native"]["messagesWire"]["toolChoice"].is_null();
-    if target.custom.is_some()
+    if crate::routing::custom_server(target)
         || !matches!(
             dialect,
             "openai.responses"
@@ -315,7 +414,13 @@ pub(super) fn translate_search(
         )
     });
     let declaration = searches.next();
-    let tool = declaration.map_or(&Value::Null, |(_, tool)| tool);
+    // A cache breakpoint says nothing about the search, so the forms below are matched without it.
+    let mut tool = declaration.map_or(Value::Null, |(_, tool)| tool.clone());
+    let breakpoint = tool
+        .pointer("/extensions/anthropic.messages/cache_control")
+        .cloned();
+    tokedex_codecs::canonical::remove_cache_breakpoints(&mut tool);
+    let tool = &tool;
     let cached = responses
         && tool
             == &json!({"type":"web_search","extensions":{"openai.responses":{"external_web_access":false}}});
@@ -389,7 +494,7 @@ pub(super) fn translate_search(
     let has_history = request["input"]
         .as_array()
         .is_some_and(|items| items.iter().any(|v| v["type"] == "web_search_call"));
-    if declaration.is_none() && !has_history {
+    if declaration.is_none() && (!has_history || signed_search) {
         return Err(refuse());
     }
     let index = declaration.map(|(index, _)| index);
@@ -411,14 +516,33 @@ pub(super) fn translate_search(
                 "web search limit exhausted on this turn",
             ));
         }
-        request["tools"][index]["extensions"][client]["max_uses"] = json!(limit - used);
+        // A restored signed prefix includes the prior calls, so the provider
+        // counts them itself. Only visible history needs a reduced limit.
+        if !signed_search {
+            request["tools"][index]["extensions"][client]["max_uses"] = json!(limit - used);
+        }
     }
-    if has_history && let Some(items) = request.get_mut("input").and_then(Value::as_array_mut) {
-        for item in items {
-            tokedex_codecs::public_wire::web_search::visible_history(item)?;
+    if !signed_search
+        && has_history
+        && let Some(items) = request.get_mut("input").and_then(Value::as_array_mut)
+    {
+        for (index, item) in items.iter_mut().enumerate() {
+            if dialect == "anthropic.messages" && history_marked_twice(item) {
+                return Err(unsupported(
+                    &format!("$.input[{index}].cache_control"),
+                    "Anthropic prompt-cache breakpoint on a cross-dialect Group",
+                ));
+            }
+            visible_history(item)?;
         }
     }
     let mut residual = request.clone();
+    if signed_search {
+        residual["input"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|item| item["type"] != "web_search_call");
+    }
     if let Some(index) = index {
         residual["tools"].as_array_mut().unwrap().remove(index);
         if named_search {
@@ -432,6 +556,11 @@ pub(super) fn translate_search(
         && !messages
     {
         request["tools"][index] = json!({"type":"web_search"});
+        // It stays for the member's codec to send or to report.
+        if let Some(breakpoint) = breakpoint {
+            request["tools"][index]["extensions"]["anthropic.messages"]["cache_control"] =
+                breakpoint;
+        }
     }
     // Grounding sources already travel on the projected search action.
     if let Some(include) = request.get_mut("include").and_then(Value::as_array_mut)
@@ -518,6 +647,14 @@ pub(super) fn admit(
         for (index, item) in request[field].as_array().into_iter().flatten().enumerate() {
             let path = format!("$.{field}[{index}]");
             let kind = item["type"].as_str().unwrap_or("");
+            if translated_search
+                && kind == "web_search_call"
+                && field == "input"
+                && item["extensions"]["anthropic.messages"]["result"]["type"]
+                    == "web_search_tool_result"
+            {
+                continue;
+            }
             let types = if kind == "opaque" && item["dialect"] == "openai.responses" {
                 [item["nativeType"].as_str(), item["data"]["type"].as_str()]
             } else {
@@ -708,9 +845,14 @@ pub(super) fn admit(
         {
             return Err(unsupported("$.tools", UNSUPPORTED_SEARCH));
         }
+        let position = declarations.iter().find(|(tool, _)| {
+            lookup(tool["type"].as_str().unwrap_or(""), &["declarationTypes"])
+                .is_some_and(|family| family["capabilityId"] == capability)
+                || capability == "tools.namespaced-custom-roundtrip" && tool["type"] == "namespace"
+        });
         return Err(unsupported(
-            "$.tools",
-            "selected deployment does not bind the requested tool capability",
+            position.map_or("$.tools", |(_, path)| path),
+            &format!("selected deployment does not bind {capability}"),
         ));
     }
     Ok(())
@@ -721,6 +863,28 @@ mod tests {
     use super::{additional_declarations, admit, string_functions};
     use serde_json::json;
     use tokedex_catalogue::Catalogue;
+
+    #[test]
+    fn unsupported_tool_identifies_the_callers_declaration() {
+        let families = &Catalogue::bundled().unwrap().facts()["toolFamilies"];
+        for family in [
+            "code_interpreter",
+            "image_generation",
+            "tool_search",
+            "custom",
+        ] {
+            let request =
+                json!({"tools":[{"type":"function","name":"read"},{"type":family,"name":"patch"}]});
+            let error = admit(&request, families, true, false, |c| {
+                c == "tools.function-roundtrip"
+            })
+            .unwrap_err();
+            assert!(
+                error.to_string().contains("$.tools[1]"),
+                "{family}: {error}"
+            );
+        }
+    }
 
     #[test]
     fn gemini_search_requires_both_the_member_and_group_to_approve_the_same_translation() {
@@ -746,7 +910,8 @@ mod tests {
                 &target,
                 &target.group["operations"][0],
                 &operation,
-                &[]
+                &[],
+                false
             )
             .is_err()
         );
@@ -758,7 +923,8 @@ mod tests {
                 &target,
                 &target.group["operations"][0],
                 &operation,
-                members
+                members,
+                false
             )
             .is_err()
         );
@@ -769,6 +935,7 @@ mod tests {
             &target.group["operations"][0],
             &operation,
             members,
+            false,
         )
         .unwrap()
         .unwrap();
@@ -780,7 +947,8 @@ mod tests {
                 &target,
                 &target.group["operations"][0],
                 &operation,
-                members
+                members,
+                false
             )
             .is_err()
         );
@@ -890,16 +1058,129 @@ mod tests {
 
     #[test]
     fn custom_string_functions_refuse_grammar_ambiguous_names_and_unrepresentable_replay() {
+        let shared =
+            json!({"tools":[{"type":"custom","name":"patch"},{"type":"function","name":"patch"}]});
+        for dialect in ["openai.chat-completions", "cohere.chat"] {
+            assert!(super::refuse_shared_names(&shared, dialect).is_err());
+        }
+        let functions = json!({"tools":[{"type":"function","name":"run"},{"type":"function","name":"run"},{"type":"custom","name":"patch"}]});
+        assert!(super::refuse_shared_names(&functions, "openai.chat-completions").is_err());
+        assert!(super::refuse_shared_names(&functions, "cohere.chat").is_ok());
         for mut request in [
             json!({"tools":[{"type":"custom","name":"patch","format":{"type":"grammar","syntax":"regex","definition":"a+"}}]}),
-            json!({"tools":[{"type":"custom","name":"patch"},{"type":"function","name":"patch"}]}),
             json!({"input":[{"type":"custom_tool_call","name":"patch","namespace":"nested","input":"edit"}]}),
-            json!({"instructions":[{"type":"custom_tool_call_output","callId":"id","caller":{"type":"direct"},"output":"done"}]}),
         ] {
             // A member that can't describe the grammar refuses it.
             assert!(string_functions(&mut request.clone(), "anthropic.messages", false).is_err());
             assert!(string_functions(&mut request, "openai.chat-completions", false).is_err());
         }
+    }
+
+    #[test]
+    fn a_replayed_custom_call_or_result_cannot_name_a_program_where_only_responses_has_the_field() {
+        let call = json!({"type":"custom_tool_call","callId":"id","name":"patch","input":"edit"});
+        let result = json!({"type":"custom_tool_call_output","callId":"id","output":"done"});
+        let chat = "openai.chat-completions";
+        assert!(super::refuse_custom_controls(&json!({"input":[call, result]}), chat).is_ok());
+        for (field, item) in [("input", call), ("instructions", result)] {
+            let mut item = item;
+            item["caller"] = json!({"type":"direct"});
+            let own = json!({ field: [{"type":"message"}, item] });
+            assert!(super::refuse_custom_controls(&own, chat).is_ok());
+            item["caller"] = json!({"type":"program","callerId":"prog_1"});
+            let programs = json!({ field: [{"type":"message"}, item] });
+            assert!(super::refuse_custom_controls(&programs, "openai.responses").is_ok());
+            let refusal = super::refuse_custom_controls(&programs, chat)
+                .unwrap_err()
+                .to_string();
+            assert!(
+                refusal.contains(&format!("$.{field}[1].caller")),
+                "{refusal}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_replayed_custom_call_or_result_holds_no_raw_field_on_any_api() {
+        let raw = json!({"openai.responses":{"fixture_field":"kept"}});
+        let call = json!({"type":"custom_tool_call","callId":"id","name":"patch","input":"edit","extensions":raw});
+        let result = |output: serde_json::Value| json!({"type":"custom_tool_call_output","callId":"id","output":output});
+        let parts = result(
+            json!([{"type":"input_text","text":"a"},{"type":"input_text","text":"b","extensions":raw}]),
+        );
+        for field in ["input", "instructions"] {
+            for (item, control) in [(&call, "extensions"), (&parts, "output[1].extensions")] {
+                let request = json!({ field: [{"type":"message"}, item] });
+                for dialect in ["openai.chat-completions", "openai.responses"] {
+                    let refusal = super::refuse_custom_controls(&request, dialect).unwrap_err();
+                    let expected = format!("$.{field}[1].{control}");
+                    assert!(refusal.to_string().contains(&expected), "{refusal}");
+                }
+            }
+        }
+        let plain = json!({"input":[result(json!([{"type":"input_text","text":"a"}]))]});
+        assert!(super::refuse_custom_controls(&plain, "openai.responses").is_ok());
+    }
+
+    #[test]
+    fn a_past_search_keeps_one_cache_mark_on_a_translated_messages_search() {
+        let approved = json!({
+            "operationId":"fixture","degradationId":"translate-hosted-web-search",
+            "action":"approximate","clientDialectId":"anthropic.messages",
+            "when":{"canonicalPath":"$.tools","semanticFeatureId":"operational.hosted-tool-access"},
+            "resultContract":{"reportCode":"provider.degradation.hosted_web_search_translated"}
+        });
+        let decisions = [approved];
+        let target = super::Target {
+            deployment: json!({}),
+            custom: None,
+            fallback_path: vec![],
+            ranked_effort: Default::default(),
+            group: json!({"clientDialectId":"anthropic.messages","operations":[
+                {"fidelityAdmission":{"degradationDecisions":decisions}}
+            ]}),
+        };
+        let translated = |marked: &[&str], dialect: &str| {
+            let mut body = json!({"model":"fixture","max_tokens":64,"messages":[
+                {"role":"user","content":"Search."},
+                {"role":"assistant","content":[
+                    {"type":"server_tool_use","id":"srvtoolu_1","name":"web_search","input":{"query":"ready"}},
+                    {"type":"web_search_tool_result","tool_use_id":"srvtoolu_1","content":[]},
+                    {"type":"text","text":"Done."}
+                ]},
+                {"role":"user","content":"Go on."}
+            ]});
+            for block in body["messages"][1]["content"].as_array_mut().unwrap() {
+                if marked.contains(&block["type"].as_str().unwrap()) {
+                    block["cache_control"] = json!({"type":"ephemeral"});
+                }
+            }
+            let request = tokedex_codecs::public_wire::decode_messages_request(&body).unwrap();
+            let mut request = serde_json::to_value(request).unwrap();
+            request["fidelity"] = json!("best_effort");
+            super::translate_search(
+                &mut request,
+                &target,
+                &target.group["operations"][0],
+                &json!({"operationId":"fixture","providerDialectId":dialect,
+                    "requestContractId":"google.generate-content.request.v2"}),
+                &decisions,
+                false,
+            )
+            .map(|_| request["input"][1].to_string().contains("ephemeral"))
+        };
+        let (call, result) = ("server_tool_use", "web_search_tool_result");
+        for one in [call, result] {
+            assert!(translated(&[one], "anthropic.messages").unwrap(), "{one}");
+        }
+        assert!(!translated(&[], "anthropic.messages").unwrap());
+        let refusal = translated(&[call, result], "anthropic.messages").unwrap_err();
+        assert!(
+            refusal.to_string().contains("$.input[1].cache_control"),
+            "{refusal}"
+        );
+        // An API that takes neither mark reports the loss instead.
+        assert!(translated(&[call, result], "google.generate-content").is_ok());
     }
 
     #[test]

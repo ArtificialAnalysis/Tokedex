@@ -1,4 +1,3 @@
-import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import { FIDELITIES, PROTOCOLS } from "./dimensions.ts";
 import type { MatrixCell } from "./cells.ts";
 import { routerSlugsWith } from "./router-coverage.ts";
@@ -82,9 +81,10 @@ export function continuationLossStateModels(
       (group) => group.deploymentIds,
     );
     return (
-      [chat!, responses!, messages!].every(
-        (group) =>
-          singleWireOperation(group).providerDialectId === "anthropic.messages",
+      [chat!, responses!, messages!].every((group) =>
+        group.operations.every(
+          (slice) => slice.providerDialectId === "anthropic.messages",
+        ),
       ) &&
       messages!.capabilities.includes("reasoning.signed-state") &&
       members.every((id) => anthropic.has(id)) &&

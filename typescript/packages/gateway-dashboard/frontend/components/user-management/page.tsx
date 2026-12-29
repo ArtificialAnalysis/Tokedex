@@ -1,5 +1,6 @@
 import { useRouter } from 'next/router';
 import type { ReactNode } from 'react';
+import { replaceQuery } from '../address.js';
 import { Empty, PageHead } from '../common.js';
 import { useGateway } from '../gateway.js';
 
@@ -28,11 +29,7 @@ export function useQueryState(): { get(name: string): string; set(changes: Reado
   const router = useRouter();
   return {
     get: (name) => (typeof router.query[name] === 'string' ? (router.query[name] as string) : ''),
-    set(changes) {
-      const next: Record<string, string | string[] | undefined> = { ...router.query, ...changes };
-      for (const key of Object.keys(next)) if (!next[key]) delete next[key];
-      void router.replace({ pathname: router.pathname, query: next }, undefined, { shallow: true });
-    },
+    set: (changes) => void replaceQuery(changes),
   };
 }
 

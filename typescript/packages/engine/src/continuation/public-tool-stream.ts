@@ -8,7 +8,7 @@ import {
   type OutputItem,
 } from '@tokedex/core/ir';
 import { clientToolPayload, isClientToolCall, type ClientToolCall, type PublicToolTurnRecord } from './public-tool-replay.js';
-import type { CompiledToolCustodyFinalized } from '../catalogue/compiled-tool-custody.js';
+import type { CompiledToolCustodyFinalized } from '../affinity/compiled-tool-custody.js';
 
 export interface PublicToolReplayStreamInput {
   /** Buffered native packets remain untouched for Engine observation/audit. */

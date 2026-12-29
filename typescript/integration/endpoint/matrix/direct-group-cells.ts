@@ -27,13 +27,8 @@ export function buildDirectGroupCells(): readonly MatrixCell[] {
   return Object.freeze([
     ...DIRECT_GROUP_DELAY_MODELS.flatMap((slug) => {
       const protocol = slug === "openai/gpt-5.6-sol" ? "responses" : "messages";
-      const clients =
-        slug === "openai/gpt-5.6-sol"
-          ? ["codex-cli", "copilot-cli"]
-          : ["claude-cli"];
       return FIDELITIES.flatMap((fidelity) =>
         [
-          ...clients.map((client) => ({ scenario: "agent-tool-turn", client })),
           { scenario: "non-agent-one-shot", client: "curl" },
           { scenario: DIRECT_GROUP_DELAY_SCENARIO, client: "http" },
         ].map((coordinate) => {

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx2
 
@@ -16,18 +16,45 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from consumer_support import Answer, main, plain
 
+from tokedex.core.ir import create_in_memory_continuation_lease_store
 from tokedex.core.types import ChatStreamOptions
 from tokedex.engine.runtime import CallOptions
+from tokedex.engine.state import create_in_memory_response_continuation_store
 from tokedex.sdk import AsyncRouter, AsyncRouterOptions, RouterContinuationOptions
 from tokedex.sdk._not_given import NOT_GIVEN
 from tokedex.sdk.batch import BatchDownloadsResult, BatchFileResult, BatchItem
 
 
 class SdkSession:
+    # A process accepts one command at a time. Only the next command can
+    # resume this owner's two-turn transcript, never another conversation.
+    _prior: ClassVar[RouterContinuationOptions | None] = None
+
+    @classmethod
+    def _continuation(cls, command: dict[str, Any]) -> RouterContinuationOptions:
+        prior, cls._prior = cls._prior, None
+        config = command.get("continuation", {})
+        owner = config.get("ownerKey")
+        if "resume" not in config:
+            return RouterContinuationOptions(owner_key=owner)
+        if not owner:
+            raise ValueError("a conversation requires a continuation owner")
+        if config["resume"]:
+            if prior is None or owner != prior.owner_key:
+                raise ValueError("no matching conversation")
+            return prior
+        cls._prior = RouterContinuationOptions(
+            owner_key=owner,
+            store=create_in_memory_response_continuation_store(),
+            lease_store=create_in_memory_continuation_lease_store(),
+        )
+        return cls._prior
+
     def __init__(
         self, command: dict[str, Any], client: httpx2.AsyncClient, custom_models: Any, observe: Any
     ):
         self.command = command
+        continuation = self._continuation(command)
         if gateway := command.get("gateway"):
             self.router = AsyncRouter(
                 base_url=gateway["baseUrl"], api_key=gateway["apiKey"], http_client=client
@@ -36,9 +63,10 @@ class SdkSession:
         self.router = AsyncRouter(
             AsyncRouterOptions(
                 credentials=command.get("credentials"),
-                continuation=RouterContinuationOptions(
-                    owner_key=command.get("continuation", {}).get("ownerKey")
-                ),
+                now=(lambda: command["routingTimeMs"] / 1000)
+                if "routingTimeMs" in command
+                else None,
+                continuation=continuation,
                 batch_receipt_secret=command.get("batch", {}).get("receiptSecret"),
                 xiaomi_batch_origin=command.get("batch", {}).get("xiaomiBatchOrigin"),
                 batch_owner_key=command.get("batch", {}).get("ownerKey", "embedded"),

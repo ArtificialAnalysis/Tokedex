@@ -1,4 +1,4 @@
-import type { ContinuationNativeWitness, ContinuationNativeWitnessBlock, ProviderContinuationLease, ProviderContinuationTarget } from './types.js';
+import type { ContinuationNativeWitness, ContinuationNativeWitnessBlock, ProviderContinuationLease, ProviderContinuationTarget } from './continuation-types.js';
 import { continuationKeyId } from '../internal/continuation-key.js';
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/u;

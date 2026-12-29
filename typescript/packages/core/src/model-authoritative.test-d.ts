@@ -23,11 +23,7 @@ type AssertNoModel<T> = 'model' extends keyof T ? never : true;
 type ChatInputObject = Exclude<ChatCallInput, string>;
 type StreamInputObject = Exclude<StreamCallInput, string>;
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _structuredHasNoModel: AssertNoModel<StructuredOptions<never>> = true;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _runHasNoModel: AssertNoModel<RunOptions> = true;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _chatInputHasNoModel: AssertNoModel<ChatInputObject> = true;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _streamInputHasNoModel: AssertNoModel<StreamInputObject> = true;

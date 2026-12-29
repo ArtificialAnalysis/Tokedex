@@ -153,7 +153,7 @@ const start = () =>
     : root === 'config'
       ? startCompiledConfigServer(
           { server: config.server, virtualKeys: config.virtualKeys, aliases: { sourceEdits: {}, addresses: {} } },
-          { installed, baseEnv: env, ...injection },
+          { installed, hostname: '127.0.0.1', baseEnv: env, ...injection },
         )
       : startStandaloneServer({
           store: {
@@ -285,4 +285,4 @@ if (listenFailure || constructionFailure || mode === 'injected') {
 Pool.prototype.close = closePool;
 await checkSockets(true);
 dns.lookup = lookup;
-process.disconnect!();
+process.disconnect();

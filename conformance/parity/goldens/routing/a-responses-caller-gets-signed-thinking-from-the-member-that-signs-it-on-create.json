@@ -1,0 +1,181 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-responses-caller-gets-signed-thinking-from-the-member-that-signs-it-on-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "minimax"
+        },
+        "body": {
+          "model": "fixture/responses-signer-first",
+          "input": "Ready?",
+          "store": false,
+          "include": [
+            "reasoning.encrypted_content"
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "minimax-messages--MiniMax-M3--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"issues\":[{\"code\":\"provider.anthropic.reasoning_state_in_signatures\",\"path\":\"$.include\",\"feature\":\"encrypted reasoning request\",\"fidelity\":\"native\",\"reason\":\"Anthropic Messages returns no encrypted reasoning item; the signature on its reasoning comes back as the encrypted content.\"},{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"strict\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "MiniMax-M3",
+          "x-tokedex-provider": "minimax",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "fixture/responses-signer-first",
+          "status": "completed",
+          "output": [
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_00000000000000000000000000000001",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": "Visible thought."
+                }
+              ],
+              "summary": [
+                {
+                  "type": "summary_text",
+                  "text": "Visible thought."
+                }
+              ],
+              "encrypted_content": "tokedex.minimax-thinking.v1:fixture-minimax-signature"
+            },
+            {
+              "type": "message",
+              "id": "$identity-2",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "MiniMax-M3",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Ready?"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 524288,
+        "thinking": {
+          "type": "adaptive"
+        },
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "completed_at": "$clock",
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "fixture/responses-signer-first",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "text": "Visible thought.",
+              "type": "reasoning_text"
+            }
+          ],
+          "encrypted_content": "tokedex.minimax-thinking.v1:fixture-minimax-signature",
+          "id": "router-reasoning:$identity-1",
+          "status": "completed",
+          "summary": [
+            {
+              "text": "Visible thought.",
+              "type": "summary_text"
+            }
+          ],
+          "type": "reasoning"
+        },
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "1be2a6c0e1cd7d36b1c3cd68cc4d06ac549e1c01925f49e7cb9eceba6a774a48"
+}

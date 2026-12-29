@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-forced-tool-choice-pinned-to-deepinfra-names-no-provider-that-ignores-it",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-provider": "deepinfra"
+        },
+        "body": {
+          "model": "fixture/chat-signer-first",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ],
+          "tool_choice": "required"
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_not_served",
+            "message": "None of the requested providers (deepinfra) can serve this request. Providers that can serve it here: fireworks.",
+            "type": "invalid_request_error",
+            "param": "x-tokedex-provider",
+            "providers": [
+              "fireworks"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "message": "None of the requested providers (deepinfra) can serve this request. Providers that can serve it here: fireworks.",
+      "type": "invalid_request_error",
+      "param": "x-tokedex-provider",
+      "providers": [
+        "fireworks"
+      ]
+    }
+  },
+  "caseDigest": "fdabaee0984d3ff5b683f66c27cc5d2a6ffd1df6a97972337d20bc83ad42b3ed"
+}

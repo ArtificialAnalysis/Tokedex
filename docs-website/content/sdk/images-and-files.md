@@ -954,6 +954,8 @@ The Router reads the ID as an Anthropic file, so the model here is Anthropic's.
 
 Send the ID the provider issued when you uploaded the file. The Router sends the call only to that provider and the one account whose key can read the file, with no fallback to another. A file ID fails before anything is sent when the model reaches no account that can read it, or more than one.
 
+If the Router refuses a file reference, check which account uploaded it. A file ID can hide the file type. Send the bytes with their media type to let the Router check whether the model can read that kind of file.
+
 Use a file ID only for a file you upload once and send in many requests to that provider. For anything else, send a URL or the data, so that a failed attempt can still move to another provider or account.
 
 :::

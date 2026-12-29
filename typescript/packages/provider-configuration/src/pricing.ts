@@ -146,7 +146,7 @@ export function parsePriceCardInput(raw: unknown, path = 'price'): PriceCardInpu
   for (const field of RATE_FIELDS) {
     if (raw[field] === undefined) continue;
     if (typeof raw[field] !== 'string') throw new PriceCardError(`${path}.${field} must be a decimal string`);
-    rates[field] = raw[field] as string;
+    rates[field] = raw[field];
   }
   let tiers: PriceCardInput['tiers'];
   if (raw['tiers'] !== undefined) {
@@ -162,7 +162,7 @@ export function parsePriceCardInput(raw: unknown, path = 'price'): PriceCardInpu
       for (const field of RATE_FIELDS) {
         if (tier[field] === undefined) continue;
         if (typeof tier[field] !== 'string') throw new PriceCardError(`${at}.${field} must be a decimal string`);
-        tierRates[field] = tier[field] as string;
+        tierRates[field] = tier[field];
       }
       return { ...(tierRates as unknown as PriceRatesInput), aboveInputTokens: threshold };
     });
@@ -177,7 +177,7 @@ export function parsePriceCardInput(raw: unknown, path = 'price'): PriceCardInpu
     for (const tool of HOSTED_TOOLS) {
       if (calls[tool] === undefined) continue;
       if (typeof calls[tool] !== 'string') throw new PriceCardError(`${path}.toolCalls.${tool} must be a decimal string`);
-      fees[tool] = calls[tool] as string;
+      fees[tool] = calls[tool];
     }
     toolCalls = fees;
   }

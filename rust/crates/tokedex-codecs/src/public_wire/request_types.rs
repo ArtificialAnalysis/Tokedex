@@ -1614,9 +1614,9 @@ pub struct ResponsesFunctionTool {
     #[serde(flatten)]
     pub fields: Extra,
 }
-/// Typed native `Omit` fields from the shared wire contract.
+/// Typed native `ChatFunctionToolFunction` fields from the shared wire contract.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct Omit {
+pub struct ChatFunctionToolFunction {
     /// Native `name` parameter.
     pub name: String,
     /// Native `description` parameter.
@@ -1637,6 +1637,13 @@ pub struct Omit {
     /// Native `defer_loading` parameter.
     #[serde(default, skip_serializing_if = "Presence::is_absent")]
     pub defer_loading: Presence<bool>,
+    /// Native `cache_control` parameter.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub cache_control: Option<CacheControl>,
     /// Additional native fields, validated by the selected dialect.
     #[serde(flatten)]
     pub fields: Extra,
@@ -1648,7 +1655,14 @@ pub struct ChatFunctionTool {
     #[serde(rename = "type")]
     pub kind: FunctionToolKind,
     /// Native `function` parameter.
-    pub function: Omit,
+    pub function: ChatFunctionToolFunction,
+    /// Native `cache_control` parameter.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub cache_control: Option<CacheControl>,
     /// Additional native fields, validated by the selected dialect.
     #[serde(flatten)]
     pub fields: Extra,
@@ -2260,6 +2274,13 @@ pub enum ContentBlock {
         name: ContentBlockServerToolUseName,
         /// Native `input` parameter.
         input: Extra,
+        /// Native `cache_control` parameter.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "present"
+        )]
+        cache_control: Option<CacheControl>,
         /// Native `caller` parameter.
         #[serde(
             default,
@@ -2276,6 +2297,13 @@ pub enum ContentBlock {
     WebSearchToolResult {
         /// Native `tool_use_id` parameter.
         tool_use_id: String,
+        /// Native `cache_control` parameter.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "present"
+        )]
+        cache_control: Option<CacheControl>,
         /// Native `caller` parameter.
         #[serde(
             default,

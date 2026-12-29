@@ -11,7 +11,9 @@
     { "path": "../codecs" },
     { "path": "../core" },
     { "path": "../engine" },
+    { "path": "../gateway" },
     { "path": "../provider-configuration" },
+    { "path": "../provider-runtime-assets" },
     { "path": "../providers/anthropic" },
     { "path": "../providers/google" },
     { "path": "../providers/openai" }

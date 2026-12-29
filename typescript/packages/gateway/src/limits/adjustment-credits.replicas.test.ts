@@ -283,7 +283,7 @@ describe('budget credits across Postgres replicas', () => {
 
   /** How each adjustment this journal holds ended: `outcome` or `outcome:reasonCode`. */
   async function adjustmentOutcomes(): Promise<string[]> {
-    const journal = ((await backends[0]!.auditJournal?.readAll()) ?? []).map((entry) => entry.record as unknown as Body);
+    const journal = ((await backends[0]!.auditJournal?.readAll()) ?? []).map((entry) => entry.record as Body);
     return journal
       .filter((record) => record['eventType'] === 'control.change.completed' && (record['data'] as Body)['action'] === 'budget.adjust')
       .map((record) => {

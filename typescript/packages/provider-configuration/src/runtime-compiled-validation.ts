@@ -1,1 +1,1 @@
-export { validateCompiledProviderConfiguration as validateRuntimeCompiledConfiguration } from './compiler.js';
+export { validateCompiledProviderConfiguration as validateRuntimeCompiledConfiguration } from './compiler/validate.js';

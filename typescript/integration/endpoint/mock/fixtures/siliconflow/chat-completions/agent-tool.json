@@ -32,9 +32,13 @@
         "system_fingerprint": "fp_mock_eded82b74176a395",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -73,11 +77,15 @@
         "system_fingerprint": "fp_mock_973efcbe66571bbe",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -116,11 +124,15 @@
         "system_fingerprint": "fp_mock_1c9b88e6f7e2ebe8",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -159,11 +171,15 @@
         "system_fingerprint": "fp_mock_633342853ff265cd",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -202,15 +218,68 @@
         "system_fingerprint": "fp_mock_f140269f844b820a",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
       "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "The user wants me to call exec_command once with `printf AA_MATRIX_TOOL_731`, then finish with the reason containing AA_MATRIX_TOOL_731 and empty paths.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_610fe6af08b0f1ab_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_610fe6af08b0f1ab",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_610fe6af08b0f1ab",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
       "status": 200
     },
     "google/gemma-4-26B-A4B-it": {
@@ -281,9 +350,13 @@
         "system_fingerprint": "fp_mock_e3004e9a44152591",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -322,9 +395,13 @@
         "system_fingerprint": "fp_mock_667d6e0f3a2ac8b9",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -363,11 +440,15 @@
         "system_fingerprint": "fp_mock_2e09981d6f917d26",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },

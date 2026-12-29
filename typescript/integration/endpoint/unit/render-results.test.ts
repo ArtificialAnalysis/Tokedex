@@ -27,6 +27,7 @@ async function syntheticRun(
   decide: (
     cell: Awaited<ReturnType<typeof buildMatrix>>[number],
   ) => DispositionRow,
+  rules = FIDELITY_RULES,
 ) {
   const root = await mkdtemp(join(tmpdir(), "aa-render-results-"));
   const cells = await buildMatrix();
@@ -54,7 +55,7 @@ async function syntheticRun(
             gateway_attempted: false,
             provider_dispatched: false,
           };
-    return { ...row, ...integrationDisposition(row) };
+    return { ...row, ...integrationDisposition(row, rules) };
   });
   await writeFile(
     join(root, "attempts.jsonl"),
@@ -133,29 +134,43 @@ test("results render every runnable cell as accepted when the run is green", asy
 });
 
 test("expected rejections and static skips render with distinct symbols", async () => {
-  const rule = FIDELITY_RULES.find(
-    (candidate) =>
-      candidate.paths?.length === 1 &&
-      candidate.paths[0] === "$.reasoning.summary" &&
-      (candidate.targets?.includes("gateway-compiled") ?? true),
-  );
-  assert.ok(rule?.paths);
+  const rule = {
+    clients: ["curl"],
+    protocols: ["responses"],
+    scenarios: ["non-agent-one-shot"],
+    fidelities: ["strict"],
+    slugs: [
+      (await buildMatrix()).find(
+        (cell) =>
+          cell.client === "curl" &&
+          cell.protocol === "responses" &&
+          cell.scenario === "non-agent-one-shot",
+      )!.slug,
+    ],
+    paths: ["$.reasoning.summary"],
+    exactPaths: true,
+    status: 422,
+    runtimes: ["compiled"],
+    targets: ["gateway-compiled"],
+  };
   const paths = rule.paths;
-  const { root } = await syntheticRun((cell) =>
-    matchesRule(cell, rule, "compiled", "gateway-compiled")
-      ? {
-          classification: "sdk_ir_fidelity_failure",
-          evidence_kind: "deployed_black_box",
-          gateway_attempted: true,
-          http_status: 422,
-          provider_dispatched: false,
-          target_kind: "gateway",
-          target_runtime: "compiled",
-          fidelity_header: "honoured",
-          reason: requestRepresentationRefusal(paths),
-          supportability: { owner: "sdk_ir" },
-        }
-      : allPass(),
+  const { root } = await syntheticRun(
+    (cell) =>
+      matchesRule(cell, rule, "compiled", "gateway-compiled")
+        ? {
+            classification: "sdk_ir_fidelity_failure",
+            evidence_kind: "deployed_black_box",
+            gateway_attempted: true,
+            http_status: 422,
+            provider_dispatched: false,
+            target_kind: "gateway",
+            target_runtime: "compiled",
+            fidelity_header: "honoured",
+            reason: requestRepresentationRefusal(paths),
+            supportability: { owner: "sdk_ir" },
+          }
+        : allPass(),
+    [rule],
   );
   try {
     const document = await renderResults(root);
@@ -181,14 +196,12 @@ test("coverage marks each protocol a scenario and client actually exposes", asyn
   try {
     const document = await renderResults(root);
     const coverage = document.split("## Native scenario")[1];
-    // Codex is a Responses-only client, so its Chat and Messages cells are skips.
-    const codex = coverage
+    const agent = coverage
       .split("\n")
-      .find((line) => line.startsWith("| Agent tool × Codex "));
-    assert.ok(codex, "coverage table is missing the Codex agent-tool row");
-    // Prettier pads table columns, so compare the cells rather than the text.
-    const cells = codex.split("|").map((cell) => cell.trim());
-    assert.deepEqual(cells.slice(2, 5), ["✅", "—", "—"], codex);
+      .find((line) => line.startsWith("| Agent tool × Stirrup Agent "));
+    assert.ok(agent);
+    const cells = agent.split("|").map((cell) => cell.trim());
+    assert.deepEqual(cells.slice(2, 5), ["✅", "✅", "—"], agent);
   } finally {
     await rm(root, { force: true, recursive: true });
   }

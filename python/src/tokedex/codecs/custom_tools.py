@@ -7,7 +7,6 @@ import json
 from typing import Any
 
 from tokedex.core._internal.json import array_value, is_array, is_object
-from tokedex.core.ir import FidelityError, FidelityIssue
 
 Json = dict[str, Any]
 
@@ -129,14 +128,7 @@ def xai_custom_tool_names(request: Json) -> set[str]:
 def prepare_xai_custom_tools(request: Json) -> Json:
     """xAI carries a custom tool as one function whose argument is a string."""
     result = copy.deepcopy(request)
-    names: set[str] = set()
     for tool in array_value(result.get("tools")):
-        if tool["type"] in {"custom", "function"}:
-            if tool["name"] in names:
-                raise FidelityError(
-                    [FidelityIssue(path="$.tools", feature="tool name declared twice")], "request"
-                )
-            names.add(tool["name"])
         if tool["type"] != "custom":
             continue
         # As on Chat, the format is told to the model, not enforced.

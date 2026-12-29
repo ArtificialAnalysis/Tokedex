@@ -51,7 +51,8 @@
         "headers": {
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "amazon-bedrock-invoke-messages--global.anthropic.claude-sonnet-5-5--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
           "x-tokedex-model": "global.anthropic.claude-sonnet-5-5",
           "x-tokedex-provider": "amazon-bedrock",
           "x-tokedex-strategy": "routing.ordered.v1"

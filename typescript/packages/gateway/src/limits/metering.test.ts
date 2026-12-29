@@ -171,7 +171,7 @@ describe('metering', () => {
     // Visible UTF-8 bytes are a floor for the estimate when usage never arrives.
     assert.ok((settled?.usage?.outputTokens ?? 0) >= 12, JSON.stringify(settled?.usage));
     assert.ok((settled?.usage?.inputTokens ?? 0) > 0);
-    assert.equal(settled?.costNanoUsd, usd((settled!.usage!.inputTokens ?? 0) + (settled!.usage!.outputTokens ?? 0)));
+    assert.equal(settled?.costNanoUsd, usd((settled.usage!.inputTokens ?? 0) + (settled.usage!.outputTokens ?? 0)));
     assert.equal(harness.ledger.spent({ kind: 'key', id: keyId }, 'total', harness.now), settled?.costNanoUsd);
     assert.equal(harness.gate.inFlight(), 0, 'the cancelled request released its slot');
   });
@@ -228,7 +228,7 @@ describe('metering', () => {
     assert.deepEqual([settled?.kind, settled?.pricing], ['attempt', 'estimated']);
     // Twelve relayed bytes and 1.75 seconds at four times the 200 tok/s output speed.
     assert.equal(settled?.usage?.outputTokens, scope === 'verified' ? 1_412 : 4_096);
-    assert.equal(settled?.costNanoUsd, usd((settled!.usage!.inputTokens ?? 0) + (settled!.usage!.outputTokens ?? 0)));
+    assert.equal(settled?.costNanoUsd, usd((settled.usage.inputTokens ?? 0) + (settled.usage.outputTokens ?? 0)));
     assert.equal(harness.gate.inFlight(), 0);
   });
 
@@ -586,7 +586,7 @@ describe('metering: failover and unknown prices', () => {
       const settlements = await harness.settlements();
       assert.equal(settlements.length, failFirst ? 2 : 1);
       if (failFirst) assert.deepEqual([settlements[0]?.provider, settlements[0]?.pricing, settlements[0]?.costNanoUsd], [deployments[0]!.providerId, 'none', 0]);
-      const prices = catalogue.modelMetadata!.endpoints.find((endpoint) => endpoint.endpointId === serving.endpointId)!.prices!;
+      const prices = catalogue.modelMetadata!.endpoints.find((endpoint) => endpoint.endpointId === serving.endpointId)!.prices;
       const expected = Math.round((5 * Number(prices.input) + 2 * Number(prices.output)) * 1_000);
       const settled = settlements.at(-1)!;
       assert.deepEqual([settled.provider, settled.model, settled.deploymentId, settled.pricing, settled.costNanoUsd], [serving.providerId, serving.upstreamModelId, serving.deploymentId, 'priced', expected]);

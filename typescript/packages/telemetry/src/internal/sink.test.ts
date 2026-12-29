@@ -80,8 +80,8 @@ describe('tokedexTelemetry driver', () => {
       now: () => FIXED_NOW,
     });
 
-    t.sink.onRequestStart?.(reqStart);
-    t.sink.onResponse?.(resp);
+    void t.sink.onRequestStart?.(reqStart);
+    void t.sink.onResponse?.(resp);
     await flushTelemetry(t);
 
     assert.equal(calls.length, 1);
@@ -110,7 +110,7 @@ describe('tokedexTelemetry driver', () => {
     for (const collectorToken of [null, 42]) {
       const { fetch, calls } = recordingFetch();
       const t = tokedexTelemetry({ collectorToken, endpoint: 'http://x', fetch } as unknown as TokedexTelemetryOptions);
-      t.sink.onRequestStart?.(reqStart);
+      void t.sink.onRequestStart?.(reqStart);
       await flushTelemetry(t);
       assert.equal(calls.length, 1);
       const call = calls[0];
@@ -123,8 +123,8 @@ describe('tokedexTelemetry driver', () => {
     const { fetch, calls } = recordingFetch();
     const t = tokedexTelemetry({ endpoint: 'http://x', fetch, maxBatch: 2 });
 
-    t.sink.onRequestStart?.(reqStart);
-    t.sink.onResponse?.(resp); // second event hits maxBatch -> auto-flush
+    void t.sink.onRequestStart?.(reqStart);
+    void t.sink.onResponse?.(resp); // second event hits maxBatch -> auto-flush
     // Auto-flush is fire-and-forget; let its microtask settle.
     await Promise.resolve();
 
@@ -141,7 +141,7 @@ describe('tokedexTelemetry driver', () => {
       throw new Error('network down');
     };
     const t = tokedexTelemetry({ endpoint: 'http://x', fetch: failing });
-    t.sink.onRequestStart?.(reqStart);
+    void t.sink.onRequestStart?.(reqStart);
     await assert.doesNotReject(flushTelemetry(t));
   });
 
@@ -178,7 +178,7 @@ describe('tokedexTelemetry driver', () => {
         retryAfterMs: 5000,
       },
     };
-    t.sink.onError?.(err);
+    void t.sink.onError?.(err);
     await flushTelemetry(t);
 
     const call = calls[0];

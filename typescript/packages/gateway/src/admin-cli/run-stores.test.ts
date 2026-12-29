@@ -2,14 +2,13 @@
 // stores in throwaway homes: `--json` field selection, and writes refusing
 // while a running gateway owns the store. run-store-reads.test.ts covers reads.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
-import { BUILT_CLI_ENTRY } from '../compiled/built-cli.fixtures.js';
+import { BUILT_CLI_ENTRY, startUntil } from '../compiled/built-cli.fixtures.js';
 import { NEW_KEY, PROVIDER_VALUE, home, storeEnv, seeded, gateway, errorCode } from './run.fixtures.js';
 
-test('--json selects declared fields only, validated before anything runs', async (t) => {
+test('--json selects declared fields only, validated before anything runs', async () => {
   const root = home();
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
   await seeded(root);
@@ -33,20 +32,12 @@ test('--json selects declared fields only, validated before anything runs', asyn
 // Without TOKEDEX_MASTER_KEY the rotate would otherwise stop at the missing
 // variable: reporting the writer conflict proves the preflight ran before any
 // key was resolved, generated or shown.
-test('writes refuse while a running gateway owns the store', async (t) => {
+test('writes refuse while a running gateway owns the store', async () => {
   const root = home();
+  onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
   const store = await seeded(root);
   const env = storeEnv(root, { TOKEDEX_VERIFIER_ROOT_DIR: join(root, '.tokedex', 'auth') });
-  const server = spawn(process.execPath, [BUILT_CLI_ENTRY], { env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => { server.kill('SIGKILL'); rmSync(root, { recursive: true, force: true }); });
-  await new Promise<void>((resolve, reject) => {
-    let output = '';
-    const timer = setTimeout(() => { reject(new Error(`the gateway did not listen:\n${output}`)); }, 60_000);
-    const read = (chunk: Buffer) => { output += chunk.toString('utf8'); if (output.includes('listening on')) { clearTimeout(timer); resolve(); } };
-    server.stdout.on('data', read);
-    server.stderr.on('data', read);
-    server.once('exit', () => { clearTimeout(timer); reject(new Error(`the gateway exited:\n${output}`)); });
-  });
+  await startUntil([BUILT_CLI_ENTRY], { env }, /listening on/u);
   const before = readFileSync(store, 'utf8');
   for (const mode of ['local-required', 'local-best-effort']) {
     for (const key of [{}, { TOKEDEX_MASTER_KEY: NEW_KEY }]) {

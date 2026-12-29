@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-chat-image-at-low-detail-goes-to-a-member-whose-api-takes-it-at-strict-on-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "fixture/chat-signer-first",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "What is this?"
+                },
+                {
+                  "type": "image_url",
+                  "image_url": {
+                    "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+                    "detail": "low"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/minimax-m3--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "accounts/fireworks/models/minimax-m3",
+          "x-tokedex-provider": "fireworks",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "upstream-fixture",
+          "object": "chat.completion",
+          "created": 1767225600,
+          "model": "fixture/chat-signer-first",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "ready λ"
+              },
+              "finish_reason": "stop",
+              "logprobs": null
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 3,
+            "completion_tokens": 2,
+            "total_tokens": 5
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.fireworks.ai/inference/v1/chat/completions",
+      "body": {
+        "model": "accounts/fireworks/models/minimax-m3",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "What is this?"
+              },
+              {
+                "type": "image_url",
+                "image_url": {
+                  "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+                  "detail": "low"
+                }
+              }
+            ]
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": "ready λ",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "upstream-fixture",
+      "model": "fixture/chat-signer-first",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "aa2a665d2c185acb72150e63b5e50607d43f1a0b05307edd581264726e14cb99"
+}

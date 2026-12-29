@@ -237,6 +237,7 @@ def run_tools(
     client_dialect_id: ClientDialectId | NotGiven = NOT_GIVEN,
     timeout_ms: int | None | NotGiven = NOT_GIVEN,
     on_fidelity_decision: FidelityAdmission | None | NotGiven = NOT_GIVEN,
+    providers: Sequence[str] | None | NotGiven = NOT_GIVEN,
     provider_order: Sequence[str] | None | NotGiven = NOT_GIVEN,
     # End generated keywords
 ) -> PlainRunResult | OutputRunResult[T] | Coroutine[Any, Any, PlainRunResult | OutputRunResult[T]]:
@@ -343,6 +344,7 @@ def stream_tools(
     client_dialect_id: ClientDialectId | NotGiven = NOT_GIVEN,
     timeout_ms: int | None | NotGiven = NOT_GIVEN,
     on_fidelity_decision: FidelityAdmission | None | NotGiven = NOT_GIVEN,
+    providers: Sequence[str] | None | NotGiven = NOT_GIVEN,
     provider_order: Sequence[str] | None | NotGiven = NOT_GIVEN,
     # End generated keywords
 ) -> SyncStream[PlainRunEvent | RunEvent[T]] | AsyncStream[PlainRunEvent | RunEvent[T]]:

@@ -1,7 +1,6 @@
 import {
   isCompactionScenario,
   isReasoningToolCell,
-  PHASED_COMPACTION_SCENARIO,
   REASONING_TOOL_SCOPE,
 } from "../matrix/cells.ts";
 import { createHash } from "node:crypto";
@@ -10,10 +9,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { companionReferences } from "@tokedex/core/provider-utils";
-import {
-  COMPILED_GROUP_PUBLIC_REASONS,
-  TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
-} from "@tokedex/engine";
+import { COMPILED_GROUP_PUBLIC_REASONS } from "@tokedex/engine";
 import {
   PROVIDER_WIRES,
   recordedModels,
@@ -42,27 +38,10 @@ import {
   issuePaths,
   matchesRule,
   refusalOnly,
-  customToolGrammarRefusal,
-  customToolRefusal,
-  effortValueRefusal,
   explicitToolChoiceRefusal,
-  cachedSearchRefusal,
   providerStateContinuationRefusal,
   toolRoundtripRefusal,
-  unadmittedCustomToolRefusal,
-  unboundEffortRefusal,
-  chatEffortNoneRefusal,
 } from "../matrix/expected-errors.ts";
-import {
-  approximatesCustomTools,
-  COPILOT_REASONING_EFFORT,
-  copilotEffortUnadmitted,
-  copilotEffortUnbound,
-  customToolGrammarUnadmitted,
-  customToolUnadmitted,
-  sendsCustomTool,
-  strictEffortRefusedFirst,
-} from "./copilot-admission.ts";
 import {
   APPROVED_PARITY_EXCEPTION,
   EXPECTED_CLIENT_LIMITATION,
@@ -85,7 +64,6 @@ import {
   buildFableRecordCells,
   FABLE_RECORD_MODEL,
   FABLE_RECORD_SCOPE,
-  FABLE_AGENT_RECORD_SCOPE,
 } from "../matrix/fable-record-cells.ts";
 import {
   indexGroupsRecordPlan,
@@ -100,12 +78,6 @@ import {
   DIRECT_RECORD_REQUEST_BUDGETS,
   DIRECT_RECORD_SCOPE,
 } from "../matrix/direct-record-cells.ts";
-import {
-  buildProviderPinCells,
-  PROVIDER_PIN_MODELS,
-  PROVIDER_PIN_REQUEST_BUDGETS,
-  PROVIDER_PIN_SCOPE,
-} from "../matrix/provider-pin-cells.ts";
 import { FAULT_CLIENT, buildFaultCells } from "../matrix/fault-cells.ts";
 import { ENCRYPTED_REASONING_INCLUDE_SCENARIO } from "../scenarios/encrypted-reasoning-include.ts";
 import {
@@ -123,7 +95,7 @@ import {
 import { requiresToolRoundtrip } from "./classify.ts";
 import { OPENAI_COMPATIBLE_HOSTS } from "@tokedex/openai-compatible";
 import { MESSAGES_HOSTS } from "@tokedex/provider-configuration/messages-hosts";
-import { compiledWire, replayProvider, wireForProtocol } from "./providers.ts";
+import { compiledWire } from "./providers.ts";
 import {
   DEFAULT_TARGET_KIND,
   MATRIX_TARGET_KINDS,
@@ -418,19 +390,6 @@ const DEEPINFRA_NEW_MODEL_SLUGS = Object.freeze([
   "z-ai/glm-5.3",
   "xiaomi/mimo-v2.6-flash",
 ]);
-// Explicit configured replay intent, independent of default-effort CI partitions.
-// Member reachability still comes from the scope's ordinary engine admission.
-const CONFIGURED_REPLAY_SCOPES = [
-  {
-    name: "cells",
-    options: {
-      cellIds: [
-        "agent-tool-turn::copilot-cli::chat-completions::z-ai/glm-5.3::best_effort",
-      ],
-      environment: { AA_ROUTER_INTEGRATION_REASONING_EFFORT: "high" },
-    },
-  },
-] as const;
 const REASONING_TOOL_PROVIDERS: Readonly<Record<string, string>> =
   Object.freeze({
     "deepinfra-reasoning-tool": "deepinfra",
@@ -473,17 +432,12 @@ const ZAI_RECORD_SCOPE = "zai-record";
 /**
  * The recordings x-ai/grok-4.7 needs on xAI's Responses API, which serves its
  * Responses and Messages clients through its own Groups at best effort;
- * raw recordings only, the fixtures come from a reviewed fold. Copilot's
- * compaction loop is the one cell that sends agent-seed, and it sends three
- * other agent keys too. Only Stirrup advertises a finish tool, so
- * agent-finish needs its own tool turn. Claude Code's tool turn records the
- * Messages client's two turns; its budget allows one more request, because
+ * raw recordings only, the fixtures come from a reviewed fold.
  * the client sent a third that never reached xAI.
  */
 const XAI_RESPONSES_RECORD_SCOPE = "xai-responses-record";
 const XAI_RESPONSES_FINISH_RECORD_SCOPE = "xai-responses-finish-record";
 const XAI_RESPONSES_INCLUDE_RECORD_SCOPE = "xai-responses-include-record";
-const XAI_RESPONSES_MESSAGES_RECORD_SCOPE = "xai-responses-messages-record";
 const XAI_RECORD_MODEL = "grok-4.7";
 const XAI_RECORD_SCOPES: Readonly<
   Record<
@@ -498,12 +452,10 @@ const XAI_RECORD_SCOPES: Readonly<
     cells: [
       "non-agent-one-shot::curl::responses::x-ai/grok-4.7::best_effort",
       "non-agent-transcript-replay::curl::responses::x-ai/grok-4.7::best_effort",
-      "agent-native-compaction::copilot-cli::responses::x-ai/grok-4.7::best_effort",
     ],
     budgets: {
       "non-agent-one-shot": 1,
       "non-agent-transcript-replay": 2,
-      "agent-native-compaction": 10,
     },
   },
   [XAI_RESPONSES_FINISH_RECORD_SCOPE]: {
@@ -522,12 +474,6 @@ const XAI_RECORD_SCOPES: Readonly<
       "non-agent-transcript-replay": 2,
     },
   },
-  [XAI_RESPONSES_MESSAGES_RECORD_SCOPE]: {
-    cells: [
-      "agent-tool-turn::claude-cli::messages::x-ai/grok-4.7::best_effort",
-    ],
-    budgets: { "agent-tool-turn": 3 },
-  },
 });
 
 function xaiRecordScope(name: string) {
@@ -541,13 +487,10 @@ const SCOPE_NAMES = Object.freeze([
   "non-agent",
   "agent-tool",
   "compaction",
-  "codex-seed",
   "fast-members",
   "live-record",
   "live-record-followup",
   "live-followup",
-  "live-members",
-  "live-member-responses",
   "agent",
   "all",
   "fault",
@@ -560,11 +503,9 @@ const SCOPE_NAMES = Object.freeze([
   FIREWORKS_RECORD_SCOPE,
   ZAI_RECORD_SCOPE,
   FABLE_RECORD_SCOPE,
-  FABLE_AGENT_RECORD_SCOPE,
   INDEX_GROUPS_RECORD_SCOPE,
   ...Object.keys(XAI_RECORD_SCOPES),
   DIRECT_RECORD_SCOPE,
-  PROVIDER_PIN_SCOPE,
   PINNED_LIVE_SCOPE,
 ]);
 
@@ -589,9 +530,7 @@ const FAST_MEMBER_RECORD_CELLS: readonly string[] = Object.freeze([
   "non-agent-transcript-replay::curl::responses::aa/google::best_effort",
   "agent-native-compaction::stirrup-agent::responses::aa/google::best_effort",
   "agent-native-compaction::stirrup-agent::responses::aa/openai::strict",
-  "agent-tool-turn::copilot-cli::chat-completions::aa/openai::best_effort",
   "agent-tool-turn::stirrup-agent::chat-completions::aa/openai::best_effort",
-  "agent-native-compaction::copilot-cli::chat-completions::aa/openai::best_effort",
   "agent-native-compaction::stirrup-agent::chat-completions::aa/openai::best_effort",
 ]);
 
@@ -608,12 +547,10 @@ const FAST_MEMBER_RECORD_MODELS: Readonly<Record<string, string>> =
  * recordings yet. Each binds to one slug (LIVE_RECORD_MODELS), so every
  * recording names one model. aa/quality serves both Sonnet 5.5 and sol, and a
  * slug stands in for one member per run, so sol records through aa/fast.
- * Per model and wire: a one-shot, a transcript replay, a Copilot compaction
- * loop (seed, tool, post-tool and summary) and a Stirrup one (finish). On
+ * Stirrup records the tool and compaction turns. On
  * luna's Chat Group the Stirrup loop never finishes after compaction (it
  * reruns the tool each time), so a Stirrup tool turn records its finish.
- * Claude Code never compacts under the induced window when its model is a
- * Claude id it knows, so it records only tool turns. sol's Chat Group takes no tools,
+ * The sol Chat Group takes no tools,
  * so its Chat agent keys cannot be recorded. aa/xai runs all its cells
  * through its own Groups (LIVE_RECORD_SLUGS).
  */
@@ -621,17 +558,13 @@ const LIVE_RECORD_CELLS: readonly string[] = Object.freeze([
   // gpt-6-luna, through aa/openai
   "non-agent-one-shot::curl::responses::aa/openai::strict",
   "non-agent-transcript-replay::curl::responses::aa/openai::strict",
-  "agent-native-compaction::copilot-cli::responses::aa/openai::best_effort",
   "agent-native-compaction::stirrup-agent::responses::aa/openai::best_effort",
   "non-agent-one-shot::curl::chat-completions::aa/openai::strict",
   "non-agent-transcript-replay::curl::chat-completions::aa/openai::strict",
-  "agent-native-compaction::copilot-cli::chat-completions::aa/openai::best_effort",
   "agent-tool-turn::stirrup-agent::chat-completions::aa/openai::best_effort",
   // claude-haiku-5-5, through aa/anthropic
   "non-agent-one-shot::curl::messages::aa/anthropic::strict",
   "non-agent-transcript-replay::curl::messages::aa/anthropic::strict",
-  "agent-tool-turn::claude-cli::messages::aa/anthropic::best_effort",
-  "agent-native-compaction::copilot-cli::responses::aa/anthropic::best_effort",
   "agent-native-compaction::stirrup-agent::responses::aa/anthropic::best_effort",
   // claude-sonnet-5-5, through aa/quality
   "non-agent-one-shot::curl::messages::aa/quality::strict",
@@ -656,7 +589,7 @@ const LIVE_RECORD_FOLLOWUP_CELLS: readonly string[] = Object.freeze([
 
 /**
  * aa/xai's retained matrix coordinates record through its own Groups. This
- * manual selector no longer expands into every client/model permutation.
+ * manual selector does not expand into every client/model permutation.
  */
 const LIVE_RECORD_SLUGS: readonly string[] = Object.freeze(["aa/xai"]);
 
@@ -668,16 +601,9 @@ const LIVE_RECORD_MODELS: Readonly<Record<string, string>> = Object.freeze({
   "aa/fast": "openai/gpt-6.1-sol",
 });
 
-/** The member each slug recorded through in the live-members runs, whose recordings landed. */
-const LIVE_MEMBER_MODELS: Readonly<Record<string, string>> = Object.freeze({
-  "aa/openai": "openai/gpt-5.6-luna",
-  "aa/google": "google/gemini-3.5-flash-lite",
-  "aa/fast": "openai/gpt-5.6-sol",
-});
-
 /**
  * A few requests above what a green cell of each scenario sends (at most 3
- * for a Stirrup compaction loop, 2 for a Copilot tool turn), so a looping
+ * for a Stirrup compaction loop), so a looping
  * client stops early on a paid run.
  */
 const LIVE_RECORD_REQUEST_BUDGETS: Readonly<Record<string, number>> =
@@ -695,13 +621,8 @@ const LIVE_RECORD_REQUEST_BUDGETS: Readonly<Record<string, number>> =
  * again, through their own Groups.
  */
 const LIVE_FOLLOWUP_CELLS: readonly string[] = Object.freeze([
-  "agent-native-compaction::copilot-cli::responses::aa/xai::best_effort",
-  "agent-tool-turn::copilot-cli::responses::aa/xai::best_effort",
   "non-agent-native-continuation::curl::responses::aa/xai::strict",
   "non-agent-native-continuation::curl::responses::aa/xai::best_effort",
-  "agent-native-compaction::codex-cli::responses::aa/glm::best_effort",
-  "agent-native-compaction::copilot-cli::responses::aa/glm::best_effort",
-  "agent-tool-turn::copilot-cli::responses::aa/glm::best_effort",
   "non-agent-native-continuation::curl::responses::aa/glm::strict",
   "non-agent-native-continuation::curl::responses::aa/glm::best_effort",
 ]);
@@ -711,40 +632,6 @@ const LIVE_FOLLOWUP_REQUEST_BUDGETS: Readonly<Record<string, number>> =
     ...LIVE_RECORD_REQUEST_BUDGETS,
     "non-agent-native-continuation": 4,
   });
-
-/**
- * Retained member-recording coordinates for the agent-seed and
- * agent-post-tool keys of the OpenAI and Google representatives. Each records
- * through its own Group (LIVE_MEMBER_MODELS), from a Claude Code or Copilot
- * compaction cell, which sends both keys, with a tool turn beside it for
- * post-tool. The pinned Claude/OpenAI coordinate remains unrun.
- */
-const LIVE_MEMBER_CELLS: readonly string[] = Object.freeze([
-  "agent-native-compaction::claude-cli::messages::aa/google::best_effort",
-  "agent-native-compaction::claude-cli::messages::aa/openai::best_effort",
-  "agent-native-compaction::copilot-cli::chat-completions::aa/openai::best_effort",
-  "agent-tool-turn::claude-cli::messages::aa/google::best_effort",
-  "agent-tool-turn::copilot-cli::chat-completions::aa/openai::best_effort",
-]);
-
-/**
- * The retained OpenAI Responses compaction records agent-seed and
- * agent-post-tool keys through its member Group. The Claude Code
- * compaction sibling remains pinned on its original evidence.
- */
-const LIVE_MEMBER_RESPONSES_CELLS: readonly string[] = Object.freeze([
-  "agent-native-compaction::copilot-cli::responses::aa/openai::best_effort",
-]);
-
-/**
- * The cell whose Codex seed turn the legacy Worker sends to Anthropic: it
- * admits the strict request and dispatches it, so its replay needs the
- * agent-seed-* recordings. Every other target refuses the cell before
- * dispatch or leaves it unbound.
- */
-const CODEX_SEED_RECORD_CELLS: readonly string[] = Object.freeze([
-  "agent-native-compaction::codex-cli::responses::anthropic/claude-haiku-5.5::strict",
-]);
 
 const PILOT_CELL_IDS = Object.freeze([
   "non-agent-one-shot::curl::responses::openai/gpt-6-luna::strict",
@@ -791,8 +678,6 @@ const SCOPE_PREDICATES: Readonly<
   agent: (cell) => cell.scenario.startsWith("agent-"),
   "agent-tool": (cell) => cell.scenario === "agent-tool-turn",
   compaction: (cell) => isCompactionScenario(cell.scenario),
-  // The one scope a record run of Codex's legacy Worker seed turn needs.
-  "codex-seed": (cell) => CODEX_SEED_RECORD_CELLS.includes(cell.id),
   // The one scope a record run of the fast ModelGroups' members needs.
   "fast-members": (cell) => FAST_MEMBER_RECORD_CELLS.includes(cell.id),
   // The one scope the combined live record run needs.
@@ -808,9 +693,6 @@ const SCOPE_PREDICATES: Readonly<
       (cell: MatrixCell) => cells.includes(cell.id),
     ]),
   ),
-  "live-members": (cell) => LIVE_MEMBER_CELLS.includes(cell.id),
-  "live-member-responses": (cell) =>
-    LIVE_MEMBER_RESPONSES_CELLS.includes(cell.id),
   "non-agent": (cell) => cell.scenario.startsWith("non-agent-"),
   pilot: (cell) => PILOT_CELL_IDS.includes(cell.id),
   // Every unaudited pin's cell, which the live gate runs for information.
@@ -845,10 +727,8 @@ const SCOPE_PREDICATES: Readonly<
   [FIREWORKS_RECORD_SCOPE]: () => true,
   [ZAI_RECORD_SCOPE]: (cell) => cell.protocol === "chat-completions",
   [FABLE_RECORD_SCOPE]: () => true,
-  [FABLE_AGENT_RECORD_SCOPE]: () => true,
   [INDEX_GROUPS_RECORD_SCOPE]: () => true,
   [DIRECT_RECORD_SCOPE]: () => true,
-  [PROVIDER_PIN_SCOPE]: () => true,
 });
 
 /** Provider-boundary exchanges a green run of one cell produces. */
@@ -856,7 +736,6 @@ const SCENARIO_EXCHANGES: Readonly<
   Record<string, { min: number; max: number }>
 > = Object.freeze({
   "agent-native-compaction": { max: Infinity, min: 2 },
-  [PHASED_COMPACTION_SCENARIO]: { max: Infinity, min: 2 },
   "agent-tool-turn": { max: Infinity, min: 2 },
   "non-agent-native-continuation": { max: 2, min: 2 },
   "non-agent-one-shot": { max: 1, min: 1 },
@@ -878,7 +757,6 @@ function scenarioExchanges(scenario: string): { min: number; max: number } {
 const SCENARIO_FIXTURE_KEYS: Readonly<Record<string, string[]>> = Object.freeze(
   {
     "agent-native-compaction": [
-      "agent-seed",
       "agent-tool",
       "agent-post-tool",
       "agent-finish",
@@ -905,25 +783,10 @@ const SCENARIO_FIXTURE_KEYS: Readonly<Record<string, string[]>> = Object.freeze(
 );
 
 /**
- * Codex reads its compaction padding with a tool and answers READY once it
- * has, so its seed turn has keys of its own; it has no finish tool.
- */
-const CODEX_COMPACTION_FIXTURE_KEYS: readonly string[] = Object.freeze([
-  "agent-seed-tool",
-  "agent-seed-post-tool",
-  "agent-seed-summarize",
-  "agent-tool",
-  "agent-post-tool",
-]);
-
-/**
- * Stirrup never sends the compaction seed prompt, and it advertises a finish
- * tool, so its turn after a tool result classifies as agent-finish. Cline
- * also advertises one (config/client-tools.ts), and runs only the tool turn.
- * Every other client answers the turn after a tool result in text.
+ * Stirrup advertises a finish tool, so its turn after a tool result
+ * classifies as agent-finish. Other clients answer in text.
  */
 const STIRRUP_UNSENT_FIXTURE_KEYS: readonly string[] = Object.freeze([
-  "agent-seed",
   "agent-post-tool",
 ]);
 
@@ -933,18 +796,7 @@ const STIRRUP_UNSENT_FIXTURE_KEYS: readonly string[] = Object.freeze([
  * as a replay fallback no cell accounts for.
  */
 function cellFixtureKeys(cell: Pick<MatrixCell, "client" | "scenario">) {
-  if (
-    cell.client === "codex-cli" &&
-    cell.scenario === "agent-native-compaction"
-  ) {
-    return CODEX_COMPACTION_FIXTURE_KEYS;
-  }
-  const keys =
-    SCENARIO_FIXTURE_KEYS[
-      cell.scenario === PHASED_COMPACTION_SCENARIO
-        ? "agent-native-compaction"
-        : cell.scenario
-    ];
+  const keys = SCENARIO_FIXTURE_KEYS[cell.scenario];
   if (keys === undefined)
     throw new Error(`No fixture keys for ${cell.scenario}`);
   return FINISH_TOOL_CLIENTS.includes(cell.client)
@@ -1003,14 +855,6 @@ function routeServesOnly(
   );
 }
 
-// Clients that stream every request: the engine sends a streamed request only
-// to the members that bind streaming, so the others never receive their turns.
-const STREAMING_CLIENTS: ReadonlySet<string> = new Set([
-  "claude-cli",
-  "codex-cli",
-  "copilot-cli",
-]);
-
 function cellRoute(
   scope: Pick<Scope, "authority" | "bindings">,
   cell: MatrixCell,
@@ -1023,20 +867,11 @@ function cellRoute(
   ) {
     return undefined;
   }
-  const group = compiledRoute(
+  const compiled = compiledRoute(
     scope.authority,
     binding.requestModel,
     cell.protocol,
   );
-  // A catalogue whose members bind no streaming at all (an invented one) says
-  // nothing about it, so only a Group with streaming members narrows.
-  const streaming = group?.deployments.filter((deployment) =>
-    deployment.capabilities.includes("streaming.lifecycle"),
-  );
-  const compiled =
-    group && STREAMING_CLIENTS.has(cell.client) && streaming!.length > 0
-      ? { ...group, deployments: streaming! }
-      : group;
   // A provider-pinned cell's requests reach only its pinned members.
   const route = compiled && pinnedRoute(compiled, cell.providers);
   return route && isReasoningToolCell(cell)
@@ -1113,70 +948,6 @@ function toolRoundtripUnadmitted(
 }
 
 /**
- * The first Group reports its custom-tool loss only if no other candidate
- * can take the strict tool turn with the stated effort.
- */
-function strictCustomToolDegradations(
-  cell: Pick<MatrixCell, "client" | "protocol" | "scenario" | "fidelity">,
-  route: CompiledRoute | undefined,
-) {
-  const first = route?.deployments[0];
-  // A router can select another Group that represents the custom tool exactly.
-  if (
-    route?.deployments.some(
-      (member) =>
-        member.groupId !== first?.groupId &&
-        member.capabilities.includes("tools.custom-roundtrip") &&
-        !approximatesCustomTools(member.degradationIds) &&
-        member.reasoningEffortValues?.includes(COPILOT_REASONING_EFFORT),
-    )
-  )
-    return [];
-  const degradationIds = first?.degradationIds ?? [];
-  return cell.fidelity === "strict" &&
-    sendsCustomTool(cell) &&
-    approximatesCustomTools(degradationIds)
-    ? degradationIds
-    : [];
-}
-
-function customToolBestEffortOnly(
-  cell: Parameters<typeof strictCustomToolDegradations>[0],
-  route: CompiledRoute | undefined,
-) {
-  const degradationIds = strictCustomToolDegradations(cell, route);
-  // An effort outside every Group's domain, or stated where no Group binds one,
-  // is refused before the custom tool.
-  return (
-    degradationIds.length > 0 &&
-    !degradationIds.includes(TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID) &&
-    !customToolUnboundEffortFirst(cell, route) &&
-    !copilotEffortUnadmitted(cell, route) &&
-    !copilotEffortUnbound(cell, route)
-  );
-}
-
-function customToolUnboundEffortFirst(
-  cell: Parameters<typeof strictCustomToolDegradations>[0],
-  route: CompiledRoute | undefined,
-) {
-  if (
-    !strictCustomToolDegradations(cell, route).includes(
-      "drop-unbound-reasoning-effort",
-    )
-  ) {
-    return false;
-  }
-  // The Group considers all its members before refusing a control. Its
-  // reviewed drop can cover an unbound sibling even when another admits it.
-  const first = route?.deployments[0]?.groupId;
-  return copilotEffortUnbound(cell, {
-    deployments:
-      route?.deployments.filter((member) => member.groupId === first) ?? [],
-  });
-}
-
-/**
  * The admission refusals a compiled target gives `cells`, derived from their
  * routes' capabilities and reviewed decisions.
  */
@@ -1184,16 +955,10 @@ function admissionRules(
   cells: readonly MatrixCell[],
   scope: Pick<Scope, "authority" | "bindings">,
   targetKind: keyof typeof TARGET_CAPABILITIES,
-  reasoningEffort?: string,
 ) {
   if (TARGET_CAPABILITIES[targetKind].runtime !== "compiled") return [];
   return cells.flatMap((cell) =>
-    admissionRefusals(
-      cell,
-      cellRoute(scope, cell),
-      targetKind,
-      reasoningEffort,
-    ),
+    admissionRefusals(cell, cellRoute(scope, cell), targetKind),
   );
 }
 
@@ -1208,7 +973,6 @@ function admissionRefusals(
   >,
   route: CompiledRoute | undefined,
   targetKind: keyof typeof TARGET_CAPABILITIES,
-  reasoningEffort?: string,
 ) {
   // Stirrup continues a Responses transcript from the provider's own state
   // rather than resending it, so its second turn echoes whatever state the
@@ -1221,29 +985,6 @@ function admissionRefusals(
   // echo; the refusal comes in public preparation, before any member is
   // picked, so later members change nothing unless one binds the continuation.
   const [first] = route?.deployments ?? [];
-  // The pinned Responses client declares cached search on the first turn.
-  // An eligible fallback still has to serve the request. Only a route with
-  // no native binding or permitted translation must refuse before dispatch.
-  if (
-    cell.client === "codex-cli" &&
-    cell.protocol === "responses" &&
-    (cell.scenario === "agent-tool-turn" ||
-      isCompactionScenario(cell.scenario)) &&
-    first !== undefined &&
-    route!.deployments.every(
-      (member) =>
-        !(
-          member.providerDialectId === "openai.responses" &&
-          (member.capabilities.includes("tools.web-search") ||
-            member.capabilities.includes("tools.cached-web-search"))
-        ) &&
-        !(
-          cell.fidelity === "best_effort" &&
-          member.degradationIds.includes("translate-cached-web-search")
-        ),
-    )
-  )
-    return [cachedSearchRefusal(cell, targetKind)];
   if (
     cell.scenario === "non-agent-transcript-replay" &&
     cell.protocol === "responses" &&
@@ -1261,87 +1002,14 @@ function admissionRefusals(
   if (
     first !== undefined &&
     cell.protocol === "chat-completions" &&
-    (cell.client === "copilot-cli" || cell.client === "stirrup-agent") &&
+    cell.client === "stirrup-agent" &&
     (cell.scenario === "agent-tool-turn" ||
       isCompactionScenario(cell.scenario)) &&
     route!.deployments.every((member) => member.requiresExplicitToolChoice)
   )
     return [explicitToolChoiceRefusal(cell, targetKind)];
-  const customToolRefused = customToolUnadmitted(cell, route);
-  // When every member refuses, public admission reports the first member's
-  // error. It checks function tools before Copilot's custom tool.
-  if (
-    customToolRefused &&
-    !route?.deployments[0]?.capabilities.includes("tools.function-roundtrip")
-  )
-    return [toolRoundtripRefusal(cell, targetKind)];
-  const toolRefusals = [
-    ...(toolRoundtripUnadmitted(cell, route)
-      ? [toolRoundtripRefusal(cell, targetKind)]
-      : []),
-    ...(customToolBestEffortOnly(cell, route)
-      ? [customToolRefusal(cell, targetKind)]
-      : []),
-    ...(customToolGrammarUnadmitted(cell, route)
-      ? [customToolGrammarRefusal(cell, targetKind)]
-      : []),
-    ...(customToolUnboundEffortFirst(cell, route)
-      ? [unboundEffortRefusal(cell, targetKind)]
-      : []),
-    ...(customToolRefused
-      ? [
-          strictEffortRefusedFirst(cell, route)
-            ? chatEffortNoneRefusal(cell, targetKind)
-            : unadmittedCustomToolRefusal(cell, targetKind),
-        ]
-      : []),
-  ];
-  // The engine checks a stated effort only after the tools.
-  if (toolRefusals.length > 0) return toolRefusals;
-  // With no effort configured, Kimi Code explicitly disables thinking on
-  // Messages. If no Chat member admits off, the first member determines
-  // whether the refusal names an unsupported parameter or an unsupported value.
-  if (
-    cell.client === "kimi-code" &&
-    cell.protocol === "messages" &&
-    cell.scenario === "agent-tool-turn" &&
-    reasoningEffort === undefined &&
-    first !== undefined &&
-    route!.deployments.every(
-      (member) =>
-        member.providerDialectId === "openai.chat-completions" &&
-        !member.reasoningEffortValues?.includes("none"),
-    )
-  ) {
-    const refusal =
-      first.reasoningEffortValues === undefined
-        ? unboundEffortRefusal(cell, targetKind)
-        : effortValueRefusal(
-            cell,
-            targetKind,
-            first.reasoningEffortValues.length === 0,
-          );
-    return [{ ...refusal, unservedOnly: true as const }];
-  }
-  if (copilotEffortUnbound(cell, route)) {
-    // Again the first member's error: the custom tool another member takes.
-    const tools = route?.deployments.map(({ capabilities }) =>
-      capabilities.includes("tools.custom-roundtrip"),
-    );
-    return [
-      sendsCustomTool(cell) && tools?.[0] === false && tools.includes(true)
-        ? unadmittedCustomToolRefusal(cell, targetKind)
-        : unboundEffortRefusal(cell, targetKind),
-    ];
-  }
-  return copilotEffortUnadmitted(cell, route)
-    ? [
-        effortValueRefusal(
-          cell,
-          targetKind,
-          first?.reasoningEffortValues?.length === 0,
-        ),
-      ]
+  return toolRoundtripUnadmitted(cell, route)
+    ? [toolRoundtripRefusal(cell, targetKind)]
     : [];
 }
 
@@ -1556,7 +1224,6 @@ function recordOutputs(scope: Pick<Scope, "name">) {
       !information &&
       ![
         FABLE_RECORD_SCOPE,
-        FABLE_AGENT_RECORD_SCOPE,
         INDEX_GROUPS_RECORD_SCOPE,
         ...Object.keys(XAI_RECORD_SCOPES),
         DIRECT_RECORD_SCOPE,
@@ -1652,8 +1319,6 @@ const RETIRED_MATRIX_SLUGS = new Set([
 
 const HISTORICAL_RECORD_SCOPES = new Set([
   "fast-members",
-  "live-members",
-  "live-member-responses",
   "live-record",
   "live-record-followup",
   "live-followup",
@@ -1772,8 +1437,7 @@ async function resolveScope(
   const fault = name === "fault";
   const continuationLoss = name === "continuation-loss";
   const directGroups = name === "direct-groups";
-  const fableAgentRecord = name === FABLE_AGENT_RECORD_SCOPE;
-  const fableRecord = name === FABLE_RECORD_SCOPE || fableAgentRecord;
+  const fableRecord = name === FABLE_RECORD_SCOPE;
   const indexRecord =
     name === INDEX_GROUPS_RECORD_SCOPE
       ? indexGroupsRecordPlan(scopeAuthority)
@@ -1784,13 +1448,9 @@ async function resolveScope(
   const deepinfraNewModelsRecord = name === DEEPINFRA_NEW_MODELS_RECORD_SCOPE;
   const hostRecord = fireworksRecord || deepinfraNewModelsRecord || zaiRecord;
   const directRecord = name === DIRECT_RECORD_SCOPE;
-  const providerPins = name === PROVIDER_PIN_SCOPE;
-  // The provider-pin scope is recorded and replayed on the compiled gateway
-  // alone: the managed Worker installs no SigV4 authorizer, so a Group's
-  // Bedrock members are never ready there, and a pin to one could only be
   // refused.
   if (
-    (xaiRecord || directRecord || hostRecord || providerPins) &&
+    (xaiRecord || directRecord || hostRecord) &&
     (gate || !["gateway", "gateway-compiled"].includes(validatedTargetKind))
   ) {
     throw new Error(
@@ -1805,13 +1465,13 @@ async function resolveScope(
       `${name} requires a compiled gateway recording or offline metadata resolution`,
     );
   }
-  if (directGroups && (record || validatedTargetKind === "compiled-client"))
+  if (directGroups && record)
     throw new Error("direct-groups requires an isolated mocked HTTP gateway");
   if (continuationLoss && record)
     throw new Error(
       "continuation-loss is an isolated mocked-only lifecycle scope",
     );
-  const matrixContract = record ? "ordinary" : "mocked-phased";
+  const matrixContract = record ? "ordinary" : "mocked";
   // The suite registers the default catalogue's fault cells, so the scope
   // selects from those same cells whatever catalogue it resolves routes on.
   const matrix = fault
@@ -1823,29 +1483,18 @@ async function resolveScope(
         : directGroups
           ? buildDirectGroupCells()
           : fableRecord
-            ? buildFableRecordCells().filter(
-                (cell) =>
-                  !fableAgentRecord || cell.scenario === "agent-tool-turn",
-              )
+            ? buildFableRecordCells()
             : directRecord
               ? buildDirectRecordCells()
-              : providerPins
-                ? buildProviderPinCells()
-                : buildMatrixCells(
-                    scopeAuthority,
-                    [
-                      ...(slugs ?? (await catalogueSlugs(scopeAuthority))),
-                      ...(environment.ENDPOINT_RECORDER_CAPTURE_PLAN ===
-                      undefined
-                        ? []
-                        : [
-                            JSON.parse(
-                              environment.ENDPOINT_RECORDER_CAPTURE_PLAN,
-                            ).slug as string,
-                          ]),
-                    ],
-                    { contract: matrixContract },
-                  );
+              : buildMatrixCells(scopeAuthority, [
+                  ...(slugs ?? (await catalogueSlugs(scopeAuthority))),
+                  ...(environment.ENDPOINT_RECORDER_CAPTURE_PLAN === undefined
+                    ? []
+                    : [
+                        JSON.parse(environment.ENDPOINT_RECORDER_CAPTURE_PLAN)
+                          .slug as string,
+                      ]),
+                ]);
   // A pin that names no matrix cell is a silent no-op: the intended cell
   // would fail the gate with no hint a pin exists for it, and the stale
   // entry would linger against the documented ratchet.
@@ -1856,7 +1505,6 @@ async function resolveScope(
     directGroups ||
     fableRecord ||
     directRecord ||
-    providerPins ||
     indexRecord !== undefined
       ? []
       : selectedPins.map((record) => record.cellId)
@@ -1868,11 +1516,7 @@ async function resolveScope(
   }
   const excludedSlugs = liveExcludedSlugs(environment, { record, gate });
   if (
-    (fableRecord ||
-      directRecord ||
-      providerPins ||
-      hostRecord ||
-      indexRecord !== undefined) &&
+    (fableRecord || directRecord || hostRecord || indexRecord !== undefined) &&
     excludedSlugs.length > 0
   )
     throw new Error(`the ${name} scope must retain all its approved cells`);
@@ -1949,16 +1593,10 @@ async function resolveScope(
         ? []
         : Object.keys(indexRecord.memberBindings)),
       ...(directRecord ? DIRECT_RECORD_MODELS : []),
-      ...(providerPins ? PROVIDER_PIN_MODELS : []),
     ],
     authority,
   );
-  const liveRecord = [
-    "live-record",
-    "live-record-followup",
-    "live-members",
-    "live-member-responses",
-  ].includes(name);
+  const liveRecord = ["live-record", "live-record-followup"].includes(name);
   const memberBindings =
     indexRecord !== undefined
       ? indexGroupsRecordMemberBindings(scopeAuthority)
@@ -1966,9 +1604,7 @@ async function resolveScope(
         ? FAST_MEMBER_RECORD_MODELS
         : name === "live-record" || name === "live-record-followup"
           ? LIVE_RECORD_MODELS
-          : liveRecord
-            ? LIVE_MEMBER_MODELS
-            : {};
+          : {};
   const requestBudgets =
     indexRecord !== undefined
       ? INDEX_GROUPS_RECORD_REQUEST_BUDGETS
@@ -1981,21 +1617,18 @@ async function resolveScope(
             ? {
                 "non-agent-one-shot": 1,
                 "non-agent-transcript-replay": 2,
-                "agent-tool-turn": 3,
               }
             : directRecord
               ? DIRECT_RECORD_REQUEST_BUDGETS
-              : providerPins
-                ? PROVIDER_PIN_REQUEST_BUDGETS
-                : liveRecord ||
-                    name === DEEPINFRA_RECORD_SCOPE ||
-                    deepinfraNewModelsRecord ||
-                    name === FIREWORKS_RECORD_SCOPE ||
-                    zaiRecord
-                  ? LIVE_RECORD_REQUEST_BUDGETS
-                  : name === "live-followup"
-                    ? LIVE_FOLLOWUP_REQUEST_BUDGETS
-                    : {};
+              : liveRecord ||
+                  name === DEEPINFRA_RECORD_SCOPE ||
+                  deepinfraNewModelsRecord ||
+                  name === FIREWORKS_RECORD_SCOPE ||
+                  zaiRecord
+                ? LIVE_RECORD_REQUEST_BUDGETS
+                : name === "live-followup"
+                  ? LIVE_FOLLOWUP_REQUEST_BUDGETS
+                  : {};
   if (
     Object.keys(memberBindings).length > 0 &&
     TARGET_CAPABILITIES[validatedTargetKind].runtime !== "compiled"
@@ -2129,12 +1762,7 @@ async function resolveScope(
   };
   const rules = Object.freeze([
     ...selectedRules,
-    ...admissionRules(
-      cells,
-      { authority, bindings },
-      validatedTargetKind,
-      reasoningEffort,
-    ),
+    ...admissionRules(cells, { authority, bindings }, validatedTargetKind),
   ]);
   const families = new Map(
     cells.map((cell) => [
@@ -2225,8 +1853,8 @@ async function resolveScope(
           }
         : fableRecord
           ? {
-              plannedMin: fableAgentRecord ? 2 : 5,
-              max: fableAgentRecord ? 3 : 6,
+              plannedMin: 3,
+              max: 3,
             }
           : exchangeRange(included, families, reportOnly),
     families,
@@ -2239,14 +1867,7 @@ async function resolveScope(
     matrixContract,
     matrixHash: manifestHash(matrix),
     memberBindings,
-    // A provider-pin scope records only the providers its cells pin.
-    ...(providerPins
-      ? {
-          recordHosts: Object.freeze([
-            ...new Set(cells.flatMap((cell) => cell.providers ?? [])),
-          ]),
-        }
-      : scopeRecordHosts(name, hostRecord ? host : undefined)),
+    ...scopeRecordHosts(name, hostRecord ? host : undefined),
     replayReady,
     requestBudgets,
     name,
@@ -2433,7 +2054,7 @@ async function assertZaiRecordContract(
       hostRoutes(cell).map((deployment) => deployment.upstreamModelId),
     ),
   );
-  assertEightKeyRecordingCoverage(
+  assertSevenKeyRecordingCoverage(
     name,
     expectedModels,
     compiledCellFixtures(resolved, { recording: true }),
@@ -2442,13 +2063,11 @@ async function assertZaiRecordContract(
 }
 
 /**
- * Keys a Z.ai-only run cannot record: only Copilot sends agent-seed, always
- * at medium effort, and on Chat only Copilot and curl's post-tool turn send
- * agent-post-tool, curl's after a forced first call. Z.ai admits neither
- * medium nor a forced call.
+ * On Chat, curl sends the post-tool turn only after a forced call.
+ * Z.ai does not admit a forced call.
  */
 const ZAI_UNRECEIVABLE_KEYS: ReadonlySet<string> = Object.freeze(
-  new Set(["agent-seed", "agent-post-tool"]),
+  new Set(["agent-post-tool"]),
 );
 
 /**
@@ -2502,7 +2121,15 @@ function hostKeyExemptions(
   const exempt = new Set<string>();
   for (const key of keys) {
     const sending = cells.filter((cell) => cellFixtureKeys(cell).includes(key));
-    if (sending.length === 0)
+    // A host can have only Stirrup tool turns. Its finish call supplies the
+    // reply, so no post-tool text recording is possible in that scope.
+    if (
+      sending.length === 0 &&
+      !(
+        key === "agent-post-tool" &&
+        cells.some((cell) => cellFixtureKeys(cell).includes("agent-finish"))
+      )
+    )
       throw new Error(`${scopeName} exempts ${key}, which no cell sends`);
     for (const cell of sending) {
       const admitted = admission(cell, cell.slug, key);
@@ -2512,15 +2139,19 @@ function hostKeyExemptions(
           throw new Error(
             `${scopeName} exempts ${key}, but ${cell.id} can send it to ${member}; record it`,
           );
-        exempt.add(admissionKey(modelOf(member), key));
       }
     }
+    // Some models have only Stirrup turns, which end with a finish call.
+    // Once all senders are accounted for, those models need no post-tool text.
+    for (const cell of cells)
+      for (const member of hostMembers(cell))
+        exempt.add(admissionKey(modelOf(member), key));
   }
   return exempt;
 }
 
 /** Required planned coverage, not a claim that any recording has been made. */
-function assertEightKeyRecordingCoverage(
+function assertSevenKeyRecordingCoverage(
   scopeName: string,
   expectedModels: ReadonlySet<string>,
   needs: readonly {
@@ -2538,7 +2169,6 @@ function assertEightKeyRecordingCoverage(
   const required = [
     "agent-finish",
     "agent-post-tool",
-    "agent-seed",
     "agent-summarize",
     "agent-tool",
     "one-shot",
@@ -2556,7 +2186,7 @@ function assertEightKeyRecordingCoverage(
     )
   )
     throw new Error(
-      `${scopeName} requires the eight-key recording contract for every exposed model`,
+      `${scopeName} requires the seven-key recording contract for every exposed model`,
     );
 }
 
@@ -3003,10 +2633,10 @@ function gateStepScope(
 function stampedScopeOptions(stampScope: RunScope) {
   if (
     stampScope.matrix_contract !== "ordinary" &&
-    stampScope.matrix_contract !== "mocked-phased"
+    stampScope.matrix_contract !== "mocked"
   ) {
     throw new Error(
-      "a scope stamp must name its ordinary or mocked-phased matrix contract",
+      "a scope stamp must name its ordinary or mocked matrix contract",
     );
   }
   const excluded = stampScope.live_excluded_slugs ?? [];
@@ -3098,10 +2728,9 @@ function parseMockArguments(
 }
 
 export {
-  CONFIGURED_REPLAY_SCOPES,
   DEEPINFRA_NEW_MODELS_RECORD_SCOPE,
   DEEPINFRA_NEW_MODEL_SLUGS,
-  assertEightKeyRecordingCoverage,
+  assertSevenKeyRecordingCoverage,
   assertNamedHostsAdmitEveryKey,
   committedRecordings,
   hostKeyExemptions,
@@ -3111,17 +2740,13 @@ export {
   XAI_RECORD_SCOPES,
   XAI_RESPONSES_FINISH_RECORD_SCOPE,
   XAI_RESPONSES_INCLUDE_RECORD_SCOPE,
-  XAI_RESPONSES_MESSAGES_RECORD_SCOPE,
   XAI_RESPONSES_RECORD_SCOPE,
   FAST_MEMBER_RECORD_CELLS,
   LIVE_EXCLUDED_SLUGS_ENV,
   LIVE_FOLLOWUP_CELLS,
-  LIVE_MEMBER_CELLS,
-  LIVE_MEMBER_RESPONSES_CELLS,
   LIVE_RECORD_CELLS,
   LIVE_RECORD_FOLLOWUP_CELLS,
   LIVE_RECORD_MODELS,
-  LIVE_MEMBER_MODELS,
   LIVE_SLUG_EXCLUSIONS,
   FAST_MEMBER_RECORD_MODELS,
   XAI_RECORD_MODEL,

@@ -176,6 +176,11 @@ fn refuses_fields_cohere_cannot_carry() {
     );
     assert_eq!(refused(json!({"topK": 501})), ["$.topK"]);
     assert_eq!(
+        refused(json!({"logprobs": {"enabled": true}})),
+        ["$.logprobs"]
+    );
+    assert!(refused(json!({"logprobs": {"enabled": false}})).is_empty());
+    assert_eq!(
         refused(json!({"stop": ["a", "b", "c", "d", "e", "f"]})),
         ["$.stop"]
     );

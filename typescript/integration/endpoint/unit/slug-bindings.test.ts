@@ -1,4 +1,4 @@
-import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
+import { memberSlice } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
@@ -81,6 +81,7 @@ test("shared Group member facts do not lend sibling tools or reasoning efforts",
       operations: [
         {
           operationId: "chat.completions",
+          providerDialectId: "openai.chat-completions",
           effectiveBehaviorBindings: [
             binding("fixture.effort", id === "text" ? ["none"] : ["high"]),
             ...(id === "tools" ? [tools] : []),
@@ -118,7 +119,7 @@ test("shared Group member facts do not lend sibling tools or reasoning efforts",
       .compiledRoute(authority, "fixture/shared", "chat-completions")!
       .deployments.every((member) => member.capabilities.length === 0),
   );
-  authority.deployments[0]!.operations = [];
+  authority.deployments[0]!.operations[0]!.operationId = "fixture.other";
   assert.throws(
     () =>
       pureRoutes.compiledRoute(authority, "fixture/shared", "chat-completions"),
@@ -195,7 +196,6 @@ test("compiled authority is the only supported slug source", () => {
     "gateway",
     "worker-compiled",
     "gateway-compiled",
-    "compiled-client",
   ] as const) {
     assert.equal(slugSourceFor(target, {}), "compiled-authority");
     assert.throws(
@@ -289,7 +289,7 @@ const largestWindow = (
   );
   return windows.length > 0 &&
     windows.every((window) => typeof window === "number")
-    ? Math.max(...(windows as number[]))
+    ? Math.max(...windows)
     : undefined;
 };
 
@@ -307,11 +307,14 @@ test("each compiled route emits its own group's native wire per dialect", () => 
     const route = compiledRoute(AUTHORITY, group.publicModelId, protocol);
     assert.ok(route !== undefined, `${group.publicModelId} on ${protocol}`);
     assert.equal(route.groupId, group.groupId);
-    const wire = WIRE_OF[singleWireOperation(group).providerDialectId];
+    const unserved = group.operations.filter(
+      (slice) => WIRE_OF[slice.providerDialectId] === undefined,
+    );
     // A provider wire the double does not serve is named, with its reason, by the cover.
-    if (wire === undefined && uncovered.has(group.groupId)) continue;
-    assert.ok(wire, singleWireOperation(group).providerDialectId);
-    wires.add(wire);
+    if (unserved.length > 0 && uncovered.has(group.groupId)) continue;
+    assert.deepEqual(unserved, []);
+    for (const slice of group.operations)
+      wires.add(WIRE_OF[slice.providerDialectId]!);
     // Every provider records as itself, compatible hosts included.
     assert.deepEqual(
       route.deployments.map((deployment) => ({
@@ -322,7 +325,7 @@ test("each compiled route emits its own group's native wire per dialect", () => 
       enabledDeployments(group).map((deployment) => ({
         deploymentId: deployment.deploymentId,
         provider: deployment.providerId,
-        wire,
+        wire: WIRE_OF[memberSlice(group, deployment).providerDialectId],
         model: deployment.upstreamModelId,
       })),
       group.groupId,
@@ -370,7 +373,7 @@ test("the curated native Groups route their declared members, strategy and ceili
           members: deployments.map((deployment) => [
             deployment.deploymentId,
             deployment.upstreamModelId,
-            WIRE_OF[singleWireOperation(group).providerDialectId],
+            WIRE_OF[memberSlice(group, deployment).providerDialectId],
           ]),
         },
         `${slug} on ${protocol}`,
@@ -392,8 +395,7 @@ test("a sealed ModelGroup routes to every candidate's deployments on its own wir
                   AUTHORITY.deploymentGroups
                     .filter((candidate) => candidate.groupId === groupId)
                     .map(
-                      (candidate) =>
-                        singleWireOperation(candidate).providerDialectId,
+                      (candidate) => candidate.operations[0]!.providerDialectId,
                     )[0],
               ),
             ).size > 1,
@@ -444,7 +446,7 @@ test("a sealed ModelGroup routes to every candidate's deployments on its own wir
               (candidate) => candidate.deploymentId === deployment.deploymentId,
             ),
           ),
-          wire: WIRE_OF[singleWireOperation(member).providerDialectId],
+          wire: WIRE_OF[memberSlice(member, deployment).providerDialectId],
         }));
       });
       const route = compiledRoute(
@@ -534,7 +536,11 @@ test("a record run binds a ModelGroup slug to one member's own Groups, and only 
         providerId: "openai",
         upstreamModelId: member,
         operations: [
-          { operationId: "fixture.operation", effectiveBehaviorBindings: [] },
+          {
+            operationId: "fixture.operation",
+            providerDialectId: "openai.responses",
+            effectiveBehaviorBindings: [],
+          },
         ],
       },
     ],
@@ -546,7 +552,10 @@ test("a record run binds a ModelGroup slug to one member's own Groups, and only 
       clientDialectId: dialect,
       deploymentIds: ["fixture-member"],
       operations: [
-        { operationId: "fixture.operation", providerDialectId: dialect },
+        {
+          operationId: "fixture.operation",
+          providerDialectId: "openai.responses",
+        },
       ],
     })),
   };

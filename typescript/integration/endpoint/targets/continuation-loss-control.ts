@@ -81,71 +81,78 @@ export async function startContinuationLossControl(
   let transitioning = false;
   let nextPhase: "prepare" | "inspect-present" | "transition" | "inspect" =
     "prepare";
-  const server = createServer(async (request, response) => {
-    try {
-      if (request.method !== "POST" || request.url !== `/${capability}`)
-        throw new Error("invalid continuation fixture capability");
-      const body = (await readJsonBody(request, 4096)) as {
-        cellId?: string;
-        phase?: string;
-      };
-      const cell = cells.get(body.cellId ?? "");
-      if (cell === undefined || transitioning)
-        throw new Error("unknown or concurrent continuation fixture cell");
-      if (body.phase === "cancel") {
-        if (active !== undefined && active !== cell.id)
-          throw new Error(
-            "continuation fixture cancellation has no matching cell",
+  const server = createServer(
+    (request, response) =>
+      void (async () => {
+        try {
+          if (request.method !== "POST" || request.url !== `/${capability}`)
+            throw new Error("invalid continuation fixture capability");
+          const body = (await readJsonBody(request, 4096)) as {
+            cellId?: string;
+            phase?: string;
+          };
+          const cell = cells.get(body.cellId ?? "");
+          if (cell === undefined || transitioning)
+            throw new Error("unknown or concurrent continuation fixture cell");
+          if (body.phase === "cancel") {
+            if (active !== undefined && active !== cell.id)
+              throw new Error(
+                "continuation fixture cancellation has no matching cell",
+              );
+            active = undefined;
+            nextPhase = "prepare";
+            response.writeHead(200, { "content-type": "application/json" });
+            response.end(JSON.stringify({ cancelled: true }));
+            return;
+          }
+          if (
+            body.phase !== "prepare" &&
+            body.phase !== "inspect-present" &&
+            body.phase !== "transition" &&
+            body.phase !== "inspect"
+          )
+            throw new Error("unknown continuation fixture phase");
+          if (body.phase !== "prepare" && active !== cell.id)
+            throw new Error(
+              "continuation fixture transition has no matching seed",
+            );
+          if (body.phase === "prepare" && active !== undefined)
+            throw new Error(
+              "continuation fixture previous cell was not inspected",
+            );
+          if (body.phase !== nextPhase)
+            throw new Error("continuation fixture phase is out of order");
+          transitioning = true;
+          const phase =
+            await control[
+              body.phase === "inspect-present" ? "inspect" : body.phase
+            ](cell);
+          active = body.phase === "inspect" ? undefined : cell.id;
+          nextPhase =
+            body.phase === "prepare"
+              ? "inspect-present"
+              : body.phase === "inspect-present"
+                ? "transition"
+                : body.phase === "transition"
+                  ? "inspect"
+                  : "prepare";
+          response.writeHead(200, { "content-type": "application/json" });
+          response.end(JSON.stringify(phase));
+        } catch (error) {
+          response.writeHead(500, { "content-type": "application/json" });
+          response.end(
+            JSON.stringify({
+              error:
+                error instanceof Error
+                  ? error.message
+                  : "continuation fixture failed",
+            }),
           );
-        active = undefined;
-        nextPhase = "prepare";
-        response.writeHead(200, { "content-type": "application/json" });
-        response.end(JSON.stringify({ cancelled: true }));
-        return;
-      }
-      if (
-        body.phase !== "prepare" &&
-        body.phase !== "inspect-present" &&
-        body.phase !== "transition" &&
-        body.phase !== "inspect"
-      )
-        throw new Error("unknown continuation fixture phase");
-      if (body.phase !== "prepare" && active !== cell.id)
-        throw new Error("continuation fixture transition has no matching seed");
-      if (body.phase === "prepare" && active !== undefined)
-        throw new Error("continuation fixture previous cell was not inspected");
-      if (body.phase !== nextPhase)
-        throw new Error("continuation fixture phase is out of order");
-      transitioning = true;
-      const phase =
-        await control[
-          body.phase === "inspect-present" ? "inspect" : body.phase
-        ](cell);
-      active = body.phase === "inspect" ? undefined : cell.id;
-      nextPhase =
-        body.phase === "prepare"
-          ? "inspect-present"
-          : body.phase === "inspect-present"
-            ? "transition"
-            : body.phase === "transition"
-              ? "inspect"
-              : "prepare";
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify(phase));
-    } catch (error) {
-      response.writeHead(500, { "content-type": "application/json" });
-      response.end(
-        JSON.stringify({
-          error:
-            error instanceof Error
-              ? error.message
-              : "continuation fixture failed",
-        }),
-      );
-    } finally {
-      transitioning = false;
-    }
-  });
+        } finally {
+          transitioning = false;
+        }
+      })(),
+  );
   const origin = await listenLoopback(server);
   return { url: `${origin}/${capability}`, stop: () => closeServer(server) };
 }

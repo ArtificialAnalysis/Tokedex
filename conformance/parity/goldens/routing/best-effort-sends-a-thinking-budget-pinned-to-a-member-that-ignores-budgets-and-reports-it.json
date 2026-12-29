@@ -1,0 +1,112 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/best-effort-sends-a-thinking-budget-pinned-to-a-member-that-ignores-budgets-and-reports-it",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-provider": "minimax"
+        },
+        "body": {
+          "model": "fixture/levelless-second-messages",
+          "max_tokens": 2048,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "thinking": {
+            "type": "enabled",
+            "budget_tokens": 1024
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "minimax-messages--MiniMax-M3--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.reasoning.thinking_budget_unhonoured\",\"path\":\"$.reasoning.budgetTokens\",\"feature\":\"a manual thinking budget\",\"action\":\"forward_unhonoured\",\"source\":\"reasoning.thinking_budget_ignored\",\"target\":\"unchanged\",\"reason\":\"The model takes this control on the wire but does not honour it, so it is sent unchanged without its guarantee. Requested mode=manual, budgetTokens=1024. Effective mode=manual, budgetTokens=1024.\",\"providerProfileId\":\"anthropic:messages\",\"reasoning\":{\"requested\":{\"mode\":\"manual\",\"budgetTokens\":1024},\"effective\":{\"mode\":\"manual\",\"budgetTokens\":1024}}}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "MiniMax-M3",
+          "x-tokedex-provider": "minimax",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "fixture/levelless-second-messages",
+          "content": [
+            {
+              "type": "text",
+              "text": "ready λ"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "MiniMax-M3",
+        "max_tokens": 2048,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ],
+        "thinking": {
+          "type": "enabled",
+          "budget_tokens": 1024
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "ready λ",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "fixture/levelless-second-messages",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "1d783b3237f2bfd08ffa249056469a370ad352eaea20aea47f615872dbf96e86"
+}

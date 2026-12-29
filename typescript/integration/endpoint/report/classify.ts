@@ -362,8 +362,6 @@ function errorDetails(error: unknown) {
     providerDispatched,
     dispatchObserved: authoritativeProviderDispatch,
     clientRejectedBeforeGateway,
-    clientCompactions: details.clientCompactions,
-    clientSeed: details.clientSeed,
     gatewayAttempted,
     status,
     body,

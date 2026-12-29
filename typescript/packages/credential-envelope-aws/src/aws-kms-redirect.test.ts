@@ -9,7 +9,7 @@ import { AwsKmsKeyWrapper as PublicAwsKmsKeyWrapper, isRetryable as publicIsRetr
 for (const status of [301, 302, 303, 307, 308]) for (const operation of ['GenerateDataKey', 'Decrypt', 'ReEncrypt']) {
   test(`KMS ${operation} HTTP ${status} fails without forwarding signed credentials or body to a same-origin target`, async () => {
     const requests: { path: string | undefined; method: string | undefined; authorization: string | undefined; token: string | undefined; target: string | undefined; body: string }[] = [];
-    const server = createServer(async (request, response) => {
+    const server = createServer((request, response) => void (async () => {
       let body = '';
       for await (const chunk of request) body += String(chunk);
       requests.push({ path: request.url, method: request.method, authorization: request.headers.authorization,
@@ -18,7 +18,7 @@ for (const status of [301, 302, 303, 307, 308]) for (const operation of ['Genera
         KeyId: 'synthetic-kek', CiphertextBlob: 'AQID', Plaintext: Buffer.alloc(32).toString('base64'),
       }));
       else response.writeHead(status, { location: '/target' }).end('{}');
-    });
+    })());
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const address = server.address();

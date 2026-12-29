@@ -33,9 +33,9 @@ import { providerAllowed, evaluateModelGroupSelection } from '@tokedex/engine';
 import { OPERATOR_PROVIDER_ID } from '@tokedex/custom-models';
 import { getInstalledModelGroupStrategies, getInstalledRuntime } from '@tokedex/provider-runtime-assets/installed-runtime';
 import { validateModelMetadataArtifact } from '@tokedex/provider-configuration/model-metadata';
-import { isCustomMember, type AdminAddressRow, type AdminIntent, type AdminModelGroup } from './admin-configuration.js';
+import { isCustomMember, type AdminAddressRow, type AdminIntent, type AdminModelGroup } from './admin-intent.js';
 import { AdminIntentError, AdminModelGroupAddressError, AdminModelGroupError, AdminReferencedGroupError, quote } from './admin-intent-errors.js';
-import type { CompiledGatewayAuthoring } from './authoring.js';
+import { parsedDocument, type CompiledGatewayAuthoring } from './authoring.js';
 import { releaseSlug } from './model-releases.js';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -97,13 +97,13 @@ export interface OperatorModelGroupContext {
 
 export function operatorModelGroupContext(
   baseline: CompiledGatewayAuthoring,
-  tenant: TenantConfiguration = TenantConfigurationSchema.parse(baseline.tenantConfiguration),
+  tenant: TenantConfiguration = parsedDocument(TenantConfigurationSchema, baseline.tenantConfiguration),
   operatorStrategies: Readonly<Record<string, StrategyTree>> = {},
 ): OperatorModelGroupContext {
   const sealed = modelGroupSources(baseline);
   const metadata = sealed.modelMetadata === undefined ? undefined : validateModelMetadataArtifact(sealed.modelMetadata);
   const deployments = new Map(tenant.deployments.map((deployment) => [deployment.deploymentId, deployment.endpointId]));
-  const catalogue = CatalogueArtifactSchema.parse(baseline.catalogue);
+  const catalogue = parsedDocument(CatalogueArtifactSchema, baseline.catalogue);
   const apis = new Map(catalogue.providerApis.map((api) => [api.providerApiId, api.providerId]));
   const providers = new Map(catalogue.endpoints.map((endpoint) => [endpoint.endpointId, apis.get(endpoint.providerApiId)!]));
   const sources = new Map(tenant.deploymentGroups.map((group) => [group.groupId, group]));
@@ -114,7 +114,7 @@ export function operatorModelGroupContext(
   return {
     sources,
     modelIdOf: groupModelResolver(tenant, baseline.catalogue),
-    strategies: ModelGroupStrategyRegistrySnapshotSchema.parse(sealed.modelGroupStrategyRegistry).strategies,
+    strategies: parsedDocument(ModelGroupStrategyRegistrySnapshotSchema, sealed.modelGroupStrategyRegistry).strategies,
     ...(captured === undefined ? {} : { metadata: indexModelMetadata(captured) }),
     rankingVariants: (modelId) => variants.get(modelId) ?? [],
     displayName: (modelId) => names.get(modelId) ?? 'Unnamed model',
@@ -453,7 +453,7 @@ function operatorModelGroup(compiledId: string, address: string, authored: Admin
 
 /** A Group's canonical model, as its deployments' endpoints name it. */
 function groupModelResolver(tenant: TenantConfiguration, catalogueValue: unknown): (group: DeploymentGroup) => string | undefined {
-  const catalogue = CatalogueArtifactSchema.parse(catalogueValue);
+  const catalogue = parsedDocument(CatalogueArtifactSchema, catalogueValue);
   const endpoints = new Map(catalogue.endpoints.map((endpoint) => [endpoint.endpointId, endpoint.modelId]));
   const deployments = new Map(tenant.deployments.map((deployment) => [deployment.deploymentId, deployment.endpointId]));
   return (group) => {

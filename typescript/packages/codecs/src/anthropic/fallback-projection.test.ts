@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import { FidelityError } from '@tokedex/core/ir';
-import { ANTHROPIC_MESSAGES_PROFILE, decodeAnthropicResponse } from './canonical.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from './provider/profile.js';
+import { decodeAnthropicResponse } from './provider/decode-response.js';
 import { CheckedAnthropicNativeProjection } from './fallback-projection.js';
 
 const context = { profile: ANTHROPIC_MESSAGES_PROFILE, publicResponseIdFor: () => 'public' };
@@ -61,6 +62,15 @@ describe('checked native fallback projection', () => {
     bounded.capture(bounded.snapshot(message(), false)!, false);
     assert.deepEqual(bounded.blocks(), []);
     assert.throws(() => bounded.assertSupported(), (error: unknown) => error instanceof FidelityError && error.phase === 'response');
+  });
+  it('refuses an answer without usage, buffered and streamed', () => {
+    for (const usage of [undefined, null, {}]) {
+      const projection = new CheckedAnthropicNativeProjection(8192);
+      const refused = (raw: unknown, stream: boolean) => assert.throws(() => projection.snapshot(raw, stream), /fallback usage is missing/, JSON.stringify(raw));
+      refused({ ...message(), usage }, false);
+      refused({ type: 'message_start', message: { ...message(), content: [], stop_reason: null, usage } }, true);
+      refused({ type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage }, true);
+    }
   });
   it('refuses unknown semantic stream fields instead of silently dropping them', () => {
     const projection = new CheckedAnthropicNativeProjection(8192);

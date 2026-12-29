@@ -1,0 +1,61 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "togetherai",
+  "responses": {
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast+thinking": {
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "signature": "",
+            "thinking": "The output is AA_MATRIX_TOOL_731. Now call finish with that in reason and empty paths.\n\nWait, the output shows \"AA_MATRIX_TOOL_731\" — but the format is odd: \"AA_MATRIX_TOOL_731\" vs requested \"AA_MATRIX_TOOL_731\". Let me compare character by character.\n\nRequested: AA_MATRIX_TOOL_731\nOutput: AA_MATRIX_TOOL_731\n\nThey look identical... Let me check carefully. \"AA_MATRIX_TOOL_731\" — A A _ M A T R I X _ T O O L _ 7 3 1. Output: \"AA_MATRIX_TOOL_731\". Hmm, I need to verify character by character. The displayed output is \"AA_MATRIX_TOOL_731\" which appears to be the same. Yes it's identical.\n\nCall finish.",
+            "type": "thinking"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01a29f882c0773a78c4cb564",
+            "input": {
+              "paths": [],
+              "reason": "Ran `printf AA_MATRIX_TOOL_731` exactly once; the command output AA_MATRIX_TOOL_731 and changed no files, so the paths array is empty."
+            },
+            "name": "finish",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_8432b23b3a163ece",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "not_available",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 200
+          },
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

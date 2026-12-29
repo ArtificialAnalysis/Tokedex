@@ -56,12 +56,6 @@ export function indexGroupsRecordPlan(
     {
       subject: terra!,
       scenario: "agent-tool-turn",
-      client: "codex-cli",
-      protocol: "responses",
-    },
-    {
-      subject: terra!,
-      scenario: "agent-tool-turn",
       client: "stirrup-agent",
       protocol: "responses",
     },

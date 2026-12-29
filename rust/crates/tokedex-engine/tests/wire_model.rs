@@ -23,9 +23,9 @@ impl HttpTransport for Replay {
         _: RequestContext,
     ) -> Result<HttpResponse, RouterError> {
         let response = if request.body.get("contents").is_some() {
-            json!({"candidates":[{"index":0,"content":{"role":"model","parts":[{"text":"done"}]},"finishReason":"STOP"}]})
+            json!({"candidates":[{"index":0,"content":{"role":"model","parts":[{"text":"done"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":1,"candidatesTokenCount":1,"totalTokenCount":2}})
         } else {
-            json!({"id":"fixture","choices":[{"index":0,"message":{"role":"assistant","content":"done"},"finish_reason":"stop"}]})
+            json!({"id":"fixture","choices":[{"index":0,"message":{"role":"assistant","content":"done"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}})
         };
         self.0.lock().unwrap().push(request);
         Ok(HttpResponse::bytes(200, response.to_string()))

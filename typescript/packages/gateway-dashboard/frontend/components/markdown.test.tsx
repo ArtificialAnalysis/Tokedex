@@ -11,7 +11,7 @@ type Node = DefaultTreeAdapterTypes.Node;
 type Element = DefaultTreeAdapterTypes.Element;
 const html = (text: string) => renderToStaticMarkup(<Markdown text={text} />);
 function elements(node: Node): Element[] {
-  const own = 'tagName' in node ? [node as Element] : [];
+  const own = 'tagName' in node ? [node] : [];
   return [...own, ...('childNodes' in node ? node.childNodes.flatMap(elements) : [])];
 }
 const tags = (markup: string) => elements(parseFragment(markup) as unknown as Node).map((element) => element.tagName);
@@ -54,7 +54,7 @@ describe('playground Markdown', () => {
       '![tracker](https://example.com/pixel.png)',
     ].join('\n');
     const markup = html(reply);
-    const found = elements(parseFragment(markup) as unknown as Node);
+    const found = elements(parseFragment(markup));
     assert.deepEqual([...new Set(found.map((element) => element.tagName))].sort(), ['code', 'div', 'p', 'span', 'table', 'tbody', 'td', 'th', 'thead', 'tr'], markup);
     assert.ok(found.every((element) => element.attrs.every(({ name }) => name === 'class')), 'no attribute but class');
     assert.ok(markup.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), 'the script shows as its text');

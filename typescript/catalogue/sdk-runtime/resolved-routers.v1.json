@@ -1,13 +1,13 @@
 {
   "schemaVersion": "resolved-router-sidecar.v1",
-  "revision": "sha256:e6b701b6e22060c95aa342dc92b10a9911cff573d318c304a68d4ac4cc0a288e",
-  "contentDigest": "sha256:fd73a07c39072d4a244ca2b55227cb387453e23a82b65ba5ea2d4010ac9488d4",
+  "revision": "sha256:3bae2d0a6251842ac7d23b99252981a654e260ef4ca454026995e7576194c9e7",
+  "contentDigest": "sha256:0ba881504ac7a689ae680edb0f9c5ac6fecda57b457db950f534aee1c0093525",
   "revisionInputs": {
-    "catalogueRevision": "sha256:d7c357f099e169b7693c4196a1006abb95c981498b055cc2afbc8bf604a3e5e1",
-    "configurationRevision": "sha256:f4cde73ff7260b4bddcbd5bf7dd3d4b52fe5fc4370d8830b8191372fe5d414ac",
-    "configurationContentDigest": "sha256:87747a96fcce4bd78bb1e1694a532a3de93f8b01063f4e805b89739b8b851c17",
-    "modelMetadataContentDigest": "sha256:529f253a6c0fc2ff66a5386d3ed570bb2a17ef5816d411075b8d0bd343429539",
-    "selectionFactsDigest": "sha256:c91aa8717af6d0ef89bb3eeff3d902a30c7c17b475352158d07d6c065bc0b540",
+    "catalogueRevision": "sha256:f59e79816e2447345c8354c4b99acc902339f40ce04e7be63290bfc71b790f1c",
+    "configurationRevision": "sha256:5f43c357b8a55a0908646b62123a651ee40c598213aa63d2a7551ad36b32b870",
+    "configurationContentDigest": "sha256:2c0032dfdd189d9887d95f7befa5d9ec95108ce0d889acc108fb67251213dcf8",
+    "modelMetadataContentDigest": "sha256:fa9a8afa208a20793f7ec56123300f713560002d913cc9c678d01a3b4759c0ae",
+    "selectionFactsDigest": "sha256:8a1e7c6e1fcc0202f7646852b15baa3bd94047916a6af0da44a1c535efc3a6f7",
     "routerStrategyRegistryDigest": "sha256:d8562b75e56c1c7537f076a81ceb5a38e9c96468ada999aaf0c1b0713ae8738b",
     "resolverVersion": "catalogue-own-groups.v1"
   },
@@ -15,7 +15,7 @@
     {
       "id": "aa-cheapest-30-intelligence",
       "publicModelId": "aa/cheapest-30-intelligence",
-      "routerDefinitionVersion": "sha256:ece2180ccc37301bb744de4cf78919f05ed412fddcc2d64d32a8ec3a499f3971",
+      "routerDefinitionVersion": "sha256:12276884f905c79b2728a6c94fdeb49a56344776f1ffee4d5ab8455d9449d77b",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-30-intelligence",
@@ -692,6 +692,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "reasoning.control",
               "streaming.lifecycle",
               "tools.function-roundtrip"
@@ -821,6 +822,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "reasoning.control",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
@@ -951,6 +953,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "reasoning.control",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
@@ -965,7 +968,7 @@
     {
       "id": "aa-cheapest-40-intelligence",
       "publicModelId": "aa/cheapest-40-intelligence",
-      "routerDefinitionVersion": "sha256:74094b08c062c75830eb7b988cba0ba10969480a9f1f0c5a8df831a85be2b48a",
+      "routerDefinitionVersion": "sha256:39f8ff8514a87f201096378600285b8151d9a62e819867b6108955a8e6abac66",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-40-intelligence",
@@ -1266,6 +1269,7 @@
               "conversation.history",
               "input.file",
               "input.image",
+              "output.json-schema",
               "reasoning.control",
               "streaming.lifecycle",
               "tools.function-roundtrip"
@@ -1325,6 +1329,7 @@
               "conversation.history",
               "input.file",
               "input.image",
+              "output.json-schema",
               "reasoning.control",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
@@ -1385,6 +1390,7 @@
               "conversation.history",
               "input.file",
               "input.image",
+              "output.json-schema",
               "reasoning.control",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
@@ -1399,7 +1405,7 @@
     {
       "id": "aa-cheapest-50-intelligence",
       "publicModelId": "aa/cheapest-50-intelligence",
-      "routerDefinitionVersion": "sha256:bcabceb5106bb92aa9e89aa18c7a5eed0c00b6fa2834658825bea9cc39d8c383",
+      "routerDefinitionVersion": "sha256:8fd1ce023e9ec2b3227e8c28376f52ef1a2fd4737d062cb5ee744722206ca506",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-50-intelligence",
@@ -1679,6 +1685,7 @@
               "conversation.history",
               "input.file",
               "input.image",
+              "output.json-schema",
               "reasoning.control",
               "streaming.lifecycle",
               "tools.function-roundtrip"
@@ -1734,6 +1741,7 @@
               "conversation.history",
               "input.file",
               "input.image",
+              "output.json-schema",
               "reasoning.control",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
@@ -1790,6 +1798,7 @@
               "conversation.history",
               "input.file",
               "input.image",
+              "output.json-schema",
               "reasoning.control",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
@@ -1804,7 +1813,7 @@
     {
       "id": "aa-cost-per-task",
       "publicModelId": "aa/cheapest",
-      "routerDefinitionVersion": "sha256:4ed6f2fe41a9e0050e7f182559829fbf24910579188c6e780f0d5adb5ae6ae9a",
+      "routerDefinitionVersion": "sha256:6b1759b1a76de7e5a22257cce02acae51fecbf63dd8b6912725196f8f12c8b24",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cost-per-task",
@@ -3080,6 +3089,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
@@ -3324,6 +3334,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
               "tools.function-roundtrip"
@@ -3569,6 +3580,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
               "tools.function-roundtrip"
@@ -3582,7 +3594,7 @@
     {
       "id": "aa-fastest-40-intelligence",
       "publicModelId": "aa/fastest-40-intelligence",
-      "routerDefinitionVersion": "sha256:56909b9d89a372cc7e06fbe8189c877797b6ef0f04521ab7a0f51e54af71a110",
+      "routerDefinitionVersion": "sha256:4201d96571e8f84f1fd9c22cc50d3cd6afff4b003057a7cc74a933224fd5069b",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-fastest-40-intelligence",
@@ -3883,6 +3895,7 @@
               "conversation.history",
               "input.file",
               "input.image",
+              "output.json-schema",
               "reasoning.control",
               "streaming.lifecycle",
               "tools.function-roundtrip"
@@ -3942,6 +3955,7 @@
               "conversation.history",
               "input.file",
               "input.image",
+              "output.json-schema",
               "reasoning.control",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
@@ -4002,6 +4016,7 @@
               "conversation.history",
               "input.file",
               "input.image",
+              "output.json-schema",
               "reasoning.control",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
@@ -4016,7 +4031,7 @@
     {
       "id": "aa-fastest-under-1-dollars-per-task",
       "publicModelId": "aa/fastest-under-1-dollars-per-task",
-      "routerDefinitionVersion": "sha256:badf399805bbad94629740d1a24f476c63bd27b9234634bb7b1c6a8aca5fae4d",
+      "routerDefinitionVersion": "sha256:aff854b6afccc2fb4eebe39f4d1c4884e8594dc301f3e07aec0969b1bc6c69fb",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-fastest-under-1-dollars-per-task",
@@ -4798,6 +4813,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
@@ -4946,6 +4962,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
               "tools.function-roundtrip"
@@ -5095,6 +5112,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
               "tools.function-roundtrip"
@@ -5108,7 +5126,7 @@
     {
       "id": "aa-intelligence",
       "publicModelId": "aa/most-intelligent",
-      "routerDefinitionVersion": "sha256:840f96a312c1083fa19797714434985ba7f8c5cb5fa8b0a0219839488eac0417",
+      "routerDefinitionVersion": "sha256:eab69af5e2de02de80b97c3c035941bb268449d0bc858b840f54fff37fa7c5a2",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-intelligence",
@@ -6384,6 +6402,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
@@ -6628,6 +6647,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
               "tools.function-roundtrip"
@@ -6873,6 +6893,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
               "tools.function-roundtrip"
@@ -6886,7 +6907,7 @@
     {
       "id": "aa-most-intelligent-under-1-dollars-per-task",
       "publicModelId": "aa/most-intelligent-under-1-dollars-per-task",
-      "routerDefinitionVersion": "sha256:2e42d03591c5a53d28653253d3c3a32b3c19ad651852d5b7e99d524a339bbc94",
+      "routerDefinitionVersion": "sha256:63a204e7be10bfc9bffc83c42469e0e1cc9779fbd3903bd122a97956104dacf1",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-most-intelligent-under-1-dollars-per-task",
@@ -7668,6 +7689,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
@@ -7816,6 +7838,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
               "tools.function-roundtrip"
@@ -7965,6 +7988,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
               "tools.function-roundtrip"
@@ -7978,7 +8002,7 @@
     {
       "id": "aa-most-intelligent-under-5-dollars-per-task",
       "publicModelId": "aa/most-intelligent-under-5-dollars-per-task",
-      "routerDefinitionVersion": "sha256:f8d2c1b325af67a09494fac6b7d8722068c0ca9e5eddc3a4be740ed04be2ef25",
+      "routerDefinitionVersion": "sha256:949739a18c8135242788f4195a13333304aad20a7e3e1ff5642fab2e05dcaecd",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-most-intelligent-under-5-dollars-per-task",
@@ -9180,6 +9204,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
@@ -9408,6 +9433,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
               "tools.function-roundtrip"
@@ -9637,6 +9663,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
               "tools.function-roundtrip"
@@ -9650,7 +9677,7 @@
     {
       "id": "aa-time-per-task",
       "publicModelId": "aa/fastest",
-      "routerDefinitionVersion": "sha256:cc8802c333c32fcaeced5d72163036006397fd32d8d1a944adefec646a24250b",
+      "routerDefinitionVersion": "sha256:a861c90c8e925068b4dd34731d3760445f363806eea4731403a3b87cdeb63b0f",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-time-per-task",
@@ -10926,6 +10953,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
@@ -11170,6 +11198,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
               "tools.function-roundtrip"
@@ -11415,6 +11444,7 @@
             ],
             "capabilities": [
               "conversation.history",
+              "output.json-schema",
               "streaming.lifecycle",
               "tools.custom-roundtrip",
               "tools.function-roundtrip"

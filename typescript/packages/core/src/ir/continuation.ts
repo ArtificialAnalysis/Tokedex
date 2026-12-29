@@ -1,16 +1,14 @@
+import type { CanonicalResponse, ModelInvocationResult } from './response.js';
+import type { CanonicalResponseRequest } from './request.js';
 import type {
-  CanonicalResponse,
-  CanonicalResponseRequest,
   ContinuationLeaseLookup,
   ContinuationLookupKey,
   ContinuationReason,
   ContinuationToolCallReplay,
-  InputItem,
-  ModelInvocationResult,
-  OutputItem,
   ProviderContinuationLease,
   ContinuationLeaseStore,
-} from './types.js';
+} from './continuation-types.js';
+import type { InputItem, OutputItem } from './items.js';
 import { continuationKeyId } from '../internal/continuation-key.js';
 import { ProviderReplayStateSchema } from './schemas.js';
 import { assertContinuationNativeWitnessLease, cloneProviderContinuationLease, pruneContinuationNativeWitness } from './native-witness.js';
@@ -318,7 +316,8 @@ export function openContinuationFromResponse(
  */
 export function continuableTerminalResponse(response: CanonicalResponse): boolean {
   return response.status === 'completed'
-    || (response.status === 'incomplete' && response.termination?.reason === 'length');
+    // Anthropic requires a turn that never matched its schema to stay out of the history.
+    || (response.status === 'incomplete' && response.termination?.reason === 'length' && response.termination.nativeReason !== 'schema_enforcement_failed');
 }
 
 /** Merges the open continuations of every continuable response in a result; undefined when none is open. */

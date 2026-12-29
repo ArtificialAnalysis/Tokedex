@@ -19,11 +19,13 @@ pub fn lossless_transform(path: &str, feature: &str, reason: Option<&str>) -> Fi
         ..unsupported(path, feature, reason)
     }
 }
+/// Raises each issue no request may be sent with: what the target cannot do, and a loss that no
+/// reviewed degradation approved, which would be among the report's degradations instead.
 pub fn assert_supported(report: &FidelityReport) -> Result<(), RouterError> {
     let issues = report
         .issues
         .iter()
-        .filter(|issue| issue.fidelity == Fidelity::Unsupported)
+        .filter(|issue| issue.fidelity >= Fidelity::LossyTransform)
         .cloned()
         .collect::<Vec<_>>();
     if !issues.is_empty() {
@@ -220,6 +222,12 @@ pub fn validate_provider_degradations(profile: &Value) -> Result<(), RouterError
                 ) | (
                     "provider.degradation.output.stop_sequences_unhonoured",
                     Some("$.stop")
+                ) | (
+                    "provider.degradation.reasoning.thinking_budget_unhonoured",
+                    Some("$.reasoning.budgetTokens")
+                ) | (
+                    "provider.degradation.reasoning.effort_unhonoured",
+                    Some("$.reasoning.effort")
                 )
             );
             if !allowed || rule["semantic"] != "operational" || rule.get("relatedPaths").is_some() {
@@ -325,6 +333,7 @@ pub fn evaluate_provider_degradations(
                 .ok_or_else(|| invalid("$.profile", "invalid degradation"))?;
             object.remove("when");
             object.remove("semantic");
+            object.remove("namesRelatedPaths");
             object.insert("providerProfileId".into(), profile["id"].clone());
             output.push(serde_json::from_value(value).map_err(|_| {
                 invalid("$.profile.degradations", "invalid degradation descriptor")
@@ -339,10 +348,18 @@ pub fn apply_provider_degradations(
     issues: Vec<FidelityIssue>,
     policy: FidelityPolicy,
 ) -> Result<FidelityReport, RouterError> {
+    // What some rules give up is known only from the request, so the report names those paths.
+    let names_paths = |code: &str| {
+        profile["degradations"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|rule| rule["code"] == code && rule["namesRelatedPaths"] == true)
+    };
     let approved = evaluate_provider_degradations(profile, features, policy)?
         .into_iter()
-        .filter(|rule| {
-            issues.iter().any(|issue| {
+        .filter_map(|mut rule| {
+            let issue = issues.iter().find(|issue| {
                 issue.fidelity == Fidelity::Unsupported
                     && issue.code.as_ref() == Some(&rule.code)
                     && (issue.path == rule.path
@@ -350,7 +367,11 @@ pub fn apply_provider_degradations(
                             .related_paths
                             .as_ref()
                             .is_some_and(|paths| paths.contains(&issue.path)))
-            })
+            })?;
+            if issue.related_paths.is_some() && names_paths(&rule.code) {
+                rule.related_paths.clone_from(&issue.related_paths);
+            }
+            Some(rule)
         })
         .collect::<Vec<_>>();
     let remaining = issues

@@ -39,7 +39,6 @@ export const SENTINELS: ReadonlyArray<readonly [string, string]> = [
   ['virtual key', VIRTUAL_KEY],
 ];
 
-const BOOT_TIMEOUT_MS = 30_000;
 // Keep listening briefly after the banner so anything the runtime prints
 // immediately AFTER it (a warning, a second banner, a journal line) is captured
 // too — the point is the whole startup surface, not one formatter's return.
@@ -57,8 +56,9 @@ export function combined(run: CliRun): string {
 
 /**
  * Boot the CLI in `home` and resolve once it has printed its listening banner
- * (plus a short drain window), then terminate it. Rejects if it exits early or
- * never gets there — a test that silently scanned empty output would "pass".
+ * (plus a short drain window), then terminate it. Rejects if it exits early — a
+ * test that silently scanned empty output would "pass". One that never gets
+ * there fails at the suite's hang ceiling, and teardown stops it.
  */
 export function runGatewayUntilBanner(home: string, args: ReadonlyArray<string> = [], extraEnv: Readonly<Record<string, string>> = {}): Promise<CliRun> {
   return new Promise((resolve, reject) => {
@@ -83,15 +83,12 @@ export function runGatewayUntilBanner(home: string, args: ReadonlyArray<string> 
     const stop = (err?: Error): void => {
       if (settled) return;
       settled = true;
-      clearTimeout(deadline);
       if (drain !== undefined) clearTimeout(drain);
-      // SETTLE ONLY ONCE THE CHILD IS ACTUALLY DEAD. This used to fire SIGTERM
-      // and resolve immediately, leaving a live gateway flushing its journal
-      // into the temp HOME while the suite moved on — and `after()` then raced
-      // it to `rm(root)`, intermittently failing with
-      // `ENOTEMPTY: rmdir '.../.tokedex/events'`. That surfaces as a
-      // FILE-LEVEL `hookFailed`: a failure with a count but no test name, which
-      // is exactly the shape that made this flake hard to attribute.
+      // SETTLE ONLY ONCE THE CHILD IS ACTUALLY DEAD. Resolving at SIGTERM would
+      // leave a live gateway flushing its journal into the temp HOME while
+      // `after()` races it to `rm(root)`, intermittently failing with
+      // `ENOTEMPTY: rmdir '.../.tokedex/events'` as a FILE-LEVEL `hookFailed`
+      // that names no test.
       void terminate(child, 'gateway').then(
         () => (err !== undefined ? reject(err) : resolve({ stdout, stderr })),
         (terminateError: unknown) =>
@@ -99,14 +96,9 @@ export function runGatewayUntilBanner(home: string, args: ReadonlyArray<string> 
       );
     };
 
-    const deadline = setTimeout(() => {
-      stop(new Error(`gateway printed no startup banner within ${BOOT_TIMEOUT_MS}ms.\nstdout:\n${stdout}\nstderr:\n${stderr}`));
-    }, BOOT_TIMEOUT_MS);
-
     child.stdout.on('data', (chunk: Buffer) => {
       stdout += chunk.toString('utf8');
       if (drain === undefined && /listening on/.test(stdout)) {
-        clearTimeout(deadline);
         drain = setTimeout(() => stop(), POST_BANNER_DRAIN_MS);
       }
     });

@@ -304,7 +304,7 @@ export function createMasker(collectFrom: unknown, knownSecrets: readonly string
         if (linkMarked) for (const fragment of text.split(/([&#\s"'<>])/u)) {
           remember(fragment, floored, true); if (exceeded) return;
         }
-        for (const pattern of [linkValue, nestedLinkValue]) for (const match of text.matchAll(pattern)) if (secretParameter(siteAt(pairs, text, match.index, match[2]!, match[3]!), match[2]!, match[3]!)) {
+        for (const pattern of [linkValue, nestedLinkValue]) for (const match of text.matchAll(pattern)) if (secretParameter(siteAt(pairs, text, match.index, match[2]!, match[3]), match[2]!, match[3])) {
           remember(match[3]!, floored, true); remember(match[3]!.replaceAll('+', ' '), floored, true);
           if (exceeded) return;
         }

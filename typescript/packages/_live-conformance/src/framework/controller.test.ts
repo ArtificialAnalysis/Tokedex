@@ -77,11 +77,11 @@ test('authorization and budget casts or object forgeries cannot reach the execut
   const harness = syntheticHarness({ caseCount: 1 });
   const executor = new FakeScenarioExecutor({ 'alpha-bounded': () => ({ status: 'passed' }) });
   await assert.rejects(
-    () => execute({ harness, executor, authorization: { ...harness.authorization } as RunAuthorization }),
+    () => execute({ harness, executor, authorization: { ...harness.authorization } }),
     (error: unknown) => error instanceof ControlRejection && error.code === 'authorization-required',
   );
   await assert.rejects(
-    () => execute({ harness, executor, budget: { ...harness.budget } as CallBudget }),
+    () => execute({ harness, executor, budget: { ...harness.budget } }),
     (error: unknown) => error instanceof ControlRejection && error.code === 'budget-required',
   );
   assert.equal(executor.invocations.length, 0);
@@ -536,7 +536,7 @@ test('all digest, source, order, provider/global cap, run, and evidence mismatch
     plan: {
       ...base.plan,
       planDigest: contentDigest('tampered-plan', { changed: true }),
-    } as ConstructedConformancePlan,
+    },
     authorization: base.authorization,
     budget: base.budget,
     runIdentity: identity(base.authorization),

@@ -5,7 +5,7 @@
 // who may not change the key (a workspace's viewer) reads it without them,
 // and only the person who holds a personal key rotates it.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   controlRequests,
   formatLocal,
@@ -32,6 +32,7 @@ import { KeyStatusChip } from './key-status-chip.js';
 import { RotateDialog } from './rotate-dialog.js';
 import { ProviderScopePicker } from './provider-scope-picker.js';
 import { SecretRevealModal } from './secret-reveal-modal.js';
+import { useDraft } from './use-draft.js';
 import { UsagePanel } from './usage-panel.js';
 
 type Confirm = 'revoke' | 'purge' | null;
@@ -42,6 +43,7 @@ function holderText(keyView: KeyView, selfId: string | null): string {
   return 'Nobody: a service or script';
 }
 
+/** Give it the key's id as its `key`: another key in the same drawer is another form. */
 export function KeyDetailDrawer({
   type,
   keyId,
@@ -65,22 +67,14 @@ export function KeyDetailDrawer({
   const [rotating, setRotating] = useState(false);
   const [revealed, setRevealed] = useState<(MintedKeyView & { readonly token: string }) | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [allowedProviders, setAllowedProviders] = useState<readonly string[] | null>(null);
+  const draft = useDraft(useMemo(() => keyView && { name: keyView.name, description: keyView.description ?? '', allowedProviders: keyView.allowedProviders }, [keyView]));
   const [pending, setPending] = useState(false);
   const workspaces = useWorkspacesData();
   useEffect(() => {
     const abort = new AbortController();
     setError('');
     request(controlRequests.key(type, keyId), abort.signal).then(
-      (json) => {
-        const loaded = parseKey(json);
-        setKeyView(loaded);
-        setName(loaded.name);
-        setDescription(loaded.description ?? '');
-        setAllowedProviders(loaded.allowedProviders);
-      },
+      (json) => setKeyView(parseKey(json)),
       (e: unknown) => !abort.signal.aborted && setError(e instanceof Error ? e.message : String(e)),
     );
     return () => abort.abort();
@@ -102,7 +96,7 @@ export function KeyDetailDrawer({
       setPending(false);
     }
   }
-  if (keyView === null) {
+  if (keyView === null || draft.value === null) {
     return (
       <Drawer title="Key" onClose={onClose}>
         {error ? <ErrorMessage error={error} /> : <p className="notice">Loading…</p>}
@@ -115,6 +109,7 @@ export function KeyDetailDrawer({
   // Rotate, disable, revoke, delete, end of grace and edit, where the gateway
   // allows them on this key: a developer's own keys, not a viewer's.
   const { manage, rotate, pickup } = keyDrawerActions(um.me, keyView);
+  const { name, description, allowedProviders } = draft.value;
   const edit = controlRequests.updateKey(type, keyView.id, { name: name.trim(), description: description.trim() || null, ...(type === 'inference' && JSON.stringify(allowedProviders) !== JSON.stringify(keyView.allowedProviders) ? { allowedProviders } : {}) });
   const tabs = type === 'inference' ? ['Overview', 'Connect', 'Budget', 'Usage'] : ['Overview'];
   return (
@@ -222,17 +217,20 @@ export function KeyDetailDrawer({
                 className="drawer-form"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void act(() => request(edit));
+                  void act(async () => {
+                    await request(edit);
+                    draft.saved({ name, description, allowedProviders });
+                  });
                 }}
               >
                 <h4 className="section-title">Edit</h4>
                 <Field label="Name">
-                  <input className="input" value={name} onChange={(event) => setName(event.target.value)} />
+                  <input className="input" value={name} onChange={(event) => draft.change({ name: event.target.value })} />
                 </Field>
                 <Field label="Note">
-                  <input className="input" value={description} onChange={(event) => setDescription(event.target.value)} />
+                  <input className="input" value={description} onChange={(event) => draft.change({ description: event.target.value })} />
                 </Field>
-                {type === 'inference' && <ProviderScopePicker value={allowedProviders} onChange={setAllowedProviders} />}
+                {type === 'inference' && <ProviderScopePicker value={allowedProviders} onChange={(chosen) => draft.change({ allowedProviders: chosen })} />}
                 <span className="row">
                   <button type="submit" className="btn btn-secondary" disabled={pending || name.trim() === '' || (type === 'inference' && allowedProviders !== null && allowedProviders.length === 0)}>
                     Save

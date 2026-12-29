@@ -88,7 +88,7 @@ describe('control-events read API: list', () => {
       assert.equal(first.data.length, 2);
       assert.equal(first.hasMore, true);
       assert.ok(first.next !== null);
-      const second = parseControlEventList(await (await app(coord).request(`/events?limit=2&cursor=${encodeURIComponent(first.next!)}`, AUTH)).json());
+      const second = parseControlEventList(await (await app(coord).request(`/events?limit=2&cursor=${encodeURIComponent(first.next)}`, AUTH)).json());
       assert.equal(second.data.length, 2);
       // No overlap: the second page is strictly older than the first.
       const firstMin = Math.min(...first.data.map((e) => e.sequence));

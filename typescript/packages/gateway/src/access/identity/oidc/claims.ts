@@ -65,7 +65,7 @@ export function normalizeClaims(provider: OidcProvider, token: IDToken): ClaimsV
   const trustsGroups = provider.trustedClaims.includes('groups');
   const rawGroups = trustsGroups ? readPath(claims, provider.claims.groups) : undefined;
   // Entra's overage: `_claim_names.groups` points at a Graph call instead of listing them.
-  const namesGroups = typeof claims['_claim_names'] === 'object' && claims['_claim_names'] !== null && 'groups' in (claims['_claim_names'] as object);
+  const namesGroups = typeof claims['_claim_names'] === 'object' && claims['_claim_names'] !== null && 'groups' in claims['_claim_names'];
   const groupsOverage = trustsGroups && rawGroups === undefined && (namesGroups || claims['hasgroups'] === true);
   let groups: readonly string[] | null = null;
   if (typeof rawGroups === 'string') groups = [rawGroups];

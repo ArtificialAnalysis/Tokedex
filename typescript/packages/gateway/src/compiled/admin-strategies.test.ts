@@ -55,7 +55,7 @@ function harness(authority = installed) {
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
     }));
-    return { status: response.status, body: await response.json() as any };
+    return { status: response.status, body: await response.json() };
   };
   return { call, state: () => controller.state(), persisted, audited };
 }

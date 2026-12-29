@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import * as client from '../../src/client.js';
 import { Drawer, Empty, ErrorMessage } from './common.js';
 import { optimaRouter } from './optima-router.js';

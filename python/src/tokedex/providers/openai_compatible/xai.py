@@ -9,7 +9,7 @@ from __future__ import annotations
 import inspect
 import os
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal, overload
 
 import httpx2
@@ -42,7 +42,7 @@ class XaiOptions:
     arguments.
     """
 
-    api_key: str | ApiKeyResolver | None = None
+    api_key: str | ApiKeyResolver | None = field(default=None, repr=False)
     authorize: Callable[[dict[str, Any], RequestContext], Any] | None = None
     api: Literal["chat_completions", "responses"] = "chat_completions"
     capabilities: Iterable[LocalLlmDeclarativeCapability] | None = None

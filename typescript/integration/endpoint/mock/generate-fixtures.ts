@@ -374,10 +374,7 @@ function refoldRawStream(row: ProxyRecord): ProxyRecord {
   try {
     return {
       ...row,
-      response_body: reassembleStream(
-        row.wire ?? "responses",
-        body.raw,
-      ) as FixtureBody,
+      response_body: reassembleStream(row.wire ?? "responses", body.raw),
     };
   } catch {
     return row;
@@ -763,7 +760,7 @@ export {
 };
 
 const USAGE =
-  "usage: node mock/generate-fixtures.ts <recordings.jsonl> [--keys <key,...>] [--fixtures <dir>] | --prune [--fixtures <dir>]";
+  "usage: node --import tsx mock/generate-fixtures.ts <recordings.jsonl> [--keys <key,...>] [--fixtures <dir>] | --prune [--fixtures <dir>]";
 
 /** Every key the classifier assigns, so `--keys` can name agent keys too. */
 const CLASSIFIED_KEYS: readonly string[] = [

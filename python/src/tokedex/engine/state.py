@@ -17,6 +17,7 @@ Json = dict[str, Any]
 
 
 MAX_RESPONSE_CONTINUATION_RECORD_BYTES = 1_500_000
+MAX_BUFFERED_STREAM_BYTES = 8 * MAX_RESPONSE_CONTINUATION_RECORD_BYTES
 
 
 def exceeds_response_record(value: Any) -> bool:

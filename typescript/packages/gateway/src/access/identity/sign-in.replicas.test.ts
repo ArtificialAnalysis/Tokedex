@@ -78,7 +78,7 @@ async function signOutEverywhere(replica: Replica, userId: string): Promise<void
 }
 
 function epochOn(replica: Replica, userId: string): number {
-  return replica.runtime.service.model().identity.users.get(userId as typeof MEMBER_USER)!.authEpoch;
+  return replica.runtime.service.model().identity.users.get(userId)!.authEpoch;
 }
 
 describe('a sign-in on a replica a poll behind a change to the person', () => {
@@ -146,7 +146,7 @@ describe('a sign-in on a replica a poll behind a change to the person', () => {
       ['signed Mo out everywhere', () => signOutEverywhere(replicaA, MEMBER_USER)],
       ['reset Mo\'s password', () => resetMo(replicaA, rehash ? RESET_PASSWORD : `${RESET_PASSWORD} once more`)],
     ] as const) {
-      it(`signs Mo in by password${rehash ? ', upgrading its hash,' : ''} after another replica ${what}`, async (t) => {
+      it(`signs Mo in by password${rehash ? ', upgrading its hash,' : ''} after another replica ${what}`, async () => {
         await replicaB.poll();
         const before = epochOn(replicaB, MEMBER_USER);
         const replaced = moPassword;

@@ -80,7 +80,7 @@ test('an unchanged stored catalogue reads as the installed admission, and one al
   assert.deepEqual(unchanged, await f.store.read(), 'a cold read gives what the writing store reads');
   assert.deepEqual(unchanged.compiledAuthoring, installed.initialAdminConfiguration.compiledAuthoring);
   assert.deepEqual(unchanged.adminConfiguration, installed.initialAdminConfiguration.adminConfiguration);
-  assert.equal(installed.resolve!(unchanged), installed.authority);
+  assert.equal(installed.resolve(unchanged), installed.authority);
   assert.equal(stored.detachedPlanDigest, detachedRouterPlanDigest(installed.authority.composition.admittedPlan!.detachedRouterReview!));
 
   // Content altered while the document still advertises the installed digest, with and without its own seal repaired.
@@ -90,7 +90,7 @@ test('an unchanged stored catalogue reads as the installed admission, and one al
   await writeFile(f.cataloguePath, JSON.stringify(altered));
   await assert.rejects(read(), /seal mismatch/);
   const { revision: _revision, contentDigest: _digest, ...tenant } = altered.authoring.tenantConfiguration;
-  altered.authoring.tenantConfiguration = sealArtifact('tenant-configuration.v1', tenant as never) as never;
+  altered.authoring.tenantConfiguration = sealArtifact('tenant-configuration.v1', tenant as never);
   await writeFile(f.cataloguePath, JSON.stringify(altered));
   await assert.rejects(read(), /seal mismatch/);
 
@@ -100,7 +100,7 @@ test('an unchanged stored catalogue reads as the installed admission, and one al
   const other = (await read())!;
   assert.deepEqual(other.catalogueAuthoring, altered.authoring);
   assert.notDeepEqual(other.compiledAuthoring, installed.initialAdminConfiguration.compiledAuthoring);
-  assert.notEqual(installed.resolve!(other), installed.authority);
+  assert.notEqual(installed.resolve(other), installed.authority);
 
   await writeFile(f.cataloguePath, bytes);
   assert.deepEqual(await read(), unchanged);
@@ -111,7 +111,7 @@ test('an operator HTTP save that drops an installed router member is audited, an
   const f = await fixture(t, installed);
   const env = testEnv({ ANTHROPIC_API_KEY: 'synthetic-anthropic-placeholder', TOKEDEX_OBSERVABILITY: '0' });
   const initial = (await f.store.read())!;
-  const plan = (state: StoreState) => installed.resolve!(state).composition.admittedPlan!;
+  const plan = (state: StoreState) => installed.resolve(state).composition.admittedPlan!;
   const compiled = installed.authority.input as CompiledProviderConfiguration;
   const initialPlan = plan(initial);
   const routerIds = new Set(initialPlan.installedRouters.map(({ modelGroupId }) => modelGroupId));
@@ -161,14 +161,14 @@ test('an operator HTTP save that drops an installed router member is audited, an
   const { createControlPlaneApp } = await import('../control-plane/router.js');
   const { testCredentialCustody } = await import('../control-plane/credential-custody.fixtures.js');
   const controller = createCompiledGatewayController(initial, {
-    createDeps: (next) => createCompiledGatewayDepsFromStore({ state: next, baseEnv: env, authority: installed.resolve!(next), installed: installed.authority, fetchImpl }),
+    createDeps: (next) => createCompiledGatewayDepsFromStore({ state: next, baseEnv: env, authority: installed.resolve(next), installed: installed.authority, fetchImpl }),
   });
   const { createMutationCoordinator } = await import('../control-plane/mutation-coordinator.js');
   const { validateControlEvent } = await import('@tokedex/gateway-dashboard/control-events');
   // The file journal validates every event it appends.
   const journalDir = join(f.path, '..', 'events');
   const coordinator = createMutationCoordinator({ journalDir, mode: 'local-required' });
-  const app = createControlPlaneApp({ controller, env, masterKeyVerifier: initial.config.server.masterKeyVerifier!, custody: testCredentialCustody(), coordinator,
+  const app = createControlPlaneApp({ controller, env, masterKeyVerifier: initial.config.server.masterKeyVerifier, custody: testCredentialCustody(), coordinator,
     persist: (next, options) => f.store.write(next, options), compiledAddresses: createAdminAddressManager(installed) });
   const messages = (model: string) => controller.fetch(new Request('http://gateway.test/v1/messages', {
     method: 'POST', headers: { authorization: 'Bearer synthetic-master', 'content-type': 'application/json', 'anthropic-version': '2023-06-01' },

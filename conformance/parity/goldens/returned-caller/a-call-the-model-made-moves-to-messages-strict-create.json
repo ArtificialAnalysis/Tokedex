@@ -1,0 +1,222 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "returned-caller/a-call-the-model-made-moves-to-messages-strict-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "alibaba"
+        },
+        "body": {
+          "model": "qwen/qwen4-35b-a3b",
+          "store": false,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          ],
+          "input": [
+            {
+              "role": "user",
+              "content": "Look it up."
+            },
+            {
+              "type": "function_call",
+              "id": "fc_fixture",
+              "call_id": "call_1",
+              "name": "lookup",
+              "arguments": "{\"key\":\"a\"}",
+              "status": "completed",
+              "caller": {
+                "type": "direct"
+              }
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_1",
+              "output": "found",
+              "caller": {
+                "type": "direct"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "alibaba-messages--qwen4-35b-a3b--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"strict\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "qwen4-35b-a3b",
+          "x-tokedex-provider": "alibaba",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "qwen/qwen4-35b-a3b",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
+      "body": {
+        "model": "qwen4-35b-a3b",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Look it up.",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "call_1",
+                "name": "lookup",
+                "input": {
+                  "key": "a"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_1",
+                "content": "found"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 131072,
+        "tools": [
+          {
+            "name": "lookup",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              }
+            },
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "output_config": {
+          "effort": "xhigh"
+        },
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "completed_at": "$clock",
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "qwen/qwen4-35b-a3b",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "eb0d936b9023cc8718a2ac286d68ef97a91b74824c56af2c38e19dbf365c7aa6"
+}

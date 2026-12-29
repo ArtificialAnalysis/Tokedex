@@ -5,12 +5,12 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { promisify } from 'node:util';
-import { PROVIDER_DESCRIPTORS } from '../../typescript/packages/engine/dist/index.js';
+import { PROVIDER_DESCRIPTORS } from '@tokedex/engine';
 import { repositoryRoot } from './authority.mjs';
 import { chatContent } from './live-agent.mjs';
 import { packageProvenance } from './provenance.mjs';
 
-import { awsEventStreamString, decodeAwsEventStream } from '../../typescript/packages/core/dist/provider-utils/index.js';
+import { awsEventStreamString, decodeAwsEventStream } from '@tokedex/core/provider-utils';
 
 const hosts = JSON.parse(readFileSync(new URL('../../typescript/catalogue/sdk-runtime/provider-facts.v1.json', import.meta.url), 'utf8')).openAiCompatibleHosts;
 
@@ -83,7 +83,9 @@ export function classifyLiveFailure(error, requests = [], { successfulInvocation
   const statuses = requests.map((request) => request.status).filter(Number.isInteger);
   if (statuses.some((status) => status >= 400)) return 'provider-rejection';
   if (successfulInvocation) return 'qualification-failure';
-  if (error?.kind === 'Network' && ['Timeout', 'ConnectionRefused', 'DnsFailure'].includes(error.subkind)
+  // A call past its deadline timed out whether or not its response had begun, as the gateway's own deadline reports it.
+  if (error?.kind === 'Network' && error.subkind === 'Timeout') return 'timeout';
+  if (error?.kind === 'Network' && ['ConnectionRefused', 'DnsFailure'].includes(error.subkind)
     && !Number.isInteger(requests.at(-1)?.status)) return 'network-unavailable';
   if (statuses.some((status) => status >= 200 && status < 300)) return 'response-protocol-failure';
   return 'sdk-failure';
@@ -200,7 +202,7 @@ function nativeResponseFields(captured, dialect, streamed) {
       const inputTokens = nativeUsage.input_tokens + (nativeUsage.cache_read_input_tokens ?? 0) + (nativeUsage.cache_creation_input_tokens ?? 0);
       usage = compact({ inputTokens, outputTokens: nativeUsage.output_tokens, totalTokens: inputTokens + nativeUsage.output_tokens, cachedInputTokens: nativeUsage.cache_read_input_tokens, cacheCreationInputTokens: nativeUsage.cache_creation_input_tokens, reasoningOutputTokens: nativeUsage.output_tokens_details?.thinking_tokens });
     }
-    finishReason = ['max_tokens', 'model_context_window_exceeded'].includes(stopReason) ? 'length' : stopReason === 'tool_use' ? 'tool_calls' : stopReason === 'refusal' ? 'content_filter' : 'stop';
+    finishReason = ['max_tokens', 'model_context_window_exceeded', 'schema_enforcement_failed'].includes(stopReason) ? 'length' : stopReason === 'tool_use' ? 'tool_calls' : stopReason === 'refusal' ? 'content_filter' : 'stop';
   } else {
     assert.equal(dialect, 'google.generate-content', 'answer capture requires an explicit native dialect');
     let nativeUsage;

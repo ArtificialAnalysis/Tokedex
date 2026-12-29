@@ -28,45 +28,6 @@ const IR_HELPERS = [
   'validateProviderProfile',
 ] as const;
 
-const OWN_UTILITIES = [
-  'AMBIENT_AWS_CREDENTIAL_NAMES',
-  'AwsEventStreamDecoder',
-  'AwsEventStreamError',
-  'DEFAULT_MAX_DOCUMENTS',
-  'DEFAULT_MAX_DOCUMENT_BYTES',
-  'DEFAULT_MAX_TOTAL_DOCUMENT_BYTES',
-  'DocumentInputError',
-  'assertFinalProviderRequestUrl',
-  'authorizationReady',
-  'awsEventStreamString',
-  'companionReferences',
-  'createRequestAuthorizerRegistry',
-  'decodeAwsEventStream',
-  'documentInputPublicMessage',
-  'isRetainedRedirect',
-  'materializeToolCall',
-  'nativeRequestUrl',
-  'networkErrorSubkind',
-  'newAccumulatingToolCall',
-  'newStreamAccumulator',
-  'parseProviderJsonResponse',
-  'parseRetryAfterMilliseconds',
-  'parseRetryAfterMs',
-  'prepareDocumentParts',
-  'prepareImageUrlParts',
-  'promptCacheAffinity',
-  'publicDocumentFetch',
-  'readBoundedResponseBody',
-  'readBoundedResponseText',
-  'readableDocument',
-  'requestAuthorization',
-  'snapshotHeaders',
-  'snapshotToChatResponse',
-  'staticRequestAuthorizer',
-  'throwIfRequestEnded',
-  'withFetchedDocumentPlaceholders',
-] as const;
-
 test('each IR helper on provider-utils is the core IR export', () => {
   for (const name of IR_HELPERS) {
     assert.notEqual(providerUtils[name], undefined, name);

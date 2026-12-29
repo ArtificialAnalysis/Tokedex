@@ -1,14 +1,16 @@
 import * as z from 'zod';
+import { REASONING_EFFORTS } from '@tokedex/core';
 import { parseStrategyTreeValue, type Strategy, type StrategyPredicate, type StrategyTree } from './strategy-tree.js';
+import { ModelGroupFailureClassSchema } from './model-group-failure-classes.js';
 import { NativeBlockSchema } from './native-registry/registry.js';
+import { RegistryIdSchema } from './registry-id.js';
 import { assertTenantEndpointTemplate, assertTenantSlotReferences } from './tenant-slots.js';
 
 export { CHAT_REASONING_OUTPUT, CHAT_REASONING_OUTPUT_STATES } from './chat-reasoning-output.js';
+export { ModelGroupFailureClassSchema, RegistryIdSchema };
 
-const registryIdPattern = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u;
 const opaqueIdPattern = /^[^\u0000-\u001f\u007f]+$/u;
 
-export const RegistryIdSchema = z.string().min(1).max(256).regex(registryIdPattern);
 export const OpaqueIdSchema = z.string().min(1).max(256).regex(opaqueIdPattern);
 export const ProviderIdSchema = z
   .string()
@@ -72,7 +74,7 @@ const IntegerRangeParameterDomainSchema = z.strictObject({
   step: z.number().int().positive(),
 });
 
-export const ReasoningEffortSchema = z.enum(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
+export const ReasoningEffortSchema = z.enum(REASONING_EFFORTS);
 export const ReasoningSummarySchema = z.enum(['auto', 'concise', 'detailed']);
 
 /**
@@ -90,6 +92,10 @@ export const EndpointRouteFactSchema = z.strictObject({
   operationId: RegistryIdSchema,
   nativeOperationId: RegistryIdSchema,
   hostDefaultReasoningEffort: ReasoningEffortSchema.optional(),
+  /** A closed schema may retain optional properties on this provider wire. Absence means unverified. */
+  optionalSchemaProperties: z.enum(['with-strict', 'without-strict']).optional(),
+  /** The keywords and string formats this provider wire refuses in a strict schema, of those most hosts take. */
+  strictSchemaRefuses: z.array(z.string().min(1)).optional(),
   thinkingBudgetLevels: ThinkingBudgetLevelsSchema.optional(),
   /** The upstream answers an error to stop sequences on this route. */
   stopSequencesRefused: z.literal(true).optional(),
@@ -351,11 +357,14 @@ export const EndpointStreamCancellationSchema = StreamCancellationTimingSchema.e
   evidence: z.strictObject({ documentation: z.url(), reviewedAt: z.iso.date(), method: z.string().trim().min(1) }),
 });
 
+const DeprecatedAtSchema = z.iso.date();
+
 export const EndpointSchema = z.strictObject({
   endpointId: OpaqueIdSchema,
   providerApiId: OpaqueIdSchema,
   modelId: OpaqueIdSchema,
   upstreamModelId: z.string().min(1).max(512),
+  deprecatedAt: DeprecatedAtSchema.optional(),
   modelPathSegments: ModelPathSegmentsSchema.optional(),
   native: NativeBlockSchema.optional(),
   nativeBatch: NativeBatchSchema.optional(),
@@ -561,7 +570,13 @@ export const ProjectionContractSchema = z.strictObject({
       providerDialectId: z.literal('anthropic.messages'),
       reportCarrierId: z.literal('fidelity-report-header-and-terminal-metadata'),
     }),
-  ])).max(3).optional(),
+    // Best effort only: a buffered Chat message cannot show where text or reasoning followed a call or text.
+    z.strictObject({
+      kind: z.literal('chat-block-order'),
+      providerDialectId: z.enum(['anthropic.messages', 'openai.responses', 'google.generate-content', 'bedrock.converse']),
+      reportCarrierId: z.literal('fidelity-report-header-and-terminal-metadata'),
+    }),
+  ])).max(7).optional(),
   // Projection-owned history omissions are disclosed independently of the
   // provider's request-fidelity admission, including under strict policy.
   requestInputOmissions: z.array(z.literal('chat.unsigned-reasoning-echo')).min(1).max(1).optional(),
@@ -579,12 +594,12 @@ export const ProjectionContractSchema = z.strictObject({
     && projection.clientDialectId !== 'openai.chat-completions' && projection.clientDialectId !== 'anthropic.messages') {
     context.addIssue({ code: 'custom', path: ['responseOutputOmissions'], message: 'Response output omissions require a Chat or Messages public projection' });
   }
-  if (new Set(projection.responseOutputOmissions?.map((entry) => entry.kind)).size !== (projection.responseOutputOmissions?.length ?? 0)) {
-    context.addIssue({ code: 'custom', path: ['responseOutputOmissions'], message: 'Response output omission kinds must be unique' });
+  if (new Set(projection.responseOutputOmissions?.map((entry) => `${entry.kind} ${entry.providerDialectId}`)).size !== (projection.responseOutputOmissions?.length ?? 0)) {
+    context.addIssue({ code: 'custom', path: ['responseOutputOmissions'], message: 'Response output omissions must be unique for each provider dialect' });
   }
-  if (projection.responseOutputOmissions?.some((entry) => entry.kind === 'anthropic-thinking-signature' || entry.kind === 'anthropic-redacted-thinking')
+  if (projection.responseOutputOmissions?.some((entry) => entry.kind !== 'encrypted-reasoning')
     && projection.clientDialectId !== 'openai.chat-completions') {
-    context.addIssue({ code: 'custom', path: ['responseOutputOmissions'], message: 'Anthropic thinking signature and redacted thinking omissions require a Chat public projection' });
+    context.addIssue({ code: 'custom', path: ['responseOutputOmissions'], message: 'Anthropic thinking signature, redacted thinking and block order omissions require a Chat public projection' });
   }
   if (projection.requestInputOmissions !== undefined && projection.clientDialectId !== 'openai.chat-completions') {
     context.addIssue({ code: 'custom', path: ['requestInputOmissions'], message: 'Unsigned Chat echo omission requires a Chat public projection' });
@@ -698,12 +713,6 @@ export const DeploymentGroupSchema = z.strictObject({
   behaviorSelections: BehaviorContractBindingsSchema,
   routing: GroupRoutingSchema,
 });
-
-// Cross-model failover may also move on an upstream context-length refusal
-// before commitment; a DeploymentGroup's same-model classes cannot name it.
-export const ModelGroupFailureClassSchema = z.enum([
-  'provider-unavailable', 'rate-limited', 'timeout', 'transport-error', 'context-length-exceeded',
-]);
 
 // Recursive predicates remain owned by the bounded parser, including depth and node limits.
 const StrategySchema: z.ZodType<Strategy> = z.strictObject({
@@ -829,8 +838,8 @@ export const TenantConfigurationSchema = z.strictObject({
 export const DegradationRuleSchema = z.strictObject({
   degradationId: RegistryIdSchema,
   operationId: RegistryIdSchema,
-  // Opt-in permission must not by itself widen a public default. Existing
-  // best-effort defaults can still use this decision; it is not header-only.
+  // Retained in the sealed declaration. A reviewed decision has the same
+  // effect on explicit best effort and omission, regardless of this marker.
   defaultEligible: z.literal(false).exactOptional(),
   when: z.strictObject({
     semanticFeatureId: z.enum([
@@ -860,9 +869,16 @@ export const DegradationRuleSchema = z.strictObject({
       'operational.parallel-tool-calls-false',
       'operational.json-object-format',
       'operational.json-schema-format',
+      'operational.json-schema-enforcement',
+      'operational.thinking-budget',
+      'operational.reasoning-effort',
       'operational.stop-sequences',
       'operational.seed',
       'operational.document-citations',
+      'operational.image-detail',
+      'operational.message-name',
+      'operational.strict-tool-schema',
+      'operational.unknown-field',
     ]),
     canonicalPath: z.string().min(1).max(512),
   }),
@@ -950,6 +966,8 @@ export const CompiledOperationContractSchema = z.strictObject({
   providerDialectId: RegistryIdSchema,
   nativeOperationId: RegistryIdSchema,
   hostDefaultReasoningEffort: ReasoningEffortSchema.optional(),
+  optionalSchemaProperties: EndpointRouteFactSchema.shape.optionalSchemaProperties,
+  strictSchemaRefuses: EndpointRouteFactSchema.shape.strictSchemaRefuses,
   thinkingBudgetLevels: ThinkingBudgetLevelsSchema.optional(),
   stopSequencesRefused: z.literal(true).optional(),
   stopSequencesAnswerOnly: z.literal(true).optional(),
@@ -975,6 +993,7 @@ export const CompiledDeploymentSchema = z.strictObject({
   modelId: OpaqueIdSchema,
   endpointId: OpaqueIdSchema,
   upstreamModelId: z.string().min(1).max(512),
+  deprecatedAt: DeprecatedAtSchema.optional(),
   /** AA's output tokens per second for the model, the highest of its reachable variants; not a measurement of this deployment's host. */
   outputTokensPerSecond: OutputTokensPerSecondSchema.optional(),
   wireModelId: z.string().min(1).max(512).refine((value) => !/[\u0000-\u001f\u007f]/u.test(value)).optional(),

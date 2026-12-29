@@ -71,7 +71,7 @@ test('uses the address compiled instance for readiness and preserves unknown rea
   const checked = buildModelsInventory(input({ view: gateway, groups: [group(base), group(base, { groupId: mapped.groupId, available: false })] }));
   assert.equal(checked.models[0]?.status, 'needs-attention');
   assert.equal(checked.models[0]?.statusLabel, 'Needs setup');
-  assert.match(checked.models[0]!.statusDetail, /configuration and provider credentials/);
+  assert.match(checked.models[0].statusDetail, /configuration and provider credentials/);
   const unknown = buildModelsInventory(input({ view: gateway, groups: [{ ...base, addressable: true }] }));
   assert.equal(unknown.models[0]?.status, 'unknown');
   assert.equal(unknown.models[0]?.statusLabel, 'Enabled');

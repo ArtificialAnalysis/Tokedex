@@ -61,6 +61,7 @@ trap cleanup EXIT
 if [[ ! -x "$tool_bin_dir/actionlint" ]] || \
   [[ "$("$tool_bin_dir/actionlint" -version 2>/dev/null)" != *"${actionlint_version}"* ]]; then
   curl --silent --show-error --fail --location \
+    --connect-timeout 10 --max-time 120 --retry 2 \
     "https://github.com/rhysd/actionlint/releases/download/v${actionlint_version}/${actionlint_archive}" \
     --output "$temporary_dir/$actionlint_archive"
   verify_sha256 "$temporary_dir/$actionlint_archive" "$actionlint_sha256"
@@ -72,6 +73,7 @@ fi
 if [[ ! -x "$tool_bin_dir/shellcheck" ]] || \
   [[ "$("$tool_bin_dir/shellcheck" --version 2>/dev/null)" != *"version: ${shellcheck_version}"* ]]; then
   curl --silent --show-error --fail --location \
+    --connect-timeout 10 --max-time 120 --retry 2 \
     "https://github.com/koalaman/shellcheck/releases/download/v${shellcheck_version}/${shellcheck_archive}" \
     --output "$temporary_dir/$shellcheck_archive"
   verify_sha256 "$temporary_dir/$shellcheck_archive" "$shellcheck_sha256"

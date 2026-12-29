@@ -2,14 +2,61 @@
   "schemaVersion": "parity-golden.v1",
   "case": "custom-responses-reasoning/reasoning-summary-null",
   "exchanges": [],
-  "upstream": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://custom.example.test/prefix/v1/responses",
+      "body": {
+        "model": "fixture-upstream",
+        "input": "hello",
+        "store": false,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
   "outcome": {
-    "accepted": false,
-    "status": 0,
-    "error": {
-      "kind": "UnsupportedRequest",
-      "message": "compiled public group: This custom model requires a value for an explicit reasoning control"
+    "accepted": true,
+    "result": {
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "fixture-custom",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "fixture reply",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_fixture",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      }
     }
   },
-  "caseDigest": "a503577563e9b76c2d4b72fa21f9a59f16f1b1ff97823c4d562a54f35a0d8240"
+  "caseDigest": "265a55143e7217f0da1f6a6109366ad0babf91a16c8085fa4687085fbaa69e2e"
 }

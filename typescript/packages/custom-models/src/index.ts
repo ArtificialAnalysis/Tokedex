@@ -21,7 +21,7 @@ export type {
 export { isOperatorProtocol, OPERATOR_CAPABILITY_PROFILE, OPERATOR_CAPABILITY_PROFILES, OPERATOR_MESSAGES_API_VERSION, OPERATOR_PROTOCOLS } from './capability-profile.js';
 export type { OperatorProtocol } from './capability-profile.js';
 export { createOperatorProjectionRegistry } from './projection.js';
-export { OPERATOR_CLIENT_DIALECTS, OPERATOR_INPUTS, PROVIDER_HOSTED_PROTOCOLS, ProviderHostedError, assertProviderHostedModelId, isProviderHostedProtocol, installedProviderHostedShadow, installedProviderHostedTemplate, providerHostedClientDialects, providerHostedDegradations, providerHostedProtocols, providerHostedShadow, providerHostedTemplate, providerHostedTemplateIdentity, providerHostedUnavailableReason } from './provider-hosted.js';
+export { OPERATOR_CLIENT_DIALECTS, OPERATOR_INPUTS, PROVIDER_HOSTED_PROTOCOLS, ProviderHostedError, assertProviderHostedModelId, apiSelectionReason, defaultHostedProtocol, withoutMessagesLimit, isProviderHostedProtocol, installedProviderHostedShadow, installedProviderHostedTemplate, providerHostedClientDialects, providerHostedDegradations, providerHostedProtocols, providerHostedShadow, providerHostedTemplate, providerHostedTemplateIdentity, providerHostedUnavailableReason } from './provider-hosted.js';
 export type { OperatorClientDialect, OperatorInput, ProviderHostedProtocol, ProviderHostedTemplate } from './provider-hosted.js';
 export { createOperatorAdapterRegistry, operatorCredentialPorts } from './adapters.js';
 export type { OperatorCredentialResolver, OperatorTransport } from './adapters.js';

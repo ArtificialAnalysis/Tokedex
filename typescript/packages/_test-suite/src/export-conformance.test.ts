@@ -3,7 +3,7 @@
 // change that moves a vector fails here and `pnpm export:conformance`
 // (`vitest -u`) rewrites it. A committed vector the export no longer writes
 // fails too, outside the hand-authored sets it does not own; an update run
-// deletes it, as the export once did.
+// deletes it.
 import { readdirSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
 

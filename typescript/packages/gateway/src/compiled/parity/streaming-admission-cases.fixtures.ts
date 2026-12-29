@@ -1,9 +1,8 @@
 // A Group whose sealed projection does not bind the streaming lifecycle serves
 // a buffered request but refuses a streamed one before dispatch, in every SDK.
-/* eslint-disable @typescript-eslint/no-explicit-any -- authorities and cases are plain JSON */
 import { sealArtifact } from '@tokedex/provider-configuration';
 
-import type { Authority, NativeData } from './authority.fixtures.js';
+import type { NativeData } from './authority.fixtures.js';
 import type { ExtraFamily } from './discovery-cases.fixtures.js';
 import { nativeFixture } from './upstream.fixtures.js';
 
@@ -15,7 +14,7 @@ const unseal = ({ revision: _revision, contentDigest: _digest, ...value }: Recor
 const chatCell = (cells: readonly any[]): any => cells.find((cell) => cell.clientDialect === chat && cell.dialect === chat);
 
 /** The native authority plus a copy of the Chat cell's Group with its streaming lifecycle unbound. */
-function unstreamed({ authority, cells }: NativeData): Authority {
+function unstreamed({ authority, cells }: NativeData): any {
   const cell = chatCell(cells);
   const streaming = new Set((authority.behaviorContractDefinitions as any[])
     .filter((row) => row.capabilityId === 'streaming.lifecycle').map((row) => row.behaviorContractId));

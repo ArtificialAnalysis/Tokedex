@@ -306,9 +306,8 @@ export const openAiContractFixtures: ContractFixtures = {
     ].join('\n'),
 
     // One valid delta, then a malformed JSON line, then the stream closes
-    // without a [DONE] terminator. Current behavior: openAiStream throws
-    // a ServerError on the malformed JSON line (it no longer silently
-    // skips), which trips the mid-stream-error invariant.
+    // without a [DONE] terminator. openAiStream throws a ServerError on the
+    // malformed JSON line, which trips the mid-stream-error invariant.
     midStreamErrorSseBody: [
       'data: {"id":"c3","object":"chat.completion.chunk","model":"gpt-4o-mini","choices":[{"index":0,"delta":{"content":"partial"}}]}',
       '',

@@ -10,13 +10,18 @@ import {
   type InputContentPart,
   type ProviderProfile,
 } from '@tokedex/core/ir';
-import { analyzeAnthropicRequest, ANTHROPIC_MESSAGES_PROFILE, encodeAnthropicRequest } from './anthropic/canonical.js';
-import { decodeCompiledAnthropicRequest } from './anthropic/compiled-native.js';
-import { encodeGeminiRequest, GEMINI_PROFILE } from './google/canonical.js';
-import { decodeChatSdkRequest } from './openai-chat/canonical.js';
+import { analyzeAnthropicRequest } from './anthropic/provider/analyze-request.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from './anthropic/provider/profile.js';
+import { encodeAnthropicRequest } from './anthropic/provider/encode-request.js';
+import { decodeCompiledAnthropicRequest } from './anthropic/native/decode-request.js';
+import { encodeGeminiRequest } from './google/provider/encode-request.js';
+import { GEMINI_PROFILE } from './google/provider/profile.js';
+import { decodeChatSdkRequest } from './openai-chat/sdk/decode-request.js';
 import { decodeRequest as decodeChatRequest } from './openai-chat/decode-request.js';
-import { encodeOpenAiChatRequest, OPENAI_CHAT_PROFILE } from './openai-chat/provider-canonical.js';
-import { encodeCompiledResponsesRequest, encodeResponsesRequest, OPENAI_RESPONSES_PROFILE } from './responses/canonical.js';
+import { encodeOpenAiChatRequest } from './openai-chat/provider/encode-request.js';
+import { OPENAI_CHAT_PROFILE } from './openai-chat/provider/profile.js';
+import { encodeCompiledResponsesRequest, encodeResponsesRequest } from './responses/provider/encode-request.js';
+import { OPENAI_RESPONSES_PROFILE } from './responses/provider/profile.js';
 import { encodeXaiResponsesRequest, XAI_RESPONSES_PROFILE } from './responses/xai.js';
 
 // Inline files travel as canonical `input_file` parts: each ingress decodes its
@@ -57,8 +62,8 @@ describe('inline file input', () => {
       model: 'm', messages: [{ role: 'user', content: [{ type: 'file', file: { file_data: 'https://files.test/report.pdf' } }] }],
     }).request));
     assert.deepEqual(part, { type: 'input_file', source: { type: 'url', url: 'https://files.test/report.pdf', mediaType: 'application/pdf' } });
-    assert.deepEqual(upstream.responses(part!), { type: 'input_file', file_url: 'https://files.test/report.pdf' });
-    assert.deepEqual(upstream.anthropic(part!), { type: 'document', source: { type: 'url', url: 'https://files.test/report.pdf' } });
+    assert.deepEqual(upstream.responses(part), { type: 'input_file', file_url: 'https://files.test/report.pdf' });
+    assert.deepEqual(upstream.anthropic(part), { type: 'document', source: { type: 'url', url: 'https://files.test/report.pdf' } });
   });
 
   it('decodes Messages URL and plain-text documents, and refuses document sources and fields it does not carry', () => {
@@ -68,8 +73,8 @@ describe('inline file input', () => {
     const text = decodeCompiledAnthropicRequest(messages({ type: 'document', title: 'notes.txt', source: { type: 'text', media_type: 'text/plain', data: 'Grüße ✓' } }));
     const [part] = userParts(text);
     assert.deepEqual(part, { type: 'input_file', filename: 'notes.txt', source: { type: 'base64', mediaType: 'text/plain', data: 'R3LDvMOfZSDinJM=' } });
-    assert.deepEqual(upstream.anthropic(part!), { type: 'document', source: { type: 'text', media_type: 'text/plain', data: 'Grüße ✓' }, title: 'notes.txt' });
-    assert.deepEqual(upstream.responses(part!), { type: 'input_file', file_data: 'data:text/plain;base64,R3LDvMOfZSDinJM=', filename: 'notes.txt' });
+    assert.deepEqual(upstream.anthropic(part), { type: 'document', source: { type: 'text', media_type: 'text/plain', data: 'Grüße ✓' }, title: 'notes.txt' });
+    assert.deepEqual(upstream.responses(part), { type: 'input_file', file_data: 'data:text/plain;base64,R3LDvMOfZSDinJM=', filename: 'notes.txt' });
     const decode = (document: Record<string, unknown>) => decodeCompiledAnthropicRequest(messages({ type: 'document', ...document }));
     assert.throws(() => decode({ source: { type: 'text', media_type: 'text/csv', data: 'a,b' } }), /media_type: expected "text\/plain"/);
     // An uploaded document is Anthropic's own file reference; file-reference.test.ts covers where it may go.
@@ -107,8 +112,8 @@ describe('inline file input', () => {
       model: 'm', messages: [{ role: 'user', content: [{ type: 'file', source: { type: 'url', url: 'https://example.test/asset', mediaType: 'image/png' } }] }],
     }));
     assert.deepEqual(part, { type: 'input_file', source: { type: 'url', url: 'https://example.test/asset', mediaType: 'image/png' } });
-    assert.deepEqual(upstream.chat(part!), { type: 'image_url', image_url: { url: 'https://example.test/asset' } });
-    assert.deepEqual(upstream.gemini(part!), { fileData: { mimeType: 'image/png', fileUri: 'https://example.test/asset' } });
+    assert.deepEqual(upstream.chat(part), { type: 'image_url', image_url: { url: 'https://example.test/asset' } });
+    assert.deepEqual(upstream.gemini(part), { fileData: { mimeType: 'image/png', fileUri: 'https://example.test/asset' } });
   });
 
   it('sends an image file to Responses as the image it is, including its cache breakpoint', () => {

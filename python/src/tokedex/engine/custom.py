@@ -91,8 +91,9 @@ class CustomModel:
     controls, using Chat Completions by default. On a catalogue provider (``provider``)
     that serves a model the catalogue does not list, the provider's reviewed API on that
     protocol and its key by the name the catalogue gives it; ``upstream_model`` is the
-    provider's model id, and ``protocol`` defaults to the provider's only API (a provider
-    with several asks for one). Messages requires ``messages``; its
+    provider's model id. Omit ``protocol`` to prefer Messages, then Responses, then
+    Chat Completions. Automatic selection skips Messages without an output limit.
+    Explicit Messages requires ``messages``. Its
     output ceiling supplies the default and bounds an explicit call limit. No model
     capabilities are inferred from a name; ``inputs`` opts a provider-hosted model into
     images or files. The Router forwards typed reasoning controls that the selected adapter

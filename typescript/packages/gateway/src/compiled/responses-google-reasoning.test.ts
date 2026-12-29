@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
-import { testStaticAuthentication } from '../../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testStaticAuthentication } from '../../../engine/src/compiled-authentication.fixtures.js';
 import { testCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
 import { validateFixtureCompiled } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { testCatalogueRegistries } from '../../../provider-runtime-assets/src/trusted-registries.fixtures.js';

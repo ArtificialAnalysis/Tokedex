@@ -4,12 +4,13 @@
 // ledger and the gateway. Upstream calls are answered in process; a test swaps
 // the answer (a failure, a stream that holds) through `upstream`.
 
-import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import type { Hono } from 'hono';
 import { randomUUID } from 'node:crypto';
 import { createInMemoryAccessStore, createInMemorySpendStore, type SpendSettlement, type SpendStore } from '@tokedex/ports';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
-import { createCompiledGatewayApp, type CompiledGatewayDeps, type CompiledGatewayRuntime } from '../compiled/app.js';
+import { createCompiledGatewayApp } from '../compiled/app.js';
+import type { CompiledGatewayDeps } from '../compiled/app/gateway-inputs.js';
+import type { CompiledGatewayRuntime } from '../compiled/app/runtime.js';
 import { createCompiledGatewayDepsFromStore } from '../compiled/from-store.js';
 import { initializeAdminState } from '../compiled/admin-lifecycle.js';
 import type { OperatorModelDeclaration } from '../compiled/operator/declarations.js';
@@ -200,8 +201,9 @@ export function namedFallbackModels(installed: InstalledCompiledGatewayAuthority
 } {
   const compiled = installed.authority.input as CompiledProviderConfiguration;
   for (const group of compiled.deploymentGroups.filter((candidate) => servesOwnId(candidate, 'anthropic.messages')).sort((left, right) => left.publicModelId.localeCompare(right.publicModelId))) {
-    const binding = singleWireOperation(group).effectiveBehaviorBindings.find((entry) => entry.behaviorContractId === NAMED_FALLBACK);
-    const defaults = singleWireOperation(group).effectiveBehaviorBindings.some((entry) => entry.behaviorContractId === DEFAULT_FALLBACK);
+    const bindings = group.operations.flatMap((slice) => slice.effectiveBehaviorBindings);
+    const binding = bindings.find((entry) => entry.behaviorContractId === NAMED_FALLBACK);
+    const defaults = bindings.some((entry) => entry.behaviorContractId === DEFAULT_FALLBACK);
     const primary = binding === undefined || !defaults ? undefined : pricedGroup(installed, group, 'anthropic.messages');
     if (binding === undefined || primary === undefined || !(Number(primary.prices.input) > 0 || Number(primary.prices.output) > 0)) continue;
     const domain = compiled.parameterDomainDefinitions.find((definition) => definition.parameterDomainId === binding.parameterBindings[0]?.parameterDomainId)?.domain;
@@ -238,7 +240,7 @@ export function widenedFallbackTargets(): {
   const { primary } = namedFallbackModels(base);
   const domainId = (base.authority.input as CompiledProviderConfiguration).deploymentGroups
     .filter((group) => group.publicModelId === primary.model && servesOwnId(group, 'anthropic.messages'))
-    .flatMap((group) => singleWireOperation(group).effectiveBehaviorBindings).find((entry) => entry.behaviorContractId === NAMED_FALLBACK)?.parameterBindings[0]?.parameterDomainId;
+    .flatMap((group) => group.operations.flatMap((slice) => slice.effectiveBehaviorBindings)).find((entry) => entry.behaviorContractId === NAMED_FALLBACK)?.parameterBindings[0]?.parameterDomainId;
   const { revision: _revision, contentDigest: _digest, ...registry } = BehaviorContractRegistrySnapshotSchema.parse(structuredClone(base.authoring.behaviorContractRegistry));
   const own = registry.parameterDomains.find((entry) => entry.parameterDomainId === domainId);
   const ceilings = registry.parameterDomains.filter((entry) => entry.parameterId === own?.parameterId && entry.bindingScope.kind === 'ceiling-only');
@@ -487,7 +489,7 @@ export async function limitsHarness(options: {
   readonly logger?: GatewayLogger;
 } = {}): Promise<LimitsHarness> {
   const model = limitsModel(options.installed);
-  const harness = { now: T0 } as { now: number };
+  const harness = { now: T0 };
   const clock = () => harness.now;
   const spend = options.spend ?? createInMemorySpendStore({ now: clock });
   const ledger = await openSpendLedger({ store: spend, mode: 'authoritative', now: clock });
@@ -592,7 +594,7 @@ export async function limitsHarness(options: {
         body: JSON.stringify({ ...base, ...body }),
       }));
     },
-  } satisfies Omit<LimitsHarness, keyof ServiceHarness | 'now'>) as LimitsHarness;
+  } satisfies Omit<LimitsHarness, keyof ServiceHarness | 'now'>);
 }
 
 /**

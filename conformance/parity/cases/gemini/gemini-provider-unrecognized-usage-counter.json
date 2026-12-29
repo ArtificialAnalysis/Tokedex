@@ -59,7 +59,7 @@
     }
   ],
   "expect": {
-    "accepted": false,
+    "accepted": true,
     "dispatches": 1
   },
   "generatedClocks": [

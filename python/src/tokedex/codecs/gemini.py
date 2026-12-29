@@ -10,10 +10,15 @@ from typing import Any
 
 from tokedex.codecs.hosted_search import refuse_hosted_search
 from tokedex.codecs.native_wire import provider_body, validate_wire
+from tokedex.codecs.request_issues import holds_call_metadata
+from tokedex.codecs.shared.unknown_members import UnknownMembers
 from tokedex.core._internal.json import is_array, is_object
+from tokedex.core._internal.schema_failure import reports_failure
 from tokedex.core.ir import (
     CanonicalResponse,
     CanonicalStreamEvent,
+    FidelityError,
+    FidelityIssue,
     InvocationCompletedEvent,
     ModelInvocationResult,
     ModelStreamEvent,
@@ -23,6 +28,11 @@ from tokedex.core.ir import (
 
 Json = dict[str, Any]
 _NAMESPACE = "google.gemini"
+SCHEMA_FAILURE_MESSAGE = (
+    "schema_enforcement_failed: the output never matched the request's schema. "
+    "Discard this reply and leave it out of the conversation."
+)
+
 # Gemini generationConfig fields with no canonical home, which the Gemini
 # encoder merges field by field and never spreads onto the request body.
 GENERATION_CONFIG_EXTENSION = "google.gemini.generation-config"
@@ -36,9 +46,6 @@ CANDIDATE_METADATA_FIELDS = (
     "tokenCount",
     "safetyRatings",
 )
-# An answer cut off at the output limit carries an opaque token that resumes it through a
-# request field the gateway never sends, so no caller can use it: it is read and left out.
-UNUSABLE_CANDIDATE_FIELDS = ("continuationToken",)
 
 
 def _json(value: Any) -> str:
@@ -414,9 +421,28 @@ def serving_response(response: CanonicalResponse, *, streaming: bool = False) ->
     return response.model_copy(update={"output": output})
 
 
+def _check_has_part(item: Json, path: str) -> None:
+    """Refuse an item no Gemini Part can say.
+
+    A function call has no field for the program that made it or for its namespace, and the
+    client could not send either back. A hosted search is told of in the text and its grounding.
+    """
+    kind = item["type"]
+    if kind == "function_call":
+        if not holds_call_metadata(item):
+            return
+        feature = "function-call metadata outside Gemini functionCall"
+    elif kind in {"message", "reasoning", "web_search_call"}:
+        return
+    else:
+        feature = f"{kind} output"
+    raise FidelityError([FidelityIssue(path=path, feature=feature)])
+
+
 def _parts(output: list[Json]) -> list[Json]:
     parts: list[Json] = []
-    for item in output:
+    for index, item in enumerate(output):
+        _check_has_part(item, f"$.output[{index}]")
         if item["type"] == "function_call":
             parts.append(_function(item, item["arguments"]))
         elif item["type"] == "reasoning" or item.get("role") == "assistant":
@@ -427,27 +453,20 @@ def _parts(output: list[Json]) -> list[Json]:
                         text["thought"] = True
                     parts.append(text)
                 elif part["type"] == "output_media":
-                    src = part["source"]
-                    if src["type"] == "base64":
-                        parts.append(
-                            {"inlineData": {"mimeType": src["mediaType"], "data": src["data"]}}
-                        )
-                    elif src["type"] == "url":
-                        parts.append(
-                            {
-                                "fileData": {
-                                    "fileUri": src["url"],
-                                    **(
-                                        {"mimeType": src["mediaType"]} if "mediaType" in src else {}
-                                    ),
-                                }
-                            }
-                        )
-                    else:
-                        raise ValueError("unsupported Gemini output media source")
+                    parts.append(_media_part(part))
                 else:
                     raise ValueError("unsupported Gemini output part")
     return parts
+
+
+def _media_part(part: Json) -> Json:
+    source = part["source"]
+    if source["type"] == "base64":
+        return {"inlineData": {"mimeType": source["mediaType"], "data": source["data"]}}
+    if source["type"] == "url":
+        named = {"mimeType": source["mediaType"]} if "mediaType" in source else {}
+        return {"fileData": {"fileUri": source["url"], **named}}
+    raise ValueError("unsupported Gemini output media source")
 
 
 _USAGE_CONTRIBUTORS = (
@@ -463,12 +482,17 @@ _USAGE_DETAILS = {
     "promptTokensDetails",
     "toolUsePromptTokensDetails",
 }
+_USAGE_FIELDS = {*_USAGE_COUNTS, *_USAGE_DETAILS, "trafficType", "serviceTier"}
 
 
-def usage_metadata(value: object) -> Json:
-    """Validate and retain Google's native token usage, including partial reports."""
-    if not is_object(value):
+def usage_metadata(raw: object) -> Json:
+    """Validate and retain Google's native token usage, including partial reports.
+
+    A field nobody has named is left out.
+    """
+    if not is_object(raw):
         raise ValueError("Gemini usageMetadata must be an object")
+    value = {name: field for name, field in raw.items() if name in _USAGE_FIELDS}
     for name, field in value.items():
         if name in _USAGE_COUNTS:
             if (
@@ -479,11 +503,8 @@ def usage_metadata(value: object) -> Json:
         elif name in _USAGE_DETAILS:
             if not isinstance(field, list):
                 raise ValueError(f"Gemini {name} must be an array")
-        elif name in {"trafficType", "serviceTier"}:
-            if not isinstance(field, str) or not field:
-                raise ValueError(f"Gemini {name} must be a nonempty string")
-        else:
-            raise ValueError(f"unknown Gemini usage field {name}")
+        elif not isinstance(field, str) or not field:
+            raise ValueError(f"Gemini {name} must be a nonempty string")
     total = value.get("totalTokenCount")
     known = sum(value.get(name, 0) for name in _USAGE_CONTRIBUTORS)
     if total is not None and (
@@ -511,30 +532,68 @@ def update_usage(previous: Json, update: object) -> Json:
     return usage_metadata(merged)
 
 
-def validate_metadata(frame: Json) -> None:
-    """Validate Gemini's optional metadata before projecting it to any public dialect."""
+def known_metadata(frame: Json) -> Json:
+    """The frame with its usage and model status checked, and no member of either nobody has named.
+
+    Null and empty usage both say that Gemini counted nothing here, as leaving it out does.
+    """
+    known = dict(frame)
     if "modelStatus" in frame:
-        status = frame["modelStatus"]
-        if (
-            not is_object(status)
-            or status.keys() - {"modelStage", "message", "retirementTime"}
-            or any(not isinstance(value, str) for value in status.values())
-        ):
+        raw = frame["modelStatus"]
+        if not is_object(raw):
             raise ValueError("invalid Gemini modelStatus")
+        status = {key: raw[key] for key in _MODEL_STATUS_FIELDS if key in raw}
+        if any(not isinstance(value, str) for value in status.values()):
+            raise ValueError("invalid Gemini modelStatus")
+        known["modelStatus"] = status
+    counted = frame.get("usageMetadata")
+    if counted is not None and (counted := usage_metadata(counted)):
+        known["usageMetadata"] = counted
+    else:
+        known.pop("usageMetadata", None)
     if "promptFeedback" in frame and frame["promptFeedback"] is not None:
         validate_wire("GeminiResponse", {"promptFeedback": frame["promptFeedback"]})
+    return known
 
 
-def candidate_parts(candidate: Json, *, translate_search: bool = False) -> list[Json]:
+_MODEL_STATUS_FIELDS = ("modelStage", "message", "retirementTime")
+_PART_MEMBERS = frozenset(
+    (
+        "text inlineData fileData functionCall functionResponse executableCode codeExecutionResult "
+        "toolCall toolResponse thought thoughtSignature videoMetadata mediaResolution"
+    ).split()
+)
+_PAYLOAD_MEMBERS = {
+    # The last two say that a call's arguments have not all arrived.
+    "functionCall": frozenset({"id", "name", "args", "partialArgs", "willContinue"}),
+    "inlineData": frozenset({"mimeType", "data"}),
+    "fileData": frozenset({"mimeType", "fileUri"}),
+    "executableCode": frozenset({"language", "code", "id"}),
+    "codeExecutionResult": frozenset({"outcome", "output", "id"}),
+    "toolCall": frozenset({"toolType", "id", "args"}),
+    "toolResponse": frozenset({"toolType", "id", "response"}),
+}
+
+
+def _documented_part(raw: Json, unknown: UnknownMembers) -> Json:
+    """The Part without what Gemini does not document, which ``unknown`` notes. A Part that held
+    nothing else is refused as empty."""
+    at = "$.candidates[*].content.parts[*]"
+    part = unknown.leave_out(raw, _PART_MEMBERS, at)
+    return {
+        key: unknown.leave_out(value, _PAYLOAD_MEMBERS[key], f"{at}.{key}")
+        if key in _PAYLOAD_MEMBERS and is_object(value)
+        else value
+        for key, value in part.items()
+    }
+
+
+def candidate_parts(
+    candidate: Json, unknown: UnknownMembers, *, translate_search: bool = False
+) -> list[Json]:
     """Admit exactly one reviewed native payload and its permitted sidecars per part."""
-    if candidate.keys() - {
-        "index",
-        "content",
-        "finishReason",
-        *CANDIDATE_METADATA_FIELDS,
-        *UNUSABLE_CANDIDATE_FIELDS,
-    }:
-        raise ValueError("unsupported Gemini candidate field")
+    # An answer cut off at the output limit carries an opaque token that resumes it through a
+    # request field the gateway never sends, so no caller can use it: it is read and left out.
     if candidate.get("continuationToken") is not None and not isinstance(
         candidate["continuationToken"], str
     ):
@@ -549,9 +608,10 @@ def candidate_parts(candidate: Json, *, translate_search: bool = False) -> list[
     if not is_array(parts):
         raise ValueError("Gemini candidate parts must be an array")
     result: list[Json] = []
-    for part in parts:
-        if not is_object(part):
+    for raw in parts:
+        if not is_object(raw):
             raise ValueError("Gemini candidate part must be an object")
+        part = _documented_part(raw, unknown)
         if "text" in part:
             allowed = {"text", "thought", "thoughtSignature"}
             if not isinstance(part["text"], str) or not isinstance(
@@ -638,7 +698,7 @@ def _usage(usage: Json | None, ext: Json) -> Json:
     return {"usageMetadata": counts}
 
 
-def _frame(raw: Json, terminal: bool, model: str) -> Json:
+def _frame(raw: Json, terminal: bool, model: str, failed: bool = False) -> Json:
     ext = (raw.get("extensions") or Json()).get(_NAMESPACE, Json())
     candidate: Json = {"index": 0, **{k: ext[k] for k in CANDIDATE_METADATA_FIELDS if k in ext}}
     if not terminal:
@@ -655,6 +715,8 @@ def _frame(raw: Json, terminal: bool, model: str) -> Json:
     }.get(termination.get("reason", ""), "OTHER" if termination.get("reason") else None)
     if finish is not None:
         candidate["finishReason"] = finish
+        if failed:
+            candidate["finishMessage"] = SCHEMA_FAILURE_MESSAGE
     frame: Json = {
         "candidates": [candidate],
         **{k: ext[k] for k in ("modelVersion", "modelStatus", "promptFeedback") if k in ext},
@@ -684,8 +746,10 @@ def stream_projector(model: str) -> Callable[[CanonicalStreamEvent], list[Json]]
         kind = raw["type"]
         if kind in ("response.completed", "response.incomplete", "response.failed"):
             return [_frame(raw["response"], True, model)]
-        if kind == "response.output_item.added" and raw["item"]["type"] == "function_call":
-            calls[raw["outputIndex"]] = raw["item"]
+        if kind == "response.output_item.added":
+            _check_has_part(raw["item"], f"$.output[{raw['outputIndex']}]")
+            if raw["item"]["type"] == "function_call":
+                calls[raw["outputIndex"]] = raw["item"]
         if (
             kind == "response.provider_replay_state.added"
             and raw["state"]["type"] == "google.thought_signature"
@@ -699,6 +763,9 @@ def stream_projector(model: str) -> Callable[[CanonicalStreamEvent], list[Json]]
                 part["thoughtSignature"] = signatures.pop(raw["itemId"])
         elif kind == "response.function_call_arguments.done":
             part = _function(calls[raw["outputIndex"]], raw["value"])
+        elif kind == "response.content_part.added" and raw["part"]["type"] == "output_media":
+            # Media arrives whole. Text and thoughts open empty and follow as deltas.
+            part = _media_part(raw["part"])
         else:
             return []
         return [{"candidates": [{"index": 0, "content": {"role": "model", "parts": [part]}}]}]
@@ -720,7 +787,7 @@ def encode_invocation(result: ModelInvocationResult) -> Json:
         raw = serving_response(response).model_dump(by_alias=True, exclude_unset=True)
         if not candidates:
             first = raw
-        candidate = _frame(raw, False, "")["candidates"][0]
+        candidate = _frame(raw, False, "", reports_failure(result.fidelity))["candidates"][0]
         candidates.append({**candidate, "index": coordinate["candidateIndex"]})
     if candidates:
         frame["candidates"] = candidates
@@ -757,6 +824,8 @@ def invocation_stream_projector() -> Callable[[ModelStreamEvent], list[Json]]:
         frames = states[index](event)
         for frame in frames:
             frame["candidates"][0]["index"] = wrapped.candidate_index
+            if reports_failure(wrapped.fidelity):
+                frame["candidates"][0]["finishMessage"] = SCHEMA_FAILURE_MESSAGE
         if event.type in {"response.completed", "response.incomplete", "response.failed"}:
             del states[index]
             if usage := (wrapped.invocation or Json()).get("usage"):

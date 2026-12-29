@@ -26,7 +26,8 @@
         "headers": {
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "anthropic-messages--claude-fable-5-1--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
           "x-tokedex-model": "claude-fable-5-1",
           "x-tokedex-provider": "anthropic",
           "x-tokedex-strategy": "fixture-price-blend"
@@ -97,5 +98,5 @@
       }
     }
   },
-  "caseDigest": "facf00ac6569ae66069b93e2c6355472bfc2c2e54255debc9db261df28f11ba4"
+  "caseDigest": "a1d9318b602713fa9f2df17736c1618dc5aa88244ee1699c929347d22f9bacb0"
 }

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from typing import Any
+from collections.abc import Callable, Iterable
+from typing import Any, Never
 
-from tokedex.catalogue import canonical_json, single_wire_operation
+from tokedex.catalogue import canonical_json, deployment_operation
 from tokedex.codecs.input_sources import carries_file_references, file_references
 from tokedex.core.ir import FidelityError, FidelityIssue
 
@@ -17,25 +17,22 @@ def bind_file_references(
     groups: Iterable[Json],
     deployments: dict[str, Json],
     pinned: str | None,
+    ready: Callable[[Json], bool],
 ) -> set[str] | None:
     references = file_references(request)
     if not references:
         return None
     accounts: set[str] = set()
     carriers: set[str] = set()
+    candidates: set[str] = set()
     for group in groups:
         for identity in group["deploymentIds"]:
+            candidates.add(identity)
             deployment = deployments[identity]
-            operation = next(
-                (
-                    op
-                    for op in deployment["operations"]
-                    if op["operationId"] == single_wire_operation(group)["operationId"]
-                ),
-                None,
-            )
-            if operation is None or not carries_file_references(
-                deployment["providerId"], operation["providerDialectId"], references
+            if not carries_file_references(
+                deployment["providerId"],
+                deployment_operation(deployment)["providerDialectId"],
+                references,
             ):
                 continue
             account = [
@@ -63,27 +60,41 @@ def bind_file_references(
         if pinned is not None and pinned not in carriers
         else None
     )
+    # A missing key never disambiguates ownership. Once ownership is fixed,
+    # report the limitation of the available routes when none can read the file.
+    if (
+        code is None
+        and pinned is None
+        and not any(ready(deployments[key]) for key in carriers)
+        and any(ready(deployments[key]) for key in candidates - carriers)
+    ):
+        code = "incompatible_route"
     if code is not None:
-        issue: Json = {
-            "code": "router.file_reference." + code,
-            "path": references[0]["path"],
-            "feature": "provider file reference",
-            "reason": {
-                "incompatible_route": (
-                    "No route of this model reaches a provider and account that can read "
-                    "this provider file reference."
-                ),
-                "ambiguous_owner": (
-                    "This model is served through more than one account that could hold "
-                    "this provider file reference."
-                ),
-                "affinity_conflict": (
-                    "The continuation is pinned to a target that cannot read this provider "
-                    "file reference."
-                ),
-            }[code],
-        }
-        if len(references) > 1:
-            issue["relatedPaths"] = [ref["path"] for ref in references[1:]]
-        raise FidelityError([FidelityIssue.model_validate(issue)], "request")
+        refuse_file_route(request, code)
     return carriers
+
+
+def refuse_file_route(request: Json, code: str = "incompatible_route") -> Never:
+    references = file_references(request)
+    issue: Json = {
+        "code": "router.file_reference." + code,
+        "path": references[0]["path"],
+        "feature": "provider file reference",
+        "reason": {
+            "incompatible_route": (
+                "No available route of this model reaches a provider and account that can read "
+                "this provider file reference."
+            ),
+            "ambiguous_owner": (
+                "This model is served through more than one account that could hold "
+                "this provider file reference."
+            ),
+            "affinity_conflict": (
+                "The continuation is pinned to a target that cannot read this provider "
+                "file reference."
+            ),
+        }[code],
+    }
+    if len(references) > 1:
+        issue["relatedPaths"] = [ref["path"] for ref in references[1:]]
+    raise FidelityError([FidelityIssue.model_validate(issue)], "request")

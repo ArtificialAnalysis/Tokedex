@@ -37,12 +37,15 @@ function rejectNativeSession(language, session, error) {
 /**
  * Reuse process schema caches; route canonical proofs to internal engine consumers.
  * A consumer process takes one command at a time; concurrent callers pass
- * distinct `slot`s, each with a process of its own.
+ * distinct `slot`s, each with a process of its own. Aborting `signal` cancels
+ * the call and its provider request: a consumer process takes no cancellation,
+ * so its call rejects, it is killed, and the next call starts another.
  */
-export async function consume(language, input, environment = process.env, { slot = 0 } = {}) {
+export async function consume(language, input, environment = process.env, { slot = 0, signal } = {}) {
   const command = consumerCommand(input);
+  signal?.throwIfAborted();
   const internal = command.coreProvider !== undefined || (command.independentCalls ?? command.calls ?? [command]).every((call) => /^(?:responses|chat)\.(?:create|stream)$/u.test(call.operation));
-  if (language === 'typescript') return (internal ? createEngineConsumer : createConsumer)(command)(command);
+  if (language === 'typescript') return (internal ? createEngineConsumer : createConsumer)(command)(signal === undefined ? command : { ...command, signal });
   const sessionKey = `${language}:${internal ? 'engine' : 'sdk'}:${slot}`;
   let session = nativeSessions.get(sessionKey);
   if (session === undefined || session.environment !== environment) {
@@ -70,7 +73,13 @@ export async function consume(language, input, environment = process.env, { slot
   }
   if (session.pending !== undefined) throw new Error(`${language} consumer calls must be serialized`);
   return new Promise((resolve, reject) => {
-    session.pending = { resolve, reject };
+    const stop = () => {
+      rejectNativeSession(sessionKey, session, signal.reason);
+      session.child.kill();
+    };
+    const settling = (settle) => (value) => { signal?.removeEventListener('abort', stop); settle(value); };
+    session.pending = { resolve: settling(resolve), reject: settling(reject) };
+    signal?.addEventListener('abort', stop, { once: true });
     session.child.stdin.write(`${JSON.stringify(command)}\n`);
   });
 }

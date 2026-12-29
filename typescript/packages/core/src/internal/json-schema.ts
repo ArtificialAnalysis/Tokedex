@@ -320,3 +320,66 @@ function isObject(v: unknown): v is Record<string, unknown> {
 function deepClone(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value));
 }
+
+// ── A caller's own schema ──────────────────────────────────────────────
+// The keywords and string formats that hosts take in a strict schema. A host
+// may refuse any other one once `strict` is set, though it takes the same
+// schema without the flag. The catalogue names the hosts that take fewer.
+const STRICT_KEYWORDS: ReadonlySet<string> = new Set([
+  'type', 'properties', 'required', 'additionalProperties', 'items', 'anyOf', 'enum', 'const', '$ref',
+  'title', 'description', 'default', 'examples', 'pattern', 'format', 'minLength', 'maxLength', 'minItems', 'maxItems',
+  'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum',
+]);
+const STRICT_FORMATS: ReadonlySet<unknown> = new Set(['date-time', 'time', 'date', 'duration', 'email', 'hostname', 'ipv4', 'ipv6', 'uuid']);
+
+/** What a host's strict mode takes. */
+export interface StrictSchemaHost {
+  /** A Responses host. It also takes `multipleOf` and definitions that refer to themselves, which many Chat hosts refuse. */
+  readonly responses?: boolean;
+  /** The keywords and string formats this host refuses. */
+  readonly refuses?: readonly string[] | undefined;
+}
+
+/**
+ * Whether a caller's schema already fits this host's strict mode, exactly as
+ * written: every object is closed and, unless `fields` is `optional`,
+ * requires every property.
+ */
+export function acceptsClosedSchema(raw: unknown, fields: 'required' | 'optional', { responses = false, refuses = [] }: StrictSchemaHost = {}): boolean {
+  if (!isObject(raw) || raw['type'] !== 'object' || 'anyOf' in raw) return false;
+  const { $defs = {}, definitions = {}, ...root } = raw;
+  if (!isObject($defs) || !isObject(definitions)) return false;
+  const targets = new Map<string, unknown>([
+    ...Object.entries($defs).map(([name, node]) => [`#/$defs/${name}`, node] as const),
+    ...Object.entries(definitions).map(([name, node]) => [`#/definitions/${name}`, node] as const),
+  ]);
+  // False while a definition is being read, so meeting it again is a recursion. `#` is the schema itself.
+  const read = new Map<unknown, boolean>([['#', false]]);
+  const follow = (reference: string): boolean => {
+    const done = read.get(reference);
+    if (done !== undefined) return done || responses;
+    read.set(reference, false);
+    if (!fits(targets.get(reference))) return false;
+    read.set(reference, true);
+    return true;
+  };
+  const fits = (node: unknown): boolean => {
+    if (!isObject(node)) return false;
+    if (!Object.keys(node).every((key) => !refuses.includes(key) && (STRICT_KEYWORDS.has(key) || (responses && key === 'multipleOf')))) return false;
+    if ('$ref' in node) return Object.keys(node).length === 1 && follow(node['$ref'] as string);
+    if (!['type', 'anyOf', 'enum', 'const'].some((key) => key in node)) return false;
+    if ('format' in node && (!STRICT_FORMATS.has(node['format']) || refuses.includes(node['format'] as string))) return false;
+    const types: unknown[] = [node['type']].flat();
+    if (types.includes('object') || 'properties' in node) {
+      const { properties = {}, required = [] } = node;
+      if (node['additionalProperties'] !== false || !isObject(properties) || !Array.isArray(required)) return false;
+      const names = new Set<unknown>(required);
+      if (names.size !== required.length || !required.every((name) => typeof name === 'string' && Object.hasOwn(properties, name))) return false;
+      if (fields === 'required' && names.size !== Object.keys(properties).length) return false;
+      if (!Object.values(properties).every(fits)) return false;
+    }
+    if ((types.includes('array') || 'items' in node) && !fits(node['items'])) return false;
+    return !('anyOf' in node) || (Array.isArray(node['anyOf']) && node['anyOf'].every(fits));
+  };
+  return fits(root) && [...targets.keys()].every(follow);
+}

@@ -9,7 +9,7 @@ import {
 } from "../targets/compiled-client-routes.ts";
 
 const compiled: Parameters<typeof bindCompiledClientRoute>[0]["compiled"] =
-  readCatalogue().compiled as never;
+  readCatalogue().compiled;
 const sourceCommit = "a".repeat(40);
 test("compiled client routes bind exact installed native and projected Groups", () => {
   for (const route of COMPILED_CLIENT_ROUTES) {

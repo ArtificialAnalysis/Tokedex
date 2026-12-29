@@ -17,11 +17,13 @@ import type {
 } from '@tokedex/core';
 import { ConfigurationError, ServerError } from '@tokedex/core';
 import type { PromptCacheBreakpoint } from '@tokedex/core/ir';
+import { OUTPUT_EFFORTS } from './efforts.js';
 import { textFileMime } from '../shared/text-file.js';
 import { utf8FromBase64 } from '../shared/wire.js';
 import { providerFileUrlOwner } from '../shared/file-reference.js';
 import type { CacheBreakpoint } from './cache-breakpoints.js';
-import type { AnthropicMessagesWire } from './messages-wire.js';
+import { withThinkingBudgetField, type AnthropicMessagesWire } from './messages-wire.js';
+import { isSchemaFailure } from './schema-failure.js';
 
 // ── Pure functions: canonical ChatRequest ⇄ Anthropic Messages API ────
 //
@@ -197,7 +199,7 @@ export function toNative(req: ChatRequest, messagesWire?: AnthropicMessagesWire)
       ? Math.max(baseMaxTokens, thinking.budget_tokens + DEFAULT_MAX_TOKENS)
       : baseMaxTokens;
 
-  return {
+  return withThinkingBudgetField({
     model: req.model,
     messages: decorated.messages,
     ...(decorated.system !== undefined ? { system: decorated.system } : {}),
@@ -212,7 +214,7 @@ export function toNative(req: ChatRequest, messagesWire?: AnthropicMessagesWire)
     ...providerOpts,
     ...(outputConfig !== undefined ? { output_config: outputConfig } : {}),
     ...extra,
-  };
+  }, messagesWire);
 }
 
 // Anthropic's "structured output" path goes through tool-use: a single
@@ -240,6 +242,7 @@ function buildToolsAndChoice(req: ChatRequest): {
       description:
         req.responseFormat.description ?? 'Use this tool to emit a response that matches the provided JSON schema.',
       input_schema: req.responseFormat.jsonSchema,
+      ...(req.responseFormat.strict == null ? {} : { strict: req.responseFormat.strict }),
     };
     return {
       tools: [syntheticTool],
@@ -730,7 +733,7 @@ const EFFORT_BUDGET_TOKENS: Readonly<Partial<Record<ReasoningEffort, number>>> =
 };
 
 // `output_config.effort` levels Anthropic accepts alongside adaptive thinking.
-const ADAPTIVE_EFFORTS: ReadonlySet<ReasoningEffort> = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
+const ADAPTIVE_EFFORTS: ReadonlySet<ReasoningEffort> = new Set(OUTPUT_EFFORTS);
 
 function unsupportedRequest(message: string): ConfigurationError {
   return new ConfigurationError({
@@ -752,7 +755,7 @@ function translateThinking(
     for (const key of Object.keys(extension)) {
       if (key in typed) throw unsupportedRequest(`reasoning extension cannot override "${key}"`);
     }
-    return { ...typed, ...extension } as AnthropicThinkingConfig;
+    return { ...typed, ...extension };
   };
   const display = reasoning.display !== undefined ? { display: reasoning.display } : {};
   if (reasoning.mode === 'adaptive') {
@@ -828,11 +831,10 @@ export interface AnthropicUsage {
 }
 
 export function fromNative(raw: AnthropicMessagesResponse, providerName: string, keepRaw: boolean): ChatResponse {
-  if (raw.content.length === 0 && raw.stop_reason !== 'refusal') {
+  if (raw.content.length === 0 && raw.stop_reason !== 'refusal' && !isSchemaFailure(raw.stop_reason)) {
     // 200 OK with no content blocks — upstream malformation. Surface
     // as ServerError so the retry policy can engage; omit `statusCode`
-    // since HTTP succeeded (attaching 200 would be a contradiction). A
-    // refusal is the one documented empty-content terminal outcome.
+    // since HTTP succeeded (attaching 200 would be a contradiction).
     throw new ServerError({
       kind: 'Provider',
       subkind: 'ServerError',
@@ -914,6 +916,7 @@ export function mapStopReason(reason: string | null | undefined): FinishReason {
       return 'stop';
     case 'max_tokens':
     case 'model_context_window_exceeded':
+    case 'schema_enforcement_failed':
       return 'length';
     case 'tool_use':
       return 'tool_calls';

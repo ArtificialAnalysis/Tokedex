@@ -1,9 +1,11 @@
+// What a provider's reply looked like, for warnings and failure reports.
 // The warning goes into logs and the live report. Only emit known labels and
 // counts, never provider-supplied names, free text, tool data or opaque state.
 const finishes = new Set([
   'stop', 'length', 'tool_calls', 'function_call', 'content_filter', 'error',
   'completed', 'incomplete', 'max_output_tokens',
   'end_turn', 'max_tokens', 'stop_sequence', 'tool_use', 'pause_turn', 'refusal', 'model_context_window_exceeded',
+  'schema_enforcement_failed',
   'STOP', 'MAX_TOKENS', 'SAFETY', 'RECITATION', 'LANGUAGE', 'OTHER', 'BLOCKLIST', 'PROHIBITED_CONTENT',
   'SPII', 'MALFORMED_FUNCTION_CALL', 'UNEXPECTED_TOOL_CALL', 'IMAGE_SAFETY', 'NO_IMAGE',
 ]);
@@ -83,17 +85,16 @@ function messages(frames, streamed) {
   };
 }
 
+const googlePart = (part) => part?.thought ? 'thought' : typeof part?.text === 'string' ? 'text'
+  : part?.functionCall != null ? 'functionCall' : part?.inlineData != null ? 'inlineData' : 'other';
+
 function google(frames) {
   const candidate = frames.findLast((frame) => frame?.candidates?.[0]?.finishReason != null)?.candidates[0];
   const usage = frames.findLast((frame) => frame?.usageMetadata != null)?.usageMetadata;
   const shape = new Set();
   for (const frame of frames) {
     for (const part of items(frame?.candidates?.[0]?.content?.parts)) {
-      if (part?.thought) shape.add('thought');
-      else if (typeof part?.text === 'string') shape.add('text');
-      else if (part?.functionCall != null) shape.add('functionCall');
-      else if (part?.inlineData != null) shape.add('inlineData');
-      else shape.add('other');
+      shape.add(googlePart(part));
     }
   }
   return {
@@ -109,6 +110,48 @@ const readers = {
   'anthropic.messages': messages,
   'google.generate-content': google,
 };
+
+/** Whether a complete upstream reply stopped at its output limit or its context window, not where the model ended it. */
+export function cutOffAtLimit(dialect, reply) {
+  const streamed = Array.isArray(reply);
+  return ['length', 'max_tokens', 'model_context_window_exceeded', 'incomplete/max_output_tokens', 'MAX_TOKENS']
+    .includes(readers[dialect](streamed ? reply : [reply], streamed).reason);
+}
+
+const MESSAGE_BLOCKS = new Set(['text', 'thinking', 'redacted_thinking', 'tool_use', 'server_tool_use', 'web_search_tool_result']);
+const OUTPUT_ITEMS = new Set(['message', 'reasoning', 'function_call', 'custom_tool_call', 'web_search_call']);
+const CHAT_FIELDS = new Set(['reasoning_content', 'reasoning', 'content', 'tool_calls', 'function_call', 'refusal', 'audio']);
+const MAX_BLOCKS = 30;
+
+/** The block types of an upstream reply in the order sent, as known labels only. Consecutive fragments of one streamed type count once. */
+export function blockTypes(dialect, frames, streamed) {
+  const types = [];
+  const add = (type, known, fragment = false) => {
+    const label = known.has(type) ? type : 'other';
+    if (!fragment || types.at(-1) !== label) types.push(label);
+  };
+  for (const frame of frames) {
+    if (dialect === 'anthropic.messages') {
+      const blocks = !streamed ? items(frame?.content) : frame?.type === 'content_block_start' ? [frame.content_block] : [];
+      for (const block of blocks) add(block?.type, MESSAGE_BLOCKS);
+    } else if (dialect === 'openai.responses') {
+      const output = !streamed ? items(frame?.output) : frame?.type === 'response.output_item.added' ? [frame.item] : [];
+      for (const item of output) add(item?.type, OUTPUT_ITEMS);
+    } else if (dialect === 'openai.chat-completions') {
+      for (const [field, value] of Object.entries((streamed ? frame?.choices?.[0]?.delta : frame?.choices?.[0]?.message) ?? {})) {
+        if (field === 'role' || value == null || value.length === 0) continue;
+        if (field === 'content' && Array.isArray(value)) for (const part of value) add(part?.type, MESSAGE_BLOCKS, streamed);
+        else if (CHAT_FIELDS.has(field)) add(field, CHAT_FIELDS, streamed);
+      }
+    } else if (dialect === 'google.generate-content') {
+      for (const part of items(frame?.candidates?.[0]?.content?.parts)) {
+        const label = googlePart(part);
+        add(label, new Set([label]), streamed && label !== 'functionCall');
+      }
+    }
+  }
+  return types.length > MAX_BLOCKS ? [...types.slice(0, MAX_BLOCKS), `${types.length - MAX_BLOCKS} more`] : types;
+}
 
 /** A single line about an already verified, complete upstream reply. */
 export function noVisibleTextWarning(dialect, reply, textLength) {

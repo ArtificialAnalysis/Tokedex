@@ -1,4 +1,4 @@
-import type { CanonicalResponseRequest } from './types.js';
+import type { CanonicalResponseRequest } from './request.js';
 
 /** Client dialect and request contract a native-preserved request belongs to. */
 export interface NativeRequestAssociation {

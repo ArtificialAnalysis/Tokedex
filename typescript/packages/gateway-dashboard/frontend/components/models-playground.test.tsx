@@ -29,7 +29,7 @@ test('opening a model link changes only model, API format, and example-draft mar
 test('a model link can draft a request pinned to one provider, and ignores a value that is not a provider id', () => {
   const href = playgroundModelHref('team/model', 'openai.chat-completions', 'alpha-two');
   assert.equal(href, '/playground/?model=team%2Fmodel&endpoint=chat&provider=alpha-two');
-  const selection = playgroundModelSelection(new URL(href!, 'https://gateway.example').search);
+  const selection = playgroundModelSelection(new URL(href, 'https://gateway.example').search);
   assert.deepEqual(selection, { model: 'team/model', endpoint: 'chat', provider: 'alpha-two' });
   assert.equal(selectPlaygroundModel({ 'test-model': 'other' }, selection)['pg-provider'], 'alpha-two');
   assert.equal(playgroundModelSelection('?model=m&endpoint=chat&provider=Not%20An%20Id')?.provider, '');

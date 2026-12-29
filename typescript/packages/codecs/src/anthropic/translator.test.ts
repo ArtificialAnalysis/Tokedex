@@ -23,6 +23,16 @@ describe('anthropic translator: toNative', () => {
       assert.deepEqual(body.tools, [{ name: built.name, description: built.description, input_schema: built.jsonSchema, ...(strict === undefined ? {} : { strict }) }]);
     }
   });
+  test('sends the strictness a caller states for a JSON schema on the tool forced to answer it', () => {
+    const jsonSchema = { type: 'object', properties: { key: { type: 'string' } }, required: ['key'], additionalProperties: false };
+    for (const strict of [undefined, null, false, true]) {
+      const body = toNative({ model: 'fixture-model', messages: [{ role: 'user', content: 'hello' }], responseFormat: { name: 'answer', jsonSchema, ...(strict === undefined ? {} : { strict }) } });
+      assert.deepEqual(body.tools, [{
+        name: 'answer', description: 'Use this tool to emit a response that matches the provided JSON schema.', input_schema: jsonSchema,
+        ...(strict == null ? {} : { strict }),
+      }]);
+    }
+  });
   test('hoists a system message out of messages and into top-level `system`', () => {
     const req: ChatRequest = {
       model: 'claude-3-5-haiku-latest',
@@ -508,19 +518,6 @@ describe('anthropic translator: toNative', () => {
     ]);
   });
 
-  // ── `parallelToolCalls`: INVERTED + NESTED on tool_choice ──
-  // The flag is `disable_parallel_tool_use: !parallelToolCalls`,
-  // valid only on type {auto, any, tool}; synthesize {type:auto} in the common
-  // case; omit on none + no-tools. req.parallelToolCalls is currently unread.
-  const ptcTool = tool({ name: 'search', description: 'search', parameters: z.object({ q: z.string() }) });
-
-
-
-
-
-
-
-
 });
 
 describe('anthropic translator: fromNative', () => {
@@ -599,7 +596,7 @@ describe('anthropic translator: fromNative', () => {
     assert.deepEqual(res.assistant?.replay?.items.map((item) => [item.id, item.idSource]), [
       ['reasoning_0', 'router'], ['message_1', 'router'], ['call_2', 'router'], ['message_3', 'router'],
     ]);
-    assert.deepEqual(toNative({ model: 'm', messages: [res.assistant!] }).messages[0]?.content, [
+    assert.deepEqual(toNative({ model: 'm', messages: [res.assistant] }).messages[0]?.content, [
       { type: 'thinking', thinking: 'consider', signature: 'sig_1' },
       { type: 'text', text: 'before' },
       { type: 'tool_use', id: 'toolu_1', name: 'lookup', input: { q: 'x' } },

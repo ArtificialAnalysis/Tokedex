@@ -6,7 +6,7 @@ import { createInMemoryContinuationLeaseStore, type ModelStreamEvent } from '@to
 import { createEngine, createHealthTracker, compileCatalogueAdapterBindings, createCompiledRoute, type CompiledEngine, type CompiledEnginePorts, type HealthTracker } from '@tokedex/engine';
 import type { TenantSlot, SlotReference } from '@tokedex/provider-configuration/tenant-slots';
 import { contentDigest, sealArtifact } from '@tokedex/provider-configuration/artifact-digests';
-import { testCandidateAuthentication, testStaticAuthentication } from '../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testCandidateAuthentication, testStaticAuthentication } from '../../engine/src/compiled-authentication.fixtures.js';
 import { createRequestAuthorizerRegistry, staticRequestAuthorizer, type FinalProviderRequest } from '@tokedex/core/provider-utils';
 
 import { AdapterRegistrySnapshotSchema, NativeTransportSchema, type AuthProfileDefinition, type NativeTransport, type AdapterManifest, type AdapterRegistrySnapshot } from '@tokedex/provider-configuration/schemas';

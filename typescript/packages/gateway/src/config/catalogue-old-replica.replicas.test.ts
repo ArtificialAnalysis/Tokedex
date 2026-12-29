@@ -48,15 +48,15 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const target = new URL(input instanceof Request ? input.url : String(input));
   if (target.hostname !== '127.0.0.1') { upstreamCalls.push(target.origin); throw new Error('no network in this test'); }
   return realFetch(input, init);
-}) as typeof fetch;
+});
 closers.push(async () => { globalThis.fetch = realFetch; });
 async function start(installed: InstalledCompiledGatewayAuthority, log: string[]): Promise<StandaloneServer> {
   const backends = await createBackendsFromEnv(env, { installed, warn: (line) => log.push(line) });
   closers.push(() => backends.close());
   const server = await startStandaloneServer({ store: backends.configStore, baseEnv: env, backends,
-    compiled: { ...installed, fetchImpl: (async (input: RequestInfo | URL) => { upstreamCalls.push(String(input)); return new Response('{}', { status: 599 }); }) as typeof fetch },
+    compiled: { ...installed, fetchImpl: async (input: RequestInfo | URL) => { upstreamCalls.push(String(input)); return new Response('{}', { status: 599 }); } },
     custody: testCredentialCustody(), userManagement: await accessStoresOf(backends), manualPolls: true,
-    dataPlane: { warn: (line) => log.push(line), logger: ((...args: unknown[]) => { log.push(JSON.stringify(args)); }) as never } });
+    dataPlane: { warn: (line) => log.push(line), logger: (...args: unknown[]) => { log.push(JSON.stringify(args)); } } });
   closers.push(() => server.close());
   return server;
 }
@@ -151,10 +151,10 @@ test('a replica of the earlier release after a newer replica adopts its catalogu
   const beforeRestore = await documents();
   const restorer = await createBackendsFromEnv(env, { installed: older, warn: () => undefined, migrate: 'off' });
   let restored: { kept: string; servedByThisBuild: boolean };
-  try { restored = JSON.parse(await runAdminCommand(['restore', '--backup', printed[1]!, '--acknowledge', printed[2]!], restorer, env, older)) as typeof restored; }
+  try { restored = JSON.parse(await runAdminCommand(['restore', '--backup', printed[1], '--acknowledge', printed[2]!], restorer, env, older)) as typeof restored; }
   finally { await restorer.close(); }
   const afterRestore = await documents();
-  assert.equal(afterRestore['gateway.catalogue'], beforeRestore[backupName!], 'the replaced catalogue is back');
+  assert.equal(afterRestore['gateway.catalogue'], beforeRestore[backupName], 'the replaced catalogue is back');
   assert.equal(afterRestore[restored.kept], beforeRestore['gateway.catalogue'], 'the adopted catalogue is kept, so the restore can be undone');
   assert.equal(afterRestore['gateway'], beforeRestore['gateway'], 'keys, users and settings are untouched');
   const rolledBack = await start(older, []).then(async (server) => ({ started: true, ...await observe(server) }), (error: unknown) => ({ started: false, error: String(error).slice(0, 400) }));

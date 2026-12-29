@@ -1,7 +1,7 @@
 import * as z from 'zod';
 
 import { assertArtifactDigest } from './artifact-digests.js';
-import { canonicalJson, type JsonValue } from './canonical-json.js';
+import { canonicalJson, derivedOnce, freezeJson, isFrozenJson, type JsonValue } from './canonical-json.js';
 import { ContentDigestSchema, OpaqueIdSchema, OutputTokensPerSecondSchema, ReasoningEffortSchema, RegistryIdSchema } from './schemas.js';
 import { assertSecretFreeArtifact } from './secret-safety.js';
 
@@ -372,6 +372,10 @@ export type IntelligenceIndexValue = z.infer<typeof IntelligenceIndexValueSchema
 export type ModelMetadataVariant = ModelMetadataArtifact['models'][number]['variants'][number];
 
 export function validateModelMetadataArtifact(input: unknown): ModelMetadataArtifact {
+  return isFrozenJson(input) ? derivedOnce(input, MODEL_METADATA_DOMAIN, () => freezeJson(validateArtifact(input))) : validateArtifact(input);
+}
+
+function validateArtifact(input: unknown): ModelMetadataArtifact {
   const artifact = ModelMetadataArtifactSchema.parse(input);
   assertArtifactDigest(MODEL_METADATA_DOMAIN, artifact);
   assertSecretFreeArtifact(artifact as unknown as JsonValue);

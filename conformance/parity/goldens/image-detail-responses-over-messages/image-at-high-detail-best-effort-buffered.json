@@ -1,0 +1,199 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "image-detail-responses-over-messages/image-at-high-detail-best-effort-buffered",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "fixture/image-detail",
+          "input": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "What is this?"
+                },
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+                  "detail": "high"
+                }
+              ]
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 64
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "alibaba-messages--qwen4-35b-a3b--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.anthropic.image_detail_omitted\",\"path\":\"$.input\",\"feature\":\"image detail\",\"action\":\"omit\",\"source\":\"image.detail\",\"target\":\"provider_default\",\"reason\":\"No image detail level is sent over the Messages API, so the provider chooses the resolution.\",\"providerProfileId\":\"anthropic:messages\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "qwen4-35b-a3b",
+          "x-tokedex-provider": "alibaba",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "fixture/image-detail",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "anthropic:messages",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.anthropic.image_detail_omitted",
+                "path": "$.input",
+                "feature": "image detail",
+                "action": "omit",
+                "source": "image.detail",
+                "target": "provider_default",
+                "reason": "No image detail level is sent over the Messages API, so the provider chooses the resolution.",
+                "providerProfileId": "anthropic:messages"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
+      "body": {
+        "model": "qwen4-35b-a3b",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "What is this?"
+              },
+              {
+                "type": "image",
+                "source": {
+                  "type": "base64",
+                  "media_type": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+                }
+              }
+            ]
+          }
+        ],
+        "max_tokens": 64,
+        "output_config": {
+          "effort": "xhigh"
+        },
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "completed_at": "$clock",
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "fixture/image-detail",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [
+          {
+            "action": "omit",
+            "code": "provider.degradation.anthropic.image_detail_omitted",
+            "feature": "image detail",
+            "path": "$.input",
+            "providerProfileId": "anthropic:messages",
+            "reason": "No image detail level is sent over the Messages API, so the provider chooses the resolution.",
+            "source": "image.detail",
+            "target": "provider_default"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "policy": "best_effort",
+        "providerProfileId": "anthropic:messages"
+      }
+    }
+  },
+  "caseDigest": "56102d14ae8b59ae3e09db9e1d4ef5a15e20b3b8987fdd828c86e3a21ca8b8f2"
+}

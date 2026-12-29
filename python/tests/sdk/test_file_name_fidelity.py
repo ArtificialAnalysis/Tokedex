@@ -92,6 +92,14 @@ async def test_public_strict_file_request_discloses_only_labels_the_wire_omits(f
                 "source": {"type": "base64", "mediaType": "application/pdf", "data": "AQID"},
             },
         ]
+        if family == "chat":
+            parts.append(
+                {
+                    "type": "input_file",
+                    "filename": "note.txt",
+                    "source": {"type": "base64", "mediaType": "text/plain", "data": "aGVsbG8="},
+                }
+            )
         if family == "responses":
             parts.append(
                 {
@@ -135,7 +143,10 @@ async def test_public_strict_file_request_discloses_only_labels_the_wire_omits(f
             "The Responses API takes a file name only beside inline bytes, "
             "and sends an image file as an image"
         ),
-        "chat": "Chat Completions sends an image file as an image, which has no name",
+        "chat": (
+            "Chat Completions takes a file name only beside inline document bytes, "
+            "and sends an image, audio or video file in that medium's own part"
+        ),
         "anthropic": "Anthropic sends an image file as an image block, which has no title",
         "google": "Gemini file parts have no name field",
     }[family]
@@ -147,6 +158,12 @@ async def test_public_strict_file_request_discloses_only_labels_the_wire_omits(f
     assert not result.fidelity.degradations
     assert len(sent) == 1
     wire = json.dumps(sent[0])
+    if family == "chat":
+        assert "note.txt" in wire and "hello" in wire
+        (inline,) = [
+            i for i in result.fidelity.issues or [] if i.code == "provider.openai.text_file_inlined"
+        ]
+        assert (inline.path, inline.fidelity) == ("$.input[0].content[2]", "lossless_transform")
     assert "omitted.png" not in wire
     assert "remote.pdf" not in wire
     assert ("kept.pdf" in wire) == (family != "google")

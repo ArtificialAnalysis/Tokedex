@@ -192,7 +192,7 @@ test("continuation loss history stays client-owned on every public protocol", ()
 
 test("continuation revision changes pass the installed compiler and preserve executable groups", async () => {
   const { createInstalledCompiledGatewayAuthority } =
-    await import("../targets/compiled-gateway-dist.ts");
+    await import("../targets/compiled-gateway.ts");
   const installed = createInstalledCompiledGatewayAuthority();
   const prior = installed.authority.input as CompiledProviderConfiguration;
   const revised = await revisedContinuationAuthority(
@@ -293,7 +293,7 @@ test("continuation fixtures obtain owner-scoped leases from actual canonical Eng
   const {
     createCompiledGatewayDepsFromStore,
     createInstalledCompiledGatewayAuthority,
-  } = await import("../targets/compiled-gateway-dist.ts");
+  } = await import("../targets/compiled-gateway.ts");
   const installed = createInstalledCompiledGatewayAuthority();
   const authority = await readCompiledAuthority();
   for (const { id: protocol } of PROTOCOLS) {
@@ -660,7 +660,10 @@ test("continuation failure assessment preserves original assertions and exact re
     )!;
     response.setHeader("x-tokedex-provider", selected.providerId);
     response.setHeader("x-tokedex-model", selected.upstreamModelId);
-    response.setHeader("x-tokedex-fidelity-policy", "strict");
+    response.setHeader(
+      "x-tokedex-fidelity-policy",
+      mode === "served" ? servedCell.fidelity : "strict",
+    );
     response.setHeader("x-tokedex-local-provider", "proxy");
     response.end(JSON.stringify({ output_text: ONE_SHOT_MARKER }));
   });
@@ -708,9 +711,6 @@ test("continuation failure assessment preserves original assertions and exact re
       temporaryRoot: directory,
       requestHeaders: {},
       contextWindow: 64000,
-      claudeBin: "unused-claude",
-      codexBin: "unused-codex",
-      copilotBin: "unused-copilot",
       stirrupPython: "unused-python",
     },
     harnessCommit: "c".repeat(40),
@@ -782,7 +782,7 @@ test("continuation failure assessment preserves original assertions and exact re
     );
     assert.equal(rows[1].provider_dispatched, false);
     assert.equal(rows[2].classification, "pass");
-    assert.equal(rows[2].serving_routes[0].fidelity_policy, "strict");
+    assert.equal(rows[2].serving_routes[0].fidelity_policy, "best_effort");
     assert.equal(rows[2].provider_dispatched, true);
     assert.equal(
       preparationCount,
@@ -957,13 +957,16 @@ test("continuation response uses selected-deployment admission and rejects missi
   const { assertLiveResponse } = await import("../clients/curl.ts");
   const { admittedFidelityPolicy } =
     await import("../targets/slug-bindings.ts");
-  const route = compiledRoute(
-    await readCompiledAuthority(),
-    "openai/gpt-6-luna",
-    "responses",
-  )!;
+  const route = structuredClone(
+    compiledRoute(
+      await readCompiledAuthority(),
+      "openai/gpt-6-luna",
+      "responses",
+    )!,
+  );
   const selected = route.deployments[0]!;
-  assert.deepEqual(selected.fidelityRequestModes, ["strict"]);
+  // A deployment that takes only strict serves a best effort request strictly.
+  selected.fidelityRequestModes = ["strict"];
   const response = {
     status: 200,
     responseText: "{}",

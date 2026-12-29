@@ -92,7 +92,7 @@ describe('lmStudio() factory', () => {
     await chat(router, 'Hi');
     const headers = calls[0]?.init?.headers;
     assert.ok(headers !== undefined && !(headers instanceof Headers) && !Array.isArray(headers));
-    const h = headers as Record<string, string>;
+    const h = headers;
     assert.equal(h.Authorization, undefined);
     assert.equal(h['Content-Type'], 'application/json');
   });

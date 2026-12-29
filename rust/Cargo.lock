@@ -1987,6 +1987,7 @@ dependencies = [
  "tokedex-anthropic",
  "tokedex-catalogue",
  "tokedex-codecs",
+ "tokedex-cohere",
  "tokedex-core",
  "tokedex-credential-envelope",
  "tokedex-engine",

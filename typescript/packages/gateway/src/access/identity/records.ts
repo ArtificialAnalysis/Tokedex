@@ -199,12 +199,12 @@ export function linkFromEntity(entity: StoredEntity): StoredIdentityLink {
   if (body['directoryId'] !== undefined && typeof body['directoryId'] !== 'string') throw corrupt('identity link', entity.id, 'directoryId is a string');
   const status = entity.status === 'deprovisioned' ? 'deprovisioned' : 'linked';
   return {
-    id: entity.id as EntityId<'idn'>,
+    id: entity.id,
     userId: body['userId'] as UserId,
     providerId: body['providerId'] as string,
     issuer: body['issuer'] as string,
     subject: body['subject'] as string,
-    linkedAt: body['linkedAt'] as number,
+    linkedAt: body['linkedAt'],
     status,
     ...(typeof body['directoryId'] === 'string' ? { directoryId: body['directoryId'] } : {}),
   };
@@ -349,7 +349,7 @@ export function credentialFromEntity(entity: StoredEntity): StoredCredential {
 }
 
 export function credentialBody(credential: StoredCredential): StoredEntity['body'] {
-  return { password: credential.password as AccessJson, reset: credential.reset as unknown as AccessJson };
+  return { password: credential.password, reset: credential.reset as unknown as AccessJson };
 }
 
 // ── Invites ──────────────────────────────────────────────────────────────────

@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { CatalogueRegistries } from '@tokedex/provider-configuration/catalogue-file';
-
 import { testCatalogue } from '../../provider-configuration/src/catalogue-file.fixtures.js';
 import {
   getAdapterRegistrySnapshot,
@@ -68,7 +66,7 @@ for (const { registry, installed, pinned, forge } of FORGERIES) {
 
   test(`the pin-free ${registry} builder refuses a forged test catalogue body that keeps its digest`, () => {
     const registries = testCatalogue().registries;
-    const forgery = { ...registries, [registry]: forged(registries[registry as keyof CatalogueRegistries], forge) } as CatalogueRegistries;
+    const forgery = { ...registries, [registry]: forged(registries[registry], forge) };
     assert.doesNotThrow(() => testCatalogueRegistries({ registries }));
     assert.throws(() => testCatalogueRegistries({ registries: forgery }), SELF_SEAL_REFUSAL);
   });

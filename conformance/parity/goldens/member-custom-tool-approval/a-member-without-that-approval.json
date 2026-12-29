@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "member-custom-tool-approval/a-member-without-that-approval",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "alibaba",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "qwen/qwen4-35b-a3b",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call lookup."
+            }
+          ],
+          "tools": [
+            {
+              "type": "custom",
+              "custom": {
+                "name": "lookup"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_not_served",
+            "message": "None of the requested providers (alibaba) can serve this request. Providers that can serve it here: bitdeer, deepinfra.",
+            "type": "invalid_request_error",
+            "param": "x-tokedex-provider",
+            "providers": [
+              "bitdeer",
+              "deepinfra"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "message": "None of the requested providers (alibaba) can serve this request. Providers that can serve it here: bitdeer, deepinfra.",
+      "type": "invalid_request_error",
+      "param": "x-tokedex-provider",
+      "providers": [
+        "bitdeer",
+        "deepinfra"
+      ]
+    }
+  },
+  "caseDigest": "5f2b1c3946befbc61d315ed4ea8184b79b2314fae7e9ec9e6fea0c634260fce3"
+}

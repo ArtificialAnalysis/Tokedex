@@ -7,6 +7,9 @@ license.workspace = true
 repository.workspace = true
 description = "Canonical request and response types and the composable Tokedex call surfaces."
 
+[lints]
+workspace = true
+
 [features]
 default = []
 # Shared provider HTTP scaffolding (`provider_http`). Off by default so core-only

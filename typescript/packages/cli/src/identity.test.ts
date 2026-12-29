@@ -9,7 +9,6 @@ import { afterAll, beforeAll, describe, it } from 'vitest';
 import { PLANE_ENV, accessHarness, issueSession, mintManagementKey, sessionHeaders, signIn } from '../../gateway/src/access/control-plane.fixtures.js';
 import type { AccessHarness } from '../../gateway/src/access/control-plane.fixtures.js';
 import { OIDC_TEST_KIND } from '../../gateway/src/access/identity/oidc/provision.js';
-import { ROUTE_TABLE } from '../../gateway/src/access/route-table.js';
 import { run } from './main.js';
 import { walkCommands } from './schema.js';
 
@@ -68,7 +67,6 @@ async function stubGateway() {
 
 const sliceRoots = ['sso-providers', 'identity-settings'];
 const slice = [...walkCommands()].filter(({ path, node }) => sliceRoots.includes(path[0]!) && node.operation !== null);
-const sliceRows = ROUTE_TABLE.filter((row) => /^\/control\/v1\/(?:sso-providers|identity-settings)(?:\/|$)/u.test(row.pattern));
 // The route guard admits bearers, but the handler answers only the session that ran the test.
 const sessionOnly = slice.filter(({ node }) => node.operation?.availability === 'session-only');
 const argsOf = ({ node, path }: (typeof slice)[number]) => [...path, ...node.options.filter((option) => option.required).flatMap((option) => [`--${option.name}`, 'synthetic-public-id'])];
@@ -514,12 +512,6 @@ describe('SSO providers and identity settings through the binary against an asse
     assert.doesNotMatch(result.stdout + result.stderr, /synthetic-oidc-client-secret/u);
     return result;
   }
-  const providerOf = (id: string, issuer: string, discovery: Body, extra: Body = {}) => ({
-    id, displayName: `Synthetic ${id}`, source: 'file', issuerHost: new URL(issuer).host,
-    redirectUri: `http://gateway.test/auth/v1/oidc/${id}/callback`, enabled: true, jit: false, authoritative: true,
-    allowedEmailDomains: [], sync: 'on_login', trustedClaims: ['groups'], discovery, ...extra,
-  });
-  const downExtra = { jit: true, authoritative: false, allowedEmailDomains: ['synthetic.example.test'], sync: 'initial' };
 
   beforeAll(async () => {
     config = await mkdtemp(join(tmpdir(), 'cli-identity-gateway-'));

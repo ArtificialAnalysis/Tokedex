@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 
 import { FidelityError, type ModelInvocationResult, type ModelStreamEvent, type ProviderIngressContext } from '@tokedex/core/ir';
 import { createOpenAiChatPublicEventProjector, encodeOpenAiChatPublicResponse } from './openai-chat/public-canonical.js';
-import { createResponsesStreamDecoder, decodeResponsesResponse, OPENAI_RESPONSES_PROFILE } from './responses/canonical.js';
+import { createResponsesStreamDecoder } from './responses/provider/stream-decoder.js';
+import { decodeResponsesResponse } from './responses/provider/decode-response.js';
+import { OPENAI_RESPONSES_PROFILE } from './responses/provider/profile.js';
 
 const META = { id: 'chatcmpl_public', model: 'fixture-public-model', created: 1 };
 

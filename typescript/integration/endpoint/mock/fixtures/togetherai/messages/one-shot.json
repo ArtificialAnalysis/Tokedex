@@ -1,0 +1,53 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "togetherai",
+  "responses": {
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast+thinking": {
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "signature": "",
+            "thinking": "We need answer one short sentence. Need identify identifier appears in message. The message contains AA_MATRIX_ONE_SHOT_419. So say The identifier is AA_MATRIX_ONE_SHOT_419. One short sentence. Need no tools.",
+            "type": "thinking"
+          },
+          {
+            "text": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_028a5646f661a3db",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "not_available",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 54
+          },
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

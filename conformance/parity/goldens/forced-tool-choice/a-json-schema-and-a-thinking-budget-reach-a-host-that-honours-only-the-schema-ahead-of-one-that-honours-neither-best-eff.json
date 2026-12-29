@@ -1,0 +1,145 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "forced-tool-choice/a-json-schema-and-a-thinking-budget-reach-a-host-that-honours-only-the-schema-ahead-of-one-that-honours-neither-best-eff",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "z-ai/glm-5.4",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Name a city."
+            }
+          ],
+          "max_tokens": 2048,
+          "thinking": {
+            "type": "enabled",
+            "budget_tokens": 1024
+          },
+          "output_config": {
+            "format": {
+              "type": "json_schema",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "baseten-messages--zai-org/GLM-5.4--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.reasoning.thinking_budget_unhonoured\",\"path\":\"$.reasoning.budgetTokens\",\"feature\":\"a manual thinking budget\",\"action\":\"forward_unhonoured\",\"source\":\"reasoning.thinking_budget_ignored\",\"target\":\"unchanged\",\"reason\":\"The model takes this control on the wire but does not honour it, so it is sent unchanged without its guarantee. Requested mode=manual, budgetTokens=1024. Effective mode=manual, budgetTokens=1024.\",\"providerProfileId\":\"anthropic:messages\",\"reasoning\":{\"requested\":{\"mode\":\"manual\",\"budgetTokens\":1024},\"effective\":{\"mode\":\"manual\",\"budgetTokens\":1024}}}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "zai-org/GLM-5.4",
+          "x-tokedex-provider": "baseten",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "z-ai/glm-5.4",
+          "content": [
+            {
+              "type": "text",
+              "text": "ready λ"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://inference.baseten.co/v1/messages",
+      "body": {
+        "model": "zai-org/GLM-5.4",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Name a city."
+          }
+        ],
+        "max_tokens": 2048,
+        "thinking": {
+          "type": "enabled",
+          "budget_tokens": 1024
+        },
+        "output_config": {
+          "format": {
+            "type": "json_schema",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "ready λ",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "z-ai/glm-5.4",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "d31694850b3dcfd6b4019d1494440caaaf4bd1dbc5502c14127c6c5e831cc272"
+}

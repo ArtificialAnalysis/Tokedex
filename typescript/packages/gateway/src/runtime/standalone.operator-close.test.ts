@@ -92,7 +92,7 @@ test('closing a store-mode server closes the operator egress of every gateway it
       journalDir: '/synthetic/operator-close/events',
     } as unknown as Backends;
     const server = await startStandaloneServer({
-      store, baseEnv: ENV,  compiled: installed as never, custody: testCredentialCustody(), backends, userManagement: workspacesComposition(),
+      store, baseEnv: ENV,  compiled: installed, custody: testCredentialCustody(), backends, userManagement: workspacesComposition(),
     });
     // An inference key per declared model, minted once the gateway serving it knows it.
     const tokens = new Map<string, string>();

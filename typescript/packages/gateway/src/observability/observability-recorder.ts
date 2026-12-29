@@ -245,7 +245,6 @@ export function createObservabilityRecorder(options: ObservabilityRecorderOption
   const warn =
     options.warn ??
     ((message: string, error: unknown): void => {
-      // eslint-disable-next-line no-console
       console.warn(message, error);
     });
 
@@ -322,7 +321,7 @@ export function createObservabilityRecorder(options: ObservabilityRecorderOption
             ...(options.serviceName === undefined ? {} : { serviceName: options.serviceName }),
             resourceAttributes: { ...options.otelResourceAttributes, ...drain.resourceAttributes },
           }));
-          if (pending !== undefined) void pending.catch((error) => warn(`[tokedex] OTLP drain "${drain.name ?? 'otlp'}" export failed — span dropped`, error));
+          if (pending !== undefined) void pending.catch((error: unknown) => warn(`[tokedex] OTLP drain "${drain.name ?? 'otlp'}" export failed — span dropped`, error));
         } catch (error) {
           warn(`[tokedex] OTLP drain "${drain.name ?? 'otlp'}" export failed — span dropped`, error);
         }
@@ -339,7 +338,7 @@ export function createObservabilityRecorder(options: ObservabilityRecorderOption
         try {
           if (safe.requestedModel !== undefined && drain.recordLocalGatewayOutcome !== undefined) {
             const pending = drain.recordLocalGatewayOutcome(call, safe.requestedModel);
-            if (pending !== undefined) void pending.catch((error) => warn('[tokedex] local outcome recording failed', error));
+            if (pending !== undefined) void pending.catch((error: unknown) => warn('[tokedex] local outcome recording failed', error));
             continue;
           }
           const pending = drain.export(
@@ -352,7 +351,7 @@ export function createObservabilityRecorder(options: ObservabilityRecorderOption
             }),
             call
           );
-          if (pending !== undefined) void pending.catch((error) => warn(`[tokedex] OTLP drain "${drain.name ?? 'otlp'}" export failed — span dropped`, error));
+          if (pending !== undefined) void pending.catch((error: unknown) => warn(`[tokedex] OTLP drain "${drain.name ?? 'otlp'}" export failed — span dropped`, error));
         } catch (error) {
           warn(`[tokedex] OTLP drain "${drain.name ?? 'otlp'}" export failed — span dropped`, error);
         }
@@ -761,7 +760,7 @@ function inspectableError(error: unknown): unknown {
 
 function traceData(event: RouterLifecycleEvent, captureText: boolean): { readonly data?: unknown } {
   if ('protocol' in event && event.protocol === 'responses') {
-    return canonicalTraceData(event as Extract<RouterLifecycleEvent, { readonly protocol: 'responses' }>, captureText);
+    return canonicalTraceData(event, captureText);
   }
   return chatTraceData(event as LifecycleEvent, captureText);
 }

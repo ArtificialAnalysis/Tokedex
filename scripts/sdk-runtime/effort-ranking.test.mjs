@@ -4,11 +4,11 @@ import { test } from 'vitest';
 import {
   evaluateEffortRankings,
   rankEffortTable,
-} from '../../typescript/packages/provider-configuration/dist/effort-ranking.js';
+} from '@tokedex/provider-configuration/strategy';
 import {
   evaluateStrategyTree,
   strategyTreeMemberFacts,
-} from '../../typescript/packages/provider-configuration/dist/strategy-evaluation.js';
+} from '@tokedex/provider-configuration';
 
 const contract = JSON.parse(await readFile(new URL('../../conformance/sdk-runtime/effort-ranking.v1.json', import.meta.url), 'utf8'));
 // A case without a pipeline ranks by Intelligence Index alone. A case with one reads

@@ -4,7 +4,6 @@ import { getCompiledProviderConfiguration } from '@tokedex/provider-runtime-asse
 const COMPILED_PROVIDER_CONFIGURATION = getCompiledProviderConfiguration();
 import { getModelMetadataSnapshot } from '@tokedex/provider-runtime-assets/model-metadata';
 const MODEL_METADATA_SNAPSHOT = getModelMetadataSnapshot();
-import { contentDigest } from '@tokedex/provider-configuration';
 import { cardInputOf, compilePriceCard, nanoFromPicoCeil, priceUsage, type PricedUsage } from '@tokedex/provider-configuration/pricing';
 import { assertAccountingPlanV3 } from './call-accounting-v3.js';
 import { estimateStandardTokenCostV2 as estimate, POST_SDK_RATE_SNAPSHOT_DIGEST_V2 as digest } from './cost-estimate-v2.js';
@@ -24,7 +23,7 @@ function routed(providerId: string, providerDialectIds: readonly string[], card:
   for (const upstreamModelId of new Set(COMPILED_PROVIDER_CONFIGURATION.deployments.filter((d) => d.providerId === providerId).map((d) => d.upstreamModelId))) {
     const endpoints = providerDialectIds.map((providerDialectId) => endpointOf(providerId, providerDialectId, upstreamModelId));
     const prices = endpoints[0] === undefined ? undefined : priceOf(endpoints[0]);
-    if (endpoints.every((endpoint) => endpoint !== undefined) && prices !== undefined && card(prices)) return { upstreamModelId, endpoints: endpoints as string[] };
+    if (endpoints.every((endpoint) => endpoint !== undefined) && prices !== undefined && card(prices)) return { upstreamModelId, endpoints };
   }
   throw new Error(`the shipped catalogue has no ${providerId} route with the needed trait`);
 }

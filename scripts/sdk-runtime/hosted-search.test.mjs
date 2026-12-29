@@ -1,14 +1,15 @@
 // Enumerate the catalogue independently of each engine's eligibility filter.
 // An ordinary answer exercises acceptance only. Separate evidence tests below
 // require completed actions and citations, including on a streamed response.
-import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
-import { reviewedAnthropicMessagesWire } from '../../typescript/packages/codecs/dist/anthropic/messages-wire.js';
+import { memberSlice } from '@tokedex/provider-configuration/group-operations';
+import { reviewedAnthropicMessagesWire } from '@tokedex/codecs/anthropic';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { afterAll, test } from 'vitest';
-import { validateCatalogueFile } from '../../typescript/packages/provider-configuration/dist/catalogue-file.js';
-import { openAiCompatibleHost } from '../../typescript/packages/providers/openai-compatible/dist/index.js';
+import { validateCatalogueFile } from '@tokedex/provider-configuration/catalogue-file';
+import { deepFreeze } from '@tokedex/provider-runtime-assets/trusted-composition';
+import { openAiCompatibleHost } from '@tokedex/openai-compatible';
 import { cataloguePath, fixtureCredentials, retainAuthorityClosure } from './authority.mjs';
 import { nativeFixture } from './fixtures.mjs';
 import { consumeGateway } from './gateway-consumer.mjs';
@@ -40,7 +41,7 @@ for (const group of compiled.deploymentGroups) {
   for (const id of group.deploymentIds) {
     const deployment = deployments.get(id);
     if (!deployment) continue;
-    const op = deployment.operations.find(o => o.operationId === singleWireOperation(group).operationId);
+    const op = deployment.operations.find(o => o.operationId === memberSlice(group, deployment).operationId);
     const dialect = op.providerDialectId;
     const grant = op.fidelityAdmission.degradationDecisions.find(d => d.clientDialectId === client
       && /^translate-hosted-web-search(?:-explicit)?$/u.test(d.degradationId));
@@ -57,10 +58,18 @@ const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const account = JSON.stringify({ type: 'service_account', private_key_id: 'fixture-id', client_email: 'search@fixture.example',
   private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
 
+// The Group's validated catalogue is identical across surfaces and turns. Each
+// invocation still supplies its own credentials, replay and request settings.
+const authorities = new Map();
+function authorityFor(group) {
+  if (!authorities.has(group)) authorities.set(group, deepFreeze(retainAuthorityClosure(compiled, [group.groupId])));
+  return authorities.get(group);
+}
+
 async function invoke(surface, target, fixture, stream = false, fidelity = 'best_effort', overrides = {}) {
   const { group, client, cell } = target;
   const [resource, body] = declarations[client];
-  const authority = retainAuthorityClosure(compiled, [group.groupId]);
+  const authority = authorityFor(group);
   const credentials = fixtureCredentials({ deployments: [cell] }, cell.tokenEndpoint ? account : 'fixture-key');
   const fixtures = fixture ? [fixture] : [];
   if (cell.tokenEndpoint && fixture) fixtures.unshift({ json: { access_token: 'fixture', expires_in: 3600, token_type: 'Bearer' } });
@@ -212,7 +221,7 @@ for (const surface of SURFACES) {
 }
 
 for (const surface of SURFACES) {
-  test(`${surface} requires opt-in for Messages search with a client identifier and preserves plural queries`, async () => {
+  test(`${surface} applies best effort by default to Messages search with a client identifier and preserves plural queries`, async () => {
     const usesClient = t => t.cell.native?.messagesWire?.webSearchClient === 'cli';
     const target = targets.find(t => t.client === responses && usesClient(t));
     assert.ok(target);
@@ -224,27 +233,28 @@ for (const surface of SURFACES) {
     assert.deepEqual(plain.requests[0].body.system.map(s => s.text), [instructions]);
     for (const cached of [false, true]) {
       const overrides = { instructions, tools: [{ type: 'web_search', external_web_access: !cached }, lookup], tool_choice: 'auto', reasoning: { effort: 'none' } };
-      for (const fidelity of ['strict', null]) {
-        const denied = await invoke(surface, target, undefined, false, fidelity, overrides);
-        assert.ok(!denied.ok && !denied.requests.length && !denied.harnessError, JSON.stringify(denied.error));
-      }
+      const denied = await invoke(surface, target, undefined, false, 'strict', overrides);
+      assert.ok(!denied.ok && !denied.requests.length && !denied.harnessError, JSON.stringify(denied.error));
       for (const stream of [false, true]) {
-        const queries = [query, 'HTTP semantics'];
-        const fixture = evidenceFixture(target, stream, { queries });
-        const run = await invoke(surface, target, fixture, stream, 'best_effort', overrides);
-        assert.ok(run.ok, JSON.stringify(run.error));
-        const upstream = run.requests[0].body;
-        assert.deepEqual(upstream.system.map(s => s.text), [client, instructions]);
-        assert.deepEqual(upstream.thinking, { type: 'disabled' });
-        assert.deepEqual(upstream.tools.map(t => t.name), ['web_search', 'lookup']);
-        const report = surface === 'gateway' ? run.fidelityReport : run.decisions.at(-1);
-        const code = cached ? 'provider.degradation.responses.cached_search_as_live_search' : translated;
-        assert.ok(report.degradations.some(d => d.code === code));
-        const result = stream ? run.result.find(e => e.type === 'response.completed')?.response : run.result;
-        const [search, message] = result.output;
-        assert.equal(search.status, 'completed');
-        assert.deepEqual(search.action, { type: 'search', queries, sources: [{ type: 'url', url: uri }] });
-        assert.deepEqual(message.content[0].annotations, []);
+        // null omits the gateway header or SDK option.
+        for (const fidelity of ['best_effort', null]) {
+          const queries = [query, 'HTTP semantics'];
+          const fixture = evidenceFixture(target, stream, { queries });
+          const run = await invoke(surface, target, fixture, stream, fidelity, overrides);
+          assert.ok(run.ok, JSON.stringify(run.error));
+          const upstream = run.requests[0].body;
+          assert.deepEqual(upstream.system.map(s => s.text), [client, instructions]);
+          assert.deepEqual(upstream.thinking, { type: 'disabled' });
+          assert.deepEqual(upstream.tools.map(t => t.name), ['web_search', 'lookup']);
+          const report = surface === 'gateway' ? run.fidelityReport : run.decisions.at(-1);
+          const code = cached ? 'provider.degradation.responses.cached_search_as_live_search' : translated;
+          assert.ok(report.degradations.some(d => d.code === code));
+          const result = stream ? run.result.find(e => e.type === 'response.completed')?.response : run.result;
+          const [search, message] = result.output;
+          assert.equal(search.status, 'completed');
+          assert.deepEqual(search.action, { type: 'search', queries, sources: [{ type: 'url', url: uri }] });
+          assert.deepEqual(message.content[0].annotations, []);
+        }
       }
     }
     // The ordinary Codex declaration combines cached search with local namespaces.
@@ -382,6 +392,55 @@ for (const surface of SURFACES) {
       }
     }
   });
+
+  function signedTurn() {
+    const target = targets.find(t => t.client === messages && t.cell.dialect === messages &&
+      t.cell.providerId === 'anthropic' && t.grant && t.group.deploymentIds.length === 1);
+    assert.ok(target, 'Expected an unambiguous Messages search translation');
+    const thinking = { type: 'thinking', thinking: 'Check.', signature: 'signed' };
+    const [call, found] = evidenceFixture(target, false).json.content;
+    const text = { type: 'text', text: 'Check again.' };
+    const next = { role: 'user', content: 'Repeat the search.' };
+    async function replay(content, limit, follow = []) {
+      return invoke(surface, target, nativeFixture(target.cell, false), false, 'best_effort', {
+        tools: [{ ...declarations[messages][1].tools[0], max_uses: limit }],
+        messages: [...history, { role: 'assistant', content }, ...follow],
+      });
+    }
+    return { thinking, call, found, text, next, replay };
+  }
+
+  // The provider sees the searches in a restored signed prefix. Enforce
+  // exhaustion without deducting the calls twice or rewriting the signed tool.
+  test(`${surface} enforces signed search limits without rewriting the declaration`, async () => {
+    const { thinking, call, found, text, next, replay } = signedTurn();
+    const failed = { ...found, content: { type: 'web_search_tool_result_error', error_code: 'unavailable' } };
+    for (const result of [found, failed]) {
+      const prefix = [thinking, call, result, text];
+      const exhausted = await replay(prefix, 1);
+      assert.equal(exhausted.ok, false);
+      assert.equal(exhausted.requests.length, 0);
+      assert.match(exhausted.error.message, /max_uses|search limit exhausted/u);
+      for (const [limit, follow] of [[2, []], [1, [next]]]) {
+        const accepted = await replay(prefix, limit, follow);
+        assert.equal(accepted.ok, true, JSON.stringify(accepted.error));
+        assert.equal(accepted.requests.length, 1);
+        const body = accepted.requests[0].body;
+        assert.equal(body.tools[0].max_uses, limit);
+        assert.deepEqual(body.messages[1].content, prefix);
+      }
+    }
+  });
+
+  test(`${surface} rejects signed search history that would reorder a call and result`, async () => {
+    const { thinking, call, found, text, next, replay } = signedTurn();
+    for (const state of [thinking, { type: 'redacted_thinking', data: 'redacted' }]) {
+      const reordered = await replay([state, call, text, found], 2, [next]);
+      assert.equal(reordered.ok, false);
+      assert.equal(reordered.requests.length, 0);
+      assert.match(reordered.error.message, /adjacent/u);
+    }
+  });
 }
 
 // Exercise real routing policy with a credentialled but incompatible middle hop.
@@ -397,7 +456,7 @@ for (const surface of SURFACES) {
     const middle = group.deploymentIds.map(id => deployments.get(id))
       .find(d => d && ![first.cell.providerId, last.cell.providerId].includes(d.providerId));
     assert.ok(middle);
-    const authority = retainAuthorityClosure(compiled, [group.groupId]);
+    const authority = authorityFor(group);
     const failure = { status: 503, json: { type: 'error', error: { type: 'api_error', message: 'Unavailable' } } };
     for (const order of [[first, last], [last, first]]) {
       const [a, b] = order;

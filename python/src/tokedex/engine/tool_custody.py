@@ -13,6 +13,8 @@ from typing import Any
 from tokedex.catalogue import canonical_json, single_wire_operation
 from tokedex.codecs import gemini
 from tokedex.codecs.canonical import CHAT, MESSAGES, items, refuse
+from tokedex.codecs.request_issues import items_without_message_names
+from tokedex.codecs.responses_cache import items_without_breakpoints
 from tokedex.core.ir import (
     CanonicalResponse,
     CanonicalStreamEvent,
@@ -20,7 +22,7 @@ from tokedex.core.ir import (
     without_echoed_argument_defaults,
 )
 from tokedex.engine.state import (
-    MAX_RESPONSE_CONTINUATION_RECORD_BYTES,
+    MAX_BUFFERED_STREAM_BYTES,
     ReservableResponseContinuationStore,
     StoredContinuation,
     exceeds_response_record,
@@ -30,7 +32,19 @@ Json = dict[str, Any]
 _PREFIX = "tokedex_public_tool_"
 _HANDLE = re.compile(r"^tokedex_public_tool_([0-9a-f-]{36})_(0|[1-9][0-9]*)$")
 _GENERATED = re.compile(r"^(?:resp|msg|rs|call|item)_[0-9a-f]{32}$")
-_MAX_STREAM_BYTES = 8 * MAX_RESPONSE_CONTINUATION_RECORD_BYTES
+
+
+def _call(item: Json) -> bool:
+    return item.get("type") in {"function_call", "custom_tool_call"}
+
+
+def _result(item: Json) -> bool:
+    return item.get("type") in {"function_call_output", "custom_tool_call_output"}
+
+
+def _payload(item: Json) -> str:
+    # A custom input is a literal string. Only function arguments are JSON.
+    return str(item["input" if item["type"] == "custom_tool_call" else "arguments"])
 
 
 def has_handles(rows: list[Json]) -> bool:
@@ -38,6 +52,9 @@ def has_handles(rows: list[Json]) -> bool:
 
 
 def supports(group: Json) -> bool:
+    # Custody retains one replay contract, so a Group on several wires has none.
+    if len(group["operations"]) != 1:
+        return False
     operation = single_wire_operation(group)
     bindings = {entry["behaviorContractId"] for entry in operation["effectiveBehaviorBindings"]}
     return (
@@ -56,6 +73,25 @@ def supports(group: Json) -> bool:
 def _bounded(value: Any) -> None:
     if exceeds_response_record(value):
         refuse("$.input", "public tool custody history exceeds its bounded record")
+
+
+def _visible_call(call: Json) -> Json:
+    custom = call.get("custom")
+    return {
+        "type": "custom_tool_call" if custom else "function_call",
+        "callId": call["publicCallId"],
+        "name": call["name"],
+        "input" if custom else "arguments": call["arguments"],
+    }
+
+
+def _visible_text(assistant: str, texts: list[str]) -> Json:
+    return {
+        "type": "message",
+        "role": "assistant",
+        "assistantMessageId": assistant,
+        "content": [{"type": "output_text", "text": text, "annotations": []} for text in texts],
+    }
 
 
 def _normalize(rows: list[Json], calls: list[Json]) -> list[Json]:
@@ -84,7 +120,7 @@ def _normalize(rows: list[Json], calls: list[Json]) -> list[Json]:
                 if item["role"] == "assistant"
                 else {"type": "input_text", "text": item["content"]}
             ]
-        if item["type"] == "function_call_output" and isinstance(item["output"], str):
+        if _result(item) and isinstance(item["output"], str):
             item["output"] = [{"type": "input_text", "text": item["output"]}]
         identity = item.get("assistantMessageId")
         if isinstance(identity, str) and _GENERATED.fullmatch(identity):
@@ -103,6 +139,15 @@ def _normalize(rows: list[Json], calls: list[Json]) -> list[Json]:
     return ordered
 
 
+def comparable_history(history: list[Json]) -> list[Json]:
+    """The caller's history without what it can change between turns and Gemini is never sent.
+
+    A caching client moves its marks, and one that names its participants adds a name to the
+    turn it was answered with. Custody records and compares neither.
+    """
+    return items_without_message_names(items_without_breakpoints(history))
+
+
 async def restore(
     request: Json,
     dialect: str,
@@ -112,7 +157,8 @@ async def restore(
     now: Callable[[], float],
     policy: str | None = None,
 ) -> tuple[Json, StoredContinuation | None]:
-    public = items(request)
+    asked = items(request)
+    public = comparable_history(asked)
     turns: dict[str, list[Json]] = {}
     for item in public:
         handle = item.get("callId", "")
@@ -121,7 +167,7 @@ async def restore(
         match = _HANDLE.fullmatch(handle)
         if match is None:
             refuse("$.input", "public tool custody handle is malformed")
-        if item["type"] == "function_call":
+        if _call(item):
             turns.setdefault(match[1], []).append(item)
     if not turns:
         if any(item.get("callId", "").startswith(_PREFIX) for item in public):
@@ -172,13 +218,10 @@ async def restore(
         if len(actual) != len(owned_calls):
             refuse("$.input", "public tool custody assistant call structure changed")
         for item, call in zip(actual, owned_calls, strict=True):
-            expected_call = {
-                "type": "function_call",
-                "callId": call["publicCallId"],
-                "name": call["name"],
-                "arguments": call["arguments"],
-            }
-            compared = {key: item[key] for key in expected_call}
+            expected_call = _visible_call(call)
+            compared = {key: item.get(key) for key in expected_call}
+            if item["type"] != expected_call["type"]:
+                refuse("$.input", "public tool custody call type changed")
             if _normalize([compared], owned_calls) != _normalize([expected_call], owned_calls):
                 refuse("$.input", "public tool custody assistant call structure changed")
         group = actual[0].get("assistantMessageId")
@@ -197,18 +240,21 @@ async def restore(
     seen = {
         item["callId"]
         for item in public[: len(expected)]
-        if item["type"] == "function_call_output" and item["callId"] in mappings
+        if _result(item) and item["callId"] in mappings
     }
     appended = False
     current_input = False
     for item in suffix:
-        if item["type"] != "function_call_output" or not item.get("callId", "").startswith(_PREFIX):
+        if not _result(item) or not item.get("callId", "").startswith(_PREFIX):
             current_input = True
             continue
         if current_input:
             refuse("$.input", "public tool results must precede current input")
         call_id = item["callId"]
         if call_id in mappings:
+            call = next(c for c in calls if c["publicCallId"] == call_id)
+            if (item["type"] == "custom_tool_call_output") != bool(call.get("custom")):
+                refuse("$.input", "public tool custody result type changed")
             if call_id in seen:
                 refuse("$.input", "public tool custody has duplicate tool results")
             seen.add(call_id)
@@ -218,7 +264,33 @@ async def restore(
             refuse("$.input", "public tool result is outside its retained assistant turn")
     if not appended:
         refuse("$.input", "public tool custody requires a result for the retained tool turn")
-    return {**request, "input": [*copy.deepcopy(latest.history), *suffix]}, latest
+    native = [*copy.deepcopy(latest.history), *suffix]
+    # One of the caller's cache marks and one of its message names go back on. Where they sit
+    # decides nothing: they are there for the encoder to report, or under strict to refuse.
+    last = max(index for index, item in enumerate(native) if _call(item))
+    if items_without_breakpoints(asked) is not asked:
+        native[last]["promptCacheBreakpoint"] = {"type": "prompt_cache_breakpoint"}
+    names = [item.get("name") for item in asked if item["type"] == "message"]
+    named = next((name for name in names if name is not None), None)
+    if named is not None:
+        # Where Chat ingress puts the name of a turn that is only calls: before the first of them.
+        group = native[last]["assistantMessageId"]
+        first = next(
+            index
+            for index, item in enumerate(native)
+            if _call(item) and item["assistantMessageId"] == group
+        )
+        native.insert(
+            first,
+            {
+                "type": "message",
+                "role": "assistant",
+                "assistantMessageId": group,
+                "name": named,
+                "content": [],
+            },
+        )
+    return {**request, "input": native}, latest
 
 
 @dataclass
@@ -242,7 +314,7 @@ class ToolCustody:
 
     def buffer(self, event: CanonicalStreamEvent) -> None:
         self.buffered_bytes += len(event.model_dump_json().encode())
-        if self.buffered_bytes > _MAX_STREAM_BYTES:
+        if self.buffered_bytes > MAX_BUFFERED_STREAM_BYTES:
             refuse("$.stream", "public tool custody stream exceeds its bounded record")
         self.buffered.append(event)
 
@@ -250,14 +322,19 @@ class ToolCustody:
         self, response: CanonicalResponse, deployment: Json, account_digest: str, revision: str
     ) -> CanonicalResponse:
         raw: Json = response.model_dump(by_alias=True, exclude_unset=True)
-        native_calls = [item for item in raw["output"] if item["type"] == "function_call"]
+        native_calls = [
+            item
+            for item in raw["output"]
+            if item["type"] == "function_call"
+            or (self.dialect == CHAT and item["type"] == "custom_tool_call")
+        ]
         if not native_calls:
             return response
         if (
             len({item["callId"] for item in native_calls}) != len(native_calls)
             or len({item["assistantMessageId"] for item in native_calls}) != 1
             or any(
-                item["type"] not in {"message", "reasoning", "function_call"}
+                item["type"] not in {"message", "reasoning"} and item not in native_calls
                 for item in raw["output"]
             )
         ):
@@ -272,40 +349,43 @@ class ToolCustody:
                     "publicCallId": f"{_PREFIX}{self.record_id}_{index}",
                     "nativeCallId": item["callId"],
                     "name": item["name"],
-                    "arguments": item["arguments"],
+                    "arguments": _payload(item),
+                    "custom": item["type"] == "custom_tool_call",
                     "argumentDefaults": declared_tool_argument_defaults(schemas.get(item["name"])),
                 }
             )
+        public = response.model_copy(
+            update={"output": [self._item(item) for item in raw["output"]]}
+        )
+        streaming = bool(self.request.get("stream"))
+        # A buffered reply joins texts once their signatures are gone. A stream has sent each apart.
+        shown = gemini.serving_response(response if streaming else public, streaming=streaming)
         visible: list[Json] = []
+        texts: list[str] = []
         assistant = "msg_" + uuid.uuid4().hex
-        public_turn = gemini.serving_response(response, streaming=bool(self.request.get("stream")))
-        for item in public_turn.model_dump(by_alias=True, exclude_unset=True)["output"]:
-            if item["type"] == "function_call":
-                call = next(call for call in self.calls if call["nativeCallId"] == item["callId"])
+        calls = iter(self.calls)
+        for item in shown.model_dump(by_alias=True, exclude_unset=True)["output"]:
+            if _call(item):
                 visible.append(
                     {
-                        "type": "function_call",
+                        **_visible_call(next(calls)),
                         "assistantMessageId": assistant,
-                        "callId": call["publicCallId"],
                         "callIdSource": "provider",
-                        "name": call["name"],
-                        "arguments": call["arguments"],
                     }
                 )
             elif item["type"] == "message":
                 if any(part["type"] != "output_text" for part in item["content"]):
                     refuse("$.output", "public tool custody requires text and function calls")
-                visible.append(
-                    {
-                        "type": "message",
-                        "role": "assistant",
-                        "assistantMessageId": assistant,
-                        "content": [
-                            {"type": "output_text", "text": part["text"], "annotations": []}
-                            for part in item["content"]
-                        ],
-                    }
-                )
+                parts = [part["text"] for part in item["content"]]
+                texts.extend(parts)
+                visible.append(_visible_text(assistant, parts))
+        if self.dialect == CHAT and len(texts) > 1:
+            # Chat has one text per message, so text a call interrupted comes back joined and
+            # before the calls.
+            visible = [
+                _visible_text(assistant, ["".join(texts)]),
+                *(item for item in visible if _call(item)),
+            ]
         custody = {
             "authorityDigest": self.digest,
             "dialect": self.dialect,
@@ -314,7 +394,7 @@ class ToolCustody:
             "ancestry": self.ancestry,
             "calls": self.calls,
         }
-        history = [*items(self.request), *raw["output"]]
+        history = [*comparable_history(items(self.request)), *raw["output"]]
         record = StoredContinuation(
             response_id=self.record_id,
             owner_key=self.owner,
@@ -331,16 +411,18 @@ class ToolCustody:
         _bounded(asdict(record))
         self.committed = True
         await self.store.commit(record)
-        projected = response.model_copy(
-            update={"output": [self._item(item) for item in raw["output"]]}
-        )
-        return projected
+        return public
 
     def _item(self, item: Json) -> Json:
         result = copy.deepcopy(item)
-        if item["type"] == "function_call":
-            call = next(call for call in self.calls if call["nativeCallId"] == item["callId"])
-            if call["name"] != item["name"] or not call["arguments"].startswith(item["arguments"]):
+        if _call(item):
+            call = next((c for c in self.calls if c["nativeCallId"] == item["callId"]), None)
+            if (
+                not call
+                or call["name"] != item["name"]
+                or call["custom"] != (item["type"] == "custom_tool_call")
+                or not call["arguments"].startswith(_payload(item))
+            ):
                 refuse("$.stream", "public tool call differs from the committed response")
             result["callId"] = call["publicCallId"]
             result.pop("providerState", None)

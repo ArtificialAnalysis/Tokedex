@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { onTestFinished, test, vi } from "vitest";
 
 import type { JsonRecord } from "./json.js";
-import { awsEventStreamToSse, sseToAwsEventStream } from "./aws-event-stream.js";
+import { awsEventStreamToSse, sseToAwsEventStream, awsEventStreamToConverse, converseToAwsEventStream } from "./aws-event-stream.js";
 import { startMockProxy, type MockProxyOptions } from "./server.js";
 import { synthesizeStream } from "./sse.js";
 import { createRequestAuthorizerRegistry } from "@tokedex/core/provider-utils";
@@ -645,9 +645,9 @@ test("a Converse request is its own SigV4 wire, re-signed for the runtime host w
   const converse = PROVIDER_WIRES.find((entry) => entry.provider === BEDROCK_CONVERSE_HOST.providerId && entry.wire === "converse")!;
   const [profile] = Object.values(BEDROCK_CONVERSE_HOST.authProfiles);
   assert.deepEqual(matchProviderWire(new URL(`${upstreamOrigin}/model/fixture.converse-model/converse`))?.entry, converse);
-  // InvokeModel keeps its own wire on the shared host, and the stream route is never matched.
+  // InvokeModel keeps its own wire on the shared host.
   assert.equal(matchProviderWire(new URL(`${upstreamOrigin}/model/fixture.converse-model/invoke`))?.entry.wire, "messages");
-  assert.equal(converse.match(new URL(`${upstreamOrigin}/model/fixture.converse-model/converse-stream`)), undefined);
+  assert.equal(converse.match(new URL(`${upstreamOrigin}/model/fixture.converse-model/converse-stream`))?.streaming, true);
   const credentials = { [converse.credential]: "fixture-recorder-secret", [profile!.accessKeyIdReference]: "AKIDRECORDERFIXTURE" };
   const forwarded: { url: string; headers: Record<string, string>; body: string }[] = [];
   onTestFinished(() => { vi.restoreAllMocks(); });
@@ -782,13 +782,13 @@ test("a Converse request overridden to a loopback stub is signed for its Bedrock
   const [profile] = Object.values(BEDROCK_CONVERSE_HOST.authProfiles);
   const credentials = { [converse.credential]: "fixture-recorder-secret", [profile!.accessKeyIdReference]: "AKIDRECORDERFIXTURE" };
   const received: { url: string; headers: Record<string, string | string[] | undefined>; body: string }[] = [];
-  const stub = await upstreamServer(async (request, response) => {
+  const stub = await upstreamServer((request, response) => void (async () => {
     let text = "";
     for await (const chunk of request) text += chunk;
     received.push({ url: request.url ?? "", headers: request.headers, body: text });
     response.setHeader("content-type", "application/json");
     response.end(JSON.stringify({ output: { message: { role: "assistant", content: [{ text: "READY" }] } }, stopReason: "end_turn" }));
-  });
+  })());
   const proxy = await recorder({ credentials, providerWires: [{ ...converse, upstreamBase: logical }], upstreamBases: { [converse.provider]: stub.origin } });
   try {
     const answer = await fetch(`${proxy.origin}/_upstream/bedrock-runtime.us-east-1.amazonaws.com/model/fixture.converse-model/converse`, {
@@ -822,7 +822,7 @@ test("an upstream that echoes its SigV4 request, escaped, percent-encoded or bas
   const credentials = {
     [bedrock.credential]: "fixture-recorder-secret",
     [profile!.accessKeyIdReference]: "AKIDRECORDERFIXTURE",
-    [profile!.sessionTokenReference!]: "fixture-recorder-session-token",
+    [profile!.sessionTokenReference]: "fixture-recorder-session-token",
   };
   let echoed: Record<string, string> = {};
   let upstreamBody: string | undefined;
@@ -933,17 +933,28 @@ test("a signed stream records as server-sent events, and one that echoes its sig
   }
 });
 
-test("a Bedrock stream records the Messages events its frames carry, hands the gateway the frames, and replays in the same framing", async () => {
+test("a Bedrock stream records the Messages events its frames carry, hands the gateway the frames, and replays in the same framing", () => checkBedrockStream("messages"));
+
+test("a Converse stream records and replays named frames with final metadata on the same Bedrock host", () => checkBedrockStream("converse"));
+
+async function checkBedrockStream(wire: "messages" | "converse") {
   const realFetch = globalThis.fetch;
-  const bedrock = PROVIDER_WIRES.find((entry) => entry.provider === BEDROCK_MESSAGES_HOST.providerId && entry.wire === "messages")!;
-  const [profile] = Object.values(BEDROCK_MESSAGES_HOST.authProfiles);
+  const invoke = wire === "messages";
+  const host = invoke ? BEDROCK_MESSAGES_HOST : BEDROCK_CONVERSE_HOST;
+  const route = invoke ? "invoke-with-response-stream" : "converse-stream";
+  const bedrock = PROVIDER_WIRES.find((entry) => entry.provider === host.providerId && entry.wire === wire)!;
+  const [profile] = Object.values(host.authProfiles);
   const credentials = { [bedrock.credential]: "fixture-recorder-secret", [profile!.accessKeyIdReference]: "AKIDRECORDERFIXTURE" };
-  const message = {
+  const message = invoke ? {
     id: "msg_fixture", type: "message", role: "assistant", model: "fixture-model",
     content: [{ type: "text", text: "READY" }], stop_reason: "end_turn", stop_sequence: null,
     usage: { input_tokens: 3, output_tokens: 1 },
+  } : {
+    output: { message: { role: "assistant", content: [{ text: "READY" }] } },
+    stopReason: "end_turn", metrics: { latencyMs: 7 },
+    usage: { inputTokens: 3, outputTokens: 1, totalTokens: 4 },
   };
-  const frames = sseToAwsEventStream(synthesizeStream("messages", message));
+  const frames = (invoke ? sseToAwsEventStream : converseToAwsEventStream)(synthesizeStream(wire, message));
   const forwarded: string[] = [];
   onTestFinished(() => { vi.restoreAllMocks(); });
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
@@ -957,37 +968,38 @@ test("a Bedrock stream records the Messages events its frames carry, hands the g
     providerWires: [{ ...bedrock, upstreamBase: "https://bedrock-runtime.us-east-1.amazonaws.com" }],
     appendRecording: async (_path, row) => { rows.push(row); },
   });
-  const invokeStream = (origin: string) => fetch(`${origin}/_upstream/bedrock-runtime.us-east-1.amazonaws.com/model/global.fixture-model/invoke-with-response-stream`, {
+  const sendStream = (origin: string) => fetch(`${origin}/_upstream/bedrock-runtime.us-east-1.amazonaws.com/model/global.fixture-model/${route}`, {
     method: "POST",
     headers: { authorization: `AWS4-HMAC-SHA256 Credential=${LOCAL_PLACEHOLDER_ACCESS_KEY_ID}/20260102/us-east-1/bedrock/aws4_request, SignedHeaders=host, Signature=00` },
-    body: JSON.stringify({ anthropic_version: "bedrock-2023-05-31", max_tokens: 8, messages: [{ role: "user", content: "READY?" }] }),
+    body: JSON.stringify(invoke ? { anthropic_version: "bedrock-2023-05-31", max_tokens: 8, messages: [{ role: "user", content: "READY?" }] } : { messages: [{ role: "user", content: [{ text: "READY?" }] }] }),
   });
   try {
-    const recorded = await invokeStream(proxy.origin);
+    const recorded = await sendStream(proxy.origin);
     assert.equal(recorded.status, 200);
-    assert.deepEqual(forwarded, ["https://bedrock-runtime.us-east-1.amazonaws.com/model/global.fixture-model/invoke-with-response-stream"]);
+    assert.deepEqual(forwarded, [`https://bedrock-runtime.us-east-1.amazonaws.com/model/global.fixture-model/${route}`]);
     assert.deepEqual(new Uint8Array(await recorded.arrayBuffer()), new Uint8Array(frames));
     assert.equal(rows.length, 1);
     assert.equal(rows[0]!.streamed, true);
-    assert.deepEqual((rows[0]!.response_body as { content: unknown }).content, message.content);
+    if (invoke) assert.deepEqual((rows[0]!.response_body as { content: unknown }).content, message.content);
+    else assert.deepEqual(rows[0]!.response_body, message);
   } finally {
     await proxy.close();
   }
   const replay = await startMockProxy({
     mode: "replay",
     providerWires: [{ ...bedrock, upstreamBase: "https://bedrock-runtime.us-east-1.amazonaws.com" }],
-    fixtures: { [`${bedrock.provider}/messages/only`]: { key: "only", provider: bedrock.provider, wire: "messages", responses: {} } as never },
+    fixtures: { [`${bedrock.provider}/${wire}/only`]: { key: "only", provider: bedrock.provider, wire, responses: {} } as never },
     classify: () => "only",
-    serve: () => ({ status: 200, body: rows[0]!.response_body }) as never,
+    serve: () => ({ status: 200, body: rows[0]!.response_body }),
   });
   try {
-    const replayed = await invokeStream(replay.origin);
+    const replayed = await sendStream(replay.origin);
     assert.equal(replayed.headers.get("content-type"), "application/vnd.amazon.eventstream");
-    const events = awsEventStreamToSse(new Uint8Array(await replayed.arrayBuffer()));
-    assert.match(events, /^event: message_start\n/u);
+    const events = (invoke ? awsEventStreamToSse : awsEventStreamToConverse)(new Uint8Array(await replayed.arrayBuffer()));
+    assert.match(events, invoke ? /^event: message_start\n/u : /^event: messageStart\n/u);
     assert.match(events, /"text":"READY"/u);
-    assert.match(events, /event: message_stop\n/u);
+    assert.match(events, invoke ? /event: message_stop\n/u : /event: metadata\n/u);
   } finally {
     await replay.close();
   }
-});
+}

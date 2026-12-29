@@ -15,12 +15,13 @@ from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.codecs.canonical import MESSAGES
 from tokedex.codecs.public import messages_request
 from tokedex.core._internal.runner_shared import default_sleep
-from tokedex.core.errors import NetworkError, ProviderError
+from tokedex.core.errors import NetworkError, ProviderError, ProviderErrorData
 from tokedex.core.ir import output_text
 from tokedex.core.provider import CancelToken
 from tokedex.engine import (
     CompiledEngine,
     ContinuationOptions,
+    CustomModel,
     create_in_memory_continuation_lease_store,
     create_in_memory_response_continuation_store,
 )
@@ -147,7 +148,7 @@ def provider_fallback(monkeypatch: pytest.MonkeyPatch) -> tuple[Json, Json]:
         for group in compiled["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == MESSAGES
-        and single_wire_operation(group)["providerDialectId"] == MESSAGES
+        and [wire["providerDialectId"] for wire in group["operations"]] == [MESSAGES]
         and group.get("routingStrategy", {}).get("followUpRetry") is not None
         and len(group["deploymentIds"]) > 1
         and targets(group)
@@ -308,6 +309,100 @@ async def test_a_retry_after_above_the_cap_moves_a_follow_up_turn_to_the_next_pr
     assert harness.waits == []
 
 
+# How hosts answer a model they do not serve; the fixture's first member sends ``alpha-1``.
+RETRYABLE_404: list[Any] = [
+    {"message": "no Route matched with those values", "request_id": "fixture"},
+    {"error_code": "ENDPOINT_NOT_FOUND"},
+    {"error": {"message": "x" * 4096, "model_id": "alpha-1"}},
+    {
+        "error": {
+            "type": "invalid_request_error",
+            "code": "model_not_found",
+            "message": "Model not found: alpha-1",
+        }
+    },
+    {
+        "error": {
+            "type": "error",
+            "code": "NOT_FOUND",
+            "param": "model",
+            "message": "Model not found, inaccessible, and/or not deployed",
+        }
+    },
+    {"code": 404, "reason": "MODEL_NOT_FOUND", "message": "model not found"},
+    {"type": "error", "error": {"type": "not_found_error", "message": "Model not available."}},
+    {"type": "error", "error": {"type": "not_found_error", "message": "model: alpha-1"}},
+    {"error": {"type": "not_found_error", "message": "The model `alpha-1` does not exist"}},
+    {
+        "error": {
+            "type": "resource_not_found_error",
+            "message": "Not found the model alpha-1 or Permission denied",
+        }
+    },
+    {"error": {"code": "not-found", "message": "The model alpha-1 does not exist or your team"}},
+    {
+        "error": {
+            "code": 404,
+            "status": "NOT_FOUND",
+            "message": "models/alpha-1 is not found for API version v1beta",
+        }
+    },
+    [
+        {
+            "error": {
+                "code": 404,
+                "status": "NOT_FOUND",
+                "message": "Publisher model `projects/fixture/locations/global/"
+                "publishers/"
+                "fixture/models/alpha-1` was not found",
+            }
+        }
+    ],
+    {"error": {"type": "not_found_error", "message": "File `file_fixture` not found."}},
+    {"error": {"type": "not_found_error", "message": "Invalid URL (POST /v1/messages)"}},
+    {"error": {"status": "NOT_FOUND", "message": "Not found: cached content metadata for 1."}},
+    {"error": "please check the model you provided"},
+    {},
+]
+OTHER_NOT_FOUND: list[tuple[int, Any]] = [
+    (404, {"error": {"code": "route_not_found"}}),
+    (404, {"path": "/wrong"}),
+    (404, {"error": {"model_id": "other", "message": "x" * 4096}}),
+    (404, {"error": {"message": "x" * 4096, "param": "file"}}),
+    (404, {"error": {"type": "not_found_error", "model_id": "another-model"}}),
+    (404, {"error": {"code": "previous_response_not_found", "param": "previous_response_id"}}),
+    (400, {"error": {"code": "model_not_found", "message": "fixture"}}),
+]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_a_model_the_provider_does_not_serve_moves_to_the_next_provider_at_once(
+    authority: Json, stream: bool
+) -> None:
+    for body in RETRYABLE_404:
+        upstream = Upstream({"alpha-1": [httpx2.Response(404, json=body)]})
+        harness = Engine(upstream)
+        async with harness as engine:
+            assert await serve(engine, FOLLOW_UP, stream=stream) == "ready"
+        assert upstream.sent == ["alpha-1", "beta-1"], body
+        assert harness.waits == []
+        failed = [event["deploymentId"] for event in harness.events if event["stage"] == "error"]
+        assert failed == ["alpha-1"], "the failed attempt stays in the trace"
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_another_model_or_parameter_or_status_ends_the_call(
+    authority: Json, stream: bool
+) -> None:
+    for status, body in OTHER_NOT_FOUND:
+        upstream = Upstream({"alpha-1": [httpx2.Response(status, json=body)]})
+        async with Engine(upstream) as engine:
+            with pytest.raises(ProviderError) as raised:
+                await serve(engine, FOLLOW_UP, stream=stream)
+        assert raised.value.data.status_code == status
+        assert upstream.sent == ["alpha-1"], body
+
+
 async def test_an_aborted_wait_ends_a_follow_up_turn_without_another_attempt(
     authority: Json,
 ) -> None:
@@ -414,6 +509,8 @@ async def test_a_provider_managed_fallback_chain_is_not_retried_in_place(
     )
     harness = Engine(
         overloaded,
+        # Exercise the first catalogue member before retirement windows reorder the Group.
+        now=lambda: 1_767_312_000,  # 2026-01-02 UTC
         credentials={primary["credentialResolverRef"]["reference"]: "obvious-fixture-key"},
     )
     async with harness as engine:
@@ -428,3 +525,182 @@ async def test_a_provider_managed_fallback_chain_is_not_retried_in_place(
     assert [body["model"] for body in sent] == [primary["upstreamModelId"]]
     assert sent[0]["fallbacks"] == [{"model": target["upstreamModelId"]}]
     assert harness.waits == []
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize(
+    "resource",
+    [
+        {"model": "ft:fixture:owner:id"},
+        {"previousResponseId": "resp_fixture"},
+        {
+            "input": [
+                {
+                    "type": "message",
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "input_file",
+                            "source": {"type": "file_id", "fileId": "file_fixture"},
+                        }
+                    ],
+                }
+            ]
+        },
+        {"input": [{"type": "item_reference", "id": "item_fixture"}]},
+        {"conversation": "conv_fixture"},
+        {"prompt": {"id": "pmpt_fixture"}},
+        {"tools": [{"type": "file_search", "vectorStoreIds": ["vs_fixture"]}]},
+        {"tools": [{"type": "code_interpreter", "container": "cntr_fixture"}]},
+        {"batchId": "batch_fixture"},
+        {"providerOptions": {"anthropic": {"container": {"id": "cntr_fixture"}}}},
+        {
+            "tools": [
+                {
+                    "type": "image_generation",
+                    "extensions": {
+                        "openai.responses": {"input_image_mask": {"file_id": "file_fixture"}}
+                    },
+                }
+            ]
+        },
+        {
+            "tools": [
+                {
+                    "type": "function_shell",
+                    "config": {
+                        "environment": {"type": "container_auto", "file_ids": ["file_fixture"]}
+                    },
+                }
+            ]
+        },
+        {"extensions": {"anthropic.messages": {"container": "cntr_fixture"}}},
+        {"providerOptions": {"other": {"anthropic": {"container": "cntr_fixture"}}}},
+        {"providerOptions": {"google": {"cachedContent": "cachedContents/fixture"}}},
+        {"providerOptions": {"other": {"google": {"cachedContent": "cachedContents/fixture"}}}},
+        {"extensions": {"google.gemini": {"cachedContent": "cachedContents/fixture"}}},
+        {
+            "providerOptions": {
+                "anthropic": {
+                    "container": {"skills": [{"type": "custom", "skill_id": "skill_fixture"}]}
+                }
+            }
+        },
+        {
+            "instructions": [
+                {
+                    "type": "additional_tools",
+                    "tools": [
+                        {
+                            "type": "namespace",
+                            "config": {
+                                "tools": [
+                                    {"type": "file_search", "vector_store_ids": ["vs_fixture"]}
+                                ]
+                            },
+                        }
+                    ],
+                }
+            ]
+        },
+        {"input": [{"type": "code_interpreter_call", "containerId": "cntr_fixture"}]},
+        {
+            "tools": [
+                {
+                    "type": "code_interpreter",
+                    "container": {"type": "auto", "fileIds": ["file_fixture"]},
+                }
+            ]
+        },
+    ],
+)
+def test_model_404_with_a_provider_resource_ends_the_call(resource: Json, stream: bool) -> None:
+    for error in [
+        {"code": "model_not_found", "message": "Model not found: native"},
+        {},
+        {"type": "not_found_error", "message": "File `file_fixture` not found."},
+        {"status": "NOT_FOUND", "message": "Not found: cached content metadata for 1."},
+    ]:
+        assert _classify_404({"stream": stream, **resource}, error) != "provider-unavailable"
+
+
+def test_model_404_ignores_caller_fields_in_schemas_and_metadata() -> None:
+    fields = {"prompt": "text", "batch": "text", "file_id": "text", "conversation": "text"}
+    schema = {"type": "object", "properties": {key: {"type": "string"} for key in fields}}
+    for caller_data in [
+        {"tools": [{"type": "function", "name": "run", "parameters": schema}]},
+        {"metadata": fields},
+        {"text": {"format": {"type": "json_schema", "name": "result", "schema": schema}}},
+    ]:
+        assert _classify_404(caller_data, {}) == "provider-unavailable"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        'Model ID "other-2" not found',
+        "Model not found: double-check the model name",
+        "Model not found: other-2",
+    ],
+)
+def test_404_ignores_free_text(message: str) -> None:
+    assert _classify_404({}, {"message": message}) == "provider-unavailable"
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_unreadable_404_stops_before_the_second_provider(
+    authority: Json, stream: bool
+) -> None:
+    for text in ['{"error":', "x" * 65537]:
+        upstream = Upstream({"alpha-1": [httpx2.Response(404, text=text)]})
+        async with Engine(upstream) as engine:
+            with pytest.raises(ProviderError):
+                await serve(engine, FOLLOW_UP, stream=stream)
+        assert upstream.sent == ["alpha-1"]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_custom_server_plain_404_stops_before_the_second_provider(
+    authority: Json, stream: bool
+) -> None:
+    custom = CustomModel("fixture-local", "https://fixture.invalid/wrong")
+    sent: list[str] = []
+    reply = httpx2.Response(404, text="Not found")
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        sent.append(str(request.url))
+        if request.url.host == "fixture.invalid":
+            return reply
+        return chunks() if stream else httpx2.Response(200, json=completion())
+
+    async with Engine(respond, custom_models=[custom]) as engine:
+        # Give the server a second eligible provider so a mistaken fallback is observable.
+        engine.authority["deploymentGroups"][0]["deploymentIds"][0] = "operator:" + custom.model
+        with pytest.raises(ProviderError) as caught:
+            await serve(engine, FIRST_TURN, stream=stream)
+        assert caught.value.data.status_code == 404
+        assert sent == ["https://fixture.invalid/wrong/v1/chat/completions"]
+
+        reply = httpx2.Response(404, json={"code": "model_not_found"})
+        assert await serve(engine, FIRST_TURN, stream=stream) == "ready"
+        assert len(sent) == 3 and sent[1] == sent[0] and sent[2] != sent[0]
+
+
+def test_custom_server_404_needs_a_structured_model_signal() -> None:
+    for detail in [{}, {"message": "model not found"}, {"code": "ENDPOINT_NOT_FOUND"}]:
+        assert _classify_404({}, detail, custom=True) != "provider-unavailable"
+        assert _classify_404({}, detail) == "provider-unavailable"
+    assert _classify_404({}, {"code": "model_not_found"}, custom=True) == "provider-unavailable"
+
+
+def _classify_404(overrides: Json, error: Json, *, custom: bool = False) -> str:
+    data = ProviderErrorData(
+        provider="fixture",
+        model="native",
+        subkind="BadRequest",
+        status_code=404,
+        message="missing",
+        upstream={"body": json.dumps({"error": error})},
+    )
+    request = {"model": "fixture", "input": "next", **overrides}
+    return CompiledEngine._failure(ProviderError(data), {"_custom": custom}, request)  # pyright: ignore[reportPrivateUsage]

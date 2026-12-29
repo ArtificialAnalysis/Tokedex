@@ -156,7 +156,7 @@ test("unadvertised compaction retains every cell but requires only executable re
   );
 });
 
-describe("compiled targets resolve every scope; the coding-review target is refused", () => {
+describe("compiled targets resolve the same matrix", () => {
   let base: Awaited<ReturnType<typeof resolveScope>>;
   beforeAll(async () => {
     base = await resolveScope("all");
@@ -168,10 +168,6 @@ describe("compiled targets resolve every scope; the coding-review target is refu
       assert.deepEqual(scope.cellIds, base.cellIds);
       assert.equal(scope.matrixHash, base.matrixHash);
     }
-    await assert.rejects(
-      () => resolveScope("pilot", { targetKind: "compiled-client" }),
-      /coding-review path, not the endpoint matrix/u,
-    );
   });
   test("replay exposure gates tool keys by each exact mixed-route candidate capability", async () => {
     // OpenAI serves no native Chat Group, so any host's native Chat Group is
@@ -179,6 +175,7 @@ describe("compiled targets resolve every scope; the coding-review target is refu
     const source = base.authority!.deploymentGroups.find(
       (group) =>
         group.clientDialectId === "openai.chat-completions" &&
+        group.operations.length === 1 &&
         singleWireOperation(group).providerDialectId ===
           "openai.chat-completions" &&
         group.capabilities?.includes("tools.function-roundtrip") === true,
@@ -210,6 +207,10 @@ describe("compiled targets resolve every scope; the coding-review target is refu
         deploymentId: group.deploymentIds[0]!,
         providerId: "openai",
         enabled: true,
+        operations: deployment.operations.map((operation) => ({
+          ...operation,
+          providerDialectId: singleWireOperation(group).providerDialectId,
+        })),
         // Same upstream, different exact candidates/native wires: route-wide
         // capability aggregation would wrongly predict Chat tool recordings.
         upstreamModelId: "fixture-shared-upstream",
@@ -235,9 +236,7 @@ describe("compiled targets resolve every scope; the coding-review target is refu
       ],
     };
     const cells = [
-      ["agent-native-compaction", "claude-cli"],
       ["agent-native-compaction", "stirrup-agent"],
-      ["agent-native-compaction", "codex-cli"],
       ["non-agent-one-shot", "curl"],
     ].map(([scenario, client]) => ({
       ...base.cells.find(
@@ -274,11 +273,6 @@ describe("compiled targets resolve every scope; the coding-review target is refu
     const keys = [...new Set(cells.flatMap(cellFixtureKeys))];
     assert.deepEqual(keys.sort(), [
       "agent-finish",
-      "agent-post-tool",
-      "agent-seed",
-      "agent-seed-post-tool",
-      "agent-seed-summarize",
-      "agent-seed-tool",
       "agent-summarize",
       "agent-tool",
       "one-shot",
@@ -304,22 +298,12 @@ describe("compiled targets resolve every scope; the coding-review target is refu
     for (const key of keys) {
       assert.equal(
         predicted.has(`openai/chat-completions/${key}`),
-        ![
-          "agent-tool",
-          "agent-post-tool",
-          "agent-finish",
-          "agent-seed-tool",
-          "agent-seed-post-tool",
-        ].includes(key),
+        !["agent-tool", "agent-post-tool", "agent-finish"].includes(key),
         key,
       );
       assert.ok(predicted.has(`openai/responses/${key}`), key);
     }
-    const unsupported = [
-      "agent-tool",
-      "agent-seed-tool",
-      "agent-seed-post-tool",
-    ].map((key) => ({
+    const unsupported = ["agent-tool"].map((key) => ({
       fixture: `openai/chat-completions/${key}`,
       requestedModel: "fixture-shared-upstream",
       servedModel: "fixture-fallback",
@@ -383,7 +367,7 @@ describe("compiled targets resolve every scope; the coding-review target is refu
 
 test("compiled targets use only their own pins and exact refusal rules", async () => {
   const runnable =
-    "agent-native-compaction::claude-cli::messages::anthropic/claude-haiku-5.5::best_effort";
+    "agent-native-compaction::stirrup-agent::responses::anthropic/claude-haiku-5.5::best_effort";
   for (const targetKind of ["gateway-compiled", "worker-compiled"]) {
     // A compiled pin stands on its own compiled evidence, never a legacy one.
     const ownPin = (cellId: string) =>
@@ -400,7 +384,7 @@ test("compiled targets use only their own pins and exact refusal rules", async (
     const implicitChoice = scope.cells.filter((cell) => {
       if (
         cell.protocol !== "chat-completions" ||
-        !["copilot-cli", "stirrup-agent"].includes(cell.client) ||
+        cell.client !== "stirrup-agent" ||
         !(
           cell.scenario === "agent-tool-turn" ||
           isCompactionScenario(cell.scenario)
@@ -414,6 +398,21 @@ test("compiled targets use only their own pins and exact refusal rules", async (
         members.every((member) => member.requiresExplicitToolChoice)
       );
     });
+    // Only the gateway replay observed Stirrup echoing Alibaba's reasoning
+    // with a tool result. A successful exchange must still be admissible.
+    const expected = implicitChoice.map((cell) => cell.id);
+    if (targetKind === "gateway-compiled") {
+      const echo =
+        "agent-tool-turn::stirrup-agent::chat-completions::qwen/qwen4-35b-a3b::strict";
+      expected.push(echo);
+      assert.deepEqual(
+        fixtureValue(scope.families.get(echo)),
+        new Set([
+          "semantic_pass_reduced_evidence",
+          "expected_fidelity_rejection",
+        ]),
+      );
+    }
     // Only a rule drawn from compiled evidence expects a compiled refusal.
     assert.deepEqual(
       scope.cells
@@ -424,83 +423,9 @@ test("compiled targets use only their own pins and exact refusal rules", async (
         )
         .map((cell) => cell.id)
         .sort(),
-      [
-        ...implicitChoice.map((cell) => cell.id),
-        // Their members send custom tools to a Responses API as a function
-        // of one string, which cannot carry apply_patch's grammar.
-        "agent-tool-turn::copilot-cli::chat-completions::amazon/ergo-1.0::best_effort",
-        "agent-tool-turn::copilot-cli::chat-completions::upstage/solar-mini-4.5::best_effort",
-        "agent-native-compaction::copilot-cli::responses::x-ai/grok-4.7::strict",
-        "agent-tool-turn::copilot-cli::responses::x-ai/grok-4.7::strict",
-      ].sort(),
+      expected.sort(),
       targetKind,
     );
-    // The Messages pairs used to finish their tool turn without compacting.
-    for (const slug of ["google/gemini-3.8-flash", "openai/gpt-6-luna"]) {
-      const cell = `agent-native-compaction::copilot-cli::messages::${slug}::best_effort`;
-      assert.deepEqual(
-        [...fixtureValue(scope.families.get(cell))],
-        ["semantic_pass_reduced_evidence"],
-        cell,
-      );
-    }
-    for (const fidelity of ["strict", "best_effort"]) {
-      for (const scenario of ["agent-native-compaction", "agent-tool-turn"]) {
-        const cellId = `${scenario}::copilot-cli::messages::minimax/minimax-m4::${fidelity}`;
-        // The matrix selects no Copilot Messages cell for this model.
-        assert.equal(
-          scope.cellIds.includes(cellId),
-          false,
-          `${cellId} ${targetKind}`,
-        );
-      }
-      assert.deepEqual(
-        [
-          ...fixtureValue(
-            scope.families.get(
-              `agent-native-compaction::claude-cli::messages::anthropic/claude-haiku-5.5::${fidelity}`,
-            ),
-          ),
-        ],
-        ["semantic_pass_reduced_evidence"],
-        targetKind,
-      );
-    }
-    // Copilot requests a reasoning summary on both Responses scenarios.
-    for (const slug of ["x-ai/grok-4.7"]) {
-      // Codex's cached search must be rejected before the historical
-      // reasoning refusal. It cannot translate to live search at strict.
-      for (const scenario of ["agent-native-compaction", "agent-tool-turn"]) {
-        const cell = `${scenario}::codex-cli::responses::${slug}::strict`;
-        assert.deepEqual(
-          [...fixtureValue(scope.families.get(cell))],
-          ["expected_public_contract_rejection"],
-          `${cell} ${targetKind}`,
-        );
-      }
-      assert.deepEqual(
-        [
-          ...fixtureValue(
-            scope.families.get(
-              `agent-native-compaction::copilot-cli::responses::${slug}::strict`,
-            ),
-          ),
-        ],
-        ["expected_fidelity_rejection"],
-        `${slug} ${targetKind}`,
-      );
-      assert.deepEqual(
-        [
-          ...fixtureValue(
-            scope.families.get(
-              `agent-tool-turn::copilot-cli::responses::${slug}::strict`,
-            ),
-          ),
-        ],
-        ["expected_fidelity_rejection"],
-        `${slug} ${targetKind}`,
-      );
-    }
   }
 });
 
@@ -586,28 +511,4 @@ test("replay exposure names every cell served from another model's recording", a
     assert.equal(exposure.has(cell.id), false, cell.id);
   }
   assert.equal(exposure.size, 0);
-});
-
-test("both compiled targets hold the strict Haiku Copilot and Codex tool turns to their refusals", async () => {
-  const cells = [
-    "agent-tool-turn::copilot-cli::responses::anthropic/claude-haiku-5.5::strict",
-    "agent-tool-turn::codex-cli::responses::anthropic/claude-haiku-5.5::strict",
-  ];
-  for (const targetKind of ["gateway-compiled", "worker-compiled"]) {
-    const scope = await resolveScope("agent-tool", {
-      environment: {},
-      targetKind,
-    });
-    for (const cell of cells) {
-      const family = fixtureValue(scope.families.get(cell));
-      assert.ok(
-        family.has("expected_public_contract_rejection"),
-        `${targetKind} ${cell}`,
-      );
-      assert.ok(
-        !family.has("expected_fidelity_rejection"),
-        `${targetKind} ${cell}`,
-      );
-    }
-  }
 });

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import type { CanonicalResponseRequest, ReasoningItem } from "@tokedex/core/ir";
-import { ANTHROPIC_MESSAGES_PROFILE } from "../anthropic/canonical.js";
-import { GEMINI_PROFILE } from "../google/canonical.js";
+import { ANTHROPIC_MESSAGES_PROFILE } from '../anthropic/provider/profile.js';
+import { GEMINI_PROFILE } from '../google/provider/profile.js';
 import { LEGACY_CHAT_SHAPE, scopeChatRequest } from "./chat-scope.js";
-import { OPENAI_CHAT_PROFILE } from "./provider-canonical.js";
+import { OPENAI_CHAT_PROFILE } from './provider/profile.js';
 
 const breakpoint = { type: "prompt_cache_breakpoint" } as const;
 const multiRoute: CanonicalResponseRequest = {

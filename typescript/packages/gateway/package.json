@@ -89,6 +89,7 @@
     "@tokedex/gateway-dashboard": "workspace:*",
     "@tokedex/gateway-http": "workspace:*",
     "@tokedex/google": "workspace:*",
+    "@tokedex/llm-replay": "workspace:*",
     "@tokedex/openai": "workspace:*",
     "@tokedex/openai-compatible": "workspace:*",
     "@tokedex/ports": "workspace:*",

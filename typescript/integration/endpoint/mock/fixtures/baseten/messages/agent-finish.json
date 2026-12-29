@@ -3,6 +3,40 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "baseten",
   "responses": {
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast": {
+      "body": {
+        "content": [
+          {
+            "signature": "",
+            "thinking": "I need to call finish with AA_MATRIX_TOOL_731 in the reason and empty paths.",
+            "type": "thinking"
+          },
+          {
+            "id": "toolu_23d39d1e94f1478bbbf16c9cde41db10",
+            "input": {
+              "paths": [],
+              "reason": "Ran `printf AA_MATRIX_TOOL_731` once; it printed AA_MATRIX_TOOL_731 and changed no files."
+            },
+            "name": "finish",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_b1bdbb01a536b44e",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "zai-org/GLM-5.4": {
       "body": {
         "content": [

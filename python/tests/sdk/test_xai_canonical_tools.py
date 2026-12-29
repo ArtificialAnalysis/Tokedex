@@ -10,7 +10,7 @@ import pytest
 
 from tokedex.core import ResponseCallOptions, Route, create_router, respond, stream_response
 from tokedex.core.errors import ProviderError
-from tokedex.core.ir import FidelityError, accumulate_model_invocation_stream
+from tokedex.core.ir import FidelityError, FidelityPolicy, accumulate_model_invocation_stream
 from tokedex.providers.openai_compatible import xai
 
 Json = dict[str, Any]
@@ -146,6 +146,9 @@ async def test_public_xai_custom_call_buffer_stream_and_replay_use_one_string_fu
 
 async def test_public_xai_controls_refuse_or_use_generated_loss_decisions_before_egress() -> None:
     sent: list[Json] = []
+    named: Json = {"type": "function", "name": "lookup"}
+    function: Json = {**named, "parameters": {"type": "object"}}
+    allowed: Json = {"type": "allowed_tools", "mode": "auto"}
 
     def upstream(request: httpx2.Request) -> httpx2.Response:
         sent.append(json.loads(request.content))
@@ -164,9 +167,19 @@ async def test_public_xai_controls_refuse_or_use_generated_loss_decisions_before
             {"metadata": {"fixture": "value"}},
             {"background": True},
             {"reasoning": {"context": "all_turns"}},
+            {"tools": [{"type": "local_shell"}]},
+            {"tools": [function, {"type": "custom", "name": "lookup"}]},
+            {"tools": [function], "toolChoice": {**allowed, "tools": [named]}},
         ):
-            with pytest.raises(FidelityError):
-                await respond(router, {"model": "public", "input": "hello", **options})
+            for policy in ("strict", "best_effort"):
+                if policy == "best_effort" and "metadata" in options:
+                    continue
+                with pytest.raises(FidelityError):
+                    await respond(
+                        router,
+                        {"model": "public", "input": "hello", **options},
+                        ResponseCallOptions(fidelity=policy),
+                    )
         assert not sent
         result = await respond(
             router,
@@ -189,6 +202,48 @@ async def test_public_xai_controls_refuse_or_use_generated_loss_decisions_before
         issue.code == "provider.xai.max_output_tokens_not_enforced"
         for issue in result.fidelity.issues or []
     )
+
+
+@pytest.mark.parametrize("fidelity", ["strict", "best_effort"])
+async def test_public_xai_sends_no_auto_choice_or_parallel_switch_without_tools(
+    fidelity: FidelityPolicy,
+) -> None:
+    sent: list[Json] = []
+    lists: list[Json] = [{}, {"tools": []}]
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        response: Json = {"id": "resp_1", "model": "fixture", "status": "completed", "output": []}
+        if not sent[-1].get("stream"):
+            return httpx2.Response(200, json=response)
+        created = {"type": "response.created", "response": {**response, "status": "in_progress"}}
+        packets = (created, {"type": "response.completed", "response": response})
+        return httpx2.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content="".join(f"data: {json.dumps(packet)}\n\n" for packet in packets),
+        )
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
+        provider = xai(api="responses", api_key="fixture", http_client=client)
+        router = create_router(routes=[Route(provider=provider, model="fixture-upstream")])
+        for declared in lists:
+            request: Json = {
+                "model": "public",
+                "input": "Summarise.",
+                "toolChoice": "auto",
+                "parallelToolCalls": False,
+                **declared,
+            }
+            sent.clear()
+            options = ResponseCallOptions(fidelity=fidelity)
+            await respond(router, request, options)
+            async for _ in stream_response(router, request, options):
+                pass
+            assert [body.get("stream", False) for body in sent] == [False, True]
+            for body in sent:
+                assert body.get("tools") == declared.get("tools")
+                assert not {"tool_choice", "parallel_tool_calls"} & body.keys()
 
 
 @pytest.mark.parametrize("arguments", ['{"input":4}', '{"input":"text","extra":true}', "{invalid"])

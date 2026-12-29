@@ -13,7 +13,7 @@
 // once.
 
 import { randomUUID } from 'node:crypto';
-import type { ManagedNode } from '../runtime/managed-node.js';
+import type { NodeUpgradeCheck } from '@tokedex/gateway-dashboard';
 import { Hono, type Context, type Env } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AccessJson } from '@tokedex/ports';
@@ -103,6 +103,12 @@ export interface AccessControlApiOptions {
   /** What `/release` reports; absent where the gateway does not serve its catalogue, such as catalogue recovery. */
   readonly release?: (verify: boolean) => ReleaseDto | Promise<ReleaseDto>;
   readonly managedNode?: ManagedNode;
+}
+
+export interface ManagedNode {
+  launcher(): ReleaseDto['launcher'];
+  check(principal: ControlPrincipal, service: AccessService): Promise<NodeUpgradeCheck>;
+  upgrade(principal: ControlPrincipal, ticket: string, service: AccessService): Promise<void>;
 }
 
 export type AccessControlApi = ReturnType<typeof createAccessControlApi>;
@@ -235,7 +241,7 @@ function assertRevealsToHolder(holder: string | null, principal: ControlPrincipa
   throw new AccessApiError('permission_denied', `only the person who holds a personal key can ${action} it; offer it secretless and they pick it up`);
 }
 
-function parseInferenceCreateBody(body: Record<string, unknown>, principal: ControlPrincipal, catalogue: ControllerCatalogue | undefined, now: number) {
+function parseInferenceCreateBody(body: object, principal: ControlPrincipal, catalogue: ControllerCatalogue | undefined, now: number) {
   onlyFields(body, ['name', 'description', 'allowedModels', 'allowedProviders', 'expiresIn', 'expiresAt', 'owner', 'limits', 'tags', 'extension', 'heldByLabel', 'secretless']);
   const name = optionalString(body, 'name');
   if (name === undefined) throw invalid('name', 'name is required');
@@ -267,7 +273,7 @@ function parseInferenceCreateBody(body: Record<string, unknown>, principal: Cont
   };
 }
 
-function parseKeyRevokeBody(body: Record<string, unknown>) {
+function parseKeyRevokeBody(body: object) {
   onlyFields(body, ['reason']);
   const reason = body['reason'] ?? 'operator';
   // `policy` and `owner_offboarded` are the sweeps' and offboarding's own reasons.
@@ -275,7 +281,7 @@ function parseKeyRevokeBody(body: Record<string, unknown>) {
   return { ...(body['reason'] === undefined ? {} : { reason: body['reason'] === null ? null : reason } as const) };
 }
 
-function parseKeyRotateBody(body: Record<string, unknown>) {
+function parseKeyRotateBody(body: object) {
   onlyFields(body, ['grace', 'endPreviousGrace']);
   const grace = body['grace'] ?? DEFAULT_ROTATION_GRACE;
   if (typeof grace !== 'string' || !Object.hasOwn(ROTATION_GRACE_MS, grace)) throw invalid('grace', `grace is one of ${Object.keys(ROTATION_GRACE_MS).join(', ')}`);
@@ -483,15 +489,16 @@ export function createAccessControlApi(options: AccessControlApiOptions) {
   }
   app.post('/release/check', async (c) => {
     const launcher = localLauncher();
-    const body = await jsonBody(c);
-    if (Object.keys(body).length || new URL(c.req.url).search || !(await c.req.text())) throw invalid('body', 'expected an empty object');
+    onlyFields(await jsonBody(c), []);
+    if (new URL(c.req.url).search || !(await c.req.text())) throw invalid('body', 'expected an empty object');
     return send(c, await launcher.check(principalOf(c), service));
   });
   app.post('/release/upgrade', async (c) => {
     const launcher = localLauncher();
     const body = await jsonBody(c);
+    onlyFields(body, ['ticket']);
     const ticket = body['ticket'];
-    if (Object.keys(body).length !== 1 || typeof ticket !== 'string' || new URL(c.req.url).search) throw invalid('body', 'expected only the upgrade ticket');
+    if (typeof ticket !== 'string' || new URL(c.req.url).search) throw invalid('body', 'expected only the upgrade ticket');
     await launcher.upgrade(principalOf(c), ticket, service);
     return send(c, { state: 'accepted' });
   });

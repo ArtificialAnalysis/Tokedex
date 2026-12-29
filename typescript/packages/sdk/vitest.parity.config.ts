@@ -3,8 +3,8 @@
 // runs it; the `@tokedex/sdk` project leaves it out.
 import { definePackageConfig } from '../../vitest.shared.ts';
 
-/** The corpus-wide checks and one file per driver file (src/parity-cases.fixtures.ts). */
-export const PARITY_DRIVER_TESTS = 'src/parity{,.*}.test.ts';
+/** The corpus-wide checks, one file per driver file (src/parity-cases.fixtures.ts), and every request field. */
+export const PARITY_DRIVER_TESTS = 'src/parity{,.*,-request-fields}.test.ts';
 
 const config = definePackageConfig(import.meta.url, {
   test: { name: 'parity:typescript', maxConcurrency: 8 },

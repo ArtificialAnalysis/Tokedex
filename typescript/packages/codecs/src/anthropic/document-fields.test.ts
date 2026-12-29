@@ -10,12 +10,21 @@ import {
   type InputContentPart,
   type ProviderProfile,
 } from '@tokedex/core/ir';
-import { analyzeGeminiRequest, encodeGeminiRequest, GEMINI_PROFILE } from '../google/canonical.js';
-import { analyzeOpenAiChatRequest, encodeOpenAiChatRequest, OPENAI_CHAT_PROFILE } from '../openai-chat/provider-canonical.js';
-import { analyzeResponsesRequest, encodeResponsesRequest, OPENAI_RESPONSES_PROFILE } from '../responses/canonical.js';
+import { analyzeGeminiRequest } from '../google/provider/analyze-request.js';
+import { encodeGeminiRequest } from '../google/provider/encode-request.js';
+import { GEMINI_PROFILE } from '../google/provider/profile.js';
+import { analyzeOpenAiChatRequest } from '../openai-chat/provider/analyze-request.js';
+import { encodeOpenAiChatRequest } from '../openai-chat/provider/encode-request.js';
+import { OPENAI_CHAT_PROFILE } from '../openai-chat/provider/profile.js';
+import { analyzeResponsesRequest } from '../responses/provider/analyze-request.js';
+import { encodeResponsesRequest } from '../responses/provider/encode-request.js';
+import { OPENAI_RESPONSES_PROFILE } from '../responses/provider/profile.js';
 import { analyzeXaiResponsesRequest, encodeXaiResponsesRequest, XAI_RESPONSES_PROFILE } from '../responses/xai.js';
-import { analyzeAnthropicRequest, ANTHROPIC_MESSAGES_PROFILE, encodeAnthropicRequest } from './canonical.js';
-import { decodeCompiledAnthropicRequest, rehydrateCompiledAnthropicRequest } from './compiled-native.js';
+import { analyzeAnthropicRequest } from './provider/analyze-request.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from './provider/profile.js';
+import { encodeAnthropicRequest } from './provider/encode-request.js';
+import { decodeCompiledAnthropicRequest } from './native/decode-request.js';
+import { rehydrateCompiledAnthropicRequest } from './native/rehydrate-request.js';
 import { messagesWireForModel } from './messages-wire.fixtures.js';
 
 // A Messages document's context, citations switch and content source reach
@@ -106,7 +115,7 @@ describe('Messages document fields', () => {
     const plain = { type: 'document', source: { type: 'content', content: 'Leave: 25 days.' } };
     assert.deepEqual(anthropicMessages(decode(messages(plain)))[0]!.content, [plain]);
     // Once a block is missing, each remaining part is sent as its own block.
-    const broken: CanonicalResponseRequest = { ...decoded, input: [{ type: 'message', role: 'user', content: [parts[1]!, parts[3]!] }] };
+    const broken: CanonicalResponseRequest = { ...decoded, input: [{ type: 'message', role: 'user', content: [parts[1], parts[3]!] }] };
     assert.deepEqual(anthropicMessages(broken)[0]!.content.map((block) => (block as { type: string }).type), ['document', 'document']);
     for (const [content, refusal] of [
       [[], /content: expected a string or a non-empty array/],

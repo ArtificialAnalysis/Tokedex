@@ -24,7 +24,9 @@
       "response": {
         "status": 422,
         "headers": {
-          "content-type": "application/json"
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}"
         },
         "body": {
           "type": "error",
@@ -70,5 +72,5 @@
       "message": "the provider rejected the request: max_tokens must be a positive integer"
     }
   },
-  "caseDigest": "7bf4d8afcac9f4e230f27232efe2563f4d75f31528752fafd7ab5e7918f1ee8c"
+  "caseDigest": "6ab245b575c063f85c77969f118449e13f05e7099cce7dc9cfbbd42fe9a9ca06"
 }

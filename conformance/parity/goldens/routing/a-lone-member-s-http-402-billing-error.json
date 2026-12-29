@@ -43,9 +43,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://inference.makora.com/v1/messages",
+      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
       "body": {
-        "model": "Qwen/Qwen4-35B-A3B",
+        "model": "qwen4-35b-a3b",
         "messages": [
           {
             "role": "user",
@@ -77,5 +77,5 @@
       "message": "upstream provider account is not accepted"
     }
   },
-  "caseDigest": "788a42e0fb31e438578735d1887e8321757c2b399ff69a7558346db076e4490b"
+  "caseDigest": "644ac85992b1467faf4a8e831a4d52ccc3ec64da2ec7af9fd26ca91e44e57f20"
 }

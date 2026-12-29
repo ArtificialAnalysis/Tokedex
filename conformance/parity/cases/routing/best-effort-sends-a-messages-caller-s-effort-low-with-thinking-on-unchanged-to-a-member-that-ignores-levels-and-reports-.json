@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "routing/best-effort-sends-a-messages-caller-s-effort-low-with-thinking-on-unchanged-to-a-member-that-ignores-levels-and-reports-",
+  "source": "embedded catalogue routing agrees with the TypeScript public SDK > best effort sends a Messages caller's effort low with thinking on unchanged to a member that ignores levels, and reports it",
+  "authority": "differential-routing",
+  "credentials": {
+    "AGNES_API_KEY": "obvious-offline-fixture-key",
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1",
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "BITDEER_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "CRUSOE_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_WORKSPACE": "fixture-tenant",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "FRIENDLI_AI_API_KEY": "obvious-offline-fixture-key",
+    "GMI_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "MOONSHOT_API_KEY": "obvious-offline-fixture-key",
+    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
+    "MISTRAL_API_KEY": "obvious-offline-fixture-key",
+    "COMPACTIFAI_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
+    "VERDA_API_KEY": "obvious-offline-fixture-key",
+    "WAFER_API_KEY": "obvious-offline-fixture-key",
+    "XIAOMI_API_KEY": "obvious-offline-fixture-key",
+    "ZAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "fixture/two-wires",
+        "max_tokens": 64,
+        "output_config": {
+          "effort": "low"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort",
+        "x-tokedex-provider": "minimax"
+      },
+      "fidelity": "best_effort",
+      "providers": [
+        "minimax"
+      ]
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "MiniMax-M3",
+        "content": [
+          {
+            "type": "text",
+            "text": "ready λ"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

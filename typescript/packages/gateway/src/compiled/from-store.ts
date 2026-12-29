@@ -15,7 +15,8 @@ import type { ProviderFileStore } from '@tokedex/ports';
 import { parsePublicUrl, PUBLIC_URL_ENV } from '../access/identity/http-guards.js';
 import { credentialReady, credentialSpellings, environmentSpelling, principalSet, sealedSpelling } from '../config/credential-spellings.js';
 import { bindPoolEnvironmentKey, createProviderKeyPoolResolver, narrowProviderKeyPools, type ProviderKeyPools } from '../config/provider-key-pools.js';
-import { largestDeclaredOutputCeiling, type CompiledGatewayDeps } from './app.js';
+import { largestDeclaredOutputCeiling } from './app/serving-disclosure.js';
+import type { CompiledGatewayDeps } from './app/gateway-inputs.js';
 import type { StoreState } from '../config/store-state.js';
 import type { GatewayObservability } from '../observability/observability-recorder.js';
 import type { GatewayLogger } from '../logging/logger.js';
@@ -23,7 +24,7 @@ import { releaseIdentity, type StatusRouteDeps } from '../status/routes.js';
 import type { GatewayUserManagement } from '../limits/port.js';
 import { getInstalledRuntime } from '@tokedex/provider-runtime-assets/installed-runtime';
 import { exchangeBindingCredentials, signingBindingCredentials, trustedBindingCredentials } from '@tokedex/provider-runtime-assets/trusted-composition';
-import type { CompiledOperatorServing } from './app.js';
+import type { CompiledOperatorServing } from './app/snapshot.js';
 import type { OperatorOriginPolicy } from './operator/address-policy.js';
 import type { OperatorAdapterOptions } from './operator/composition.js';
 import { adminClaimedAddresses, operatorRoutedGroups, routerCustomMembers, servedPublicModelIds } from './admin-configuration.js';
@@ -257,6 +258,7 @@ function operatorServing(options: CompiledGatewayFromStoreOptions, reviewedAddre
         version: operatorDeclarationRevision(model.declaration),
       }] as const];
     })),
+    ...(serving.withoutLimit === undefined ? {} : { withoutLimit: serving.withoutLimit }),
     ...(serving.engine === undefined ? {} : { engine: serving.engine }),
     ...(serving.authority === undefined ? {} : { authority: serving.authority }),
     providerOrders: new Map(Object.entries(options.state.adminConfiguration?.aliases?.sourceEdits ?? {}).flatMap(([id, edit]) =>

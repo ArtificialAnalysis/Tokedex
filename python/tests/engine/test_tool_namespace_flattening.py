@@ -114,7 +114,7 @@ def _authority() -> tuple[Json, str]:
             for group in authority["deploymentGroups"]
             if group["enabled"]
             and group["clientDialectId"] == RESPONSES
-            and single_wire_operation(group)["providerDialectId"] == dialect
+            and [wire["providerDialectId"] for wire in group["operations"]] == [dialect]
             and len(group["deploymentIds"]) == 1
             and group["deploymentIds"][0] in keyed
             and "strict" in single_wire_operation(group)["fidelityAdmission"]["requestModes"]
@@ -604,3 +604,19 @@ def test_history_keeps_a_name_already_flattened() -> None:
         assert flatten_item(item) == {"type": "function_call", "name": "fixture__lookup"}
     output: Json = {"type": "function_call_output", "namespace": "fixture", "output": "done"}
     assert flatten_item(output) == {"type": "function_call_output", "output": "done"}
+
+
+def test_invalid_declarations_precede_an_explicit_choice_requirement() -> None:
+    from tokedex.catalogue import load_provider_facts
+    from tokedex.engine.request_admission import required_tool_capabilities
+
+    for tool, path in (("code_interpreter", "$.tools[0]"), ("function", "$.toolChoice")):
+        with pytest.raises(FidelityError) as failure:
+            required_tool_capabilities(
+                {"tools": [{"type": tool, "name": "act"}]},
+                load_provider_facts()["toolFamilies"],
+                native_responses=False,
+                capabilities={"tools.function-roundtrip"},
+                requires_explicit_choice=True,
+            )
+        assert failure.value.issues[0].path == path

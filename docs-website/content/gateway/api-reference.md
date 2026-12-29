@@ -176,7 +176,7 @@ The gateway checks the key before it reads the body. A missing, unknown or revok
 
 | Header | Does |
 | --- | --- |
-| `x-tokedex-fidelity-policy` | `strict` refuses unsupported fields with `422`; `best_effort` drops or approximates them where the model allows and reports changes in `x-tokedex-fidelity-v1`. Left out or empty, the model's default applies (`best_effort` for most models; many models on their maker's own API refuse even under `best_effort`, and a few approximations require sending `best_effort` explicitly). Any other value returns `400`. See [Check feature support](/gateway/models#check-feature-support) |
+| `x-tokedex-fidelity-policy` | `strict` refuses unsupported fields with `422`; `best_effort` drops or approximates them where the model allows and reports changes in `x-tokedex-fidelity-v1`. Leave the header out or empty to use `best_effort`. The gateway still refuses unapproved changes. Any other value returns `400`. See [Check feature support](/gateway/models#check-feature-support) |
 | `x-tokedex-provider` | Comma-separated provider IDs allowed to serve the request; `422` `provider_not_served` when none of them can. See [Choose a provider](/gateway/models#choose-a-provider) |
 | `x-tokedex-provider-order` | Comma-separated provider IDs the request tries first, in that order; the model's other providers follow. A blank or malformed value, or an ID that names no provider, returns `400`. See [Prefer providers](/gateway/models#prefer-providers) |
 | `x-tokedex-trajectory-id`, `x-tokedex-tags`, `x-tokedex-project-name`, `x-tokedex-trace-text`, `x-tokedex-trace` | Group, label and record the request; see [Make a request easy to find](/gateway/errors-and-limits#make-a-request-easy-to-find) |
@@ -194,6 +194,8 @@ Anthropic Messages also reads these:
 :::
 
 ## Response headers
+
+Each deployment must handle the original request, including on fallback. For example, if one provider can omit your reasoning effort under `best_effort`, that permission applies only to that provider. Check `x-tokedex-deployment` and `x-tokedex-fidelity-v1` together to see who served the request and which changes they made.
 
 | Header | Sent on | Holds |
 | --- | --- | --- |
@@ -222,7 +224,7 @@ A `countTokens` response returns `totalTokens` in the body. The headers carry th
 
 :::when api=messages,gemini
 
-Read `x-tokedex-fidelity-v1` on the count just as you would on a generation. With explicit `best_effort`, an empty `degradations` list confirms that the route reported no changes. With the default policy, the gateway still reports changes. Under `strict`, if no route can honor the requested controls, the gateway returns `422` before sending the request to a provider.
+Read `x-tokedex-fidelity-v1` on the count just as you would on a generation. Under the default `best_effort` policy, an empty `degradations` list confirms that the route reported no changes. Under `strict`, if no route can honor the requested controls, the gateway returns `422` before sending the request to a provider.
 
 For example, if the route keeps high effort but drops a 1,024-token budget, the change in `degradations` includes this `reasoning` object.
 
@@ -266,11 +268,12 @@ The body must be JSON, or it gets `400` `invalid_json`, and at most 12,000,000 b
 | `stream_options` | Takes `include_obfuscation` and `include_usage`; another key returns `400` |
 | `store` | Left out or `true`, the gateway keeps the response for 24 hours by default, so `previous_response_id` can continue it. `false` keeps nothing |
 | `previous_response_id` | Continues a response the gateway kept. Send the same API key and model ID: an ID that is missing, expired or another key's returns `404` `previous_response_not_found`, as does one kept before the gateway's model configuration changed or, on a gateway without Postgres or Redis, before it restarted. A model that cannot continue a response returns `400` `previous_response_unsupported` |
-| `background` | `true` returns `400` |
+| `background` | `true` returns `400`; `false` and `null` ask for nothing |
 | `text` | Its `format` is `text`, `json_object`, `json_schema` with `name` and `schema` and optionally `description` and `strict`, `grammar` with `syntax` (`lark` or `regex`) and `definition`, or `python`; another key returns `400` |
 | `top_logprobs` | A number asks for log probabilities; `null` asks for none; another value returns `400` |
 | `tools` with `web_search` or `web_search_preview` | `strict` requires native support for the requested [search settings](/gateway/models#check-web-search-support). For `web_search`, omitted `external_web_access` and `true` both request live search. Under `best_effort`, the gateway can translate automatic search and may use live search for a cached `web_search` request |
 | The other fields of the OpenAI Responses API, such as `instructions`, `tool_choice`, `reasoning`, `include` and `max_output_tokens` | Sent to the model |
+| A field the gateway doesn't know, at any level | Sent unchanged to a model on a provider's Responses API. For another model, one in an `input` item is left out and reported under `best_effort`, or returns `422` under `strict`; one anywhere else returns `422`, naming the field. `null` is accepted |
 
 **After a signed web search**, repeat the same `tools` with `previous_response_id`. For manual replay, send the original input and all output items in order, including the opaque search IDs and signed reasoning. Keep the same API key, provider and model. A changed tool list or missing search state can return `422`. To continue without search, omit `previous_response_id` and start a new conversation with the visible answer and source URLs as text.
 
@@ -295,7 +298,9 @@ A field of the wrong type, such as a string in `temperature`, returns `400`, exc
 | `tool_choice` | `auto`, `none`, `required`, or one named function or custom tool; another form returns `400` |
 | `response_format` | `text`, `json_object`, or `json_schema` with a `json_schema.schema`; another type returns `400` |
 | `reasoning_effort` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`; another value returns `400` |
-| Any other field, such as `n`, `user`, `store`, `metadata`, `presence_penalty`, `frequency_penalty`, `logit_bias` or `service_tier` | Returns `400`, naming the fields |
+| A field the gateway doesn't know in a message, content part or tool call | Left out and reported under `best_effort`; `422` under `strict`. `null` is accepted |
+| A field the gateway doesn't know in `tools`, `tool_choice` or `response_format` | Returns `400`, naming the field. `null` is accepted |
+| Any other field, such as `n`, `user`, `store`, `metadata`, `presence_penalty`, `frequency_penalty`, `logit_bias` or `service_tier` | Returns `400`, naming the fields. The field's own default, such as `n: 1`, `frequency_penalty: 0`, `service_tier: "auto"` or `null`, asks for nothing and is ignored |
 
 The gateway ignores a value of the wrong type in `temperature`, `top_p`, `seed`, `max_completion_tokens`, `max_tokens`, `logprobs`, `top_logprobs` and `parallel_tool_calls`. It also ignores `target_provider`, and the `snippy` object with `enabled: false` that Copilot sends.
 
@@ -312,7 +317,13 @@ The gateway ignores a value of the wrong type in `temperature`, `top_p`, `seed`,
 | `stop_sequences` | An array of strings; anything else returns `400`. The Router applies it itself for some models, including most that reason ([Stop sequences the Router applies](/sdk/translation#stop-sequences-the-router-applies)) |
 | `tools` | Client tools (`name`, `input_schema`, `description`, `strict`, `cache_control`, `defer_loading`, `eager_input_streaming`). Other providers drop `defer_loading` under `best_effort` (or return `422` under `strict`) and return `422` for `eager_input_streaming`. [Supported web search versions](/gateway/models#check-web-search-support) require `best_effort` on a compatible model and return `422` under `strict`. Other `type` values return `400` |
 | `system`, `tool_choice`, `thinking`, `output_config`, `metadata`, `context_management` | Sent to the model. A key inside them that the gateway does not know returns `400` |
-| Any other field, such as `top_k` or `service_tier` | Sent unchanged to a model the gateway reaches over Anthropic's own API. Another model returns `400` |
+| Any other field, such as `top_k` or `service_tier` | Sent unchanged to a model the gateway reaches over Anthropic's own API. Another model returns `400`, unless the value asks for nothing, such as `top_k: null` or `service_tier: "auto"` |
+
+The gateway keeps your `output_config.format.schema` unchanged when it translates Messages to Chat Completions or Responses. It requests `strict: true` when your schema fits: every object is closed and requires every property, and each keyword is one the provider takes. For example, `oneOf`, `uniqueItems` and the `uri` format do not fit. For a schema with optional fields, it uses the provider's documented way to enforce them when available.
+
+Under `strict`, the gateway skips providers that cannot guarantee the schema. If none remain, you get `422`. Choose a provider that supports optional fields, or set `additionalProperties` to `false` and list every property in `required` on each object if your application allows it.
+
+Under the default `best_effort` policy, the gateway can send the unchanged schema without the flag where the catalogue allows it. If `x-tokedex-fidelity-v1` reports `provider.degradation.output.json_schema_unhonoured`, validate the reply before using it.
 
 **After a signed web search**, send the assistant's entire `content` array in order. Keep `thinking`, `server_tool_use` and `web_search_tool_result` together with their original signatures and IDs. Use the same API key, provider, model and tools.
 
@@ -363,6 +374,36 @@ Errors use Anthropic's envelope, `{"type": "error", "error": {"code", "type", "m
 :::when api=gemini
 
 Errors use Google's envelope, `{"error": {"code", "status", "message"}}`, where `code` is the HTTP status. A refusal for the key's state or one of its limits adds a `details` entry of type `google.rpc.ErrorInfo`, whose `reason` is the gateway's code in capitals, such as `RATE_LIMITED`. Other refusals carry none of the gateway codes this page names: read the HTTP status and `error.status`. Inside a stream, an error is a `data:` line with the same body.
+
+:::
+
+:::when api=responses,chat,gemini
+
+If Claude ends a turn with `schema_enforcement_failed`, discard the whole turn. The provider bills it. Under both policies, a completed or interrupted tool call for you to run causes a `422` error or ends the stream with an error. Without a call, you receive the text as an incomplete reply. Buffered replies include the `x-tokedex-fidelity-v1` response header.
+
+:::
+
+:::when api=responses
+
+Look for `schema_enforcement_failed` in `x-tokedex-fidelity-v1` on the reply or the `response.incomplete` event. Codex shows only `max_output_tokens`. With `store: true`, `previous_response_id` replays your input and omits the failed output.
+
+:::
+
+:::when api=chat
+
+The reply ends with `length`. Look for `schema_enforcement_failed` in `x-tokedex-fidelity-v1` beside `choices` or on the final chunk with empty `choices`.
+
+:::
+
+:::when api=gemini
+
+The candidate with `finishReason: "MAX_TOKENS"` names `schema_enforcement_failed` in `finishMessage`. Google's TypeScript SDK 2.21.0 drops `finishMessage`.
+
+:::
+
+:::when api=messages
+
+If a Claude model's output never matches a strict tool or a JSON schema in your request, the reply succeeds with `stop_reason: "schema_enforcement_failed"`. Discard the whole turn, including tool calls. [Replies that never match your schema](/sdk/translation#replies-that-never-match-your-schema) explains why.
 
 :::
 

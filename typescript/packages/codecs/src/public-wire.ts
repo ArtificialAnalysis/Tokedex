@@ -15,12 +15,12 @@ type ChatPart =
   | { readonly type: 'input_audio'; readonly input_audio: { readonly data: string; readonly format: string } }
   | { readonly type: 'file'; readonly file: { readonly file_id?: string; readonly file_data?: string; readonly filename?: string } };
 type AssistantChatPart =
-  | { readonly type: 'text'; readonly text: string }
+  | { readonly type: 'text'; readonly text: string; readonly cache_control?: CacheControl }
   | { readonly type: 'refusal'; readonly refusal: string };
 type ChatMessage =
-  | { readonly role: 'system' | 'developer' | 'user'; readonly content: string | readonly ChatPart[]; readonly name?: string }
-  | { readonly role: 'assistant'; readonly annotations?: readonly ChatUrlCitation[]; readonly content?: string | readonly AssistantChatPart[] | null; readonly name?: string; readonly tool_calls?: readonly (FunctionCall | CustomCall)[]; readonly refusal?: string | null; readonly reasoning_content?: string | null; readonly reasoning_details?: readonly ChatReasoningDetail[] }
-  | { readonly role: 'tool'; readonly tool_call_id: string; readonly content: string | readonly ChatPart[] };
+  | { readonly role: 'system' | 'developer' | 'user'; readonly content: string | readonly ChatPart[]; readonly name?: string; readonly cache_control?: CacheControl }
+  | { readonly role: 'assistant'; readonly annotations?: readonly ChatUrlCitation[]; readonly content?: string | readonly AssistantChatPart[] | null; readonly name?: string; readonly tool_calls?: readonly (FunctionCall | CustomCall)[]; readonly refusal?: string | null; readonly reasoning_content?: string | null; readonly reasoning_details?: readonly ChatReasoningDetail[]; readonly cache_control?: CacheControl }
+  | { readonly role: 'tool'; readonly tool_call_id: string; readonly content: string | readonly ChatPart[]; readonly name?: string; readonly cache_control?: CacheControl };
 type FunctionTool = { readonly type: 'function'; readonly name: string; readonly description?: string | null; readonly parameters?: Schema | null; readonly strict?: boolean | null; readonly output_schema?: Schema | null; readonly allowed_callers?: readonly string[] | null; readonly defer_loading?: boolean | null };
 type ResponseFormat =
   | { readonly type: 'text' | 'json_object' }
@@ -45,7 +45,7 @@ export interface ChatCompletionRequest {
     readonly user_location?: { readonly type: 'approximate'; readonly approximate: { readonly city?: string; readonly country?: string; readonly region?: string; readonly timezone?: string } } | null;
   } | null;
   /** Function declarations using native JSON Schema. */
-  readonly tools?: readonly ({ readonly type: 'function'; readonly function: Omit<FunctionTool, 'type'> } | { readonly type: 'custom'; readonly custom: { readonly name: string; readonly description?: string; readonly format?: JsonObject } })[];
+  readonly tools?: readonly ({ readonly type: 'function'; readonly function: Omit<FunctionTool, 'type'> & { readonly cache_control?: CacheControl }; readonly cache_control?: CacheControl } | { readonly type: 'custom'; readonly custom: { readonly name: string; readonly description?: string; readonly format?: JsonObject }; readonly cache_control?: CacheControl })[];
   /** Native function selection. */
   readonly tool_choice?: 'auto' | 'none' | 'required' | { readonly type: 'function'; readonly function: { readonly name: string } } | { readonly type: 'custom'; readonly custom: { readonly name: string } };
   /** Whether the provider may emit parallel tool calls. */
@@ -121,12 +121,12 @@ type ResponseWebSearchTool = { readonly type: 'web_search'; readonly external_we
 type ResponseToolTarget = { readonly type: 'function' | 'custom'; readonly name: string } | { readonly type: 'mcp'; readonly server_label: string; readonly name?: string } | { readonly type: Exclude<HostedToolType, 'mcp' | 'custom' | 'shell'> };
 type HostedItemType = 'file_search_call' | 'web_search_call' | 'computer_call' | 'computer_call_output' | 'code_interpreter_call' | 'image_generation_call' | 'mcp_call' | 'mcp_list_tools' | 'mcp_approval_request' | 'mcp_approval_response' | 'local_shell_call' | 'local_shell_call_output' | 'shell_call' | 'shell_call_output' | 'apply_patch_call' | 'apply_patch_call_output' | 'tool_search_call' | 'tool_search_output' | 'program' | 'program_output' | 'compaction' | 'context_compaction' | 'compaction_trigger' | 'additional_tools';
 type ResponseItem = ResponseMessage
-  | { readonly type: 'function_call'; readonly id?: string; readonly call_id: string; readonly name: string; readonly arguments: string; readonly status?: string; readonly namespace?: string; readonly caller?: JsonObject; readonly extra_content?: { readonly google: { readonly thought_signature: string } } }
-  | { readonly type: 'function_call_output'; readonly id?: string; readonly call_id: string; readonly output: string | readonly ResponsePart[]; readonly status?: string }
+  | { readonly type: 'function_call'; readonly id?: string; readonly call_id: string; readonly name: string; readonly arguments: string; readonly status?: string; readonly namespace?: string; readonly caller?: JsonObject | null; readonly extra_content?: { readonly google: { readonly thought_signature: string } } }
+  | { readonly type: 'function_call_output'; readonly id?: string; readonly call_id: string; readonly output: string | readonly ResponsePart[]; readonly caller?: JsonObject | null; readonly status?: string }
   | { readonly type: 'reasoning'; readonly id?: string; readonly summary?: readonly { readonly type: 'summary_text'; readonly text: string }[]; readonly content?: readonly { readonly type: 'reasoning_text'; readonly text: string }[]; readonly encrypted_content?: string | null; readonly status?: string }
   | { readonly type: 'item_reference'; readonly id: string }
-  | { readonly type: 'custom_tool_call'; readonly id?: string; readonly call_id: string; readonly name: string; readonly input: string; readonly namespace?: string; readonly status?: string }
-  | { readonly type: 'custom_tool_call_output'; readonly id?: string; readonly call_id: string; readonly output: string | readonly ResponsePart[]; readonly status?: string }
+  | { readonly type: 'custom_tool_call'; readonly id?: string; readonly call_id: string; readonly name: string; readonly input: string; readonly namespace?: string; readonly caller?: JsonObject | null; readonly status?: string }
+  | { readonly type: 'custom_tool_call_output'; readonly id?: string; readonly call_id: string; readonly output: string | readonly ResponsePart[]; readonly caller?: JsonObject | null; readonly status?: string }
   | ({ readonly type: HostedItemType; readonly id?: string } & JsonObject);
 
 /** Native `/v1/responses` request. Provider support is admitted by the addressed route. */
@@ -256,8 +256,8 @@ type MessageMediaBlock =
   | { readonly type: 'image'; readonly source: MessageMediaSource; readonly cache_control?: CacheControl }
   | { readonly type: 'document'; readonly source: MessageMediaSource | { readonly type: 'text'; readonly media_type: 'text/plain'; readonly data: string } | { readonly type: 'content'; readonly content: string | readonly ({ readonly type: 'text'; readonly text: string } | { readonly type: 'image'; readonly source: MessageMediaSource })[] }; readonly title?: string | null; readonly context?: string | null; readonly citations?: { readonly enabled?: boolean } | null; readonly cache_control?: CacheControl };
 type MessageOutputBlock = MessageTextBlock
-  | { readonly type: 'server_tool_use'; readonly id: string; readonly name: 'web_search'; readonly input: JsonObject; readonly caller?: { readonly type: 'direct' } }
-  | { readonly type: 'web_search_tool_result'; readonly tool_use_id: string; readonly caller?: { readonly type: 'direct' }; readonly content:
+  | { readonly type: 'server_tool_use'; readonly id: string; readonly name: 'web_search'; readonly input: JsonObject; readonly cache_control?: CacheControl; readonly caller?: { readonly type: 'direct' } }
+  | { readonly type: 'web_search_tool_result'; readonly tool_use_id: string; readonly cache_control?: CacheControl; readonly caller?: { readonly type: 'direct' }; readonly content:
       readonly { readonly type: 'web_search_result'; readonly url: string; readonly title: string; readonly encrypted_content: string; readonly page_age?: string | null }[]
       | { readonly type: 'web_search_tool_result_error'; readonly error_code: string } }
   | { readonly type: 'thinking'; readonly thinking: string; readonly signature?: string }
@@ -322,7 +322,7 @@ export interface MessageRequest {
   /** Client functions and provider-hosted search. */
   readonly tools?: readonly (
     | { readonly name: string; readonly description?: string; readonly input_schema: Schema; readonly strict?: boolean; readonly cache_control?: CacheControl; readonly eager_input_streaming?: boolean; readonly defer_loading?: boolean }
-    | { readonly type: 'web_search_20250305' | 'web_search_20260209' | 'web_search_20260318'; readonly name: 'web_search'; readonly max_uses?: number; readonly allowed_domains?: readonly string[]; readonly blocked_domains?: readonly string[] }
+    | { readonly type: 'web_search_20250305' | 'web_search_20260209' | 'web_search_20260318'; readonly name: 'web_search'; readonly max_uses?: number; readonly allowed_domains?: readonly string[]; readonly blocked_domains?: readonly string[]; readonly cache_control?: CacheControl }
   )[];
   /** Remote MCP connectors. Authorization strings remain private to one invocation. */
   readonly mcp_servers?: readonly { readonly type: 'url'; readonly name: string; readonly url: string; readonly authorization_token?: string; readonly tool_configuration?: JsonObject | null }[];

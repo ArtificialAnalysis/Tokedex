@@ -17,12 +17,14 @@ from __future__ import annotations
 import json
 import math
 import re
+from collections.abc import Collection
 from typing import Any, NoReturn, cast
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict
 
 from tokedex.codecs.shared.errors import WireParseError
+from tokedex.codecs.shared.inert_fields import asked_chat_body
 from tokedex.codecs.shared.tool_call_signature import read_tool_call_signature
 from tokedex.core.codec import Decoded
 from tokedex.core.tools import ToolDef
@@ -107,10 +109,21 @@ def _bad(message: str) -> NoReturn:
     raise WireParseError(message)
 
 
+def only_fields(setting: dict[str, Any], known: Collection[str], path: str) -> None:
+    """Refuse a setting's field that Chat Completions has no name for.
+
+    It may ask for a capability, so it is never left out. One set to null asks for nothing.
+    """
+    for key, value in setting.items():
+        if value is not None and key not in known:
+            _bad(f'"{path}.{key[:64]}" is not a field of the Chat Completions API')
+
+
 def decode_request(body: Any) -> OpenAiChatDecoded:
     """Decode an OpenAI Chat Completions wire request into a :class:`Decoded`."""
     if not _is_object(body):
         _bad("request body must be a JSON object")
+    sent, body = body, asked_chat_body(body)
 
     model = body.get("model")
     if not _is_string(model) or model == "":
@@ -167,7 +180,7 @@ def decode_request(body: Any) -> OpenAiChatDecoded:
     provider_params = _collect_provider_params(body)
     return Decoded(
         request=request,
-        raw_request=body,
+        raw_request=sent,
         extra={},
         provider_params=provider_params,
     )
@@ -254,9 +267,12 @@ def _content_to_string(content: Any) -> str:
 
 
 def _text_of(part: Any) -> str:
-    if _is_object(part) and _is_string(part.get("text")):
-        return part.get("text")
-    return ""
+    if not _is_object(part) or part.get("type") != "text" or not _is_string(part.get("text")):
+        _bad(
+            "a system, developer or tool message takes only text content parts, "
+            'each with a string "text"'
+        )
+    return part["text"]
 
 
 def _parse_user_content(content: Any) -> str | list[dict[str, Any]]:
@@ -282,6 +298,8 @@ def _parse_user_part(raw: Any) -> dict[str, Any]:
             _bad('image_url content part requires an "image_url" object with a string "url"')
         url = image_url.get("url")
         detail = image_url.get("detail")
+        if detail is not None and detail not in ("auto", "low", "high", "original"):
+            _bad("image_url.detail must be one of auto, low, high, original")
         # A base64 data URL is inline bytes, not a reference: Anthropic and Gemini
         # refuse a `data:` URI in their URL image slots, so split it here. The
         # canonical OpenAI encoder re-joins it byte for byte.
@@ -291,7 +309,7 @@ def _parse_user_part(raw: Any) -> dict[str, Any]:
             if inline is None
             else {"type": "base64", "mediaType": inline.group(1), "data": inline.group(2)}
         )
-        if detail in ("low", "high", "auto"):
+        if detail is not None:
             return {"type": "image", "source": source, "detail": detail}
         return {"type": "image", "source": source}
     if part_type == "file":
@@ -447,15 +465,19 @@ def _parse_tools(value: Any) -> list[ToolDef] | None:
     items = cast("list[Any]", value)
     if len(items) == 0:
         return None
-    return [_parse_tool(t) for t in items]
+    return [_parse_tool(tool, f"tools[{index}]") for index, tool in enumerate(items)]
 
 
-def _parse_tool(raw: Any) -> ToolDef:
+def _parse_tool(raw: Any, path: str) -> ToolDef:
     if not _is_object(raw) or raw.get("type") != "function":
         _bad('each tool must be an object with type "function"')
     fn = raw.get("function")
     if not _is_object(fn) or not _is_string(fn.get("name")):
         _bad('tool.function requires a string "name"')
+    only_fields(raw, ("type", "function", "cache_control"), path)
+    only_fields(
+        fn, ("name", "description", "parameters", "strict", "cache_control"), f"{path}.function"
+    )
     description = fn.get("description") if _is_string(fn.get("description")) else ""
     parameters = fn.get("parameters")
     return ToolDef(
@@ -476,6 +498,8 @@ def _parse_tool_choice(value: Any) -> Any:
     if _is_object(value) and value.get("type") == "function":
         fn = value.get("function")
         if _is_object(fn) and _is_string(fn.get("name")):
+            only_fields(value, ("type", "function"), "tool_choice")
+            only_fields(fn, ("name",), "tool_choice.function")
             return {"type": "tool", "name": fn.get("name")}
     return _bad(
         '"tool_choice" must be "auto" | "none" | "required" | '
@@ -489,6 +513,9 @@ def _parse_response_format(value: Any) -> Any:
     if not _is_object(value):
         return _bad('"response_format" must be an object')
     rf_type = value.get("type")
+    if rf_type in ("text", "json_object", "json_schema"):
+        known = ("type", "json_schema") if rf_type == "json_schema" else ("type",)
+        only_fields(value, known, "response_format")
     if rf_type == "text":
         return "text"
     if rf_type == "json_object":
@@ -497,6 +524,7 @@ def _parse_response_format(value: Any) -> Any:
         js = value.get("json_schema")
         if not _is_object(js) or not _is_object(js.get("schema")):
             _bad('json_schema response_format requires a "json_schema" object with a "schema"')
+        only_fields(js, ("name", "description", "schema", "strict"), "response_format.json_schema")
         out: dict[str, Any] = {"json_schema": js.get("schema")}
         if _is_string(js.get("name")):
             out["name"] = js.get("name")

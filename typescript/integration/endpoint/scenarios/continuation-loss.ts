@@ -1,4 +1,3 @@
-import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import { TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID } from "@tokedex/engine";
 import { ONE_SHOT_PROMPT } from "../config/markers.ts";
 import { MatrixError } from "../errors.ts";
@@ -30,11 +29,12 @@ export function continuationChatEffort(
   // effort none for tools serves exactly only when that effort is stated.
   return ids.every((id) =>
     authority.deploymentGroups
-      .filter((entry) => entry.groupId === id)
-      .map((entry) => singleWireOperation(entry))[0]
-      ?.fidelityAdmission?.degradationDecisions?.some(
-        (decision) =>
-          decision.degradationId === TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
+      .find((entry) => entry.groupId === id)
+      ?.operations.some((slice) =>
+        slice.fidelityAdmission?.degradationDecisions?.some(
+          (decision) =>
+            decision.degradationId === TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
+        ),
       ),
   )
     ? "none"

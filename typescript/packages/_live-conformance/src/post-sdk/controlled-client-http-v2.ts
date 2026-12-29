@@ -29,7 +29,7 @@ export function createControlledClientHttpPortsV2(input:
     ...input,
     deliverPublicRequest: async (delivery, context) => {
       const scope: Scope = { fetchImpl: context.fetchImpl, signal: AbortSignal.any([context.signal, delivery.request.signal]), closed: false };
-      const cancel = () => ports.stop();
+      const cancel = () => { void ports.stop(); };
       delivery.request.signal.addEventListener('abort', cancel, { once: true });
       try {
         return await scopes.run(scope, async () => {

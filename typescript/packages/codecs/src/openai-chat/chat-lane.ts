@@ -14,11 +14,9 @@ import {
   type ModelInvocationResult,
   type ModelStreamEvent,
 } from "@tokedex/core/ir";
-import {
-  decodeChatSdkRequest,
-  encodeReplayableChatSdkResponse,
-  encodeReplayableChatSdkStream,
-} from "./canonical.js";
+import { decodeChatSdkRequest } from './sdk/decode-request.js';
+import { encodeReplayableChatSdkResponse } from './sdk/encode-response.js';
+import { encodeReplayableChatSdkStream } from './sdk/encode-stream.js';
 import { scopeChatRequest } from "./chat-scope.js";
 import { cancelledRequest, whileActive } from '@tokedex/core/internal/cancellation';
 

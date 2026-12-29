@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import type { CompiledGroupInventory } from '../catalogue/compiled-groups.js';
+import type { CompiledGroupInventory } from '../host/inventory-types.js';
 import type { CompiledEngine } from '../engine.js';
 import { decodeCompiledRequest } from './decode-request.js';
 import { DialectRoutePlan, DialectRouteTable, encodeCompiledTokenCount, type DialectBinding, type DialectRoute } from './dialect-bindings.js';
@@ -171,9 +171,6 @@ describe('DialectRoutePlan count route', () => {
     const { path: _path, ...rest } = binding({ clientDialectId: 'gateway.google', routes, ...overrides });
     return rest;
   };
-  const templatedGroup = (overrides: Partial<CompiledGroupInventory> = {}) => group({ groupId: 'google', clientDialectId: 'gateway.google', publicModelId: 'fixture-model', nativeOperationId: 'fixture.create', requestContractId: 'fixture.request.v2', ...overrides });
-
-
 
   it('refuses a count suffix beside a streamed or queried route, equal to its own route, or overlapping another', () => {
     for (const route of [
@@ -209,18 +206,18 @@ describe('DialectRoutePlan count route', () => {
     const table = new DialectRouteTable([google, anthropicMessagesDialectBinding()]);
     const counted = table.select('POST', at('/v1/models/fixture-model:countTokens'));
     assert.equal(counted?.countTokens, true);
-    assert.deepEqual(encodeCompiledTokenCount(counted!.binding, { inputTokens: 12 }), { totalTokens: 12 });
+    assert.deepEqual(encodeCompiledTokenCount(counted.binding, { inputTokens: 12 }), { totalTokens: 12 });
     const messages = table.select('POST', at('/v1/messages/count_tokens'));
     assert.deepEqual(encodeCompiledTokenCount(messages!.binding, { inputTokens: 12 }), { input_tokens: 12 });
     const ingress = { publicModelId: 'fixture-model', stream: false, semanticOperationId: 'chat.completions', nativeOperationId: 'google.generate-content.create', requestContractId: 'google.generate-content.request.v2' };
-    const scope = decodeCompiledRequest(counted!.binding, { generateContentRequest: { model: 'models/fixture-model', contents: [{ parts: [{ text: 'Hi' }] }] } }, ingress, undefined, { countTokens: true });
+    const scope = decodeCompiledRequest(counted.binding, { generateContentRequest: { model: 'models/fixture-model', contents: [{ parts: [{ text: 'Hi' }] }] } }, ingress, undefined, { countTokens: true });
     try {
       assert.equal(scope.request.model, 'fixture-model');
       assert.equal(scope.request.stream, false);
     } finally {
       scope.dispose();
     }
-    assert.throws(() => decodeCompiledRequest(counted!.binding, { generateContentRequest: { contents: [{ parts: [{ text: 'Hi' }] }] } }, ingress), /generateContentRequest: parameter is not installed/u, 'a generate body never takes the count grammar');
+    assert.throws(() => decodeCompiledRequest(counted.binding, { generateContentRequest: { contents: [{ parts: [{ text: 'Hi' }] }] } }, ingress), /generateContentRequest: parameter is not installed/u, 'a generate body never takes the count grammar');
   });
 });
 

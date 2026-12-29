@@ -1,5 +1,5 @@
 import { z } from '../../typescript/node_modules/zod/index.js';
-import { ProviderError, isCredentialFault, tool } from '../../typescript/packages/core/dist/index.js';
+import { ProviderError, isCredentialFault, tool } from '@tokedex/core';
 import { nativeCallIds, substituteNativeCallId } from './native-history.mjs';
 
 function restate(value) {
@@ -54,10 +54,11 @@ export function createScenarioConsumer(configuration, createClient) {
       const admission = step.admission ?? input.admission;
       const manualDeadline = input.manualClock === true ? new AbortController() : undefined;
       let elapsedMs = 0;
+      const deadline = manualDeadline?.signal ?? AbortSignal.timeout(step.timeoutMs ?? input.timeoutMs ?? 120_000);
       const options = {
         ...(input.coreProvider === undefined ? {} : {promptCacheScope: step.promptCacheScope ?? input.promptCacheScope}),
         ...((step.nativeHeaders ?? input.nativeHeaders) === undefined ? {} : { headers: step.nativeHeaders ?? input.nativeHeaders }),
-        signal: step.cancel === true || input.cancel === true ? AbortSignal.abort() : manualDeadline?.signal ?? AbortSignal.timeout(step.timeoutMs ?? input.timeoutMs ?? 120_000),
+        signal: step.cancel === true || input.cancel === true ? AbortSignal.abort() : input.signal === undefined ? deadline : AbortSignal.any([deadline, input.signal]),
         ...((step.fidelity ?? input.fidelity) === undefined ? {} : { fidelity: step.fidelity ?? input.fidelity }),
         ...((step.providers ?? input.providers) === undefined ? {} : { providers: step.providers ?? input.providers }),
         ...((step.providerOrder ?? input.providerOrder) === undefined ? {} : { providerOrder: step.providerOrder ?? input.providerOrder }),

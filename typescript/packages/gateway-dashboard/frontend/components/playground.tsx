@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type Dispatch,
@@ -555,7 +556,9 @@ export function Playground() {
   const modelReady =
     keyReady && discoverySettled && !!model && (listed || directAddress === address);
   useEffect(() => setDirectAddress(''), [address]);
-  useEffect(() => {
+  // A layout effect, so the choice is drawn with the list it is made from: a
+  // click between the two would have the choice land under the person's typing.
+  useLayoutEffect(() => {
     // Until the person picks one, the model is one this key can call: the
     // saved choice when it still is, otherwise the gateway's preferred one,
     // saying so when it replaces a saved choice.

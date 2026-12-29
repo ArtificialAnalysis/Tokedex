@@ -29,7 +29,7 @@ import {
   userDrawerTabs,
   valueReadFor,
 } from '../../../src/user-management/shared.js';
-import type { IdentitySettingsView, InviteView, ManagedByView, ResetLinkView, SessionView, UserView } from '../../../src/user-management/shared-dto.js';
+import type { InviteView, ManagedByView, ResetLinkView, SessionView, UserView } from '../../../src/user-management/shared-dto.js';
 import { Drawer, ErrorMessage, Field, PageHead, Tabs } from '../common.js';
 import { DocumentationLink } from '../documentation-link.js';
 import { useGateway } from '../gateway.js';
@@ -46,7 +46,8 @@ import { KeysStillWorking } from './keys-still-working.js';
 import { memberWorkspaces, membersAsked, membersTabs, narrowedWorkspace, offersInvite, showsWorkspaceChips, type MembersTab } from './members-view.js';
 import { OffboardWizard } from './offboard-wizard.js';
 import { QueryTabs, UserManagementPage, useQueryState } from './page.js';
-import { useAction, useCapabilityRead, useLoaded } from './use-loaded.js';
+import { useDraft } from './use-draft.js';
+import { useAction, useCapabilityRead, useLoaded, usePages } from './use-loaded.js';
 import { WorkspaceAccessEditor, workspaceUserColumns } from './workspaces/access.js';
 import { displayName, useWorkspacesData, workspaceNameOf } from './workspaces/data.js';
 import { WorkspaceInviteDrawer, WorkspaceMembers } from './workspaces/members.js';
@@ -118,9 +119,12 @@ function useMembersPlace(followsPerson: boolean) {
  * or the people of one workspace, managed there. It opens on the workspace
  * the sidebar has selected (`membersAsked`); a chip chooses another, which
  * the sidebar then selects, or everyone (`workspace=all`), which it keeps.
+ * Until the choice is read only a linked person shows: an invite begun over
+ * everyone would be lost as the page moved to the workspace.
  */
 function PeopleTab() {
   const place = useMembersPlace(true);
+  if (!place.settled && place.query.get('user') === '') return <p className="notice">Loading…</p>;
   return (
     <div className="stack">
       <WorkspaceChips place={place} />
@@ -176,12 +180,12 @@ function Everyone() {
   const um = useRequiredUserManagement();
   const query = useQueryState();
   const [status, setStatus] = useState('active');
-  const [cursors, setCursors] = useState<readonly (string | undefined)[]>([undefined]);
+  const pages = usePages(status);
+  const after = pages.cursor;
   const [inviting, setInviting] = useState(false);
-  useEffect(() => setCursors([undefined]), [status]);
-  const after = cursors.at(-1);
   const spec = useMemo(() => controlRequests.users({ ...(status ? { status } : {}), limit: 50, ...(after === undefined ? {} : { after }) }), [status, after]);
-  const people = useLoaded(spec, parseUserList);
+  const people = useLoaded(spec, parseUserList, pages.key);
+  const listed = pages.listed(people);
   // Workspaces by name, never by id: until they are read the column waits.
   const workspaces = useWorkspacesData();
   const workspaceNames = workspaces.workspaces === null && workspaces.error === '' && um.can('workspaces.read') ? null : (workspaceId: string) => workspaceNameOf(workspaces, workspaceId);
@@ -199,10 +203,10 @@ function Everyone() {
       <ErrorMessage error={people.error} retry={people.reload} />
       <DataTable
         label="Members"
-        rows={people.value?.data ?? []}
+        rows={listed?.data ?? []}
         columns={columns}
         rowKey={(user) => user.id}
-        loading={people.loading && people.value === null}
+        loading={listed === null && people.error === ''}
         search={(user) => `${user.displayName} ${user.email}`}
         onRowClick={(user) => query.set({ user: user.id, userTab: '' })}
         filters={
@@ -220,16 +224,17 @@ function Everyone() {
             </button>
           ) : undefined
         }
-        server={{
-          hasNext: people.value?.next != null,
-          hasPrevious: cursors.length > 1,
-          onNext: () => people.value?.next != null && setCursors([...cursors, people.value.next]),
-          onPrevious: () => setCursors(cursors.slice(0, -1)),
-        }}
-        empty={<EmptyState title="Nobody here yet">Invite a teammate: you get a link to share, no email server needed.</EmptyState>}
+        server={pages.paging(people)}
+        empty={
+          listed === null ? (
+            <EmptyState title="These people could not be read" />
+          ) : (
+            <EmptyState title="Nobody here yet">Invite a teammate: you get a link to share, no email server needed.</EmptyState>
+          )
+        }
       />
       {inviting && <InviteDrawer onClose={() => setInviting(false)} onCreated={people.reload} />}
-      {openId !== '' && <UserDrawer userId={openId} onClose={() => query.set({ user: '', userTab: '' })} onChanged={people.reload} />}
+      {openId !== '' && <UserDrawer key={openId} userId={openId} onClose={() => query.set({ user: '', userTab: '' })} onChanged={people.reload} />}
     </div>
   );
 }
@@ -244,14 +249,12 @@ function UserDrawer({ userId, onClose, onChanged }: { userId: string; onClose: (
   const query = useQueryState();
   const budgetPlaces = usePersonBudgetPlaces(user.value);
   const [chosenTab, setTab] = useState<string | null>(null);
-  const [name, setName] = useState('');
+  const draft = useDraft(user.value);
+  const name = draft.value?.displayName ?? '';
   const [confirm, setConfirm] = useState<'disable' | 'enable' | 'sign-out' | null>(null);
   const [offboarding, setOffboarding] = useState(false);
   const [resetLink, setResetLink] = useState<ResetLinkView | null>(null);
   const action = useAction();
-  useEffect(() => {
-    if (user.value !== null) setName(user.value.displayName);
-  }, [user.value]);
   const reload = () => {
     user.reload();
     onChanged();
@@ -305,11 +308,15 @@ function UserDrawer({ userId, onClose, onChanged }: { userId: string; onClose: (
                 className="drawer-form"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void action.run(() => request(rename)).then((ok) => ok && reload());
+                  void action.run(() => request(rename)).then((ok) => {
+                    if (!ok) return;
+                    draft.saved({ displayName: name });
+                    reload();
+                  });
                 }}
               >
                 <Field label="Name">
-                  <input className="input" value={name} onChange={(event) => setName(event.target.value)} />
+                  <input className="input" value={name} onChange={(event) => draft.change({ displayName: event.target.value })} />
                 </Field>
                 <span className="row">
                   <button type="submit" className="btn btn-secondary" disabled={action.pending || name.trim() === '' || name.trim() === value.displayName}>
@@ -464,6 +471,7 @@ function UserSessions({ user, endable }: { user: UserView; endable: boolean }) {
 function InvitesTab() {
   const place = useMembersPlace(false);
   const [status, setStatus] = useState<'pending' | ''>('pending');
+  if (!place.settled) return <p className="notice">Loading…</p>;
   return (
     <div className="stack">
       <WorkspaceChips place={place} />
@@ -476,7 +484,7 @@ function InvitesTab() {
 function Invites({ place, status, onStatus }: { place: MembersPlace; status: 'pending' | ''; onStatus: (status: 'pending' | '') => void }) {
   const um = useRequiredUserManagement();
   const { request } = useGateway();
-  const spec = place.settled ? controlRequests.invites(status === '' ? undefined : status, place.shown === '' ? undefined : place.shown) : null;
+  const spec = controlRequests.invites(status === '' ? undefined : status, place.shown === '' ? undefined : place.shown);
   const invites = useLoaded(spec, parseInviteList);
   // Another workspace's invites stay until this one's land; they are not shown as this one's.
   const listed = valueReadFor(spec, invites);
@@ -552,12 +560,10 @@ function SignInTab() {
   const providers = useLoaded(controlRequests.ssoProviders(), parseSsoProviders);
   const settings = useLoaded(controlRequests.identitySettings(), parseIdentitySettings);
   const action = useAction();
-  const [draft, setDraft] = useState<IdentitySettingsView | null>(null);
+  const form = useDraft(settings.value);
+  const draft = form.value;
   const [signOutAll, setSignOutAll] = useState(false);
   const [test, setTest] = useState<Record<string, unknown> | null>(null);
-  useEffect(() => {
-    if (settings.value !== null) setDraft(settings.value);
-  }, [settings.value]);
   // A test sign-in comes back to this tab with its result's id in the fragment.
   useEffect(() => {
     const match = /^#sso_test=([A-Za-z0-9_-]{1,64})$/.exec(window.location.hash);
@@ -631,6 +637,7 @@ function SignInTab() {
             if (save !== null)
               void action.run(() => request(save)).then((ok) => {
                 if (!ok) return;
+                if (patch !== null) form.saved(patch);
                 settings.reload();
                 // Every new-password field states the minimum, read from the sign-in plane's discovery.
                 if (patch !== null && 'minPasswordLength' in patch) um.session.rediscover();
@@ -644,11 +651,11 @@ function SignInTab() {
             </p>
           ))}
           <label className="option-row">
-            <input type="checkbox" checked={draft.passwordLogin} disabled={!manage} onChange={(event) => setDraft({ ...draft, passwordLogin: event.target.checked })} />
+            <input type="checkbox" checked={draft.passwordLogin} disabled={!manage} onChange={(event) => form.change({ passwordLogin: event.target.checked })} />
             <span>Passwords can sign in</span>
           </label>
           <label className="option-row">
-            <input type="checkbox" checked={draft.ssoRequired} disabled={!manage || !manageable} onChange={(event) => setDraft({ ...draft, ssoRequired: event.target.checked })} />
+            <input type="checkbox" checked={draft.ssoRequired} disabled={!manage || !manageable} onChange={(event) => form.change({ ssoRequired: event.target.checked })} />
             <span>
               Require single sign-on
               <span className="field-hint">Everyone signs in through an identity provider; only accounts with emergency sign-in, and the master key, keep a password.</span>
@@ -656,10 +663,10 @@ function SignInTab() {
           </label>
           <div className="field-row">
             <Field label="Idle timeout (minutes)">
-              <input className="input" inputMode="numeric" value={draft.sessionIdleMinutes} disabled={!manage} onChange={(event) => setDraft({ ...draft, sessionIdleMinutes: Number(event.target.value.replace(/\D/g, '')) || 0 })} />
+              <input className="input" inputMode="numeric" value={draft.sessionIdleMinutes} disabled={!manage} onChange={(event) => form.change({ sessionIdleMinutes: Number(event.target.value.replace(/\D/g, '')) || 0 })} />
             </Field>
             <Field label="Longest session (hours)">
-              <input className="input" inputMode="numeric" value={draft.sessionAbsoluteHours} disabled={!manage} onChange={(event) => setDraft({ ...draft, sessionAbsoluteHours: Number(event.target.value.replace(/\D/g, '')) || 0 })} />
+              <input className="input" inputMode="numeric" value={draft.sessionAbsoluteHours} disabled={!manage} onChange={(event) => form.change({ sessionAbsoluteHours: Number(event.target.value.replace(/\D/g, '')) || 0 })} />
             </Field>
           </div>
           <Field label="Shortest password (characters)" hint="From 8 to 64. Common passwords are refused at any length.">
@@ -670,7 +677,7 @@ function SignInTab() {
               max={64}
               value={draft.minPasswordLength}
               disabled={!manage}
-              onChange={(event) => setDraft({ ...draft, minPasswordLength: Number(event.target.value.replace(/\D/g, '')) || 0 })}
+              onChange={(event) => form.change({ minPasswordLength: Number(event.target.value.replace(/\D/g, '')) || 0 })}
             />
           </Field>
           {manage && (

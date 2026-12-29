@@ -5,10 +5,25 @@ import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { inject, onTestFinished, test } from 'vitest';
-import { seedStoreOnce } from './seeded-store.fixtures.js';
+import { seededData, seedStoreOnce } from './seeded-store.fixtures.js';
 
 /** A template name no other case in the run shares. */
 const unique = (): string => `fixture-test-${randomUUID()}`;
+
+test('workers share one generated input but have private objects with intact map keys', async () => {
+  const name = unique();
+  let builds = 0;
+  const generate = () => {
+    builds++;
+    const member = { ready: true };
+    return { member, ranks: new Map([[member, 1]]) };
+  };
+  const [a, b] = await Promise.all([seededData(name, generate), seededData(name, generate)]);
+  assert.equal(builds, 1);
+  a.member.ready = false;
+  assert.equal(b.member.ready, true);
+  assert.equal(b.ranks.get(b.member), 1);
+});
 
 async function home(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'seeded-store-'));

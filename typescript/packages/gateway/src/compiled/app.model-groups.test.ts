@@ -1,7 +1,7 @@
 import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration, compileFixtureProviderConfiguration as compileProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import assert from 'node:assert/strict';
-import { testStaticAuthentication } from '../../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testStaticAuthentication } from '../../../engine/src/compiled-authentication.fixtures.js';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { test } from 'vitest';
@@ -36,8 +36,9 @@ import { testCatalogueInstalledAuthority as defaultTestAuthority } from './insta
 import { initializeAdminState, prepareAdminUpdate } from './admin-lifecycle.js';
 import { createAdminStrategyManager } from './admin-strategies.js';
 import { compileStoredAuthoring } from './authoring.js';
-import type { AdminIntent } from './admin-configuration.js';
-import { createCompiledGatewayApp, type CompiledGatewayDeps } from './app.js';
+import type { AdminIntent } from './admin-intent.js';
+import { createCompiledGatewayApp } from './app.js';
+import type { CompiledGatewayDeps } from './app/gateway-inputs.js';
 import type { GatewayDialectBinding as DialectBinding } from './standard-bindings.js';
 import { compiledAnthropicMessagesBinding, compiledOpenAiChatBinding, compiledResponsesBinding } from './standard-bindings.js';
 import { testArtifact, testCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
@@ -50,7 +51,7 @@ const DIALECTS = ['openai.chat-completions', 'anthropic.messages', 'openai.respo
 // Test-catalogue models in the roles these tests need; the first case checks each still has its trait.
 /** OpenAI, native on Responses; its Chat Group admits best effort and needs effort none for tools under strict. */
 const OPENAI = 'fixture/fixture-openai-chat-none-tools';
-/** OpenAI, native on Responses; its Chat and Responses Groups admit strict only. */
+/** OpenAI, native on Responses; its Chat Group admits strict only. */
 const OPENAI_STRICT = 'fixture/fixture-openai-responses-native';
 /** Anthropic; its Chat and Messages Groups admit strict only. */
 const ANTHROPIC = 'fixture/fixture-anthropic-adaptive';
@@ -129,7 +130,7 @@ function modelGroupPlan(specs: readonly Spec[], edit: (tenant: TenantBody) => Te
         fallbackEligibleFailureClasses: ['provider-unavailable'],
         models: spec.models.map((modelId) => ({ modelId: testModelId(modelId), ...(spec.rankingVariants?.[modelId] === undefined ? {} : { rankingVariantId: spec.rankingVariants[modelId] }), deploymentGroups: DIALECTS.map((clientDialectId) => ({ clientDialectId, groupId: directGroup(modelId, clientDialectId) })) })),
       })) }),
-    } as TenantBody)) as never,
+    })),
     adapterRegistry: authoring.adapterRegistry,
     behaviorContractRegistry: authoring.behaviorContractRegistry,
     projectionContractRegistry: authoring.projectionContractRegistry,
@@ -163,7 +164,7 @@ function provider(failing: ReadonlySet<string> = new Set()) {
     calls.push({ url, model, body });
     if ([...failing].some((publicModelId) => wireModel(publicModelId) === model)) return Response.json({ error: { message: 'overloaded', type: 'server_error' } }, { status: 503 });
     if (url === 'https://api.openai.com/v1/chat/completions') return body.stream === true
-      ? new Response(openAiContractFixtures.streaming!.basicStreamingSseBody as string, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+      ? new Response(openAiContractFixtures.streaming!.basicStreamingSseBody, { status: 200, headers: { 'content-type': 'text/event-stream' } })
       : Response.json(openAiContractFixtures.base.basicNativeResponse);
     if (url === 'https://api.openai.com/v1/responses' && body.stream === true) {
       const response = OPENAI_RESPONSES(`resp_${model}_${calls.length}`);
@@ -176,7 +177,7 @@ function provider(failing: ReadonlySet<string> = new Set()) {
     if (url === 'https://api.openai.com/v1/responses') return Response.json(OPENAI_RESPONSES(`resp_${model}_${calls.length}`));
     if (url === 'https://api.anthropic.com/v1/messages/count_tokens') return Response.json({ input_tokens: 7 });
     if (url === 'https://api.anthropic.com/v1/messages' && body.stream === true) {
-      return new Response(anthropicContractFixtures.streaming!.basicStreamingSseBody as string, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      return new Response(anthropicContractFixtures.streaming!.basicStreamingSseBody, { status: 200, headers: { 'content-type': 'text/event-stream' } });
     }
     if (url === 'https://api.anthropic.com/v1/messages') return Response.json(anthropicContractFixtures.base.basicNativeResponse);
     if (google) return Response.json(GOOGLE_RESPONSE);
@@ -227,7 +228,7 @@ test('the role models keep the fidelity and continuation traits these tests rely
     .find((candidate) => candidate.groupId === directGroup(modelId, clientDialectId))!;
   const operation = (modelId: string, clientDialectId: string) => singleWireOperation(directCompiledGroup(modelId, clientDialectId));
   const modes = (modelId: string, clientDialectId: string) => operation(modelId, clientDialectId).fidelityAdmission.requestModes;
-  for (const dialect of ['openai.chat-completions', 'openai.responses']) assert.deepEqual(modes(OPENAI_STRICT, dialect), ['strict'], dialect);
+  assert.deepEqual(modes(OPENAI_STRICT, 'openai.chat-completions'), ['strict']);
   for (const dialect of ['openai.chat-completions', 'anthropic.messages']) assert.deepEqual(modes(ANTHROPIC, dialect), ['strict'], dialect);
   for (const dialect of DIALECTS) assert.ok(modes(ANTHROPIC_LENIENT, dialect).includes('best_effort'), dialect);
   assert.ok(modes(OPENAI, 'openai.chat-completions').includes('best_effort'));
@@ -342,16 +343,21 @@ test('with the admissions diagnostic on, a ModelGroup request logs the digest of
     entries[0]?.requestDigest,
     createHash('sha256').update(`POST\n/v1/chat/completions\nstrict\n${ADMISSION_VECTOR_BODY}`).digest('hex'),
   );
+  const admissions = (model: string, degradations: readonly string[]) => {
+    const groupId = directGroup(model, 'openai.chat-completions');
+    const group = testCatalogue().compiled.deploymentGroups.find((g) => g.groupId === groupId)!;
+    return { groupId, admitted: true, members: group.deploymentIds.map((deploymentId) => ({ deploymentId, degradations })) };
+  };
   assert.deepEqual(entries[0]?.modelGroupAdmissions, [
     { groupId: directGroup(OPENAI, 'openai.chat-completions'), admitted: false, code: 'fidelity_unsupported' },
-    { groupId: directGroup(ANTHROPIC, 'openai.chat-completions'), admitted: true },
+    admissions(ANTHROPIC, []),
   ], 'a closed code per refusal, never reason text');
   // The same body under the other policy is another request to admission.
   assert.equal((await send('best_effort')).status, 200);
   assert.equal(entries[1]?.requestDigest, ADMISSION_VECTOR_DIGESTS.best_effort);
   assert.deepEqual(entries[1]?.modelGroupAdmissions, [
-    { groupId: directGroup(OPENAI, 'openai.chat-completions'), admitted: true },
-    { groupId: directGroup(ANTHROPIC, 'openai.chat-completions'), admitted: true },
+    admissions(OPENAI, ['provider.degradation.openai.chat_tools_reasoning_effort_none']),
+    admissions(ANTHROPIC, []),
   ]);
   // Log only: nothing of either field reaches the response.
   const exposed = `${JSON.stringify([...strict.headers])}${await strict.text()}`;
@@ -534,10 +540,10 @@ test('a ModelGroup echoes the fidelity policy its serving member was admitted un
   const before = harness.calls.length;
   assert.equal(await echo(bestEffort(chat('test/pair'))), 'best_effort', 'ANTHROPIC_LENIENT served, so its policy is echoed, not the failed member’s');
   assert.deepEqual(harness.models().slice(before), [OPENAI_STRICT, ANTHROPIC_LENIENT].map(wireModel));
-  const streamed = { method: 'POST', headers: MASTER, body: JSON.stringify({ model: 'test/pair', input: 'Hi', stream: true, store: false }) };
-  assert.equal(await echo(bestEffort(streamed), '/v1/responses'), 'best_effort', 'a stream echoes at commitment');
+  const streamed = chat('test/pair', { stream: true });
+  assert.equal(await echo(bestEffort(streamed)), 'best_effort', 'a stream echoes at commitment');
   failing.clear();
-  assert.equal(await echo(bestEffort(streamed), '/v1/responses'), 'strict');
+  assert.equal(await echo(bestEffort(streamed)), 'strict');
 
   const count = (model: string) => bestEffort({
     method: 'POST', headers: { ...MASTER, 'anthropic-version': '2023-06-01' },
@@ -709,7 +715,7 @@ test('metadata refresh excludes retired member variants consistently in publicat
     const explanation = createAdminStrategyManager(changed).explainStrategy(update.candidate, 'measured', 'team')[0]!;
     assert.equal(explanation.available, !all);
     assert.equal(published.length, all ? 0 : 1);
-    assert.deepEqual(update.candidate.adminConfiguration!.aliases, aliases, 'saved intent survives metadata refresh');
+    assert.deepEqual(update.candidate.adminConfiguration.aliases, aliases, 'saved intent survives metadata refresh');
     const excluded = explanation.explanation!.members.filter((member) => member.outcome === 'excluded');
     assert.deepEqual(excluded.map((member) => member.model), (all ? [OPENAI, OPENAI_STRICT] : [OPENAI]).map(testModelId));
     assert.ok(excluded.every((member) => member.reason === 'missing-fact' && member.detail === 'unknown-variant'));

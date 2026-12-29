@@ -1,0 +1,968 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/error/minimax/minimax-messages-minimax-m3-default/responses/stream-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "minimax"
+        },
+        "body": {
+          "model": "minimax/minimax-m3",
+          "input": [
+            {
+              "role": "user",
+              "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+            },
+            {
+              "type": "message",
+              "id": "msg_f6ef606eb37a434890a3f24c56c16165",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "I'll look up both keys.",
+                  "annotations": []
+                }
+              ]
+            },
+            {
+              "type": "function_call",
+              "id": "call_8b24d507a6294c14bbf9d922f59d0445",
+              "status": "completed",
+              "call_id": "chatcmpl-tool-ba62bd583f67ddad",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "call_744d4cd406e34e9a9a15c11a0e4cdaac",
+              "status": "completed",
+              "call_id": "chatcmpl-tool-b8802f41b6f4ad61",
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "chatcmpl-tool-ba62bd583f67ddad",
+              "output": "Error: the lookup service is busy. Call lookup again with the same key."
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "chatcmpl-tool-b8802f41b6f4ad61",
+              "output": "Error: the lookup service is busy. Call lookup again with the same key."
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "minimax-messages--MiniMax-M3--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "MiniMax-M3",
+          "x-tokedex-provider": "minimax",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "events": [
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "sequence_number": 0,
+              "x-tokedex-fidelity-v1": {
+                "policy": "best_effort",
+                "providerProfileId": "anthropic:messages",
+                "fidelity": "native",
+                "degradations": []
+              },
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "model": "minimax/minimax-m3",
+                "status": "in_progress",
+                "output": [],
+                "usage": {
+                  "input_tokens": 0,
+                  "output_tokens": 0,
+                  "total_tokens": 0,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 0
+                  }
+                }
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 1,
+              "output_index": 0,
+              "item": {
+                "type": "reasoning",
+                "id": "rs_tokedex_00000000000000000000000000000001",
+                "status": "in_progress",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": ""
+                  }
+                ],
+                "summary": []
+              }
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "type": "response.content_part.added",
+              "sequence_number": 2,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "reasoning_text",
+                "text": ""
+              }
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 3,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "Both failed. The error says call again with the key. Let me retry."
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "type": "response.content_part.done",
+              "sequence_number": 5,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "reasoning_text",
+                "text": "Both failed. The error says call again with the key. Let me retry."
+              }
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 6,
+              "output_index": 0,
+              "item": {
+                "type": "reasoning",
+                "id": "rs_tokedex_00000000000000000000000000000001",
+                "status": "completed",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": "Both failed. The error says call again with the key. Let me retry."
+                  }
+                ],
+                "summary": [
+                  {
+                    "type": "summary_text",
+                    "text": "Both failed. The error says call again with the key. Let me retry."
+                  }
+                ],
+                "encrypted_content": "tokedex.minimax-thinking.v1:252e87dbac3e38f922eb4deec35067f762449c76c797b5fd95356b40904e02a2"
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 7,
+              "output_index": 1,
+              "item": {
+                "type": "message",
+                "id": "$identity-2",
+                "role": "assistant",
+                "status": "in_progress",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "type": "response.content_part.added",
+              "sequence_number": 8,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 9,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "delta": "Both calls failed",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 10,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "delta": " with a busy service error. Retrying.",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "type": "response.content_part.done",
+              "sequence_number": 11,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "Both calls failed with a busy service error. Retrying.",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 12,
+              "output_index": 1,
+              "item": {
+                "type": "message",
+                "id": "$identity-2",
+                "role": "assistant",
+                "status": "completed",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Both calls failed with a busy service error. Retrying.",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 13,
+              "output_index": 2,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-3",
+                "status": "in_progress",
+                "call_id": "chatcmpl-tool-96291d0c3908907d",
+                "name": "lookup",
+                "arguments": ""
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 14,
+              "item_id": "$identity-3",
+              "output_index": 2,
+              "delta": ""
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 15,
+              "item_id": "$identity-3",
+              "output_index": 2,
+              "delta": "{\"key\":\"alpha\"}"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.done",
+            "data": {
+              "type": "response.function_call_arguments.done",
+              "sequence_number": 16,
+              "item_id": "$identity-3",
+              "output_index": 2,
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 17,
+              "output_index": 2,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-3",
+                "status": "completed",
+                "call_id": "chatcmpl-tool-96291d0c3908907d",
+                "name": "lookup",
+                "arguments": "{\"key\":\"alpha\"}"
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 18,
+              "output_index": 3,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-4",
+                "status": "in_progress",
+                "call_id": "chatcmpl-tool-9c4ca802bc1ece43",
+                "name": "lookup",
+                "arguments": ""
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 19,
+              "item_id": "$identity-4",
+              "output_index": 3,
+              "delta": ""
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 20,
+              "item_id": "$identity-4",
+              "output_index": 3,
+              "delta": "{\"key\":\"beta\"}"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.done",
+            "data": {
+              "type": "response.function_call_arguments.done",
+              "sequence_number": 21,
+              "item_id": "$identity-4",
+              "output_index": 3,
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 22,
+              "output_index": 3,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-4",
+                "status": "completed",
+                "call_id": "chatcmpl-tool-9c4ca802bc1ece43",
+                "name": "lookup",
+                "arguments": "{\"key\":\"beta\"}"
+              }
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "type": "response.completed",
+              "sequence_number": 23,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "completed_at": 1767225600,
+                "model": "minimax/minimax-m3",
+                "status": "completed",
+                "output": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_tokedex_00000000000000000000000000000001",
+                    "status": "completed",
+                    "content": [
+                      {
+                        "type": "reasoning_text",
+                        "text": "Both failed. The error says call again with the key. Let me retry."
+                      }
+                    ],
+                    "summary": [
+                      {
+                        "type": "summary_text",
+                        "text": "Both failed. The error says call again with the key. Let me retry."
+                      }
+                    ],
+                    "encrypted_content": "tokedex.minimax-thinking.v1:252e87dbac3e38f922eb4deec35067f762449c76c797b5fd95356b40904e02a2"
+                  },
+                  {
+                    "type": "message",
+                    "id": "$identity-2",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [
+                      {
+                        "type": "output_text",
+                        "text": "Both calls failed with a busy service error. Retrying.",
+                        "annotations": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "function_call",
+                    "id": "$identity-3",
+                    "status": "completed",
+                    "call_id": "chatcmpl-tool-96291d0c3908907d",
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"alpha\"}"
+                  },
+                  {
+                    "type": "function_call",
+                    "id": "$identity-4",
+                    "status": "completed",
+                    "call_id": "chatcmpl-tool-9c4ca802bc1ece43",
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"beta\"}"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 581,
+                  "output_tokens": 76,
+                  "total_tokens": 657,
+                  "input_tokens_details": {
+                    "cached_tokens": 512,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 16
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "MiniMax-M3",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly.",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "I'll look up both keys."
+              },
+              {
+                "type": "tool_use",
+                "id": "chatcmpl-tool-ba62bd583f67ddad",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "chatcmpl-tool-b8802f41b6f4ad61",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "chatcmpl-tool-ba62bd583f67ddad",
+                "content": "Error: the lookup service is busy. Call lookup again with the same key."
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "chatcmpl-tool-b8802f41b6f4ad61",
+                "content": "Error: the lookup service is busy. Call lookup again with the same key."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "stream": true,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            },
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "response": {
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "model": "minimax/minimax-m3",
+          "object": "response",
+          "output": [],
+          "status": "in_progress",
+          "usage": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 0
+          }
+        },
+        "sequence_number": 0,
+        "type": "response.created",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [],
+          "fidelity": "native",
+          "policy": "best_effort",
+          "providerProfileId": "anthropic:messages"
+        }
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "text": "",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "router-reasoning:$identity-1",
+          "status": "in_progress",
+          "summary": [],
+          "type": "reasoning"
+        },
+        "output_index": 0,
+        "sequence_number": 1,
+        "type": "response.output_item.added"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "text": "",
+          "type": "reasoning_text"
+        },
+        "sequence_number": 2,
+        "type": "response.content_part.added"
+      },
+      {
+        "content_index": 0,
+        "delta": "Both failed. The error says call again with the key. Let me retry.",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 3,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "text": "Both failed. The error says call again with the key. Let me retry.",
+          "type": "reasoning_text"
+        },
+        "sequence_number": 5,
+        "type": "response.content_part.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "text": "Both failed. The error says call again with the key. Let me retry.",
+              "type": "reasoning_text"
+            }
+          ],
+          "encrypted_content": "tokedex.minimax-thinking.v1:252e87dbac3e38f922eb4deec35067f762449c76c797b5fd95356b40904e02a2",
+          "id": "router-reasoning:$identity-1",
+          "status": "completed",
+          "summary": [
+            {
+              "text": "Both failed. The error says call again with the key. Let me retry.",
+              "type": "summary_text"
+            }
+          ],
+          "type": "reasoning"
+        },
+        "output_index": 0,
+        "sequence_number": 6,
+        "type": "response.output_item.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "in_progress",
+          "type": "message"
+        },
+        "output_index": 1,
+        "sequence_number": 7,
+        "type": "response.output_item.added"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "part": {
+          "annotations": [],
+          "text": "",
+          "type": "output_text"
+        },
+        "sequence_number": 8,
+        "type": "response.content_part.added"
+      },
+      {
+        "content_index": 0,
+        "delta": "Both calls failed",
+        "item_id": "$identity-2",
+        "logprobs": [],
+        "output_index": 1,
+        "sequence_number": 9,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " with a busy service error. Retrying.",
+        "item_id": "$identity-2",
+        "logprobs": [],
+        "output_index": 1,
+        "sequence_number": 10,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "part": {
+          "annotations": [],
+          "text": "Both calls failed with a busy service error. Retrying.",
+          "type": "output_text"
+        },
+        "sequence_number": 11,
+        "type": "response.content_part.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "Both calls failed with a busy service error. Retrying.",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        },
+        "output_index": 1,
+        "sequence_number": 12,
+        "type": "response.output_item.done"
+      },
+      {
+        "item": {
+          "arguments": "",
+          "call_id": "chatcmpl-tool-96291d0c3908907d",
+          "id": "$identity-3",
+          "name": "lookup",
+          "status": "in_progress",
+          "type": "function_call"
+        },
+        "output_index": 2,
+        "sequence_number": 13,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "",
+        "item_id": "$identity-3",
+        "output_index": 2,
+        "sequence_number": 14,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "delta": "{\"key\":\"alpha\"}",
+        "item_id": "$identity-3",
+        "output_index": 2,
+        "sequence_number": 15,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "arguments": "{\"key\":\"alpha\"}",
+        "item_id": "$identity-3",
+        "name": "lookup",
+        "output_index": 2,
+        "sequence_number": 16,
+        "type": "response.function_call_arguments.done"
+      },
+      {
+        "item": {
+          "arguments": "{\"key\":\"alpha\"}",
+          "call_id": "chatcmpl-tool-96291d0c3908907d",
+          "id": "$identity-3",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        },
+        "output_index": 2,
+        "sequence_number": 17,
+        "type": "response.output_item.done"
+      },
+      {
+        "item": {
+          "arguments": "",
+          "call_id": "chatcmpl-tool-9c4ca802bc1ece43",
+          "id": "$identity-4",
+          "name": "lookup",
+          "status": "in_progress",
+          "type": "function_call"
+        },
+        "output_index": 3,
+        "sequence_number": 18,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "",
+        "item_id": "$identity-4",
+        "output_index": 3,
+        "sequence_number": 19,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "delta": "{\"key\":\"beta\"}",
+        "item_id": "$identity-4",
+        "output_index": 3,
+        "sequence_number": 20,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "arguments": "{\"key\":\"beta\"}",
+        "item_id": "$identity-4",
+        "name": "lookup",
+        "output_index": 3,
+        "sequence_number": 21,
+        "type": "response.function_call_arguments.done"
+      },
+      {
+        "item": {
+          "arguments": "{\"key\":\"beta\"}",
+          "call_id": "chatcmpl-tool-9c4ca802bc1ece43",
+          "id": "$identity-4",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        },
+        "output_index": 3,
+        "sequence_number": 22,
+        "type": "response.output_item.done"
+      },
+      {
+        "response": {
+          "completed_at": "$clock",
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "model": "minimax/minimax-m3",
+          "object": "response",
+          "output": [
+            {
+              "content": [
+                {
+                  "text": "Both failed. The error says call again with the key. Let me retry.",
+                  "type": "reasoning_text"
+                }
+              ],
+              "encrypted_content": "tokedex.minimax-thinking.v1:252e87dbac3e38f922eb4deec35067f762449c76c797b5fd95356b40904e02a2",
+              "id": "router-reasoning:$identity-1",
+              "status": "completed",
+              "summary": [
+                {
+                  "text": "Both failed. The error says call again with the key. Let me retry.",
+                  "type": "summary_text"
+                }
+              ],
+              "type": "reasoning"
+            },
+            {
+              "content": [
+                {
+                  "annotations": [],
+                  "text": "Both calls failed with a busy service error. Retrying.",
+                  "type": "output_text"
+                }
+              ],
+              "id": "$identity-2",
+              "role": "assistant",
+              "status": "completed",
+              "type": "message"
+            },
+            {
+              "arguments": "{\"key\":\"alpha\"}",
+              "call_id": "chatcmpl-tool-96291d0c3908907d",
+              "id": "$identity-3",
+              "name": "lookup",
+              "status": "completed",
+              "type": "function_call"
+            },
+            {
+              "arguments": "{\"key\":\"beta\"}",
+              "call_id": "chatcmpl-tool-9c4ca802bc1ece43",
+              "id": "$identity-4",
+              "name": "lookup",
+              "status": "completed",
+              "type": "function_call"
+            }
+          ],
+          "status": "completed",
+          "usage": {
+            "input_tokens": 581,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 512
+            },
+            "output_tokens": 76,
+            "output_tokens_details": {
+              "reasoning_tokens": 16
+            },
+            "total_tokens": 657
+          }
+        },
+        "sequence_number": 23,
+        "type": "response.completed"
+      }
+    ]
+  },
+  "caseDigest": "5439ed1cc2e21fdee205f8f3647ad9bd90f5d8176efde7e9f3cffc224472af10"
+}

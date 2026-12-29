@@ -29,7 +29,7 @@ describe('access harness fixtures', () => {
 
 
 
-  it('serves the injected authority, and a replica inherits it', async (t) => {
+  it('serves the injected authority, and a replica inherits it', async () => {
     const harness = await accessHarness({ installed });
     onTestFinished(() => harness.close());
     const { model, otherModel } = accessModels(installed);

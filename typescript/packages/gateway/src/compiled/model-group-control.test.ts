@@ -315,7 +315,7 @@ describe('compiled address edit preview', () => {
 
 
 
-  it('still shows the Groups when the ceilings cannot be compiled, and says so once', async (t) => {
+  it('still shows the Groups when the ceilings cannot be compiled, and says so once', async () => {
     // node:test restored a case's `t.mock` replacements when the case ended.
     onTestFinished(() => { vi.restoreAllMocks(); });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -572,7 +572,7 @@ describe('the dashboard client against the control routes', () => {
       entry: { target: { sourceGroupId: ANTHROPIC_CHAT }, replaces: null } }] })).status, 200);
     const addressed = dashboard.parseModelGroupPreview((await call('POST', '/compiled/model-groups/preview', { modelGroupId: 'new-source-pick' })).body);
     assert.equal(addressed.members[0]?.publicModelIds[CHAT], 'house-source-alias', 'copy the current alias, never the repointed reviewed name');
-    const aliased = await chat(addressed.members[0]!.publicModelIds[CHAT]!);
+    const aliased = await chat(addressed.members[0].publicModelIds[CHAT]);
     assert.equal(aliased.status, 200, aliased.text);
     assert.equal(aliased.headers.get('x-tokedex-model'), ANTHROPIC_WIRE_MODEL);
   });

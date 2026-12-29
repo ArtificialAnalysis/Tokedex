@@ -71,6 +71,7 @@ test("a compiled response echoes the fidelity policy its serving Group admits", 
       providerId: "fixture-provider",
       providerDialectId: "openai.responses",
       upstreamModelId: "fixture-model",
+      operations: [],
       fidelityRequestModes:
         deploymentId === strictOnly ? ["strict"] : ["strict", "best_effort"],
       capabilities: [],

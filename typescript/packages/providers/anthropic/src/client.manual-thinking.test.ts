@@ -27,7 +27,7 @@ function manualFixture(model: string, streamed: boolean, defaultArgs?: Anthropic
     let offered: FidelityDecision | undefined;
     let text = '';
     const context = { signal: new AbortController().signal, admitFidelity: (decision: FidelityDecision) => { offered = decision; } };
-    if (streamed) for await (const delta of provider.stream!(request, context)) { fidelity ??= delta.fidelity; text += delta.text ?? ''; }
+    if (streamed) for await (const delta of provider.stream(request, context)) { fidelity ??= delta.fidelity; text += delta.text ?? ''; }
     else { const response = await provider.chat(request, context); fidelity = response.fidelity; text = response.text; }
     assert.equal(text, 'ready');
     return { fidelity, offered };
@@ -116,7 +116,7 @@ for (const [model, wire] of REVIEWED_ANTHROPIC_MESSAGES_WIRE) {
     const request: ChatRequest = { model, messages: [{ role: 'user', content: 'hello' }], reasoning: { mode: 'adaptive', effort: 'low' }, maxOutputTokens: 4096 };
     const controller = new AbortController();
     const strict = async () => {
-      if (streamed) for await (const _delta of provider.stream!(request, { signal: controller.signal, fidelity: 'strict' })) { /* drain */ }
+      if (streamed) for await (const _delta of provider.stream(request, { signal: controller.signal, fidelity: 'strict' })) { /* drain */ }
       else await chat(createRouter({ routes: [{ provider, model }] }), request, { fidelity: 'strict' });
     };
     await assert.rejects(strict, (error: unknown) => {
@@ -130,7 +130,7 @@ for (const [model, wire] of REVIEWED_ANTHROPIC_MESSAGES_WIRE) {
     assert.equal(bodies.length, 0);
     let fidelity;
     let text = '';
-    if (streamed) for await (const delta of provider.stream!(request, { signal: controller.signal, fidelity: 'best_effort' })) { fidelity ??= delta.fidelity; text += delta.text ?? ''; }
+    if (streamed) for await (const delta of provider.stream(request, { signal: controller.signal, fidelity: 'best_effort' })) { fidelity ??= delta.fidelity; text += delta.text ?? ''; }
     else { const result = await chat(createRouter({ routes: [{ provider, model }] }), request); fidelity = result.fidelity; text = result.text; }
     assert.equal(text, 'ready');
     assert.equal(bodies.length, 1);

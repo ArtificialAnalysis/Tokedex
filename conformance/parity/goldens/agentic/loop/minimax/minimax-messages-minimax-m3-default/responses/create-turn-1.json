@@ -1,0 +1,205 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/minimax/minimax-messages-minimax-m3-default/responses/create-turn-1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "minimax"
+        },
+        "body": {
+          "model": "minimax/minimax-m3",
+          "input": [
+            {
+              "role": "user",
+              "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "minimax-messages--MiniMax-M3--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "MiniMax-M3",
+          "x-tokedex-provider": "minimax",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "minimax/minimax-m3",
+          "status": "completed",
+          "output": [
+            {
+              "type": "function_call",
+              "id": "$identity-1",
+              "status": "completed",
+              "call_id": "chatcmpl-tool-8f7a5d4750934501",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "$identity-2",
+              "status": "completed",
+              "call_id": "chatcmpl-tool-b1ee9c5c74bb0c59",
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            }
+          ],
+          "usage": {
+            "input_tokens": 478,
+            "output_tokens": 47,
+            "total_tokens": 525,
+            "input_tokens_details": {
+              "cached_tokens": 256,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "anthropic:messages",
+            "fidelity": "native",
+            "degradations": []
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "MiniMax-M3",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            },
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "thinking": {
+          "type": "adaptive"
+        },
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "completed_at": "$clock",
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "minimax/minimax-m3",
+      "object": "response",
+      "output": [
+        {
+          "arguments": "{\"key\":\"alpha\"}",
+          "call_id": "chatcmpl-tool-8f7a5d4750934501",
+          "id": "$identity-1",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        },
+        {
+          "arguments": "{\"key\":\"beta\"}",
+          "call_id": "chatcmpl-tool-b1ee9c5c74bb0c59",
+          "id": "$identity-2",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 478,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 256
+        },
+        "output_tokens": 47,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 525
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "anthropic:messages"
+      }
+    }
+  },
+  "caseDigest": "fd56329159fc0e975b58c011bac94900ef9a589396ea8e2d8f5f33ef5af82e42"
+}

@@ -29,15 +29,11 @@
 // then, this module is the ONLY place the google spelling lives — every codec
 // touchpoint in every dialect goes through the four functions below.
 //
-// WHY THIS LIVES IN codecs/shared AND NOT THE GOOGLE PROVIDER PACKAGE (asked
-// and settled at review): the dependency direction forbids it. Codecs run
-// PRE-ROUTING — request decode can only key off wire shape, before any
+// WHY THIS LIVES IN codecs/shared AND NOT THE GOOGLE PROVIDER PACKAGE: codecs
+// run PRE-ROUTING — request decode can only key off wire shape, before any
 // provider is chosen — so codecs cannot import providers/*. A provider-owned
 // home would require runtime registration, making decode behavior depend on
-// registration order. The cost of the branded key sitting here is also
-// unusually low: the value is opaque end-to-end, so even a mislabeled second
-// provider's signature would still round-trip correctly — the tripwire above
-// triggers a refactor for honesty, not for correctness.
+// registration order.
 
 // The `extra_content` carrier shape used by the OpenAI-flavored dialects.
 // Non-optional at every level: it is only ever CONSTRUCTED when there is a

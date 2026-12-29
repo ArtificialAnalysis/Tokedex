@@ -5,9 +5,11 @@
 import { fileURLToPath } from "node:url";
 
 import { defineTestProject } from "../../vitest.shared.ts";
+import { sourceAliases } from "../../vitest.source.ts";
 
 export default defineTestProject(
   "@tokedex/_endpoint-integration",
   fileURLToPath(new URL(".", import.meta.url)),
   ["unit/**/*.test.ts"],
+  { resolve: { alias: sourceAliases() } },
 );

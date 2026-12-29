@@ -370,7 +370,7 @@ describe('a password proof overtaken by a reset or a disable', () => {
   }
 
   /** Hold the flow once it has read Mo's credential, before its hash runs. */
-  function holdCredentialRead(t: TestContext): Hold {
+  function holdCredentialRead(): Hold {
     const identity = harness.plane.identity;
     const original = identity.readCredential;
     const { hold, reach, passed } = gate();
@@ -390,7 +390,7 @@ describe('a password proof overtaken by a reset or a disable', () => {
   }
 
   /** Hold the flow once its check of the old password has succeeded, as a slow or queued hash would. */
-  function holdVerdict(t: TestContext): Hold {
+  function holdVerdict(): Hold {
     const hasher = harness.plane.identity.hasher;
     const original = hasher.verify;
     const { hold, reach, passed } = gate();
@@ -471,8 +471,8 @@ describe('a password proof overtaken by a reset or a disable', () => {
   });
 
 
-  it('refuses a sign-in in flight when the person is disabled with the uniform 401, never a 500', async (t) => {
-    const hold = holdVerdict(t);
+  it('refuses a sign-in in flight when the person is disabled with the uniform 401, never a 500', async () => {
+    const hold = holdVerdict();
     const login = passwordLogin(harness, MO, GOOD_PASSWORD);
     await hold.reached;
     const disabled = await harness.request(`/control/v1/users/${MEMBER_USER}/disable`, { method: 'POST', headers: await signIn(harness, ADMIN_USER), body: '{}' });
@@ -494,7 +494,7 @@ describe('a session an administrator ends after it signed a request in', () => {
   });
 
   /** Once Mo's session has signed in a request to `path`, and before the route runs, run `act`; whether it ran. */
-  function afterSignedIn(t: TestContext, path: string, act: () => Promise<void>): () => boolean {
+  function afterSignedIn(path: string, act: () => Promise<void>): () => boolean {
     const sessions = harness.plane.sessions;
     const original = sessions.resolve;
     let armed = true;
@@ -527,10 +527,10 @@ describe('a session an administrator ends after it signed a request in', () => {
 
 
   for (const [what, act] of [['signs them out everywhere', signOutMoEverywhere], ['disables them', disableMo]] as const) {
-    it(`sets no first password from a session that ended when an administrator ${what}`, async (t) => {
+    it(`sets no first password from a session that ended when an administrator ${what}`, async () => {
       const mo = await signIn(harness, MEMBER_USER);
       assert.equal((await harness.plane.identity.readCredential(MEMBER_USER))?.password ?? null, null, 'the session is the only proof Mo has');
-      const ran = afterSignedIn(t, '/control/v1/profile/password', act);
+      const ran = afterSignedIn('/control/v1/profile/password', act);
       const reply = await harness.request('/control/v1/profile/password', { method: 'POST', headers: mo, body: JSON.stringify({ newPassword: 'whoever held the session chose this' }) });
       assert.equal(ran(), true);
       await assertSessionEnded(reply);
@@ -539,12 +539,12 @@ describe('a session an administrator ends after it signed a request in', () => {
     });
   }
 
-  it('mints no personal access token from a session that ended when its password was reset', async (t) => {
+  it('mints no personal access token from a session that ended when its password was reset', async () => {
     await setPassword(harness, MEMBER_USER);
     const mo = await signInWithPassword(harness, MO);
     const heldByMo = () => [...harness.runtime.service.model().records.values()].filter((record) => record.heldBy?.userId === MEMBER_USER).map((record) => record.keyId);
     const held = heldByMo();
-    const ran = afterSignedIn(t, '/control/v1/management-keys', () => resetMo(harness, 'the owner reset to this one'));
+    const ran = afterSignedIn('/control/v1/management-keys', () => resetMo(harness, 'the owner reset to this one'));
     const reply = await harness.request('/control/v1/management-keys', { method: 'POST', headers: mo, body: JSON.stringify({ name: 'kept', personal: true, grants: [{ permissions: ['management_keys.read'], scope: { self: true } }], expiresIn: '30d' }) });
     assert.equal(ran(), true);
     await assertSessionEnded(reply);

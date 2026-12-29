@@ -38,7 +38,7 @@ function item(entry: InputItem): InputItem {
     case 'function_call_output':
     case 'custom_tool_call_output': {
       const output = parts(entry.output);
-      return output === entry.output ? entry : { ...entry, output } as InputItem;
+      return output === entry.output ? entry : { ...entry, output };
     }
     case 'computer_call_output': {
       const output = withSource(entry.output);

@@ -39,7 +39,7 @@ function googleUsage(value: unknown): boolean {
   if (body === undefined || !count(body.promptTokenCount) || !count(body.candidatesTokenCount) || !count(body.totalTokenCount)) return false;
   const optional = ["toolUsePromptTokenCount", "thoughtsTokenCount"] as const;
   if (!optional.every((name) => body[name] === undefined || count(body[name]))) return false;
-  return body.totalTokenCount === (body.promptTokenCount as number) + (body.candidatesTokenCount as number) + optional.reduce((sum, name) => sum + (body[name] as number | undefined ?? 0), 0);
+  return body.totalTokenCount === body.promptTokenCount + body.candidatesTokenCount + optional.reduce((sum, name) => sum + (body[name] as number | undefined ?? 0), 0);
 }
 
 function visibleGoogleText(body: RecordValue | undefined): boolean {

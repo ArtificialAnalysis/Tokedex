@@ -94,10 +94,10 @@ export function comparableRetiredAuthoring(stored: CompiledGatewayAuthoring, ins
 }
 
 const withoutLeastBusy: Rewrite = (stored, installed) => {
-  const routing = stored.routingStrategyRegistry as unknown as Json & { strategies: readonly Json[] };
-  const modelGroups = stored.modelGroupStrategyRegistry as unknown as (Json & { strategies: readonly Json[] }) | undefined;
-  const tenant = stored.tenantConfiguration as unknown as Json & { deploymentGroups: readonly (Json & { groupId: string; routing: Json })[] };
-  const installedRouting = (installed.routingStrategyRegistry as unknown as { strategies: readonly Json[] }).strategies;
+  const routing = stored.routingStrategyRegistry as Json & { strategies: readonly Json[] };
+  const modelGroups = stored.modelGroupStrategyRegistry as (Json & { strategies: readonly Json[] }) | undefined;
+  const tenant = stored.tenantConfiguration as Json & { deploymentGroups: readonly (Json & { groupId: string; routing: Json })[] };
+  const installedRouting = (installed.routingStrategyRegistry as { strategies: readonly Json[] }).strategies;
   const replacement = installedRouting.find((entry) => entry['routingStrategyId'] === LEAST_BUSY.replacement);
   const retired = routing.strategies.filter((entry) => entry['routingStrategyId'] === LEAST_BUSY.reference.routingStrategyId);
   const text = JSON.stringify(stored);
@@ -186,7 +186,7 @@ const withoutForwardedForcedChoice: Rewrite = (stored) => {
 const withCurrentSpeedName: Rewrite = (stored) => {
   const mentions = (value: unknown) => JSON.stringify(value ?? null).includes(JSON.stringify(SPEED_NAME.earlier));
   if (!mentions(stored.modelMetadata)) return 'absent';
-  const metadata = stored.modelMetadata as unknown as Json & { models: unknown };
+  const metadata = stored.modelMetadata as Json & { models: unknown };
   if (!Array.isArray(metadata.models)) return undefined;
   let both = false;
   const models = (metadata.models as unknown[]).map((model) => {

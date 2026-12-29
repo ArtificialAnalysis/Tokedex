@@ -3,6 +3,7 @@ import type { RequestSpec } from '../../../src/client.js';
 import { passiveRead } from '../../../src/client-kit.js';
 import { capabilityReadKey, capabilityValue, loadedReadKey, recheckRequest } from '../../../src/user-management/shared.js';
 import { HttpError, useGateway, type GatewayContext } from '../gateway.js';
+import type { ServerPaging } from './data-table.js';
 import { useUserManagement } from './features.js';
 import { runChange } from './step-up.js';
 
@@ -102,12 +103,12 @@ function useReadBoundary(readKey: string | null, revision: number, request: Gate
 /**
  * One control-plane read, parsed, re-read when `key` changes, when `spec`
  * turns from null to a request (`loadedReadKey`), or on `reload()`. A
- * superseded read never lands, so a quick filter change cannot show the
- * previous filter's rows. With `rechecks`, `key` is a `recheckReadKey`, and a
- * read whose check alone moved on is sent as the page's own repeat
- * (`recheckRequest`), never counted as the reader's activity. If
- * `automaticRevision` changes, the repeat is passive even if the URL moves
- * with it, such as a report that follows the current month.
+ * superseded read never lands, but `value` stays the last read that did, after
+ * a failure too: `valueKey` says which. With `rechecks`, `key` is a
+ * `recheckReadKey`, and a read whose check alone moved on is sent as the
+ * page's own repeat (`recheckRequest`), never counted as the reader's
+ * activity. If `automaticRevision` changes, the repeat is passive even if the
+ * URL moves with it, such as a report that follows the current month.
  */
 export function useLoaded<T>(spec: RequestSpec | null, parse: (json: unknown) => T, key: string = spec?.url ?? '', options: { readonly rechecks?: boolean; readonly automaticRevision?: number } = {}): Loaded<T> {
   const { request } = useGateway();
@@ -156,6 +157,45 @@ export function useLoaded<T>(spec: RequestSpec | null, parse: (json: unknown) =>
     return () => abort.abort();
   }, [captureSettlement, request, readKey, revision, automaticRevision]);
   return { value: read === null ? null : read.value, valueKey: read === null ? null : read.key, error, failed, loading, reload };
+}
+
+type PageRead<T> = Pick<Loaded<T>, 'value' | 'valueKey' | 'error'>;
+
+export interface Pages {
+  readonly cursor: string | undefined;
+  /** Pass as `useLoaded`'s key: `listed` shows only what was read under it. */
+  readonly key: string;
+  /** The page to show, or null while only other filters' rows were read. */
+  listed<T>(read: PageRead<T>): T | null;
+  paging(read: PageRead<{ readonly next: string | null }>): ServerPaging;
+}
+
+/** New filters start on the first page in the same render: reset in an effect, they are first requested with the old page's cursor. */
+export function usePages(filterKey: string): Pages {
+  const [opened, setOpened] = useState<{ readonly filterKey: string; readonly cursors: readonly (string | undefined)[] }>({ filterKey, cursors: [undefined] });
+  const current = opened.filterKey === filterKey ? opened : { filterKey, cursors: [undefined] };
+  if (current !== opened) setOpened(current);
+  const { cursors } = current;
+  const cursor = cursors.at(-1);
+  const prefix = `${JSON.stringify(filterKey)}\n`;
+  const key = `${prefix}${JSON.stringify(cursor ?? null)}`;
+  const listed = <T>(read: PageRead<T>): T | null => (read.valueKey?.startsWith(prefix) ? read.value : null);
+  return {
+    cursor,
+    key,
+    listed,
+    paging: (read) => {
+      const next = listed(read)?.next ?? null;
+      const landed = read.valueKey === key;
+      // Next stays enabled while the next page is read, so it keeps the keyboard focus.
+      return {
+        hasNext: next !== null && (landed || read.error === ''),
+        hasPrevious: cursors.length > 1,
+        onNext: () => landed && next !== null && setOpened({ filterKey, cursors: [...cursors, next] }),
+        onPrevious: () => setOpened({ filterKey, cursors: cursors.slice(0, -1) }),
+      };
+    },
+  };
 }
 
 /**

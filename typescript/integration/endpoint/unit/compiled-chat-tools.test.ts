@@ -6,9 +6,8 @@ import { readCatalogue } from "../config/catalogue.ts";
 import { TEST_CATALOGUE_PATH } from "../config/paths.ts";
 import type { CompiledProviderConfiguration } from "@tokedex/provider-configuration";
 
-const compiled: CompiledProviderConfiguration = readCatalogue(
-  TEST_CATALOGUE_PATH,
-).compiled as never;
+const compiled: CompiledProviderConfiguration =
+  readCatalogue(TEST_CATALOGUE_PATH).compiled;
 
 // Chat Completions tool admission per test-catalogue model, as its reviewed
 // supplement authors it: a Chat function-roundtrip binding admits tools, and

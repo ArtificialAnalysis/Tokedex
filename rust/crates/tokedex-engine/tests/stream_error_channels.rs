@@ -36,6 +36,8 @@ struct ErrorFrame {
     category: &'static str,
     dispatches: AtomicUsize,
     repeat: AtomicBool,
+    /// Whether the provider sent text before the error.
+    after_text: bool,
 }
 #[async_trait]
 impl HttpTransport for ErrorFrame {
@@ -48,6 +50,16 @@ impl HttpTransport for ErrorFrame {
                     "message":"prompt is too long; private upstream prose"}
             })
         );
+        let text: String = [
+            json!({"type":"message_start","message":{"id":"msg_fixture","type":"message","role":"assistant","model":"fixture","content":[],"usage":{"input_tokens":1,"output_tokens":0}}}),
+            json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}),
+            json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"partial"}}),
+        ]
+        .iter()
+        .filter(|_| self.after_text)
+        .map(|event| format!("event: {}\ndata: {event}\n\n", event["type"].as_str().unwrap()))
+        .collect();
+        let frame = text + &frame;
         Ok(HttpResponse::bytes(
             200,
             if self.repeat.load(Ordering::SeqCst) {
@@ -63,6 +75,7 @@ fn provider(category: &'static str) -> (Arc<dyn Provider>, Arc<ErrorFrame>) {
         category,
         dispatches: AtomicUsize::new(0),
         repeat: AtomicBool::new(false),
+        after_text: false,
     });
     let mut options = AnthropicOptions::new("obvious-fixture-key");
     options.transport = Some(transport.clone());
@@ -183,6 +196,15 @@ async fn canonical_core_errors_remain_server_errors_and_credentials_remain_typed
 
 #[tokio::test]
 async fn compiled_messages_error_events_before_output_are_the_providers_classified_error() {
+    compiled_messages_error_event(false).await;
+}
+
+#[tokio::test]
+async fn compiled_messages_error_events_after_output_are_the_same_error() {
+    compiled_messages_error_event(true).await;
+}
+
+async fn compiled_messages_error_event(after_text: bool) {
     let catalogue = Catalogue::bundled().unwrap();
     let mut authority = catalogue.compiled().clone();
     let group = authority["deploymentGroups"]
@@ -218,6 +240,7 @@ async fn compiled_messages_error_events_before_output_are_the_providers_classifi
             category: "invalid_request_error",
             dispatches: AtomicUsize::new(0),
             repeat: AtomicBool::new(false),
+            after_text,
         });
         let reference = reference.clone();
         let observed = Arc::new(Mutex::new(Vec::new()));
@@ -262,8 +285,8 @@ async fn compiled_messages_error_events_before_output_are_the_providers_classifi
         let Error::Router(error) = error else {
             panic!("unexpected error: {error:?}");
         };
-        // Before anything reached the caller, the error event is the provider's
-        // error, classified as the HTTP status its type is documented with.
+        // The error event is the provider's error, classified as the HTTP status its type is
+        // documented with, whatever had reached the caller.
         let data = serde_json::to_value(error.to_data()).unwrap();
         assert_eq!(data["kind"], "Provider");
         assert_eq!(data["subkind"], "BadRequest");

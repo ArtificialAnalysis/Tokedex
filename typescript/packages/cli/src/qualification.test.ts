@@ -30,7 +30,7 @@ async function fixture(providers: readonly string[] = []) {
   let failure = 'upstream_auth';
   let acknowledgement: 'normal' | 'lost' | 'malformed' = 'normal';
   let stale = false;
-  const server = createServer(async (req, res) => {
+  const server = createServer((req, res) => void (async () => {
     let raw = '';
     for await (const chunk of req) raw += String(chunk);
     const body = raw ? JSON.parse(raw) as Record<string, unknown> : {};
@@ -58,7 +58,7 @@ async function fixture(providers: readonly string[] = []) {
         ...(startedProvider === undefined ? {} : { provider: startedProvider }), runId, status: 'testing' }));
     }
     res.statusCode = 404; return res.end('{}');
-  });
+  })());
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address(); assert.ok(address && typeof address !== 'string');
   const origin = `http://127.0.0.1:${address.port}`;

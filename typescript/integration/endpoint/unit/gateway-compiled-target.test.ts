@@ -31,7 +31,6 @@ import {
   gatewayDistIdentity,
 } from "../targets/gateway-build.ts";
 import { replayUnready } from "../targets/compiled-route.ts";
-import { TARGET_CAPABILITIES } from "../targets/capabilities.ts";
 import {
   loopbackProviderFetch,
   placeholderTokenResolver,
@@ -45,8 +44,8 @@ import {
 import { fixtureValue } from "./fixture-values.ts";
 import { listedHostDirectAddresses } from "./preflight-compiled-fixtures.ts";
 import { LOCAL_PLACEHOLDER, parsePathTags } from "@tokedex/llm-replay";
-import { inspectAdmittedRouterRankings } from "../../../packages/engine/dist/catalogue/compiled-groups.js";
-import { getInstalledRouterPlan } from "../../../packages/provider-runtime-assets/dist/trusted-composition.js";
+import { inspectAdmittedRouterRankings } from "../../../packages/engine/src/loading/group-loading.ts";
+import { getInstalledRouterPlan } from "@tokedex/provider-runtime-assets/trusted-composition";
 
 const COMMIT = "c".repeat(40);
 const AUTHORITY = (
@@ -73,7 +72,9 @@ function singleDeploymentGroup(
       continue;
     if (
       group.clientDialectId !== clientDialectId ||
-      singleWireOperation(group).providerDialectId !== providerDialectId
+      group.operations.some(
+        (slice) => slice.providerDialectId !== providerDialectId,
+      )
     )
       continue;
     if (group.deploymentIds.length !== 1) continue;
@@ -421,6 +422,7 @@ test("a fault run fails over through a member whose deployment id contains a sla
       entry.enabled &&
       entry.discovery?.listed === true &&
       entry.clientDialectId === "openai.chat-completions" &&
+      entry.operations.length === 1 &&
       singleWireOperation(entry).providerDialectId ===
         "openai.chat-completions" &&
       entry.deploymentIds.length >= 2 &&
@@ -861,10 +863,12 @@ test("the compiled gateway target logs the admission digest the budget proxy com
     // A tool request without a stated effort is refused under strict only by
     // a Group that pins effort none for tools.
     const pinsTools = (group: (typeof candidates)[number]) =>
-      singleWireOperation(group).fidelityAdmission?.degradationDecisions?.some(
-        (decision) =>
-          decision.degradationId === TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
-      ) === true;
+      group.operations.some((slice) =>
+        slice.fidelityAdmission?.degradationDecisions?.some(
+          (decision) =>
+            decision.degradationId === TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
+        ),
+      );
     const toolless = (group: (typeof candidates)[number]) =>
       group.capabilities?.includes("tools.function-roundtrip") !== true;
     // No shipped Chat Group pins effort none for tools since OpenAI's run
@@ -934,6 +938,7 @@ test("a record run that names hosts gives only their deployments a credential, s
       candidate.enabled &&
       candidate.discovery?.listed === true &&
       candidate.clientDialectId === "openai.chat-completions" &&
+      candidate.operations.length === 1 &&
       singleWireOperation(candidate).providerDialectId ===
         "openai.chat-completions" &&
       candidate.deploymentIds.length === 2 &&

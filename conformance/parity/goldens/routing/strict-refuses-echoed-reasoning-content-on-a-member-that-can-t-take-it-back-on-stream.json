@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/strict-refuses-echoed-reasoning-content-on-a-member-that-can-t-take-it-back-on-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "minimax"
+        },
+        "body": {
+          "model": "fixture/chat-signer-first",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            },
+            {
+              "role": "assistant",
+              "content": "Yes.",
+              "reasoning_content": "I checked."
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_not_served",
+            "message": "None of the requested providers (minimax) can serve this request. Providers that can serve it here: deepinfra, fireworks, parasail.",
+            "type": "invalid_request_error",
+            "param": "x-tokedex-provider",
+            "providers": [
+              "deepinfra",
+              "fireworks",
+              "parasail"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "message": "None of the requested providers (minimax) can serve this request. Providers that can serve it here: deepinfra, fireworks, parasail.",
+      "type": "invalid_request_error",
+      "param": "x-tokedex-provider",
+      "providers": [
+        "deepinfra",
+        "fireworks",
+        "parasail"
+      ]
+    }
+  },
+  "caseDigest": "d2cb05d3bf8f4279180355fa4ea61d8bd252a06efa518a4109dd3bed4549d081"
+}

@@ -222,11 +222,9 @@ describe('chat() — retry + error paths', () => {
   });
 
   it('runs a mutating onPreSubmit hook exactly once per same-route retry iteration', async () => {
-    // Regression: previously the runner seeded same-route retry iterations
-    // from `preparedRequest` (the post-hook request), so a prepending hook
-    // would re-prepend on top of its own output on every retry. Retry
-    // iterations must restart from `initialRequest` so onPreSubmit applies
-    // exactly once per attempt.
+    // A retry must restart from `initialRequest`: seeded from `preparedRequest`
+    // (the post-hook request), a prepending hook would prepend on top of its own
+    // output.
     const seen: ChatRequest[] = [];
     const { provider } = fakeProvider(async (req, { n }) => {
       seen.push(req);
@@ -490,18 +488,10 @@ describe('chat() — failover across routes', () => {
     assert.equal(bSawModel, 'b-model', 'route B must see its own model');
   });
 
-  // The runtime "user-supplied request.model is overlaid" test that lived
-  // here was deleted in #57's F1 — `ChatCallInput` now structurally
-  // forbids `model`, so the test no longer compiles. The type-level
-  // assertion in `model-authoritative.test-d.ts` enforces the policy at
-  // the boundary.
-
   it('runs a mutating onPreSubmit hook exactly once per route iteration over a 2-route failover', async () => {
-    // Regression: previously the runner seeded each failover iteration
-    // from `preparedRequest` (the post-hook request), so a hook that
-    // prepends a system message would re-prepend on top of its own output
-    // every failover. Failover iterations must restart from
-    // `initialRequest` so onPreSubmit applies exactly once per route.
+    // A failover must restart from `initialRequest`: seeded from
+    // `preparedRequest` (the post-hook request), a prepending hook would prepend
+    // on top of its own output.
     const seenByA: ChatRequest[] = [];
     const seenByB: ChatRequest[] = [];
     const a = fakeProvider(async (req) => {

@@ -28,5 +28,47 @@ export { openAiChatCodec } from './codec.js';
 export { chatReasoningCarrier, chatReasoningDetailItems, type ChatReasoningDetail } from './reasoning-details.js';
 export { REASONING_ORIGIN_EXTENSION, reasoningOrigin, sameReasoningOrigin, withReasoningOrigin, withoutReasoningOrigin, type ReasoningOrigin } from '../shared/reasoning-origin.js';
 export { WireParseError } from '../shared/errors.js';
-export * from './canonical.js';
-export * from './provider-canonical.js';
+export { singleCoordinate, canonicalInputItems, outputItemContent } from './sdk/canonical-items.js';
+export { chatMessageItems } from './sdk/decode-messages.js';
+export { decodeChatSdkRequest } from './sdk/decode-request.js';
+export {
+  encodeChatSdkResponse,
+  encodeReplayableChatSdkResponse,
+  analyzeChatSdkResponse,
+} from './sdk/encode-response.js';
+export {
+  encodeChatSdkStream,
+  encodeReplayableChatSdkStream,
+  createReplayableChatSdkStreamProjector,
+} from './sdk/encode-stream.js';
+export { chatProjectionIssues } from './sdk/projection-issues.js';
+export { type ChatReasoningEchoHandling, assertChatHistoryCarried, canonicalizeCompiledOpenAiChatRequest } from './sdk/reasoning-echo.js';
+export {
+  type ChatSdkStreamProjector,
+  type ChatPublicDelta,
+  createChatPublicDeltaProjector,
+  createChatSdkStreamProjector,
+} from './sdk/stream-projector.js';
+export { analyzeOpenAiChatRequest } from './provider/analyze-request.js';
+export { chatInlinedTextFile } from './provider/content-parts.js';
+export { decodeOpenAiChatResponse } from './provider/decode-response.js';
+export { type OpenAiChatCanonicalBody, encodeOpenAiChatRequest } from './provider/encode-request.js';
+export {
+  type OpenAiChatHostConventions,
+  type OpenAiChatAudioInput,
+  type OpenAiChatVideoInput,
+} from './provider/host-conventions.js';
+export { hasNonLeadingInstruction } from '../shared/instruction-order.js';
+export { OPENAI_CHAT_PROFILE } from './provider/profile.js';
+export { promptCacheHeaderKey } from './provider/prompt-cache-key.js';
+export {
+  CHAT_REASONING_ECHO_EXTENSION,
+  isChatReasoningEcho,
+  PLAIN_REASONING_ENVELOPE,
+  plainReasoningEnvelope,
+  plainReasoningText,
+  encryptedReasoningRequested,
+  chatReasoningReplay,
+} from './provider/reasoning-replay.js';
+export { type OpenAiChatStreamDecoder, createOpenAiChatStreamDecoder } from './provider/stream-decoder.js';
+export { openAiChatCustomToolNames } from './provider/tools.js';

@@ -62,7 +62,7 @@ describe('password hashing', () => {
     const busy = results.filter((result) => result.status === 'rejected');
     assert.equal(busy.length, 3);
     for (const result of busy) {
-      const reason = (result as PromiseRejectedResult).reason as AccessApiError;
+      const reason = result.reason as AccessApiError;
       assert.equal(reason.code, 'busy');
       assert.equal(reason.status, 503);
     }

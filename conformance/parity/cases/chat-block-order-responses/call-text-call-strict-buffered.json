@@ -1,0 +1,112 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "chat-block-order-responses/call-text-call-strict-buffered",
+  "source": "all SDK paths group a buffered Chat reply’s blocks under best effort, report it, and refuse it under strict > call, text, call strict buffered",
+  "authority": "differential-chat-block-order-responses",
+  "credentials": {
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "fixture/block-order",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "max_completion_tokens": 64,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "object": "response",
+        "id": "resp_fixture",
+        "created_at": 1,
+        "model": "global.amazon.ergo-1.0",
+        "status": "completed",
+        "output": [
+          {
+            "type": "function_call",
+            "id": "fc_0",
+            "call_id": "call_one",
+            "name": "lookup",
+            "arguments": "{\"key\":\"value\"}",
+            "status": "completed"
+          },
+          {
+            "type": "message",
+            "id": "msg_1",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "And.",
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_2",
+            "call_id": "call_two",
+            "name": "lookup",
+            "arguments": "{\"key\":\"value\"}",
+            "status": "completed"
+          }
+        ],
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": false,
+    "dispatches": 1,
+    "status": 422
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

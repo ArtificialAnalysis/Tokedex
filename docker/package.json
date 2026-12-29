@@ -1,4 +1,8 @@
 {
+  "name": "@tokedex/_docker",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "@tokedex/provider-configuration": "workspace:*"
+  }
 }

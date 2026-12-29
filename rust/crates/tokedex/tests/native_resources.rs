@@ -540,34 +540,37 @@ async fn native_messages_headers_are_admitted_before_transport_and_never_replace
 }
 
 #[tokio::test]
-async fn explicit_null_reasoning_controls_require_custom_endpoint_authority() {
-    for streaming in [false, true] {
-        for (field, reason) in [
-            ("effort", "$.reasoning.effort"),
-            ("summary", "$.reasoning.summary"),
-        ] {
+async fn null_reasoning_controls_are_served_as_if_left_out() {
+    let mut sent = Vec::new();
+    for reasoning in [
+        None,
+        Some(Value::Null),
+        Some(json!({})),
+        Some(json!({"effort": null})),
+        Some(json!({"summary": null})),
+    ] {
+        for streaming in [false, true] {
             let (router, transport) = router("openai.responses", streaming);
-            let request:wire::ResponsesRequest=serde_json::from_value(json!({"model":"fixture-public","input":"hello","store":false,"reasoning":{field:null}})).unwrap();
+            let mut body = json!({"model":"fixture-public","input":"hello","store":false});
+            if let Some(reasoning) = &reasoning {
+                body["reasoning"] = reasoning.clone();
+            }
+            let request: wire::ResponsesRequest = serde_json::from_value(body).unwrap();
             if streaming {
                 let mut stream = router.responses().stream(request);
-                let error = stream.next().await.unwrap().unwrap_err();
-                assert!(error.to_string().contains(reason));
-                assert!(stream.next().await.is_none());
+                while let Some(event) = stream.next().await {
+                    event.unwrap();
+                }
             } else {
-                let error = router.responses().create(request).await.unwrap_err();
-                assert!(error.to_string().contains(reason));
+                router.responses().create(request).await.unwrap();
             }
-            assert!(transport.requests.lock().unwrap().is_empty());
+            let requests = transport.requests.lock().unwrap();
+            assert_eq!(requests.len(), 1);
+            sent.push(requests[0].body.clone());
         }
     }
-    for reasoning in [Value::Null, json!({})] {
-        let (router, transport) = router("openai.responses", false);
-        let request: wire::ResponsesRequest = serde_json::from_value(
-            json!({"model":"fixture-public","input":"hello","store":false,"reasoning":reasoning}),
-        )
-        .unwrap();
-        router.responses().create(request).await.unwrap();
-        assert_eq!(transport.requests.lock().unwrap().len(), 1);
+    for pair in sent.chunks(2) {
+        assert_eq!(pair, &sent[..2]);
     }
 }
 
@@ -789,4 +792,257 @@ async fn embedded_gemini_search_refuses_unrepresentable_controls_before_dispatch
             .unwrap_err();
     }
     assert!(transport.requests.lock().unwrap().is_empty());
+}
+
+fn signed_search_reply() -> Value {
+    json!({"type":"message","id":"msg_fixture","role":"assistant","model":"fixture","stop_reason":"end_turn","stop_sequence":null,"content":[
+        {"type":"thinking","thinking":"Check.","signature":"signed-before"},
+        {"type":"server_tool_use","name":"web_search","id":"srvtoolu_check","input":{"query":"reference"}},
+        {"type":"web_search_tool_result","tool_use_id":"srvtoolu_check","content":[{"type":"web_search_result","url":"https://example.org","title":"Reference","page_age":null,"encrypted_content":"private-result"}]},
+        {"type":"thinking","thinking":"Found.","signature":"signed-after"},
+        {"type":"text","text":"Reference."}
+    ],"usage":{"input_tokens":4,"output_tokens":20}})
+}
+
+fn signed_search_router(bytes: String) -> (Router, Arc<Fixture>, Value) {
+    let catalogue = tokedex_catalogue::Catalogue::bundled().unwrap();
+    let group = catalogue.compiled()["deploymentGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|g| {
+            let op = &g["operations"][0];
+            g["enabled"] == true
+                && g["addressable"] != false
+                && g["clientDialectId"] == "openai.responses"
+                && op["providerDialectId"] == "anthropic.messages"
+                && op["fidelityAdmission"]["degradationDecisions"]
+                    .as_array()
+                    .is_some_and(|rows| {
+                        rows.iter().any(|r| {
+                            r["degradationId"]
+                                .as_str()
+                                .is_some_and(|id| id.starts_with("translate-hosted-web-search"))
+                        })
+                    })
+                && g["deploymentIds"].as_array().unwrap().iter().all(|id| {
+                    catalogue.deployment(id.as_str().unwrap()).unwrap()["providerId"] == "anthropic"
+                })
+        })
+        .expect("a reviewed Messages search translation");
+    let transport = Arc::new(Fixture {
+        bytes,
+        requests: Mutex::new(vec![]),
+    });
+    let router = Router::builder()
+        .credentials(Arc::new(|name| {
+            (name == "ANTHROPIC_API_KEY").then(|| "synthetic-search-key".into())
+        }))
+        .transport(transport.clone())
+        .build()
+        .unwrap()
+        .with_options(
+            tokedex::RequestOptions::default().fidelity(tokedex::FidelityPolicy::BestEffort),
+        );
+    (router, transport, group["publicModelId"].clone())
+}
+
+fn private_search_id(response: &Value) {
+    let text = response.to_string();
+    assert!(text.contains("srvtoolu_tokedex_v1_"));
+    assert!(!text.contains("srvtoolu_check"));
+    assert!(!text.contains("private-result"));
+}
+
+#[tokio::test]
+async fn signed_search_keeps_the_original_messages_prefix_across_both_client_apis() {
+    let raw = signed_search_reply();
+    let (router, transport, model) = signed_search_router(raw.to_string());
+    let user = json!({"role":"user","content":"Find."});
+    let next = json!({"role":"user","content":"Again."});
+    let tools = json!([{"type":"web_search_20250305","name":"web_search"}]);
+    let first = json!(
+        router
+            .messages()
+            .create(json!({"model":model,"messages":[user],"tools":tools,"max_tokens":1024}))
+            .await
+            .unwrap()
+    );
+    private_search_id(&first);
+    let follow = json!({"model":model,"messages":[user,{"role":"assistant","content":first["content"]},next],"tools":tools,"max_tokens":1024});
+    router.messages().create(follow.clone()).await.unwrap();
+    assert_eq!(
+        transport.requests.lock().unwrap()[1].body["messages"][1]["content"],
+        raw["content"]
+    );
+    let mut changed = follow.clone();
+    changed["tools"][0]["max_uses"] = json!(2);
+    router.messages().create(changed).await.unwrap_err();
+    let (other, other_transport, _) = signed_search_router(raw.to_string());
+    other.messages().create(follow).await.unwrap_err();
+    assert!(other_transport.requests.lock().unwrap().is_empty());
+    let tools = json!([{"type":"web_search"}]);
+    let first = json!(
+        router
+            .responses()
+            .create(json!({"model":model,"input":"Find.","tools":tools,"store":true}))
+            .await
+            .unwrap()
+    );
+    private_search_id(&first);
+    let mut history = vec![user];
+    history.extend(first["output"].as_array().unwrap().iter().cloned());
+    history.push(next);
+    router
+        .responses()
+        .create(json!({"model":model,"input":history,"tools":tools}))
+        .await
+        .unwrap();
+    router.responses().create(json!({"model":model,"input":"Again.","previous_response_id":first["id"],"tools":tools})).await.unwrap();
+    let requests = transport.requests.lock().unwrap();
+    assert_eq!(requests.len(), 5);
+    for request in &requests[3..] {
+        assert_eq!(request.body["messages"][1]["content"], raw["content"]);
+    }
+}
+
+#[tokio::test]
+async fn signed_search_accepts_complete_native_history_from_one_issuer_only() {
+    let mut raw = signed_search_reply();
+    raw["content"][4]["citations"] = json!([{"type":"web_search_result_location","url":"https://example.org","title":"Reference","cited_text":"Reference","encrypted_index":"private-index"}]);
+    let (router, transport, model) = signed_search_router(raw.to_string());
+    let mut follow = json!({"model":model,"messages":[{"role":"user","content":"Find."},{"role":"assistant","content":raw["content"]},{"role":"user","content":"Again."}],"tools":[{"type":"web_search_20250305","name":"web_search"}],"max_tokens":1024});
+    let answer = json!(router.messages().create(follow.clone()).await.unwrap());
+    private_search_id(&answer);
+    assert!(!answer.to_string().contains("private-index"));
+    assert_eq!(
+        transport.requests.lock().unwrap()[0].body["messages"][1]["content"],
+        raw["content"]
+    );
+    // A second Messages host is a possible issuer even when only one
+    // host's credentials are currently configured.
+    let catalogue = tokedex_catalogue::Catalogue::bundled().unwrap();
+    let shared = catalogue.compiled()["deploymentGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|g| {
+            g["enabled"] == true
+                && g["addressable"] != false
+                && g["clientDialectId"] == "anthropic.messages"
+                && g["deploymentIds"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(|id| {
+                        let deployment = catalogue.deployment(id.as_str().unwrap()).unwrap();
+                        deployment["enabled"] == true
+                            && matches!(
+                                deployment["providerId"].as_str(),
+                                Some("anthropic" | "azure")
+                            )
+                            && deployment["operations"]
+                                .as_array()
+                                .unwrap()
+                                .iter()
+                                .any(|op| {
+                                    op["providerDialectId"] == "anthropic.messages"
+                                        && op["fidelityAdmission"]["degradationDecisions"]
+                                            .as_array()
+                                            .unwrap()
+                                            .iter()
+                                            .any(|rule| {
+                                                rule["clientDialectId"] == "anthropic.messages"
+                                                    && rule["degradationId"]
+                                                        .as_str()
+                                                        .unwrap()
+                                                        .starts_with("translate-hosted-web-search")
+                                            })
+                                })
+                    })
+                    .count()
+                    > 1
+        })
+        .expect("a Messages address with two search hosts");
+    let mut ambiguous = follow.clone();
+    ambiguous["model"] = shared["publicModelId"].clone();
+    let err = router.messages().create(ambiguous).await.unwrap_err();
+    assert!(err.to_string().contains("issuing deployment"), "{err}");
+    follow["messages"][1]["content"][2]["content"][0]["encrypted_content"] = json!("");
+    router.messages().create(follow).await.unwrap_err();
+    assert_eq!(transport.requests.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn signed_search_stream_keeps_one_handle_from_start_to_completion() {
+    let raw = signed_search_reply();
+    let mut start = raw.clone();
+    start["content"] = json!([]);
+    start["stop_reason"] = Value::Null;
+    start["usage"]["output_tokens"] = json!(0);
+    let mut frames = vec![json!({"type":"message_start","message":start})];
+    for (index, block) in raw["content"].as_array().unwrap().iter().enumerate() {
+        let mut start = block.clone();
+        let mut deltas = vec![];
+        if block["type"] == "thinking" {
+            start["thinking"] = json!("");
+            start["signature"] = json!("");
+            deltas.push(json!({"type":"thinking_delta","thinking":block["thinking"]}));
+            deltas.push(json!({"type":"signature_delta","signature":block["signature"]}));
+        } else if block["type"] == "server_tool_use" {
+            start["input"] = json!({});
+            deltas
+                .push(json!({"type":"input_json_delta","partial_json":block["input"].to_string()}));
+        } else if block["type"] == "text" {
+            start["text"] = json!("");
+            deltas.push(json!({"type":"text_delta","text":block["text"]}));
+        }
+        frames.push(json!({"type":"content_block_start","index":index,"content_block":start}));
+        for delta in deltas {
+            frames.push(json!({"type":"content_block_delta","index":index,"delta":delta}));
+        }
+        frames.push(json!({"type":"content_block_stop","index":index}));
+    }
+    frames.push(json!({"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":20}}));
+    frames.push(json!({"type":"message_stop"}));
+    let bytes = frames
+        .iter()
+        .map(|frame| {
+            format!(
+                "event: {}\ndata: {frame}\n\n",
+                frame["type"].as_str().unwrap()
+            )
+        })
+        .collect();
+    let (router, transport, model) = signed_search_router(bytes);
+    let request = json!({"model":model,"input":"Find.","tools":[{"type":"web_search_preview"}]});
+    let mut stream = router.responses().stream(request);
+    let mut events = vec![];
+    while let Some(event) = stream.next().await {
+        events.push(json!(event.unwrap()));
+    }
+    private_search_id(&json!(events));
+    let response = &events.last().unwrap()["response"];
+    let id = &response["output"][1]["id"];
+    assert!(id.as_str().unwrap().starts_with("srvtoolu_tokedex_v1_"));
+    for frame in ["response.output_item.added", "response.output_item.done"] {
+        assert!(
+            events
+                .iter()
+                .any(|e| e["type"] == frame && e["item"]["id"] == *id)
+        );
+    }
+    let mut history = vec![json!({"role":"user","content":"Find."})];
+    history.extend(response["output"].as_array().unwrap().iter().cloned());
+    history.push(json!({"role":"user","content":"Again."}));
+    let mut stream = router
+        .responses()
+        .stream(json!({"model":model,"input":history,"tools":[{"type":"web_search_preview"}]}));
+    while let Some(event) = stream.next().await {
+        event.unwrap();
+    }
+    assert_eq!(
+        transport.requests.lock().unwrap()[1].body["messages"][1]["content"],
+        raw["content"]
+    );
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import { createEngine, isCompiledGroupError, openAiChatDialectBinding, openAiResponsesDialectBinding, anthropicMessagesDialectBinding, googleGenerateContentDialectBinding } from '@tokedex/engine';
 import { getInstalledRuntime } from '@tokedex/provider-runtime-assets/installed-runtime';
-import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
+import { createInMemoryContinuationLeaseStore, type FidelityDecision } from '@tokedex/core/ir';
 import { OPENAI_COMPATIBLE_HOSTS } from '@tokedex/openai-compatible';
 import { isOpaqueGoogleToolContinuation, validateCompiledProviderConfiguration, type CompiledDeployment } from '@tokedex/provider-configuration';
 import {
@@ -29,6 +29,7 @@ import {
   providerHostedUnavailableReason,
   type OperatorModel,
 } from './index.js';
+import { withReviewedCustomTools } from './authority.js';
 
 const REGISTRIES = {
   reviewedAdapterRegistry: ADAPTER_REGISTRY_SNAPSHOT,
@@ -184,6 +185,19 @@ describe('provider-hosted custom model templates', () => {
   const responses = inventedDeployment({}, 'openai.responses', 'openai.bearer');
 
 
+  it('prefers Messages, then Responses, then Chat for declarations and preserves passthrough', () => {
+    const messages = inventedDeployment({}, 'anthropic.messages', 'openai.bearer');
+    const hosts = [chat, messages];
+    assert.equal(providerHostedTemplate(hosts, 'invented').deployment, messages);
+    assert.equal(providerHostedTemplate(hosts, 'invented', 'openai.chat-completions').deployment, chat);
+    assert.equal(providerHostedTemplate(hosts, 'invented', 'anthropic.messages').deployment, messages);
+    assert.deepEqual(providerHostedProtocols(hosts, 'invented', 'passthrough'), ['openai.chat-completions']);
+    assert.throws(() => providerHostedTemplate(hosts, 'invented', 'anthropic.messages', 'passthrough'), /cannot serve a custom model on anthropic.messages/u);
+    assert.equal(providerHostedTemplate([...hosts, responses], 'invented').deployment, messages);
+    assert.equal(providerHostedTemplate([chat, responses], 'invented').deployment, responses);
+    const other = { ...messages, providerApiOrigin: 'https://other.example' };
+    assert.throws(() => providerHostedTemplate([...hosts, other], 'invented', 'anthropic.messages'), /ambiguous API or credential/u);
+  });
   it('refuses a provider API with invalid slots, an invalid transport, a reserved key or two credentials for one protocol', () => {
     for (const overrides of [
       { slots: { region: { kind: 'host-label', pattern: '^[a-z]+$' } } },
@@ -237,6 +251,48 @@ describe('provider-hosted custom models', () => {
   const hosts = providers.flatMap((providerId) => providerHostedProtocols(installed, providerId).map((protocol) => ({ providerId, protocol })));
   const bindings = [openAiChatDialectBinding(), openAiResponsesDialectBinding(), anthropicMessagesDialectBinding(), googleGenerateContentDialectBinding()];
 
+  it('offers each Messages provider on its reviewed native APIs at its compatible origin', () => {
+    const active = installed.filter((deployment) => deployment.enabled);
+    const providers = new Set(active.filter((deployment) => deployment.operations.some((op) => op.providerDialectId === 'anthropic.messages'))
+      .map((deployment) => deployment.providerId));
+    assert.ok(providers.size > 0);
+    for (const provider of providers) {
+      const host = OPENAI_COMPATIBLE_HOSTS.find((row) => row.providerId === provider);
+      for (const protocol of ['openai.chat-completions', 'openai.responses', 'anthropic.messages'] as const) {
+        const expected = active.some((deployment) => deployment.providerId === provider
+          && (protocol === 'anthropic.messages' || !host || deployment.providerApiOrigin === host.origin)
+          && deployment.operations.some((op) => op.providerDialectId === protocol));
+        const select = () => providerHostedTemplate(installed, provider, protocol);
+        if (expected) assert.equal(select().protocol, protocol, provider);
+        else assert.throws(select, /cannot serve a custom model on/u, provider);
+      }
+    }
+  });
+
+
+  it('keeps instruction hoisting and effort translation without borrowing a sibling’s thinking budget rules', () => {
+    const host = hosts.find(({ protocol }) => protocol === 'anthropic.messages');
+    assert.ok(host);
+    const template = providerHostedTemplate(installed, host.providerId, host.protocol);
+    const decisions = installed.flatMap((deployment) => deployment.operations)
+      .filter((operation) => operation.providerDialectId === host.protocol)
+      .flatMap((operation) => operation.fidelityAdmission.degradationDecisions);
+    const retained = ['hoist-non-leading-instruction', 'approximate-reasoning-effort-manual-budget'];
+    const budget = ['forward-unhonoured-thinking-budget', 'approximate-adaptive-thinking-manual-budget'];
+    const inherited = (ids: string[]) => {
+      const degradationDecisions = ids.map((id) => {
+        const decision = decisions.find((entry) => entry.degradationId === id);
+        assert.ok(decision, id);
+        return decision;
+      });
+      const operation = { ...template.operation, fidelityAdmission: { ...template.operation.fidelityAdmission, degradationDecisions } };
+      const deployment = { ...template.deployment, operations: [operation] };
+      return providerHostedDegradations([deployment], { ...template, deployment, operation }).map((entry) => entry.degradationId);
+    };
+    assert.deepEqual(inherited([...retained, ...budget]), retained);
+    assert.deepEqual(inherited(budget), inherited([]));
+  });
+
   it('serves a provider-hosted model on every client API, translating with only the losses every reviewed model on its provider\'s API shares', () => {
     const hostedModels: HostModel[] = hosts.map(({ providerId, protocol }, index) => ({
       baseUrl: providerHostedTemplate(installed, providerId, protocol).deployment.providerApiOrigin,
@@ -248,11 +304,12 @@ describe('provider-hosted custom models', () => {
     const reasoningParameters: Readonly<Record<string, readonly string[]>> = {
       'openai.chat-completions': ['reasoning.effort'],
       'openai.responses': ['reasoning.effort', 'reasoning.summary', 'reasoning.context'],
-      'anthropic.messages': ['reasoning.effort', 'reasoning.mode', 'reasoning.thinking-budget-tokens'],
+      'anthropic.messages': ['reasoning.effort', 'reasoning.mode', 'reasoning.thinking-budget-tokens', 'continuation.signed-state-kind'],
       'google.generate-content': ['reasoning.thinking-budget-tokens', 'reasoning.include-thoughts'],
     };
     for (const deployment of authority.compiled.deployments) {
       const operation = deployment.operations[0]!;
+      assert.ok(operation.fidelityAdmission.degradationDecisions.every((decision) => decision.when.semanticFeatureId !== 'operational.custom-tool' || decision.defaultEligible !== false), deployment.providerId);
       const ceiling = ADAPTER_REGISTRY_SNAPSHOT.manifests.find(({ adapterId, adapterVersion }) => (
         adapterId === deployment.adapterManifestRef.adapterId && adapterVersion === deployment.adapterManifestRef.adapterVersion
       ))!.operations.find(({ operationId }) => operationId === operation.operationId)!.behaviorCeiling;
@@ -272,13 +329,15 @@ describe('provider-hosted custom models', () => {
         .filter((client) => client !== 'google.generate-content' || protocol === 'google.generate-content');
       assert.deepEqual(groups.map((group) => group.clientDialectId).sort(), clients.sort(), `${providerId} ${protocol}`);
       const template = providerHostedTemplate(installed, providerId, protocol);
-      // Every reviewed model on this API is approved for each loss taken; a loss approved for only some is never taken.
+      // Every reviewed model on this API is approved for each loss taken, a default approval covering its explicit form; a loss approved for only some is never taken.
       const siblings = installed.filter((deployment) => deployment.providerId === providerId && deployment.providerApiId === template.deployment.providerApiId)
         .flatMap((deployment) => deployment.operations.filter((operation) => operation.providerDialectId === protocol));
-      const shared = providerHostedDegradations(installed, template).map(key);
+      const taken = providerHostedDegradations(installed, template);
+      const shared = taken.map(key);
       for (const operation of siblings) {
-        const approved = new Set(operation.fidelityAdmission.degradationDecisions.map(key));
-        assert.ok(shared.every((decision) => approved.has(decision)), `${providerId} ${protocol}`);
+        assert.ok(taken.every((decision) => operation.fidelityAdmission.degradationDecisions.some((approved) => key(approved) === key(decision)
+          || (decision.defaultEligible === false && approved.defaultEligible !== false && approved.clientDialectId === decision.clientDialectId
+            && approved.when.semanticFeatureId === decision.when.semanticFeatureId && approved.when.canonicalPath === decision.when.canonicalPath))), `${providerId} ${protocol}`);
       }
       for (const group of groups) {
         assert.equal(singleWireOperation(group).providerDialectId, protocol);
@@ -341,6 +400,72 @@ describe('provider-hosted custom models', () => {
     assert.throws(() => compileOperatorAuthority([{ declaration: { ...declaration, upstreamModelId: served } }], REGISTRIES, bindings), /already serves/u);
     assert.throws(() => compileOperatorAuthority([{ declaration: { ...declaration, upstreamModelId: 'unlisted-upstream-model', credential: { environment: 'AA_OPERATOR_KEY_FIXTURE' } } }], REGISTRIES, bindings),
       /borrows its own provider's key/u);
+  });
+
+  it('drops custom tools on a client API whose string-function approximation no reviewed model there approves', () => {
+    const custom = { behaviorContractId: 'behavior.anthropic.messages.custom-roundtrip.v1', parameterBindings: [] };
+    const functions = { behaviorContractId: 'behavior.anthropic.messages.function-roundtrip.v1', parameterBindings: [] };
+    const approval = { degradationId: 'custom-tool-as-string-function', clientDialectId: 'openai.responses', when: { semanticFeatureId: 'operational.custom-tool', canonicalPath: '$.tools' } };
+    const hosted = (providerDialectId: string) => ({ template: { operation: { providerDialectId, continuationDomainId: `${providerDialectId}.conversation`, effectiveBehaviorBindings: [] } },
+      degradations: [approval] }) as unknown as Parameters<typeof withReviewedCustomTools>[1];
+    const kept = (providerDialectId: string, client: string) => withReviewedCustomTools([custom, functions], hosted(providerDialectId), client, BEHAVIOR_CONTRACT_REGISTRY_SNAPSHOT)
+      .map((binding) => binding.behaviorContractId);
+    assert.deepEqual(kept('anthropic.messages', 'openai.chat-completions'), [functions.behaviorContractId]);
+    assert.deepEqual(kept('anthropic.messages', 'openai.responses'), [custom.behaviorContractId, functions.behaviorContractId]);
+    assert.deepEqual(kept('openai.responses', 'openai.chat-completions'), [custom.behaviorContractId, functions.behaviorContractId]);
+  });
+
+  it('keeps custom tools for Chat with no policy or best effort on a provider whose reviewed models mix default and explicit approval, reports the loss, and refuses them under strict', async () => {
+    const approvals = (deployment: CompiledDeployment) => new Set(deployment.operations[0]!.fidelityAdmission.degradationDecisions
+      .filter((decision) => decision.clientDialectId === 'openai.chat-completions' && decision.when.semanticFeatureId === 'operational.custom-tool')
+      .map((decision) => decision.defaultEligible === false));
+    const host = hosts.find(({ providerId, protocol }) => protocol === 'anthropic.messages' && new Set(installed
+      .filter((deployment) => deployment.providerId === providerId && deployment.operations[0]!.providerDialectId === protocol)
+      .flatMap((deployment) => [...approvals(deployment)])).size === 2
+      && !providerHostedTemplate(installed, providerId, protocol).deployment.providerApiOrigin.includes('{'));
+    assert.ok(host, 'a Messages provider whose reviewed models approve Chat custom tools by default and only explicitly');
+    const template = providerHostedTemplate(installed, host.providerId, host.protocol);
+    const model: HostModel = { baseUrl: template.deployment.providerApiOrigin, declaration: { publicModelId: 'hosted/mixed', upstreamModelId: 'unlisted-upstream-model',
+      protocol: host.protocol, provider: host.providerId, credential: { provider: host.providerId }, listed: true, messages: { apiVersion: '2023-06-01', maxOutputTokens: 64 } } };
+    const authority = compileOperatorAuthority([model], REGISTRIES, bindings);
+    let calls = 0;
+    const engine = createEngine({ mode: 'compiled', compiled: {
+      input: authority.compiled,
+      composition: {
+        adapters: createOperatorAdapterRegistry(authority, {
+          baseUrl: (deployment: { readonly model: HostModel }) => deployment.model.baseUrl,
+          fetch: () => async (_request, init) => {
+            calls += 1;
+            const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+            return Response.json({ id: 'msg_hosted', type: 'message', role: 'assistant', model: body['model'],
+              content: [{ type: 'text', text: 'done' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } });
+          },
+        }),
+        projections: createOperatorProjectionRegistry(PROJECTION_CONTRACT_REGISTRY_SNAPSHOT, bindings, authority),
+        routingStrategies: createTrustedGatewayRoutingStrategyRegistry(ROUTING_STRATEGY_REGISTRY_SNAPSHOT),
+        behaviors: authority.capabilityAuthority, validator: { validate: validateCompiledProviderConfiguration },
+      },
+      ports: { ...operatorCredentialPorts(authority, { resolve: () => () => 'fixture-key', isReady: () => true },
+        { resolve: () => async (request) => request.headers, isReady: () => true }), continuationStore: createInMemoryContinuationLeaseStore() },
+    } });
+    const address = { tenantId: OPERATOR_TENANT_ID, clientDialectId: 'openai.chat-completions', publicModelId: 'hosted/mixed' };
+    const user = (content: string) => ({ type: 'message' as const, role: 'user' as const, content });
+    const followUp = [user('Apply it.'), { type: 'custom_tool_call' as const, assistantMessageId: 'msg_1', callId: 'call_1', callIdSource: 'provider' as const, name: 'patch', input: 'a patch' },
+      { type: 'custom_tool_call_output' as const, callId: 'call_1', output: 'applied' }, user('Now the next one.')];
+    const tools = [{ type: 'custom' as const, name: 'patch' }];
+    for (const turn of [{ input: 'Apply it.', tools }, { input: followUp, tools }, { input: followUp }]) {
+      for (const policy of [{}, { fidelity: 'best_effort' as const }]) {
+        const decisions: FidelityDecision[] = [];
+        calls = 0;
+        const served = await engine.respond(address, { model: 'hosted/mixed', ...turn, ...policy }, { ownerKey: 'owner', onFidelityDecision: (decision) => { decisions.push(decision); } });
+        assert.equal(served.responses[0]?.status, 'completed');
+        assert.equal(calls, 1);
+        assert.deepEqual(decisions.flatMap((decision) => decision.degradations.map((loss) => loss.feature)), ['custom tool']);
+      }
+      calls = 0;
+      await assert.rejects(engine.respond(address, { model: 'hosted/mixed', ...turn, fidelity: 'strict' }, { ownerKey: 'owner' }));
+      assert.equal(calls, 0);
+    }
   });
 
   it('lets a provider-hosted model opt into image input, and nothing else', () => {

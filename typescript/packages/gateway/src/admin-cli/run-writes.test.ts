@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { PROVIDER_VALUE, home, storeEnv, seeded, gateway, errorCode, files } from './run.fixtures.js';
 
-test('a provider credential is read from a protected file or stdin, sealed, and audited as control_cli', async (t) => {
+test('a provider credential is read from a protected file or stdin, sealed, and audited as control_cli', async () => {
   const root = home();
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
   const store = await seeded(root);

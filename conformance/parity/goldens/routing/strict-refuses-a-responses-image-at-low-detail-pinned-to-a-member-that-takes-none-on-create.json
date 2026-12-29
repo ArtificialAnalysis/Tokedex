@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/strict-refuses-a-responses-image-at-low-detail-pinned-to-a-member-that-takes-none-on-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "minimax"
+        },
+        "body": {
+          "model": "fixture/responses-signer-first",
+          "store": false,
+          "input": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "What is this?"
+                },
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+                  "detail": "low"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.input; an image asks for low or high detail, which the router cannot send to this model's provider; send x-tokedex-fidelity-policy: best_effort to have the image sent without it, or leave detail out",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.input; an image asks for low or high detail, which the router cannot send to this model's provider; send x-tokedex-fidelity-policy: best_effort to have the image sent without it, or leave detail out",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "777e5395b3002a385e9c8b7134ba691240b24aca0a4a2519ec6901a201a7422a"
+}

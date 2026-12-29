@@ -23,6 +23,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "novita-chat-completions--deepseek/deepseek-v4-flash-0731--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"novita:openai-chat\"}",
           "x-tokedex-model": "deepseek/deepseek-v4-flash-0731",
           "x-tokedex-provider": "novita",
           "x-tokedex-strategy": "routing.ordered.v1"
@@ -137,5 +138,5 @@
       }
     }
   },
-  "caseDigest": "82d8c1363da620ac6b500e77e24ad70908e796681f8386514355a949ab7a9510"
+  "caseDigest": "2af7cb2bf786d714beb66d47c9d3d813aa4a4d16359ccbf266813b8baee17fa2"
 }

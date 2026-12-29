@@ -6,6 +6,8 @@ import pytest
 
 from tokedex.codecs import search_results as search
 from tokedex.codecs.public import messages_request
+from tokedex.codecs.responses_cache import carried_breakpoints, drop_breakpoints
+from tokedex.core.ir import request_dict
 
 URL = "https://example.org/article"
 
@@ -152,3 +154,80 @@ def test_messages_replays_projected_actions(action: dict[str, Any]) -> None:
         }
     )
     assert request.model_dump(by_alias=True, exclude_unset=True)["input"][0]["action"] == expected
+
+
+def _marked_conversation(mark: dict[str, Any]) -> dict[str, Any]:
+    """A Messages request with a breakpoint on its tools and on every kind of block."""
+    found = {
+        "type": "web_search_result",
+        "title": "Reference",
+        "url": URL,
+        "encrypted_content": "x",
+    }
+    return {
+        "model": "fixture",
+        "max_tokens": 10,
+        "tools": [
+            {"type": "web_search_20250305", "name": "web_search", **mark},
+            {"name": "lookup", "input_schema": {"type": "object"}, **mark},
+        ],
+        "messages": [
+            {"role": "user", "content": [{"type": "text", "text": "Look ", **mark}]},
+            {
+                "role": "assistant",
+                "content": [
+                    {
+                        "type": "server_tool_use",
+                        "id": "srvtoolu_1",
+                        "name": "web_search",
+                        "input": {"query": "news"},
+                    },
+                    {
+                        "type": "web_search_tool_result",
+                        "tool_use_id": "srvtoolu_1",
+                        "content": [found],
+                        **mark,
+                    },
+                    {"type": "text", "text": "One moment.", **mark},
+                    {"type": "tool_use", "id": "toolu_1", "name": "lookup", "input": {}, **mark},
+                ],
+            },
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": "toolu_1",
+                        "content": [{"type": "text", "text": "found", **mark}],
+                        **mark,
+                    }
+                ],
+            },
+        ],
+    }
+
+
+def _without_router_ids(request: dict[str, Any]) -> dict[str, Any]:
+    """The request without the random IDs the router gives each answer it reads back."""
+    items = [
+        {key: value for key, value in item.items() if key not in {"assistantMessageId", "id"}}
+        for item in request["input"]
+    ]
+    return {**request, "input": items}
+
+
+def test_a_target_without_cache_marks_gets_the_request_as_if_none_had_been_placed() -> None:
+    marked = request_dict(
+        messages_request(_marked_conversation({"cache_control": {"type": "ephemeral"}}))
+    )
+    assert carried_breakpoints(marked) > 0
+    drop_breakpoints(marked)
+    assert carried_breakpoints(marked) == 0
+    assert "cache_control" not in str(marked)
+    plain = request_dict(messages_request(_marked_conversation({})))
+    assert _without_router_ids(marked) == _without_router_ids(plain)
+
+
+def test_a_null_cache_mark_marks_nothing() -> None:
+    null = request_dict(messages_request(_marked_conversation({"cache_control": None})))
+    assert carried_breakpoints(null) == 0

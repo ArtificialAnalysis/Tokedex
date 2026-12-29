@@ -1,0 +1,139 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "forced-tool-choice/a-json-schema-a-messages-host-ignores-best-effort",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-provider": "bitdeer"
+        },
+        "body": {
+          "model": "qwen/qwen4-35b-a3b",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Name a city."
+            }
+          ],
+          "max_tokens": 64,
+          "output_config": {
+            "format": {
+              "type": "json_schema",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.output.json_schema_unhonoured\",\"path\":\"$.text.format.type\",\"feature\":\"output.json-schema\",\"action\":\"forward_unhonoured\",\"source\":\"requested\",\"target\":\"unchanged\",\"reason\":\"The target receives the unchanged control without its honoring guarantee.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "Qwen/Qwen4-35B-A3B",
+          "x-tokedex-provider": "bitdeer",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "qwen/qwen4-35b-a3b",
+          "content": [
+            {
+              "type": "text",
+              "text": "ready λ"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api-inference.bitdeer.ai/v1/messages",
+      "body": {
+        "model": "Qwen/Qwen4-35B-A3B",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Name a city."
+          }
+        ],
+        "max_tokens": 64,
+        "output_config": {
+          "format": {
+            "type": "json_schema",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "effort": "xhigh"
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "ready λ",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "qwen/qwen4-35b-a3b",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "ef3f837d899343746b3bea08832aefdd09f4865843033404711ae79726eab72c"
+}

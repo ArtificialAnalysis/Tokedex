@@ -264,7 +264,7 @@ test('self-host smoke waits for a replica to learn the key minted on another', a
   try {
     const result = await runScript('self-host', gateways.map((gateway) => gateway.url));
     assert.equal(result.code, 0, result.output);
-    assert.equal(gateways[1]!.requests.filter((request) => request === 'GET /v1/models').length, 4);
+    assert.equal(gateways[1].requests.filter((request) => request === 'GET /v1/models').length, 4);
   } finally { await Promise.all(gateways.map((gateway) => gateway.close())); }
 });
 
@@ -296,7 +296,7 @@ test('self-host smoke fails at once when a replica refuses the minted key outrig
     const result = await runScript('self-host', gateways.map((gateway) => gateway.url));
     assert.equal(result.code, 1, result.output);
     assert.match(result.output, /answered the inference key minted on .* with HTTP 403/);
-    assert.equal(gateways[1]!.requests.filter((request) => request === 'GET /v1/models').length, 1);
+    assert.equal(gateways[1].requests.filter((request) => request === 'GET /v1/models').length, 1);
   } finally { await Promise.all(gateways.map((gateway) => gateway.close())); }
 });
 

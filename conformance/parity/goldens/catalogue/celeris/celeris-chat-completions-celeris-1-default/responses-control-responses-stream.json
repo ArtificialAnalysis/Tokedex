@@ -24,6 +24,7 @@
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "celeris-chat-completions--celeris-1--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"celeris:openai-chat\"}",
           "x-tokedex-model": "celeris-1",
           "x-tokedex-provider": "celeris",
           "x-tokedex-strategy": "routing.single.v1"

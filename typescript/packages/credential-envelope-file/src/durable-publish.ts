@@ -1,8 +1,6 @@
-// Atomic, durable publication of a secret file — extracted from the KEK writer
-// so every secret-bearing file uses ONE implementation rather
-// than a hand-copied durability routine per site (the cross-language-copy defect,
-// one level down). The verifier root, the config store, and the KEK all publish
-// through here.
+// Atomic, durable publication of a secret file. The verifier root, the config
+// store, and the KEK all publish through here, so there is ONE implementation
+// rather than a hand-copied durability routine per site.
 //
 // THE CONTRACT, and why each step is load-bearing:
 //
@@ -106,14 +104,14 @@ export function durablePublishSync(path: string, contents: string, options: Dura
 /**
  * Verify — and if necessary TIGHTEN — the permission bits of a secret path.
  *
- * THE DEFECT THIS CLOSES. `0700`/`0600` used to be applied only where a path was
- * CREATED. Custody that arrives any other way — restored from a backup, unpacked
- * from an archive, materialised by config management, copied by an operator,
- * inherited through a permissive umask on a pre-existing directory — kept
- * whatever mode it came with. A `0644` KEK beside a `0755` directory means every
- * local user can read the key that opens the credential rows, which is precisely
- * the protection this tier claims to provide, ineffective for exactly the
- * installs (restored, provisioned) most likely to be production ones.
+ * Applying `0700`/`0600` only where a path is CREATED is not enough. Custody that
+ * arrives any other way — restored from a backup, unpacked from an archive,
+ * materialised by config management, copied by an operator, inherited through a
+ * permissive umask on a pre-existing directory — keeps whatever mode it came
+ * with. A `0644` KEK beside a `0755` directory means every local user can read
+ * the key that opens the credential rows, which is precisely the protection this
+ * tier claims to provide, ineffective for exactly the installs (restored,
+ * provisioned) most likely to be production ones.
  *
  * TIGHTEN, DON'T MERELY REFUSE — the decision, recorded. Hard-failing on a
  * too-open file was the alternative and matches the surrounding fail-closed

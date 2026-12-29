@@ -11,7 +11,7 @@
           "authorization": "Bearer $api-key"
         },
         "body": {
-          "model": "sdk-qualification-f524f3594949c67ec3369eccbb0412ad",
+          "model": "sdk-qualification-d3460e9410ff0dd5a2335607fbe802c4",
           "messages": [
             {
               "role": "user",
@@ -28,17 +28,18 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "anthropic-messages--claude-fable-5--default",
-          "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "claude-fable-5",
-          "x-tokedex-provider": "anthropic",
+          "x-tokedex-deployment": "minimax-messages--MiniMax-M3--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "MiniMax-M3",
+          "x-tokedex-provider": "minimax",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
           "id": "$identity-0",
           "type": "message",
           "role": "assistant",
-          "model": "sdk-qualification-f524f3594949c67ec3369eccbb0412ad",
+          "model": "sdk-qualification-d3460e9410ff0dd5a2335607fbe802c4",
           "content": [
             {
               "type": "text",
@@ -58,9 +59,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.anthropic.com/v1/messages",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
       "body": {
-        "model": "claude-fable-5",
+        "model": "MiniMax-M3",
         "messages": [
           {
             "role": "user",
@@ -92,7 +93,7 @@
         }
       ],
       "id": "$identity-0",
-      "model": "sdk-qualification-f524f3594949c67ec3369eccbb0412ad",
+      "model": "sdk-qualification-d3460e9410ff0dd5a2335607fbe802c4",
       "role": "assistant",
       "stop_reason": "end_turn",
       "stop_sequence": null,
@@ -103,5 +104,5 @@
       }
     }
   },
-  "caseDigest": "dfdc974e4d70b626c1fab7e87098e393a385c033263ea8d3194db3e93e06085e"
+  "caseDigest": "e4a8e81b9afb70ba4de4687d922479681f05f4ce181f669cef3c6460b821a3e1"
 }

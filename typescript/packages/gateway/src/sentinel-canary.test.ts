@@ -41,7 +41,6 @@ import {
   V2_VIRTUAL_KEY_SECRET,
   MASTER_KEY,
   PROVIDER_SECRET,
-  SENTINELS,
   writeScimProvider,
   USER_MANAGEMENT_REVEAL_ROUTES,
   VIRTUAL_KEY,
@@ -421,15 +420,9 @@ describe('sentinel canary: no secret reaches any surface, and each is revealed o
   // ── the store at rest ──────────────────────────────────────────────────────
 
   it('THE STORE HOLDS NO SENTINEL AT ALL — the exposure is closed, not narrowed', () => {
-    // This used to be a "guard the guard" requiring the store to still hold
-    // each secret, so a scan that found nothing anywhere would be caught as
-    // broken rather than read as a pass. One by one the sentinels left the
-    // store — the provider key when it was sealed, the master key when it
-    // became a verifier, the plaintext virtual key when keys became
-    // verifier-only — and the honest statement is the inverse: NO sentinel is
-    // at rest in this file. The vacuous-pass risk moves to the PRESENCE pairs
-    // below (envelope, master verifier), each of which
-    // proves the value was in play by finding what replaced it.
+    // NO sentinel is at rest in this file. The PRESENCE pairs below (envelope,
+    // master verifier) prove each value was in play by finding what stands in for
+    // it, so a scan that found nothing anywhere cannot read as a pass.
     const store = laneFiles.find((f) => f.path === storePath);
     assert.ok(store !== undefined, 'the store file vanished');
     const held = findSentinels(store.text).map((hit) => hit.label);

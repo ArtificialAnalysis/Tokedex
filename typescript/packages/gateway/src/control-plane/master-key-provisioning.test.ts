@@ -29,6 +29,7 @@ import {
   resolveBootstrapMasterKey,
 } from './master-key-provisioning.js';
 import { buildCompiledStateFromAnswers, compiledCredentials, runFirstRunInit, runCompiledWizard, type PromptIo } from './wizard.js';
+import { runToExit } from '../compiled/built-cli.fixtures.js';
 import { createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
 import { ROOT_ENV, testEnv } from '../test-env.fixtures.js';
 
@@ -558,39 +559,17 @@ describe('shipped CLI: non-interactive first run', () => {
   });
 });
 
-const CLI_TIMEOUT_MS = 30_000;
-
 /** Boot the real CLI with NO terminal on stdin, and resolve when it exits. */
 function runCli(home: string): Promise<{ code: number | null; stdout: string; stderr: string }> {
-  return new Promise((resolve, reject) => {
-    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home };
-    // Explicitly cleared: a developer running the suite with a real master key
-    // exported would otherwise silently skip the arm under test.
-    delete env[MASTER_KEY_ENV];
+  const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home };
+  // Explicitly cleared: a developer running the suite with a real master key
+  // exported would otherwise silently skip the arm under test.
+  delete env[MASTER_KEY_ENV];
 
-    // `ignore` gives the child /dev/null on stdin — not a TTY, which is exactly
-    // what `docker run` without `-it`, a CI step and a piped invocation all look
-    // like.
-    const child = spawn(process.execPath, [BUILT_CLI], { env, stdio: ['ignore', 'pipe', 'pipe'] });
-
-    let stdout = '';
-    let stderr = '';
-    const deadline = setTimeout(() => {
-      child.kill('SIGKILL');
-      reject(new Error(`the CLI hung for ${CLI_TIMEOUT_MS}ms on a non-interactive first run\nstdout:\n${stdout}\nstderr:\n${stderr}`));
-    }, CLI_TIMEOUT_MS);
-
-    child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString('utf8')));
-    child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString('utf8')));
-    child.on('error', (error) => {
-      clearTimeout(deadline);
-      reject(error);
-    });
-    child.on('exit', (code) => {
-      clearTimeout(deadline);
-      resolve({ code, stdout, stderr });
-    });
-  });
+  // `runToExit` gives the child /dev/null on stdin — not a TTY, which is exactly
+  // what `docker run` without `-it`, a CI step and a piped invocation all look
+  // like.
+  return runToExit(process.execPath, [BUILT_CLI], { env });
 }
 
 /** Pipe a complete first-run script in one write and stop once the server boots. */

@@ -179,6 +179,7 @@ function requestModel(path: string, body: unknown): string | undefined {
 }
 
 function publicHeaders(options?: RouterNativeCallOptions, defaults?: Headers, routerOrder?: readonly string[]): Headers {
+  if (options?.onResponseProjectionReport) throw new TypeError('Response projection callbacks require an embedded Router. Use onResponseHeaders for a gateway.');
   if (options?.onFidelityDecision) throw new TypeError('Pre-dispatch fidelity callbacks require an embedded Router');
   const headers = new Headers(defaults);
   // Entries whose names differ only in case are one field sent twice, as

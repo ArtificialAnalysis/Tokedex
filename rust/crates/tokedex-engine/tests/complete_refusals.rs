@@ -210,6 +210,31 @@ const EVERY_SETTING: &str =
     "forced-choice-effort/strict-create-on-the-member-names-every-setting-it-refuses";
 
 #[tokio::test]
+async fn the_ready_sibling_explains_why_a_group_cannot_serve_the_request() {
+    let case = case(NO_KEY_PIN);
+    // The first host refuses a forced choice. Only the second has a key,
+    // and it accepts a forced choice but cannot honor adaptive thinking.
+    let (provider, key) = &case.members[1];
+    assert_eq!(&case.pin[0], provider);
+    let (engine, dispatches) = case.engine(std::slice::from_ref(key));
+    let providers = case
+        .members
+        .iter()
+        .map(|(id, _)| id.clone())
+        .collect::<Vec<_>>();
+    let refusal = case
+        .call(
+            &engine,
+            &providers,
+            Some(FidelityPolicy::Strict),
+            json!({"toolChoice":"required","reasoning":{"mode":"adaptive"}}),
+        )
+        .await;
+    assert_eq!(refused_paths(&refusal), ["$.reasoning.mode"]);
+    assert_eq!(dispatches.0.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
 async fn a_pin_to_a_provider_without_a_key_recommends_none_that_refuses_the_request_as_sent() {
     let case = case(NO_KEY_PIN);
     // The only keyed member refuses a forced tool choice; the pinned one has no key.

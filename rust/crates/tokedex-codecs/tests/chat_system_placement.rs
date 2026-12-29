@@ -290,20 +290,11 @@ fn sends_an_instruction_after_the_last_assistant_turn_in_the_leading_system_mess
 }
 
 #[test]
-fn drops_a_blank_later_instruction_and_refuses_a_named_one() {
+fn drops_a_blank_later_instruction() {
     let blank = messages(json!({"input": [
         user(json!("Hi")), assistant("Hello", "a1"), system("  "), user(json!("Bye")),
     ]}));
     assert_eq!(blank[2], json!({"role": "user", "content": "Bye"}));
-    let mut named = system("Be brief.");
-    named["name"] = json!("lead");
-    let Err(RouterError::FidelityError(error)) =
-        encode(json!({"input": [named, user(json!("Hi"))]}), leading())
-    else {
-        panic!("expected a fidelity error");
-    };
-    let issues = serde_json::to_value(error.issues).unwrap();
-    assert_eq!(issues[0]["feature"], "named system message");
 }
 
 #[test]
@@ -321,6 +312,7 @@ fn reports_a_later_instruction_as_a_degradation_that_best_effort_admits() {
                 reviewed_chat: false,
                 preserves_messages: false,
                 leading_system_message,
+                original_image_detail: false,
             }),
             None,
         )

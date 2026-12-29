@@ -10,7 +10,11 @@ from tokedex.catalogue import load_provider_facts, load_runtime
 from tokedex.codecs.canonical import (
     GOOGLE,
     MESSAGES,
+    RESPONSES,
     bound_chat_conventions,
+    chat_conventions,
+    chat_echo_issues,
+    chat_file_issues,
     chat_inlined_text_file,
     chat_named_choice_issues,
     chat_reasoning_include_issues,
@@ -20,7 +24,9 @@ from tokedex.codecs.canonical import (
     encode_request,
     file_name_issues,
     google_reasoning_include_issues,
+    holds_anthropic_reasoning,
     ignored_messages_controls,
+    image_detail_paths,
     messages_cache_hint_mapped,
     project_flat_chat_body,
     refuse,
@@ -34,9 +40,29 @@ from tokedex.codecs.chat_scope import (
     raw_chat_input_paths,
 )
 from tokedex.codecs.input_sources import inline_data_urls, input_requirements, source_parts
+from tokedex.codecs.instruction_items import at_written_paths, with_instruction_items_in_input
+from tokedex.codecs.request_issues import (
+    MESSAGE_NAME_FEATURE,
+    STRICT_TOOL_FEATURE,
+    UNKNOWN_FIELD_FEATURE,
+    cache_field_issues,
+    document_issues,
+    implied_request_notes,
+    in_report_order,
+    item_status_issues,
+    located_items,
+    message_name_issues,
+    original_image_detail_issues,
+    requests_document_citations,
+    signature_issues,
+    strict_tool_issues,
+    tool_result_issues,
+    uncarried_request_issues,
+    unknown_field_issues,
+)
 from tokedex.codecs.responses_cache import foreign_breakpoints
 from tokedex.codecs.xai import prepare_xai_request
-from tokedex.core._internal.json import is_array, is_object
+from tokedex.core._internal.json import is_array, is_object, object_value
 from tokedex.core.capabilities import ProviderCapability
 from tokedex.core.documents import with_fetched_document_placeholders
 from tokedex.core.errors import (
@@ -45,6 +71,7 @@ from tokedex.core.errors import (
 )
 from tokedex.core.ir import (
     CanonicalResponseRequest,
+    FidelityDegradation,
     FidelityError,
     FidelityIssue,
     FidelityPolicy,
@@ -100,26 +127,38 @@ def refused_beta_issues(
     ]
 
 
-def protocol_profile(facts: Json, dialect: str, provider: str) -> Json:
+def _base_profile(facts: Json, dialect: str, provider: str) -> Json:
     if dialect == "bedrock.converse":
         # Transport only: the codec's own profile, as TypeScript's Converse client declares it.
         from tokedex.codecs.bedrock_converse import PROFILE
 
-        return {**copy.deepcopy(PROFILE), "provider": provider}
+        return PROFILE
     if dialect == "cohere.chat":
         # Cohere's codec declares its own profile, as its TypeScript client does.
         from tokedex.codecs.cohere import PROFILE
 
-        return {**copy.deepcopy(PROFILE), "provider": provider}
+        return PROFILE
     key = "xai.responses" if provider == "xai" and dialect == "openai.responses" else dialect
-    profile = copy.deepcopy(facts["protocolProfiles"][key])
-    profile["provider"] = provider
+    return facts["protocolProfiles"][key]
+
+
+def _profile_id(profile: Json, dialect: str, provider: str) -> str:
     if dialect == "openai.chat-completions":
-        profile["id"] = (
-            "openai:chat_completions" if provider == "openai" else provider + ":openai-chat"
-        )
-    elif dialect == "openai.responses" and provider != "xai":
-        profile["id"] = provider + ":responses"
+        return "openai:chat_completions" if provider == "openai" else provider + ":openai-chat"
+    if dialect == "openai.responses" and provider != "xai":
+        return provider + ":responses"
+    return profile["id"]
+
+
+def protocol_profile_id(facts: Json, dialect: str, provider: str) -> str:
+    # Admission and continuation need the identity only, even on a refusal.
+    return _profile_id(_base_profile(facts, dialect, provider), dialect, provider)
+
+
+def protocol_profile(facts: Json, dialect: str, provider: str) -> Json:
+    profile = copy.deepcopy(_base_profile(facts, dialect, provider))
+    profile["provider"] = provider
+    profile["id"] = _profile_id(profile, dialect, provider)
     return profile
 
 
@@ -250,6 +289,7 @@ class RequestAnalysis:
         stream: bool = False,
         prompt_cache_placement: str | None = None,
         flat_chat: bool = False,
+        count_tokens: bool = False,
         fidelity: FidelityPolicy = "strict",
     ) -> tuple[Json, Json]:
         request = inline_data_urls(request)
@@ -259,6 +299,7 @@ class RequestAnalysis:
         deployment = self._deployment(
             chat_wire_model(original, self.dialect, self.name) if flat_chat else request["model"]
         )
+        deployment["_countTokens"] = count_tokens
         if self._max_output_tokens is not None:
             deployment["limits"]["maxOutputTokens"] = self._max_output_tokens
         if self._messages_wire is not None:
@@ -398,15 +439,17 @@ class RequestAnalysis:
         if self.dialect == "openai.chat-completions":
             options: Json = value.get("providerOptions") or Json()
             other: Json = options.get("other") or Json()
-            incoming: Json = other.get("openai") or Json()
-            selected: Json = other.get(self.name) or Json()
-            if not defaults and not (self.name != "openai" and incoming):
+            if not defaults and not (self.name != "openai" and other.get("openai")):
                 return request
+            # The caller's own fields keep the name the caller gave them, so a refusal can say it.
+            namespace = (
+                "openai" if other.get(self.name) is None and other.get("openai") else self.name
+            )
             value["providerOptions"] = {
                 **options,
                 "other": {
                     **{key: child for key, child in other.items() if key != "openai"},
-                    self.name: {**defaults, **(selected if self.name in other else incoming)},
+                    namespace: {**defaults, **(other.get(namespace) or Json())},
                 },
             }
         elif defaults:
@@ -451,17 +494,29 @@ class RequestAnalysis:
         *,
         flat_chat: bool = False,
         native_messages: bool = False,
+        count_tokens: bool = False,
         native_betas: Sequence[str] = (),
+        custom_names: Collection[str] = (),
     ) -> Json:
         """Report how the request maps to this provider; ``native_betas`` are the beta
-        tokens a native Messages request carries in its ``anthropic-beta`` header."""
+        tokens a native Messages request carries in its ``anthropic-beta`` header, and
+        ``custom_names`` the custom tools the request already declares as functions."""
         profile = self.profile()
         effective = self.with_defaults(request)
-        original = request_dict(effective)
+        asked = request_dict(effective)
+        # What is found below is reported at the paths the caller wrote.
+        original = with_instruction_items_in_input(asked) if self.dialect == RESPONSES else asked
         prepared = (
             effective_chat_request(original, self.dialect, self.name) if flat_chat else original
         )
         features = _request_features(prepared, self.dialect, profile)
+        if self.dialect == MESSAGES:
+            takes = self.messages_wire(prepared["model"])
+            if takes.get("adaptiveThinking") == "absent" and (
+                takes.get("thinkingBudget") != "ignored"
+            ):
+                # A Claude model that takes only a manual budget summarizes its thinking anyway.
+                features.discard("reasoning.summary.auto")
         google_include = google_reasoning_include_issues(prepared, self._request_contract_id)
         if google_include:
             features.discard("responses.reasoning_encrypted_content")
@@ -469,24 +524,74 @@ class RequestAnalysis:
             prepared, parts=False
         ):
             features.discard("prompt_cache.breakpoint")
+        xai = self.name == "xai" and self.dialect == RESPONSES
+        if self.dialect == GOOGLE and policy != "strict":
+            history = prepared.get("input")
+            if is_array(history) and any(map(holds_anthropic_reasoning, history)):
+                features.add("responses.foreign_reasoning_replay")
+        # xAI's preparation can drop items, so these keep the caller's paths.
+        notes = [
+            *file_name_issues(prepared, self.dialect),
+            *document_issues(prepared, self.dialect),
+            *implied_request_notes(prepared, self.dialect),
+            *chat_echo_issues(prepared, self._deployment(prepared["model"])),
+            *cache_field_issues(prepared, self.dialect),
+            # xAI's preparation answers for a signed call itself.
+            *signature_issues(
+                prepared, self.dialect, calls_sent=policy == "best_effort" and not xai
+            ),
+        ]
+        if not xai:
+            notes.extend(item_status_issues(located_items(prepared), self.dialect, self.name))
+        uncarried = uncarried_request_issues(prepared, self.dialect, self.name, custom_names)
+
+        def chat_host() -> Json:
+            return chat_conventions(self._deployment(request.model), self.facts, self.chat_host)
+
+        names = message_name_issues(prepared, self.dialect, chat_host)
+        strict_tools = strict_tool_issues(prepared, self.dialect, flat_chat=flat_chat)
+        unknown = unknown_field_issues(prepared, self.dialect)
+        if names:
+            features.add(MESSAGE_NAME_FEATURE)
+        if unknown:
+            features.add(UNKNOWN_FIELD_FEATURE)
+        if strict_tools and not flat_chat:
+            features.add(STRICT_TOOL_FEATURE)
+        original_detail = original_image_detail_issues(prepared, self.dialect, self.name, chat_host)
+        # A host that takes instructions only ahead of the conversation is sent a later one there.
+        if _late_instruction(prepared) and self._hoists_instructions(
+            request.model, native_messages=native_messages
+        ):
+            features.add("responses.non_leading_instruction")
         xai_issues: list[FidelityIssue] = []
-        if self.name == "xai" and self.dialect == "openai.responses":
-            prepared, xai_features, xai_issues = prepare_xai_request(prepared, profile)
+        if xai:
+            prepared, xai_features, xai_issues = prepare_xai_request(prepared, profile, policy)
             features.update(xai_features)
         body: Json = {}
         reports = [
             fidelity_report(google_include, policy),
             fidelity_report(xai_issues, policy),
             fidelity_report(chat_reasoning_include_issues(prepared, self.dialect), policy),
-            fidelity_report(file_name_issues(prepared, self.dialect), policy),
+            fidelity_report(uncarried, policy),
+            fidelity_report(notes, policy),
+            fidelity_report(names, policy),
+            fidelity_report(unknown, policy),
+            fidelity_report(strict_tools, policy),
+            fidelity_report(original_detail, policy),
+            fidelity_report(chat_file_issues(prepared, self.dialect), policy),
             fidelity_report(chat_tool_attachment_issues(prepared, self.dialect), policy),
+            fidelity_report(tool_result_issues(prepared, self.dialect), policy),
             fidelity_report(
                 chat_named_choice_issues(prepared, self.dialect, self.chat_host or Json()), policy
             ),
             analyze_reasoning_effort(effective, profile),
             analyze_function_input_schemas(profile, _function_schema_targets(prepared)),
         ]
-        if self.dialect == MESSAGES and prepared.get("maxOutputTokens") is None:
+        if (
+            not count_tokens
+            and self.dialect == MESSAGES
+            and prepared.get("maxOutputTokens") is None
+        ):
             reports.append(
                 fidelity_report(
                     [
@@ -529,32 +634,11 @@ class RequestAnalysis:
             body, deployment = self.prepare(
                 original if flat_chat else prepared,
                 stream=request.stream is True,
+                count_tokens=count_tokens,
                 fidelity=policy,
                 flat_chat=flat_chat,
             )
             wire: Json = deployment.get("native", {}).get("messagesWire") or Json()
-            history = prepared.get("input")
-            # Anthropic, and a Chat model whose template takes system messages only at the
-            # start, carry a later instruction as text in the adjacent user turn.
-            hoists_instructions = (
-                self.dialect == MESSAGES
-                and (not native_messages or wire.get("midConversationSystem") != "accepted")
-            ) or (
-                self.dialect == "openai.chat-completions"
-                and {**(self.chat_host or Json()), **bound_chat_conventions(deployment)}.get(
-                    "systemMessages"
-                )
-                == "leading-only"
-            )
-            if hoists_instructions and is_array(history):
-                started = False
-                for item in history:
-                    if item["type"] == "message" and item["role"] in {"system", "developer"}:
-                        if started:
-                            features.add("responses.non_leading_instruction")
-                            break
-                    elif item["type"] != "context_compaction" or "encryptedContent" in item:
-                        started = True
             if (
                 self.dialect == MESSAGES
                 and (body.get("thinking") or Json()).get("type") == "enabled"
@@ -580,13 +664,14 @@ class RequestAnalysis:
                 features.update(signal for signal, _ in ignored)
                 reports.append(fidelity_report([issue for _, issue in ignored], policy))
         except FidelityError as error:
-            if policy == "strict" and any(
-                issue.code == "provider.fidelity.google.thought_signature_replay"
-                for issue in error.issues
+            known = [*uncarried, *xai_issues]
+            refused = [issue for issue in error.issues if issue not in known]
+            if self.dialect == GOOGLE and any(
+                issue.path.startswith("$.input[") for issue in refused
             ):
-                # The codec names the first unproven call, not a second root-level loss.
+                # The codec names the first item it can't replay, not a second root-level loss.
                 features.discard("responses.unsigned_replayed_call")
-            reports.append(fidelity_report(error.issues, policy))
+            reports.append(fidelity_report(refused, policy))
         if self.dialect == "openai.chat-completions":
             stream_issues: list[FidelityIssue] = []
             if stream_options.get("includeObfuscation") is not None:
@@ -639,10 +724,12 @@ class RequestAnalysis:
                         key in {"mode", "ttl"}
                         and body.get("prompt_cache_options", {}).get(key) == value
                     )
+                    # The encoder sends its raw fields, or has refused them.
+                    or (key == "extensions" and self.dialect == "openai.responses" and not xai)
                     for key, value in cache.items()
                 )
             if not carried:
-                if self.dialect == "openai.responses" and self.name == "xai":
+                if xai:
                     features.add("xai.prompt_cache_options")
                 elif self.dialect != "openai.responses" and not (
                     self.dialect == "openai.chat-completions" and self.name == "openai"
@@ -659,8 +746,8 @@ class RequestAnalysis:
         losses = evaluate_provider_degradations(profile, features, "best_effort")
         diagnosed = {
             (issue.code, issue.path)
-            for report in reports
-            for issue in report["issues"]
+            for entry in reports
+            for issue in entry["issues"]
             if issue.fidelity == "unsupported"
         }
         reports.extend(
@@ -691,10 +778,17 @@ class RequestAnalysis:
                 ),
             ]
         )
-        report = apply_provider_degradations(
-            profile, features, merge_fidelity_reports(*reports)["issues"], policy
-        )
-        issues = report["issues"]
+        diagnosis = in_report_order(merge_fidelity_reports(*reports)["issues"], self.dialect)
+        report = apply_provider_degradations(profile, features, diagnosis, policy)
+        # xAI's own losses come before those it shares with OpenAI.
+        own = {issue.code for issue in xai_issues}
+
+        def shared(loss: FidelityDegradation) -> bool:
+            return loss.code not in own
+
+        report["degradations"].sort(key=shared)
+        issues: list[FidelityIssue] = at_written_paths(report["issues"], asked, original)
+        report["degradations"] = at_written_paths(report["degradations"], asked, original)
         return {
             "issues": [issue.model_dump(by_alias=True, exclude_unset=True) for issue in issues],
             "decision": fidelity_decision(profile, report, policy).model_dump(
@@ -704,6 +798,18 @@ class RequestAnalysis:
             else None,
         }
 
+    def _hoists_instructions(self, model: str, *, native_messages: bool) -> bool:
+        if self.dialect == GOOGLE:
+            return True
+        if self.dialect == MESSAGES:
+            accepted = self.messages_wire(model).get("midConversationSystem") == "accepted"
+            return not (native_messages and accepted)
+        if self.dialect != "openai.chat-completions":
+            return False
+        # A Chat model whose template takes system messages only at the start.
+        host = {**(self.chat_host or Json()), **bound_chat_conventions(self._deployment(model))}
+        return host.get("systemMessages") == "leading-only"
+
     def _provider_control_issues(self, request: Json, profile: Json) -> list[FidelityIssue]:
         """Collect unsupported controls in their canonical diagnosis order.
 
@@ -712,10 +818,6 @@ class RequestAnalysis:
         """
         reasoning: Json = request.get("reasoning") or Json()
         control_issues: list[FidelityIssue] = []
-        if self.dialect != "openai.responses":
-            for field in ("background", "maxToolCalls", "prompt"):
-                if request.get(field) is not None:
-                    control_issues.append(FidelityIssue(path=f"$.{field}", feature=field))
         provider_options: Json = request.get("providerOptions") or Json()
         openai_options: Json = provider_options.get("openai") or Json()
         compiled_openai_chat = (
@@ -723,40 +825,13 @@ class RequestAnalysis:
             and self.name == "openai"
             and self._request_contract_id is not None
         )
-        if "openai" in provider_options and (
-            compiled_openai_chat or self.dialect in {GOOGLE, MESSAGES}
-        ):
+        if "openai" in provider_options and compiled_openai_chat:
             control_issues.append(
                 FidelityIssue(
-                    path="$.providerOptions"
-                    if self.dialect == GOOGLE
-                    else "$.providerOptions.openai",
+                    path="$.providerOptions.openai",
                     feature="provider options for another dialect",
                 )
             )
-        if self.dialect == "openai.responses" and self.name != "xai":
-            if openai_options.get("prediction") is not None:
-                control_issues.append(
-                    FidelityIssue(
-                        path="$.providerOptions.openai.prediction",
-                        feature="Chat prediction control",
-                    )
-                )
-            anthropic_options: Json = provider_options.get("anthropic") or Json()
-            if any(key != "betas" for key in anthropic_options):
-                control_issues.append(
-                    FidelityIssue(
-                        path="$.providerOptions.anthropic", feature="Anthropic options on Responses"
-                    )
-                )
-            for key in ("google", "other"):
-                if key in provider_options and (key == "google" or provider_options[key]):
-                    control_issues.append(
-                        FidelityIssue(
-                            path="$.providerOptions." + key,
-                            feature="provider options for another dialect",
-                        )
-                    )
         if self.dialect == "openai.chat-completions":
             host: Json = next(
                 (
@@ -800,7 +875,7 @@ class RequestAnalysis:
         ):
             control_issues.append(FidelityIssue(path="$.tools", feature="function tools"))
         if capabilities.get("structured_output") == "unsupported" and (
-            (request.get("text") or Json()).get("format", {}).get("type") not in {None, "text"}
+            _text_format(request) not in {None, "text"}
         ):
             control_issues.append(FidelityIssue(path="$.text.format", feature="structured output"))
         if capabilities.get("multimodal") == "unsupported":
@@ -857,12 +932,22 @@ class RequestAnalysis:
                     path="$.reasoning.includeThoughts", feature="Google thought-summary inclusion"
                 )
             )
-        if (
-            self.dialect in {MESSAGES, GOOGLE}
-            and request.get("include") is not None
-            and request["include"] != ["reasoning.encrypted_content"]
+        mode = reasoning.get("mode")
+        if self.dialect == MESSAGES and mode not in (None, "manual", "adaptive"):
+            control_issues.append(FidelityIssue(path="$.reasoning.mode", feature=mode))
+        elif (
+            self.dialect == GOOGLE
+            and mode is not None
+            and (mode != "adaptive" or reasoning.get("budgetTokens") is not None)
         ):
-            control_issues.append(FidelityIssue(path="$.include", feature="include"))
+            control_issues.append(
+                FidelityIssue(
+                    path="$.reasoning.mode",
+                    feature="Anthropic reasoning mode",
+                    code="provider.fidelity.google.reasoning_mode",
+                    reason="Gemini has no exact carrier for Anthropic manual/adaptive mode.",
+                )
+            )
         stream_options: Json = request.get("streamOptions") or Json()
         if (
             self.dialect in {GOOGLE, MESSAGES}
@@ -874,6 +959,18 @@ class RequestAnalysis:
                 )
             )
         return control_issues
+
+
+def _late_instruction(request: Json) -> bool:
+    """Whether a system or developer message follows the start of the conversation."""
+    started = False
+    for item, _ in located_items(request):
+        if item["type"] == "message" and item["role"] in {"system", "developer"}:
+            if started:
+                return True
+        elif item["type"] != "context_compaction" or "encryptedContent" in item:
+            started = True
+    return False
 
 
 def _function_schema_targets(request: Json) -> list[Json]:
@@ -925,6 +1022,8 @@ def _request_features(request: Json, dialect: str, profile: Json) -> set[str]:
             if reasoning["display"] == "omitted"
             else "reasoning.display"
         )
+    if dialect in {MESSAGES, GOOGLE} and image_detail_paths(request):
+        features.add("image.detail")
     if dialect in {MESSAGES, GOOGLE} and reasoning.get("summary") == "auto":
         features.add("reasoning.summary.auto")
     if dialect == GOOGLE and request.get("include") == ["reasoning.encrypted_content"]:
@@ -952,6 +1051,8 @@ def _request_features(request: Json, dialect: str, profile: Json) -> set[str]:
     anthropic_options: Json = options.get("anthropic") or Json()
     if dialect != MESSAGES and anthropic_options.get("betas"):
         features.add("request.anthropic_beta")
+    if dialect != MESSAGES and requests_document_citations(request):
+        features.add("document.citations")
 
     if dialect != MESSAGES and foreign_breakpoints(request):
         features.add("prompt_cache.breakpoint")
@@ -962,8 +1063,7 @@ def _request_features(request: Json, dialect: str, profile: Json) -> set[str]:
         features.add("tool_choice.named")
     elif request.get("tools"):
         features.add("tool_choice.auto")
-    text: Json = request.get("text") or Json()
-    if text.get("format", {}).get("type") == "json_schema":
+    if _text_format(request) == "json_schema":
         features.add(
             "structured_output.synthetic_forced_tool"
             if dialect == MESSAGES
@@ -971,3 +1071,7 @@ def _request_features(request: Json, dialect: str, profile: Json) -> set[str]:
             else "structured_output.native"
         )
     return features
+
+
+def _text_format(request: Json) -> Any:
+    return object_value(object_value(request.get("text")).get("format")).get("type")

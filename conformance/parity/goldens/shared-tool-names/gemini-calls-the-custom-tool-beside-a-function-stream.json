@@ -1,0 +1,352 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "shared-tool-names/gemini-calls-the-custom-tool-beside-a-function-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "google/gemini-3.8-flash",
+          "input": "Reply ready.",
+          "store": false,
+          "max_output_tokens": 64,
+          "tools": [
+            {
+              "type": "function",
+              "name": "note",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "type": "custom",
+              "name": "lookup"
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "google-generate-content--gemini-3.8-flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.google.custom_tool_as_string_function\",\"path\":\"$.tools\",\"feature\":\"custom tool\",\"action\":\"approximate\",\"source\":\"custom tool\",\"target\":\"string_input_function_tool\",\"reason\":\"The target has no custom tool, so supported unconstrained or text custom tools use a function tool with one string input; this adaptation does not support custom grammars.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"google:ai-studio:gemini\"}",
+          "x-tokedex-model": "gemini-3.8-flash",
+          "x-tokedex-provider": "google",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "sequence_number": 0,
+              "x-tokedex-fidelity-v1": {
+                "policy": "best_effort",
+                "providerProfileId": "google:ai-studio:gemini",
+                "fidelity": "lossy_transform",
+                "degradations": [
+                  {
+                    "code": "provider.degradation.google.custom_tool_as_string_function",
+                    "path": "$.tools",
+                    "feature": "custom tool",
+                    "action": "approximate",
+                    "source": "custom tool",
+                    "target": "string_input_function_tool",
+                    "reason": "The target has no custom tool, so supported unconstrained or text custom tools use a function tool with one string input; this adaptation does not support custom grammars."
+                  }
+                ]
+              },
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "model": "google/gemini-3.8-flash",
+                "status": "in_progress",
+                "output": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 1,
+              "output_index": 0,
+              "item": {
+                "type": "custom_tool_call",
+                "id": "$identity-1",
+                "status": "in_progress",
+                "call_id": "call_fixture",
+                "name": "lookup",
+                "input": ""
+              }
+            }
+          },
+          {
+            "event": "response.custom_tool_call_input.delta",
+            "data": {
+              "type": "response.custom_tool_call_input.delta",
+              "sequence_number": 2,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "delta": "value"
+            }
+          },
+          {
+            "event": "response.custom_tool_call_input.done",
+            "data": {
+              "type": "response.custom_tool_call_input.done",
+              "sequence_number": 3,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "input": "value"
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 4,
+              "output_index": 0,
+              "item": {
+                "type": "custom_tool_call",
+                "id": "$identity-1",
+                "status": "completed",
+                "call_id": "call_fixture",
+                "name": "lookup",
+                "input": "value"
+              }
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "type": "response.completed",
+              "sequence_number": 5,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "completed_at": 1767225600,
+                "model": "google/gemini-3.8-flash",
+                "status": "completed",
+                "output": [
+                  {
+                    "type": "custom_tool_call",
+                    "id": "$identity-1",
+                    "status": "completed",
+                    "call_id": "call_fixture",
+                    "name": "lookup",
+                    "input": "value"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 3,
+                  "output_tokens": 2,
+                  "total_tokens": 5,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 0
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse",
+      "body": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Reply ready."
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "maxOutputTokens": 64
+        },
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "note",
+                "parametersJsonSchema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "name": "lookup",
+                "parametersJsonSchema": {
+                  "type": "object",
+                  "properties": {
+                    "input": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "input"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "response": {
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "model": "google/gemini-3.8-flash",
+          "object": "response",
+          "output": [],
+          "status": "in_progress"
+        },
+        "sequence_number": 0,
+        "type": "response.created",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [
+            {
+              "action": "approximate",
+              "code": "provider.degradation.google.custom_tool_as_string_function",
+              "feature": "custom tool",
+              "path": "$.tools",
+              "reason": "The target has no custom tool, so supported unconstrained or text custom tools use a function tool with one string input; this adaptation does not support custom grammars.",
+              "source": "custom tool",
+              "target": "string_input_function_tool"
+            }
+          ],
+          "fidelity": "lossy_transform",
+          "policy": "best_effort",
+          "providerProfileId": "google:ai-studio:gemini"
+        }
+      },
+      {
+        "item": {
+          "call_id": "call_fixture",
+          "id": "$identity-1",
+          "input": "",
+          "name": "lookup",
+          "status": "in_progress",
+          "type": "custom_tool_call"
+        },
+        "output_index": 0,
+        "sequence_number": 1,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "value",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 2,
+        "type": "response.custom_tool_call_input.delta"
+      },
+      {
+        "input": "value",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 3,
+        "type": "response.custom_tool_call_input.done"
+      },
+      {
+        "item": {
+          "call_id": "call_fixture",
+          "id": "$identity-1",
+          "input": "value",
+          "name": "lookup",
+          "status": "completed",
+          "type": "custom_tool_call"
+        },
+        "output_index": 0,
+        "sequence_number": 4,
+        "type": "response.output_item.done"
+      },
+      {
+        "response": {
+          "completed_at": "$clock",
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "model": "google/gemini-3.8-flash",
+          "object": "response",
+          "output": [
+            {
+              "call_id": "call_fixture",
+              "id": "$identity-1",
+              "input": "value",
+              "name": "lookup",
+              "status": "completed",
+              "type": "custom_tool_call"
+            }
+          ],
+          "status": "completed",
+          "usage": {
+            "input_tokens": 3,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 2,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 5
+          }
+        },
+        "sequence_number": 5,
+        "type": "response.completed"
+      }
+    ]
+  },
+  "caseDigest": "7d774b2cb385df283478118349a2e4fe55568f7d3014643fee58c54794fc3d12"
+}

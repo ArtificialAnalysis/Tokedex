@@ -9,8 +9,9 @@ import {
   type InputContentPart,
   type ProviderProfile,
 } from '@tokedex/core/ir';
-import { decodeChatSdkRequest } from '../openai-chat/canonical.js';
-import { encodeGeminiRequest, GEMINI_PROFILE } from './canonical.js';
+import { decodeChatSdkRequest } from '../openai-chat/sdk/decode-request.js';
+import { encodeGeminiRequest } from './provider/encode-request.js';
+import { GEMINI_PROFILE } from './provider/profile.js';
 import { decodeCompiledGoogleGenerateContentRequest } from './compiled-native.js';
 
 // Gemini's per-clip video controls ride a canonical video part's Gemini

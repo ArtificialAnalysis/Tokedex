@@ -731,8 +731,52 @@ def redact_secrets_in_value(value: Any, secrets: Sequence[str | None]) -> Any:
     )
 
 
+def not_found_target(text: str, model: str) -> Literal["model", "unspecified", "other"]:
+    """Classify the bounded response before clipping the diagnostic preview."""
+    from tokedex.core._internal.json import is_array, is_object
+
+    if len(text.encode("utf-8")) > 64 * 1024:
+        return "other"
+    if not text.lstrip().startswith(("{", "[", '"')):
+        return "unspecified"
+    try:
+        body: Any = json.loads(text)
+    except (ValueError, RecursionError):
+        return "other"
+    root = body[0] if is_array(body) and body else body
+    if not is_object(root):
+        return "unspecified"
+    target: Literal["model", "unspecified"] = "unspecified"
+    for error in (root, root.get("error")):
+        if not is_object(error):
+            continue
+        if error.get("param") not in (None, "model"):
+            return "other"
+        if error.get("param") == "model":
+            target = "model"
+        for key in ("route", "path", "endpoint"):
+            if isinstance(error.get(key), str) and error[key]:
+                return "other"
+        for key in ("model", "model_id"):
+            identifier = error.get(key)
+            if not isinstance(identifier, str) or not identifier:
+                continue
+            if identifier != model:
+                return "other"
+            target = "model"
+        for key in ("code", "error_code", "type", "reason", "status"):
+            value = error.get(key)
+            if not isinstance(value, str):
+                continue
+            if value.lower() in {"route_not_found", "path_not_found"}:
+                return "other"
+            if value.lower() == "model_not_found":
+                target = "model"
+    return target
+
+
 def upstream_error_body(
-    status: int, text: str, secrets: Sequence[str | None] = ()
+    status: int, text: str, secrets: Sequence[str | None] = (), *, model: str | None = None
 ) -> dict[str, Any]:
     """Build the sanitized upstream error record for a failed response: the status, the redacted and
     truncated body, the extracted `error.message` when present, and a `truncated` flag when anything
@@ -748,6 +792,8 @@ def upstream_error_body(
     except (ValueError, RecursionError):
         pass
     result: dict[str, Any] = {"status": status, "body": scrubbed[:UPSTREAM_ERROR_BODY_MAX_CHARS]}
+    if status == 404 and model is not None:
+        result["notFound"] = not_found_target(text, model)
     message: Any = None
     if isinstance(parsed, dict):
         error = cast("dict[str, Any]", parsed).get("error", {})

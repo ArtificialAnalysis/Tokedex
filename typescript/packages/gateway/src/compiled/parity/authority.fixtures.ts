@@ -2,7 +2,7 @@
 // public aliases, narrowed to exactly the Groups a case family addresses.
 // Python and Rust read the sealed results from `conformance/parity/authorities.v1.json`;
 // only this TypeScript reference derives them from the catalogue.
-import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
+import { memberSlice, singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,14 +15,12 @@ import { validateCompiledAuthority } from '@tokedex/provider-runtime-assets/comp
 import { resolveAuthProfile } from '@tokedex/provider-runtime-assets/trusted-composition';
 
 import { REPOSITORY_ROOT } from '../../../../sdk/src/parity.fixtures.js';
+import { seededData } from '../../config/seeded-store.fixtures.js';
 
 import { GENERATION_DIALECTS, pickChatTemplate, pickOpenAiTemplate, servedOnEveryDialect } from './selection.js';
 
 export const CATALOGUE_PATH = join(REPOSITORY_ROOT, 'typescript/catalogue/production/expected/compiled.v1.json');
 const PROVIDER_FACTS_PATH = join(REPOSITORY_ROOT, 'typescript/catalogue/sdk-runtime/provider-facts.v1.json');
-
-/* eslint-disable @typescript-eslint/no-explicit-any -- the catalogue file is validated, then read as plain data */
-export type Authority = any;
 
 /** One public alias of the native authority: a client dialect served by one deployment's protocol. */
 export interface Cell {
@@ -36,7 +34,7 @@ export interface Cell {
 }
 
 export interface NativeData {
-  readonly authority: Authority;
+  readonly authority: any;
   readonly cells: any[];
   readonly geminiCell: any;
   readonly primary: string;
@@ -56,7 +54,7 @@ export function installedCatalogue(): any {
 }
 
 /** Keep exact admitted facts for the selected Groups and their full execution dependencies. */
-export function retainAuthorityClosure(authority: Authority, groupIds: readonly string[]): Authority {
+export function retainAuthorityClosure(authority: any, groupIds: readonly string[]): any {
   const requested = new Set(groupIds);
   const selected = authority.deploymentGroups.filter((group: any) => requested.has(group.groupId));
   assert.equal(selected.length, requested.size, 'every selected Group must exist');
@@ -128,23 +126,24 @@ export function retainAuthorityClosure(authority: Authority, groupIds: readonly 
  * union of its members', so another host's admission never carries over. A
  * differential is one deployment's.
  */
-export function servingAlone(authority: Authority, group: any, deploymentId: string): any {
+export function servingAlone(authority: any, group: any, deploymentId: string): any {
   assert.ok(group.deploymentIds.includes(deploymentId));
   if (group.deploymentIds.length === 1) return group;
-  const member = authority.deployments.find((row: any) => row.deploymentId === deploymentId)
-    ?.operations.find((operation: any) => operation.operationId === singleWireOperation<any>(group).operationId);
+  const deployment = authority.deployments.find((row: any) => row.deploymentId === deploymentId);
+  const slice = memberSlice<any>(group, deployment);
+  const member = deployment.operations.find((operation: any) => operation.operationId === slice.operationId);
   assert.ok(member, `${deploymentId} serves ${group.groupId}'s operation`);
   const single = authority.deploymentGroups.find((candidate: any) => candidate.routingStrategy.routingStrategyId === 'routing.single.v1');
   assert.ok(single, 'the authority installs single-attempt routing');
   const contracts = new Map<string, any>(authority.behaviorContractDefinitions.map((row: any) => [row.behaviorContractId, row]));
   const domains = new Map<string, any>(authority.parameterDomainDefinitions.map((row: any) => [row.parameterDomainId, row]));
-  const effectiveBehaviorBindings = memberSelections(singleWireOperation<any>(group).effectiveBehaviorBindings, member.effectiveBehaviorBindings, contracts, domains);
+  const effectiveBehaviorBindings = memberSelections(slice.effectiveBehaviorBindings, member.effectiveBehaviorBindings, contracts, domains);
   const exact = exactChatControlFeatures(effectiveBehaviorBindings, {
     getBehaviorContract: (id: string) => contracts.get(id),
     getParameterDomain: (id: string) => domains.get(id),
   });
   const { fidelityAdmission, reviewedDegradationApprovals } = deriveGroupOperationFidelity([member], group.projectionContract, exact);
-  const { reviewedDegradationApprovals: _spanning, ...operation } = singleWireOperation<any>(group);
+  const { reviewedDegradationApprovals: _spanning, ...operation } = slice;
   const capabilities = [...new Set(effectiveBehaviorBindings.map((binding: any) => contracts.get(binding.behaviorContractId)?.capabilityId)
     .filter((capability: unknown) => capability !== undefined))].sort();
   return {
@@ -154,7 +153,8 @@ export function servingAlone(authority: Authority, group: any, deploymentId: str
     routingStrategy: single.routingStrategy,
     routing: { ...group.routing, maxTotalNativeAttempts: 1 },
     totalNativeAttemptCeiling: 1,
-    operations: [{ ...operation, effectiveBehaviorBindings, fidelityAdmission, ...(reviewedDegradationApprovals === undefined ? {} : { reviewedDegradationApprovals }) }],
+    // Some hosts of one wire keep conversations apart, so the member's own domain names its.
+    operations: [{ ...operation, continuationDomainId: member.continuationDomainId, effectiveBehaviorBindings, fidelityAdmission, ...(reviewedDegradationApprovals === undefined ? {} : { reviewedDegradationApprovals }) }],
   };
 }
 
@@ -191,22 +191,30 @@ function memberSelections(selected: readonly any[], own: readonly any[], contrac
  * which Group, and what the narrowed copy admits, never depend on how many
  * other hosts that Group spans.
  */
-export function servedAloneOn(authority: Authority, dialect: string, deploymentId: string): any {
-  const byBindings = (a: any, b: any) => singleWireOperation<any>(b).effectiveBehaviorBindings.length - singleWireOperation<any>(a).effectiveBehaviorBindings.length;
+export function servedAloneOn(authority: any, dialect: string, deploymentId: string): any {
+  const deployment = authority.deployments.find((row: any) => row.deploymentId === deploymentId);
+  const byBindings = (a: any, b: any) => memberSlice<any>(b, deployment).effectiveBehaviorBindings.length - memberSlice<any>(a, deployment).effectiveBehaviorBindings.length;
   const richest = authority.deploymentGroups.filter((group: any) => group.clientDialectId === dialect && group.deploymentIds.includes(deploymentId)).sort(byBindings)[0];
   return richest === undefined ? undefined : servingAlone(authority, richest, deploymentId);
 }
 
-/** The authority with these Groups in place of the ones of the same id. */
-export function withGroups(authority: Authority, groups: readonly any[]): Authority {
+/** Intermediate input to retainAuthorityClosure, which seals and validates the narrowed result. */
+export function withGroups(authority: any, groups: readonly any[]): any {
   const byId = new Map(groups.map((group) => [group.groupId, group]));
-  return sealArtifact('compiled-provider-configuration.v1', {
+  return {
     ...unseal(authority), deploymentGroups: authority.deploymentGroups.map((group: any) => byId.get(group.groupId) ?? group),
-  } as never) as Authority;
+  };
+}
+
+export function withDeployments(authority: any, deployments: readonly any[]): any {
+  const byId = new Map(deployments.map((deployment) => [deployment.deploymentId, deployment]));
+  return sealArtifact('compiled-provider-configuration.v1', {
+    ...unseal(authority), deployments: authority.deployments.map((deployment: any) => byId.get(deployment.deploymentId) ?? deployment),
+  } as never) as any;
 }
 
 /** Placeholder credentials: every Deployment's key, every companion its signing profile requires, and every tenant slot value. */
-export function fixtureCredentials(authority: Authority, key: string): Record<string, string> {
+export function fixtureCredentials(authority: any, key: string): Record<string, string> {
   const credentials: Record<string, string> = {};
   for (const deployment of authority.deployments) {
     credentials[deployment.credentialResolverRef.reference] = key;
@@ -224,6 +232,12 @@ export function fixtureCredentials(authority: Authority, key: string): Record<st
 }
 
 let native: NativeData | undefined;
+
+/** The reference workers all use the same installed catalogue and native examples. */
+export async function prepareAuthorities(): Promise<void> {
+  catalogue = await seededData('catalogue', installedCatalogue);
+  native = await seededData('native', nativeAuthority);
+}
 /**
  * Independent public aliases (`fixture-<name>`) for one deployment of each
  * provider protocol, crossed with the three generation client dialects, plus
@@ -232,6 +246,30 @@ let native: NativeData | undefined;
 export function nativeAuthority(): NativeData {
   native ??= buildNativeAuthority(installedCatalogue());
   return structuredClone(native);
+}
+
+/**
+ * A cell on each client dialect for every provider protocol the native
+ * authority has none of. Only the gateway serves them here; a protocol the
+ * catalogue gains is covered from then on.
+ */
+export function otherProtocols(): Pick<NativeData, 'authority' | 'cells'> {
+  const { compiled } = installedCatalogue();
+  const covered = new Set(nativeAuthority().cells.map((cell: Cell) => cell.dialect));
+  const templates = new Map<string, any>();
+  for (const deployment of compiled.deployments.filter((row: any) => row.enabled)) {
+    for (const { providerDialectId } of deployment.operations) if (!covered.has(providerDialectId) && !templates.has(providerDialectId)) templates.set(providerDialectId, deployment);
+  }
+  const groups: any[] = [];
+  const cells: Cell[] = [];
+  for (const [protocol, { deploymentId, upstreamModelId }] of templates) for (const clientDialect of GENERATION_DIALECTS) {
+    const alone = servedAloneOn(compiled, clientDialect, deploymentId);
+    if (alone === undefined) continue;
+    const model = `fixture-${protocol.replace('.', '-')}`;
+    groups.push({ ...alone, groupId: `${model}-${clientDialect}`, publicModelId: model, discovery: { listed: true } });
+    cells.push({ name: protocol, model, clientDialect, dialect: protocol, upstreamModelId, deploymentId, refusedControls: [] });
+  }
+  return { cells, authority: retainAuthorityClosure({ ...compiled, deploymentGroups: [...compiled.deploymentGroups, ...groups] }, groups.map((group) => group.groupId)) };
 }
 
 /** The native authority of a validated catalogue file: the installed one, or a test's variant of it. */

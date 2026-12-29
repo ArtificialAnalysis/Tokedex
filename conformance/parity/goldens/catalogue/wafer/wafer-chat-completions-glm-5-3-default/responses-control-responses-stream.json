@@ -24,6 +24,7 @@
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "wafer-chat-completions--GLM-5.3--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"wafer:openai-chat\"}",
           "x-tokedex-model": "GLM-5.3",
           "x-tokedex-provider": "wafer",
           "x-tokedex-strategy": "routing.single.v1"

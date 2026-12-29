@@ -17,6 +17,7 @@ from tokedex.core._internal.streams import closing_stream
 from tokedex.core.ir import (
     CanonicalResponseRequest,
     CanonicalStreamEvent,
+    FidelityError,
     InvocationSecretRegistry,
     ModelInvocationResult,
     ModelStreamEvent,
@@ -26,11 +27,13 @@ from tokedex.core.json_schema import pydantic_to_strict_json_schema
 from tokedex.engine.provider_pin import (
     PROVIDER_ORDER_HEADER,
     PROVIDER_PIN_HEADER,
+    Served,
     call_provider_order,
     call_provider_pin,
     combine_header_lines,
 )
 from tokedex.engine.runtime import CallDeadline, CallOptions, CompiledEngine
+from tokedex.engine.unrequested_output import StreamedAnswer, answer_encoding_error
 from tokedex.providers.canonical import invalid_response
 from tokedex.sdk._client_options import requested_fidelity
 from tokedex.sdk._gateway import GatewayHost
@@ -190,21 +193,38 @@ class NativeResource(Resource, Generic[R, E]):
         try:
             request = self._decode(body, headers, registry)
             options = replace(options or CallOptions(), secrets=registry)
-            if self._invocation is not None:
-                async with closing_stream(
-                    self._engine.invoke(request, options, self._dialect)
-                ) as invocations:
-                    invocation = await anext(invocations)
-                    assert isinstance(invocation, ModelInvocationResult)
-                    return self._result.model_validate(self._invocation[0](invocation))
-            response = await self._engine.create(
-                request, options, dialects=(self._dialect,), deadline=deadline
-            )
-            return self._result.model_validate(
-                self._encode(
-                    gemini.serving_response(response), body["model"], **self._egress_options(body)
+            provider, observer = "provider", options.on_served
+
+            def served(serving: Served) -> None:
+                nonlocal provider
+                provider = serving.provider
+                if observer is not None:
+                    observer(serving)
+
+            options = replace(options, on_served=served)
+            output: list[Any] = []
+            try:
+                if self._invocation is not None:
+                    async with closing_stream(
+                        self._engine.invoke(request, options, self._dialect)
+                    ) as invocations:
+                        invocation = await anext(invocations)
+                        assert isinstance(invocation, ModelInvocationResult)
+                        output = [item for each in invocation.responses for item in each.output]
+                        return self._result.model_validate(self._invocation[0](invocation))
+                response = await self._engine.create(
+                    request, options, dialects=(self._dialect,), deadline=deadline
                 )
-            )
+                output = response.output
+                return self._result.model_validate(
+                    self._encode(
+                        gemini.serving_response(response),
+                        body["model"],
+                        **self._egress_options(body),
+                    )
+                )
+            except FidelityError as error:
+                raise answer_encoding_error(error, request, output, provider)
         finally:
             registry.dispose()
 
@@ -271,13 +291,18 @@ class NativeResource(Resource, Generic[R, E]):
                         yield self._event.model_validate(packet)
                 return
             registry = InvocationSecretRegistry()
+            answer: StreamedAnswer | None = None
             try:
                 request = self._decode(body, headers, registry)
                 scoped = replace(options or CallOptions(), secrets=registry)
+                answer = StreamedAnswer(request)
                 if self._invocation is not None:
                     async with closing_stream(
                         self._engine.invoke(
-                            request, scoped, self._dialect, projection=self._invocation[1]
+                            request,
+                            scoped,
+                            self._dialect,
+                            projection=answer.watch(self._invocation[1]),
                         )
                     ) as invocations:
                         async for packet in invocations:
@@ -289,14 +314,18 @@ class NativeResource(Resource, Generic[R, E]):
                         request,
                         scoped,
                         dialects=(self._dialect,),
-                        stream_projection=lambda: self._stream_projector(
-                            body["model"], self._egress_options(body)
+                        stream_projection=answer.watch(
+                            lambda: self._stream_projector(
+                                body["model"], self._egress_options(body)
+                            )
                         ),
                     )
                 ) as stream:
                     async for event in stream:
                         for value in getattr(event, "_public_events"):
                             yield self._event.model_validate(value)
+            except FidelityError as error:
+                raise answer.reported(error) if answer is not None else error
             finally:
                 registry.dispose()
 

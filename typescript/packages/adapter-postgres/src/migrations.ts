@@ -168,7 +168,7 @@ const MIGRATIONS: Readonly<Record<string, Migration>> = {
         await sql.raw(`ALTER TABLE aa_spans ALTER COLUMN ${column} DROP DEFAULT`).execute(db);
       }
     },
-    async down(db) {
+    async down() {
       // A downgrade cannot safely manufacture values for unknown historical
       // usage, so it deliberately leaves the additive nullable representation.
     },
@@ -606,7 +606,7 @@ export async function runMigrationHistory(db: Kysely<Database>, schema: string, 
       if (mode === 'check') return refusePending(await migratorStatus(migrator(pinned)));
       const { error } = await migrator(pinned).migrateToLatest();
       if (error !== undefined) throw error instanceof Error ? error : new Error(String(error));
-      return migratorStatus(migrator(pinned));
+      return await migratorStatus(migrator(pinned));
     } finally {
       await sql`SELECT pg_advisory_unlock(hashtext(${MIGRATION_LOCK_KEY}))`.execute(pinned);
     }

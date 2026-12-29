@@ -597,8 +597,9 @@ pub fn parse_error_message(body: &Value, raw_text: &str) -> String {
 }
 
 /// Inputs to [`provider_error_from_http`], transport-agnostic so both the
-/// provider HTTP client and the conformance vector tests can build them.
-#[derive(Debug, Clone)]
+/// provider HTTP client and the conformance vector tests can build them. It
+/// holds the key in the clear, so it has no `Debug` that could print one.
+#[derive(Clone)]
 pub struct HttpErrorParts<'a> {
     /// The HTTP status code.
     pub status: u16,

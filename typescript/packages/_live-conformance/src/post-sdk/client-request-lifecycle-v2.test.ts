@@ -114,9 +114,10 @@ test('an asynchronous oracle is rejected without waiting for its unresolved prom
       await outcome;
     },
   });
+  const neverSettles = (): unknown => new Promise<void>(() => undefined);
   const request = assert.rejects(lifecycle.submit(1));
   await delivered.promise;
-  await assert.rejects(lifecycle.finishTurn(1, () => new Promise<void>(() => undefined)));
+  await assert.rejects(lifecycle.finishTurn(1, neverSettles));
   await request;
   assert.equal(lifecycle.completed, false);
 });

@@ -488,6 +488,31 @@
       }
     },
     {
+      "name": "a model the provider does not serve moves on at once",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 404,
+        "subkind": "BadRequest"
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
       "name": "an authentication failure without a status moves on at once",
       "operation": "create",
       "followUp": true,

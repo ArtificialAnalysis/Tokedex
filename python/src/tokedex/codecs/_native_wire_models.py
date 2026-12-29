@@ -75,7 +75,7 @@ class Response(WireModel):
         WireResponseObjectToolChoiceVariant6,
         WireResponseObjectToolChoiceVariant7,
     ] = None
-    context_management: Union[None, list[WireReadonly]] = None
+    context_management: Union[None, list[WireReadonly2]] = None
     text: Union[None, WireResponseObjectTextVariant1] = None
     audio: Union[None, WireResponseObjectAudioVariant1] = None
     instructions: Union[None, str, list[WireResponseItem]] = None
@@ -90,7 +90,7 @@ class Response(WireModel):
     reasoning: Union[None, WireReasoning] = None
     include: Union[None, list[str]] = None
     top_logprobs: Union[None, int | float] = None
-    metadata: Union[None, WireReadonly4] = None
+    metadata: Union[None, WireReadonly5] = None
     service_tier: Union[None, str] = None
     modalities: Union[None, list[Union[Literal["text"], Literal["audio"]]]] = None
     seed: Union[None, int | float] = None
@@ -101,7 +101,7 @@ class Response(WireModel):
     user: Union[None, str] = None
     safety_identifier: Union[None, str] = None
     prompt: Union[None, WireResponseObjectPromptVariant1] = None
-    moderation: Union[None, WireReadonly] = None
+    moderation: Union[None, WireReadonly2] = None
 
     @property
     def output_text(self) -> str:
@@ -125,11 +125,11 @@ class ResponseFunctionCall(WireModel):
     arguments: str
     status: Union[str, None] = None
     namespace: Union[str, None] = None
-    caller: Union[WireReadonly, None] = None
+    caller: Union[None, WireReadonly2] = None
     extra_content: Union[WireResponseFunctionCallExtraContent, None] = None
 
 
-WireReadonly: TypeAlias = dict[str, Any]
+WireReadonly2: TypeAlias = dict[str, Any]
 
 
 class WireResponseFunctionCallExtraContent(WireModel):
@@ -151,6 +151,7 @@ class WireResponseObjectOutputItemVariant1(WireModel):
     id: str
     call_id: str
     output: Union[str, list[WireResponsePart]]
+    caller: Union[None, WireReadonly2] = None
     status: Union[str, None] = None
 
 
@@ -230,8 +231,8 @@ class WireResponsePartVariant4(WireModel):
 
     type: Literal["output_text"]
     text: str
-    annotations: Union[list[WireReadonly], None] = None
-    logprobs: Union[list[WireReadonly], None] = None
+    annotations: Union[list[WireReadonly2], None] = None
+    logprobs: Union[list[WireReadonly2], None] = None
 
 
 class WireResponsePartVariant5(WireModel):
@@ -300,6 +301,7 @@ class WireResponseObjectOutputItemVariant4(WireModel):
     name: str
     input: str
     namespace: Union[str, None] = None
+    caller: Union[None, WireReadonly2] = None
     status: Union[str, None] = None
 
 
@@ -310,6 +312,7 @@ class WireResponseObjectOutputItemVariant5(WireModel):
     id: str
     call_id: str
     output: Union[str, list[WireResponsePart]]
+    caller: Union[None, WireReadonly2] = None
     status: Union[str, None] = None
 
 
@@ -371,8 +374,8 @@ class ResponseOutputText(WireModel):
 
     type: Literal["output_text"]
     text: str
-    annotations: Union[list[WireReadonly], None] = None
-    logprobs: Union[list[WireReadonly], None] = None
+    annotations: Union[list[WireReadonly2], None] = None
+    logprobs: Union[list[WireReadonly2], None] = None
 
 
 class WireResponseOutputMessageContentItemVariant1(WireModel):
@@ -417,10 +420,10 @@ class WireResponseUsageInputTokensDetails(WireModel):
     cache_write_tokens: Union[int, None] = None
     audio_tokens: Union[int, None] = None
     image_tokens: Union[int, None] = None
-    cache_write_tokens_details: Union[WireReadonly2, None] = None
+    cache_write_tokens_details: Union[WireReadonly3, None] = None
 
 
-WireReadonly2: TypeAlias = dict[str, float]
+WireReadonly3: TypeAlias = dict[str, float]
 
 
 class WireResponseUsageOutputTokensDetails(WireModel):
@@ -546,14 +549,14 @@ class WireFunctionTool(WireModel):
     type: Literal["function"]
     name: str
     description: Union[None, str] = None
-    parameters: Union[None, WireReadonly6] = None
+    parameters: Union[None, WireReadonly] = None
     strict: Union[None, Literal[False], Literal[True]] = None
-    output_schema: Union[None, WireReadonly6] = None
+    output_schema: Union[None, WireReadonly] = None
     allowed_callers: Union[None, list[str]] = None
     defer_loading: Union[None, Literal[False], Literal[True]] = None
 
 
-WireReadonly6: TypeAlias = dict[str, Any]
+WireReadonly: TypeAlias = dict[str, Any]
 
 
 class WireResponseMcpTool(WireModel):
@@ -564,10 +567,10 @@ class WireResponseMcpTool(WireModel):
     server_url: Union[str, None] = None
     connector_id: Union[str, None] = None
     authorization: Union[str, None] = None
-    headers: Union[WireReadonly4, None] = None
+    headers: Union[WireReadonly5, None] = None
 
 
-WireReadonly4: TypeAlias = dict[str, str]
+WireReadonly5: TypeAlias = dict[str, str]
 
 
 class WireResponseWebSearchTool(WireModel):
@@ -707,7 +710,7 @@ class WireResponseFormatVariant1(WireModel):
 
     type: Literal["json_schema"]
     name: str
-    schema_: WireReadonly6 = Field(default=..., alias="schema")
+    schema_: WireReadonly = Field(default=..., alias="schema")
     strict: Union[None, Literal[False], Literal[True]] = None
     description: Union[str, None] = None
 
@@ -754,7 +757,7 @@ class WireResponseItemVariant1(WireModel):
     arguments: str
     status: Union[str, None] = None
     namespace: Union[str, None] = None
-    caller: Union[WireReadonly, None] = None
+    caller: Union[None, WireReadonly2] = None
     extra_content: Union[WireResponseItemVariant1ExtraContent, None] = None
 
 
@@ -777,6 +780,7 @@ class WireResponseItemVariant2(WireModel):
     id: Union[str, None] = None
     call_id: str
     output: Union[str, list[WireResponsePart]]
+    caller: Union[None, WireReadonly2] = None
     status: Union[str, None] = None
 
 
@@ -821,6 +825,7 @@ class WireResponseItemVariant5(WireModel):
     name: str
     input: str
     namespace: Union[str, None] = None
+    caller: Union[None, WireReadonly2] = None
     status: Union[str, None] = None
 
 
@@ -831,6 +836,7 @@ class WireResponseItemVariant6(WireModel):
     id: Union[str, None] = None
     call_id: str
     output: Union[str, list[WireResponsePart]]
+    caller: Union[None, WireReadonly2] = None
     status: Union[str, None] = None
 
 
@@ -878,10 +884,10 @@ class WireResponseObjectPromptVariant1(WireModel):
 
     id: str
     version: Union[str, None] = None
-    variables: Union[WireReadonly5, None] = None
+    variables: Union[WireReadonly6, None] = None
 
 
-WireReadonly5: TypeAlias = dict[str, Any]
+WireReadonly6: TypeAlias = dict[str, Any]
 
 
 class GeminiResponse(WireModel):
@@ -890,9 +896,9 @@ class GeminiResponse(WireModel):
     candidates: Union[list[WireGeminiResponseCandidatesItem], None] = None
     responseId: Union[str, None] = None
     modelVersion: Union[str, None] = None
-    usageMetadata: Union[WireReadonly6, None] = None
-    promptFeedback: Union[None, WireReadonly6] = None
-    modelStatus: Union[WireReadonly6, None] = None
+    usageMetadata: Union[WireReadonly, None] = None
+    promptFeedback: Union[None, WireReadonly] = None
+    modelStatus: Union[WireReadonly, None] = None
 
 
 class WireGeminiResponseCandidatesItem(WireModel):
@@ -901,13 +907,13 @@ class WireGeminiResponseCandidatesItem(WireModel):
     index: int
     content: Union[WireGeminiContent, None] = None
     finishReason: Union[str, None] = None
-    safetyRatings: Union[None, list[WireReadonly6]] = None
-    citationMetadata: Union[None, WireReadonly6] = None
+    safetyRatings: Union[None, list[WireReadonly]] = None
+    citationMetadata: Union[None, WireReadonly] = None
     finishMessage: Union[None, str] = None
-    groundingMetadata: Union[None, WireReadonly6] = None
-    urlContextMetadata: Union[None, WireReadonly6] = None
+    groundingMetadata: Union[None, WireReadonly] = None
+    urlContextMetadata: Union[None, WireReadonly] = None
     avgLogprobs: Union[None, float] = None
-    logprobsResult: Union[None, WireReadonly6] = None
+    logprobsResult: Union[None, WireReadonly] = None
     tokenCount: Union[None, float] = None
 
 
@@ -1000,7 +1006,7 @@ class WireGeminiPartVariant3Functioncall(WireModel):
 
     id: Union[str, None] = None
     name: str
-    args: Union[WireReadonly6, None] = None
+    args: Union[WireReadonly, None] = None
 
 
 class WireGeminiPartVariant4(WireModel):
@@ -1014,7 +1020,7 @@ class WireGeminiPartVariant4Functionresponse(WireModel):
 
     id: Union[str, None] = None
     name: str
-    response: WireReadonly6
+    response: WireReadonly
 
 
 class Message(WireModel):
@@ -1028,11 +1034,11 @@ class Message(WireModel):
     stop_reason: Union[None, str]
     stop_sequence: Union[None, str]
     usage: MessageUsage
-    stop_details: Union[None, WireReadonly] = None
-    container: Union[None, WireReadonly] = None
+    stop_details: Union[None, WireReadonly2] = None
+    container: Union[None, WireReadonly2] = None
     context_management: Union[None, WireMessageResponseContextManagementVariant1] = None
-    diagnostics: Union[None, WireReadonly] = None
-    input_transformations: Union[None, WireReadonly] = None
+    diagnostics: Union[None, WireReadonly2] = None
+    input_transformations: Union[None, WireReadonly2] = None
 
 
 WireMessageOutputBlock: TypeAlias = Union[
@@ -1052,7 +1058,7 @@ class TextBlock(WireModel):
     type: Literal["text"]
     text: str
     cache_control: Union[WireCacheControl, None] = None
-    citations: Union[list[WireReadonly], None] = None
+    citations: Union[list[WireReadonly2], None] = None
 
 
 class WireCacheControl(WireModel):
@@ -1068,7 +1074,8 @@ class WireMessageOutputBlockVariant1(WireModel):
     type: Literal["server_tool_use"]
     id: str
     name: Literal["web_search"]
-    input: WireReadonly
+    input: WireReadonly2
+    cache_control: Union[WireCacheControl, None] = None
     caller: Union[WireMessageOutputBlockVariant1Caller, None] = None
 
 
@@ -1083,6 +1090,7 @@ class WireMessageOutputBlockVariant2(WireModel):
 
     type: Literal["web_search_tool_result"]
     tool_use_id: str
+    cache_control: Union[WireCacheControl, None] = None
     caller: Union[WireMessageOutputBlockVariant2Caller, None] = None
     content: Union[
         list[WireMessageOutputBlockVariant2ContentVariant0Item],
@@ -1134,7 +1142,7 @@ class ToolUseBlock(WireModel):
     type: Literal["tool_use"]
     id: str
     name: str
-    input: WireReadonly
+    input: WireReadonly2
     signature: Union[str, None] = None
     cache_control: Union[WireCacheControl, None] = None
     caller: Union[WireToolUseBlockCaller, None] = None
@@ -1153,7 +1161,7 @@ class FallbackBlock(WireModel):
     type: Literal["fallback"]
     from_: WireFallbackBlockFrom = Field(default=..., alias="from")
     to: WireFallbackBlockTo
-    trigger: Union[None, WireReadonly] = None
+    trigger: Union[None, WireReadonly2] = None
 
 
 class WireFallbackBlockFrom(WireModel):
@@ -1262,7 +1270,7 @@ class WireMessageUsageFallbackCreditVariant1StatusVariant1(WireModel):
 class WireMessageResponseContextManagementVariant1(WireModel):
     """Generated native MessageResponseContextManagementVariant1 value."""
 
-    applied_edits: list[WireReadonly]
+    applied_edits: list[WireReadonly2]
 
 
 class MessageTokenCount(WireModel):
@@ -1280,7 +1288,10 @@ class ChatCompletion(WireModel):
     id: str
     created: int
     model: str
-    usage: ChatUsage
+    usage: Union[ChatUsage, None] = None
+    x_tokedex_fidelity_v1_: Union[WireFidelityDecision, None] = Field(
+        default=None, alias="x-tokedex-fidelity-v1"
+    )
     choices: list[ChatChoice]
 
 
@@ -1312,11 +1323,11 @@ class ChatChoice(WireModel):
 
     index: int
     finish_reason: str
-    logprobs: Union[None, WireReadonly3]
+    logprobs: Union[None, WireReadonly4]
     message: ChatCompletionMessage
 
 
-WireReadonly3: TypeAlias = dict[str, Any]
+WireReadonly4: TypeAlias = dict[str, Any]
 
 
 class ChatCompletionMessage(WireModel):
@@ -1447,7 +1458,7 @@ class ChatChunkChoice(WireModel):
     index: int
     delta: ChatDelta
     finish_reason: Union[None, str]
-    logprobs: Union[None, WireReadonly] = None
+    logprobs: Union[None, WireReadonly2] = None
 
 
 class ChatDelta(WireModel):
@@ -1491,113 +1502,116 @@ class ResponseStreamEvent(WireModel):
 
     type: Union[
         Union[
-            Literal["response.created"],
-            Literal["response.queued"],
-            Literal["response.in_progress"],
-            Literal["response.completed"],
-            Literal["response.incomplete"],
-            Literal["response.failed"],
+            Union[
+                Literal["response.created"],
+                Literal["response.queued"],
+                Literal["response.in_progress"],
+                Literal["response.completed"],
+                Literal["response.incomplete"],
+                Literal["response.failed"],
+            ],
+            Union[
+                Literal["response.output_text.delta"],
+                Literal["response.refusal.delta"],
+                Literal["response.function_call_arguments.delta"],
+                Literal["response.custom_tool_call_input.delta"],
+                Literal["response.reasoning_summary_text.delta"],
+                Literal["response.reasoning_text.delta"],
+                Literal["response.mcp_call_arguments.delta"],
+                Literal["response.code_interpreter_call_code.delta"],
+            ],
+            Union[
+                Literal["response.output_text.done"],
+                Literal["response.reasoning_text.done"],
+                Literal["response.reasoning_summary_text.done"],
+            ],
+            Literal["response.refusal.done"],
+            Union[
+                Literal["response.function_call_arguments.done"],
+                Literal["response.mcp_call_arguments.done"],
+            ],
+            Literal["response.custom_tool_call_input.done"],
+            Literal["response.code_interpreter_call_code.done"],
+            Union[Literal["response.audio.delta"], Literal["response.audio.transcript.delta"]],
+            Union[Literal["response.audio.done"], Literal["response.audio.transcript.done"]],
+            Union[Literal["response.output_item.added"], Literal["response.output_item.done"]],
+            Union[Literal["response.content_part.added"], Literal["response.content_part.done"]],
+            Union[
+                Literal["response.reasoning_summary_part.added"],
+                Literal["response.reasoning_summary_part.done"],
+            ],
+            Literal["response.output_text.annotation.added"],
+            Union[
+                Literal["response.file_search_call.in_progress"],
+                Literal["response.file_search_call.completed"],
+                Literal["response.file_search_call.failed"],
+                Literal["response.file_search_call.searching"],
+                Literal["response.file_search_call.interpreting"],
+                Literal["response.file_search_call.generating"],
+                Literal["response.web_search_call.in_progress"],
+                Literal["response.web_search_call.completed"],
+                Literal["response.web_search_call.failed"],
+                Literal["response.web_search_call.searching"],
+                Literal["response.web_search_call.interpreting"],
+                Literal["response.web_search_call.generating"],
+                Literal["response.computer_call.in_progress"],
+                Literal["response.computer_call.completed"],
+                Literal["response.computer_call.failed"],
+                Literal["response.computer_call.searching"],
+                Literal["response.computer_call.interpreting"],
+                Literal["response.computer_call.generating"],
+                Literal["response.code_interpreter_call.in_progress"],
+                Literal["response.code_interpreter_call.completed"],
+                Literal["response.code_interpreter_call.failed"],
+                Literal["response.code_interpreter_call.searching"],
+                Literal["response.code_interpreter_call.interpreting"],
+                Literal["response.code_interpreter_call.generating"],
+                Literal["response.image_generation_call.in_progress"],
+                Literal["response.image_generation_call.completed"],
+                Literal["response.image_generation_call.failed"],
+                Literal["response.image_generation_call.searching"],
+                Literal["response.image_generation_call.interpreting"],
+                Literal["response.image_generation_call.generating"],
+                Literal["response.mcp_call.in_progress"],
+                Literal["response.mcp_call.completed"],
+                Literal["response.mcp_call.failed"],
+                Literal["response.mcp_call.searching"],
+                Literal["response.mcp_call.interpreting"],
+                Literal["response.mcp_call.generating"],
+                Literal["response.mcp_list_tools.in_progress"],
+                Literal["response.mcp_list_tools.completed"],
+                Literal["response.mcp_list_tools.failed"],
+                Literal["response.mcp_list_tools.searching"],
+                Literal["response.mcp_list_tools.interpreting"],
+                Literal["response.mcp_list_tools.generating"],
+                Literal["response.local_shell_call.in_progress"],
+                Literal["response.local_shell_call.completed"],
+                Literal["response.local_shell_call.failed"],
+                Literal["response.local_shell_call.searching"],
+                Literal["response.local_shell_call.interpreting"],
+                Literal["response.local_shell_call.generating"],
+                Literal["response.shell_call.in_progress"],
+                Literal["response.shell_call.completed"],
+                Literal["response.shell_call.failed"],
+                Literal["response.shell_call.searching"],
+                Literal["response.shell_call.interpreting"],
+                Literal["response.shell_call.generating"],
+                Literal["response.apply_patch_call.in_progress"],
+                Literal["response.apply_patch_call.completed"],
+                Literal["response.apply_patch_call.failed"],
+                Literal["response.apply_patch_call.searching"],
+                Literal["response.apply_patch_call.interpreting"],
+                Literal["response.apply_patch_call.generating"],
+                Literal["response.tool_search_call.in_progress"],
+                Literal["response.tool_search_call.completed"],
+                Literal["response.tool_search_call.failed"],
+                Literal["response.tool_search_call.searching"],
+                Literal["response.tool_search_call.interpreting"],
+                Literal["response.tool_search_call.generating"],
+            ],
+            Literal["error"],
         ],
-        Union[
-            Literal["response.output_text.delta"],
-            Literal["response.refusal.delta"],
-            Literal["response.function_call_arguments.delta"],
-            Literal["response.custom_tool_call_input.delta"],
-            Literal["response.reasoning_summary_text.delta"],
-            Literal["response.reasoning_text.delta"],
-            Literal["response.mcp_call_arguments.delta"],
-            Literal["response.code_interpreter_call_code.delta"],
-        ],
-        Union[
-            Literal["response.output_text.done"],
-            Literal["response.reasoning_text.done"],
-            Literal["response.reasoning_summary_text.done"],
-        ],
-        Literal["response.refusal.done"],
-        Union[
-            Literal["response.function_call_arguments.done"],
-            Literal["response.mcp_call_arguments.done"],
-        ],
-        Literal["response.custom_tool_call_input.done"],
-        Literal["response.code_interpreter_call_code.done"],
-        Union[Literal["response.audio.delta"], Literal["response.audio.transcript.delta"]],
-        Union[Literal["response.audio.done"], Literal["response.audio.transcript.done"]],
-        Union[Literal["response.output_item.added"], Literal["response.output_item.done"]],
-        Union[Literal["response.content_part.added"], Literal["response.content_part.done"]],
-        Union[
-            Literal["response.reasoning_summary_part.added"],
-            Literal["response.reasoning_summary_part.done"],
-        ],
-        Literal["response.output_text.annotation.added"],
-        Union[
-            Literal["response.file_search_call.in_progress"],
-            Literal["response.file_search_call.completed"],
-            Literal["response.file_search_call.failed"],
-            Literal["response.file_search_call.searching"],
-            Literal["response.file_search_call.interpreting"],
-            Literal["response.file_search_call.generating"],
-            Literal["response.web_search_call.in_progress"],
-            Literal["response.web_search_call.completed"],
-            Literal["response.web_search_call.failed"],
-            Literal["response.web_search_call.searching"],
-            Literal["response.web_search_call.interpreting"],
-            Literal["response.web_search_call.generating"],
-            Literal["response.computer_call.in_progress"],
-            Literal["response.computer_call.completed"],
-            Literal["response.computer_call.failed"],
-            Literal["response.computer_call.searching"],
-            Literal["response.computer_call.interpreting"],
-            Literal["response.computer_call.generating"],
-            Literal["response.code_interpreter_call.in_progress"],
-            Literal["response.code_interpreter_call.completed"],
-            Literal["response.code_interpreter_call.failed"],
-            Literal["response.code_interpreter_call.searching"],
-            Literal["response.code_interpreter_call.interpreting"],
-            Literal["response.code_interpreter_call.generating"],
-            Literal["response.image_generation_call.in_progress"],
-            Literal["response.image_generation_call.completed"],
-            Literal["response.image_generation_call.failed"],
-            Literal["response.image_generation_call.searching"],
-            Literal["response.image_generation_call.interpreting"],
-            Literal["response.image_generation_call.generating"],
-            Literal["response.mcp_call.in_progress"],
-            Literal["response.mcp_call.completed"],
-            Literal["response.mcp_call.failed"],
-            Literal["response.mcp_call.searching"],
-            Literal["response.mcp_call.interpreting"],
-            Literal["response.mcp_call.generating"],
-            Literal["response.mcp_list_tools.in_progress"],
-            Literal["response.mcp_list_tools.completed"],
-            Literal["response.mcp_list_tools.failed"],
-            Literal["response.mcp_list_tools.searching"],
-            Literal["response.mcp_list_tools.interpreting"],
-            Literal["response.mcp_list_tools.generating"],
-            Literal["response.local_shell_call.in_progress"],
-            Literal["response.local_shell_call.completed"],
-            Literal["response.local_shell_call.failed"],
-            Literal["response.local_shell_call.searching"],
-            Literal["response.local_shell_call.interpreting"],
-            Literal["response.local_shell_call.generating"],
-            Literal["response.shell_call.in_progress"],
-            Literal["response.shell_call.completed"],
-            Literal["response.shell_call.failed"],
-            Literal["response.shell_call.searching"],
-            Literal["response.shell_call.interpreting"],
-            Literal["response.shell_call.generating"],
-            Literal["response.apply_patch_call.in_progress"],
-            Literal["response.apply_patch_call.completed"],
-            Literal["response.apply_patch_call.failed"],
-            Literal["response.apply_patch_call.searching"],
-            Literal["response.apply_patch_call.interpreting"],
-            Literal["response.apply_patch_call.generating"],
-            Literal["response.tool_search_call.in_progress"],
-            Literal["response.tool_search_call.completed"],
-            Literal["response.tool_search_call.failed"],
-            Literal["response.tool_search_call.searching"],
-            Literal["response.tool_search_call.interpreting"],
-            Literal["response.tool_search_call.generating"],
-        ],
-        Literal["error"],
+        str,
     ]
     sequence_number: int
     response: Union[Response, None] = None
@@ -1609,7 +1623,7 @@ class ResponseStreamEvent(WireModel):
     content_index: Union[int, None] = None
     summary_index: Union[int, None] = None
     delta: Union[str, None] = None
-    logprobs: Union[list[WireReadonly], None] = None
+    logprobs: Union[list[WireReadonly2], None] = None
     text: Union[str, None] = None
     refusal: Union[str, None] = None
     arguments: Union[str, None] = None
@@ -1632,7 +1646,7 @@ class ResponseStreamEvent(WireModel):
     ] = None
     part: Union[Union[WireResponsePart, WireResponseStreamEventPartVariant1], None] = None
     annotation_index: Union[int, None] = None
-    annotation: Union[WireReadonly, None] = None
+    annotation: Union[WireReadonly2, None] = None
     message: Union[str, None] = None
     param: Union[None, str] = None
 
@@ -1653,7 +1667,7 @@ class WireResponseStreamEventItemVariant0(WireModel):
     arguments: str
     status: Union[str, None] = None
     namespace: Union[str, None] = None
-    caller: Union[WireReadonly, None] = None
+    caller: Union[None, WireReadonly2] = None
     extra_content: Union[WireResponseStreamEventItemVariant0ExtraContent, None] = None
 
 
@@ -1676,6 +1690,7 @@ class WireResponseStreamEventItemVariant1(WireModel):
     id: str
     call_id: str
     output: Union[str, list[WireResponsePart]]
+    caller: Union[None, WireReadonly2] = None
     status: Union[str, None] = None
 
 
@@ -1720,6 +1735,7 @@ class WireResponseStreamEventItemVariant4(WireModel):
     name: str
     input: str
     namespace: Union[str, None] = None
+    caller: Union[None, WireReadonly2] = None
     status: Union[str, None] = None
 
 
@@ -1730,6 +1746,7 @@ class WireResponseStreamEventItemVariant5(WireModel):
     id: str
     call_id: str
     output: Union[str, list[WireResponsePart]]
+    caller: Union[None, WireReadonly2] = None
     status: Union[str, None] = None
 
 
@@ -1763,8 +1780,8 @@ class WireResponseStreamEventItemVariant7ContentItemVariant0(WireModel):
 
     type: Literal["output_text"]
     text: str
-    annotations: Union[list[WireReadonly], None] = None
-    logprobs: Union[list[WireReadonly], None] = None
+    annotations: Union[list[WireReadonly2], None] = None
+    logprobs: Union[list[WireReadonly2], None] = None
 
 
 class WireResponseStreamEventItemVariant7ContentItemVariant1(WireModel):
@@ -1846,11 +1863,11 @@ class MessageDelta(WireModel):
     thinking: Union[str, None] = None
     signature: Union[str, None] = None
     partial_json: Union[str, None] = None
-    citation: Union[WireReadonly, None] = None
+    citation: Union[WireReadonly2, None] = None
     stop_reason: Union[None, str] = None
     stop_sequence: Union[None, str] = None
-    stop_details: Union[None, WireReadonly] = None
-    container: Union[None, WireReadonly] = None
+    stop_details: Union[None, WireReadonly2] = None
+    container: Union[None, WireReadonly2] = None
 
 
 class WirePartial(WireModel):
@@ -1933,7 +1950,7 @@ class WirePartialFallbackCreditVariant1StatusVariant1(WireModel):
 class WireMessageStreamEventContextManagementVariant1(WireModel):
     """Generated native MessageStreamEventContextManagementVariant1 value."""
 
-    applied_edits: list[WireReadonly]
+    applied_edits: list[WireReadonly2]
 
 
 class WireMessageStreamEventError(WireModel):

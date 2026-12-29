@@ -19,7 +19,7 @@ import type { ControlAuditAction, ControlChangedField, ControlEventResource } fr
 import { GatewayError, isGatewayError } from '@tokedex/engine';
 import { ExclusiveFileLockTimeoutError } from '@tokedex/credential-envelope-file';
 import { parseGatewayBearerAuthorization } from '@tokedex/ports/gateway-credentials';
-import { isObject, narrowVirtualKey } from '../config/parse.js';
+import { isObject } from '../config/parse.js';
 import { nextStoreState, storeGenerationOf, storeRevisionIdentity, type StoreState } from '../config/store-state.js';
 import { CredentialVersionRegressionError, StoreGenerationConflictError, type StoreWriteOptions } from '../config/store.js';
 import type { EnvSource } from '@tokedex/engine';
@@ -30,7 +30,8 @@ import { AccessApiError } from '../access/contract/errors.js';
 import { narrowAdminAddressChanges, type AdminSourceEditPatch, type CompiledAddressManager, type DetachedRouterPlan } from '../compiled/admin-addresses.js';
 import { narrowModelToggleChanges } from '../compiled/toggle-changes.js';
 import { operatorDeclarationProvider, publicModelIdKey } from '../compiled/operator/declarations.js';
-import { isCustomMember, narrowAdminSourceRouting, operatorModelGroupId } from '../compiled/admin-configuration.js';
+import { isCustomMember } from '../compiled/admin-intent.js';
+import { narrowAdminSourceRouting, operatorModelGroupId } from '../compiled/admin-configuration.js';
 import type { StrategyTreeError } from '@tokedex/provider-configuration';
 import { readStrategyJson } from '../compiled/admin-strategies.js';
 import { AdminStrategyValidationError } from '../compiled/admin-intent-errors.js';
@@ -265,7 +266,7 @@ export function createControlPlaneApp(deps: ControlPlaneDeps) {
   const masterActor: CoordinatorActor = { kind: 'master_key', principal: deps.masterKeyVerifier, authMethod: 'bearer' };
   const actorOf = (c: Context): CoordinatorActor => deps.access?.actor(c) ?? masterActor;
 
-  // PREPARE → PERSIST → ACTIVATE (OBS1 hazard fix). Preparation runs the
+  // PREPARE → PERSIST → ACTIVATE. Preparation runs the
   // validateConfig gate and builds the next handler WITHOUT touching the running
   // gateway; a prepare-time Configuration failure is client-caused, so it
   // surfaces as 400 and nothing has changed. Persistence makes the candidate
@@ -1021,7 +1022,7 @@ function providerFieldValues(value: unknown): value is Readonly<Record<string, s
 }
 
 function readEnabled(body: unknown): boolean {
-  if (!isObject(body) || typeof body['enabled'] !== 'boolean') {
+  if (!isObject(body) || typeof body['enabled'] !== 'boolean' || Object.keys(body).length !== 1) {
     throw new GatewayError('BadRequest', 'body must be { "enabled": <boolean> }');
   }
   return body['enabled'];
@@ -1038,9 +1039,9 @@ function readSourceEditPatch(body: unknown): AdminSourceEditPatch {
   ) {
     throw new GatewayError('BadRequest', 'body must set at least one of { "enabled": <boolean>, "listed": <boolean>, "routing": { "providerOrder": [<provider id>] } | null }');
   }
-  if (record['routing'] === undefined || record['routing'] === null) return record as AdminSourceEditPatch;
+  if (record['routing'] === undefined || record['routing'] === null) return record;
   try {
-    return { ...record, routing: narrowAdminSourceRouting(record['routing']) } as AdminSourceEditPatch;
+    return { ...record, routing: narrowAdminSourceRouting(record['routing']) };
   } catch (error) {
     throw new GatewayError('BadRequest', error instanceof Error ? error.message : 'invalid source edit routing');
   }

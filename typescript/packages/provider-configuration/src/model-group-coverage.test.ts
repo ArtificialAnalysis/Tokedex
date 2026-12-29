@@ -4,7 +4,7 @@ import { test } from 'vitest';
 
 import { sealArtifact } from './artifact-digests.js';
 import { testCatalogue } from './catalogue-file.fixtures.js';
-import { strategyTreeDigest} from './compiler.js';
+import { strategyTreeDigest } from './compiler/strategy-identity.js';
 import {
   compileWithModelGroups,
   openAiPrices,

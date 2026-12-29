@@ -52,7 +52,7 @@
         "body": {
           "error": {
             "code": "provider_not_served",
-            "message": "None of the requested providers (deepseek) can serve this request. Providers that can serve it here: baseten, bitdeer, coreweave, crusoe, deepinfra, fireworks, makora, togetherai, verda, wafer.",
+            "message": "None of the requested providers (deepseek) can serve this request. Providers that can serve it here: baseten, bitdeer, coreweave, crusoe, deepinfra, digitalocean, fireworks, makora, siliconflow, togetherai, verda, wafer.",
             "type": "invalid_request_error",
             "param": "x-tokedex-provider",
             "providers": [
@@ -61,8 +61,10 @@
               "coreweave",
               "crusoe",
               "deepinfra",
+              "digitalocean",
               "fireworks",
               "makora",
+              "siliconflow",
               "togetherai",
               "verda",
               "wafer"
@@ -78,7 +80,7 @@
     "status": 422,
     "error": {
       "code": "provider_not_served",
-      "message": "None of the requested providers (deepseek) can serve this request. Providers that can serve it here: baseten, bitdeer, coreweave, crusoe, deepinfra, fireworks, makora, togetherai, verda, wafer.",
+      "message": "None of the requested providers (deepseek) can serve this request. Providers that can serve it here: baseten, bitdeer, coreweave, crusoe, deepinfra, digitalocean, fireworks, makora, siliconflow, togetherai, verda, wafer.",
       "type": "invalid_request_error",
       "param": "x-tokedex-provider",
       "providers": [
@@ -87,13 +89,15 @@
         "coreweave",
         "crusoe",
         "deepinfra",
+        "digitalocean",
         "fireworks",
         "makora",
+        "siliconflow",
         "togetherai",
         "verda",
         "wafer"
       ]
     }
   },
-  "caseDigest": "4e292a3fdf515d6ad670bed7af143ba3f2ee3b52400f0ab1f5f7f7e0271a0ae6"
+  "caseDigest": "c9e2053ad2dd3c1d7fe23c3608606b4e9bf5453a279ddd2ed72a4e88f0fd1137"
 }

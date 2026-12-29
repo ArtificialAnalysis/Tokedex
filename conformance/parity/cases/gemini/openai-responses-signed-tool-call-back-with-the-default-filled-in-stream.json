@@ -1,0 +1,114 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "gemini/openai-responses-signed-tool-call-back-with-the-default-filled-in-stream",
+  "source": "embedded Gemini matches the gateway native binding > openai.responses signed tool call back with the default filled in stream",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "fixture-google",
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "all": {
+                  "type": "boolean",
+                  "default": false
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ],
+        "input": [
+          {
+            "role": "user",
+            "content": "Look it up."
+          }
+        ]
+      }
+    },
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "fixture-google",
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "all": {
+                  "type": "boolean",
+                  "default": false
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ],
+        "input": [
+          {
+            "role": "user",
+            "content": "Look it up."
+          },
+          {
+            "type": "function_call",
+            "call_id": "$nativeCallId",
+            "name": "lookup",
+            "arguments": "{\"all\":false,\"key\":\"value\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "$nativeCallId",
+            "output": "found"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "data: {\"responseId\":\"google_fixture\",\"modelVersion\":\"gemini-3.1-pro-preview\",\"candidates\":[{\"index\":0,\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"id\":\"call_fixture\",\"name\":\"lookup\",\"args\":{\"key\":\"value\"}},\"thoughtSignature\":\"U0lHTkVE\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":3,\"candidatesTokenCount\":2,\"totalTokenCount\":5}}\n\n"
+    },
+    {
+      "text": "data: {\"responseId\":\"google_fixture\",\"modelVersion\":\"gemini-3.1-pro-preview\",\"candidates\":[{\"index\":0,\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"lookup complete\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":3,\"candidatesTokenCount\":2,\"totalTokenCount\":5}}\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 2
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

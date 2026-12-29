@@ -188,47 +188,6 @@
       },
       "status": 200
     },
-    "google/gemma-4-26B-A4B-it": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731 97 is prime.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_2167aa679962663f",
-        "model": "google/gemma-4-26B-A4B-it",
-        "object": "chat.completion",
-        "service_tier": null,
-        "system_fingerprint": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "audio_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
-      "status": 200
-    },
     "google/gemma-4-31B-it": {
       "body": {
         "choices": [
@@ -313,36 +272,6 @@
       },
       "status": 200
     },
-    "meta-llama/Llama-3.3-70B-Instruct": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731 \n97 is prime.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_d4c8bdc4440a14e4",
-        "model": "meta-llama/Llama-3.3-70B-Instruct",
-        "object": "chat.completion",
-        "usage": {
-          "completion_tokens": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "moonshotai/Kimi-K2.7-Code": {
       "body": {
         "choices": [
@@ -388,48 +317,6 @@
         }
       },
       "request_parameters": {},
-      "status": 200
-    },
-    "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731\n\n97 is prime.",
-              "reasoning": "The shell command executed successfully and output \"AA_MATRIX_TOOL_731\". Now I need to reply with that output plus the statement that 97 is prime.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_8c048c06e33a6acf",
-        "model": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B",
-        "object": "chat.completion",
-        "service_tier": null,
-        "system_fingerprint": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "audio_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
       "status": 200
     },
     "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B": {
@@ -492,47 +379,6 @@
           },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
-      "status": 200
-    },
-    "openai/gpt-oss-120b": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731 – 97 is prime.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_47cc960d84c9e06d",
-        "model": "openai/gpt-oss-120b",
-        "object": "chat.completion",
-        "service_tier": null,
-        "system_fingerprint": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "audio_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
             "cached_tokens": 0
           },
           "total_tokens": 0

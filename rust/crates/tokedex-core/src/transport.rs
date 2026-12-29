@@ -159,6 +159,7 @@ impl ReqwestTransport {
     }
 }
 impl Default for ReqwestTransport {
+    #[expect(clippy::disallowed_methods, reason = "this client refuses redirects")]
     fn default() -> Self {
         Self {
             client: reqwest::Client::builder()
@@ -198,6 +199,10 @@ impl HttpTransport for ReqwestTransport {
                                 } else { lookup.await }
                             } => addresses?,
                         };
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "pinned_document_client refuses redirects"
+            )]
             let builder = reqwest::Client::builder();
             #[cfg(test)]
             let builder = self
@@ -386,6 +391,14 @@ pub async fn checked_response(
     if (200..300).contains(&response.status) {
         return Ok(response);
     }
+    if response.status == 404 {
+        let bound = ErrorBodyBound {
+            maximum_bytes: 64 * 1024,
+            deadline: std::time::Duration::from_millis(250),
+        };
+        return checked_bounded_response(response, request, classify, sensitive_values, bound)
+            .await;
+    }
     let status = response.status;
     let headers = response.headers.clone();
     let bytes = response.collect(&request.provider, &request.model).await?;
@@ -430,7 +443,12 @@ pub fn classify_http_failure(
                 .map(Some),
         )
         .collect::<Vec<_>>();
-    let classification = classify(status, raw, text, headers, &secrets);
+    // The protocol classifier can reshape xAI's flat error for diagnostics.
+    let not_found = (status == 404).then(|| crate::errors::not_found_target(text, &request.model));
+    let mut classification = classify(status, raw, text, headers, &secrets);
+    if let Some(upstream) = &mut classification.upstream {
+        upstream.not_found = not_found;
+    }
     let request_id = classification
         .request_id
         .as_deref()

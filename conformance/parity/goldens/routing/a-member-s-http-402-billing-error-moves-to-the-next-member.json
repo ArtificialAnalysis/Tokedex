@@ -27,10 +27,11 @@
         "headers": {
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
-          "x-tokedex-deployment": "alibaba-messages--qwen4-35b-a3b--default",
+          "x-tokedex-deployment": "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-model": "qwen4-35b-a3b",
-          "x-tokedex-provider": "alibaba",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "Qwen/Qwen4-35B-A3B",
+          "x-tokedex-provider": "bitdeer",
           "x-tokedex-strategy": "routing.ordered.v1"
         },
         "events": [
@@ -110,9 +111,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://inference.makora.com/v1/messages",
+      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
       "body": {
-        "model": "Qwen/Qwen4-35B-A3B",
+        "model": "qwen4-35b-a3b",
         "messages": [
           {
             "role": "user",
@@ -136,9 +137,9 @@
     },
     {
       "method": "POST",
-      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
+      "url": "https://api-inference.bitdeer.ai/v1/messages",
       "body": {
-        "model": "qwen4-35b-a3b",
+        "model": "Qwen/Qwen4-35B-A3B",
         "messages": [
           {
             "role": "user",
@@ -217,5 +218,5 @@
       }
     ]
   },
-  "caseDigest": "1f8eb18fee8e51977bf523833e5aaa220ae34226ef0c30798da4d2683b9430b1"
+  "caseDigest": "e822d8c737aaa528672150fde5da0504cf99e658d7b35a96bbceeb34f2607d9b"
 }

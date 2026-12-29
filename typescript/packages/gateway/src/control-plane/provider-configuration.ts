@@ -1,6 +1,6 @@
 import { companionReferences, parseWorkloadIdentityPrincipal } from '@tokedex/core/provider-utils';
 import { workloadIdentityBindingCredentials } from '@tokedex/provider-runtime-assets/trusted-composition';
-import { identitySourcesFromEnv } from '../runtime/identity-sources.js';
+import { identitySourcesFromEnv } from './identity-sources.js';
 import { GatewayError, type EnvSource } from '@tokedex/engine';
 import type { AuthProfileDefinition, CatalogueArtifact } from '@tokedex/provider-configuration';
 import { normalizeTenantSlotValue, type TenantSlot } from '@tokedex/provider-configuration/tenant-slots';

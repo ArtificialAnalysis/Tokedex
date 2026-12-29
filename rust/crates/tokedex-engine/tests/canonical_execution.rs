@@ -207,7 +207,10 @@ async fn fidelity_veto_precedes_invocation_and_is_never_retried() {
         ResponseCallOptions {
             admit_fidelity: Some(Arc::new(|decision| {
                 Box::pin(async move {
-                    assert_eq!(decision.policy, tokedex_core::ir::FidelityPolicy::Strict);
+                    assert_eq!(
+                        decision.policy,
+                        tokedex_core::ir::FidelityPolicy::BestEffort
+                    );
                     Err(RouterError::Configuration {
                         subkind: ConfigurationErrorSubkind::UnsupportedRequest,
                         message: "caller veto".into(),
@@ -269,7 +272,7 @@ async fn low_level_stream_has_coordinates_fidelity_and_candidate_terminal() {
         values.push(value);
     }
     assert_eq!(values[0]["responseIndex"], 0);
-    assert_eq!(values[0]["fidelity"]["policy"], "strict");
+    assert_eq!(values[0]["fidelity"]["policy"], "best_effort");
     assert_eq!(
         values
             .iter()

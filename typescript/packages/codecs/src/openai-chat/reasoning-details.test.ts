@@ -3,7 +3,7 @@ import { test } from 'vitest';
 import type { OutputItem } from '@tokedex/core/ir';
 import { reasoningOrigin, withReasoningOrigin } from '../shared/reasoning-origin.js';
 import { chatReasoningCarrier, chatReasoningDetailItems } from './reasoning-details.js';
-import { canonicalizeCompiledOpenAiChatRequest } from './canonical.js';
+import { canonicalizeCompiledOpenAiChatRequest } from './sdk/reasoning-echo.js';
 
 const origin = { provider: 'invented-provider', continuationDomain: 'invented.conversation', model: 'invented-model' };
 const tokedex = { provider: origin.provider, continuation_domain: origin.continuationDomain, model: origin.model };

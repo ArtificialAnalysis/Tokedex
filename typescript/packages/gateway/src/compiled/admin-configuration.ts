@@ -8,6 +8,7 @@ import {
   canonicalJson,
   contentDigest,
   contentDigestOfCanonicalJson,
+  isFrozenJson,
   retargetAddressRoutes,
   sealArtifact,
   parseStrategyTreeValue,
@@ -19,14 +20,16 @@ import {
   type StrategyTree,
 } from '@tokedex/provider-configuration';
 import { GatewayError, modelGroupProviderLayers, providerAllowed } from '@tokedex/engine';
-import { deepFreeze, installedRouterDefinitions } from '@tokedex/provider-runtime-assets/trusted-composition';
+import { installedRouterDefinitions } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { isObject } from '../config/parse.js';
 import type { VirtualKey } from '../config/types.js';
 import { parsePublicModelId } from './public-model-id.js';
 import {
   assertStoredAuthoringIntegrity,
   compileStoredAuthoring,
+  freezeAuthoring,
   narrowCompiledGatewayAuthoring,
+  parsedDocument,
   type CompiledGatewayAuthoring,
   type InstalledMemberRoots,
 } from './authoring.js';
@@ -41,24 +44,21 @@ import {
 } from './admin-intent-errors.js';
 import { resolveAdminReferences } from './admin-references.js';
 import { MODEL_GROUP_FAILURE_CLASSES, deriveModelGroups, modelGroupSources, operatorModelGroupContext, type ModelGroupLabels } from './admin-model-groups.js';
+import {
+  type AdminIntent,
+  type AdminAddressEntry,
+  type AdminAddressTarget,
+  type AdminAddressRow,
+  type AdminAddressOrigin,
+  type AdminModelGroup,
+  isCustomMember,
+  type AdminSourceEdit,
+  type AdminModelGroupMember,
+  type AdminModelGroupEdit,
+  type AdminSourceRouting,
+} from './admin-intent.js';
 
 export const ADMIN_CONFIGURATION_SCHEMA_VERSION = 'admin-configuration.v2';
-
-export interface AdminSourceEdit {
-  readonly enabled?: boolean;
-  readonly listed?: boolean;
-  /**
-   * The operator's order for the Group's providers. Its members follow
-   * `providerOrder`; providers it leaves out keep their authored order after
-   * those it names. Absent, the Group keeps the catalogue's routing.
-   */
-  readonly routing?: AdminSourceRouting;
-}
-
-/** The operator's provider order for one Group. */
-export interface AdminSourceRouting {
-  readonly providerOrder: readonly string[];
-}
 
 /**
  * Whether an operator's provider order applies to a Group: one whose members
@@ -67,72 +67,6 @@ export interface AdminSourceRouting {
  */
 export function takesProviderOrder(group: Pick<DeploymentGroup, 'deploymentIds'>, providerOf: (deploymentId: string) => string | undefined): boolean {
   return groupProviders(group, providerOf).length > 1;
-}
-
-/** What an address serves: a reviewed source Group on its dialect, or an operator ModelGroup. */
-export type AdminAddressTarget = { readonly sourceGroupId: string } | { readonly modelGroupId: string };
-
-/**
- * One public model id on one dialect. `replaces` is the reviewed Group that held
- * the address when the entry was written, or null when none did, so a catalogue
- * update that moves or adds a reviewed holder stops the derivation instead of
- * silently changing what the address serves. A null target releases the address.
- */
-export interface AdminAddressEntry {
-  readonly target: AdminAddressTarget | null;
-  readonly replaces: string | null;
-  /** Overrides the target Group's own `listed` at this address only. */
-  readonly listed?: boolean;
-}
-
-export interface AdminCatalogueMember {
-  readonly providers?: readonly string[];
-  /** The reviewed source Group this member serves on each dialect. */
-  readonly sourceGroupIds: Readonly<Record<string, string>>;
-  /** The benchmarked variant a quality strategy ranks this member by. */
-  readonly rankingVariantId?: string;
-}
-
-/** A declared custom model, served through the operator tier on its own protocol only. */
-export interface AdminCustomMember {
-  readonly customModel: string;
-}
-
-export type AdminModelGroupMember = AdminCatalogueMember | AdminCustomMember;
-
-export function isCustomMember(member: AdminModelGroupMember): member is AdminCustomMember {
-  return 'customModel' in member;
-}
-
-/** An operator-authored ModelGroup: a ranked, fallible choice over reviewed Groups and declared custom models. */
-export interface AdminModelGroup {
-  /** Absent means all providers; a selected list only narrows member authority. */
-  readonly providers?: readonly string[];
-  readonly strategy: { readonly reviewed: { readonly modelGroupStrategyId: string; readonly modelGroupStrategyVersion: string } } | { readonly operator: string };
-  /** Authored order is the ordered strategy's order and every tie-break. */
-  readonly members: readonly AdminModelGroupMember[];
-  readonly maxRequestNativeAttempts: number;
-  /** An empty list routes by the strategy without ever moving to another member. */
-  readonly fallbackEligibleFailureClasses: readonly string[];
-  readonly enabled: boolean;
-  readonly listed: boolean;
-}
-
-export interface AdminModelGroupEdit {
-  readonly enabled?: boolean;
-  readonly listed?: boolean;
-}
-
-/** Sparse operator intent over the installed reviewed catalogue. */
-export interface AdminIntent {
-  readonly sourceEdits: Readonly<Record<string, AdminSourceEdit>>;
-  /** Keyed by dialect, then by public model id. */
-  readonly addresses: Readonly<Record<string, Readonly<Record<string, AdminAddressEntry>>>>;
-  /** Absent rather than empty, so intent without ModelGroups keeps its digests. */
-  readonly modelGroups?: Readonly<Record<string, AdminModelGroup>>;
-  readonly modelGroupStrategies?: Readonly<Record<string, StrategyTree>>;
-  /** Enable or list the reviewed ModelGroups; nothing else about them is editable. */
-  readonly modelGroupEdits?: Readonly<Record<string, AdminModelGroupEdit>>;
 }
 
 export {
@@ -219,6 +153,8 @@ export function createAdminConfiguration(
   assertStoredAuthoringIntegrity(baseline);
   const [aliases, ownCustomModels] = ownedCopy([normalizeAdminIntent(intent), customModels] as const);
   const { authoring, compiled } = deriveAdminAuthoring(baseline, aliases, roots);
+  // Derived here from the private baseline, so freezing it lets the store, its readers and verification share one value.
+  freezeAuthoring(authoring);
   const outputText = canonicalText(authoring);
   const baselineDigest = authoringDigestOf(baseline, baselineText);
   const inputsDigest = inputsDigestOf(baselineDigest, aliases);
@@ -272,24 +208,6 @@ export function targetId(target: AdminAddressTarget): string {
   return 'sourceGroupId' in target ? target.sourceGroupId : target.modelGroupId;
 }
 
-export type AdminAddressOrigin = 'reviewed' | 'repointed' | 'released' | 'added';
-
-/** One effective public address, as the derivation serves it. */
-export interface AdminAddressRow {
-  readonly clientDialectId: string;
-  readonly address: string;
-  /** The compiled Group or ModelGroup id. It belongs to the address, so a re-point keeps it. */
-  readonly groupId: string;
-  /** The reviewed Group or ModelGroup whose own address this is, if any. */
-  readonly reviewedHolder: string | null;
-  /** The reviewed Group serving the address; null when it is released or serves a ModelGroup. */
-  readonly sourceGroupId: string | null;
-  /** The ModelGroup serving the address, reviewed or operator-authored. */
-  readonly modelGroupId?: string;
-  readonly origin: AdminAddressOrigin;
-  readonly listed?: boolean;
-}
-
 export interface AdminAddressTable {
   readonly rows: readonly AdminAddressRow[];
   /** Entries and edits the installed catalogue cannot honour; the derivation refuses on the first. */
@@ -303,7 +221,7 @@ export interface AdminAddressTable {
  */
 export function adminAddressTable(installed: unknown, intent: AdminIntent): AdminAddressTable {
   const baseline = narrowCompiledGatewayAuthoring(installed);
-  const tenant = TenantConfigurationSchema.parse(baseline.tenantConfiguration);
+  const tenant = parsedDocument(TenantConfigurationSchema, baseline.tenantConfiguration);
   const resolved = resolveAdminReferences(baseline, intent);
   const table = addressTable(tenant.deploymentGroups, tenant.modelGroups ?? [], resolved.intent);
   return { rows: table.rows, problems: [...resolved.disabled.map((entry) => new AdminIntentError(entry.message)), ...table.problems] };
@@ -435,7 +353,7 @@ function deriveAdminClosure(installed: unknown, intent: AdminIntent, roots?: Ins
   const baseline = narrowCompiledGatewayAuthoring(installed);
   // Keep explicit disables for the compiler's referenced-Group refusal.
   intent = resolveAdminReferences(baseline, intent, { retainOperatorDisabledMembers: true }).intent;
-  const tenant = TenantConfigurationSchema.parse(baseline.tenantConfiguration);
+  const tenant = parsedDocument(TenantConfigurationSchema, baseline.tenantConfiguration);
   const { rows, problems } = addressTable(tenant.deploymentGroups, tenant.modelGroups ?? [], intent);
   if (problems[0] !== undefined) throw problems[0];
   const sources = new Map(tenant.deploymentGroups.map((group) => [group.groupId, group]));
@@ -460,7 +378,7 @@ function deriveAdminClosure(installed: unknown, intent: AdminIntent, roots?: Ins
     return [{ ...source, groupId: row.groupId, publicModelId: row.address, discovery: { ...source.discovery, listed }, routing }, ...targets.values()];
   });
   const detachedMembers = roots !== undefined && tenant.contentDigest === roots.tenantDigest
-    && CatalogueArtifactSchema.parse(baseline.catalogue).contentDigest === roots.catalogueDigest ? roots.members : [];
+    && parsedDocument(CatalogueArtifactSchema, baseline.catalogue).contentDigest === roots.catalogueDigest ? roots.members : [];
   const derived = deriveModelGroups({ tenant, context: operatorModelGroupContext(baseline, tenant, intent.modelGroupStrategies), rows, intent, served, edited, detachedMembers });
   const { revision: _revision, contentDigest: _contentDigest, modelGroups: _reviewedModelGroups, ...tenantBody } = tenant;
   const tenantConfiguration = TenantConfigurationSchema.parse(sealArtifact('tenant-configuration.v1', {
@@ -573,7 +491,8 @@ let keptBaseline: { readonly value: unknown; readonly text: string } | undefined
 function ownBaseline(installed: unknown): { readonly value: unknown; readonly text: string } {
   const text = canonicalJson(installed as JsonValue);
   if (keptBaseline?.text === text) return keptBaseline;
-  const value = deepFreeze(structuredClone(installed));
+  // The installed authoring is already immutable, so it is its own private copy.
+  const value = isFrozenJson(installed) ? installed : freezeAuthoring(structuredClone(installed as object));
   return keptBaseline = { value, text: canonicalJson(value as JsonValue) };
 }
 
@@ -776,7 +695,7 @@ function accessDelta(
     [...exposures.values()]
       .filter(
         (exposure) =>
-          active && exposure.enabled && (unrestricted || key.allowedModels!.includes(exposure.publicModelId)),
+          active && exposure.enabled && (unrestricted || key.allowedModels.includes(exposure.publicModelId)),
       )
       .map((exposure) => `${exposure.publicModelId}\0${exposure.clientDialectId}`)
       .sort();
@@ -862,7 +781,7 @@ function isExposureAddition(before: AdminExposure, after: AdminExposure): boolea
 
 /** A reviewed source Group with the operator's toggles applied, whatever addresses it holds. */
 export function adminSourceGroup(installed: unknown, intent: AdminIntent, groupId: string): DeploymentGroup | undefined {
-  const tenant = TenantConfigurationSchema.parse(narrowCompiledGatewayAuthoring(installed).tenantConfiguration);
+  const tenant = parsedDocument(TenantConfigurationSchema, narrowCompiledGatewayAuthoring(installed).tenantConfiguration);
   const group = tenant.deploymentGroups.find((candidate) => candidate.groupId === groupId);
   return group === undefined ? undefined : applySourceEdit(group, ownEntry(intent.sourceEdits, groupId), deploymentProviders(narrowCompiledGatewayAuthoring(installed).catalogue));
 }
@@ -909,7 +828,7 @@ function authoringDigestOf(authoring: CompiledGatewayAuthoring, text: string | u
   return text === undefined ? authoringDigest(authoring) : contentDigestOfCanonicalJson(AUTHORING_DIGEST_DOMAIN, text);
 }
 function authoringDependencyDocument(authoring: CompiledGatewayAuthoring): unknown {
-  const tenant = TenantConfigurationSchema.parse(authoring.tenantConfiguration);
+  const tenant = parsedDocument(TenantConfigurationSchema, authoring.tenantConfiguration);
   const {
     revision: _revision,
     contentDigest: _contentDigest,
@@ -1015,11 +934,11 @@ function semanticSubset(before: unknown, after: unknown, path: readonly string[]
 }
 /** Depends only on the address, so logs and observability follow an address across re-points. */
 function addressGroupId(clientDialectId: string, address: string): string {
-  return `admin-${contentDigest('admin-configuration.v2/address-group', { clientDialectId, address } as JsonValue).slice('sha256:'.length, 28)}`;
+  return `admin-${contentDigest('admin-configuration.v2/address-group', { clientDialectId, address }).slice('sha256:'.length, 28)}`;
 }
 /** Depends only on the Group serving an address and the route's reviewed target. */
 export function addressRouteGroupId(servedGroupId: string, targetGroupId: string): string {
-  return `admin-route-${contentDigest('admin-configuration.v2/address-route-group', { servedGroupId, targetGroupId } as JsonValue).slice('sha256:'.length, 28)}`;
+  return `admin-route-${contentDigest('admin-configuration.v2/address-route-group', { servedGroupId, targetGroupId }).slice('sha256:'.length, 28)}`;
 }
 /** The custom members of one compiled operator router: the ModelGroup one address serves on one dialect. */
 export interface RouterCustomMembers {
@@ -1055,7 +974,7 @@ export function operatorRoutedGroups(installed: unknown, intent: AdminIntent | u
   if (intent === undefined || routed.size === 0 || installed === undefined) return [...routed].map((groupId) => ({ groupId }));
   const authoring = narrowCompiledGatewayAuthoring(installed);
   // An order on a Group of one provider sets nothing, so the catalogue still set its routing.
-  const sources = new Map(TenantConfigurationSchema.parse(authoring.tenantConfiguration).deploymentGroups.map((group) => [group.groupId, group]));
+  const sources = new Map(parsedDocument(TenantConfigurationSchema, authoring.tenantConfiguration).deploymentGroups.map((group) => [group.groupId, group]));
   const providerOf = deploymentProviders(authoring.catalogue);
   return adminAddressTable(installed, intent).rows.flatMap((row) => {
     const source = row.sourceGroupId === null ? undefined : sources.get(row.sourceGroupId);
@@ -1095,7 +1014,7 @@ export function routerCustomMembers(intent: AdminIntent | undefined): readonly R
 
 /** Depends only on the ModelGroup and the address, as a Group's address id does. */
 export function operatorModelGroupId(modelGroupId: string, address: string): string {
-  return `admin-mg-${contentDigest('admin-configuration.v2/address-model-group', { modelGroupId, address } as JsonValue).slice('sha256:'.length, 28)}`;
+  return `admin-mg-${contentDigest('admin-configuration.v2/address-model-group', { modelGroupId, address }).slice('sha256:'.length, 28)}`;
 }
 function modelGroupDialects(modelGroup: ModelGroup): readonly string[] {
   return (modelGroup.models[0]?.deploymentGroups ?? []).map((entry) => entry.clientDialectId);

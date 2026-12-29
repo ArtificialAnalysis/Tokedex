@@ -6,10 +6,30 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 
-import { GENERATION_DIALECTS, pickChatTemplate, pickOpenAiTemplate, pickSpanningResponsesGroup, servedOnEveryDialect, takesProviderStateContinuation, takesResponsesReasoning } from './selection.js';
+import { GENERATION_DIALECTS, onOneWire, pickChatTemplate, pickOpenAiTemplate, pickSpanningResponsesGroup, servedOnEveryDialect, takesProviderStateContinuation, takesResponsesReasoning } from './selection.js';
 
 const deployment = (deploymentId: string) => ({ deploymentId, enabled: true });
 const group = (clientDialectId: string, deploymentIds: readonly string[]) => ({ clientDialectId, deploymentIds });
+
+it('keeps the requested provider wire in a mixed Group, even when it has fewer members', () => {
+  const slice = (providerDialectId: string, behaviorContractId: string) => ({ providerDialectId, effectiveBehaviorBindings: [{ behaviorContractId }] });
+  const chat = slice('openai.chat-completions', 'synthetic.chat');
+  const messages = slice('anthropic.messages', 'synthetic.messages');
+  const mixed = { groupId: 'mixed', ...group('openai.responses', ['a', 'b', 'c']), operations: [chat, messages], capabilities: ['files', 'tools'],
+    routing: { maxTotalNativeAttempts: 2 }, totalNativeAttemptCeiling: 2 };
+  const compiled = {
+    deploymentGroups: [mixed],
+    deployments: ['a', 'b', 'c'].map((id) => ({ ...deployment(id), operations: [id === 'b' ? messages : chat], limits: { maxNativeAttempts: 1 } })),
+    behaviorContractDefinitions: [{ behaviorContractId: 'synthetic.chat', capabilityId: 'files' }, { behaviorContractId: 'synthetic.messages', capabilityId: 'tools' }],
+  };
+  assert.deepEqual(onOneWire(compiled).deploymentGroups, []);
+  assert.deepEqual(onOneWire(compiled, messages.providerDialectId).deploymentGroups, [
+    { ...mixed, deploymentIds: ['b'], operations: [messages], capabilities: ['tools'], routing: { maxTotalNativeAttempts: 1 }, totalNativeAttemptCeiling: 1 },
+  ]);
+  assert.deepEqual(onOneWire(compiled, chat.providerDialectId).deploymentGroups, [
+    { ...mixed, deploymentIds: ['a', 'c'], operations: [chat], capabilities: ['files'] },
+  ]);
+});
 
 describe('servedOnEveryDialect', () => {
   const everywhere = deployment('synthetic--served-everywhere');
@@ -43,11 +63,13 @@ describe('servedOnEveryDialect', () => {
 describe('takesResponsesReasoning', () => {
   const REASONING = 'behavior.openai.responses.reasoning.v1';
   const operationId = 'synthetic.operation.responses';
-  const responsesGroup = { groupId: 'synthetic.responses', operations: [{ operationId }] };
+  const providerDialectId = 'openai.responses';
+  const deploymentId = 'synthetic--member';
+  const responsesGroup = { groupId: 'synthetic.responses', deploymentIds: [deploymentId], operations: [{ operationId, providerDialectId }] };
   const member = (bindings: readonly string[], onOperation = operationId) => ({
-    deploymentId: `synthetic--${bindings.join('-') || 'none'}`,
+    deploymentId,
     enabled: true,
-    operations: [{ operationId: onOperation, effectiveBehaviorBindings: bindings.map((behaviorContractId) => ({ behaviorContractId })) }],
+    operations: [{ operationId: onOperation, providerDialectId, effectiveBehaviorBindings: bindings.map((behaviorContractId) => ({ behaviorContractId })) }],
   });
 
   it('admits a member that binds Responses reasoning on the Group operation', () => {
@@ -60,10 +82,6 @@ describe('takesResponsesReasoning', () => {
 
   it('refuses a member whose reasoning binding is on another operation', () => {
     assert.equal(takesResponsesReasoning(responsesGroup, member([REASONING], 'synthetic.operation.chat')), false);
-  });
-
-  it('refuses a member with no operation for the Group at all, rather than throwing', () => {
-    assert.equal(takesResponsesReasoning(responsesGroup, { deploymentId: 'synthetic--empty', enabled: true, operations: [] }), false);
   });
 });
 

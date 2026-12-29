@@ -1,7 +1,6 @@
 // Parity cases: the gateway reference driver
 // evaluates these against the installed catalogue and writes each entry to
 // conformance/parity/cases as language-neutral JSON.
-/* eslint-disable @typescript-eslint/no-explicit-any -- cases are built and edited as plain JSON */
 import { nativeFixture, nativeResources } from './upstream.fixtures.js';
 import type { NativeData } from './authority.fixtures.js';
 
@@ -14,13 +13,13 @@ export function nativeOutputProjectionCases({ cells }: NativeData): any[] {
   const token = { token: 'yes', logprob: -0.12, bytes: [121, 101, 115] };
   const probabilities = [{ ...token, top_logprobs: [token] }];
   const samples: any[] = [
-    ['redacted Anthropic thinking', messages, [[chat, false]], (body: any) => {
+    ['redacted Anthropic thinking', messages, [[chat, true]], (body: any) => {
       body.content.unshift({ type: 'redacted_thinking', data: 'opaque' });
     }],
     ['signed Anthropic thinking', messages, [[responses, true]], (body: any) => {
       body.content.unshift({ type: 'thinking', thinking: 'a thought', signature: 'signed' });
     }],
-    ['Gemini tool call between text parts', google, [[chat, false]], (body: any) => {
+    ['Gemini tool call between text parts', google, [[chat, true]], (body: any) => {
       body.candidates[0].content.parts.push({ functionCall: { id: 'call_fixture', name: 'lookup', args: {} }, thoughtSignature: 'c2ln' }, { text: 'after' });
     }],
     ...['OTHER', 'MALFORMED_FUNCTION_CALL', 'UNEXPECTED_TOOL_CALL', 'MODEL_ARMOR'].map((reason: any) =>

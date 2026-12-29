@@ -20,7 +20,7 @@ async function projectedOutput(args: readonly string[], env: Record<string, stri
   return { code, stdout, stderr };
 }
 
-test('the real operations mask credential-shaped ids, binding names, previews and their own errors', async (t) => {
+test('the real operations mask credential-shaped ids, binding names, previews and their own errors', async () => {
   const root = home();
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
   const store = await seeded(root);

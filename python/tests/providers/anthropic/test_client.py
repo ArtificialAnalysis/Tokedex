@@ -39,6 +39,7 @@ from tokedex.core import (
     create_router,
     stream,
 )
+from tokedex.core.ir import CanonicalResponseRequest, FidelityError, FidelityPolicy
 from tokedex.core.retry import RetryPolicy
 from tokedex.providers.anthropic import AnthropicOptions, anthropic
 
@@ -239,6 +240,46 @@ async def test_posts_translated_body_with_auth_headers_via_router() -> None:
     assert body["stream"] is False
 
 
+@pytest.mark.parametrize("streaming", [False, True])
+async def test_a_turn_that_failed_its_schema_is_refused_without_another_attempt(
+    streaming: bool,
+) -> None:
+    failed = {**VANILLA, "stop_reason": "schema_enforcement_failed"}
+    packets: list[dict[str, Any]] = [
+        {"type": "message_start", "message": {**failed, "content": [], "stop_reason": None}},
+        {
+            "type": "message_delta",
+            "delta": {"stop_reason": failed["stop_reason"]},
+            "usage": {"output_tokens": 3},
+        },
+        {"type": "message_stop"},
+    ]
+    sse = "".join(f"event: {item['type']}\ndata: {json.dumps(item)}\n\n" for item in packets)
+
+    def upstream(_request: httpx2.Request, _index: int) -> httpx2.Response:
+        if streaming:
+            headers = {"content-type": "text/event-stream"}
+            return httpx2.Response(200, text=sse, headers=headers)
+        return json_response(200, failed)
+
+    client, calls = recording(upstream)
+    async with client:
+        provider = anthropic(max_output_tokens=4096, api_key="sk-ant-test", http_client=client)
+        router = create_router(
+            routes=[
+                Route(provider=provider, model=model) for model in ("invented-a", "invented-b")
+            ],
+            retries=RetryPolicy(max_attempts=3, initial_backoff_ms=0),
+        )
+        with pytest.raises(ServerError, match="schema_enforcement_failed and must be discarded"):
+            if streaming:
+                async for delta in stream(router, "Hi"):
+                    assert delta.finish_reason is None
+            else:
+                await chat(router, "Hi")
+    assert len(calls) == 1
+
+
 def test_anthropic_options_cannot_be_mixed_with_keyword_arguments() -> None:
     unchecked_anthropic = cast("Callable[..., object]", anthropic)
     with pytest.raises(TypeError, match="either AnthropicOptions or keyword arguments"):
@@ -385,6 +426,44 @@ async def test_structured_output_synthesizes_tool_forces_choice_and_unwraps() ->
     assert len(res.tool_calls) == 0
     assert res.finish_reason == "stop"
     assert json.loads(res.text) == {"name": "Alice", "age": 30}
+
+
+@pytest.mark.parametrize("strict", [True, False, None])
+async def test_the_structured_output_tool_says_what_the_format_said_about_strict(
+    strict: bool | None,
+) -> None:
+    call: dict[str, Any] = {"type": "tool_use", "id": "toolu_struct", "name": "answer", "input": {}}
+    client, calls = recording(
+        lambda _req, _i: json_response(
+            200,
+            {
+                "id": "msg_struct_1",
+                "type": "message",
+                "role": "assistant",
+                "model": "fixture",
+                "content": [call],
+                "stop_reason": "tool_use",
+                "stop_sequence": None,
+                "usage": {"input_tokens": 10, "output_tokens": 6},
+            },
+        )
+    )
+    request = ChatRequest.model_validate(
+        {
+            "model": "fixture",
+            "messages": [{"role": "user", "content": "Extract it."}],
+            "responseFormat": {
+                "name": "answer",
+                "jsonSchema": {"type": "object", "additionalProperties": False},
+                **({} if strict is None else {"strict": strict}),
+            },
+        }
+    )
+    async with client:
+        provider = anthropic(max_output_tokens=4096, api_key="sk-ant-test", http_client=client)
+        await provider.chat(request, ctx())
+    (tool,) = json.loads(calls[0].content)["tools"]
+    assert tool.get("strict") is strict
 
 
 async def test_structured_output_missing_tool_is_server_error() -> None:
@@ -701,3 +780,43 @@ async def test_stream_error_event_of_a_caller_fault_type_is_terminal(error_type:
     assert isinstance(err, ProviderError)
     assert err.data.subkind == "BadRequest"
     assert err.data.provider_type == error_type
+
+
+@pytest.mark.parametrize("streamed", [False, True], ids=["buffered", "streamed"])
+@pytest.mark.parametrize("policy", ["strict", "best_effort"])
+async def test_two_functions_with_one_name_are_refused_before_any_request(
+    policy: FidelityPolicy, streamed: bool
+) -> None:
+    client, calls = recording(
+        lambda _req, _i: sse_response(STREAM_FULL) if streamed else json_response(200, VANILLA)
+    )
+
+    async def send(*names: str) -> None:
+        request = CanonicalResponseRequest.model_validate(
+            {
+                "model": "claude-3-5-haiku-latest",
+                "input": "Hi",
+                "fidelity": policy,
+                "tools": [
+                    {"type": "function", "name": name, "parameters": {"type": "object"}}
+                    for name in names
+                ],
+            }
+        )
+        if streamed:
+            async for _ in provider.stream_events(request, ctx()):
+                pass
+        else:
+            await provider.invoke(request, ctx())
+
+    async with client:
+        # Provider does not type the canonical invoke and stream_events.
+        provider: Any = anthropic(max_output_tokens=4096, api_key="sk-ant-test", http_client=client)
+        with pytest.raises(FidelityError) as refused:
+            await send("a", "a")
+        assert [(issue.path, issue.feature) for issue in refused.value.issues] == [
+            ("$.tools[1].name", "tool name declared twice")
+        ]
+        assert calls == []
+        await send("a", "b")
+    assert [tool["name"] for tool in json.loads(calls[0].content)["tools"]] == ["a", "b"]

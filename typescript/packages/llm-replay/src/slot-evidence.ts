@@ -11,7 +11,7 @@ function decodedEvidence(text: string): string {
       .replace(/\\u([0-9a-f]{4})/giu, (_match, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
       .replace(/\\x([0-9a-f]{2})/giu, (_match, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
       .replace(/&#x([0-9a-f]{1,6});/giu, (_match, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-      .replace(/&#([0-9]{1,7});/gu, (_match, decimal: string) => String.fromCodePoint(Number.parseInt(decimal, 10)));
+      .replace(/&#([0-9]{1,7});/gu, (_match, decimal: string) => String.fromCodePoint(Number(decimal)));
     if (next === current) break;
     current = next;
   }

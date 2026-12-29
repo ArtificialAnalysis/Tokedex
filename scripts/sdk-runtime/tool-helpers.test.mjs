@@ -4,7 +4,7 @@
 // drives each language's helper, embedded and against a gateway.
 import assert from 'node:assert/strict';
 import { onTestFinished, test } from 'vitest';
-import { sealArtifact } from '../../typescript/packages/provider-configuration/dist/index.js';
+import { sealArtifact } from '@tokedex/provider-configuration';
 import { xaiToolFixture } from './advanced.mjs';
 import { fixtureCredentials, qualificationAuthority, singletonQualificationAuthority } from './authority.mjs';
 import { nativeFixture } from './fixtures.mjs';

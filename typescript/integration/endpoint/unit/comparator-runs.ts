@@ -66,9 +66,13 @@ export async function runComparator(...argumentsList: string[]) {
 
 /** The comparator command in a child process: its exit code and output. */
 export async function runComparatorCommand(...argumentsList: string[]) {
-  const child = spawn(process.execPath, [COMPARATOR, ...argumentsList], {
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const child = spawn(
+    process.execPath,
+    ["--import", "tsx", COMPARATOR, ...argumentsList],
+    {
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
   let output = "";
   child.stdout.on("data", (chunk) => (output += chunk));
   child.stderr.on("data", (chunk) => (output += chunk));

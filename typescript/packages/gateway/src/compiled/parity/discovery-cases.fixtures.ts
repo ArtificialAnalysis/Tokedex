@@ -3,7 +3,6 @@
 // preserve model discovery and all native HTTP dialects", "typed parsing uses
 // the gateway Responses contract in both modes" and "embedded limits match an
 // unmanaged gateway with no inference-key authority".
-/* eslint-disable @typescript-eslint/no-explicit-any -- authorities and cases are plain JSON */
 import assert from 'node:assert/strict';
 
 import { sealArtifact } from '@tokedex/provider-configuration';
@@ -11,12 +10,12 @@ import { sealArtifact } from '@tokedex/provider-configuration';
 import { limitsModel } from '../../limits/limits.fixtures.js';
 
 import type { Family } from './corpus.fixtures.js';
-import type { Authority, NativeData } from './authority.fixtures.js';
+import type { NativeData } from './authority.fixtures.js';
 import type { ReferenceRun } from './gateway.fixtures.js';
 import { nativeFixture } from './upstream.fixtures.js';
 
 const unseal = ({ revision: _revision, contentDigest: _digest, ...value }: any) => value;
-const extend = (authority: Authority, groups: readonly any[]): Authority =>
+const extend = (authority: any, groups: readonly any[]): any =>
   sealArtifact('compiled-provider-configuration.v1', { ...unseal(authority), deploymentGroups: [...authority.deploymentGroups, ...groups] } as never);
 
 /** The structured-output format each SDK derives from its `{ ready: boolean }` type. */
@@ -34,11 +33,11 @@ const SELECTORS = [
 
 export interface ExtraFamily extends Family {
   /** The authority these cases serve, by name, when it is not the native one. */
-  readonly authority?: { readonly name: string; readonly build: (data: NativeData) => Authority };
+  readonly authority?: { readonly name: string; readonly build: (data: NativeData) => any };
 }
 
 /** Model ids are configured addresses, not identities the host mints. */
-const publicModels = (authority: Authority): string[] => [...new Set<string>(authority.deploymentGroups.map((group: any) => group.publicModelId))].sort();
+const publicModels = (authority: any): string[] => [...new Set<string>(authority.deploymentGroups.map((group: any) => group.publicModelId))].sort();
 
 const WRONG_KEY = { authorization: 'Bearer tokedex_vk_01J0000000000000000000000X_unknown' };
 

@@ -1,9 +1,9 @@
-import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
-import { getCompiledProviderConfiguration } from '../../typescript/packages/provider-runtime-assets/dist/compiled-runtime-authority.js';
-import { sealArtifact } from '../../typescript/packages/provider-configuration/dist/index.js';
-import { CanonicalResponseRequestSchema, createInvocationSecretRegistry } from '../../typescript/packages/core/dist/ir/index.js';
-import { decodeCanonicalResponsesRequest } from '../../typescript/packages/codecs/dist/responses/index.js';
+import { getCompiledProviderConfiguration } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
+import { sealArtifact } from '@tokedex/provider-configuration';
+import { CanonicalResponseRequestSchema, createInvocationSecretRegistry } from '@tokedex/core/ir';
+import { decodeCanonicalResponsesRequest } from '@tokedex/codecs/responses';
 import { singletonQualificationAuthority } from './authority.mjs';
 
 const plain = 'tokedex.plain-reasoning.v1:dGhvdWdodA==';
@@ -97,12 +97,11 @@ export function reasoningInventory() {
     const addressable = group => group.deploymentIds.every(id => Object.keys(
       installed.deployments.find(deployment => deployment.deploymentId === id)?.slotResolverRefs ?? {}).length === 0);
     const selected = installed.deploymentGroups.find(group => group.enabled && group.addressable !== false
-      && group.clientDialectId === 'openai.responses' && singleWireOperation(group).providerDialectId === dialect
-      && group.deploymentIds.length === 1 && group.capabilities.includes('conversation.history') && addressable(group)
-      // The native Responses boundary needs a route that refuses foreign state
-      // even at best effort. The sample selects a separate route for omission.
+      && group.clientDialectId === 'openai.responses' && group.deploymentIds.length === 1
+      && singleWireOperation(group).providerDialectId === dialect && group.capabilities.includes('conversation.history') && addressable(group)
+      // The native Responses boundary needs a route that replays OpenAI's own encrypted reasoning.
       && (dialect !== 'openai.responses' || (singleWireOperation(group).continuationDomainId === 'openai.responses.conversation'
-        && !singleWireOperation(group).fidelityAdmission.requestModes.includes('best_effort')))
+        && group.capabilities.includes('continuation.provider-state')))
       // The Messages cases use Anthropic-owned signed and redacted thinking blocks.
       && (dialect !== 'anthropic.messages' || (singleWireOperation(group).continuationDomainId === 'anthropic.messages.conversation'
         && group.capabilities.includes('reasoning.redacted-state') && group.capabilities.includes('reasoning.signed-state')))

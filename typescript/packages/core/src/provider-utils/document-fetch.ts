@@ -123,5 +123,5 @@ export function publicDocumentFetch(options: PublicDocumentFetchOptions): typeof
         throw refused('unreachable', 'document URL redirected to an invalid URL', response.status);
       }
     }
-  }) as typeof fetch;
+  });
 }

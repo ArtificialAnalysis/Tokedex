@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { CanonicalResponseRequestSchema, ProviderReplayStateSchema } from '../../typescript/packages/core/dist/ir/index.js';
+import { CanonicalResponseRequestSchema, ProviderReplayStateSchema } from '@tokedex/core/ir';
 import { reasoningClosedGroups } from './reasoning-closed-groups.mjs';
 
 /** Instruction history uses the codec's combined item indices, not only input. */

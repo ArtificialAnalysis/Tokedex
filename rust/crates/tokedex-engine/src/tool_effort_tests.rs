@@ -103,15 +103,19 @@ fn pinned_authority() -> Value {
 
 /// The bundled runtime with the pinned authority, its domain in the registry admission reads.
 fn pinned() -> Catalogue {
+    installed(pinned_authority(), effort_domain())
+}
+
+/// The bundled runtime serving `authority`, whose invented `domain` joins the registry.
+pub(super) fn installed(mut authority: Value, domain: Value) -> Catalogue {
     let bundled = Catalogue::bundled().unwrap();
     let mut runtime = bundled.runtime().clone();
     let registry = &mut runtime["registries"]["behaviorContract"];
     registry["parameterDomains"]
         .as_array_mut()
         .unwrap()
-        .push(effort_domain());
+        .push(domain);
     seal("behavior-contract-registry-snapshot.v1", registry);
-    let mut authority = pinned_authority();
     for field in [
         "adapterRegistryDigest",
         "behaviorContractRegistry",
@@ -239,7 +243,7 @@ fn cells() -> Vec<Cell> {
 }
 
 #[derive(Default)]
-struct Replay(Mutex<Vec<Value>>);
+pub(super) struct Replay(pub(super) Mutex<Vec<Value>>);
 
 #[async_trait]
 impl HttpTransport for Replay {
@@ -287,7 +291,7 @@ fn engine(
     engine
 }
 
-async fn chat(
+pub(super) async fn chat(
     engine: &CompiledEngine,
     request: ChatRequest,
     options: CallOptions,

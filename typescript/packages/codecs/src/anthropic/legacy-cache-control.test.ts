@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import { fidelityDecision, providerEgressContext, type CanonicalResponseRequest, type FidelityPolicy } from '@tokedex/core/ir';
-import { decodeChatSdkRequest } from '../openai-chat/canonical.js';
-import { analyzeOpenAiChatRequest, encodeOpenAiChatRequest, OPENAI_CHAT_PROFILE } from '../openai-chat/provider-canonical.js';
-import { ANTHROPIC_MESSAGES_PROFILE, analyzeAnthropicRequest, encodeAnthropicRequest } from './canonical.js';
+import { decodeChatSdkRequest } from '../openai-chat/sdk/decode-request.js';
+import { analyzeOpenAiChatRequest } from '../openai-chat/provider/analyze-request.js';
+import { encodeOpenAiChatRequest } from '../openai-chat/provider/encode-request.js';
+import { OPENAI_CHAT_PROFILE } from '../openai-chat/provider/profile.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from './provider/profile.js';
+import { analyzeAnthropicRequest } from './provider/analyze-request.js';
+import { encodeAnthropicRequest } from './provider/encode-request.js';
 import { decodeRequest } from './decode-request.js';
 import { WireParseError } from '../shared/errors.js';
 
@@ -23,7 +27,7 @@ function upstream(body: Record<string, unknown>, policy: FidelityPolicy = 'stric
   return encodeAnthropicRequest(
     request,
     providerEgressContext(profile, 'https://provider.test/v1/messages', undefined, fidelityDecision(profile, report, policy), 64_000),
-  ) as Record<string, unknown>;
+  );
 }
 
 const CLAUDE_CODE_TURN = {

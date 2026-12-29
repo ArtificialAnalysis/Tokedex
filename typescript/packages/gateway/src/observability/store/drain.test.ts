@@ -36,7 +36,7 @@ describe('embedded store drain: backpressure (bounded queue, drop-oldest + count
   it('caps the queue and sheds the OLDEST items, counting the drops; never throws', () => {
     // Large batch/interval so nothing auto-flushes mid-test.
     const d = createEmbeddedStoreDrain(store, { masterCapture: false, queueCapacity: 2, batchSize: 1000, flushIntervalMs: 60_000 });
-    for (let i = 0; i < 5; i += 1) d.drain.export({ resourceSpans: [] }, callExport(`req_${i}`));
+    for (let i = 0; i < 5; i += 1) void d.drain.export({ resourceSpans: [] }, callExport(`req_${i}`));
 
     const before = d.health();
     assert.equal(before.queueDepth, 2, 'queue never exceeds capacity');

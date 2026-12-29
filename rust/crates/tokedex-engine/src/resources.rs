@@ -1,5 +1,5 @@
 //! Catalogue discovery and Batch target selection share the reviewed provider bindings.
-use crate::catalogue::{member_slice, single_wire_operation};
+use crate::catalogue::member_slice;
 use crate::{CompiledEngine, EngineError, GatewayErrorKind, error::gateway};
 use futures::StreamExt;
 use reqwest::Url;
@@ -227,10 +227,10 @@ impl CompiledEngine {
         } else {
             self.root_groups(model, false, Some("google.generate-content"))?
         };
-        let slices = groups
+        let slices: Vec<_> = groups
             .iter()
-            .map(single_wire_operation)
-            .collect::<Result<Vec<_>, _>>()?;
+            .flat_map(|group| group["operations"].as_array().into_iter().flatten())
+            .collect();
         match slices.as_slice() {
             [slice, others @ ..]
                 if slice["nativeOperationId"] == "google.generate-content.create"
@@ -332,7 +332,7 @@ impl CompiledEngine {
                 .flatten()
                 .filter_map(move |id| {
                     let d = self.catalogue().deployment(id.as_str()?)?;
-                    let slice = member_slice(g, id.as_str()?).ok()?;
+                    let slice = member_slice(g, d).ok()?;
                     let op = d["operations"]
                         .as_array()?
                         .iter()
@@ -415,7 +415,10 @@ impl CompiledEngine {
         let mut pinned_out = false;
         let mut members: Vec<_> = Vec::new();
         for group in &groups {
-            let run: Vec<_> = self.batch_members(std::slice::from_ref(group)).collect();
+            let mut run: Vec<_> = self.batch_members(std::slice::from_ref(group)).collect();
+            if crate::provider_pin::ordered(group) {
+                crate::provider_pin::retiring_last(&mut run, self.now_ms(), |(d, _, _)| d);
+            }
             members.extend(match order.as_deref() {
                 Some(order) => crate::provider_pin::order_by_providers(run, order, |(d, _, _)| {
                     d["providerId"].as_str().unwrap_or("")
@@ -606,20 +609,20 @@ impl CompiledEngine {
             })?;
         let strategy = group["routingStrategy"]["routingStrategyId"].as_str()?;
         let mut routing = json!({"strategy": strategy, "set_by": "catalogue"});
-        if strategy != "routing.ordered.v1" {
+        if !crate::provider_pin::ordered(group) {
             return Some(routing);
         }
         let mut order: Vec<&str> = Vec::new();
-        for id in group["deploymentIds"].as_array().into_iter().flatten() {
-            let provider = compiled["deployments"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .find(|deployment| &deployment["deploymentId"] == id)
-                .filter(|deployment| {
-                    deployment["enabled"] == true && self.credential_ready(deployment)
-                })
-                .and_then(|deployment| deployment["providerId"].as_str());
+        let mut members: Vec<_> = group["deploymentIds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|id| self.catalogue().deployment(id.as_str()?))
+            .filter(|d| d["enabled"] == true && self.credential_ready(d))
+            .collect();
+        crate::provider_pin::retiring_last(&mut members, self.now_ms(), |d| d);
+        for member in members {
+            let provider = member["providerId"].as_str();
             if let Some(provider) = provider.filter(|provider| !order.contains(provider)) {
                 order.push(provider);
             }
@@ -712,10 +715,7 @@ impl CompiledEngine {
             let mut efforts: Vec<String> = Vec::new();
             let mut batch = false;
             for (deployment, group) in &served {
-                let Ok(slice) = member_slice(
-                    group,
-                    deployment["deploymentId"].as_str().unwrap_or_default(),
-                ) else {
+                let Ok(slice) = member_slice(group, deployment) else {
                     continue;
                 };
                 let operation_id = &slice["operationId"];

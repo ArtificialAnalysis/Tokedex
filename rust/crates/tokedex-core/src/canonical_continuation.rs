@@ -173,6 +173,7 @@ pub(crate) async fn resolve(
         }
         let mut value =
             serde_json::to_value(&request).map_err(|_| invalid("invalid continuation request"))?;
+        let tools = value["tools"].clone();
         for lease in leases {
             if affinity
                 .as_ref()
@@ -184,11 +185,7 @@ pub(crate) async fn resolve(
             for replay in lease.replay_items.into_iter().flatten() {
                 for item in value["input"].as_array_mut().into_iter().flatten() {
                     if item["type"] == "function_call" && item["callId"] == replay.call_id {
-                        if item["name"] != replay.name
-                            || !item["arguments"].as_str().is_some_and(|arguments| {
-                                same_tool_arguments(arguments, &replay.arguments)
-                            })
-                        {
+                        if !echoes_tool_call(item, &replay.name, &replay.arguments, &tools) {
                             return Err(invalid(
                                 "continuation replay identity or arguments changed",
                             ));
@@ -204,6 +201,7 @@ pub(crate) async fn resolve(
                         } else {
                             item["providerState"] = expected;
                         }
+                        item["arguments"] = json!(replay.arguments);
                     }
                 }
             }

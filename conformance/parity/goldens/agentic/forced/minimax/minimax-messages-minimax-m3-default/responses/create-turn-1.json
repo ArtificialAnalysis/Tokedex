@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/forced/minimax/minimax-messages-minimax-m3-default/responses/create-turn-1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "minimax"
+        },
+        "body": {
+          "model": "minimax/minimax-m3",
+          "input": [
+            {
+              "role": "user",
+              "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "tool_choice": {
+            "type": "function",
+            "name": "lookup"
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.toolChoice",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.toolChoice",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "c06d88e6b359abea1f6ba511f546739d0ac375b1ef01360d9c90b8f1056dc5d9"
+}

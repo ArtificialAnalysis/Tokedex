@@ -1,7 +1,20 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:87747a96fcce4bd78bb1e1694a532a3de93f8b01063f4e805b89739b8b851c17",
-  "metadataDigest": "sha256:529f253a6c0fc2ff66a5386d3ed570bb2a17ef5816d411075b8d0bd343429539",
+  "authorityDigest": "sha256:2c0032dfdd189d9887d95f7befa5d9ec95108ce0d889acc108fb67251213dcf8",
+  "metadataDigest": "sha256:fa9a8afa208a20793f7ec56123300f713560002d913cc9c678d01a3b4759c0ae",
+  "deprecatedAtByDeployment": {
+    "anthropic-messages--claude-opus-4-5-20251101--default": "2027-01-22",
+    "novita-chat-completions--moonshotai/kimi-k2-0905--default": "2026-12-31",
+    "novita-chat-completions--moonshotai/kimi-k2-instruct--default": "2026-12-31",
+    "novita-chat-completions--moonshotai/kimi-k2.6--default": "2026-12-31",
+    "openai-responses--gpt-4.1-2025-04-14--default": "2027-01-14",
+    "openai-responses--gpt-4.1-mini-2025-04-14--default": "2027-01-14",
+    "openai-responses--gpt-4o-2024-08-06--default": "2027-01-14",
+    "openai-responses--gpt-4o-mini-2024-07-18--default": "2027-01-14",
+    "openai-responses--gpt-5.1-2025-11-13--default": "2027-04-01",
+    "openai-responses--gpt-5.3-codex--default": "2027-04-01",
+    "openai-responses--gpt-5.4-nano--default": "2027-04-01"
+  },
   "deploymentGroups": [
     {
       "groupId": "agnes-ng-agnes-2-5-pro-chat-completions",
@@ -190,9 +203,9 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "makora-messages--Qwen/Qwen4-35B-A3B--default",
         "alibaba-messages--qwen4-35b-a3b--default",
         "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
+        "coreweave-chat-completions--Qwen/Qwen4-35B-A3B--default",
         "deepinfra-messages--Qwen/Qwen4-35B-A3B--default"
       ]
     },
@@ -203,9 +216,9 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "makora-messages--Qwen/Qwen4-35B-A3B--default",
         "alibaba-messages--qwen4-35b-a3b--default",
         "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
+        "coreweave-chat-completions--Qwen/Qwen4-35B-A3B--default",
         "deepinfra-messages--Qwen/Qwen4-35B-A3B--default"
       ]
     },
@@ -216,9 +229,9 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "makora-messages--Qwen/Qwen4-35B-A3B--default",
         "alibaba-messages--qwen4-35b-a3b--default",
         "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
+        "coreweave-chat-completions--Qwen/Qwen4-35B-A3B--default",
         "deepinfra-messages--Qwen/Qwen4-35B-A3B--default"
       ]
     },
@@ -1232,6 +1245,42 @@
       ]
     },
     {
+      "groupId": "baseten-deepseek-v4-1-flash-1214-fast-chat-completions",
+      "publicModelId": "deepseek/deepseek-v4.1-flash-1214-fast",
+      "clientDialectId": "openai.chat-completions",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "togetherai-messages--deepseek-ai/DeepSeek-V4.1-Flash-1214-fast--default",
+        "baseten-messages--deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast--default",
+        "databricks-messages--system.ai.deepseek-v4-1-flash-1214-fast--default"
+      ]
+    },
+    {
+      "groupId": "baseten-deepseek-v4-1-flash-1214-fast-messages",
+      "publicModelId": "deepseek/deepseek-v4.1-flash-1214-fast",
+      "clientDialectId": "anthropic.messages",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "togetherai-messages--deepseek-ai/DeepSeek-V4.1-Flash-1214-fast--default",
+        "baseten-messages--deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast--default",
+        "databricks-messages--system.ai.deepseek-v4-1-flash-1214-fast--default"
+      ]
+    },
+    {
+      "groupId": "baseten-deepseek-v4-1-flash-1214-fast-responses",
+      "publicModelId": "deepseek/deepseek-v4.1-flash-1214-fast",
+      "clientDialectId": "openai.responses",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "togetherai-messages--deepseek-ai/DeepSeek-V4.1-Flash-1214-fast--default",
+        "baseten-messages--deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast--default",
+        "databricks-messages--system.ai.deepseek-v4-1-flash-1214-fast--default"
+      ]
+    },
+    {
       "groupId": "baseten-deepseek-v4-flash-0731-chat-completions",
       "publicModelId": "deepseek/deepseek-v4-flash-0731",
       "clientDialectId": "openai.chat-completions",
@@ -1806,7 +1855,7 @@
         "arcee-chat-completions--zai-org/glm-5.3-flash--default",
         "baseten-chat-completions--zai-org/GLM-5.3-Flash--default",
         "crusoe-chat-completions--zai-org/GLM-5.3-Flash--default",
-        "databricks-chat-completions--databricks-glm-5-3-flash--default",
+        "databricks-chat-completions--system.ai.glm-5-3-flash--default",
         "deepinfra-chat-completions--zai-org/GLM-5.3-Flash--default",
         "digitalocean-chat-completions--glm-5.3-flash--default",
         "fireworks-chat-completions--accounts/fireworks/models/glm-5p3-flash--default",
@@ -1833,7 +1882,7 @@
         "arcee-chat-completions--zai-org/glm-5.3-flash--default",
         "baseten-chat-completions--zai-org/GLM-5.3-Flash--default",
         "crusoe-chat-completions--zai-org/GLM-5.3-Flash--default",
-        "databricks-chat-completions--databricks-glm-5-3-flash--default",
+        "databricks-chat-completions--system.ai.glm-5-3-flash--default",
         "deepinfra-chat-completions--zai-org/GLM-5.3-Flash--default",
         "digitalocean-chat-completions--glm-5.3-flash--default",
         "fireworks-chat-completions--accounts/fireworks/models/glm-5p3-flash--default",
@@ -1860,7 +1909,7 @@
         "arcee-chat-completions--zai-org/glm-5.3-flash--default",
         "baseten-chat-completions--zai-org/GLM-5.3-Flash--default",
         "crusoe-chat-completions--zai-org/GLM-5.3-Flash--default",
-        "databricks-chat-completions--databricks-glm-5-3-flash--default",
+        "databricks-chat-completions--system.ai.glm-5-3-flash--default",
         "deepinfra-chat-completions--zai-org/GLM-5.3-Flash--default",
         "digitalocean-chat-completions--glm-5.3-flash--default",
         "fireworks-chat-completions--accounts/fireworks/models/glm-5p3-flash--default",
@@ -2162,6 +2211,36 @@
       ]
     },
     {
+      "groupId": "deepinfra-muse-glimmer-1-5-chat-completions",
+      "publicModelId": "meta/muse-glimmer-1.5",
+      "clientDialectId": "openai.chat-completions",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "deepinfra-messages--meta-models/Muse-Glimmer-1.5-30B--default"
+      ]
+    },
+    {
+      "groupId": "deepinfra-muse-glimmer-1-5-messages",
+      "publicModelId": "meta/muse-glimmer-1.5",
+      "clientDialectId": "anthropic.messages",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "deepinfra-messages--meta-models/Muse-Glimmer-1.5-30B--default"
+      ]
+    },
+    {
+      "groupId": "deepinfra-muse-glimmer-1-5-responses",
+      "publicModelId": "meta/muse-glimmer-1.5",
+      "clientDialectId": "openai.responses",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "deepinfra-messages--meta-models/Muse-Glimmer-1.5-30B--default"
+      ]
+    },
+    {
       "groupId": "deepinfra-muse-glimmer-30b-chat-completions",
       "publicModelId": "meta/muse-glimmer-30b",
       "clientDialectId": "openai.chat-completions",
@@ -2415,10 +2494,13 @@
         "bitdeer-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "makora-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "coreweave-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "digitalocean-chat-completions--deepseek-v4.1-flash-1214--default",
         "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1214--default",
+        "siliconflow-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "deepinfra-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "baseten-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "databricks-chat-completions--system.ai.deepseek-v4-1-flash-1214--default",
         "crusoe-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "deepseek-chat-completions--deepseek-flash--default",
         "novita-chat-completions--deepseek/deepseek-v4.1-flash-1214--default",
@@ -2436,10 +2518,13 @@
         "bitdeer-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "makora-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "coreweave-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "digitalocean-chat-completions--deepseek-v4.1-flash-1214--default",
         "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1214--default",
+        "siliconflow-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "deepinfra-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "baseten-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "databricks-chat-completions--system.ai.deepseek-v4-1-flash-1214--default",
         "crusoe-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "deepseek-chat-completions--deepseek-flash--default",
         "novita-chat-completions--deepseek/deepseek-v4.1-flash-1214--default",
@@ -2457,10 +2542,13 @@
         "bitdeer-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "makora-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "coreweave-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "digitalocean-chat-completions--deepseek-v4.1-flash-1214--default",
         "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1214--default",
+        "siliconflow-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "deepinfra-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "baseten-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "databricks-chat-completions--system.ai.deepseek-v4-1-flash-1214--default",
         "crusoe-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "deepseek-chat-completions--deepseek-flash--default",
         "novita-chat-completions--deepseek/deepseek-v4.1-flash-1214--default",
@@ -2643,9 +2731,8 @@
       "listed": true,
       "deploymentIds": [
         "deepinfra-chat-completions--MiniMaxAI/MiniMax-M3--default",
-        "minimax-chat-completions--MiniMax-M3--default",
+        "minimax-messages--MiniMax-M3--default",
         "fireworks-chat-completions--accounts/fireworks/models/minimax-m3--default",
-        "nebius-chat-completions--MiniMaxAI/MiniMax-M3--default",
         "parasail-chat-completions--MiniMaxAI/MiniMax-M3--default"
       ]
     },
@@ -2657,9 +2744,8 @@
       "listed": true,
       "deploymentIds": [
         "deepinfra-chat-completions--MiniMaxAI/MiniMax-M3--default",
-        "minimax-chat-completions--MiniMax-M3--default",
+        "minimax-messages--MiniMax-M3--default",
         "fireworks-chat-completions--accounts/fireworks/models/minimax-m3--default",
-        "nebius-chat-completions--MiniMaxAI/MiniMax-M3--default",
         "parasail-chat-completions--MiniMaxAI/MiniMax-M3--default"
       ]
     },
@@ -2742,10 +2828,8 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "coreweave-chat-completions--nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B--default",
         "deepinfra-chat-completions--nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B--default",
-        "fireworks-chat-completions--accounts/fireworks/models/nemotron-3-ultra-nvfp4--default",
-        "nebius-chat-completions--nvidia/Nemotron-3-Ultra-550b-a55b--default"
+        "fireworks-chat-completions--accounts/fireworks/models/nemotron-3-ultra-nvfp4--default"
       ]
     },
     {
@@ -2755,10 +2839,8 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "coreweave-chat-completions--nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B--default",
         "deepinfra-chat-completions--nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B--default",
-        "fireworks-chat-completions--accounts/fireworks/models/nemotron-3-ultra-nvfp4--default",
-        "nebius-chat-completions--nvidia/Nemotron-3-Ultra-550b-a55b--default"
+        "fireworks-chat-completions--accounts/fireworks/models/nemotron-3-ultra-nvfp4--default"
       ]
     },
     {
@@ -2768,10 +2850,8 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "coreweave-chat-completions--nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B--default",
         "deepinfra-chat-completions--nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B--default",
-        "fireworks-chat-completions--accounts/fireworks/models/nemotron-3-ultra-nvfp4--default",
-        "nebius-chat-completions--nvidia/Nemotron-3-Ultra-550b-a55b--default"
+        "fireworks-chat-completions--accounts/fireworks/models/nemotron-3-ultra-nvfp4--default"
       ]
     },
     {
@@ -3254,10 +3334,12 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "wafer-chat-completions--Kimi-K3.1-Pro--default",
         "deepinfra-chat-completions--moonshotai/Kimi-K3.1-Pro--default",
         "verda-chat-completions--kimi-k3-1-pro--default",
         "kimi-chat-completions--kimi-k3.1-pro--default",
         "baseten-chat-completions--moonshotai/Kimi-K3.1-Pro--default",
+        "databricks-chat-completions--system.ai.kimi-k3-1-pro--default",
         "digitalocean-chat-completions--kimi-k3.1-pro--default",
         "fireworks-chat-completions--accounts/fireworks/models/kimi-k3p1-pro--default",
         "nebius-chat-completions--moonshotai/Kimi-K3.1-Pro--default",
@@ -3273,7 +3355,9 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "kimi-chat-completions--kimi-k3.1-pro-highspeed--default"
+        "kimi-chat-completions--kimi-k3.1-pro-highspeed--default",
+        "amazon-bedrock-runtime-chat-completions--global.moonshotai.kimi-k3.1--default",
+        "databricks-chat-completions--system.ai.kimi-k3-1-pro-fast--default"
       ]
     },
     {
@@ -3283,7 +3367,9 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "kimi-chat-completions--kimi-k3.1-pro-highspeed--default"
+        "kimi-chat-completions--kimi-k3.1-pro-highspeed--default",
+        "amazon-bedrock-runtime-chat-completions--global.moonshotai.kimi-k3.1--default",
+        "databricks-chat-completions--system.ai.kimi-k3-1-pro-fast--default"
       ]
     },
     {
@@ -3293,7 +3379,9 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "kimi-chat-completions--kimi-k3.1-pro-highspeed--default"
+        "kimi-chat-completions--kimi-k3.1-pro-highspeed--default",
+        "amazon-bedrock-runtime-chat-completions--global.moonshotai.kimi-k3.1--default",
+        "databricks-chat-completions--system.ai.kimi-k3-1-pro-fast--default"
       ]
     },
     {
@@ -3303,10 +3391,12 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "wafer-chat-completions--Kimi-K3.1-Pro--default",
         "deepinfra-chat-completions--moonshotai/Kimi-K3.1-Pro--default",
         "verda-chat-completions--kimi-k3-1-pro--default",
         "kimi-chat-completions--kimi-k3.1-pro--default",
         "baseten-chat-completions--moonshotai/Kimi-K3.1-Pro--default",
+        "databricks-chat-completions--system.ai.kimi-k3-1-pro--default",
         "digitalocean-chat-completions--kimi-k3.1-pro--default",
         "fireworks-chat-completions--accounts/fireworks/models/kimi-k3p1-pro--default",
         "nebius-chat-completions--moonshotai/Kimi-K3.1-Pro--default",
@@ -3322,10 +3412,12 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "wafer-chat-completions--Kimi-K3.1-Pro--default",
         "deepinfra-chat-completions--moonshotai/Kimi-K3.1-Pro--default",
         "verda-chat-completions--kimi-k3-1-pro--default",
         "kimi-chat-completions--kimi-k3.1-pro--default",
         "baseten-chat-completions--moonshotai/Kimi-K3.1-Pro--default",
+        "databricks-chat-completions--system.ai.kimi-k3-1-pro--default",
         "digitalocean-chat-completions--kimi-k3.1-pro--default",
         "fireworks-chat-completions--accounts/fireworks/models/kimi-k3p1-pro--default",
         "nebius-chat-completions--moonshotai/Kimi-K3.1-Pro--default",
@@ -3582,9 +3674,8 @@
       "listed": true,
       "deploymentIds": [
         "deepinfra-chat-completions--MiniMaxAI/MiniMax-M3--default",
-        "minimax-chat-completions--MiniMax-M3--default",
+        "minimax-messages--MiniMax-M3--default",
         "fireworks-chat-completions--accounts/fireworks/models/minimax-m3--default",
-        "nebius-chat-completions--MiniMaxAI/MiniMax-M3--default",
         "parasail-chat-completions--MiniMaxAI/MiniMax-M3--default"
       ]
     },
@@ -5493,6 +5584,26 @@
       ]
     },
     {
+      "groupId": "stepfun-step-5-chat-completions",
+      "publicModelId": "stepfun/step-5",
+      "clientDialectId": "openai.chat-completions",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "stepfun-chat-completions--step-5--default"
+      ]
+    },
+    {
+      "groupId": "stepfun-step-5-messages",
+      "publicModelId": "stepfun/step-5",
+      "clientDialectId": "anthropic.messages",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "stepfun-chat-completions--step-5--default"
+      ]
+    },
+    {
       "groupId": "stepfun-step-5-preview-chat-completions",
       "publicModelId": "stepfun/step-5-preview",
       "clientDialectId": "openai.chat-completions",
@@ -5520,6 +5631,16 @@
       "listed": true,
       "deploymentIds": [
         "stepfun-chat-completions--step-5-preview--default"
+      ]
+    },
+    {
+      "groupId": "stepfun-step-5-responses",
+      "publicModelId": "stepfun/step-5",
+      "clientDialectId": "openai.responses",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "stepfun-chat-completions--step-5--default"
       ]
     },
     {
@@ -5907,12 +6028,16 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "multiverse-computing-chat-completions--glm-5-4--default",
         "zai-messages--glm-5.4--default",
+        "amazon-bedrock-runtime-chat-completions--global.zai.glm-5.4--default",
         "baseten-messages--zai-org/GLM-5.4--default",
         "crusoe-messages--zai-org/GLM-5.4--default",
         "databricks-messages--system.ai.glm-5-4--default",
         "friendli-ai-messages--zai-org/GLM-5.4--default",
         "gmi-messages--zai-org/GLM-5.4--default",
+        "mistral-chat-completions--zai-glm-5-4--default",
+        "nebius-chat-completions--zai-org/GLM-5.4--default",
         "novita-messages--zai-org/glm-5.4--default",
         "verda-messages--glm-5-4--default"
       ]
@@ -5924,12 +6049,16 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "multiverse-computing-chat-completions--glm-5-4--default",
         "zai-messages--glm-5.4--default",
+        "amazon-bedrock-runtime-chat-completions--global.zai.glm-5.4--default",
         "baseten-messages--zai-org/GLM-5.4--default",
         "crusoe-messages--zai-org/GLM-5.4--default",
         "databricks-messages--system.ai.glm-5-4--default",
         "friendli-ai-messages--zai-org/GLM-5.4--default",
         "gmi-messages--zai-org/GLM-5.4--default",
+        "mistral-chat-completions--zai-glm-5-4--default",
+        "nebius-chat-completions--zai-org/GLM-5.4--default",
         "novita-messages--zai-org/glm-5.4--default",
         "verda-messages--glm-5-4--default"
       ]
@@ -5941,12 +6070,16 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "multiverse-computing-chat-completions--glm-5-4--default",
         "zai-messages--glm-5.4--default",
+        "amazon-bedrock-runtime-chat-completions--global.zai.glm-5.4--default",
         "baseten-messages--zai-org/GLM-5.4--default",
         "crusoe-messages--zai-org/GLM-5.4--default",
         "databricks-messages--system.ai.glm-5-4--default",
         "friendli-ai-messages--zai-org/GLM-5.4--default",
         "gmi-messages--zai-org/GLM-5.4--default",
+        "mistral-chat-completions--zai-glm-5-4--default",
+        "nebius-chat-completions--zai-org/GLM-5.4--default",
         "novita-messages--zai-org/glm-5.4--default",
         "verda-messages--glm-5-4--default"
       ]
@@ -6613,6 +6746,44 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-27"
+        }
+      }
+    },
+    {
+      "endpointId": "amazon-bedrock-runtime-chat-completions--global.moonshotai.kimi-k3.1",
+      "prices": {
+        "input": "4",
+        "output": "20",
+        "cachedInput": "0.2",
+        "cacheWrite": "5",
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-moonshot-ai-kimi-k3-1-highspeed.html",
+          "retrievedAt": "2026-12-28"
+        }
+      }
+    },
+    {
+      "endpointId": "amazon-bedrock-runtime-chat-completions--global.zai.glm-5.4",
+      "prices": {
+        "input": "1.4",
+        "output": "4.4",
+        "cachedInput": "0.26",
+        "cacheWrite": "1.75",
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://aws.amazon.com/bedrock/pricing/",
+          "retrievedAt": "2026-12-28"
         }
       }
     },
@@ -7966,6 +8137,25 @@
       }
     },
     {
+      "endpointId": "baseten-messages--deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast",
+      "prices": {
+        "input": "0.5",
+        "output": "2",
+        "cachedInput": "0.01",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.baseten.co/pricing/",
+          "retrievedAt": "2026-12-22"
+        }
+      }
+    },
+    {
       "endpointId": "baseten-messages--zai-org/GLM-5.4",
       "prices": {
         "input": "1.4",
@@ -8148,6 +8338,25 @@
       }
     },
     {
+      "endpointId": "coreweave-chat-completions--Qwen/Qwen4-35B-A3B",
+      "prices": {
+        "input": "0.06",
+        "output": "0.36",
+        "cachedInput": "0.003",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.coreweave.com/forge-pricing/inference-agents",
+          "retrievedAt": "2026-12-28"
+        }
+      }
+    },
+    {
       "endpointId": "coreweave-chat-completions--deepseek-ai/DeepSeek-V4-Flash-0731",
       "prices": {
         "input": "0.13",
@@ -8294,24 +8503,6 @@
       }
     },
     {
-      "endpointId": "coreweave-chat-completions--nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B",
-      "prices": {
-        "input": "0.5",
-        "output": "2.15",
-        "cachedInput": "0.1",
-        "cacheWrite": null,
-        "cacheWriteLong": null,
-        "tiers": [],
-        "toolCalls": {}
-      },
-      "sources": {
-        "rates": {
-          "kind": "capture",
-          "capturedAt": "2026-11-30"
-        }
-      }
-    },
-    {
       "endpointId": "coreweave-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B",
       "prices": {
         "input": "0.07",
@@ -8439,7 +8630,26 @@
       }
     },
     {
-      "endpointId": "databricks-chat-completions--databricks-glm-5-3-flash",
+      "endpointId": "databricks-chat-completions--system.ai.deepseek-v4-1-flash-1214",
+      "prices": {
+        "input": "0.25",
+        "output": "1",
+        "cachedInput": "0.005",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.databricks.com/product/pricing/foundation-model-serving",
+          "retrievedAt": "2026-12-28"
+        }
+      }
+    },
+    {
+      "endpointId": "databricks-chat-completions--system.ai.glm-5-3-flash",
       "prices": {
         "input": "0.15",
         "output": "0.5",
@@ -8453,7 +8663,64 @@
         "rates": {
           "kind": "reviewed",
           "documentation": "https://www.databricks.com/product/pricing/foundation-model-serving",
-          "retrievedAt": "2026-11-29"
+          "retrievedAt": "2026-12-28"
+        }
+      }
+    },
+    {
+      "endpointId": "databricks-chat-completions--system.ai.kimi-k3-1-pro",
+      "prices": {
+        "input": "2",
+        "output": "10",
+        "cachedInput": "0.2",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.databricks.com/product/pricing/foundation-model-serving",
+          "retrievedAt": "2026-12-28"
+        }
+      }
+    },
+    {
+      "endpointId": "databricks-chat-completions--system.ai.kimi-k3-1-pro-fast",
+      "prices": {
+        "input": "4",
+        "output": "20",
+        "cachedInput": "0.4",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.databricks.com/product/pricing/foundation-model-serving",
+          "retrievedAt": "2026-12-28"
+        }
+      }
+    },
+    {
+      "endpointId": "databricks-messages--system.ai.deepseek-v4-1-flash-1214-fast",
+      "prices": {
+        "input": "0.5",
+        "output": "2",
+        "cachedInput": "0.01",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.databricks.com/product/pricing/foundation-model-serving",
+          "retrievedAt": "2026-12-23"
         }
       }
     },
@@ -9450,6 +9717,25 @@
       }
     },
     {
+      "endpointId": "deepinfra-messages--meta-models/Muse-Glimmer-1.5-30B",
+      "prices": {
+        "input": "0.3",
+        "output": "1.2",
+        "cachedInput": "0.04",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://deepinfra.com/models/text-generation",
+          "retrievedAt": "2026-12-23"
+        }
+      }
+    },
+    {
       "endpointId": "deepseek-chat-completions--deepseek-flash",
       "prices": {
         "input": "0.3",
@@ -9539,6 +9825,32 @@
           "kind": "reviewed",
           "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
           "retrievedAt": "2026-12-15"
+        }
+      }
+    },
+    {
+      "endpointId": "digitalocean-chat-completions--deepseek-v4.1-flash-1214",
+      "prices": {
+        "input": "0.15",
+        "output": "0.6",
+        "cachedInput": "0.003",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {
+          "web_search": "0.01"
+        }
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+          "retrievedAt": "2026-12-28"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+          "retrievedAt": "2026-12-28"
         }
       }
     },
@@ -10466,24 +10778,6 @@
       }
     },
     {
-      "endpointId": "makora-messages--Qwen/Qwen4-35B-A3B",
-      "prices": {
-        "input": "0.06",
-        "output": "0.35",
-        "cachedInput": "0.003",
-        "cacheWrite": null,
-        "cacheWriteLong": null,
-        "tiers": [],
-        "toolCalls": {}
-      },
-      "sources": {
-        "rates": {
-          "kind": "capture",
-          "capturedAt": "2026-12-18"
-        }
-      }
-    },
-    {
       "endpointId": "meta-chat-completions--muse-ember-1.0",
       "prices": {
         "input": "0.1",
@@ -10605,7 +10899,25 @@
       }
     },
     {
-      "endpointId": "minimax-chat-completions--MiniMax-M3",
+      "endpointId": "minimax-chat-completions--MiniMax-M3.1-Flash",
+      "prices": {
+        "input": "0.15",
+        "output": "0.6",
+        "cachedInput": "0.015",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-11-27"
+        }
+      }
+    },
+    {
+      "endpointId": "minimax-messages--MiniMax-M3",
       "prices": {
         "input": "0.3",
         "output": "1.2",
@@ -10622,7 +10934,9 @@
             "cacheWriteLong": null
           }
         ],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
@@ -10634,24 +10948,11 @@
           "kind": "reviewed",
           "documentation": "https://platform.minimax.io/docs/pricing/overview#llm",
           "retrievedAt": "2026-12-04"
-        }
-      }
-    },
-    {
-      "endpointId": "minimax-chat-completions--MiniMax-M3.1-Flash",
-      "prices": {
-        "input": "0.15",
-        "output": "0.6",
-        "cachedInput": "0.015",
-        "cacheWrite": null,
-        "cacheWriteLong": null,
-        "tiers": [],
-        "toolCalls": {}
-      },
-      "sources": {
-        "rates": {
-          "kind": "capture",
-          "capturedAt": "2026-11-27"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.minimax.io/docs/pricing/overview#server-tools",
+          "retrievedAt": "2026-12-26"
         }
       }
     },
@@ -10808,6 +11109,25 @@
       }
     },
     {
+      "endpointId": "mistral-chat-completions--zai-glm-5-4",
+      "prices": {
+        "input": "1.4",
+        "output": "4.4",
+        "cachedInput": "0.18",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://docs.mistral.ai/inference/pricing",
+          "retrievedAt": "2026-12-28"
+        }
+      }
+    },
+    {
       "endpointId": "multiverse-computing-chat-completions--glm-5-3",
       "prices": {
         "input": "0.2",
@@ -10826,11 +11146,11 @@
       }
     },
     {
-      "endpointId": "nebius-chat-completions--MiniMaxAI/MiniMax-M3",
+      "endpointId": "multiverse-computing-chat-completions--glm-5-4",
       "prices": {
-        "input": "0.3",
-        "output": "1.2",
-        "cachedInput": "0.06",
+        "input": "1.3",
+        "output": "4",
+        "cachedInput": "0.13",
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
@@ -10838,8 +11158,9 @@
       },
       "sources": {
         "rates": {
-          "kind": "capture",
-          "capturedAt": "2026-11-30"
+          "kind": "reviewed",
+          "documentation": "https://docs.compactif.ai/pricing/",
+          "retrievedAt": "2026-12-28"
         }
       }
     },
@@ -10912,24 +11233,6 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-17"
-        }
-      }
-    },
-    {
-      "endpointId": "nebius-chat-completions--nvidia/Nemotron-3-Ultra-550b-a55b",
-      "prices": {
-        "input": "1",
-        "output": "3",
-        "cachedInput": "0.12",
-        "cacheWrite": null,
-        "cacheWriteLong": null,
-        "tiers": [],
-        "toolCalls": {}
-      },
-      "sources": {
-        "rates": {
-          "kind": "capture",
-          "capturedAt": "2026-11-30"
         }
       }
     },
@@ -11038,6 +11341,25 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-04"
+        }
+      }
+    },
+    {
+      "endpointId": "nebius-chat-completions--zai-org/GLM-5.4",
+      "prices": {
+        "input": "1.4",
+        "output": "4.4",
+        "cachedInput": "0.26",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://dev.nebius.com/cookbook/glm-5-4-token-factory",
+          "retrievedAt": "2026-12-28"
         }
       }
     },
@@ -12555,6 +12877,25 @@
       }
     },
     {
+      "endpointId": "siliconflow-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "prices": {
+        "input": "0.15",
+        "output": "0.6",
+        "cachedInput": "0.003",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.siliconflow.com/models/deepseek-v4-1-flash-1214",
+          "retrievedAt": "2026-12-28"
+        }
+      }
+    },
+    {
       "endpointId": "siliconflow-chat-completions--google/gemma-4-26B-A4B-it",
       "prices": {
         "input": "0.14",
@@ -12623,6 +12964,25 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-30"
+        }
+      }
+    },
+    {
+      "endpointId": "stepfun-chat-completions--step-5",
+      "prices": {
+        "input": "1",
+        "output": "2.7",
+        "cachedInput": "0.1",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://platform.stepfun.ai/docs/en/guides/pricing/details",
+          "retrievedAt": "2026-12-28"
         }
       }
     },
@@ -12969,6 +13329,25 @@
       }
     },
     {
+      "endpointId": "togetherai-messages--deepseek-ai/DeepSeek-V4.1-Flash-1214-fast",
+      "prices": {
+        "input": "0.48",
+        "output": "1.92",
+        "cachedInput": "0.0096",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.together.ai/pricing",
+          "retrievedAt": "2026-12-22"
+        }
+      }
+    },
+    {
       "endpointId": "upstage-chat-completions--solar-pro4-260806",
       "prices": {
         "input": "0.3",
@@ -13211,6 +13590,25 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-18"
+        }
+      }
+    },
+    {
+      "endpointId": "wafer-chat-completions--Kimi-K3.1-Pro",
+      "prices": {
+        "input": "1.8",
+        "output": "9",
+        "cachedInput": "0.18",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://docs.wafer.ai/serverless",
+          "retrievedAt": "2026-12-28"
         }
       }
     },
@@ -13640,21 +14038,6 @@
     }
   ],
   "sdkEntrypoint": "tokedex",
-  "providerOnboarding": {
-    "nativeMinimumProof": {
-      "listCommand": "pnpm --silent catalogue:live list --provider <provider> --as-of <UTC timestamp>",
-      "selection": "Missing or expired routable native basic cells. Use --include-gaps true only for gap diagnostics, not capture selection; explicitly selected gaps are refused. Internal member projection is not evidence of natural public routing.",
-      "captureCommand": "pnpm --silent catalogue:live capture --authorize actual-live-local --selection <selection.json> --pending <private-directory> --run <run-id>",
-      "prerequisites": [
-        "Explicit local live authorization",
-        "AA_ROUTER_SPEND_LEDGER",
-        "AA_ROUTER_SPEND_STOP_USD",
-        "Provider recorder credentials"
-      ],
-      "finalizeCommand": "pnpm --silent catalogue:live finalize --attest human-reviewed-redacted --pending <private-directory> --reviewer <reviewer> --reviewed-at <UTC timestamp>",
-      "review": "Inspect redacted receipts, then explicitly finalize and commit reports and receipts before evaluating catalogue changes. Never promote mock captures."
-    }
-  },
   "providers": [
     {
       "id": "openai",
@@ -15347,22 +15730,6 @@
       "modelId": "aa-release:glm-5-4",
       "publicModelId": "z-ai/glm-5.4",
       "variants": [
-        {
-          "variantId": "high",
-          "effort": "high",
-          "reasoning": true,
-          "intelligenceIndex": {
-            "value": 35.9,
-            "estimated": false
-          },
-          "costPerTask": {
-            "usd": "3.301827"
-          },
-          "timePerTask": {
-            "seconds": 668.3
-          },
-          "outputTokensPerSecond": 84.1590340756421
-        },
         {
           "variantId": "low",
           "effort": "low",

@@ -247,7 +247,7 @@ test('private immutable metadata getters expose frozen prices, sources, schedule
   const variants = authority.modelMetadata!.variants(model.modelId);
   assert.deepEqual(variants, model.variants);
   assertDeepFrozen(variants);
-  assert.equal(Reflect.set(variants![0]!, 'reasoning', !variants![0]!.reasoning), false);
+  assert.equal(Reflect.set(variants[0]!, 'reasoning', !variants[0]!.reasoning), false);
   assert.equal(authority.modelMetadata!.variants('unknown-model'), undefined);
   assert.equal(authority.composition.modelMetadata!.price(endpoint.endpointId), price);
   assert.doesNotThrow(() => installed.validate());

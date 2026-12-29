@@ -8,7 +8,7 @@ import {
   decodeChatSdkRequest,
   encodeResponse,
   encodeChatSdkResponse,
-} from "../../../packages/codecs/dist/openai-chat/index.js";
+} from "@tokedex/codecs/openai-chat";
 import { readCatalogue } from "../config/catalogue.ts";
 import { TEST_CATALOGUE_PATH } from "../config/paths.ts";
 import { TOOL_MARKER } from "../config/markers.ts";
@@ -31,6 +31,7 @@ import {
 import {
   CHAT_REASONING_OUTPUT,
   sealArtifact,
+  validateCompiledProviderConfiguration,
 } from "@tokedex/provider-configuration";
 import { withReasoningEffort } from "../scenarios/bodies.ts";
 import { closeServer, listenLoopback } from "../targets/http.ts";
@@ -42,8 +43,7 @@ import {
   buildRoutingStrategyRegistry,
   buildModelGroupStrategyRegistry,
   buildBehaviorRegistry,
-} from "../../../packages/provider-runtime-assets/dist/trusted-registries.js";
-import { validateCompiledProviderConfiguration } from "../../../packages/provider-configuration/dist/compiler.js";
+} from "../../../packages/provider-runtime-assets/src/trusted-registries.ts";
 import { reasoningInventory } from "./reasoning-inventory.fixtures.ts";
 
 const assistant = {
@@ -93,7 +93,12 @@ test("reviewed native Chat observations remove only two tool cells and request w
     cells
       .filter((cell) => reasoningToolExpectation(cell).allowAbsentReasoning)
       .map((cell) => cell.slug),
-    ["rekaai/reka-flash-3", "rekaai/reka-flash-3"],
+    [
+      "rekaai/reka-flash-3",
+      "rekaai/reka-flash-3",
+      "stepfun/step-5",
+      "stepfun/step-5",
+    ],
   );
   for (const cell of cells) {
     const requests: Record<string, unknown>[] = [];
@@ -125,7 +130,7 @@ test("a reasoning tool turn avoids forcing the call only when every member would
     compiledRoute(authority, group.publicModelId, "chat-completions")!;
   for (const member of authority.deployments) {
     assert.equal(reasoningToolChoice(route()), "required");
-    const op = member.operations!.find(
+    const op = member.operations.find(
       (o) => o.operationId === singleWireOperation(group).operationId,
     )!;
     op.fidelityAdmission = {
@@ -298,7 +303,7 @@ function observedToolAuthority() {
   for (const operation of [
     singleWireOperation(group),
     ...authority.deployments.map((deployment) =>
-      deployment.operations!.find(
+      deployment.operations.find(
         (operation) =>
           operation.operationId === singleWireOperation(group).operationId,
       )!,
@@ -333,7 +338,7 @@ function observedToolAuthority() {
     ),
   };
   singleWireOperation(group).effectiveBehaviorBindings!.push(binding);
-  authority.deployments[0]!.operations!.find(
+  authority.deployments[0]!.operations.find(
     (operation) =>
       operation.operationId === singleWireOperation(group).operationId,
   )!.effectiveBehaviorBindings.push(binding);
@@ -369,7 +374,7 @@ test("asymmetric public/member observations preserve unknown and refuse unadmitt
   for (const target of [
     singleWireOperation(group),
     ...authority.deployments.map((deployment) =>
-      deployment.operations!.find(
+      deployment.operations.find(
         (operation) =>
           operation.operationId === singleWireOperation(group).operationId,
       )!,
@@ -434,7 +439,7 @@ test("asymmetric public/member observations preserve unknown and refuse unadmitt
     (parameter) =>
       parameter.parameterId === "observation.tool-call.omitted.output",
   );
-  authority.deployments[1]!.operations!.find(
+  authority.deployments[1]!.operations.find(
     (operation) =>
       operation.operationId === singleWireOperation(group).operationId,
   )!.effectiveBehaviorBindings.push(binding);
@@ -1115,7 +1120,7 @@ test("reasoning tool eligibility pairs each member's native replay convention an
     authority.deploymentGroups[0]!,
   ).effectiveBehaviorBindings!.push(structuredClone(binding));
   for (const deployment of authority.deployments) {
-    const operation = deployment.operations!.find(
+    const operation = deployment.operations.find(
       (operation) =>
         operation.operationId === singleWireOperation(shared).operationId,
     )!;
@@ -1171,7 +1176,7 @@ test("reasoning tool eligibility pairs each member's native replay convention an
     const operation =
       from === "public"
         ? singleWireOperation(candidate.deploymentGroups[0]!)
-        : candidate.deployments[from === "first" ? 0 : 1]!.operations!.find(
+        : candidate.deployments[from === "first" ? 0 : 1]!.operations.find(
             (operation) =>
               operation.operationId === singleWireOperation(shared).operationId,
           )!;
@@ -1201,6 +1206,9 @@ test("reasoning tool eligibility pairs each member's native replay convention an
     (candidate) => {
       singleWireOperation(candidate.deploymentGroups[0]!).providerDialectId =
         "openai.responses";
+      for (const { operations } of candidate.deployments)
+        for (const operation of operations)
+          operation.providerDialectId = "openai.responses";
     },
     (candidate) => {
       candidate.deployments[1]!.providerId = "unreviewed-host";
@@ -1318,7 +1326,7 @@ test("reasoning tool eligibility pairs each member's native replay convention an
   const operations = [
     singleWireOperation(group),
     ...loss.deployments.map((deployment) =>
-      deployment.operations!.find(
+      deployment.operations.find(
         (operation) =>
           operation.operationId === singleWireOperation(group).operationId,
       )!,

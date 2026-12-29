@@ -3,6 +3,7 @@ import type { ChunkExtractor } from '@tokedex/core/provider-utils';
 
 import { mapStopReason } from './translator.js';
 import { OPAQUE_CONTENT_BLOCK_TYPES } from './response-validation.js';
+import { canLeaveCallOpen, isSchemaFailure } from './schema-failure.js';
 
 // Anthropic Messages API stream → canonical ChatDelta.
 //
@@ -136,7 +137,13 @@ export const anthropicChunkExtractor: ChunkExtractor<AnthropicRawEvent, Anthropi
           : [];
       }
       case 'message_delta':
-        if (state.blocks.size > 0) throw new TypeError('Anthropic message_delta arrived before content blocks stopped');
+        if (state.blocks.size > 0) {
+          const open = state.blocks.get(state.nextContentIndex - 1);
+          if (open?.kind !== 'tool_use' || !isObject(data['delta']) || !canLeaveCallOpen(data['delta']['stop_reason'])) {
+            throw new TypeError('Anthropic message_delta arrived before content blocks stopped');
+          }
+          state.blocks.clear();
+        }
         if (state.sawTerminalStopReason) throw new TypeError('Anthropic stream repeated terminal message_delta');
         state.messageDeltaPhase = true;
         if (isObject(data['delta']) && typeof data['delta']['stop_reason'] === 'string') {
@@ -148,7 +155,7 @@ export const anthropicChunkExtractor: ChunkExtractor<AnthropicRawEvent, Anthropi
         }
         return handleMessageDelta(data, state);
       case 'message_stop':
-        if (state.blocks.size > 0 || (state.nextContentIndex === 0 && state.terminalStopReason !== 'refusal' && state.terminalStopReason !== 'max_tokens') || !state.sawTerminalStopReason) {
+        if (state.blocks.size > 0 || (state.nextContentIndex === 0 && state.terminalStopReason !== 'refusal' && state.terminalStopReason !== 'max_tokens' && !isSchemaFailure(state.terminalStopReason)) || !state.sawTerminalStopReason) {
           throw new TypeError('Anthropic message_stop arrived before terminal message_delta');
         }
         state.stopped = true;

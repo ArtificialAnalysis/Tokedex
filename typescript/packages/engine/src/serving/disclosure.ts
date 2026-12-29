@@ -1,8 +1,8 @@
 import type { CompiledProviderConfiguration } from '@tokedex/provider-configuration';
 import { strategyTreeInputs } from '@tokedex/provider-configuration/strategy';
-import type { CompiledServingReceipt } from '../catalogue/compiled-groups.js';
-import { strategyDecisionEvidence } from '../catalogue/strategy-tree.js';
-import { GatewayError } from '../errors.js';
+import type { CompiledServingReceipt } from '../contracts/receipts.js';
+import { strategyDecisionEvidence } from '../groups/strategy-tree.js';
+import { GatewayError } from '../contracts/errors.js';
 
 /** Who served a response, as its host discloses it. Each host writes its own headers. */
 export interface ServedDisclosure {

@@ -57,6 +57,61 @@
       },
       "request_parameters": {},
       "status": 200
+    },
+    "glm-5-4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Acknowledged — the project codename is **violet-731**. I'll keep that in mind for later in this conversation.",
+              "function_call": null,
+              "reasoning": "The user wants me to acknowledge a project codename for use later in the conversation. This is a simple, benign request — just noting context. A brief acknowledgment is appropriate.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": 154827,
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_ab7f1b99240861db",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "glm-5-4",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_ab7f1b99240861db",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

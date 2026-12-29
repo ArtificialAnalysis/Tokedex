@@ -296,7 +296,7 @@ describe('credential custody: resolution at boot', () => {
         return kek.unwrapDataKey(wrapped, context);
       },
       rewrapDataKey(wrapped, sourceContext, baseContext) {
-        return kek.rewrapDataKey!(wrapped, sourceContext, baseContext);
+        return kek.rewrapDataKey(wrapped, sourceContext, baseContext);
       },
     };
     const custody = createCredentialCustody({}, { keyWrapper: () => delayed });
@@ -339,7 +339,7 @@ describe('credential custody: resolution at boot', () => {
         return kek.unwrapDataKey(wrapped, context);
       },
       rewrapDataKey(wrapped, sourceContext, baseContext) {
-        return kek.rewrapDataKey!(wrapped, sourceContext, baseContext);
+        return kek.rewrapDataKey(wrapped, sourceContext, baseContext);
       },
     };
     const custody = createCredentialCustody({}, { keyWrapper: () => delayed });

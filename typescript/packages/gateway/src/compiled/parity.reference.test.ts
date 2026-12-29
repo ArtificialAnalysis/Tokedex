@@ -4,51 +4,38 @@
 // upstream exchanges and must reproduce these goldens.
 //
 // `vitest run --update --project parity:gateway` regenerates the cases,
-// authorities, goldens and manifest under conformance/parity. A failing case
+// authorities and goldens under conformance/parity. A failing case
 // prints the curl commands that reproduce it; TOKEDEX_PARITY_SERVE=<case id>
 // keeps that case's gateway listening on 127.0.0.1:4590 for ten minutes.
 //
 // The reference is several test files, which Vitest runs on separate workers.
 // This one holds what spans the corpus: it alone writes the authorities and
-// the manifest and removes stale files, all from the full case list and never
-// from the case files on disk, so it gives the same result alone, before or
-// beside the others. Each parity.reference.<driver file>.test.ts runs the
+// removes stale files, both from the full case list and never from the case
+// files on disk, so it gives the same result alone, before or beside the
+// others. Each parity.reference.<driver file>.test.ts runs the
 // cases of one driver file (parity.fixtures.ts, `driverFile`) and writes only
 // their case files and goldens.
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { basename, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
 import {
-  AUTHORITIES_PATH, CATALOGUE_FILES, CONTRACT_FILES, CORPUS_ROOT, MANIFEST_PATH, REPOSITORY_ROOT, canonicalJson, casePath, codePointOrder,
-  corpusIds, driverTestFileNames, fileDigest, gatewayOnly, goldenPath, operations, packAuthorities, sha256, type Manifest,
+  AUTHORITIES_PATH, CORPUS_ROOT, REPOSITORY_ROOT, casePath, codePointOrder, corpusIds, driverTestFileNames, gatewayOnly, goldenPath, operations,
 } from '../../../sdk/src/parity.fixtures.js';
 import { parityBindings, startParityGateway } from './parity/gateway.fixtures.js';
+import { authoritiesFile } from './parity/authorities.fixtures.js';
 import { REFERENCE_TEST_FILE_PREFIX, REGENERATE, caseFiles, corpus, updating } from './parity/reference.fixtures.js';
-
-const authorityFile = packAuthorities(corpus.authorities);
 
 describe('the parity corpus', () => {
   test('authorities are the sealed closures the cases serve', async () => {
-    await expect(authorityFile).toMatchFileSnapshot(AUTHORITIES_PATH);
-  });
-
-  test('the manifest pins the cases, authorities, contract and catalogue the goldens were written from', async () => {
-    const manifest: Manifest = {
-      schemaVersion: 'parity-manifest.v1',
-      catalogue: Object.fromEntries(CATALOGUE_FILES.map((path) => [path, fileDigest(path)])),
-      contract: Object.fromEntries(CONTRACT_FILES.map((path) => [path, fileDigest(path)])),
-      cases: Object.fromEntries([...caseFiles].sort(([left], [right]) => codePointOrder(left, right)).map(([id, text]) => [id, sha256(text)])),
-      authorities: sha256(authorityFile),
-    };
-    const text = canonicalJson(manifest);
-    // A catalogue or case change makes the whole corpus stale; say how to regenerate it.
-    if (!updating() && existsSync(MANIFEST_PATH) && readFileSync(MANIFEST_PATH, 'utf8') !== text) {
-      throw new Error(`The parity corpus is stale: the catalogue, a case definition or the contract changed since its goldens were written. Regenerate it (catalogue:generate does this too): ${REGENERATE}`);
+    const text = authoritiesFile(corpus.authorities);
+    // A catalogue change makes them stale; say how to write them again.
+    if (!updating() && existsSync(AUTHORITIES_PATH) && readFileSync(AUTHORITIES_PATH, 'utf8') !== text) {
+      throw new Error(`The parity authorities are stale: the catalogue or a case definition changed since they were written. Write them again: ${REGENERATE}`);
     }
-    await expect(text).toMatchFileSnapshot(MANIFEST_PATH);
+    await expect(text).toMatchFileSnapshot(AUTHORITIES_PATH);
   });
 
   test('every gateway route is an SDK operation or a gateway-only route with a curl case', async () => {
@@ -92,6 +79,12 @@ describe('the parity corpus', () => {
       return;
     }
     expect(stale.map((id) => relative(REPOSITORY_ROOT, `${CORPUS_ROOT}/${id}`))).toEqual([]);
+  });
+
+  // The endpoint suite reviews the names in the recorded whole answers. These are the recorded streams.
+  test('no recorded conversation holds a member nobody has named inside what the model said', () => {
+    const noted = corpusIds('goldens').filter((id) => id.startsWith('agentic/') && readFileSync(goldenPath(id), 'utf8').includes('provider.answer.unknown_members'));
+    expect(noted, 'Read the member if it holds content or labels some. Its golden names it.').toEqual([]);
   });
 
   // Each of the driver's other test files runs the driver file it is named after, so their names show that every

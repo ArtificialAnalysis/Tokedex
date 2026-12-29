@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 import { defineTestProject, runOptions } from "../../vitest.shared.ts";
+import { sourceAliases } from "../../vitest.source.ts";
 import { ENDPOINT_CONCURRENCY } from "./config/concurrency.ts";
 
 export default defineConfig({
@@ -16,6 +17,7 @@ export default defineConfig({
         fileURLToPath(new URL(".", import.meta.url)),
         ["replay/scope.replay.test.ts"],
         {
+          resolve: { alias: sourceAliases() },
           test: {
             maxConcurrency: ENDPOINT_CONCURRENCY.maxConcurrent,
           },

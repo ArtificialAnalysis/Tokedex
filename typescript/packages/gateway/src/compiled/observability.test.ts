@@ -192,7 +192,7 @@ describe('compiled request observation: a span costs what the ledger charges', (
       request.observe(sent(now), event('stream-start'), event('chunk', { event: { event: { type: 'response.in_progress', response: response('in_progress', { usage }) } } }));
       now = ENDED;
       request.observe(event('completion', { result, durationMs: 60_001 }));
-      if (enabled) request.observation.complete(result as never);
+      if (enabled) request.observation.complete(result);
       assert.deepEqual(request.settled.map((entry) => [entry.costNanoUsd, entry.priceVersion, entry.settledAt]), [[410_000, 'catalogue:after', ENDED]]);
       assert.deepEqual(await request.spanCosts(), enabled ? [410_000] : []);
     }
@@ -206,7 +206,7 @@ describe('compiled request observation: a span costs what the ledger charges', (
       assert.equal(reads, 0);
       if (observationFirst) request.observation.completeResponse(result.responses[0]!);
       request.observe(event('completion', { ...lark, at: iso(ENDED), result, durationMs: 60_001 }));
-      if (!observationFirst) request.observation.complete(result as never);
+      if (!observationFirst) request.observation.complete(result);
       assert.deepEqual(await request.spanCosts(), [410_000]);
       assert.deepEqual(request.settled.map((entry) => [entry.costNanoUsd, entry.settledAt]), [[410_000, ENDED]]);
       assert.deepEqual(request.endedAt(), [iso(ENDED)]);
@@ -233,7 +233,7 @@ describe('compiled request observation: a span costs what the ledger charges', (
   it('costs an attempt dispatched before a price boundary and ended after it at the settlement price, in the span and the settlement alike', async () => {
     const request = metered(dated);
     request.observe(sent(BOUNDARY - 1), event('completion', { ...lark, at: iso(ENDED), result, durationMs: 60_001 }));
-    request.observation.complete(result as never);
+    request.observation.complete(result);
     // 100 × 3,000 + 10 × 11,000; dispatch pricing would charge only 250,000.
     assert.deepEqual(request.settled.map((entry) => [entry.costNanoUsd, entry.priceVersion]), [[410_000, 'catalogue:after']]);
     assert.deepEqual(await request.spanCosts(), [410_000]);
@@ -246,7 +246,7 @@ describe('compiled request observation: a span costs what the ledger charges', (
     assert.equal(observation.settledAt(), undefined);
     observation.observer(sent(BOUNDARY - 1));
     assert.equal(observation.settledAt(), undefined);
-    observation.complete(result as never);
+    observation.complete(result);
     assert.equal(observation.settledAt(), BOUNDARY);
     observation.observer(sent(BOUNDARY + 7));
     assert.equal(observation.settledAt(), undefined);
@@ -273,7 +273,7 @@ describe('compiled request observation: a span costs what the ledger charges', (
   it('prices at settlement even when a dispatch timestamp is unreadable', async () => {
     const request = metered(dated);
     request.observe(event('pre-submit', { ...lark, at: 'not a time', request: { model: 'lark-2', input: [] } }));
-    request.observation.complete(result as never);
+    request.observation.complete(result);
     assert.deepEqual(await request.spanCosts(), [410_000]);
   });
 

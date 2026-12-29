@@ -512,7 +512,7 @@ describe('the live invites', () => {
     assert.equal(liveInviteFloor(0), `inv_${keyIdTimePrefix(0)}`, 'a clock earlier than the longest life reads from the first id');
   });
 
-  it('reads only the invites made within the longest life, however many were sent before', async (t) => {
+  it('reads only the invites made within the longest life, however many were sent before', async () => {
     const old = await json(await invite(harness, await signIn(harness, ADMIN_USER), { target: { role: 'member' }, expiresInHours: INVITE_MAX_TTL_HOURS }));
     const lapsed = await json(await invite(harness, await signIn(harness, ADMIN_USER), { target: { role: 'member' }, expiresInHours: 1 }));
     harness.now += LIFETIME_MS + 60_000;

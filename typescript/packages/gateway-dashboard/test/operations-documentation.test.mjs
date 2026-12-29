@@ -11,8 +11,8 @@ import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { request as httpsRequest } from 'node:https';
 import { test } from 'vitest';
-import { deserializeEnvelope, openEnvelope } from '../../credential-envelope/dist/index.js';
-import { FileKeyWrapper } from '../../credential-envelope-file/dist/index.js';
+import { deserializeEnvelope, openEnvelope } from '@tokedex/credential-envelope';
+import { FileKeyWrapper } from '@tokedex/credential-envelope-file';
 
 const image = process.env.TOKEDEX_TEST_GATEWAY_IMAGE;
 if (!image) throw new Error('Set TOKEDEX_TEST_GATEWAY_IMAGE to the built gateway image');
@@ -216,11 +216,11 @@ test('coordinated Postgres dump and Redis/custody volumes restore shared state a
 });
 
 test('documented NGINX block preserves HTTPS authentication, trusted client addresses and streaming', { tags: 'manual' }, async (t) => {
-  const { computeMasterKeyVerifier } = await import('../../gateway/dist/auth/master-key.js');
-  const { initializeAdminState } = await import('../../gateway/dist/compiled/admin-lifecycle.js');
-  const { createInstalledCompiledGatewayAuthority } = await import('../../gateway/dist/compiled/installed-authority.js');
-  const { accessStoresOf, createBackendsFromEnv } = await import('../../gateway/dist/runtime/backends.js');
-  const { startStandaloneServer } = await import('../../gateway/dist/runtime/standalone.js');
+  const { computeMasterKeyVerifier } = await import('../../gateway/src/auth/master-key.ts');
+  const { initializeAdminState } = await import('../../gateway/src/compiled/admin-lifecycle.ts');
+  const { createInstalledCompiledGatewayAuthority } = await import('../../gateway/src/compiled/installed-authority.ts');
+  const { accessStoresOf, createBackendsFromEnv } = await import('../../gateway/src/runtime/backends.ts');
+  const { startStandaloneServer } = await import('../../gateway/src/runtime/standalone.ts');
   const r = resources(t);
   const reservation = createServer();
   await new Promise((resolve) => reservation.listen(0, '127.0.0.1', resolve));

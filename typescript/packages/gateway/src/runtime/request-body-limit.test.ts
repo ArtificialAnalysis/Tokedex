@@ -58,7 +58,7 @@ function upstream() {
 const serverConfig = (extra: Record<string, unknown>) => ({ port: 0, masterKeyVerifier: computeMasterKeyVerifier(MASTER, ENV), ...extra });
 
 const bootStore: Boot = async (t, server, env) => {
-  let durable: StoreState = { config: { server: serverConfig(server) as StoreState['config']['server'] } };
+  let durable: StoreState = { config: { server: serverConfig(server) } };
   // The control journal is kept beside the store's location.
   const dir = mkdtempSync(join(tmpdir(), 'aa-body-limit-'));
   t.onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
@@ -97,7 +97,7 @@ const bootFile: Boot = async (_t, server, env) => {
   const file = narrowCompiledConfigFile({ schemaVersion: COMPILED_CONFIG_SCHEMA_VERSION, server: serverConfig(server) }, 'gateway.yaml');
   const provider = upstream();
   const started = await startCompiledConfigServer(file, {
-    installed: defaultTestAuthority(), baseEnv: { ...ENV, ...env }, fetchImpl: provider.fetchImpl, logger: () => undefined, warn: () => undefined,
+    installed: defaultTestAuthority(), hostname: '127.0.0.1', baseEnv: { ...ENV, ...env }, fetchImpl: provider.fetchImpl, logger: () => undefined, warn: () => undefined,
   });
   return { port: started.port, token: MASTER, upstreamCalls: provider.calls, close: () => started.close() };
 };

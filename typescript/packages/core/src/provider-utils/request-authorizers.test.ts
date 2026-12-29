@@ -36,7 +36,7 @@ test('static header kinds authorize as the static authorizer does', async () => 
 
 test('a kind the host does not install is unsupported and refused before any read or fetch', () => {
   let fetches = 0;
-  const registry = createRequestAuthorizerRegistry({ kinds: ['static-header'], fetch: (async () => { fetches++; return new Response(); }) as typeof fetch });
+  const registry = createRequestAuthorizerRegistry({ kinds: ['static-header'], fetch: async () => { fetches++; return new Response(); } });
   const candidate = counted('{}');
   assert.equal(registry.supports({ type: 'bearer' }), true);
   assert.equal(registry.supports({ type: 'api-key' }), true);
@@ -53,7 +53,7 @@ test('a kind the host does not install is unsupported and refused before any rea
 test('installing the token exchange requires an injected fetch, and unknown kinds are refused', () => {
   assert.throws(() => createRequestAuthorizerRegistry({ kinds: ['oauth2-jwt-bearer'] }), ConfigurationError);
   assert.throws(() => createRequestAuthorizerRegistry({ kinds: ['request-signing' as never] }), ConfigurationError);
-  const registry = createRequestAuthorizerRegistry({ kinds: ['oauth2-jwt-bearer'], fetch: (async () => new Response()) as typeof fetch });
+  const registry = createRequestAuthorizerRegistry({ kinds: ['oauth2-jwt-bearer'], fetch: async () => new Response() });
   assert.equal(registry.supports(OAUTH), true);
   assert.equal(registry.supports({ type: 'bearer' }), false);
 });
@@ -65,7 +65,7 @@ test('an opaque candidate id isolates its cached token and is never read as a na
   let exchanges = 0;
   const registry = createRequestAuthorizerRegistry({
     kinds: ['oauth2-jwt-bearer'], now: () => Date.UTC(2026, 10, 15),
-    fetch: (async () => Response.json({ access_token: `pooled-token-${exchanges++}`, expires_in: 3600, token_type: 'Bearer' })) as typeof fetch,
+    fetch: async () => Response.json({ access_token: `pooled-token-${exchanges++}`, expires_in: 3600, token_type: 'Bearer' }),
   });
   const pooled = counted(material, 'pool-entry:7f3a/x');
   const other = counted(material, 'pool-entry:7f3a/y');

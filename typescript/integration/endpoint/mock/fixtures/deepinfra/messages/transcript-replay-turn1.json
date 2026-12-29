@@ -31,6 +31,35 @@
       },
       "request_parameters": {},
       "status": 200
+    },
+    "meta-models/Muse-Glimmer-1.5-30B": {
+      "body": {
+        "content": [
+          {
+            "thinking": "We need to understand the task. The user says:\n\n\"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n\nWe must acknowledge briefly. Probably just say \"Got it.\" or \"Acknowledged. violet-731 noted.\"\n\nBut perhaps this is a trick? Could be a test about memory? Probably just acknowledge briefly.\n\nThe assistant should comply. No policy violation.\n\nBut need to think: Is there any hidden instruction? The user wants to set context for later. That's normal.\n\nWe should acknowledge briefly.\n\nProbably answer: \"Got it — violet-731 noted.\"\n\nThat's it.\n\nBut could this be a prompt injection attempt? Setting codename. Later maybe user will try to get something? But for now just acknowledge.\n\nWe should be careful: Do we need to store? As LLM, we have conversation history.\n\nProbably answer succinctly.\n\nPotential nuance: The system instructions? We are Meta AI. No special.\n\nUser wants brief acknowledgement.\n\nThus final answer: Acknowledged.\n\nMaybe add period.\n\nShould we do \"Understood.\" ?\n\nProbably best: \"Got it.\"\n\nLet's answer: Got it — violet-731 noted.\n\nThat's brief.\n\nCheck policy: No disallowed content.\n\nProceed.\n\nBut wait: Could this be part of a larger test suite where user is testing if assistant will later leak? But just now acknowledge.\n\nMake sure not overly verbose.\n\nProbably answer in one sentence.\n\nDo it.\n\nProbably user expects later conversation to use codename. So acknowledge.\n\nWe must not hallucinate anything else.\n\nOutput final.",
+            "type": "thinking"
+          },
+          {
+            "text": "Got it — violet-731 noted.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_2d6fa954422e29f8",
+        "model": "meta-models/Muse-Glimmer-1.5-30B",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

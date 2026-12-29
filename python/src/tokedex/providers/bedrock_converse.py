@@ -198,7 +198,11 @@ def http_error(
             "statusCode": status,
             "clientSafeDetail": f"provider returned HTTP {status}",
             "message": "bedrock converse: provider request failed",
-            **({"upstream": upstream_error_body(status, text, secrets)} if complete else {}),
+            **(
+                {"upstream": upstream_error_body(status, text, secrets, model=model)}
+                if complete
+                else {}
+            ),
             **({"credentialFault": True} if not redirected and status == 401 else {}),
             **({"retryAfterMs": retry} if retry is not None else {}),
         }

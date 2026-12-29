@@ -346,8 +346,12 @@ function noteItem(current: Attempt, event: ModelStreamEvent): number {
     case 'response.content_part.added':
     case 'response.content_part.done':
       return notePart(current, canonical.itemId, canonical.contentIndex, canonical.part);
+    case 'response.output_item.added':
+    case 'response.output_item.done':
+      break;
+    default:
+      return 0;
   }
-  if (canonical.type !== 'response.output_item.added' && canonical.type !== 'response.output_item.done') return 0;
   const item = canonical.item;
   if (canonical.type === 'response.output_item.added') {
     current.sawItem = true;
@@ -702,7 +706,7 @@ export function createRequestMeter(options: MeterOptions): RequestMeter {
           const opening = canonicalOpeningUsage(event.event);
           if (opening !== undefined) attempt.reportedInput = { inputTokens: opening.inputTokens, outputTokens: 0, ...(opening.cachedInputTokens === undefined ? {} : { cachedInputTokens: opening.cachedInputTokens }), ...(opening.cacheCreationInputTokens === undefined ? {} : { cacheCreationInputTokens: opening.cacheCreationInputTokens }) };
         } else {
-          const delta = (event as Extract<LifecycleEvent, { readonly stage: 'chunk' }>).delta;
+          const delta = event.delta;
           const bytes = chatBytes(delta);
           attempt.streamedBytes += bytes;
           if (bytes > 0 && attempt.dispatchedAt !== undefined && attempt.plan?.streamClock !== undefined) attempt.lastOutputAt = attempt.plan.streamClock.now();

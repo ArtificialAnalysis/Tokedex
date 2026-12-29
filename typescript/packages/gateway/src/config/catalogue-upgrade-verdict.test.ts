@@ -98,7 +98,7 @@ test('preview stops when an alias or a custom router would be disabled', async (
   const team = { strategy: { reviewed: { modelGroupStrategyId: 'model-group.ordered.v1', modelGroupStrategyVersion: '2.0.0' } },
     members: [{ sourceGroupIds: { [dialect]: single.groupId } }], maxRequestNativeAttempts: 1, fallbackEligibleFailureClasses: ['rate-limited'], enabled: true, listed: true };
   const custom = await verdictOf(full, newer, { aliases: { sourceEdits: {}, modelGroups: { team },
-    addresses: { [dialect]: { 'synthetic-team': { target: { modelGroupId: 'team' }, replaces: null } } } } as never });
+    addresses: { [dialect]: { 'synthetic-team': { target: { modelGroupId: 'team' }, replaces: null } } } } });
   assert.equal(custom.verdict, 'review');
   assert.ok(custom.reasons.some((reason) => reason.startsWith('Custom router "team" would be disabled')), custom.reasons.join('\n'));
 });

@@ -1,9 +1,9 @@
-import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { afterAll, test } from 'vitest';
-import { validateCatalogueFile } from '../../typescript/packages/provider-configuration/dist/catalogue-file.js';
+import { validateCatalogueFile } from '@tokedex/provider-configuration/catalogue-file';
 import { cataloguePath, fixtureCredentials, retainAuthorityClosure } from './authority.mjs';
 import { functionCallFixture } from './custom-tool-fixtures.mjs';
 import { nativeFixture, responseText } from './fixtures.mjs';
@@ -51,7 +51,7 @@ assert.ok(studio.length, 'Google AI Studio deployment with a reviewed custom too
 // even with store enabled. chat-custom-tool.test.mjs covers Chat callers.
 function directTarget(providerDialect, contract) {
   const group = compiled.deploymentGroups.find((candidate) => {
-    const operation = singleWireOperation(candidate);
+    const [operation] = candidate.operations;
     return candidate.enabled && candidate.discovery.listed && candidate.clientDialectId === 'openai.responses'
       && candidate.deploymentIds.length === 1 && operation.providerDialectId === providerDialect
       && candidate.continuationPolicyId === 'canonical-history'

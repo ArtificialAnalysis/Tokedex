@@ -547,8 +547,8 @@ describe('master-key rotate: what a rotated store means to a running gateway', (
       );
       assert.equal(await readFile(store.path, 'utf8'), before, 'the backstop let a write through');
     } finally {
-      cli.close();
-      holder.close();
+      await cli.close();
+      await holder.close();
     }
   });
 

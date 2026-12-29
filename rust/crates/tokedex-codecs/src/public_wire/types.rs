@@ -195,7 +195,7 @@ impl From<Vec<ResponseItem>> for ResponsesInput {
 #[serde(untagged)]
 pub enum Tool {
     /// OpenAI Chat function definition with a nested function.
-    Chat(ChatFunctionTool),
+    Chat(Box<ChatFunctionTool>),
     /// OpenAI Responses function definition.
     Responses(ResponsesFunctionTool),
     /// Anthropic Messages function definition.
@@ -210,7 +210,9 @@ impl<'de> Deserialize<'de> for Tool {
         if value.get("name").is_none_or(Value::is_string) {
             let known = match value.get("type") {
                 Some(kind) if kind == "function" && value.get("function").is_some() => {
-                    ChatFunctionTool::deserialize(&value).ok().map(Self::Chat)
+                    ChatFunctionTool::deserialize(&value)
+                        .ok()
+                        .map(|tool| Self::Chat(Box::new(tool)))
                 }
                 Some(kind) if kind == "function" => ResponsesFunctionTool::deserialize(&value)
                     .ok()

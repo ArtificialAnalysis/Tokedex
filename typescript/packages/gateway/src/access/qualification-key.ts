@@ -122,7 +122,8 @@ export async function withQualificationInferenceKey<T>(
       // Count BEFORE admission: a failed or refused request never earns a retry.
       calls++;
       return options.handler(new Request(`http://qualification.invalid${path}`, { method: 'POST', signal: options.signal,
-        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: encoded }));
+        // One session for the whole run, for a server that requires a stable one.
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', 'x-session-id': keyId }, body: encoded }));
     }, { keyId, ...(owner.userId === null ? {} : { userId: owner.userId }) });
   } finally {
     // A rights change must not strand a testing key. The service still enforces

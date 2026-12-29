@@ -106,6 +106,7 @@ pub fn validate_search(body: &Value, dialect: &str) -> Result<(), RouterError> {
                                     | "max_uses"
                                     | "allowed_domains"
                                     | "blocked_domains"
+                                    | "cache_control"
                             )
                         })
                     })
@@ -138,6 +139,23 @@ pub fn refuse_hosted_search(body: &Value) -> Result<(), RouterError> {
         return Err(crate::canonical::unsupported(&path, UNSUPPORTED_SEARCH));
     }
     Ok(())
+}
+
+/// The cache marker on the Messages blocks a past search was replayed as.
+pub fn history_marker(item: &Value) -> Option<&Value> {
+    let pair = &item["extensions"]["anthropic.messages"];
+    ["result", "call"]
+        .iter()
+        .find_map(|block| super::messages::cache_marker(&pair[*block]))
+}
+
+/// Whether both Messages blocks of a past search are marked. The one text it becomes keeps one
+/// marker, so the other has nowhere to go.
+pub fn history_marked_twice(item: &Value) -> bool {
+    let pair = &item["extensions"]["anthropic.messages"];
+    ["call", "result"]
+        .iter()
+        .all(|block| super::messages::cache_marker(&pair[*block]).is_some())
 }
 
 /// Preserve completed actions as visible text, without a resumable provider identifier.
@@ -173,6 +191,10 @@ pub fn visible_history(item: &mut Value) -> Result<(), RouterError> {
         let mut visible = json!({"type":"message","role":"assistant","content":format!("Web search ({status}): {{{}}}",fields.join(","))});
         if let Some(group) = item.get("assistantMessageId") {
             visible["assistantMessageId"] = group.clone();
+        }
+        // The text stands where both blocks did, so it takes the later one's cache marker.
+        if let Some(marker) = history_marker(item) {
+            visible["extensions"]["anthropic.messages"]["cache_control"] = marker.clone();
         }
         *item = visible;
     } else if item["role"] == "assistant" && item["type"] == "message" {

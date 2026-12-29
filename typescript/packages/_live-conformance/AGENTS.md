@@ -2,6 +2,11 @@
 
 An unpublished package for credential-free conformance testing.
 
+## Code Review Rules
+
+- Follow a case from the independent inventory through sharding to its recorded result. Check that the built artifact actually received the request. Flag missing cases counted as covered, a failed relay mistaken for a provider refusal or an offline path that can reach a paid provider.
+- Check cancellation during a follow-up and a retry. Work already started must stay within the authorised scope and budget. A timeout or skipped call supplies no proof of compatibility.
+
 ## What Is Here
 
 - `src/framework/`: the plan, authorization, call-budget, controller and evidence primitives. `src/framework/architecture.test.ts` requires them to work on fakes only: no network modules, no `fetch`, no `process.env`, and no provider names or URLs.
@@ -17,13 +22,12 @@ An unpublished package for credential-free conformance testing.
 From `typescript/`, after `pnpm build:refs`:
 
 ```sh
-pnpm exec vitest run --project @tokedex/_live-conformance                 # framework, scoreboard, baseline
-pnpm exec vitest run --project self-host:post-sdk .test.ts                # harness units
-pnpm exec vitest run --project self-host:post-sdk built-node-cli.         # needs packages/gateway/dist/cli.js
-pnpm exec vitest run --project self-host:post-sdk built-docker-image.     # needs Docker; slow
+pnpm exec vitest run packages/_live-conformance/src/<path>.test.ts                              # framework, scoreboard, baseline, harness units
+pnpm exec vitest run --project self-host:post-sdk built-node-cli.<rest of the file name>        # needs packages/gateway/dist/cli.js
+pnpm exec vitest run --project self-host:post-sdk built-docker-image.<rest of the file name>    # needs Docker; slow
 ```
 
-- The package project excludes `src/post-sdk/**`, which is its own project. CI runs the Node artifact files in one job and the Docker artifact files in another.
+- The package project excludes `src/post-sdk/**`, which is its own project. CI runs the Node artifact files in one job and the Docker artifact files in another, so run one only to reproduce its failure.
 - Each Docker artifact file builds `docker/gateway.Dockerfile` in its `beforeAll`. `TOKEDEX_TEST_GATEWAY_IMAGE=<tag>` reuses an image you have already built.
 - A gateway start costs far more than a case, so cases that only send requests share one gateway per file and run one at a time, each on its own inference key: `registerSharedBuiltCli` for the built CLI, `registerSharedDockerGatewayV2` for the image, which also shares one relay sidecar per file and names each call's host relay to it. A case starts its own gateway, and a relay sidecar for each of its calls, only when it tests startup, readiness, the relay's lifecycle or the launcher itself.
 - A bare `vitest run` from `typescript/` includes the post-SDK project, Docker files and all. Name the project and a path filter.

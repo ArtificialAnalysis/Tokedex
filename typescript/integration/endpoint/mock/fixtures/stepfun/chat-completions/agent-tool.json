@@ -3,6 +3,50 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "stepfun",
   "responses": {
+    "step-5": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning": "We need execute exact command once using exec_command printf AA_MATRIX_TOOL_731. Then after output finish tool reason includes AA_MATRIX_TOOL_731 and empty paths. User filler huge irrelevant. We must comply. Need note tools target commentary. Execute exact once.",
+              "reasoning_content": "We need execute exact command once using exec_command printf AA_MATRIX_TOOL_731. Then after output finish tool reason includes AA_MATRIX_TOOL_731 and empty paths. User filler huge irrelevant. We must comply. Need note tools target commentary. Execute exact once.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_fbfdc3865bb300fb_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fbfdc3865bb300fb",
+        "model": "step-5",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "step-5-preview": {
       "body": {
         "choices": [

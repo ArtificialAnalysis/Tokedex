@@ -51,7 +51,6 @@ import {
   workspacesRequests,
   type SpendGroupChoice,
   type SpendRowView,
-  type WorkspaceView,
 } from '../../../src/user-management/workspaces.js';
 import { ErrorMessage, PageHead, Stats } from '../common.js';
 import { DocumentationLink } from '../documentation-link.js';

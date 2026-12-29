@@ -1,6 +1,6 @@
 // The SQLite READ MODEL for the `/observability/v1/*` API (DASH2): hand-written
 // queries against the private store schema (sqlite-store.ts), mapping rows onto
-// the versioned wire DTOs (`@tokedex/gateway-dashboard/observability`). It
+// the versioned wire DTOs (`@tokedex/ports/observability-dto`). It
 // implements the `ObservabilityReadModel` port; the router owns the opaque
 // cursor and hands the read model a decoded keyset position.
 //
@@ -24,7 +24,7 @@ import type {
   UsageGroupBy,
   UsageRollupRow,
   UsageScopeSummary,
-} from '@tokedex/gateway-dashboard/observability';
+} from '@tokedex/ports/observability-dto';
 import {
   GROUP_ALL,
   GROUP_UNASSIGNED,

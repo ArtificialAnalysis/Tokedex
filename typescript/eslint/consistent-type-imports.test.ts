@@ -6,10 +6,8 @@ import { ESLint } from 'eslint';
 test('repository config rejects inline import types without rejecting dynamic imports', async () => {
   const eslint = new ESLint({
     cwd: resolve(import.meta.dirname, '..'),
-    overrideConfig: {
-      languageOptions: { parserOptions: { project: null } },
-      rules: { '@typescript-eslint/dot-notation': 'off' },
-    },
+    overrideConfig: { languageOptions: { parserOptions: { project: null } } },
+    ruleFilter: ({ ruleId }) => ruleId === '@typescript-eslint/consistent-type-imports',
   });
   for (const filePath of [
     'packages/engine/src/engine.ts',

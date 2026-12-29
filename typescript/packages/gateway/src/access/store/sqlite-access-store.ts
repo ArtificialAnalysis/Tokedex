@@ -265,7 +265,7 @@ export async function openSqliteAccessStore(options: SqliteAccessStoreOptions): 
   }
 
   function selectMeta(handle: DatabaseSync): Row | undefined {
-    return prepare(handle, 'SELECT store_id, revision FROM aa_access_meta WHERE id = 1').get() as Row | undefined;
+    return prepare(handle, 'SELECT store_id, revision FROM aa_access_meta WHERE id = 1').get();
   }
 
   function readMeta(handle: DatabaseSync): AccessStoreRevision {

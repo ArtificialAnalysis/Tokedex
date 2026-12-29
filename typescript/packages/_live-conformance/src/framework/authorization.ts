@@ -3,7 +3,6 @@ import {
   canonicalJson,
   contentDigest,
   ProviderIdSchema,
-  type JsonValue,
 } from '@tokedex/provider-configuration';
 import * as z from 'zod';
 import { ControlRejection } from './control-error.js';
@@ -91,10 +90,10 @@ export function createRunAuthorization(input: RunAuthorizationInput): RunAuthori
   const body = RunAuthorizationBodySchema.parse(input);
   const parsed = RunAuthorizationSchema.parse({
     ...body,
-    contentDigest: contentDigest('live-conformance-run-authorization.v1', body as unknown as JsonValue),
+    contentDigest: contentDigest('live-conformance-run-authorization.v1', body),
   });
   validateCallAuthority(parsed);
-  assertSecretFreeArtifact(parsed as unknown as JsonValue);
+  assertSecretFreeArtifact(parsed);
   const authorization = deepFreeze(parsed) as RunAuthorization;
   constructedAuthorizations.add(authorization);
   return authorization;
@@ -106,10 +105,10 @@ export function validateConstructedRunAuthorization(input: unknown): RunAuthoriz
   }
   const parsed = RunAuthorizationSchema.parse(input);
   const { contentDigest: declaredDigest, ...body } = parsed;
-  const expectedDigest = contentDigest('live-conformance-run-authorization.v1', body as unknown as JsonValue);
+  const expectedDigest = contentDigest('live-conformance-run-authorization.v1', body);
   if (declaredDigest !== expectedDigest) throw new ControlRejection('authorization-digest-mismatch');
   validateCallAuthority(parsed);
-  canonicalJson(parsed as unknown as JsonValue);
-  assertSecretFreeArtifact(parsed as unknown as JsonValue);
+  canonicalJson(parsed);
+  assertSecretFreeArtifact(parsed);
   return input as RunAuthorization;
 }

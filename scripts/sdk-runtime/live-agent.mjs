@@ -97,6 +97,13 @@ function toolExchange(body) {
   return { calls, results };
 }
 
+/** Whether a provider request declares the lookup tool and its key parameter, in each wire format above. */
+export function agentToolOffered(body) {
+  const declared = (body.tools ?? body.toolConfig?.tools ?? []).flatMap((tool) => tool.functionDeclarations ?? [tool.toolSpec ?? tool.function ?? tool]);
+  return declared.some((tool) => tool.name === 'lookup'
+    && (tool.input_schema ?? tool.inputSchema?.json ?? tool.parametersJsonSchema ?? tool.parameters)?.properties?.key?.type?.toLowerCase() === 'string');
+}
+
 /**
  * Whether the request the router sent the provider carries every code the tool
  * returned in a tool result that answers a call in the same request: proof the
@@ -258,15 +265,23 @@ export function agentReminder(dialect, key) {
 /** The cell a turn is served by: a handoff's n-th host (its last for any later hop), else the cell itself. */
 export const turnCell = (cell, hop) => cell.scenario === 'handoff' ? cell.hops[Math.min(hop, cell.hops.length - 1)] : cell;
 
+/** Whether a host's catalogue bindings admit replaying signed thinking. */
+export const admitsSignedThinking = (cell) => cell.behaviorBindings.some((binding) => binding.behaviorContractId.includes('signed-reasoning-state'));
+
 /**
  * Recorded provider answers for replay, in each turn's deployment's own
  * dialect: the tool calls a model makes for this scenario, then its answer.
- * A handoff's turns before the last carry signed thinking.
+ * A handoff's turns before the last carry thinking, signed unless a later host
+ * does not admit signed thinking: that host refuses it, so only a conversation
+ * whose earlier hosts leave thinking unsigned reaches it.
  */
 export function agentFixtures(cell, answer = 'The lookups are complete.') {
   const keys = agentKeys(cell);
   const turns = cell.scenario === 'handoff' || cell.requiresExplicitToolChoice ? [...keys.map((key) => [key]), []] : [['alpha', 'beta'], []];
-  return turns.map((keys, index) => providerTurn(turnCell(cell, index), keys, keys.length === 0 ? answer : '', cell.scenario === 'handoff' && keys.length > 0, index));
+  // The last host serves every turn from its own on, so it receives its own thinking too.
+  const signsAt = (turn) => turns.every((_, later) => later <= turn || admitsSignedThinking(turnCell(cell, later)));
+  return turns.map((keys, index) => providerTurn(turnCell(cell, index), keys, keys.length === 0 ? answer : '',
+    cell.scenario === 'handoff' && keys.length > 0 ? { signature: signsAt(index) ? `fixture-signature-${index}` : '' } : undefined, index));
 }
 
 function providerTurn(cell, keys, text, thinking, turn) {
@@ -278,7 +293,7 @@ function providerTurn(cell, keys, text, thinking, turn) {
       finish_reason: keys.length === 0 ? 'stop' : 'tool_calls' }], usage: { prompt_tokens: 40, completion_tokens: 12, total_tokens: 52 } } };
     case 'anthropic.messages': {
       const content = [
-        ...(thinking ? [{ type: 'thinking', thinking: 'Look up the next key.', signature: `fixture-signature-${turn}` }] : []),
+        ...(thinking ? [{ type: 'thinking', thinking: 'Look up the next key.', ...thinking }] : []),
         ...(keys.length === 0 ? [{ type: 'text', text }] : keys.map((key, index) => ({ type: 'tool_use', id: `toolu_fixture_${turn}_${index}`, name: 'lookup', input: { key } }))),
       ];
       return { json: { id: `msg_fixture_${turn}`, type: 'message', role: 'assistant', model, content, stop_reason: keys.length === 0 ? 'end_turn' : 'tool_use', stop_sequence: null,

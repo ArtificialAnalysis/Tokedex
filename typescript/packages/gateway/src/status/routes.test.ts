@@ -79,7 +79,7 @@ describe('compiled status routes', () => {
       const verify = `http://127.0.0.1:${server.port}/control/v1/release?verify=1`;
       const before = probes;
       assert.equal((await fetch(verify)).status, 401);
-      const catalogue = authoringDigest(installed.authoring!);
+      const catalogue = authoringDigest(installed.authoring);
       const read = await fetch(`http://127.0.0.1:${server.port}/control/v1/release`, { headers: AUTH });
       assert.deepEqual(await read.json(), {
         object: 'release', version: releaseVersion(), environment: 'nonprod', commit: 'b'.repeat(40),
@@ -142,7 +142,7 @@ describe('compiled status routes', () => {
     }
   });
 
-  it('is not ready while this build cannot load the catalogue a shared store holds, whatever else a poll fails on, and is ready again once it can', async (t) => {
+  it('is not ready while this build cannot load the catalogue a shared store holds, whatever else a poll fails on, and is ready again once it can', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'aa-status-'));
     onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
     const path = join(dir, 'config.json');
@@ -282,7 +282,7 @@ describe('compiled status routes', () => {
     await poll();
   });
 
-  it('keeps a custom deployment under replica readiness and operator-write refusal until stable adoption', async (t) => {
+  it('keeps a custom deployment under replica readiness and operator-write refusal until stable adoption', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'aa-custom-status-'));
     onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
     const editor = createAdminCustomModelManager(installed, { policy: { allowPrivateNetworkOrigins: false }, reservedCredentialNames: new Set() });

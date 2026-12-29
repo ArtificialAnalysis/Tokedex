@@ -1,13 +1,13 @@
 // Internal canonical/provider parity composition. This is not an SDK resource.
-import { ConfigurationError } from '../../typescript/packages/core/dist/index.js';
-import { createRequestAuthorizerRegistry, publicDocumentFetch } from '../../typescript/packages/core/dist/provider-utils/index.js';
-import { createInMemoryContinuationLeaseStore } from '../../typescript/packages/core/dist/ir/index.js';
-import { createReplayableChatSdkStreamProjector, decodeChatSdkRequest, encodeReplayableChatSdkResponse } from '../../typescript/packages/codecs/dist/openai-chat/index.js';
-import { admitCompiledGroups, anthropicMessagesDialectBinding, BACKGROUND_EXECUTION_REFUSAL, CompiledBindingError, createEngine, createHealthTracker, createInMemoryResponseContinuationStore, DEFAULT_CONTINUATION_TTL_MS, DialectRoutePlan, DialectRouteTable, GatewayError, googleGenerateContentDialectBinding, openAiChatDialectBinding, openAiResponsesDialectBinding, routeTarget, serveCompiled, withRequestedFidelity } from '../../typescript/packages/engine/dist/index.js';
-import { compileOperatorAuthority, createOperatorAdapterRegistry, createOperatorProjectionRegistry, operatorCredentialPorts } from '../../typescript/packages/custom-models/dist/index.js';
-import { validateCompiledProviderConfiguration } from '../../typescript/packages/provider-configuration/dist/index.js';
-import { getAdapterRegistrySnapshot, getBehaviorContractRegistrySnapshot, getCompiledProviderConfiguration, getProjectionContractRegistrySnapshot, getRoutingStrategyRegistrySnapshot, validateCompiledAuthority } from '../../typescript/packages/provider-runtime-assets/dist/compiled-runtime-authority.js';
-import { getInstalledComposition, createTrustedGatewayRoutingStrategyRegistry, resolveAuthProfile, trustedBindingCredentials } from '../../typescript/packages/provider-runtime-assets/dist/trusted-composition.js';
+import { ConfigurationError } from '@tokedex/core';
+import { createRequestAuthorizerRegistry, publicDocumentFetch } from '@tokedex/core/provider-utils';
+import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
+import { createReplayableChatSdkStreamProjector, decodeChatSdkRequest, encodeReplayableChatSdkResponse } from '@tokedex/codecs/openai-chat';
+import { admitCompiledGroups, anthropicMessagesDialectBinding, BACKGROUND_EXECUTION_REFUSAL, CompiledBindingError, createEngine, createHealthTracker, createInMemoryResponseContinuationStore, DEFAULT_CONTINUATION_TTL_MS, DialectRoutePlan, DialectRouteTable, GatewayError, googleGenerateContentDialectBinding, openAiChatDialectBinding, openAiResponsesDialectBinding, routeTarget, serveCompiled, withRequestedFidelity } from '@tokedex/engine';
+import { compileOperatorAuthority, createOperatorAdapterRegistry, createOperatorProjectionRegistry, operatorCredentialPorts } from '@tokedex/custom-models';
+import { validateCompiledProviderConfiguration } from '@tokedex/provider-configuration';
+import { getAdapterRegistrySnapshot, getBehaviorContractRegistrySnapshot, getCompiledProviderConfiguration, getProjectionContractRegistrySnapshot, getRoutingStrategyRegistrySnapshot, validateCompiledAuthority } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
+import { getInstalledComposition, createTrustedGatewayRoutingStrategyRegistry, resolveAuthProfile, trustedBindingCredentials } from '@tokedex/provider-runtime-assets/trusted-composition';
 
 const nativeBindings = [openAiResponsesDialectBinding(), openAiChatDialectBinding(), anthropicMessagesDialectBinding()];
 const bindings = new DialectRouteTable([...nativeBindings, googleGenerateContentDialectBinding()]);
@@ -34,7 +34,7 @@ export function createEngineClient(options = {}) {
   const read = typeof credentials === 'function' ? credentials : (name) => credentials[name];
   const installed = options.authority === undefined ? installedAuthorityPlan() : undefined;
   const authority = installed?.input ?? validateCompiledAuthority(options.authority);
-  const authorizers = createRequestAuthorizerRegistry({ kinds: ['static-header'] });
+  const authorizers = createRequestAuthorizerRegistry({ kinds: ['static-header', 'aws-sigv4', 'oauth2-jwt-bearer'], fetch: transport, now });
   const credentialNames = new Set([...authority.deployments.map((deployment) => deployment.credentialResolverRef.reference), ...trustedBindingCredentials().map((binding) => binding.credential)]);
   const health = createHealthTracker({ now });
   const engine = createEngine({ mode: 'compiled', compiled: { input: authority, composition: installed?.createComposition() ?? getInstalledComposition(), ports: {
@@ -53,7 +53,7 @@ export function createEngineClient(options = {}) {
           const value = read(reference);
           if (!value) throw new CompiledBindingError(`credential ${reference} is not set`);
           return value;
-        } });
+        }, readCompanion: read });
       },
     },
   } } });

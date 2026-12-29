@@ -1,20 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { readClientPins } from "../clients/pins.ts";
-import {
-  classifyExchange,
-  isCopilotChatSummary,
-  userText,
-} from "../mock/classify.ts";
+import { classifyExchange, userText } from "../mock/classify.ts";
 import { CODEX_CODE_MODE_DECLARATION } from "./codex-code-mode-declaration.ts";
-import {
-  CLAUDE_CONTINUATION_MARKER,
-  CLAUDE_SUMMARIZER_MARKER,
-  CODEX_MARKER_VERSION,
-  CODEX_SUMMARIZER_MARKER,
-  COPILOT_SUMMARIZER_MARKER,
-} from "../mock/client-markers.ts";
 import {
   firstReplayBody,
   oneShotBody,
@@ -193,67 +181,6 @@ test("agent turns split on tool output and the finish-tool protocol", () => {
       tools: [{ functionDeclarations: [{ name: "bash" }] }],
     }),
     "agent-post-tool",
-  );
-});
-
-test("Codex's mid-turn compaction classifies by its summarizer literal", async () => {
-  // Bumping the Codex pin means reading the literals again from the new
-  // version's compaction requests.
-  assert.equal(CODEX_MARKER_VERSION, (await readClientPins()).codex?.version);
-  const toolPrompt =
-    "Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`.";
-  const summarizer = `${CODEX_SUMMARIZER_MARKER}. Create a handoff summary for another LLM that will resume the task.`;
-  assert.equal(
-    classifyExchange("responses", {
-      input: [
-        { content: [{ text: toolPrompt, type: "input_text" }], role: "user" },
-        {
-          arguments: '{"cmd":"printf AA_MATRIX_TOOL_731"}',
-          call_id: "call_1",
-          name: "exec_command",
-          type: "function_call",
-        },
-        {
-          call_id: "call_1",
-          output: "AA_MATRIX_TOOL_731",
-          type: "function_call_output",
-        },
-        { content: [{ text: summarizer, type: "input_text" }], role: "user" },
-      ],
-      tools: [],
-    }),
-    "agent-summarize",
-  );
-  assert.equal(
-    classifyExchange("messages", {
-      messages: [
-        { content: toolPrompt, role: "user" },
-        {
-          content: [
-            {
-              id: "toolu_1",
-              input: { cmd: "printf AA_MATRIX_TOOL_731" },
-              name: "exec_command",
-              type: "tool_use",
-            },
-          ],
-          role: "assistant",
-        },
-        {
-          content: [
-            {
-              content: "AA_MATRIX_TOOL_731",
-              tool_use_id: "toolu_1",
-              type: "tool_result",
-            },
-            { text: summarizer, type: "text" },
-          ],
-          role: "user",
-        },
-      ],
-      tools: [],
-    }),
-    "agent-summarize",
   );
 });
 
@@ -624,54 +551,4 @@ test("a resumed padding turn takes precedence over a tool marker in the summary"
     }),
     "agent-tool",
   );
-});
-
-test("a Claude Code summary quoting its summarize request leaves the continued session's turn to the tool marker", async () => {
-  const { TOOL_MARKER } = await import("../config/markers.ts");
-  const summarize = `CRITICAL: Respond with TEXT ONLY. ${CLAUDE_SUMMARIZER_MARKER}.`;
-  const continued = {
-    role: "user",
-    content: [
-      {
-        type: "text",
-        text: `${CLAUDE_CONTINUATION_MARKER} that ran out of context. <summary>Bash printed ${TOOL_MARKER}. Message 4: "${summarize}"</summary>`,
-      },
-    ],
-  };
-  assert.equal(
-    classifyExchange("messages", { messages: [continued] }),
-    "agent-tool",
-  );
-  // Compacting the continued session again is still a summarize request.
-  assert.equal(
-    classifyExchange("messages", {
-      messages: [
-        continued,
-        { role: "assistant", content: [{ type: "text", text: "Working." }] },
-        { role: "user", content: [{ type: "text", text: summarize }] },
-      ],
-    }),
-    "agent-summarize",
-  );
-  // Outside a continuation the literal opens a summary, as before.
-  assert.equal(
-    classifyExchange("messages", {
-      messages: [{ role: "user", content: `${TOOL_MARKER}\n${summarize}` }],
-    }),
-    "agent-summarize",
-  );
-});
-
-test("a Copilot summary receipt belongs only to its current Chat request", () => {
-  const summary = {
-    role: "user",
-    content: [{ type: "text", text: COPILOT_SUMMARIZER_MARKER }],
-  };
-  assert.equal(isCopilotChatSummary({ messages: [summary] }), true);
-  for (const message of [
-    { role: "user", content: "continue" },
-    { role: "tool", content: COPILOT_SUMMARIZER_MARKER },
-    { role: "user", content: "quoted: " + COPILOT_SUMMARIZER_MARKER },
-  ])
-    assert.equal(isCopilotChatSummary({ messages: [summary, message] }), false);
 });

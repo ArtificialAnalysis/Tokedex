@@ -16,7 +16,11 @@ export type { ChatCallOptions, ChatCallInput } from './chat.js';
 export { stream } from './stream.js';
 export type { StreamCallOptions, StreamCallInput } from './stream.js';
 
-export { admitProviderRequest, respond, responseContinuationTarget, streamResponse, countInputTokens, estimateCanonicalInputTokens } from './responses.js';
+export { admitProviderRequest } from './responses/provider-admission.js';
+export { respond } from './responses/respond.js';
+export { responseContinuationTarget } from './responses/route-target.js';
+export { streamResponse } from './responses/stream-response.js';
+export { countInputTokens, estimateCanonicalInputTokens } from './responses/count-input-tokens.js';
 export type {
   ResponseCallOptions,
   ResponseStreamOptions,
@@ -26,10 +30,9 @@ export type {
   ResponseDeploymentSelection,
   ResponseRouteSelectionPolicy,
   ResponseFidelityAdmission,
-  InputTokenCount,
-  InputTokenCountOptions,
-  AdmissionProvider,
-} from './responses.js';
+} from './responses/options.js';
+export type { InputTokenCount, InputTokenCountOptions } from './responses/count-input-tokens.js';
+export type { AdmissionProvider } from './responses/provider-admission.js';
 
 export { chatLane } from './chat-lane.js';
 export type { ChatLane } from './chat-lane.js';
@@ -98,12 +101,8 @@ export type {
   FinishReason,
 } from './types.js';
 
-export type {
-  FidelityPolicy,
-  FidelityDegradation,
-  FidelityDecision,
-  ProviderDegradationRule,
-} from './ir/types.js';
+export type { FidelityPolicy, FidelityDegradation, FidelityDecision } from './ir/fidelity-types.js';
+export type { ProviderDegradationRule } from './ir/provider-contract.js';
 
 // ── Codec + orchestration types (vendor-agnostic, TYPES ONLY) ─────────
 // The seam between a wire dialect and the gateway's decode→run→encode
@@ -111,7 +110,7 @@ export type {
 // consumes these. No executable orchestration in core; no HookCtx change.
 export type { Codec, Decoded, EncodeMeta, RunPlan, ResolvePlan } from './codec.js';
 
-// ── Provider author surface (kept public per #58 brief) ───────────────
+// ── Provider author surface ───────────────────────────────────────────
 // `ProviderCapability` / `MethodBearingCapability` / `CapabilityRequirements`
 // live under `@tokedex/core/provider-utils` — they're capability registry
 // internals provider authors interact with explicitly.
@@ -222,6 +221,7 @@ export type {
   ClientSafeErrorMessageOptions,
   UpstreamErrorBody,
 } from './errors.js';
+export { assertNever, UnreachableError } from './assert-never.js';
 
 // ── Hook factories ────────────────────────────────────────────────────
 export { emptyResponsePatch } from './factories/empty-response-patch.js';

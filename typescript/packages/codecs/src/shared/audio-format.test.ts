@@ -10,9 +10,12 @@ import {
   type InputContentPart,
   type ProviderProfile,
 } from '@tokedex/core/ir';
-import { encodeGeminiRequest, GEMINI_PROFILE } from '../google/canonical.js';
-import { assertCompiledOpenAiResponsesCustomTools, encodeResponsesRequest, OPENAI_RESPONSES_PROFILE } from '../responses/canonical.js';
-import { decodeCanonicalResponsesRequest } from '../responses/public-canonical.js';
+import { encodeGeminiRequest } from '../google/provider/encode-request.js';
+import { GEMINI_PROFILE } from '../google/provider/profile.js';
+import { assertCompiledOpenAiResponsesCustomTools } from '../responses/provider/custom-tools.js';
+import { encodeResponsesRequest } from '../responses/provider/encode-request.js';
+import { OPENAI_RESPONSES_PROFILE } from '../responses/provider/profile.js';
+import { decodeCanonicalResponsesRequest } from '../responses/public/decode-request.js';
 import { WireParseError } from './errors.js';
 
 // OpenAI wires name an audio clip's encoding by format; the canonical source

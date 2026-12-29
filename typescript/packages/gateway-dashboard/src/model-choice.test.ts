@@ -1,35 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { describe, it } from 'vitest';
-import { CLIENT_DIALECTS, CODING_AGENT_DEFAULT_MODELS, QUICK_START_MODEL, ROUTER_PREFIX, catalogueCandidates, preferredCodingAgentModel, preferredConcreteModel, preferredModel, type CatalogueModelRow } from './model-choice.js';
-
-describe('coding agent defaults', () => {
-  it('prefers the user-selected model only when callable and keeps a valid fallback', () => {
-    for (const agent of ['codex', 'claude-code'] as const) {
-      const preferred = { id: CODING_AGENT_DEFAULT_MODELS[agent], kind: 'group' as const };
-      const fallback = { id: 'fixture-alternative', kind: 'group' as const };
-      assert.equal(preferredCodingAgentModel(agent, [fallback, preferred]), preferred.id);
-      assert.equal(preferredCodingAgentModel(agent, [fallback]), fallback.id);
-      assert.equal(preferredCodingAgentModel(agent, []), null);
-    }
-  });
-
-  it('chooses each default from the ids the compiled catalogue makes callable, ahead of a competing model', () => {
-    const { compiled } = JSON.parse(readFileSync(new URL('../../../catalogue/production/expected/compiled.v1.json', import.meta.url), 'utf8')) as {
-      compiled: { deploymentGroups: Array<{ publicModelId: string; clientDialectId: string; enabled: boolean; addressable?: false; discovery: { listed: boolean } }> };
-    };
-    for (const [agent, dialect] of [['codex', CLIENT_DIALECTS.responses], ['claude-code', CLIENT_DIALECTS.messages]] as const) {
-      const callable = compiled.deploymentGroups
-        .filter((group) => group.clientDialectId === dialect && group.enabled && group.discovery.listed && group.addressable !== false)
-        .map((group) => ({ id: group.publicModelId, kind: 'group' as const }));
-      const preferred = CODING_AGENT_DEFAULT_MODELS[agent];
-      // First in line, so a default that never matches falls back to it instead of passing.
-      const competitor = callable.find(({ id }) => id !== preferred && !id.startsWith(ROUTER_PREFIX));
-      assert.ok(competitor, dialect);
-      assert.equal(preferredCodingAgentModel(agent, [competitor, ...callable.filter((candidate) => candidate !== competitor)]), preferred, agent);
-    }
-  });
-});
+import { CLIENT_DIALECTS, QUICK_START_MODEL, ROUTER_PREFIX, catalogueCandidates, preferredConcreteModel, preferredModel, type CatalogueModelRow } from './model-choice.js';
 
 // Invented ids only: the order and the kinds are what the choice reads.
 const alias = (name: string) => `${ROUTER_PREFIX}${name}`;

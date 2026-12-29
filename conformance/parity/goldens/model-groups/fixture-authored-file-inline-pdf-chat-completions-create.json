@@ -34,6 +34,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"openai:responses\"}",
           "x-tokedex-model": "gpt-5.3-codex",
           "x-tokedex-provider": "openai",
           "x-tokedex-strategy": "fixture-policy-authored-file"
@@ -119,5 +120,5 @@
       }
     }
   },
-  "caseDigest": "301100b849cc8fd1edbd23115d3f22fde8dbaa4b563a84c4901eccea8ddf690a"
+  "caseDigest": "37ec5b092a38e189fdfb20ec1d32d484c481ec94def57c16c167772add3e5eb5"
 }

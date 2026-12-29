@@ -1,22 +1,22 @@
 {
   "schemaVersion": "compiled-provider-configuration.v1",
-  "revision": "sha256:1d2a23bef4d9f92c2c0762f58ec78a64c4c7289dee4dee5513d82de7574cb66a",
+  "revision": "sha256:d07f92a2118e53b124ca7372cf4f9712f5dcbdf4a33458ec0d07b34efdb3e896",
   "revisionInputs": {
-    "reviewedSourceDigest": "sha256:bf1cc18dc2798203b6494c636558aef728e736df9642cf0b8db576527cf8ff45",
-    "selectorDigest": "sha256:eb94db463f6a1d354e23012f2c7ef6add8dd8e461bef505e12c161d3c9907bab",
-    "catalogueDigest": "sha256:15c3038fef03a6c4c6d88f88d2df65ed3a1264776d1f4a33c908c2e45f737888",
-    "tenantConfigurationDigest": "sha256:a66fbf90dfac74ecc64eda43880f368f5553e64fdee5f441075c129040024a2a",
-    "adapterRegistryDigest": "sha256:d3826ec28a694327e3cd56301a656c3a42bd255a2748a00992d087ba7b153c94",
+    "reviewedSourceDigest": "sha256:62784c327f09efb7d730231dd9ec3e604848ccb6bb01c4fa585b14b6453194f3",
+    "selectorDigest": "sha256:fcc3a9f61c2f3d5aebf1ebd8e56f6f8d095f901872ad9554216e151d05f80261",
+    "catalogueDigest": "sha256:32b00e9941b8b728bc188c4c0fe66735082a14e9781d8fc13eeec02a9992d52b",
+    "tenantConfigurationDigest": "sha256:60441815d5919902709d51d30df468f40959f3f07815cc876439444bb45aeef1",
+    "adapterRegistryDigest": "sha256:c7af052903a416f0cfb8ee97a03de91088c65016a1c656fdca918183a61cdaf5",
     "behaviorContractRegistry": {
-      "revision": "sha256:bed70e7ca63f4eaa28dfe0483458532ab63513f11bb22a97a9deb3dde17fce02",
-      "contentDigest": "sha256:0d8507d234a35e73597386690c97d5556cb64101ef1320f87cdf33d4d304f901"
+      "revision": "sha256:15babb5918b7fddcc9d02b4fba9dabbf6f0240cad6b320d4879c43865526a2ba",
+      "contentDigest": "sha256:1f62eb893bbebb0251f4d0f32f52a86cd02c18f4c7bafbbba4e1751359e33ed7"
     },
-    "projectionContractRegistryDigest": "sha256:ed3abd973298b703643befc73237c1333e7d6701e7c5cf8bc0a251b6da5e9fa2",
-    "routingStrategyRegistryDigest": "sha256:6aa1f5e576081a3aea5749213a7a9c555b821bc5566929b593ccb205a7bb41e4",
+    "projectionContractRegistryDigest": "sha256:4866b6c9136e469f3c745fb1cc84ba0172db6050a833a4685ae8594a2ffa479a",
+    "routingStrategyRegistryDigest": "sha256:69232d76bc4507c2fa2ecaeba8040b58e628493e6b643db1742d0c98b0f14aa3",
     "compilerContractVersion": "provider-configuration-compiler.v1",
     "schemaContractVersion": "provider-configuration-schema.v1"
   },
-  "contentDigest": "sha256:2f27144a6fee75fedfe82cdf0d27d5cf4dbe903d5e0a690ee7c4737ca6df0ea1",
+  "contentDigest": "sha256:2e69ad21a9733c206808a5140cfcfe71479f742c2786d2957d6774cecd03148e",
   "tenantId": "production",
   "behaviorContractDefinitions": [
     {
@@ -1141,6 +1141,22 @@
                 "reportCarrierId": "fidelity-report-header"
               },
               {
+                "degradationId": "drop-unknown-field",
+                "operationId": "chat.completions",
+                "when": {
+                  "semanticFeatureId": "operational.unknown-field",
+                  "canonicalPath": "$.input"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.unknown_field_omitted"
+                },
+                "clientDialectId": "openai.responses",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
                 "degradationId": "noop-context-management",
                 "operationId": "chat.completions",
                 "when": {
@@ -1381,6 +1397,22 @@
               "resultContract": {
                 "kind": "reported-degradation",
                 "reportCode": "provider.degradation.openai.reasoning_effort_omitted"
+              },
+              "clientDialectId": "openai.responses",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "drop-unknown-field",
+              "operationId": "chat.completions",
+              "when": {
+                "semanticFeatureId": "operational.unknown-field",
+                "canonicalPath": "$.input"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.unknown_field_omitted"
               },
               "clientDialectId": "openai.responses",
               "reportCarrierId": "fidelity-report-header"
@@ -1765,6 +1797,22 @@
                 "reportCarrierId": "fidelity-report-header"
               },
               {
+                "degradationId": "drop-unknown-field",
+                "operationId": "chat.completions",
+                "when": {
+                  "semanticFeatureId": "operational.unknown-field",
+                  "canonicalPath": "$.input"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.unknown_field_omitted"
+                },
+                "clientDialectId": "openai.responses",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
                 "degradationId": "noop-context-management",
                 "operationId": "chat.completions",
                 "when": {
@@ -2005,6 +2053,22 @@
               "resultContract": {
                 "kind": "reported-degradation",
                 "reportCode": "provider.degradation.openai.reasoning_effort_omitted"
+              },
+              "clientDialectId": "openai.responses",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "drop-unknown-field",
+              "operationId": "chat.completions",
+              "when": {
+                "semanticFeatureId": "operational.unknown-field",
+                "canonicalPath": "$.input"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.unknown_field_omitted"
               },
               "clientDialectId": "openai.responses",
               "reportCarrierId": "fidelity-report-header"
@@ -2379,6 +2443,26 @@
             "kind": "anthropic-redacted-thinking",
             "providerDialectId": "anthropic.messages",
             "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+          },
+          {
+            "kind": "chat-block-order",
+            "providerDialectId": "anthropic.messages",
+            "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+          },
+          {
+            "kind": "chat-block-order",
+            "providerDialectId": "openai.responses",
+            "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+          },
+          {
+            "kind": "chat-block-order",
+            "providerDialectId": "google.generate-content",
+            "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+          },
+          {
+            "kind": "chat-block-order",
+            "providerDialectId": "bedrock.converse",
+            "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
           }
         ],
         "requestInputOmissions": [
@@ -2395,16 +2479,24 @@
             "approximate-reasoning-effort-manual-budget",
             "pin-reasoning-effort-none-with-tools",
             "substitute-expired-tool-signature",
+            "drop-foreign-reasoning-replay",
             "drop-unbound-reasoning-effort",
             "forward-unhonoured-parallel-false",
             "drop-unsupported-seed",
             "hoist-non-leading-instruction",
             "forward-unhonoured-stop-sequences",
+            "forward-unhonoured-thinking-budget",
             "approximate-thinking-budget-as-level",
             "custom-tool-as-string-function",
             "custom-tool-as-string-function-explicit",
             "forward-unhonoured-json-object",
-            "pin-reasoning-effort-none-with-forced-tool-choice"
+            "pin-reasoning-effort-none-with-forced-tool-choice",
+            "forward-unhonoured-json-schema",
+            "drop-image-detail",
+            "drop-message-name",
+            "drop-strict-tool-schema",
+            "drop-unknown-field",
+            "drop-cross-dialect-cache-control"
           ],
           "reportCarriers": [
             {
@@ -2885,6 +2977,26 @@
             "kind": "anthropic-redacted-thinking",
             "providerDialectId": "anthropic.messages",
             "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+          },
+          {
+            "kind": "chat-block-order",
+            "providerDialectId": "anthropic.messages",
+            "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+          },
+          {
+            "kind": "chat-block-order",
+            "providerDialectId": "openai.responses",
+            "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+          },
+          {
+            "kind": "chat-block-order",
+            "providerDialectId": "google.generate-content",
+            "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+          },
+          {
+            "kind": "chat-block-order",
+            "providerDialectId": "bedrock.converse",
+            "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
           }
         ],
         "requestInputOmissions": [
@@ -2901,16 +3013,24 @@
             "approximate-reasoning-effort-manual-budget",
             "pin-reasoning-effort-none-with-tools",
             "substitute-expired-tool-signature",
+            "drop-foreign-reasoning-replay",
             "drop-unbound-reasoning-effort",
             "forward-unhonoured-parallel-false",
             "drop-unsupported-seed",
             "hoist-non-leading-instruction",
             "forward-unhonoured-stop-sequences",
+            "forward-unhonoured-thinking-budget",
             "approximate-thinking-budget-as-level",
             "custom-tool-as-string-function",
             "custom-tool-as-string-function-explicit",
             "forward-unhonoured-json-object",
-            "pin-reasoning-effort-none-with-forced-tool-choice"
+            "pin-reasoning-effort-none-with-forced-tool-choice",
+            "forward-unhonoured-json-schema",
+            "drop-image-detail",
+            "drop-message-name",
+            "drop-strict-tool-schema",
+            "drop-unknown-field",
+            "drop-cross-dialect-cache-control"
           ],
           "reportCarriers": [
             {
@@ -3391,6 +3511,26 @@
             "kind": "anthropic-redacted-thinking",
             "providerDialectId": "anthropic.messages",
             "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+          },
+          {
+            "kind": "chat-block-order",
+            "providerDialectId": "anthropic.messages",
+            "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+          },
+          {
+            "kind": "chat-block-order",
+            "providerDialectId": "openai.responses",
+            "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+          },
+          {
+            "kind": "chat-block-order",
+            "providerDialectId": "google.generate-content",
+            "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+          },
+          {
+            "kind": "chat-block-order",
+            "providerDialectId": "bedrock.converse",
+            "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
           }
         ],
         "requestInputOmissions": [
@@ -3407,16 +3547,24 @@
             "approximate-reasoning-effort-manual-budget",
             "pin-reasoning-effort-none-with-tools",
             "substitute-expired-tool-signature",
+            "drop-foreign-reasoning-replay",
             "drop-unbound-reasoning-effort",
             "forward-unhonoured-parallel-false",
             "drop-unsupported-seed",
             "hoist-non-leading-instruction",
             "forward-unhonoured-stop-sequences",
+            "forward-unhonoured-thinking-budget",
             "approximate-thinking-budget-as-level",
             "custom-tool-as-string-function",
             "custom-tool-as-string-function-explicit",
             "forward-unhonoured-json-object",
-            "pin-reasoning-effort-none-with-forced-tool-choice"
+            "pin-reasoning-effort-none-with-forced-tool-choice",
+            "forward-unhonoured-json-schema",
+            "drop-image-detail",
+            "drop-message-name",
+            "drop-strict-tool-schema",
+            "drop-unknown-field",
+            "drop-cross-dialect-cache-control"
           ],
           "reportCarriers": [
             {
@@ -3892,6 +4040,26 @@
           "kind": "anthropic-redacted-thinking",
           "providerDialectId": "anthropic.messages",
           "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+        },
+        {
+          "kind": "chat-block-order",
+          "providerDialectId": "anthropic.messages",
+          "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+        },
+        {
+          "kind": "chat-block-order",
+          "providerDialectId": "openai.responses",
+          "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+        },
+        {
+          "kind": "chat-block-order",
+          "providerDialectId": "google.generate-content",
+          "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+        },
+        {
+          "kind": "chat-block-order",
+          "providerDialectId": "bedrock.converse",
+          "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
         }
       ],
       "requestInputOmissions": [
@@ -3908,16 +4076,24 @@
           "approximate-reasoning-effort-manual-budget",
           "pin-reasoning-effort-none-with-tools",
           "substitute-expired-tool-signature",
+          "drop-foreign-reasoning-replay",
           "drop-unbound-reasoning-effort",
           "forward-unhonoured-parallel-false",
           "drop-unsupported-seed",
           "hoist-non-leading-instruction",
           "forward-unhonoured-stop-sequences",
+          "forward-unhonoured-thinking-budget",
           "approximate-thinking-budget-as-level",
           "custom-tool-as-string-function",
           "custom-tool-as-string-function-explicit",
           "forward-unhonoured-json-object",
-          "pin-reasoning-effort-none-with-forced-tool-choice"
+          "pin-reasoning-effort-none-with-forced-tool-choice",
+          "forward-unhonoured-json-schema",
+          "drop-image-detail",
+          "drop-message-name",
+          "drop-strict-tool-schema",
+          "drop-unknown-field",
+          "drop-cross-dialect-cache-control"
         ],
         "reportCarriers": [
           {

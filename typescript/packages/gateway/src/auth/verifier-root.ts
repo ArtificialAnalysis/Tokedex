@@ -268,31 +268,21 @@ export function readVerifierRootIn(dir: string): string | undefined {
   return existing;
 }
 
-// THE MEMO IS KEYED ON THE RESOLVED INPUTS, NOT PROCESS-WIDE.
-//
-// It used to be a single `cached` value checked BEFORE `env` was consulted, so
-// the first caller's root won for the life of the process and every later `env`
-// was silently ignored. That is the same trap this file exists to remove: a seam
-// that looks injected and is not. Threading `env` through the callers without
-// fixing this would have produced a seam that is honest on the first call and
-// stale on every one after — a NEW instance of the same defect, harder to see
-// than the original because the signature would now promise otherwise.
+// THE MEMO IS KEYED ON THE RESOLVED INPUTS, NOT PROCESS-WIDE. With one cached
+// value the first caller's root would win for the life of the process, and every
+// later `env` would be silently ignored: a seam that looks injected and is not.
 //
 // So: an explicit override is returned DIRECTLY and never memoised. It is a pure,
-// cheap function of its input, and memoising a pure function of an argument is
-// exactly what created the staleness. Only the FILE path is memoised, keyed by
+// cheap function of its input. Only the FILE path is memoised, keyed by
 // directory, because that is the part that does I/O and two directories are
 // genuinely two different roots.
 //
-// AND `env` IS REQUIRED, not defaulted to `process.env`. A default is
-// the third shape of the same trap: the signature says the root is a function of
-// the caller's env, and the caller that omits it silently gets the process's —
-// which is exactly the disagreement (mint under one root, verify under another)
-// that produces verifiers nothing can check. Required means an omission is a
-// compile error, so the type checker enumerates the callers instead of a human
-// grepping for them. Only genuine entry points (`cli.ts`, the compiled Node composition root,
-// and the standalone runtime) name `process.env`, and each plane threads ONE env from
-// there.
+// AND `env` IS REQUIRED, not defaulted to `process.env`. With a default, a caller
+// that omits it silently gets the process's root, and minting under one root while
+// verifying under another produces verifiers nothing can check. Required means an
+// omission is a compile error. Only genuine entry points (`cli.ts`, the compiled
+// Node composition root, and the standalone runtime) name `process.env`, and each
+// plane threads ONE env from there.
 const byDirectory = new Map<string, string>();
 
 /** The verifier root for `env`. Throws rather than degrading. */
@@ -326,17 +316,8 @@ export function verifierRoot(env: Env): string {
  * root that changed underneath a running process would reject keys minted by its
  * peers), but it is not discoverable — an operator who rotates and sees nothing
  * happen has no signal. Rotating the root is a restart-the-fleet operation, and
- * and there is NO zero-downtime alternative today.
- *
- * This comment used to end "the migration is the supported way to re-key without
- * one." VERIFIED FALSE 2026-08-04 while documenting the root for operators: no
- * `migrate` verb is shipped in any language, and the MIG0–MIG5 sequence it
- * pointed at was an unimplemented plan in the since-removed `docs-staging/`. A comment promising a
- * capability that does not exist is the same defect as a comment asserting a bug
- * that no longer does — prose the suite cannot contradict, because prose is not
- * part of what runs. Rotation is documented for operators in
- * `docs/virtual-keys.md` §8 as the restart-the-fleet + re-mint operation it
- * actually is.
+ * there is NO zero-downtime alternative today. `docs/virtual-keys.md` documents
+ * it for operators.
  */
 export function resetVerifierRootForTests(): void {
   byDirectory.clear();

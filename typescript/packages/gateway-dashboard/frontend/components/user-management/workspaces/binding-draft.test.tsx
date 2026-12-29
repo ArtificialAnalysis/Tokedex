@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'vitest';
+import { describe, it, test } from 'vitest';
 import type { IdpBindingView } from '../../../../src/user-management/workspaces.js';
-import { BINDING_DRAFT_KEY, forgetBindingDraft, rememberBindingDraft, savedBindingDraft, type BindingDraftStorage } from './binding-draft.js';
+import { BINDING_DRAFT_KEY, forgetBindingDraft, keepBindingEdits, rememberBindingDraft, savedBindingDraft, type BindingDraftStorage } from './binding-draft.js';
 
 function memoryStorage(): BindingDraftStorage & { readonly entries: Map<string, string> } {
   const entries = new Map<string, string>();
@@ -37,4 +37,13 @@ describe('the group edit kept across a step-up', () => {
     assert.equal(storage.entries.size, 0);
     assert.equal(savedBindingDraft('usr_ada', 'ws_eng', SAVED, storage), null);
   });
+});
+
+test('groups bound, removed or given another role stay so once the groups are read again', () => {
+  const group = (name: string, role: 'viewer' | 'developer' | 'admin', pushed?: boolean) => ({ providerId: 'okta', group: name, role, ...(pushed === undefined ? {} : { pushed }) });
+  const from = { bindings: [group('kept', 'viewer'), group('removed', 'viewer'), group('changed', 'viewer'), group('gone', 'viewer')] };
+  const shown = { bindings: [group('kept', 'viewer'), group('changed', 'admin'), group('gone', 'admin'), group('added', 'developer')] };
+  const read = { bindings: [group('kept', 'viewer', true), group('removed', 'viewer', true), group('changed', 'developer'), group('theirs', 'viewer')] };
+  assert.deepEqual(keepBindingEdits(shown, from, read).bindings, [group('kept', 'viewer', true), group('changed', 'admin'), group('theirs', 'viewer'), group('added', 'developer')]);
+  assert.deepEqual(keepBindingEdits(shown, shown, read), read, 'saved, so what is stored replaces it');
 });

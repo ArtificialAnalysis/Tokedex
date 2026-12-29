@@ -14,17 +14,17 @@ describe('standalone control coordinator invariant', () => {
       const def = createControlCoordinatorFromEnv({}, path);
       assert.equal(def.mode, 'local-required', 'default is the fail-closed mode');
       assert.notEqual(def.journal, undefined, 'default mode opens a journal');
-      def.close();
+      void def.close();
 
       const off = createControlCoordinatorFromEnv({ TOKEDEX_CONTROL_JOURNAL_MODE: 'off' }, path);
       assert.equal(off.mode, 'off');
       assert.equal(off.journal, undefined, 'off mode opens no journal…');
       assert.notEqual(off, undefined, '…but STILL returns a coordinator object (never undefined)');
-      off.close();
+      void off.close();
 
       const bestEffort = createControlCoordinatorFromEnv({ TOKEDEX_CONTROL_JOURNAL_MODE: 'local-best-effort' }, path);
       assert.equal(bestEffort.mode, 'local-best-effort');
-      bestEffort.close();
+      void bestEffort.close();
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

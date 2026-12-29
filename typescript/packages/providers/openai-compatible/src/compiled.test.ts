@@ -438,7 +438,7 @@ describe('compiled OpenAI-compatible client', () => {
           { type: 'message', role: 'user', content: 'Hi' },
           ...output.map((item) => {
             const { id: _id, idSource: _idSource, status: _status, ...input } = item as OutputItem & { readonly status?: unknown };
-            return input as InputItem;
+            return input;
           }),
           { type: 'function_call_output', callId: 'call_1', output: 'result' },
         ],
@@ -638,7 +638,6 @@ describe('reviewed and operator-declared compiled hosts', () => {
 });
 
 describe('the plain reasoning envelope', () => {
-  const PREFIX = 'tokedex.plain-reasoning.v1:';
   const host = (reviewedHost: boolean, respond: (call: Call) => Response) => {
     const calls: Call[] = [];
     const provider = createCompiledOpenAiCompatibleClient({
@@ -657,7 +656,7 @@ describe('the plain reasoning envelope', () => {
     return { provider, calls };
   };
   const encrypted: CanonicalResponseRequest = { ...REQUEST, include: ['reasoning.encrypted_content'] };
-  const reasoningOf = (output: readonly OutputItem[]) => output.find((item) => item.type === 'reasoning') as Extract<OutputItem, { type: 'reasoning' }> | undefined;
+  const reasoningOf = (output: readonly OutputItem[]) => output.find((item) => item.type === 'reasoning');
 
 
   it('a reviewed host replays an envelope as reasoning_content, refuses a mismatched echo, and an operator host refuses the envelope', async () => {
@@ -667,7 +666,7 @@ describe('the plain reasoning envelope', () => {
       ...encrypted,
       input: [
         { type: 'message', role: 'user', content: 'Hi' },
-        { type: 'reasoning', id: 'rs_1', assistantMessageId: 'msg_1', content: [], summary: [], encryptedContent: envelope, providerState: [{ type: 'openai.reasoning', itemId: 'rs_1', encryptedContent: envelope }], ...item } as InputItem,
+        { type: 'reasoning', id: 'rs_1', assistantMessageId: 'msg_1', content: [], summary: [], encryptedContent: envelope, providerState: [{ type: 'openai.reasoning', itemId: 'rs_1', encryptedContent: envelope }], ...item },
         { type: 'message', role: 'assistant', assistantMessageId: 'msg_1', content: 'hi' },
         { type: 'message', role: 'user', content: 'Go on' },
       ],

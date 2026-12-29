@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { decodeCompiledGoogleGenerateContentRequest } from "../../../packages/codecs/dist/google/index.js";
+import { decodeCompiledGoogleGenerateContentRequest } from "@tokedex/codecs/google";
 import {
   decodeRequest,
   decodeChatSdkRequest,
-} from "../../../packages/codecs/dist/openai-chat/index.js";
+} from "@tokedex/codecs/openai-chat";
 import type { ToolDefinition } from "@tokedex/core/ir";
 
 export type ImageFact = {
@@ -125,11 +125,7 @@ export function projectedNativeFacts(
     ].some((key) => Object.hasOwn(body, key))
   )
     throw new Error("unreviewed projected native cache carrier");
-  const observationBody = google
-    ? googleObservationInput(
-        body as Parameters<typeof googleObservationInput>[0],
-      )
-    : body;
+  const observationBody = google ? googleObservationInput(body) : body;
   const request = google
     ? decodeCompiledGoogleGenerateContentRequest(
         observationBody,

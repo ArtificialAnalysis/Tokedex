@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { serve } from '@hono/node-server';
 import { createInMemoryContinuationLeaseStore, type ContinuationLeaseStore } from '@tokedex/core/ir';
 import { createHealthTracker, createInMemoryResponseContinuationStore, type ReservableResponseContinuationStore } from '@tokedex/engine';
-import { KEY_COOLDOWN_POLICY } from '../../../engine/src/router/key-cooldown-policy.js';
+import { KEY_COOLDOWN_POLICY } from '../../../engine/src/credentials/health/key-cooldown-policy.js';
 import { eventually, lifecycleCredentials, lifecycleFixtures, registerLifecycleScenarios, releasesPendingHttpCallOnAbort, releasesHttpStreamBody, seenOverHttp, type LifecycleHost } from '../../../engine/src/serving/stream-lifecycle.fixtures.js';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import type { RequestLogEntry } from '../logging/logger.js';

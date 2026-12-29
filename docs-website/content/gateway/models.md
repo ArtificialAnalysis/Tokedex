@@ -197,7 +197,7 @@ A model served from your organisation's own model server is listed only to a key
 
 ## Routers
 
-A router is a model ID that chooses a model for each request. You send it like any other ID, and its `context_window` is the smallest of its models'. The built-in ones start with `aa/` and choose only among connected providers: `aa/most-intelligent` ranks benchmarked models on the request's client API by Intelligence Index, `aa/cheapest` by benchmarked cost per task, and `aa/fastest` by benchmarked time per task, sending each at its ranked reasoning effort. See [Built-in routers](/gateway/router#built-in-routers).
+A router is a model ID that chooses a model for each request. You send it like any other ID, and its `context_window` is the smallest of its models'. The built-in ones start with `aa/` and choose only among connected providers: `aa/most-intelligent` ranks benchmarked models on the request's client API by Intelligence Index, `aa/cheapest` by benchmarked cost per task, and `aa/fastest` by benchmarked time per task, sending each at its ranked reasoning effort. The others add a minimum Intelligence Index or a maximum cost per task: see [Built-in routers](/gateway/router#built-in-routers).
 
 Send a fixed model ID when you need the same model every time, such as for an evaluation or a prompt tuned to one model. [Routers and fallback](/gateway/router) explains fallback and how your organisation adds its own router.
 
@@ -387,7 +387,7 @@ Behind a router, the model that answers can change between requests and between 
 
 ## Choose a provider
 
-When several providers serve a model on one client API, the gateway tries up to the first two in the model's provider order: cheapest list price first by default, or the order an operator [sets](/gateway/router#set-a-models-provider-routing).
+When several providers serve a model on one client API, the gateway tries up to the first two in the model's provider order: cheapest list price first by default, or the order an operator [sets](/gateway/router#set-a-models-provider-routing). Each request puts a provider last in the default order starting 14 days before its announced retirement date (midnight UTC) and keeps it there until removal. Eligibility, required conversation state, fidelity to a requested JSON schema or thinking budget, and explicit orders take precedence.
 
 To restrict a request to specific providers, list their IDs (from `provider_ids` in `GET /v1/models`) in the `x-tokedex-provider` header, separated by commas. Only those providers are tried, in the model's order (or any [`x-tokedex-provider-order`](#prefer-providers) you send); the order in `x-tokedex-provider` does not rank them. If none can serve the request, the gateway returns `422` `provider_not_served` and lists in `providers` only the providers that have a key here and can serve the request as sent, so pinning one of them works. When no provider qualifies, `providers` is empty and the message says what the providers with keys refuse. When the providers you name have keys but refuse the request, and no other provider can serve it as sent, the gateway returns their refusal instead, naming each setting to change.
 
@@ -568,19 +568,27 @@ An admin fixes these in [Model access and limits](/gateway/model-access-and-limi
 
 Support depends on the client API and the model. The model list gives each model's client API, context window and Batch support, but not the features it accepts. To find out, try the request in the dashboard's **Playground**: start with plain text, then add streaming, tools, structured output, reasoning or images one at a time, so a refusal points at one feature.
 
+When you send an image and ask for a stream, a provider may accept the image only in a buffered request. If the refusal names streaming, try the same image with streaming off.
+
+If a refusal names an image or document on the available route, another provider of the same model may accept it. Check which providers your key can use. For a file reference, use the account that uploaded the file or send the bytes with their media type.
+
 The gateway translates between APIs under either policy. Send `x-tokedex-fidelity-policy: strict` when you need the requested behaviour, such as structured output your code parses. The gateway skips providers that would need to approximate it, including on fallback. If none qualifies, it returns `422` `unsupported`.
 
 - **Keep `strict`** and choose a model that supports the feature, or change the setting in your client if you can do without it.
 - **Send `x-tokedex-fidelity-policy: best_effort`** if you accept a supported approximation. Check `x-tokedex-fidelity-v1` to see what changed. If the model has no suitable approximation, the gateway still refuses the request.
 
-Without the header, most models allow some approximations by default. Models on their maker's own API often require exact requests even under `best_effort`. Check these response headers for the policy and any changes.
+Omit the header or leave it empty to use `best_effort`. Models on their maker's own API accept few changes even under `best_effort`. Check these response headers for the policy and any changes.
 
 | Header | Holds |
 | --- | --- |
 | `x-tokedex-fidelity-policy` | The policy the gateway applied |
-| `x-tokedex-fidelity-v1` | Sent when you ask for `best_effort` or the gateway changed the request: a JSON report in which `fidelity` is `native` when the model received the request as sent, and each entry in `degradations` names a field the gateway dropped or approximated |
+| `x-tokedex-fidelity-v1` | Sent for `best_effort` (including the default) or when the gateway changed the request. A JSON report in which `fidelity` is `native` when the model received the request as sent, and each entry in `degradations` names a field the gateway dropped or approximated |
 
-Some changes require explicit `best_effort`. These include dropping another model's reasoning from history (such as thinking blocks or Gemini thought signatures), turning off reasoning for a required or named `tool_choice` on models that cannot combine both, and mapping a thinking budget to the nearest effort level.
+The report also covers [unusual answers from a provider](/sdk/translation#unusual-answers-from-a-provider), such as a new stop reason or missing token usage. A stream carries that part of the report in its last event. The gateway records missing usage as unknown, never as zero, and budgets charge the most the call could have cost.
+
+The default permits reviewed changes. These can include dropping another model's reasoning from history (such as thinking blocks or Gemini thought signatures), turning off reasoning for a required or named `tool_choice` on models that cannot combine both, and mapping a thinking budget to the nearest effort level. On Chat Completions, a buffered reply can also [group text, reasoning and tool calls](/sdk/translation#fields-with-no-equivalent) that the provider interleaved.
+
+When you turn thinking off, both policies require a provider that can keep it off for your request. If the provider leaves thinking off by default for the first user turn, you can still send system or developer instructions with that turn. Tools, conversation history or provider overrides can change which providers qualify.
 
 A required or named `tool_choice` is never relaxed, even under `best_effort`. The gateway skips a provider whose model might answer in text instead of making the call you required, including on fallback. If none is left, it returns `422` `unsupported` before contacting a provider. Some providers take a required or named `tool_choice` only with reasoning off; where the model's default reasoning effort cannot be changed for you, the message asks you to send reasoning effort `"none"` or `tool_choice` `"auto"`.
 
@@ -592,13 +600,15 @@ Tokedex keeps the web search you request or returns an error before contacting a
 
 Use `strict` when you need the exact search behaviour you requested. With `best_effort`, the gateway can use a provider's own search and reports `provider.degradation.hosted_web_search_translated` in `x-tokedex-fidelity-v1`. It checks each fallback separately and leaves functions that your client runs under your control. Live queries can reach the public web and incur fees.
 
+For a custom model on a catalogue provider, the gateway reports `provider.degradation.hosted_web_search_unverified` whenever it sends the tool. Tokedex has no evidence that your model runs web search. An unchanged tool carries no translation warning. If a cached request becomes a live search, the header also includes `provider.degradation.responses.cached_search_as_live_search`. Use `strict` to refuse the request before dispatch.
+
 Check three things separately after the final response arrives.
 
 1. **Execution.** Look for a completed search action or a successful search result on your API. A correct answer or the model's account of how it answered can be misleading.
 2. **Sources.** Check which URLs the provider returned. A search can complete with an empty or missing source list.
 3. **Citations.** Look for an annotation linking a passage to a source. A URL in prose alone gives you a link to check. Open the page and verify the claim.
 
-For Qwen4 35B A3B on Alibaba, send `x-tokedex-fidelity-policy: best_effort` explicitly and use automatic tool selection. The gateway refuses search in `strict` mode or when you omit the header. Alibaba can return source URLs without inline citations. The gateway rejects domain filters and a forced search on this route.
+For Qwen4 35B A3B on Alibaba, use automatic tool selection with the default `best_effort` policy. The gateway refuses search in `strict` mode. Alibaba can return source URLs without inline citations. The gateway rejects domain filters and a forced search on this route.
 
 :::when client=openai,curl,tokedex
 
@@ -606,7 +616,7 @@ On **OpenAI Responses**, the gateway can translate `web_search` or `web_search_p
 
 When you stream GLM 5.3 Flash on DigitalOcean, you can receive an answer without confirmation that the search completed. If you need to verify the search, set `stream: false` and check for a completed `web_search_call`. Even a buffered search can omit structured sources and citations. A finished response alone does not prove that the model searched.
 
-**Use `strict` if search must stay within a cache.** A provider that supports cached search receives `external_web_access: false`. Under `best_effort`, including a model's default, a provider can use live search for an automatic `web_search` with this flag (`cached_search_as_live_search`). The router keeps its normal ranking among compatible providers. The gateway never translates cached preview search to live search.
+**Use `strict` if search must stay within a cache.** A provider that supports cached search receives `external_web_access: false`. Under the default `best_effort` policy, a provider can use live search for an automatic `web_search` with this flag (`cached_search_as_live_search`). The router keeps its normal ranking among compatible providers. The gateway never translates cached preview search to live search.
 
 On **OpenAI Chat Completions**, send `"web_search_options": {}` at the top level. Look for source URLs in the answer's `annotations`. Translation requires the default search settings.
 

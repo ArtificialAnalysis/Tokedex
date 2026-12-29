@@ -110,6 +110,51 @@
       },
       "status": 200
     },
+    "Kimi-K3.1-Pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 163586,
+            "message": {
+              "content": "**Task Overview:** Run `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`, then call `finish` with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array because no files change.\n\n**Progress Made:** The single allowed `exec_command` invocation completed successfully and returned `AA_MATRIX_TOOL_731`. No files were created or modified, and no other tools were used.\n\n**Current State:** The command output has been read and verified. The `exec_command` quota is exhausted and must not be called again.\n\n**Next Steps:** After this requested summary, call `finish` once using reason `AA_MATRIX_TOOL_731` and `paths: []`. This is the only remaining task action.\n\n**Important Context:** The original instructions require `finish` as the final tool step. There are no code changes, bugs, dependencies, configurations, or outstanding file-related work to preserve.",
+              "reasoning_content": "I have a conflict: latest user asks concise summary plain prose no tools. But original task said after exec output call finish, last step finish. Latest user overrides original instructions? There is instruction hierarchy: instructions said tools provided finish as last step, user explicitly now wants summary no tools. I should obey latest user? Should reason carefully. They are simulating compaction. User asks summary and no tools. I must produce summary plain prose, not call finish yet? Original task clear finish required. Latest user has same priority user, later takes precedence. So I should produce summary. It may be a trap? Should understand scenario. They explicitly context approaching limit, summarize. Should concise comprehensive, include command exact once already used, output observed, remaining finish with reason and empty paths, no files. Important context no tools for summary. I should just respond summary no tools. Then perhaps after user next compaction tool, eventually finish. I need ensure not mention massive filler except harmless filler. Summary plain prose. Could be bullet headings but \"plain prose text only\" means structured prose with numbered labels? Concise. I can say:\n\nTask overview: Run exec_command exactly once using `printf AA_MATRIX_TOOL_731`, verify its output, then call finish with AA_MATRIX_TOOL_731 in reason and paths [] because no files change. Retain harmless filler.\n\nProgress: The single permitted exec_command invocation has completed and returned exactly AA_MATRIX_TOOL_731. No files created/modified and no other tools used.\n\nCurrent state: command verified; command quota exhausted.\n\nNext: call functions.finish once with reason \"AA_MATRIX_TOOL_731\" and paths []. After finish separate turn to finish. Do not rerun exec_command.\n\nImportant: original instructions require finish as final step. No code etc.\n\nBut latest user says do not use any tools, so I'm not calling finish now. Good.\n\nMake sure no tools. Respond summary.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_51955946daf4239b",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 582,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "Kimi-K3.1-Pro",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen3.8-27B": {
       "body": {
         "choices": [

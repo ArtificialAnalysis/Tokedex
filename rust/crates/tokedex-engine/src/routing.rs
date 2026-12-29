@@ -1,5 +1,5 @@
 //! Candidate selection, fallback traversal, and file/continuation affinity.
-use crate::admission::requested_input_capabilities;
+use crate::admission::{SchemaDelivery, requested_input_capabilities, schema_delivery};
 use crate::catalogue::{member_slice, single_wire_operation};
 use crate::config::{CallOptions, CustomModel, CustomProtocol};
 use crate::engine::CompiledEngine;
@@ -27,6 +27,77 @@ pub(super) struct Target {
     pub(super) ranked_effort: strategy::RankedEffort,
 }
 
+pub(super) fn honouring_first(
+    catalogue: &Catalogue,
+    targets: Vec<Target>,
+    request: &Value,
+) -> Vec<Target> {
+    let schema =
+        request.pointer("/text/format/type").and_then(Value::as_str) == Some("json_schema");
+    let budget = !request["reasoning"]["budgetTokens"].is_null();
+    let echo = targets
+        .iter()
+        .any(|target| crate::response_projection::chat_member_keeps_echo(&target.group, request));
+    let detail = tokedex_core::canonical_execution::asks_image_detail(request);
+    if !schema && !budget && !echo && !detail {
+        return targets;
+    }
+    let best_effort = |target: &Target| {
+        request["fidelity"].as_str().or_else(|| {
+            target
+                .slice()
+                .ok()
+                .and_then(|slice| slice["fidelityAdmission"]["defaultMode"].as_str())
+        }) == Some("best_effort")
+    };
+    let honoured = |target: &Target| {
+        let schema_honoured = schema
+            && crate::catalogue::deployment_operation(&target.deployment).is_ok_and(|operation| {
+                crate::catalogue::exact_chat_control_features(
+                    catalogue,
+                    &operation["effectiveBehaviorBindings"],
+                )
+                .contains("operational.json-schema-format")
+                    && schema_delivery(request, target, operation, true) != SchemaDelivery::Loss
+            });
+        let budget_fact = &target.deployment["native"]["messagesWire"]["thinkingBudget"];
+        (
+            schema_honoured,
+            budget && budget_fact != "ignored" && budget_fact != "absent",
+            echo && target
+                .slice()
+                .is_ok_and(|slice| slice["providerDialectId"] == "openai.chat-completions"),
+            detail
+                && target.slice().is_ok_and(|slice| {
+                    !matches!(
+                        slice["providerDialectId"].as_str(),
+                        Some("anthropic.messages" | "google.generate-content")
+                    )
+                }),
+        )
+    };
+    let mut runs: Vec<Vec<Target>> = Vec::new();
+    for target in targets {
+        match runs.last_mut() {
+            Some(run)
+                if run[0].group["groupId"] == target.group["groupId"]
+                    && run[0].fallback_path == target.fallback_path =>
+            {
+                run.push(target);
+            }
+            _ => runs.push(vec![target]),
+        }
+    }
+    runs.into_iter()
+        .flat_map(|mut run| {
+            if best_effort(&run[0]) {
+                run.sort_by_cached_key(|target| std::cmp::Reverse(honoured(target)));
+            }
+            run
+        })
+        .collect()
+}
+
 impl Target {
     pub(super) fn emulates_stops(&self) -> bool {
         self.slice()
@@ -38,17 +109,17 @@ impl Target {
         if self.custom.is_some() {
             return single_wire_operation(&self.group);
         }
-        member_slice(
-            &self.group,
-            self.deployment["deploymentId"].as_str().unwrap_or_default(),
-        )
+        member_slice(&self.group, &self.deployment)
     }
 
     pub(super) fn replay_ttl(&self, storage_ttl: u64) -> u64 {
-        self.slice()
-            .ok()
-            .and_then(|slice| slice["replayRetentionMs"].as_u64())
-            .map_or(storage_ttl, |reviewed| reviewed.min(storage_ttl))
+        // Stored before the turn that replays it picks a member, so the shortest applies.
+        self.group["operations"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|slice| slice["replayRetentionMs"].as_u64())
+            .fold(storage_ttl, u64::min)
     }
 
     pub(super) fn group_attempt_limit(&self) -> usize {
@@ -73,7 +144,7 @@ impl Target {
         match custom.native_protocol() {
             CustomProtocol::Messages {
                 max_output_tokens, ..
-            } => Some((*max_output_tokens).into()),
+            } if *max_output_tokens > 0 => Some((*max_output_tokens).into()),
             _ => None,
         }
     }
@@ -173,9 +244,9 @@ pub(super) fn prefer_context_fits(
         || !plain_text(&body["input"])
         || !plain_text(&body["instructions"])
         || body["tools"].as_array().is_some_and(|tools| {
-            tools
-                .iter()
-                .any(|tool| tool["type"] != "function" || tool.get("extensions").is_some())
+            tools.iter().any(|tool| {
+                tool["type"] != "function" || tokedex_codecs::canonical::extends_tool(tool)
+            })
         })
     {
         return;
@@ -304,7 +375,6 @@ impl CompiledEngine {
         chat: bool,
         client_dialect: Option<&str>,
     ) -> Result<Vec<Value>, EngineError> {
-        let compiled = self.inner.catalogue.compiled();
         let order = if chat {
             [
                 "openai.chat-completions",
@@ -320,19 +390,17 @@ impl CompiledEngine {
                 "google.generate-content",
             ]
         };
-        let groups = compiled["deploymentGroups"]
-            .as_array()
-            .ok_or_else(|| config("catalogue has no groups"))?;
         let mut selected = Vec::new();
         for dialect in order {
             if client_dialect.is_some_and(|expected| dialect != expected) {
                 continue;
             }
-            selected = groups
-                .iter()
+            selected = self
+                .inner
+                .catalogue
+                .groups_for_model(model)
                 .filter(|g| {
-                    g["publicModelId"] == model
-                        && g["clientDialectId"] == dialect
+                    g["clientDialectId"] == dialect
                         && g["enabled"] == true
                         && g["addressable"] != false
                 })
@@ -353,9 +421,10 @@ impl CompiledEngine {
                     .into_iter()
                     .flatten()
                     .filter_map(|candidate| {
-                        groups
-                            .iter()
-                            .find(|g| g["groupId"] == candidate["groupId"] && g["enabled"] == true)
+                        self.inner
+                            .catalogue
+                            .deployment_group(candidate["groupId"].as_str()?)
+                            .filter(|g| g["enabled"] == true)
                             .map(|group| {
                                 self.scoped_group(
                                     group,
@@ -468,28 +537,69 @@ impl CompiledEngine {
                 ));
             }
             if custom_group.is_hosted() {
-                return custom_group
+                let mut targets = Vec::new();
+                'members: for member in custom_group
                     .members
                     .iter()
                     .filter(|member| custom_client_dialects(member).contains(&client))
-                    .map(|member| {
-                        let provider = member.provider.as_deref().expect("hosted group member");
-                        let kind = HostedModelKind::Declared;
-                        let template = provider_hosted_template(
-                            &self.inner.catalogue,
-                            provider,
-                            member.native_protocol().dialect(),
-                            kind,
-                        )?;
-                        provider_hosted_target(
-                            &self.inner.catalogue,
-                            member,
-                            client,
-                            kind,
-                            template,
-                        )
-                    })
-                    .collect();
+                {
+                    let provider = member.provider.as_deref().expect("hosted group member");
+                    let kind = HostedModelKind::Declared;
+                    if matches!(
+                        member.native_protocol(),
+                        CustomProtocol::Messages {
+                            max_output_tokens: 0,
+                            ..
+                        }
+                    ) && request.is_some_and(|body| body["maxOutputTokens"].is_null())
+                        && !count
+                    {
+                        for protocol in [CustomProtocol::Responses, CustomProtocol::ChatCompletions]
+                        {
+                            let api = protocol.dialect();
+                            if let Ok(template) =
+                                provider_hosted_template(&self.inner.catalogue, provider, api, kind)
+                            {
+                                let alternate = member.clone().with_protocol(protocol);
+                                let mut target = provider_hosted_target(
+                                    &self.inner.catalogue,
+                                    &alternate,
+                                    client,
+                                    kind,
+                                    template,
+                                )?;
+                                target.deployment["apiSelection"] = json!(format!(
+                                    "{api} because Messages requires an output limit"
+                                ));
+                                targets.push(target);
+                                continue 'members;
+                            }
+                        }
+                        // A Messages-only member cannot generate without a limit.
+                        // Other members of the Group may still serve the request.
+                        continue;
+                    }
+                    let template = provider_hosted_template(
+                        &self.inner.catalogue,
+                        provider,
+                        member.native_protocol().dialect(),
+                        kind,
+                    )?;
+                    targets.push(provider_hosted_target(
+                        &self.inner.catalogue,
+                        member,
+                        client,
+                        kind,
+                        template,
+                    )?);
+                }
+                if targets.is_empty() {
+                    return Err(gateway(
+                        GatewayErrorKind::BadRequest,
+                        "Messages needs max_tokens on this call or a declared output limit",
+                    ));
+                }
+                return Ok(targets);
             }
             let custom = &custom_group.members[0];
             let dialect = custom.native_protocol().dialect();
@@ -624,11 +734,10 @@ impl CompiledEngine {
                     continue;
                 };
                 for next_id in rule["fallbackGroupIds"].as_array().into_iter().flatten() {
-                    let Some(next) = engine.inner.catalogue.compiled()["deploymentGroups"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .find(|next| next["groupId"] == *next_id && next["enabled"] == true)
+                    let Some(next) = next_id
+                        .as_str()
+                        .and_then(|id| engine.inner.catalogue.deployment_group(id))
+                        .filter(|next| next["enabled"] == true)
                     else {
                         continue;
                     };
@@ -680,6 +789,15 @@ impl CompiledEngine {
             }
         }
         for group in groups {
+            // Without an authored fallback edge the walk cannot add targets.
+            // Retain the entire group, including its own alternate deployments.
+            if group[0].group["routing"]["fallbackRules"]
+                .as_array()
+                .is_none_or(Vec::is_empty)
+            {
+                output.extend(group);
+                continue;
+            }
             let root = group[0].group.clone();
             let effort = group[0].ranked_effort.clone();
             output.extend(group);
@@ -697,10 +815,79 @@ impl CompiledEngine {
         output
     }
 
+    /// Raw native history has no authenticated deployment ID. Consider
+    /// every eligible issuer before credentials or ranking narrow the route.
+    pub(super) fn check_search_origin(
+        &self,
+        model: &str,
+        client: Option<&str>,
+        providers: Option<&[String]>,
+    ) -> Result<(), EngineError> {
+        let mut roots = self.root_groups(model, false, client)?;
+        if self.model_group(model).is_none() {
+            for root in roots.clone() {
+                let routing = &root["routing"];
+                for id in routing["capabilityRoutes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|route| &route["groupId"])
+                    .chain(routing.get("whenUnavailableGroupId"))
+                {
+                    if let Some(helper) = self.enabled_capability_group(&root, id)? {
+                        roots.push(helper.clone());
+                    }
+                }
+            }
+        }
+        let mut issuers = BTreeSet::new();
+        for group in self.reachable_groups(model, roots) {
+            for id in group["deploymentIds"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+            {
+                let Some(deployment) = self.catalogue().deployment(id) else {
+                    continue;
+                };
+                if deployment["enabled"] != true
+                    || providers.is_some_and(|pin| {
+                        !pin.iter().any(|p| deployment["providerId"] == p.as_str())
+                    })
+                {
+                    continue;
+                }
+                let slice = member_slice(&group, deployment)?;
+                if deployment["operations"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|op| {
+                        op["providerDialectId"] == "anthropic.messages"
+                            && op["operationId"] == slice["operationId"]
+                            && op["fidelityAdmission"]["degradationDecisions"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .any(|rule| {
+                                    rule["clientDialectId"] == group["clientDialectId"]
+                                        && rule["resultContract"]["reportCode"]
+                                            == "provider.degradation.hosted_web_search_translated"
+                                })
+                    })
+                {
+                    issuers.insert(id.to_owned());
+                    if issuers.len() > 1 {
+                        return Err(crate::search_replay::refused().into());
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn reachable_groups(&self, model: &str, roots: Vec<Value>) -> Vec<Value> {
-        let groups = self.inner.catalogue.compiled()["deploymentGroups"]
-            .as_array()
-            .expect("validated groups");
         let mut pending: Vec<_> = roots
             .into_iter()
             .map(|root| {
@@ -723,7 +910,9 @@ impl CompiledEngine {
                 .flatten()
             {
                 for id in rule["fallbackGroupIds"].as_array().into_iter().flatten() {
-                    if let Some(next) = groups.iter().find(|candidate| candidate["groupId"] == *id)
+                    if let Some(next) = id
+                        .as_str()
+                        .and_then(|id| self.inner.catalogue.deployment_group(id))
                     {
                         pending.push((self.scoped_group(next, &layers), layers.clone()));
                     }
@@ -784,6 +973,7 @@ impl CompiledEngine {
         }
         let mut accounts = BTreeSet::new();
         let mut carriers = BTreeSet::new();
+        let mut candidates = Vec::new();
         for group in self.reachable_groups(model, roots) {
             for id in group["deploymentIds"]
                 .as_array()
@@ -799,7 +989,7 @@ impl CompiledEngine {
                 }) else {
                     continue;
                 };
-                let slice = member_slice(&group, id)?;
+                let slice = member_slice(&group, deployment)?;
                 let Some(operation) = deployment["operations"]
                     .as_array()
                     .into_iter()
@@ -808,6 +998,7 @@ impl CompiledEngine {
                 else {
                     continue;
                 };
+                candidates.push(deployment);
                 if !references.iter().all(|reference| {
                     carries_file_reference(
                         deployment["providerId"].as_str().unwrap_or(""),
@@ -846,6 +1037,21 @@ impl CompiledEngine {
                 "This model is served through more than one account that could hold this provider file reference.",
             ));
         }
+        // Availability may explain a refusal, never choose the file's owner.
+        if !pinned
+            && !candidates.iter().any(|deployment| {
+                carriers.contains(deployment["deploymentId"].as_str().unwrap_or(""))
+                    && self.credential_ready(deployment)
+            })
+            && candidates
+                .iter()
+                .any(|deployment| self.credential_ready(deployment))
+        {
+            return Err(refusal(
+                "router.file_reference.incompatible_route",
+                "No available route reaches an account that can read this provider file reference.",
+            ));
+        }
         targets.retain(|target| {
             carriers.contains(target.deployment["deploymentId"].as_str().unwrap_or(""))
         });
@@ -856,7 +1062,11 @@ impl CompiledEngine {
                 } else {
                     "router.file_reference.incompatible_route"
                 },
-                "The continuation is pinned to a target that cannot read this provider file reference.",
+                if pinned {
+                    "The continuation is pinned to a target that cannot read this provider file reference."
+                } else {
+                    "No eligible route reaches an account that can read this provider file reference."
+                },
             ));
         }
         Ok(())
@@ -869,18 +1079,31 @@ impl CompiledEngine {
         group: &mut Value,
         request: &Value,
     ) -> Result<(), EngineError> {
-        for capability in requested_input_capabilities(
-            request,
-            single_wire_operation(group)?["providerDialectId"]
-                .as_str()
-                .unwrap_or(""),
-        ) {
-            if group["capabilities"]
-                .as_array()
-                .is_some_and(|caps| caps.iter().any(|value| value == capability))
-            {
-                continue;
-            }
+        // Each wire's own missing inputs: one that lacks none can serve the request here.
+        let missing: Vec<Vec<_>> = group["operations"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|slice| {
+                requested_input_capabilities(
+                    request,
+                    slice["providerDialectId"].as_str().unwrap_or(""),
+                )
+                .into_iter()
+                .filter(|capability| {
+                    !crate::messages_policy::binds_capability(
+                        &self.inner.catalogue,
+                        slice,
+                        capability,
+                    )
+                })
+                .collect()
+            })
+            .collect();
+        if missing.iter().any(Vec::is_empty) {
+            return Ok(());
+        }
+        for capability in missing.into_iter().flatten() {
             if let Some(route) = group["routing"]["capabilityRoutes"]
                 .as_array()
                 .into_iter()
@@ -931,11 +1154,10 @@ impl CompiledEngine {
         source: &Value,
         group_id: &Value,
     ) -> Result<Option<&'a Value>, EngineError> {
-        let Some(helper) = self.inner.catalogue.compiled()["deploymentGroups"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|candidate| candidate["groupId"] == *group_id && candidate["enabled"] == true)
+        let Some(helper) = group_id
+            .as_str()
+            .and_then(|id| self.inner.catalogue.deployment_group(id))
+            .filter(|candidate| candidate["enabled"] == true)
         else {
             return Ok(None);
         };
@@ -1009,13 +1231,10 @@ impl CompiledEngine {
                 else {
                     continue;
                 };
-                let candidate = self.inner.catalogue.compiled()["deploymentGroups"]
-                    .as_array()
-                    .and_then(|groups| {
-                        groups
-                            .iter()
-                            .find(|group| group["groupId"] == source.candidate_id())
-                    })
+                let candidate = self
+                    .inner
+                    .catalogue
+                    .deployment_group(source.candidate_id())
                     .unwrap_or(&source.group);
                 let layers = self.candidate_provider_layers(model, &candidate["canonicalModelId"]);
                 let helper = self.scoped_group(helper, &layers);
@@ -1171,7 +1390,8 @@ fn provider_hosted_candidates<'a>(
                     _ => false,
                 },
                 Some("bearer") => {
-                    matches!(dialect, "openai.chat-completions" | "openai.responses")
+                    (matches!(dialect, "openai.chat-completions" | "openai.responses")
+                        || (kind == HostedModelKind::Declared && dialect == "anthropic.messages"))
                         && profile["header"] == "authorization"
                 }
                 _ => false,
@@ -1233,8 +1453,11 @@ fn provider_hosted_template<'a>(
     let identities: BTreeSet<_> = found.iter().map(identity).collect();
     match (found.first(), identities.len()) {
         (Some(first), 1) => Ok(*first),
+        (None, _) => Err(config(&format!(
+            "provider {provider} cannot serve a custom model on {dialect}"
+        ))),
         _ => Err(config(&format!(
-            "provider {provider} cannot serve a custom model on {dialect}: it needs one unambiguous reviewed API and credential binding"
+            "provider {provider} has ambiguous API or credential bindings for {dialect}"
         ))),
     }
 }
@@ -1260,13 +1483,68 @@ fn provider_hosted_degradations(
             .cloned()
             .unwrap_or_default()
     };
-    let approved: Vec<BTreeSet<_>> = provider_hosted_candidates(catalogue, provider, dialect, kind)
+    let decisions_of: Vec<Vec<Value>> =
+        provider_hosted_candidates(catalogue, provider, dialect, kind)
+            .into_iter()
+            .map(|(_, operation)| decisions(operation))
+            .collect();
+    let mut offered: Vec<Value> = Vec::new();
+    for decision in decisions(template).into_iter().chain(
+        decisions_of
+            .iter()
+            .flatten()
+            .filter(|decision| explicit_custom_tool(decision))
+            .cloned(),
+    ) {
+        // Custom models receive adaptive thinking and manual budgets unchanged.
+        if matches!(
+            decision["degradationId"].as_str(),
+            Some(
+                "approximate-adaptive-thinking-manual-budget"
+                    | "forward-unhonoured-thinking-budget"
+            )
+        ) {
+            continue;
+        }
+        if !offered.iter().any(|seen| key(seen) == key(&decision)) {
+            offered.push(decision);
+        }
+    }
+    let approved_by = |decisions: &[Value], decision: &Value| {
+        decisions.iter().any(|candidate| {
+            key(candidate) == key(decision)
+                || (explicit_custom_tool(decision)
+                    && candidate["defaultEligible"] != false
+                    && same_loss(candidate, decision))
+        })
+    };
+    let approved: Vec<Value> = offered
         .into_iter()
-        .map(|(_, operation)| decisions(operation).iter().map(key).collect())
+        .filter(|decision| {
+            decisions_of
+                .iter()
+                .all(|decisions| approved_by(decisions, decision))
+        })
         .collect();
-    let shared: Vec<Value> = decisions(template)
-        .into_iter()
-        .filter(|decision| approved.iter().all(|set| set.contains(&key(decision))))
+    let shared: Vec<Value> = approved
+        .iter()
+        .filter(|decision| {
+            !explicit_custom_tool(decision)
+                || !approved
+                    .iter()
+                    .any(|other| other["defaultEligible"] != false && same_loss(other, decision))
+        })
+        .cloned()
+        .map(|mut decision| {
+            // A reviewed model can hold a custom tool back to explicit best effort; a model
+            // the operator chose takes it unless the caller asks for strict.
+            if explicit_custom_tool(&decision)
+                && let Some(fields) = decision.as_object_mut()
+            {
+                fields.remove("defaultEligible");
+            }
+            decision
+        })
         .collect();
     let mut carriers = std::collections::BTreeMap::new();
     for decision in &shared {
@@ -1281,6 +1559,22 @@ fn provider_hosted_degradations(
         }
     }
     Ok(shared)
+}
+
+/// A reviewed model approving a custom tool's string function by default also approves it on
+/// explicit request.
+fn explicit_custom_tool(decision: &Value) -> bool {
+    decision["defaultEligible"] == false
+        && decision["when"]["semanticFeatureId"] == "operational.custom-tool"
+}
+
+fn same_loss(left: &Value, right: &Value) -> bool {
+    ["clientDialectId", "reportCarrierId", "action"]
+        .iter()
+        .all(|field| left[field] == right[field])
+        && ["semanticFeatureId", "canonicalPath"]
+            .iter()
+            .all(|field| left["when"][field] == right["when"][field])
 }
 
 /// A provider-hosted deployment's admission and approvals: best effort within the losses
@@ -1391,6 +1685,52 @@ fn passthrough_api<'a, T>(apis: &[(&'a str, T)], client: &str) -> Option<&'a str
         .find(|(dialect, _)| *dialect == client)
         .or_else(|| (apis.len() == 1).then(|| &apis[0]))
         .map(|(dialect, _)| *dialect)
+}
+
+#[test]
+fn groups_without_fallback_edges_keep_all_members_in_group_order() {
+    let engine = CompiledEngine::new(Default::default()).unwrap();
+    let member = |group: &str, deployment: &str, routing: Value| Target {
+        deployment: json!({"deploymentId":deployment}),
+        group: json!({"groupId":group,"routing":routing}),
+        custom: None,
+        fallback_path: Vec::new(),
+        ranked_effort: Default::default(),
+    };
+    let targets = engine.with_fallback_targets(
+        "fixture",
+        vec![
+            member("first", "A", json!({"fallbackRules":[]})),
+            member("second", "B", json!({})),
+            member("first", "C", json!({"fallbackRules":[]})),
+        ],
+    );
+    let order: Vec<_> = targets
+        .iter()
+        .map(|t| t.deployment["deploymentId"].as_str().unwrap())
+        .collect();
+    assert_eq!(order, ["A", "C", "B"]);
+}
+
+#[test]
+fn a_lease_lasts_no_longer_than_any_member_api_keeps_the_turn() {
+    let ttl = |operations: Value| {
+        Target {
+            deployment: json!({}),
+            group: json!({"operations":operations}),
+            custom: None,
+            fallback_path: Vec::new(),
+            ranked_effort: Default::default(),
+        }
+        .replay_ttl(60)
+    };
+    assert_eq!(ttl(json!([{}])), 60);
+    assert_eq!(ttl(json!([{"replayRetentionMs":90}])), 60);
+    assert_eq!(ttl(json!([{}, {"replayRetentionMs":30}])), 30);
+    assert_eq!(
+        ttl(json!([{"replayRetentionMs":30}, {"replayRetentionMs":20}])),
+        20
+    );
 }
 
 #[test]
@@ -1622,7 +1962,7 @@ fn hosted_reasoning_bindings(ceiling: &Value, registry: &Value, controls: &[&str
 }
 
 /// Refuse at construction a provider-hosted custom model its provider cannot serve, and
-/// say which protocol it is served on: the one set, else the provider's only API.
+/// resolve its protocol. Bearer Messages requires an explicit declaration.
 pub(super) fn check_provider_hosted(
     catalogue: &tokedex_catalogue::Catalogue,
     provider: &str,
@@ -1642,37 +1982,31 @@ pub(super) fn check_provider_hosted(
     let protocol = match &model.protocol {
         Some(protocol) => protocol.clone(),
         None => {
-            let offered: Vec<&str> = HOSTED_NATIVE_DIALECTS
-                .into_iter()
-                .filter(|dialect| {
-                    provider_hosted_template(
-                        catalogue,
-                        provider,
-                        dialect,
-                        HostedModelKind::Declared,
-                    )
+            let preferred = [
+                "anthropic.messages",
+                "openai.responses",
+                "openai.chat-completions",
+                "google.generate-content",
+                "bedrock.converse",
+            ]
+            .into_iter()
+            .find(|dialect| {
+                provider_hosted_template(catalogue, provider, dialect, HostedModelKind::Declared)
                     .is_ok()
-                })
-                .collect();
-            match offered.as_slice() {
-                [] => {
+            });
+            match preferred {
+                Some("google.generate-content") => CustomProtocol::GoogleGenerateContent,
+                Some("bedrock.converse") => CustomProtocol::BedrockConverse,
+                // Admission rejects zero on a declaration. Internally it means
+                // per-call only and is never installed as a limit or wire default.
+                Some("anthropic.messages") => CustomProtocol::Messages {
+                    api_version: "2023-06-01".into(),
+                    max_output_tokens: 0,
+                },
+                Some(dialect) => unlisted_protocol(dialect),
+                None => {
                     return Err(config(&format!(
                         "provider {provider} has no supported reviewed API that can serve a custom model"
-                    )));
-                }
-                ["openai.chat-completions"] => CustomProtocol::ChatCompletions,
-                ["openai.responses"] => CustomProtocol::Responses,
-                ["google.generate-content"] => CustomProtocol::GoogleGenerateContent,
-                ["bedrock.converse"] => CustomProtocol::BedrockConverse,
-                ["anthropic.messages"] => {
-                    return Err(config(&format!(
-                        "provider {provider} serves anthropic.messages; set it with with_protocol(CustomProtocol::Messages {{ .. }}) and its output maximum"
-                    )));
-                }
-                several => {
-                    return Err(config(&format!(
-                        "provider {provider} serves {}; choose the protocol with with_protocol",
-                        several.join(", ")
                     )));
                 }
             }
@@ -1758,7 +2092,7 @@ fn provider_hosted_target(
     } else {
         Vec::new()
     };
-    let effort_levels = crate::reasoning_admission::effort_domain(registry, &deployment_bindings);
+    let effort_levels = crate::reasoning_admission::effort_domain(catalogue, &deployment_bindings);
     let manual_thinking = hosted_messages
         && deployment_bindings.iter().any(|binding| {
             binding["parameterBindings"]
@@ -1787,16 +2121,20 @@ fn provider_hosted_target(
             }),
     );
     let upstream = custom.upstream_model.as_deref().unwrap_or(&custom.model);
-    let binding = tokedex_catalogue::content_digest(
-        "sdk-custom-provider-target.v1",
-        &json!([
+    // A declared member owns canonical history across API choices. An
+    // unlisted route still needs its exact wire to resume a provider turn.
+    let identity = if passthrough {
+        json!([
             provider,
             template["providerApiId"],
             template["providerTenantId"],
             dialect,
-            upstream,
-        ]),
-    );
+            upstream
+        ])
+    } else {
+        json!([provider, template["providerTenantId"], upstream])
+    };
+    let binding = tokedex_catalogue::content_digest("sdk-custom-provider-target.v1", &identity);
     let identifier = format!("custom:{}:{binding}", custom.model);
     let mut operation = template_operation.clone();
     let fields = operation.as_object_mut().expect("compiled operation");
@@ -1809,6 +2147,8 @@ fn provider_hosted_target(
         "stopSequencesAnswerOnly",
         "maxToolDefinitions",
         "requiresExplicitToolChoice",
+        "optionalSchemaProperties",
+        "strictSchemaRefuses",
     ] {
         fields.remove(name);
     }
@@ -1883,7 +2223,7 @@ fn provider_hosted_target(
             "adaptiveThinking":"accepted", "outputEffort":"accepted",
             "disabledThinking": if effort_levels.contains(&"none") { "accepted" } else { "absent" }
         }});
-        if !passthrough {
+        if !passthrough && max_output_tokens > 0 {
             deployment["limits"]["maxOutputTokens"] = json!(max_output_tokens);
         }
     }

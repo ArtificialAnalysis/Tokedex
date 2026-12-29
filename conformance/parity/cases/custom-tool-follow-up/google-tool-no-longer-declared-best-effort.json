@@ -1,0 +1,89 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "custom-tool-follow-up/google-tool-no-longer-declared-best-effort",
+  "source": "a follow-up turn carries custom tool history to a member that sends it as a function > Google: tool no longer declared best_effort",
+  "authority": "differential-custom-tool-follow-up",
+  "credentials": {
+    "AZURE_API_KEY": "obvious-custom-follow-up-fixture",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "COHERE_API_KEY": "obvious-custom-follow-up-fixture",
+    "GEMINI_API_KEY": "obvious-custom-follow-up-fixture",
+    "XAI_API_KEY": "obvious-custom-follow-up-fixture"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "google/gemini-3.8-flash",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call lookup."
+          },
+          {
+            "type": "custom_tool_call",
+            "id": "ctc_fixture",
+            "call_id": "call_fixture",
+            "name": "lookup",
+            "input": "text"
+          },
+          {
+            "type": "custom_tool_call_output",
+            "call_id": "call_fixture",
+            "output": "found"
+          },
+          {
+            "role": "user",
+            "content": "Call it again."
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "responseId": "google_fixture",
+        "modelVersion": "gemini-3.8-flash",
+        "candidates": [
+          {
+            "index": 0,
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "ready λ"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 3,
+          "candidatesTokenCount": 2,
+          "totalTokenCount": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -101,6 +101,52 @@
       "request_parameters": {},
       "status": 200
     },
+    "Qwen/Qwen4-35B-A3B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "reasoning": "The user is asking me to run exec_command exactly once using `printf AA_MATRIX_TOOL_731`, then call the finish tool including AA_MATRIX_TOOL_731 in the reason along with an empty paths array.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_fccacfc367ef7412_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fccacfc367ef7412",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "xhigh"
+      },
+      "status": 200
+    },
     "deepseek-ai/DeepSeek-V4-Flash-0731": {
       "body": {
         "choices": [
@@ -462,55 +508,6 @@
             "cached_tokens": 0,
             "created_cache_tokens": 0,
             "multimodal_tokens": null
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
-    "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "tool_calls",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": null,
-              "reasoning": "The user wants me to:\n1. Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`\n2. Read its output\n3. Call finish tool with AA_MATRIX_TOOL_731 in the reason and empty paths array\n\nLet me do this step by step.",
-              "role": "assistant",
-              "tool_calls": [
-                {
-                  "function": {
-                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
-                    "name": "exec_command"
-                  },
-                  "id": "call_mock_e650a0b17044f44d_0_0",
-                  "type": "function"
-                }
-              ]
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_e650a0b17044f44d",
-        "model": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B",
-        "object": "chat.completion",
-        "service_tier": null,
-        "system_fingerprint": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "audio_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
           },
           "total_tokens": 0
         }

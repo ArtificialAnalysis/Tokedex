@@ -1,6 +1,5 @@
 // Curl-only cases: one for each route the gateway serves that no SDK method
 // reaches (operations.v1.json `gatewayOnly`). They pin what each answers.
-/* eslint-disable @typescript-eslint/no-explicit-any -- cases are plain JSON */
 import type { NativeData } from './authority.fixtures.js';
 import type { ExtraFamily } from './discovery-cases.fixtures.js';
 import { PARITY_MASTER_KEY } from './gateway.fixtures.js';

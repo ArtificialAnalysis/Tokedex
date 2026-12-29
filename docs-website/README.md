@@ -113,7 +113,7 @@ The dashboard screenshots in `public/images/dashboard/` come from a disposable g
 
 ```bash
 pnpm build:gateway-dashboard && pnpm build:refs
-TOKEDEX_TEST_CHROMIUM="<path to Chrome or Chromium>" node packages/gateway-dashboard/scripts/docs-screenshots.mjs
+TOKEDEX_TEST_CHROMIUM="<path to Chrome or Chromium>" node --import tsx packages/gateway-dashboard/scripts/docs-screenshots.mjs
 ```
 
 Reference an image with a site path, such as `![alt text](/images/dashboard/api-keys.png)`. The manual embedded in the dashboard leaves site-path images out.

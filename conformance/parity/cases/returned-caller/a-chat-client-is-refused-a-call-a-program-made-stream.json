@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "returned-caller/a-chat-client-is-refused-a-call-a-program-made-stream",
+  "source": "all SDK paths return what made a tool call and send it back, and serve a call the model made anywhere > a Chat client is refused a call a program made stream",
+  "authority": "differential-returned-caller",
+  "credentials": {
+    "AGNES_API_KEY": "obvious-offline-fixture-key",
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "BITDEER_API_KEY": "obvious-offline-fixture-key",
+    "COHERE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "WAFER_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.stream",
+      "body": {
+        "model": "openai/gpt-5.1-codex",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Look it up."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict",
+        "x-tokedex-provider": "azure"
+      },
+      "fidelity": "strict",
+      "providers": [
+        "azure"
+      ]
+    }
+  ],
+  "upstream": [
+    {
+      "text": "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"gpt-5.1-codex\",\"status\":\"in_progress\",\"output\":[],\"usage\":null},\"sequence_number\":0}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"id\":\"fc_fixture\",\"call_id\":\"call_1\",\"name\":\"lookup\",\"arguments\":\"\",\"status\":\"in_progress\",\"caller\":{\"type\":\"program\",\"caller_id\":\"prog_1\"}},\"sequence_number\":1}\n\nevent: response.function_call_arguments.delta\ndata: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":0,\"item_id\":\"fc_fixture\",\"delta\":\"{\\\"key\\\":\\\"a\\\"}\",\"sequence_number\":2}\n\nevent: response.function_call_arguments.done\ndata: {\"type\":\"response.function_call_arguments.done\",\"output_index\":0,\"item_id\":\"fc_fixture\",\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\":\\\"a\\\"}\",\"sequence_number\":3}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"id\":\"fc_fixture\",\"call_id\":\"call_1\",\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\":\\\"a\\\"}\",\"status\":\"completed\",\"caller\":{\"type\":\"program\",\"caller_id\":\"prog_1\"}},\"sequence_number\":4}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"gpt-5.1-codex\",\"status\":\"completed\",\"output\":[{\"type\":\"function_call\",\"id\":\"fc_fixture\",\"call_id\":\"call_1\",\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\":\\\"a\\\"}\",\"status\":\"completed\",\"caller\":{\"type\":\"program\",\"caller_id\":\"prog_1\"}}],\"usage\":{\"input_tokens\":3,\"output_tokens\":2,\"total_tokens\":5}},\"sequence_number\":5}\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": false,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

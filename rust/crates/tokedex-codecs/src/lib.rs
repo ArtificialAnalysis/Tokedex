@@ -14,9 +14,18 @@ pub mod file_reference;
 mod foreign_cache;
 pub mod inline_data;
 pub mod input_admission;
+mod instruction_items;
+mod item_status;
+mod message_name;
+mod pathed_items;
+mod request_fields;
+mod request_issues;
 mod responses_cache;
+mod responses_items;
 mod search_results;
 pub mod shared;
+mod strict_schema;
+mod unknown_fields;
 
 #[cfg(feature = "openai-chat")]
 pub mod openai_chat;

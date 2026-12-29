@@ -1,4 +1,4 @@
-import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
+import { memberSlice } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import { OPENAI_COMPATIBLE_HOSTS, type OpenAiCompatibleHost } from '@tokedex/openai-compatible';
@@ -45,9 +45,9 @@ const SHAPES: Readonly<Record<string, unknown>> = {
  */
 function memberOn(clientDialectId: string, providerId: string, contractId: string, reads: boolean) {
   for (const group of C.deploymentGroups) {
-    if (!group.enabled || group.clientDialectId !== clientDialectId || modelGroupAddresses.has(`${clientDialectId} ${group.publicModelId}`)
-      || !binds(singleWireOperation(group).effectiveBehaviorBindings, AUDIO)) continue;
+    if (!group.enabled || group.clientDialectId !== clientDialectId || modelGroupAddresses.has(`${clientDialectId} ${group.publicModelId}`)) continue;
     const member = group.deploymentIds.map((id) => deployments.get(id)!).find((deployment) => deployment.providerId === providerId
+      && binds(memberSlice(group, deployment).effectiveBehaviorBindings, AUDIO)
       && deployment.credentialResolverRef.kind === 'environment' && Object.keys(deployment.slotResolverRefs ?? {}).length === 0
       && deployment.operations.every((operation) => operation.providerDialectId === 'openai.chat-completions' && binds(operation.effectiveBehaviorBindings, contractId) === reads));
     if (member !== undefined) return { model: group.publicModelId, credential: member.credentialResolverRef.reference };

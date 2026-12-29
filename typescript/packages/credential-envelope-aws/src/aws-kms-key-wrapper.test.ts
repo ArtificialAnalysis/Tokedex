@@ -196,9 +196,8 @@ describe('AwsKmsKeyWrapper — error classification', () => {
     // `fetchImpl` is a documented injection point — tests, and Workers that wrap
     // fetch (a signed cache, an own envelope check, a proxy through another lease
     // service). Such a wrapper can legitimately raise an authenticity failure,
-    // and the transport catch used to convert EVERYTHING thrown there into a
-    // retryable outage, then retry it three times: a forgery alarm silently
-    // reclassified as a KMS blip.
+    // and a transport catch that treated EVERYTHING thrown there as a retryable
+    // outage would silently reclassify a forgery alarm as a KMS blip.
     //
     // The error is deliberately a CROSS-COPY one (structurally identical, not
     // `instanceof` ours) because that is the realistic shape — a wrapper built

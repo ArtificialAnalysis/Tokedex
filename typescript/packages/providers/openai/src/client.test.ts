@@ -13,7 +13,7 @@ import {
 } from '@tokedex/core';
 import { openai } from './index.js';
 
-// In-process fetch mocks — keep this slice dep-free of msw/nock.
+// Keep these fetch mocks in-process and dependency-free: no mocking library.
 
 interface MockCall {
   readonly url: string;
@@ -334,7 +334,7 @@ describe('the provider client scrubs its own key from upstream errors', () => {
     })();
 
     assert.ok(err instanceof ProviderError, 'expected a ProviderError from the stream');
-    assert.equal((err as ProviderError).message.includes(API_KEY), false, 'the key survived on the streaming path');
+    assert.equal(err.message.includes(API_KEY), false, 'the key survived on the streaming path');
   });
 });
 

@@ -1,0 +1,612 @@
+{
+  "packages/adapter-postgres/src/access-store.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 7
+    }
+  },
+  "packages/adapter-postgres/src/migrations.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/adapter-postgres/src/observability.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 4
+    }
+  },
+  "packages/adapter-postgres/src/spend-alert-store.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 10
+    }
+  },
+  "packages/adapter-postgres/src/spend-store.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/cli/src/api.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/cli/src/catalogue.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 3
+    }
+  },
+  "packages/cli/src/main.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 4
+    }
+  },
+  "packages/cli/src/output-mask.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 4
+    }
+  },
+  "packages/cli/src/people.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/cli/src/profiles.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/cli/src/staged-changes.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/codecs/src/anthropic/chunk-extractor.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/codecs/src/anthropic/decode-request.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 4
+    }
+  },
+  "packages/codecs/src/anthropic/fallback-projection.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 7
+    }
+  },
+  "packages/codecs/src/anthropic/native/reasoning.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/codecs/src/anthropic/native/request-content.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/codecs/src/anthropic/parse.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/codecs/src/bedrock-converse/canonical.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/codecs/src/cohere/canonical.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 4
+    }
+  },
+  "packages/codecs/src/google/provider/json-value.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/codecs/src/google/provider/request-options.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/codecs/src/openai-chat/decode-request.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 4
+    }
+  },
+  "packages/codecs/src/openai-chat/provider/instructions.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/codecs/src/responses/decode-request.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 5
+    }
+  },
+  "packages/codecs/src/responses/provider/decode-event.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/codecs/src/responses/provider/decode-response.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/codecs/src/shared/input-modalities.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/core/src/internal/runner-shared.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/core/src/internal/structured-output.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 3
+    }
+  },
+  "packages/core/src/run.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/engine/src/bindings/messages-wire.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/engine/src/continuation/lease-bounds.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/engine/src/contracts/tool-families.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/engine/src/loading/shadow-router.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/engine/src/routing/model-group-plan.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/compiled-models.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 6
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/custom-qualification.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/events.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 6
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/management-inventory.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/management.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 5
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/model-form.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/model-provider-sections.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/observability/page.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/optima-router.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/playground.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/provider-model-drawer.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/provider-order-controls.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/provider-order-view.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/router-pick-preview.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/routers.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 3
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/budget-meter.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/confirm-dialog.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/create-account.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/create-key-drawer.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/first-key.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/invite.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/key-detail.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/members-page.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/offboard-wizard.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/playground-keys.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/quick-start.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/rotate-dialog.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/slack-install.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/usage-panel.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/use-loaded.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/workspaces/keys.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 4
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/workspaces/new-workspace.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway-dashboard/frontend/components/user-management/workspaces/review.tsx": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway-dashboard/src/client.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 16
+    }
+  },
+  "packages/gateway-dashboard/src/control-events-validate.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway-dashboard/src/user-management/shared.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway-dashboard/src/user-management/workspaces.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/access/contract/http.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 3
+    }
+  },
+  "packages/gateway/src/access/identity/people-routes.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway/src/access/identity/sign-in-routes.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/access/identity/sign-in.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/access/playground-keys.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway/src/access/replication.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/access/store/sqlite-access-store.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 9
+    }
+  },
+  "packages/gateway/src/access/store/sqlite-spend-alert-store.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 8
+    }
+  },
+  "packages/gateway/src/access/workspaces/policy-file.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/access/workspaces/review.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway/src/access/workspaces/routes.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway/src/admin-cli/run.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway/src/admin-cli/terminal.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 4
+    }
+  },
+  "packages/gateway/src/compiled/admin-addresses.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/compiled/admin-strategies.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/compiled/admin-verbs.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/compiled/authoring-preflight.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/compiled/operator/declarations.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway/src/config/load.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/config/split-store.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/config/store-document.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/control-plane/credential-custody.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/control-plane/mutation-coordinator.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/limits/ledger.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/limits/meter.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway/src/limits/runtime.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway/src/limits/spill.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/observability/ingest-api/otlp-to-call.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 3
+    }
+  },
+  "packages/gateway/src/observability/otel.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/observability/read-api/sqlite-read-model.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 39
+    }
+  },
+  "packages/gateway/src/observability/store/sqlite-store.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/runtime/backends.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/runtime/catalogue-approval.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/runtime/standalone.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/gateway/src/sqlite/namespaced-migrations.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/gateway/src/status/update-check.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/llm-replay/src/fixtures.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/llm-replay/src/provider-streams.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 12
+    }
+  },
+  "packages/llm-replay/src/reassemble.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 14
+    }
+  },
+  "packages/llm-replay/src/server.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 4
+    }
+  },
+  "packages/llm-replay/src/sse.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 3
+    }
+  },
+  "packages/ports/src/access-store-rows.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    }
+  },
+  "packages/ports/src/observability.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 6
+    }
+  },
+  "packages/ports/src/spend-alert-rows.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 18
+    }
+  },
+  "packages/ports/src/spend-rows.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 17
+    }
+  },
+  "packages/provider-configuration/src/artifact-digests.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/provider-runtime-assets/src/trusted-registries.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/providers/openai-compatible/src/openai-compatible.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "packages/sdk/src/router.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  }
+}

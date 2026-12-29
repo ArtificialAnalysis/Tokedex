@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "switched-provider/a-call-gemini-signed-moves-to-azure-strict-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "azure",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "openai/gpt-5.5",
+          "store": false,
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          ],
+          "input": [
+            {
+              "role": "user",
+              "content": "Look it up."
+            },
+            {
+              "type": "function_call",
+              "call_id": "call_first",
+              "name": "lookup",
+              "arguments": "{\"key\":\"a\"}",
+              "extra_content": {
+                "google": {
+                  "thought_signature": "U0lHTkVEQllUSEVGSVJTVA=="
+                }
+              }
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_first",
+              "output": "found"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "the conversation history carries signed tool-call state this model cannot take, such as state another model produced; remove it from the history",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "the conversation history carries signed tool-call state this model cannot take, such as state another model produced; remove it from the history",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "5a2b5a484a4481bf0c7dce5a4354522bb36c02fc87b5c9d743dad20b8004a152"
+}

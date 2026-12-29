@@ -8,17 +8,11 @@ import { openAiCompatible } from './index.js';
 // Layer 2 — REDACT THE CREDENTIAL WE ACTUALLY SENT.
 //
 // `redactSecret` removes an EXACT value, so layer 2 is only sound if the value
-// handed to it is the string that went out on the wire. The client used to
-// resolve the credential once for the request headers and then call the
-// resolver a SECOND time on the error path (both the non-stream and the stream
-// error site). With a rotating or side-effecting resolver — a short-lived
-// AA-minted token, a Vault lease, a secret manager that mints on read, exactly
-// the shapes `ApiKeyResolver` exists to support — key A is transmitted and key
-// B is scrubbed, so the upstream's quoted-back key A survives in plaintext on
-// the error object.
-//
-// See the sibling file in packages/providers/openai for the full note; the two
-// are the same defect and the same fix (resolve once, carry the value).
+// handed to it is the string that went out on the wire. Calling a rotating or
+// side-effecting resolver — a short-lived AA-minted token, a secret-store lease, a
+// secret manager that mints on read — a SECOND time on the error path would
+// transmit key A and scrub key B, so the upstream's quoted-back key A would
+// survive in plaintext on the error object. Resolve once, carry the value.
 
 // Shared wire data + the byte-exact expected redacted message — the same rows
 // the Rust and Python harnesses consume (conformance/vectors/credential-redaction.json).
@@ -41,7 +35,7 @@ function rotatingResolver(): { resolve: () => string; calls: () => number } {
 
 /** A 401 quoting back the credential the request actually presented. */
 function echoingUnauthorized(seen: { key?: string | undefined }): typeof fetch {
-  return (async (_input: unknown, init?: RequestInit) => {
+  return async (_input: unknown, init?: RequestInit) => {
     const authorization = (init?.headers as Record<string, string> | undefined)?.Authorization;
     seen.key = authorization?.replace(/^Bearer /, '');
     return new Response(
@@ -54,7 +48,7 @@ function echoingUnauthorized(seen: { key?: string | undefined }): typeof fetch {
       }),
       { status: 401, headers: { 'Content-Type': 'application/json' } }
     );
-  }) as unknown as typeof fetch;
+  };
 }
 
 function provider(apiKey: string | (() => string), seen: { key?: string | undefined }) {

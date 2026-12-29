@@ -7,6 +7,9 @@ license.workspace = true
 repository.workspace = true
 description = "Envelope encryption for BYOK provider credentials (port of @tokedex/credential-envelope)."
 
+[lints]
+workspace = true
+
 [lib]
 name = "tokedex_credential_envelope"
 path = "src/lib.rs"

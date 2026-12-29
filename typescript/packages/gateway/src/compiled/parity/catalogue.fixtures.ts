@@ -5,7 +5,6 @@
 // scripts/sdk-runtime/parity.mjs and the qualification authority of
 // scripts/sdk-runtime/authority.mjs; the other languages replay these cases
 // from conformance/parity and never derive them from the catalogue.
-/* eslint-disable @typescript-eslint/no-explicit-any -- registries and compiled facts are read as plain data */
 import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -17,7 +16,8 @@ import { responsesHost } from '@tokedex/provider-configuration/responses-hosts';
 import { validateCompiledAuthority } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
 
 import type { ParityCase } from '../../../../sdk/src/parity.fixtures.js';
-import { fixtureCredentials, installedCatalogue, retainAuthorityClosure, type Authority } from './authority.fixtures.js';
+import { seededData } from '../../config/seeded-store.fixtures.js';
+import { fixtureCredentials, installedCatalogue, retainAuthorityClosure } from './authority.fixtures.js';
 import { FIXTURE_PROVIDER_KEY, fromLegacy, slug, type Family } from './corpus.fixtures.js';
 import { nativeFixture } from './upstream.fixtures.js';
 
@@ -59,7 +59,7 @@ export function nativePublicProjection(contracts: readonly any[], operation: any
   return projections[0];
 }
 
-type Qualification = { readonly authority: Authority; readonly cells: readonly QualificationCell[]; readonly skipped: readonly SkippedQualification[] };
+type Qualification = { readonly authority: any; readonly cells: readonly QualificationCell[]; readonly skipped: readonly SkippedQualification[] };
 
 function deepFreeze<Value>(value: Value): Value {
   if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -70,6 +70,10 @@ function deepFreeze<Value>(value: Value): Value {
 }
 
 let qualification: Qualification | undefined;
+
+export async function prepareQualification(): Promise<void> {
+  qualification = deepFreeze(await seededData('qualification', buildQualificationAuthority));
+}
 
 /**
  * Expose each reviewed deployment operation through Groups of its own, without changing its native authority.
@@ -148,7 +152,7 @@ function buildQualificationAuthority(): Qualification {
         // The installed projection can be narrower than the deployment's
         // reviewed approvals. A control must not expand it.
         try {
-          assertWireApprovals([{ ...responseGroup, operations: [deriveGroupOperationFidelity([operation], responseProjection)] }] as never, [deployment]);
+          assertWireApprovals([{ ...responseGroup, operations: [{ providerDialectId: operation.providerDialectId, ...deriveGroupOperationFidelity([operation], responseProjection) }] }] as never, [deployment]);
         } catch (error) {
           if (!(error instanceof Error) || !error.message.startsWith(`Deployment Group ${responseGroup.groupId} serves ${deployment.deploymentId}, whose wire lacks `)) throw error;
           referenceUnavailable = 'unapproved-responses-projection';
@@ -179,7 +183,7 @@ function buildQualificationAuthority(): Qualification {
     routingStrategyRegistry: registries.routingStrategy,
     modelGroupStrategyRegistry: registries.modelGroupStrategy,
     modelMetadata: contents.modelMetadata,
-  } as never) as Authority;
+  }) as any;
   validateCompiledAuthority(authority);
   assert.deepEqual(authority.deployments, contents.compiled.deployments, 'qualification must not modify deployment definitions');
   assert.equal(new Set(cells.map((cell) => `${cell.deploymentId}/${cell.operationId}`)).size, cells.length);
@@ -208,7 +212,7 @@ const FAMILY: Family = {
  * conversation history refuses any message list before dispatch, and one whose
  * deployment does not bind streaming refuses a streamed request before dispatch.
  */
-export function catalogueDeliveryAccepted(closure: Pick<Authority, 'behaviorContractDefinitions' | 'deploymentGroups'>, model: string, client: string, streamed: boolean): boolean {
+export function catalogueDeliveryAccepted(closure: Pick<any, 'behaviorContractDefinitions' | 'deploymentGroups'>, model: string, client: string, streamed: boolean): boolean {
   const capabilities = new Map<string, string>((closure.behaviorContractDefinitions as any[]).map((row: any) => [row.behaviorContractId, row.capabilityId]));
   const group: any = (closure.deploymentGroups as any[]).find((row: any) => row.publicModelId === model);
   assert.ok(group, `no Group ${model}`);
@@ -219,9 +223,9 @@ export function catalogueDeliveryAccepted(closure: Pick<Authority, 'behaviorCont
 }
 
 /** One authority per provider (its deployments' qualification Groups) and every deployment's cases. */
-export function catalogueCases(): { readonly authorities: ReadonlyMap<string, Authority>; readonly cases: readonly ParityCase[] } {
+export function catalogueCases(): { readonly authorities: ReadonlyMap<string, any>; readonly cases: readonly ParityCase[] } {
   const { authority, cells } = qualificationAuthority();
-  const authorities = new Map<string, Authority>();
+  const authorities = new Map<string, any>();
   const cases: ParityCase[] = [];
   for (const providerId of [...new Set(cells.map((cell) => cell.providerId))].sort()) {
     const provided = cells.filter((cell) => cell.providerId === providerId);

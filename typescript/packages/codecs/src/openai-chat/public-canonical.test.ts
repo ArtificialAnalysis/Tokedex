@@ -5,7 +5,8 @@ import type { CanonicalResponse, CanonicalStreamEvent, ModelStreamEvent } from "
 import { CanonicalResponseRequestSchema } from "@tokedex/core/ir";
 
 import { createOpenAiChatPublicStreamProjector, encodeOpenAiChatPublicResponse } from "./public-canonical.js";
-import { decodeChatSdkRequest, encodeChatSdkResponse } from "./canonical.js";
+import { decodeChatSdkRequest } from './sdk/decode-request.js';
+import { encodeChatSdkResponse } from './sdk/encode-response.js';
 import { decodeRequest, withChatPublicIngress } from "./decode-request.js";
 import { encodeResponse } from "./encode.js";
 
@@ -339,7 +340,7 @@ describe("OpenAI Chat public canonical stream projector", () => {
         { type: "response.output_text.delta" as const, outputIndex: 1, itemId: message.id, contentIndex: 0, delta: "Done." },
         { type: "response.output_item.done" as const, outputIndex: 1, item: messageDone },
         { type: "response.completed" as const, response: completedResponse([reasoningDone, messageDone]) },
-      ].flatMap((event) => projector.project(wrap({ ...event, responseId, sequenceNumber: sequenceNumber++ } as CanonicalStreamEvent)));
+      ].flatMap((event) => projector.project(wrap({ ...event, responseId, sequenceNumber: sequenceNumber++ })));
       assert.equal(frames.at(-1), "data: [DONE]\n\n");
       assert.doesNotMatch(frames.join(""), /opaque-signature/);
       const deltas = frames.slice(0, -1).flatMap((frame) => (payload(frame).choices as { delta: Record<string, string> }[]).map((choice) => choice.delta));
@@ -420,7 +421,7 @@ describe("OpenAI Chat public canonical stream projector", () => {
 
 
 
-  it("never relabels failed, cancelled, or unknown canonical terminals as a successful Chat stop", () => {
+  it("never relabels failed, cancelled, or unknown incomplete terminals as a successful Chat stop", () => {
     for (const terminal of [
       {
         type: "response.failed" as const,
@@ -433,8 +434,8 @@ describe("OpenAI Chat public canonical stream projector", () => {
         reason: "cancelled" as const,
       },
       {
-        type: "response.completed" as const,
-        status: "completed" as const,
+        type: "response.incomplete" as const,
+        status: "incomplete" as const,
         reason: "unknown" as const,
       },
     ]) {
@@ -467,6 +468,15 @@ describe("OpenAI Chat public canonical stream projector", () => {
         /unsuccessful terminal lifecycle/,
       );
     }
+  });
+
+  it("ends a completed response whose reason nobody has named as a buffered one ends", () => {
+    const projector = createOpenAiChatPublicStreamProjector(meta);
+    projector.project(wrap({ type: "response.created", sequenceNumber: 0, responseId, response: inProgressResponse() }));
+    const response: CanonicalResponse = { ...inProgressResponse(), status: "completed", completedAt: 43, termination: { reason: "unknown", nativeReason: "new_reason" } };
+    const frames = projector.project(wrap({ type: "response.completed", sequenceNumber: 1, responseId, response }));
+    assert.equal((payload(frames[0] ?? "").choices as readonly Record<string, unknown>[])[0]?.finish_reason, "new_reason");
+    assert.equal(frames.at(-1), "data: [DONE]\n\n");
   });
 
   it("keeps a representable length-incomplete terminal in Chat's native length lane", () => {
@@ -595,19 +605,6 @@ describe("OpenAI Chat public cache-write usage", () => {
     const frames = projector.project(wrap({ type: "response.completed", sequenceNumber: 1, responseId, response }));
     return frames.filter((frame) => frame !== "data: [DONE]\n\n").map(payload).filter((chunk) => "usage" in chunk).map((chunk) => chunk.usage);
   };
-  const cases = [
-    { name: "a known count", details: { cachedTokens: 40, cacheWriteTokens: 12 }, wire: { cached_tokens: 40, cache_write_tokens: 12 } },
-    { name: "a reported zero", details: { cachedTokens: 40, cacheWriteTokens: 0 }, wire: { cached_tokens: 40, cache_write_tokens: 0 } },
-    { name: "an unknown count", details: { cachedTokens: 40 }, wire: { cached_tokens: 40 } },
-    { name: "a known count beside an unknown read count", details: { cacheWriteTokens: 12 }, wire: { cache_write_tokens: 12 } },
-  ];
-
-  for (const { name, details, wire } of cases) {
-    const response = { ...completedResponse([]), usage: usage(details) };
-    const expected = { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120, prompt_tokens_details: wire };
-
-
-  }
 
   it("leaves prompt_tokens_details out when neither count is known", () => {
     const response = { ...completedResponse([]), usage: usage({}) };

@@ -88,6 +88,34 @@ test('any static problem refuses the whole list, naming every problem', () => {
   for (const problem of found) assert.doesNotMatch(problem.message, /sk-inline|169\.254|vllm:8000/u, 'no problem echoes a URL or a key');
 });
 
+test('extra headers and a session header are named in lower case, and refused where they could carry a key or displace the gateway\'s own', () => {
+  const [declared] = narrowOperatorDeclarations([valid({ headers: { 'User-Agent': 'example-gateway/1.0', 'X-Team': 'research' }, sessionHeader: 'X-Upstream-Session' })], CONTEXT);
+  assert.deepEqual(declared!.declaration.headers, { 'user-agent': 'example-gateway/1.0', 'x-team': 'research' });
+  assert.equal(declared!.declaration.sessionHeader, 'x-upstream-session');
+  assert.equal(narrowOperatorDeclarations([valid({ headers: {} })], CONTEXT)[0]!.declaration.headers, undefined);
+  const refused: readonly (readonly [Record<string, unknown>, RegExp])[] = [
+    [{ headers: ['x-team'] }, /headers must be an object/u],
+    [{ headers: { 'x team': 'a' } }, /must be a header name/u],
+    [{ headers: { '': 'a' } }, /must be a header name/u],
+    ...['Authorization', 'x-api-key', 'Host', 'content-type', 'connection', 'anthropic-beta', 'x-tokedex-hops', 'x-forwarded-for'].flatMap((name) => [
+      [{ headers: { [name]: 'a' } }, /the gateway sets itself/u] as const, [{ sessionHeader: name }, /the gateway sets itself/u] as const,
+    ]),
+    ...['x-access-token', 'cf-access-client-secret', 'x-goog-api-key', 'x-apikey'].map((name) => [{ headers: { [name]: 'sk-inline' } }, /cannot hold a credential/u] as const),
+    [{ headers: { 'x-team': 'a', 'X-Team': 'b' } }, /names a header twice/u],
+    ...['', ' padded', 'line\r\nx-injected: 1', 'caf\u00e9', 'x'.repeat(1025), 7].map((header) => [{ headers: { 'x-team': header } }, /1 to 1024 visible ASCII characters/u] as const),
+    [{ headers: Object.fromEntries(Array.from({ length: 17 }, (_, index) => [`x-header-${index}`, 'a'])) }, /at most 16/u],
+    [{ sessionHeader: 7 }, /sessionHeader must be a string/u],
+    [{ sessionHeader: '' }, /sessionHeader must be a header name/u],
+    [{ sessionHeader: 'x-team', headers: { 'X-Team': 'a' } }, /cannot also be one of headers/u],
+  ];
+  for (const [fields, reason] of refused) {
+    const [problem] = problems([valid(fields)]);
+    assert.equal(problem?.code, 'invalid_declaration', JSON.stringify(fields));
+    assert.match(problem.message, reason, JSON.stringify(fields));
+    assert.doesNotMatch(problem.message, /sk-inline/u);
+  }
+});
+
 test('store-free mode refuses custody, http needs the opt-in, and a non-list is refused', () => {
   assert.match(problems([valid({ credential: { custody: 'AA_OPERATOR_KEY_VLLM' } })], { ...CONTEXT, custody: false })[0]?.message ?? '', /need the gateway store/u);
   assert.match(problems([valid()], { ...CONTEXT, policy: { allowPrivateNetworkOrigins: false } })[0]?.message ?? '', /plain http needs private-network origins/u);

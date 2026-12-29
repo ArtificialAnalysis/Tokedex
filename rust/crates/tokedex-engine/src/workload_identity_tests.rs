@@ -742,16 +742,7 @@ fn only_a_first_party_implementation_of_its_own_provider_at_its_reviewed_origin_
             )
         })
         .collect();
-    // Runtime Chat has a reviewed template but no shipped deployment.
-    let runtime_chat = (
-        "amazon-bedrock-runtime.chat-completions".to_owned(),
-        "amazon-bedrock".to_owned(),
-        "https://bedrock-runtime.{region}.amazonaws.com/openai".to_owned(),
-    );
-    assert!(!minting.contains(&runtime_chat));
-    let mut expected = minting;
-    expected.insert(runtime_chat);
-    assert_eq!(expected, reviewed);
+    assert_eq!(minting, reviewed);
     for (implementation, binding) in BINDINGS {
         if let Federation::GoogleSts { global_origin, .. } = binding.federation {
             for origin in [binding.origin, global_origin] {

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "image-detail-responses-over-messages/image-at-high-detail-strict-buffered",
+  "source": "all SDK paths leave out an image detail the provider API is not sent under best effort, report it, and refuse it under strict > image at high detail strict buffered",
+  "authority": "differential-image-detail-responses-over-messages",
+  "credentials": {
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture/image-detail",
+        "input": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "What is this?"
+              },
+              {
+                "type": "input_image",
+                "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+                "detail": "high"
+              }
+            ]
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 64
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

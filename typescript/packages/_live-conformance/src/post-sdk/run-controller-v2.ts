@@ -262,7 +262,7 @@ export function createRunControllerV2(input: {
       prerequisites: prerequisites.map((item) => item.binding),
       transport: transport.map((item) => item.binding),
       executors: executors.map((item) => item.binding),
-    } as never);
+    });
   if (
     !exactPortRegistry(prerequisites, binding) ||
     !exactPortRegistry(transport, binding) ||

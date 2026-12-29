@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, TypedDict
 
 import httpx2
 import pytest
@@ -439,6 +439,69 @@ def test_gateway_gemini_uses_url_model_and_helpers_use_discovered_protocol() -> 
         "/prefix/v1/models",
         "/prefix/v1/models/project%2Fmodel.v1.2:generateContent",
     ]
+
+
+class _FidelityControls(TypedDict, total=False):
+    fidelity: Literal["strict", "best_effort"]
+    extra_headers: dict[str, str]
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        ({}, None),
+        ({"fidelity": "strict"}, "strict"),
+        ({"fidelity": "best_effort"}, "best_effort"),
+        ({"extra_headers": {"X-Tokedex-Fidelity-Policy": "strict"}}, "strict"),
+        ({"extra_headers": {"X-Tokedex-Fidelity-Policy": "best_effort"}}, "best_effort"),
+        (
+            {"fidelity": "strict", "extra_headers": {"X-Tokedex-Fidelity-Policy": "best_effort"}},
+            "strict",
+        ),
+        (
+            {"fidelity": "best_effort", "extra_headers": {"X-Tokedex-Fidelity-Policy": "strict"}},
+            "strict",
+        ),
+    ],
+)
+def test_gateway_native_calls_forward_the_strictest_explicit_fidelity_policy(
+    options: _FidelityControls, expected: str | None
+) -> None:
+    sent: list[str | None] = []
+
+    def reject(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request.headers.get("x-tokedex-fidelity-policy"))
+        return httpx2.Response(422, json={"error": {"message": "fixture refusal"}})
+
+    with (
+        httpx2.Client(transport=httpx2.MockTransport(reject)) as client,
+        Router(
+            base_url="https://gateway.invalid", api_key="fixture-key", http_client=client
+        ) as router,
+    ):
+        with pytest.raises(httpx2.HTTPStatusError):
+            router.responses.create(model="fixture", input="check", **options)
+        with (
+            pytest.raises(httpx2.HTTPStatusError),
+            router.responses.stream(model="fixture", input="check", **options) as responses,
+        ):
+            list(responses)
+        with pytest.raises(httpx2.HTTPStatusError):
+            router.chat.completions.create(model="fixture", messages=[], **options)
+        with (
+            pytest.raises(httpx2.HTTPStatusError),
+            router.chat.completions.stream(model="fixture", messages=[], **options) as chat,
+        ):
+            list(chat)
+        with pytest.raises(httpx2.HTTPStatusError):
+            router.messages.create(model="fixture", messages=[], max_tokens=8, **options)
+        with (
+            pytest.raises(httpx2.HTTPStatusError),
+            router.messages.stream(model="fixture", messages=[], max_tokens=8, **options) as turn,
+        ):
+            list(turn)
+    # Omission delegates the default to the gateway. Neither per-call control can relax strict.
+    assert sent == [expected] * 6
 
 
 def test_gateway_http_error_preserves_status_and_redacts_credential() -> None:

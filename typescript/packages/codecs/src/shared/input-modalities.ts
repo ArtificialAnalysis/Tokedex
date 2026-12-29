@@ -22,7 +22,7 @@ import {
   responsesPromptHasMedia,
   type MediaInputModality,
 } from '../compiled-request-guard.js';
-import { chatInlinedTextFile } from '../openai-chat/provider-canonical.js';
+import { chatInlinedTextFile } from '../openai-chat/provider/content-parts.js';
 import { geminiPassthroughBags, geminiSystemItem, openAiChatPassthroughBags, passthroughBag, type PassthroughBag } from './passthrough.js';
 
 // Provider file references are classified here too, so admission reads them
@@ -434,7 +434,7 @@ export function sentRequest(request: CanonicalResponseRequest, encoding: RawEnco
   const { instructions, ...rest } = request;
   const kept = typeof instructions === 'string' ? (sent({ type: 'message', role: 'developer', content: instructions }) ? instructions : undefined)
     : Array.isArray(instructions) ? (instructions as readonly InputItem[]).filter(sent) : instructions;
-  return { ...rest, input, ...(kept !== undefined ? { instructions: kept } : {}) } as CanonicalResponseRequest;
+  return { ...rest, input, ...(kept !== undefined ? { instructions: kept } : {}) };
 }
 
 const fieldPath = (bag: PassthroughBag, key: string) => `$.${bag.location}[${JSON.stringify(bag.namespace)}][${JSON.stringify(key)}]`;
@@ -468,3 +468,4 @@ export function anthropicContentHas(content: unknown, kind: InputModality): bool
 
 // The engine's shared entry reads this through the same internal export.
 export { withInlineDataUrls } from './inline-data-urls.js';
+export { asksImageDetail } from './image-detail.js';

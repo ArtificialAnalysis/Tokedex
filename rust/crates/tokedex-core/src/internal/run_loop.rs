@@ -186,7 +186,8 @@ pub(crate) fn execute<R: Send + 'static>(
                     };
                 }
             }
-            messages.push(assistant_message(&response));
+            let failed = response.fidelity.as_ref().is_some_and(crate::schema_failure::reported);
+            if !failed { messages.push(assistant_message(&response)); }
             messages.extend(executed.iter().map(tool_result_message));
             let step = RunStep {
                 step_number, response: response.clone(), tool_calls_executed: executed,
@@ -198,10 +199,10 @@ pub(crate) fn execute<R: Send + 'static>(
             calls.check(router.as_ref())?;
 
             let needs_output = phase == RunModelPhase::Agent && output.is_some();
-            if !is_tool_step && !needs_output {
+            if failed || (!is_tool_step && !needs_output) {
                 let result = complete_result(RunResult {
                     final_response: response, steps, messages, usage,
-                    termination_reason: RunTerminationReason::Completed,
+                    termination_reason: if failed { RunTerminationReason::Incomplete } else { RunTerminationReason::Completed },
                 })?;
                 calls.check(router.as_ref())?;
                 yield RunEvent::RunCompleted { result };

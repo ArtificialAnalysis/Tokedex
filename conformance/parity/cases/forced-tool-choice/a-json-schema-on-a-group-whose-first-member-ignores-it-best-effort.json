@@ -1,0 +1,101 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "forced-tool-choice/a-json-schema-on-a-group-whose-first-member-ignores-it-best-effort",
+  "source": "a forced tool choice reaches a member only as its reviewed authority allows, and is refused before any provider call otherwise > a JSON schema on a Group whose first member ignores it best effort",
+  "authority": "differential-forced-tool-choice",
+  "credentials": {
+    "AGNES_API_KEY": "obvious-offline-fixture-key",
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "BITDEER_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "CRUSOE_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_WORKSPACE": "fixture-tenant",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "FRIENDLI_AI_API_KEY": "obvious-offline-fixture-key",
+    "GMI_API_KEY": "obvious-offline-fixture-key",
+    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
+    "VERDA_API_KEY": "obvious-offline-fixture-key",
+    "XAI_API_KEY": "obvious-offline-fixture-key",
+    "ZAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "nowMs": 1798848000000
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "z-ai/glm-5.4",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Name a city."
+          }
+        ],
+        "max_tokens": 64,
+        "output_config": {
+          "format": {
+            "type": "json_schema",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "zai-org/GLM-5.4",
+        "content": [
+          {
+            "type": "text",
+            "text": "ready λ"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

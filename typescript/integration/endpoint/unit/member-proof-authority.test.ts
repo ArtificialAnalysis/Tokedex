@@ -7,7 +7,7 @@ import { deriveGroupOperationFidelity } from "@tokedex/provider-configuration/co
 
 import { readCatalogue } from "../config/catalogue.ts";
 import { TEST_CATALOGUE_PATH } from "../config/paths.ts";
-import { createInstalledCompiledGatewayAuthority } from "../targets/compiled-gateway-dist.ts";
+import { createInstalledCompiledGatewayAuthority } from "../targets/compiled-gateway.ts";
 import {
   memberProofAuthority,
   memberProofGroup,

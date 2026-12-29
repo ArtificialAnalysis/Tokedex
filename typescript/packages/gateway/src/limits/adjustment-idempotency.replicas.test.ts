@@ -219,7 +219,7 @@ describe('adjustments sharing an Idempotency-Key across Postgres replicas', () =
 
   /** How each request for this settlement ended in the shared journal: `outcome` or `outcome:reasonCode`. */
   async function outcomes(settlementId: string): Promise<string[]> {
-    const journal = ((await backends[0]!.auditJournal?.readAll()) ?? []).map((entry) => entry.record as unknown as Body);
+    const journal = ((await backends[0]!.auditJournal?.readAll()) ?? []).map((entry) => entry.record as Body);
     return journal
       .filter((record) => record['eventType'] === 'control.change.completed' && (record['correlation'] as Body)['correlationId'] === settlementId)
       .map((record) => {
@@ -259,7 +259,7 @@ describe('adjustments sharing an Idempotency-Key across Postgres replicas', () =
     for (let trial = 0; trial < 5; trial += 1) {
       const answers = await Promise.all([adjust(0, `pg-same-${trial}`, '2'), adjust(1, `pg-same-${trial}`, '2')]);
       assert.deepEqual(answers.map((answer) => answer.status), [201, 201]);
-      assert.deepEqual(answers[0]!.body, answers[1]!.body);
+      assert.deepEqual(answers[0].body, answers[1].body);
       const rows = await held(spend, answers);
       assert.equal(rows.length, 1);
       assert.equal((await outcomes(rows[0]!.settlementId)).filter((outcome) => outcome === 'committed').length, 1, 'journaled committed once');

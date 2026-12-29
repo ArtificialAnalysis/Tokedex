@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import type { HttpResponseBody } from '@tokedex/gateway/http-types';
-import { ACCESS_TOKEN_TYPES, LEGACY_VIRTUAL_KEY_PREFIX } from '../../gateway/dist/auth/access-token.js';
+import { ACCESS_TOKEN_TYPES, LEGACY_VIRTUAL_KEY_PREFIX } from '../../gateway/src/auth/access-token.js';
 import { credentialTokenPrefixes } from './keys.js';
 import { run } from './main.js';
 
@@ -51,7 +51,7 @@ async function fixture() {
   const directory = await mkdtemp(join(tmpdir(), 'cli-keys-'));
   const requests: { method: string | undefined; path: string | undefined; body: unknown; authorization: string | undefined }[] = [];
   let status = 200; let reply: unknown = key; let beforeReply = () => {}; let type = 'application/json'; let hang = false;
-  const server = createServer(async (req, res) => {
+  const server = createServer((req, res) => void (async () => {
     const chunks: Buffer[] = []; for await (const chunk of req) chunks.push(Buffer.from(chunk));
     const text = Buffer.concat(chunks).toString('utf8');
     requests.push({ method: req.method, path: req.url, body: text ? JSON.parse(text) : null, authorization: req.headers.authorization });
@@ -59,7 +59,7 @@ async function fixture() {
     if (hang) return;
     res.writeHead(status, { 'content-type': type, location: '/sentinel-private' });
     res.end(JSON.stringify(reply));
-  });
+  })());
   await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   const address = server.address(); assert.ok(address && typeof address !== 'string');
   return { directory, requests, env: { TOKEDEX_HOST: `http://127.0.0.1:${address.port}`, TOKEDEX_TOKEN: bearer,
@@ -688,12 +688,6 @@ test('a --token-file under a symbolic-link directory is refused naming the link 
     assert.equal(f.requests.length, 0); assert.deepEqual(await readdir(real), []);
   } finally { await f.close(); }
 });
-
-
-for (const [status, exit, code, error] of [[403, 4, 'FORBIDDEN', 'permission_denied'], [404, 5, 'NOT_FOUND', 'not_found'],
-  [409, 6, 'ROTATION_IN_PROGRESS', 'rotation_in_progress'], [409, 6, 'KEY_REVOKED', 'key_revoked'], [409, 6, 'CONFLICT', 'invalid_transition'],
-  [400, 2, 'USAGE', 'validation_failed']] as const) {
-}
 
 test('lifecycle replies echoing the bearer or rotated token are masked or refused', async () => {
   const f = await fixture();

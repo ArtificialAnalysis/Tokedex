@@ -15,7 +15,6 @@ import { createStoreDocumentCodec, unchangedStoreStateGuard } from './store.js';
 import { createTestFileStore } from './file-store.fixtures.js';
 import { loadDeclarativeConfig } from './load.js';
 import { nextStoreState, storeRevisionIdentity, type StoreState } from './store-state.js';
-import type { GatewayConfig } from './types.js';
 import { testEnv } from '../test-env.fixtures.js';
 import {
   fixtureAdapterRegistry,
@@ -432,10 +431,10 @@ describe('config store: guarded (compare-and-swap) writes', () => {
     };
     fs.openSync = ((...args: Parameters<typeof fs.openSync>) => {
       try { return realOpenSync(...args); } catch (error) { markIfTarget(args[0], error); throw error; }
-    }) as typeof fs.openSync;
+    });
     fsp.open = (async (...args: Parameters<typeof fsp.open>) => {
       try { return await realOpen(...args); } catch (error) { markIfTarget(args[0], error); throw error; }
-    }) as typeof fsp.open;
+    });
     syncBuiltinESMExports();
     let pending: Promise<void> | undefined;
     try {

@@ -17,9 +17,14 @@
 //!   and streamed, and are never replayed.
 //! - Only `providerOptions.other.cohere` is read, and only its checked native
 //!   fields; every other provider's options are refused.
-//! - Cohere takes no prompt-cache hint or breakpoint, Anthropic beta, request
-//!   metadata or context-management edit: best effort drops each, reported, and
-//!   strict refuses it.
+//! - Cohere takes no prompt-cache hint or breakpoint, Anthropic beta, message
+//!   name, request metadata or context-management edit: best effort drops each,
+//!   reported, and strict refuses it.
+use crate::message_name::Omits;
+use crate::request_fields::unsent_field_issues;
+use crate::request_issues::{CHAT, RESPONSES, call_metadata_issue, original_image_detail_issues};
+use crate::shared::unknown_event::carries_content;
+use crate::shared::unknown_members::{COHERE as COHERE_PLACES, UnknownMembers};
 use serde_json::{Map, Value, json};
 use tokedex_core::errors::{FidelityError, FidelityPhase, RouterError};
 use tokedex_core::ir::RawProviderUsageSnapshot;
@@ -33,11 +38,14 @@ pub const COHERE_CHAT_EXTENSION: &str = "cohere.chat";
 /// The contract a deployment of a Cohere reasoning model binds.
 pub const REASONING_CONTRACT: &str = "behavior.cohere.chat.reasoning.v1";
 pub const PROVIDER: &str = "cohere";
+const TARGET: &str = "Cohere's Chat API";
 pub const EFFORT_CODE: &str = "provider.fidelity.cohere.reasoning_effort";
 pub const REPLAYED_CITATIONS_CODE: &str = "provider.cohere.replayed_citations_omitted";
 pub const PROMPT_CACHE_HINT_OMITTED: &str = "provider.degradation.cohere.prompt_cache_hint_omitted";
 pub const PUBLIC_BETA_OMITTED: &str = "provider.degradation.cohere.public_beta_omitted";
 pub const CACHE_CONTROL_OMITTED: &str = "provider.degradation.cohere.cache_control_omitted";
+pub const MESSAGE_NAME_OMITTED: &str = "provider.degradation.cohere.message_name_omitted";
+pub const UNKNOWN_FIELD_OMITTED: &str = "provider.degradation.cohere.unknown_field_omitted";
 pub const REQUEST_METADATA_OMITTED: &str = "provider.degradation.cohere.request_metadata_omitted";
 pub const CONTEXT_MANAGEMENT_NOOP: &str = "provider.degradation.cohere.context_management_noop";
 const PROMPT_CACHE_FEATURE: &str = "prompt_cache.transport_hint";
@@ -119,7 +127,8 @@ pub fn profile() -> Value {
             "source": CACHE_CONTROL_FEATURE,
             "target": "provider_default",
             "reason": "Cohere's Chat API has no carrier for a caller-placed prompt-cache breakpoint, so every breakpoint is dropped and the provider caches as it would without one."
-        }, {
+        }, crate::message_name::degradation(MESSAGE_NAME_OMITTED, TARGET),
+            crate::unknown_fields::degradation(UNKNOWN_FIELD_OMITTED, TARGET), {
             "code": REQUEST_METADATA_OMITTED,
             "when": {"all": [REQUEST_METADATA_FEATURE]},
             "path": "$.metadata",
@@ -153,37 +162,45 @@ fn prompt_cache_hinted(request: &Value) -> bool {
 /// What the request carries that Cohere never sends: each drop's feature, with
 /// the issue strict refuses it by.
 fn omissions(request: &Value) -> Vec<(&'static str, FidelityIssue)> {
-    let betas = &request["providerOptions"]["anthropic"]["betas"];
+    let drop = |present: bool, feature, code: &str, path, label| {
+        present.then(|| {
+            let mut dropped = issue(path, label, None);
+            dropped.code = Some(code.into());
+            (feature, dropped)
+        })
+    };
     [
-        (
+        drop(
             prompt_cache_hinted(request),
             PROMPT_CACHE_FEATURE,
             PROMPT_CACHE_HINT_OMITTED,
             "$.promptCache",
             "promptCache",
         ),
-        (
-            !arr(betas).is_empty(),
+        drop(
+            !arr(&request["providerOptions"]["anthropic"]["betas"]).is_empty(),
             PUBLIC_BETA_FEATURE,
             PUBLIC_BETA_OMITTED,
             "$.providerOptions.anthropic.betas",
             "Anthropic beta header",
         ),
-        (
+        drop(
             crate::foreign_cache::present(request, true),
             CACHE_CONTROL_FEATURE,
             CACHE_CONTROL_OMITTED,
             "$.promptCacheBreakpoint",
             "prompt-cache breakpoint",
         ),
-        (
+        crate::message_name::issue(request, MESSAGE_NAME_OMITTED, TARGET, Omits::All)
+            .map(|dropped| (crate::message_name::FEATURE, dropped)),
+        drop(
             !request["metadata"].is_null(),
             REQUEST_METADATA_FEATURE,
             REQUEST_METADATA_OMITTED,
             "$.metadata",
             "metadata",
         ),
-        (
+        drop(
             !request["contextManagement"].is_null(),
             CONTEXT_MANAGEMENT_FEATURE,
             CONTEXT_MANAGEMENT_NOOP,
@@ -192,13 +209,15 @@ fn omissions(request: &Value) -> Vec<(&'static str, FidelityIssue)> {
         ),
     ]
     .into_iter()
-    .filter(|(present, ..)| *present)
-    .map(|(_, feature, code, path, label)| {
-        let mut dropped = issue(path, label, None);
-        dropped.code = Some(code.into());
-        (feature, dropped)
-    })
+    .flatten()
     .collect()
+}
+
+/// TypeScript finds these fields as it reads the request through its Chat codec, so the message
+/// names that API.
+fn unknown_field_issue(request: &Value) -> Option<FidelityIssue> {
+    let chat = crate::item_status::target(CHAT).0;
+    crate::unknown_fields::conversation_issue(request, UNKNOWN_FIELD_OMITTED, chat, COHERE)
 }
 
 fn issue(path: &str, feature: &str, reason: Option<&str>) -> FidelityIssue {
@@ -304,10 +323,48 @@ fn replay_issues(request: &Value) -> Vec<FidelityIssue> {
 
 /// Every refusal Cohere's carriers imply.
 pub fn analyze(request: &Value) -> Vec<FidelityIssue> {
-    let mut issues = Vec::new();
+    // TypeScript shapes the request with the Chat encoder, which names these first.
+    let mut issues: Vec<_> = ["instructions", "input"]
+        .iter()
+        .flat_map(|root| {
+            arr(&request[*root])
+                .iter()
+                .enumerate()
+                .filter_map(move |(index, item)| {
+                    call_metadata_issue(item, &format!("$.{root}[{index}]"), COHERE)
+                })
+        })
+        .take(1)
+        .collect();
+    issues.extend(original_image_detail_issues(
+        request,
+        "This Chat Completions host",
+    ));
+    let (chat, family) = crate::item_status::target(CHAT);
+    issues.extend(crate::item_status::omitted_notes(
+        request,
+        family,
+        chat,
+        |_| true,
+    ));
+    issues.extend(crate::unknown_fields::setting_issues(request, chat));
+    issues.extend(unknown_field_issue(request));
     for (key, value) in obj(request) {
+        if key == "extensions"
+            && obj(value)
+                .keys()
+                .all(|key| key == RESPONSES || key == crate::unknown_fields::LISTED)
+        {
+            continue;
+        }
         // Cohere stores nothing, so only a request to store is refused, as in TypeScript.
         if key == "store" && value == &Value::Bool(false) {
+            continue;
+        }
+        if key == "logprobs" && value["enabled"] == false {
+            continue;
+        }
+        if key == "serviceTier" && value == "auto" {
             continue;
         }
         if !READ.contains(&key.as_str()) && set(value) {
@@ -317,6 +374,14 @@ pub fn analyze(request: &Value) -> Vec<FidelityIssue> {
                 Some("Cohere's Chat API has no carrier for it."),
             ));
         }
+    }
+    issues.extend(unsent_field_issues(request, COHERE));
+    if request["input"].is_object() {
+        issues.push(issue(
+            "$.input",
+            "token IDs or prompt batches",
+            Some("Cohere takes messages."),
+        ));
     }
     for (parent, carried) in [("text", "format"), ("streamOptions", "includeUsage")] {
         for (key, value) in obj(&request[parent]) {
@@ -507,14 +572,23 @@ pub fn analyze(request: &Value) -> Vec<FidelityIssue> {
             Some("Cohere's strict_tools applies to every tool in the request."),
         ));
     }
-    if !issues
-        .iter()
-        .any(|issue| issue.fidelity == Fidelity::Unsupported)
-        && let Err(RouterError::FidelityError(error)) = encode(request, false)
+    let best_effort = request["fidelity"] == "best_effort";
+    if !issues.iter().any(|issue| {
+        let served = best_effort && issue.code.as_deref() == Some(UNKNOWN_FIELD_OMITTED);
+        issue.fidelity == Fidelity::Unsupported && !served
+    }) && let Err(RouterError::FidelityError(error)) = encode(request, false)
     {
         issues.extend(error.issues);
     }
     issues.extend(omissions(request).into_iter().map(|(_, issue)| issue));
+    issues.extend(crate::strict_schema::implied_json_note(
+        request, PROVIDER, TARGET,
+    ));
+    issues.extend(crate::request_issues::inlined_error_note(
+        request,
+        "Chat Completions tool messages have",
+    ));
+    issues.extend(crate::message_name::implied_note(request, PROVIDER));
     issues
 }
 
@@ -526,9 +600,16 @@ pub fn analyze_report(
 ) -> Result<FidelityReport, RouterError> {
     let features = omissions(request)
         .into_iter()
-        .map(|(feature, _)| feature.to_owned())
+        .map(|(feature, _)| feature)
+        .chain(unknown_field_issue(request).map(|_| crate::unknown_fields::FEATURE))
+        .map(str::to_owned)
         .collect();
-    apply_provider_degradations(&profile(), &features, analyze(request), policy)
+    let mut report = apply_provider_degradations(&profile(), &features, analyze(request), policy)?;
+    // TypeScript reports first what its Chat codec finds.
+    report
+        .degradations
+        .sort_by_key(|loss| loss.code != UNKNOWN_FIELD_OMITTED);
+    Ok(report)
 }
 
 fn text_blocks(content: &Value, path: &str, images: bool) -> Result<Value, RouterError> {
@@ -689,57 +770,50 @@ fn messages(request: &Value) -> Result<Vec<Value>, RouterError> {
     for (item, path) in &sequence {
         let group = &item["assistantMessageId"];
         match item["type"].as_str().unwrap_or("message") {
-            "message" => {
-                if !item["name"].is_null() {
-                    return Err(refuse(&format!("{path}.name"), "message name", None));
-                }
-                match item["role"].as_str() {
-                    Some("assistant") => {
-                        let parts = match &item["content"] {
-                            Value::Array(parts) => parts.clone(),
-                            content => {
-                                vec![
-                                    json!({"type": "output_text", "text": content.as_str().unwrap_or_default()}),
-                                ]
-                            }
-                        };
-                        for (index, part) in parts.iter().enumerate() {
-                            if !matches!(
-                                part["type"].as_str(),
-                                Some("output_text" | "input_text" | "text")
-                            ) {
-                                return Err(refuse(
-                                    &format!("{path}.content[{index}]"),
-                                    "assistant content",
-                                    None,
-                                ));
-                            }
-                            if let Some(text) =
-                                part["text"].as_str().filter(|text| !text.is_empty())
-                            {
-                                turn(&mut out, &mut assistant, group)
-                                    .content
-                                    .push(json!({"type": "text", "text": text}));
-                            }
+            "message" => match item["role"].as_str() {
+                Some("assistant") => {
+                    let parts = match &item["content"] {
+                        Value::Array(parts) => parts.clone(),
+                        content => {
+                            vec![
+                                json!({"type": "output_text", "text": content.as_str().unwrap_or_default()}),
+                            ]
+                        }
+                    };
+                    for (index, part) in parts.iter().enumerate() {
+                        if !matches!(
+                            part["type"].as_str(),
+                            Some("output_text" | "input_text" | "text")
+                        ) {
+                            return Err(refuse(
+                                &format!("{path}.content[{index}]"),
+                                "assistant content",
+                                None,
+                            ));
+                        }
+                        if let Some(text) = part["text"].as_str().filter(|text| !text.is_empty()) {
+                            turn(&mut out, &mut assistant, group)
+                                .content
+                                .push(json!({"type": "text", "text": text}));
                         }
                     }
-                    Some(role @ ("system" | "developer" | "user")) => {
-                        flush(&mut out, &mut assistant);
-                        let user = role == "user";
-                        out.push(json!({
-                            "role": if user { "user" } else { "system" },
-                            "content": text_blocks(&item["content"], &format!("{path}.content"), user)?,
-                        }));
-                    }
-                    role => {
-                        return Err(refuse(
-                            &format!("{path}.role"),
-                            &format!("{} role", role.unwrap_or("unknown")),
-                            None,
-                        ));
-                    }
                 }
-            }
+                Some(role @ ("system" | "developer" | "user")) => {
+                    flush(&mut out, &mut assistant);
+                    let user = role == "user";
+                    out.push(json!({
+                        "role": if user { "user" } else { "system" },
+                        "content": text_blocks(&item["content"], &format!("{path}.content"), user)?,
+                    }));
+                }
+                role => {
+                    return Err(refuse(
+                        &format!("{path}.role"),
+                        &format!("{} role", role.unwrap_or("unknown")),
+                        None,
+                    ));
+                }
+            },
             "reasoning" => {
                 if !item["encryptedContent"].is_null()
                     || !item["providerState"].is_null()
@@ -790,10 +864,18 @@ fn messages(request: &Value) -> Result<Vec<Value>, RouterError> {
                 flush(&mut out, &mut assistant);
                 let content = text_blocks(&item["output"], &format!("{path}.output"), false)?;
                 // A result goes as text blocks: Cohere reads a bare string as a JSON object.
-                let content = match content {
+                let mut content = match content {
                     Value::String(text) => json!([{"type": "text", "text": text}]),
                     blocks => blocks,
                 };
+                if item["isError"] == true {
+                    // Cohere has no error flag, so a failed result says so as it does on Chat.
+                    let text = arr(&content)
+                        .iter()
+                        .filter_map(|block| block["text"].as_str())
+                        .collect();
+                    content = json!([{"type": "text", "text": crate::canonical::error_text(text)}]);
+                }
                 out.push(
                     json!({"role": "tool", "tool_call_id": item["callId"], "content": content}),
                 );
@@ -1130,6 +1212,9 @@ pub fn decode_response(raw: &Value, model: &str) -> Result<Value, RouterError> {
     if let Some(extensions) = citations(arr(&message["citations"])) {
         response["extensions"] = extensions;
     }
+    let mut unknown = UnknownMembers::default();
+    unknown.note(raw, &COHERE_PLACES);
+    unknown.extend(&mut response);
     Ok(response)
 }
 
@@ -1162,6 +1247,21 @@ struct Tool {
     ended: bool,
 }
 
+const KNOWN_EVENTS: &[&str] = &[
+    "message-start",
+    "content-start",
+    "content-delta",
+    "content-end",
+    "tool-plan-delta",
+    "tool-call-start",
+    "tool-call-delta",
+    "tool-call-end",
+    "citation-start",
+    "citation-end",
+    "debug",
+    "message-end",
+];
+
 /// Decodes Cohere's named SSE events into canonical stream event values.
 pub struct CohereStream {
     model: String,
@@ -1178,6 +1278,9 @@ pub struct CohereStream {
     termination: Option<Value>,
     final_usage: Option<Value>,
     error: Option<String>,
+    unknown: UnknownMembers,
+    /// Events nobody has named that came before message-start.
+    early: Vec<Value>,
 }
 
 impl CohereStream {
@@ -1197,6 +1300,8 @@ impl CohereStream {
             termination: None,
             final_usage: None,
             error: None,
+            unknown: UnknownMembers::default(),
+            early: Vec::new(),
         }
     }
 
@@ -1205,6 +1310,10 @@ impl CohereStream {
         value["responseId"] = json!(self.response_id);
         self.sequence += 1;
         value
+    }
+
+    fn unknown_event(&mut self, packet: &Value) -> Value {
+        self.event(json!({"type": "opaque", "dialect": COHERE, "nativeType": packet["type"], "data": packet}))
     }
 
     fn base_response(&self, status: &str) -> Value {
@@ -1388,9 +1497,22 @@ impl CohereStream {
         if self.termination.is_some() {
             return Err(invalid(&format!("$.type: {kind} after message-end")));
         }
+        if !KNOWN_EVENTS.contains(&kind) {
+            if carries_content(COHERE, kind) {
+                return Err(invalid(&format!(
+                    "$.type: unsupported Cohere content event {kind:?}"
+                )));
+            }
+            if self.provider_response_id.is_some() {
+                return Ok(vec![self.unknown_event(packet)]);
+            }
+            self.early.push(packet.clone());
+            return Ok(Vec::new());
+        }
         if kind != "message-start" && kind != "debug" && self.provider_response_id.is_none() {
             return Err(invalid(&format!("$.type: {kind} before message-start")));
         }
+        self.unknown.note(packet, &COHERE_PLACES);
         let mut out = Vec::new();
         match kind {
             "message-start" => {
@@ -1405,6 +1527,9 @@ impl CohereStream {
                 let response = self.base_response("in_progress");
                 let event = self.event(json!({"type": "response.created", "response": response}));
                 out.push(event);
+                for early in std::mem::take(&mut self.early) {
+                    out.push(self.unknown_event(&early));
+                }
             }
             "content-start" | "content-delta" => {
                 let content = &Self::message(packet)?["content"];
@@ -1535,7 +1660,8 @@ impl CohereStream {
                 }
             }
             "citation-end" | "debug" => {}
-            "message-end" => {
+            // message-end
+            _ => {
                 let delta = &packet["delta"];
                 if !(delta.is_null() || delta.is_object()) {
                     return Err(invalid("$.delta: expected an object"));
@@ -1554,11 +1680,6 @@ impl CohereStream {
                     termination(&delta["finish_reason"])?
                 });
                 self.final_usage = usage(&delta["usage"])?;
-            }
-            other => {
-                return Err(invalid(&format!(
-                    "$.type: unsupported Cohere stream event {other:?}"
-                )));
             }
         }
         Ok(out)
@@ -1586,6 +1707,7 @@ impl CohereStream {
         if let Some(extensions) = citations(&self.citations) {
             response["extensions"] = extensions;
         }
+        self.unknown.extend(&mut response);
         if let Some(error) = &self.error {
             response["error"] = json!({"code": "provider_error", "message": error});
         }

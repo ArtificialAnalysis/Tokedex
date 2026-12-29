@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { admitCompiledGroups, CompiledGroupConfiguration, compileCatalogueAdapterBindings, createEngine, createHealthTracker, type CompiledEnginePorts } from '@tokedex/engine';
 import { createInMemoryContinuationLeaseStore, type ProviderContinuationLease } from '@tokedex/core/ir';
-import { testStaticAuthentication } from '../../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testStaticAuthentication } from '../../../engine/src/compiled-authentication.fixtures.js';
 import { sealArtifact} from '@tokedex/provider-configuration';
 import { productionArtifact, testArtifact } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
 import {

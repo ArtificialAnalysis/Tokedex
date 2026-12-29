@@ -1,4 +1,7 @@
-import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
+import {
+  memberSlice,
+  retiringLast,
+} from "@tokedex/provider-configuration/group-operations";
 import { readCatalogue } from "../config/catalogue.ts";
 import {
   cellFixtureKeys,
@@ -38,17 +41,12 @@ import { loadFixture } from "./fixtures.ts";
 import { isRecord } from "../clients/types.ts";
 import type { PriceCard } from "@tokedex/provider-configuration/pricing";
 
-// Which client a recorded Responses request came from, by the tools it
-// advertised: Stirrup advertises its finish tool (as classify.ts reads it),
-// Codex its exec_command/write_stdin pair without one. Anything else, such
-// as Copilot's bash tool, is attributed to neither.
+// Only the Stirrup finish tool identifies a supported client recording.
 function advertisingClient(tools: readonly unknown[]) {
   const names = tools.map((tool) =>
     isRecord(tool) ? String(tool.name ?? tool.type) : "",
   );
   if (names.includes("finish")) return "stirrup-agent";
-  if (names.includes("exec_command") && names.includes("write_stdin"))
-    return "codex-cli";
   return undefined;
 }
 
@@ -205,9 +203,16 @@ export async function recordScopePreview(
         const group = catalogue.compiled.deploymentGroups.find(
           (group) => group.groupId === route?.groupId,
         );
-        const member = catalogue.compiled.deployments.find(
-          (member) => member.deploymentId === group?.deploymentIds[0],
-        );
+        const members =
+          group?.deploymentIds.map((id) =>
+            catalogue.compiled.deployments.find(
+              (member) => member.deploymentId === id,
+            ),
+          ) ?? [];
+        const [member] =
+          group?.routingStrategy.routingStrategyId === "routing.ordered.v1"
+            ? retiringLast(members, Date.now(), (item) => item?.deprecatedAt)
+            : members;
         if (!group || !member)
           throw new Error("no exact public Group/deployment binding");
         const selection: CaptureBindingSelection = {
@@ -219,8 +224,8 @@ export async function recordScopePreview(
             dialect: group.clientDialectId,
           },
           atom: [
-            singleWireOperation(group).operationId,
-            singleWireOperation(group).nativeOperationId,
+            memberSlice(group, member).operationId,
+            memberSlice(group, member).nativeOperationId,
             "basic-response",
             {},
           ],

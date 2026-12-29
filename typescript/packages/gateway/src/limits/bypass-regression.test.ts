@@ -67,6 +67,31 @@ function usagelessCompletion(): Response {
   return Response.json({ id: 'chatcmpl-1', object: 'chat.completion', created: 1, model: 'upstream', choices: [{ index: 0, message: { role: 'assistant', content: 'hi there' }, finish_reason: 'stop' }] });
 }
 
+/** An answer that says `hi there` and leaves out what it used, buffered or streamed. */
+function usagelessAnswer(wire: 'messages' | 'google' | 'responses', model: string, stream: boolean): Response {
+  const text = 'hi there';
+  const message = { type: 'message', id: 'msg_1', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text, annotations: [] }] };
+  const claude = { id: 'msg_1', type: 'message', role: 'assistant', model, content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null };
+  const whole = { messages: claude, google: { candidates: [{ index: 0, content: { role: 'model', parts: [{ text }] }, finishReason: 'STOP' }], modelVersion: model },
+    responses: { id: 'resp_1', object: 'response', created_at: 1, model, status: 'completed', output: [message] } }[wire];
+  if (!stream) return Response.json(whole);
+  const events: readonly Readonly<Record<string, unknown>>[] = { google: [{ ...whole }],
+    messages: [
+      { type: 'message_start', message: { ...claude, content: [], stop_reason: null } },
+      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }, { type: 'content_block_stop', index: 0 },
+      { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null } }, { type: 'message_stop' }],
+    responses: [
+      { type: 'response.created', response: { ...whole, status: 'in_progress', output: [] } },
+      { type: 'response.output_item.added', output_index: 0, item: { ...message, status: 'in_progress', content: [] } },
+      { type: 'response.content_part.added', item_id: 'msg_1', output_index: 0, content_index: 0, part: { type: 'output_text', text: '', annotations: [] } },
+      { type: 'response.output_text.delta', item_id: 'msg_1', output_index: 0, content_index: 0, delta: text, logprobs: [] },
+      { type: 'response.output_text.done', item_id: 'msg_1', output_index: 0, content_index: 0, text, logprobs: [] },
+      { type: 'response.content_part.done', item_id: 'msg_1', output_index: 0, content_index: 0, part: message.content[0] },
+      { type: 'response.output_item.done', output_index: 0, item: message }, { type: 'response.completed', response: whole },
+    ].map((event, index) => ({ ...event, sequence_number: index })) }[wire];
+  return new Response(encoder.encode(events.map((event) => `${typeof event['type'] === 'string' ? `event: ${event['type']}\n` : ''}data: ${JSON.stringify(event)}\n\n`).join('')), { headers: { 'content-type': 'text/event-stream' } });
+}
+
 function streamOptions(body: unknown): unknown {
   return typeof body === 'object' && body !== null ? (body as Record<string, unknown>)['stream_options'] : undefined;
 }
@@ -281,10 +306,39 @@ describe('budget bypasses stay closed', () => {
       assert.equal(settled?.pricing, 'estimated', `stream: ${String(stream)}`);
       assert.equal(settled?.usage?.outputTokens, 12, 'the larger of the two output limits the request named');
       assert.ok((settled?.usage?.inputTokens ?? 0) > 0);
-      assert.equal(settled?.costNanoUsd, usd((settled!.usage!.inputTokens ?? 0) + 12));
+      assert.equal(settled?.costNanoUsd, usd((settled.usage.inputTokens ?? 0) + 12));
       assert.equal(await status(harness.request('chat', token, { model: CHAT.model })), 402);
     }
   });
+
+  for (const wire of ['messages', 'google', 'responses'] as const) {
+    it(`an answer served without its usage is charged the most it allowed, and recorded as unknown (${wire})`, async () => {
+      const dialect = { messages: 'anthropic.messages', google: 'google.generate-content', responses: 'openai.responses' }[wire];
+      const served = pricedModelOn(dialect, dialect);
+      for (const stream of [false, true]) {
+        const recorded: { readonly usage?: unknown }[] = [];
+        const harness = await limitsHarness({ observability: { sinkFor: () => ({ onResponse: (event) => { recorded.push(event); } }) } });
+        await harness.price(DOLLAR, { provider: served.provider, model: served.upstream });
+        const { keyId, token } = await harness.key();
+        await harness.budget({ target: { kind: 'key', id: keyId }, window: 'day', limitNanoUsd: usd(20) });
+        harness.upstream.answer = () => usagelessAnswer(wire, served.upstream, stream);
+        const response = wire === 'google'
+          ? await harness.app.request(`/v1/models/${served.model}:${stream ? 'streamGenerateContent?alt=sse' : 'generateContent'}`, {
+            method: 'POST', headers: { 'x-goog-api-key': token, 'content-type': 'application/json' },
+            body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'hi' }] }], generationConfig: { maxOutputTokens: 12 } }),
+          })
+          : await harness.request(wire, token, { model: served.model, stream, [wire === 'messages' ? 'max_tokens' : 'max_output_tokens']: 12 });
+        assert.equal(response.status, 200);
+        const body = await response.text();
+        assert.ok(body.includes('hi there'), body);
+        await settle();
+        const [settled] = await harness.settlements();
+        assert.deepEqual([settled?.pricing, settled?.usage?.outputTokens], ['estimated', 12], `stream: ${String(stream)}`);
+        assert.equal(settled?.costNanoUsd, usd((settled?.usage?.inputTokens ?? 0) + 12));
+        assert.deepEqual(recorded.map((event) => event.usage), [undefined], 'recorded as unknown, never 0');
+      }
+    });
+  }
 
   it('a call its client abandons after dispatch is charged the most it allowed: it runs on upstream', async () => {
     const harness = await limitsHarness();
@@ -309,6 +363,33 @@ describe('budget bypasses stay closed', () => {
     assert.equal(await spentOn(harness, keyId), settled[0]?.costNanoUsd);
     assert.equal(harness.gate.inFlight(), 0);
   });
+
+  for (const stream of [false, true]) for (const wire of ['chat', 'responses'] as const) {
+    it(`a turn refused because its output never matched the schema is charged once, as the provider billed it (${wire}, ${stream ? 'streamed' : 'buffered'})`, async () => {
+      const served = pricedModelOn(wire === 'chat' ? 'openai.chat-completions' : 'openai.responses', 'anthropic.messages');
+      const harness = await limitsHarness();
+      await harness.price(DOLLAR, { provider: served.provider, model: served.upstream });
+      const { keyId, token } = await harness.key();
+      const reply = { id: 'msg_1', type: 'message', role: 'assistant', model: served.upstream, content: [{ type: 'text', text: 'partial' }], stop_reason: 'schema_enforcement_failed', stop_sequence: null, stop_details: null, usage: { input_tokens: 5, output_tokens: 2 } };
+      const events = [
+        { type: 'message_start', message: { ...reply, content: [], stop_reason: null, usage: { input_tokens: 5, output_tokens: 0 } } },
+        { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+        { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'partial' } },
+        { type: 'content_block_stop', index: 0 },
+        { type: 'message_delta', delta: { stop_reason: reply.stop_reason, stop_sequence: null, stop_details: null }, usage: { output_tokens: 2 } },
+        { type: 'message_stop' },
+      ];
+      harness.upstream.answer = () => stream
+        ? new Response(encoder.encode(events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('')), { headers: { 'content-type': 'text/event-stream' } })
+        : Response.json(reply);
+      const answered = await harness.request(wire, token, { model: served.model, stream });
+      assert.match(await answered.text(), /schema_enforcement_failed/u);
+      assert.equal(answered.status, 200);
+      await settle();
+      assert.equal(harness.upstream.calls, 1, 'no retry and no other provider');
+      assert.equal(await spentOn(harness, keyId), COST);
+    });
+  }
 
   it('a playground key is held to its creator\'s daily playground allowance, and charged to its creator', async () => {
     const harness = await limitsHarness();

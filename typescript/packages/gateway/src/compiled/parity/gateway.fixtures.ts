@@ -22,6 +22,7 @@ import { observe, refusal, type Observation } from '../../../../sdk/src/parity-o
 import { computeMasterKeyVerifier } from '../../auth/master-key.js';
 import { computeVerifier } from '../../auth/credential-verifier.js';
 import type { RequestLogEntry } from '../../logging/logger.js';
+import type { CompiledGatewayDeps } from '../app/gateway-inputs.js';
 import { startCompiledNodeGateway } from '../node.js';
 import { compiledAnthropicMessagesBinding, compiledGoogleGenerateContentBinding, compiledOpenAiChatBinding, compiledResponsesBinding } from '../standard-bindings.js';
 
@@ -38,28 +39,32 @@ export const PARITY_MASTER_KEY = 'offline-parity-master';
 export const parityBindings = () => [compiledResponsesBinding(), compiledAnthropicMessagesBinding(), compiledOpenAiChatBinding(), compiledGoogleGenerateContentBinding()];
 
 /** Gateway composition for one case: its authority, credentials and recorded upstream. */
-export function parityGatewayDeps(authority: { readonly tenantId: string; readonly deployments: readonly { readonly credentialResolverRef: { readonly reference: string } }[] }, credentials: Record<string, string>, fetchImpl: typeof fetch, logger: (entry: RequestLogEntry) => void = () => {}) {
+export function parityGatewayDeps(authority: { readonly tenantId: string; readonly deployments: readonly { readonly credentialResolverRef: { readonly reference: string } }[] }, credentials: Record<string, string>, fetchImpl: typeof fetch, logger: (entry: RequestLogEntry) => void = () => {}, nowMs?: number): CompiledGatewayDeps {
   const credentialNames = new Set([
     ...authority.deployments.map((deployment) => deployment.credentialResolverRef.reference),
     ...trustedBindingCredentials().map((binding) => binding.credential),
   ]);
   // The gateway's own authorizers, so a signed host (Bedrock's SigV4) signs as it serves; a fixed clock keeps the case deterministic.
-  const authorizers = createRequestAuthorizerRegistry({ kinds: ['static-header', 'aws-sigv4'], fetch: fetchImpl, now: () => Date.UTC(2026, 0, 2) });
+  const now = () => nowMs ?? Date.UTC(2026, 0, 2);
+  const authorizers = createRequestAuthorizerRegistry({ kinds: ['static-header', 'aws-sigv4', 'oauth2-jwt-bearer'], fetch: fetchImpl, now });
   return {
+    // The gateway checks public tool reservations against the same clock as native leases.
+    now,
     tenantId: authority.tenantId,
     compiled: {
       input: authority, composition: getInstalledComposition(),
       ports: {
-        continuationStore: createInMemoryContinuationLeaseStore(),
+        now,
+        continuationStore: createInMemoryContinuationLeaseStore({ now }),
         fetchImpl,
-        slotResolver: { resolve: ({ deployment }: { deployment: { slotResolverRefs?: Record<string, { reference: string }> } }, slot: { reference: string }) => (!credentialNames.has(slot.reference)
+        slotResolver: { resolve: ({ deployment }, slot) => (!credentialNames.has(slot.reference)
           && !slot.reference.startsWith('TOKEDEX_')
           && Object.values(deployment.slotResolverRefs ?? {}).some((ref) => ref.reference === slot.reference)
           ? credentials[slot.reference] : undefined) },
         authentication: {
           resolve: ({ tenantId, deployment }: { tenantId: string; deployment: { providerTenantId: string; credentialResolverRef: { reference: string } } }, compiledOperation: Parameters<typeof resolveAuthProfile>[0]) => {
             const reference = deployment.credentialResolverRef.reference;
-            return authorizers.authorizer(resolveAuthProfile(compiledOperation) as never, { tenantId, providerTenantId: deployment.providerTenantId, reference }, {
+            return authorizers.authorizer(resolveAuthProfile(compiledOperation), { tenantId, providerTenantId: deployment.providerTenantId, reference }, {
               candidateId: reference, read: () => credentials[reference]!, readCompanion: (name: string) => credentials[name],
             });
           },
@@ -118,7 +123,7 @@ export async function startParityGateway(kase: ParityCase, authority: never, por
   if (kase.gateway === 'user-management') return startManagedGateway();
   const requests: RecordedUpstreamRequest[] = [];
   const logs: RequestLogEntry[] = [];
-  const started = await startCompiledNodeGateway(parityGatewayDeps(authority, kase.credentials, replayFetch(kase.upstream, requests), (entry) => { logs.push(entry); }) as never, { port, hostname: '127.0.0.1' });
+  const started = await startCompiledNodeGateway(parityGatewayDeps(authority, kase.credentials, replayFetch(kase.upstream, requests), (entry) => { logs.push(entry); }, kase.router?.nowMs), { port, hostname: '127.0.0.1' });
   return {
     baseUrl: `http://127.0.0.1:${started.port}`, requests, logs, apiKey: PARITY_API_KEY,
     routes: started.gateway.app.routes.map(({ method, path }) => ({ method, path })),

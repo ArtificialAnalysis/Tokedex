@@ -1,5 +1,5 @@
 import catalogueRuntime from "../generated/runtime.v1.json" with { type: "json" };
-import { assertSecretFreeArtifact, type JsonValue } from "@tokedex/provider-configuration";
+import { assertSecretFreeArtifact, freezeJson } from "@tokedex/provider-configuration";
 import { assertArtifactDigest } from "@tokedex/provider-configuration/artifact-digests";
 import { CATALOGUE_RUNTIME_SCHEMA_VERSION, readCatalogueRuntime, type CatalogueRuntime } from "@tokedex/provider-configuration/catalogue-file";
 import { ModelGroupStrategyRegistrySnapshotSchema, type ModelGroupStrategyRegistrySnapshot } from "@tokedex/provider-configuration/schemas";
@@ -44,6 +44,8 @@ export function getInstalledRuntime(): InstalledCatalogueRuntime {
       throw new Error("installed ModelGroup strategies changed after their first read");
     }
     modelGroupStrategies ??= freeze(strategies);
+    // The gateway reads this document as one immutable value rather than cloning it for each reader.
+    freezeJson(reviewed.compiled);
     runtime = freeze({
       ...reviewed,
       registries: { ...reviewed.registries, modelGroupStrategy: modelGroupStrategies },
@@ -68,7 +70,7 @@ export function getInstalledModelGroupStrategies(): ModelGroupStrategyRegistrySn
   }
   const reviewed = ModelGroupStrategyRegistrySnapshotSchema.parse(catalogueRuntime.registries.modelGroupStrategy);
   assertArtifactDigest("model-group-strategy-registry-snapshot.v1", reviewed);
-  assertSecretFreeArtifact(reviewed as unknown as JsonValue);
+  assertSecretFreeArtifact(reviewed);
   if (reviewed.contentDigest !== (catalogueRuntime.compiled.revisionInputs as { readonly modelGroupStrategyRegistryDigest?: string }).modelGroupStrategyRegistryDigest) {
     throw new Error("catalogue file compiled ModelGroup strategy registry digest does not match its sibling section");
   }

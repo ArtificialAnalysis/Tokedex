@@ -646,7 +646,7 @@ test('key-grouped spend reports print personal and workspace key rows, without k
         const report = data(result);
         assert.deepEqual(report, { ...head, rows: expected, total: publicRow(totalRow) });
         assert.deepEqual((report.rows as Body[]).map((row) => row.keyKind), kinds);
-        for (const row of [...report.rows as Body[], report.total as Body]) assert.ok(!('keyId' in row) && !('keyName' in row), JSON.stringify(row));
+        for (const row of [...report.rows as Body[], report.total]) assert.ok(!('keyId' in row) && !('keyName' in row), JSON.stringify(row));
       }
     }
   } finally { await server.close(); }

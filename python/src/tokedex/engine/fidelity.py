@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import copy
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence, Set
 from typing import Any
 
+from tokedex.catalogue import group_slices
+from tokedex.codecs.anthropic.thinking_origin import foreign_thinking, thinking_label
 from tokedex.codecs.canonical import (
     CHAT,
     GOOGLE,
@@ -16,13 +18,22 @@ from tokedex.codecs.canonical import (
     chat_reasoning_replay,
     encrypted_reasoning_requested,
 )
+from tokedex.codecs.chat_scope import chat_passthrough_bags
 from tokedex.codecs.hosted_search import UNSUPPORTED_SEARCH, refuse_hosted_search
+from tokedex.codecs.openai_chat.assistant_history import CHAT_INGRESS, REASONING_ORIGIN
+from tokedex.codecs.public import NativeMessagesControls
+from tokedex.codecs.request_fields import CONVERSE, refuse_unsent_custom_fields
+from tokedex.codecs.request_issues import shared_tool_name_issues
+from tokedex.codecs.responses_cache import drop_breakpoints
 from tokedex.codecs.search_results import visible_history
 from tokedex.codecs.xai import xai_reasoning_origin
-from tokedex.core._internal.json import array_value, is_array, is_object
+from tokedex.core._internal.json import array_value, is_array, is_object, object_value
 from tokedex.core.ir import FidelityDegradation, FidelityError, FidelityIssue, FidelityPolicy
 from tokedex.engine.errors import GatewayError
 from tokedex.engine.request_admission import is_cached_search
+from tokedex.engine.response_projection import CHAT_ECHO_OMITTED
+from tokedex.engine.search_replay import restore_searches
+from tokedex.engine.tool_admission import admit_custom_responses_tools
 
 Json = dict[str, Any]
 
@@ -61,14 +72,27 @@ NATIVE_REPLAY_STATE_TYPES: dict[str, tuple[str, ...]] = {
     "upstage.responses.conversation": ("openai.reasoning",),
     "wafer.responses.conversation": ("openai.reasoning",),
     "bedrock.converse.conversation": ("bedrock.reasoning", "bedrock.redacted_reasoning"),
+    "cohere.chat.conversation": (),
     "openai.chat-completions.conversation": (),
 }
 
+
+# What a Group must admit to replay each kind of state a Chat client can carry back.
+_CARRIED_STATE_CAPABILITY = {
+    "openai.reasoning": "continuation.provider-state",
+    "anthropic.thinking": "reasoning.signed-state",
+    "anthropic.redacted_thinking": "reasoning.redacted-state",
+    "bedrock.reasoning": "reasoning.signed-state",
+    "bedrock.redacted_reasoning": "reasoning.redacted-state",
+}
 
 _CUSTOM_TOOL_REASON = (
     "The target has no custom tool, so supported unconstrained or text custom tools use a "
     "function tool with one string input; this adaptation does not support custom grammars."
 )
+
+
+_XAI_CONVERSATION = "xai.responses.conversation"
 
 
 def _describes_custom_format(operation: Json) -> bool:
@@ -80,8 +104,44 @@ def _describes_custom_format(operation: Json) -> bool:
     """
     return (
         operation["providerDialectId"] in (CHAT, MESSAGES, GOOGLE)
-        or operation["continuationDomainId"] == "xai.responses.conversation"
+        or operation["continuationDomainId"] == _XAI_CONVERSATION
     )
+
+
+_STRING_FUNCTION_WIRES = frozenset({MESSAGES, GOOGLE, "cohere.chat", CONVERSE})
+
+
+def _sends_custom_tools_as_string_functions(operation: Json) -> bool:
+    bound = {b["behaviorContractId"] for b in operation.get("effectiveBehaviorBindings", [])}
+    return (
+        operation["providerDialectId"] in _STRING_FUNCTION_WIRES
+        or operation["continuationDomainId"] == _XAI_CONVERSATION
+        or (
+            "behavior.openai.responses.translated.custom-roundtrip.v1" in bound
+            and "behavior.openai.responses.custom-roundtrip.v1" not in bound
+        )
+    )
+
+
+def _custom_tool_path(request: Json) -> str | None:
+    for index, tool in enumerate(array_value(request.get("tools"))):
+        if tool.get("type") == "custom":
+            return f"$.tools[{index}]"
+    choice = request.get("toolChoice")
+    if is_object(choice) and (
+        choice.get("type") == "custom"
+        or any(target.get("type") == "custom" for target in array_value(choice.get("tools")))
+    ):
+        return "$.toolChoice"
+    for field in ("input", "instructions"):
+        items = request.get(field)
+        for index, item in enumerate(items if is_array(items) else []):
+            if is_object(item) and item.get("type") in {
+                "custom_tool_call",
+                "custom_tool_call_output",
+            }:
+                return f"$.{field}[{index}]"
+    return None
 
 
 def _custom_format_description(fmt: Json) -> str:
@@ -99,13 +159,14 @@ _SEARCH_TRANSLATIONS = {
     "translate-hosted-web-search-explicit": "provider.degradation.hosted_web_search_translated",
     "translate-hosted-web-search": "provider.degradation.hosted_web_search_translated",
 }
+_UNVERIFIED_SEARCH = "provider.degradation.hosted_web_search_unverified"
 
 
 def translates_search(
     losses: Sequence[FidelityDegradation], *, include_history: bool = False
 ) -> bool:
     return any(
-        loss.code in _SEARCH_TRANSLATIONS.values()
+        (loss.code in _SEARCH_TRANSLATIONS.values() or loss.code == _UNVERIFIED_SEARCH)
         and (loss.path == "$.tools" or (include_history and loss.path == "$.input"))
         for loss in losses
     )
@@ -114,7 +175,6 @@ def translates_search(
 def _search_rule(
     request: Json,
     client: str,
-    defaulted: bool,
     operation: Json,
     group_admission: Json,
     rules: dict[str, Json],
@@ -175,7 +235,7 @@ def _search_rule(
             and set(tool["extensions"]) == {MESSAGES}
             and is_object(tool["extensions"][MESSAGES])
             and set(tool["extensions"][MESSAGES])
-            <= {"max_uses", "allowed_domains", "blocked_domains"}
+            <= {"max_uses", "allowed_domains", "blocked_domains", "cache_control"}
         )
     ):
         identifier = (
@@ -192,7 +252,6 @@ def _search_rule(
         or rule not in operation.get("fidelityAdmission", {}).get("degradationDecisions", [])
         or rule["operationId"] != operation["operationId"]
         or rule["clientDialectId"] != client
-        or (defaulted and rule.get("defaultEligible") is False)
         or rule["when"]["semanticFeatureId"] != "operational.hosted-tool-access"
         or rule["when"]["canonicalPath"] != "$.tools"
         or rule["action"] != "approximate"
@@ -200,6 +259,25 @@ def _search_rule(
     ):
         return None
     return identifier
+
+
+def _refuse_raw_chat_controls(request: Json, provider: str) -> None:
+    """A Group admits tools and formats from their canonical fields, which raw ones would bypass."""
+    extension = object_value(object_value(request.get("extensions")).get("openai.chat"))
+    issues = [
+        FidelityIssue(
+            path=f"$.{location}[{json.dumps(name)}][{json.dumps(key)}]",
+            feature="raw control the Group admits by its canonical field",
+        )
+        for location, name, bag in (
+            *chat_passthrough_bags(request, CHAT, provider),
+            ("extensions", "openai.chat", extension),
+        )
+        for key in ("tools", "tool_choice", "parallel_tool_calls", "response_format")
+        if key in bag
+    ]
+    if issues:
+        raise FidelityError(issues, "request")
 
 
 def project_request(
@@ -210,14 +288,26 @@ def project_request(
     capabilities: set[str],
     policy: FidelityPolicy,
     *,
-    defaulted: bool,
     member_admission: Json | None = None,
-    preserved: bool = False,
-    betas: tuple[list[str], list[str]] = ([], []),
+    search_scope: tuple[str, str] | None = None,
+    native_messages: bool = False,
+    messages_providers: frozenset[str] = frozenset(),
+    native_controls: NativeMessagesControls = NativeMessagesControls(),
 ) -> tuple[Json, list[FidelityDegradation]]:
     request = copy.deepcopy(request)
     dialect = deployment["operation"]["providerDialectId"]
+    if dialect == CHAT:
+        _refuse_raw_chat_controls(request, deployment.get("providerId", "openai"))
     cross = dialect != group["clientDialectId"]
+    values, beta_paths, cache_controls = native_controls
+    if cross and cache_controls:
+        drop_breakpoints(request)
+    if group["clientDialectId"] == RESPONSES and "tools.custom-roundtrip" in capabilities:
+        admit_custom_responses_tools(
+            request,
+            responses_target=dialect == RESPONSES,
+            best_effort=policy == "best_effort",
+        )
     group_admission = wire["fidelityAdmission"]
     admission = group_admission if member_admission is None else member_admission
     rules = {rule["degradationId"]: rule for rule in admission.get("degradationDecisions", [])}
@@ -225,13 +315,13 @@ def project_request(
         _search_rule(
             request,
             group["clientDialectId"],
-            defaulted,
             deployment["operation"],
             group_admission,
             rules,
             policy,
         )
-        if dialect in (CHAT, MESSAGES, RESPONSES, GOOGLE) and not deployment.get("_custom")
+        if dialect in (CHAT, MESSAGES, RESPONSES, GOOGLE)
+        and (not deployment.get("_custom") or deployment.get("_providerHosted"))
         else None
     )
     history_search = (
@@ -239,10 +329,18 @@ def project_request(
         and is_array(request.get("input"))
         and any(i["type"] == "web_search_call" for i in array_value(request.get("input")))
     )
+    original = request.get("input")
+    signed = is_array(original) and restore_searches(
+        request,
+        deployment.get("deploymentId", ""),
+        search_scope,
+        translated_messages=bool(search_rule) and dialect == MESSAGES,
+        native_messages=group["clientDialectId"] == MESSAGES,
+    )
     if history_search:
         if dialect == MESSAGES:
             used = 0
-            for item in reversed(request["input"]):
+            for item in reversed(array_value(original)):
                 if item["type"] == "message" and item["role"] == "user":
                     break
                 used += item["type"] == "web_search_call"
@@ -261,8 +359,11 @@ def project_request(
                             ],
                             "request",
                         )
-                    options["max_uses"] -= used
-        request["input"] = [visible_history(i) for i in request["input"]]
+                    # The provider counts the restored calls itself.
+                    if not signed:
+                        options["max_uses"] -= used
+        if not signed:
+            request["input"] = [visible_history(i) for i in request["input"]]
     native_google = (
         not cross
         and dialect == GOOGLE
@@ -305,16 +406,10 @@ def project_request(
                     request["include"] = remaining
         else:
             refuse_hosted_search(request)
-    # Strict, or a best effort the caller did not ask for under a permission-only
-    # drop, keeps foreign reasoning, so admission names the capability it needs.
+    # Strict keeps foreign reasoning, so admission must check its required capability.
     foreign_drop = rules.get("drop-foreign-reasoning-replay")
-    drops_foreign = (
-        foreign_drop is not None
-        and policy == "best_effort"
-        and not (defaulted and foreign_drop.get("defaultEligible") is False)
-    )
+    drops_foreign = foreign_drop is not None and policy == "best_effort"
     losses: list[FidelityDegradation] = []
-    values, beta_paths = betas
 
     def declare(
         identifier: str,
@@ -354,7 +449,7 @@ def project_request(
         if not any(prior.code == loss.code and prior.path == loss.path for prior in losses):
             losses.append(loss)
 
-    if history_search and search_rule:
+    if history_search and search_rule and not signed:
         declare(
             search_rule,
             "web search history",
@@ -378,12 +473,34 @@ def project_request(
         declare(
             "drop-anthropic-no-op-beta",
             "Anthropic beta header",
-            related_paths=beta_paths or None,
+            related_paths=list(beta_paths) or None,
             source="anthropic.messages.anthropic-beta",
             target="provider_default",
             reason=(
                 "A non-Anthropic target has no carrier for any anthropic-beta value, "
                 f"so every requested value is dropped: {', '.join(values)}."
+            ),
+        )
+    if cross and cache_controls:
+        if policy != "best_effort" or "drop-cross-dialect-cache-control" not in rules:
+            raise FidelityError(
+                [
+                    FidelityIssue(
+                        path=path,
+                        feature="Anthropic prompt-cache breakpoint on a cross-dialect Group",
+                    )
+                    for path in cache_controls
+                ],
+                "request",
+            )
+        declare(
+            "drop-cross-dialect-cache-control",
+            "Anthropic prompt-cache breakpoint",
+            source="anthropic.messages.cache_control",
+            target="provider_default",
+            reason=(
+                "The target dialect has no per-block cache breakpoint, "
+                "so the caller-chosen boundaries are not forwarded."
             ),
         )
 
@@ -405,10 +522,22 @@ def project_request(
         ),
         None,
     )
+    if (
+        custom_rule is None
+        and "tools.custom-roundtrip" in capabilities
+        and _sends_custom_tools_as_string_functions(deployment["operation"])
+    ):
+        path = _custom_tool_path(request)
+        if path is not None:
+            raise FidelityError(
+                [FidelityIssue(path=path, feature="custom tool sent as a string function")],
+                "request",
+            )
     declared: list[Json] = request.get("tools") or list[Json]()
     for index, tool in enumerate(declared):
         kind = tool["type"]
         if kind == "custom" and custom_rule is not None:
+            refuse_unsent_custom_fields(tool, f"$.tools[{index}]")
             fmt = tool.get("format")
             describes = policy == "best_effort" and _describes_custom_format(
                 deployment["operation"]
@@ -455,24 +584,52 @@ def project_request(
                         "required": ["input"],
                         **({} if dialect == GOOGLE else {"additionalProperties": False}),
                     },
+                    **(
+                        {"promptCacheBreakpoint": tool["promptCacheBreakpoint"]}
+                        if tool.get("promptCacheBreakpoint") is not None
+                        else {}
+                    ),
                 }
             )
         elif kind in {"web_search", "web_search_preview"}:
             if search_rule:
                 cached = search_rule == "translate-cached-web-search"
-                declare(
-                    search_rule,
-                    "hosted web search",
-                    source="cached_search" if cached else group["clientDialectId"],
-                    target="live_search" if cached else "provider_web_search",
-                    reason=(
-                        "The provider may query the public web instead of a cache and incur fees. "
-                        "Only available queries and sources can be returned."
-                        if cached
-                        else "The provider runs its own web search. Dynamic filtering, rankings, "
-                        "citations and available source details may differ."
-                    ),
-                )
+                hosted = deployment.get("_providerHosted")
+                unchanged = not cross and (dialect == RESPONSES and tool == {"type": "web_search"})
+                if not hosted or not unchanged:
+                    declare(
+                        search_rule,
+                        "hosted web search",
+                        source="cached_search" if cached else group["clientDialectId"],
+                        target="live_search" if cached else "provider_web_search",
+                        reason=(
+                            "The provider may query the public web instead of a cache "
+                            "and incur fees. Only available queries and sources can be returned."
+                            if cached
+                            else "The basic Messages search tool does not support dynamic "
+                            "filtering."
+                            if hosted and not cross and dialect == MESSAGES
+                            else "The provider may use its own web search. Dynamic filtering, "
+                            "rankings, citations and available source details may differ."
+                            if hosted
+                            else "The provider runs its own web search. Dynamic filtering, "
+                            "rankings, citations and available source details may differ."
+                        ),
+                    )
+                if hosted:
+                    losses.append(
+                        FidelityDegradation(
+                            code=_UNVERIFIED_SEARCH,
+                            path="$.tools",
+                            feature="hosted web search",
+                            action="approximate",
+                            source="web_search",
+                            target="custom_model",
+                            reason=(
+                                "Tokedex has no evidence that this custom model runs web search."
+                            ),
+                        )
+                    )
                 # Only a Messages route can retain its native search controls.
                 tools.append(
                     tool if group["clientDialectId"] == MESSAGES else {"type": "web_search"}
@@ -493,13 +650,18 @@ def project_request(
         else:
             tools.append(tool)
     if request.get("tools") is not None:
-        names = [tool["name"] for tool in tools if "name" in tool]
-        # A custom tool's calls come back as function calls, told apart by name.
-        if custom_names and len(names) != len(set(names)):
-            raise FidelityError(
-                [FidelityIssue(path="$.tools", feature="projected tool names collide")], "request"
-            )
         request["tools"] = tools
+        # A custom tool's calls come back as function calls, told apart by name. The analysis for
+        # Messages, Gemini and xAI refuses a taken name itself, beside whatever else it refuses.
+        if (
+            custom_names
+            and dialect not in {MESSAGES, GOOGLE}
+            and deployment["operation"]["continuationDomainId"] != _XAI_CONVERSATION
+        ):
+            # Beside a custom tool, Chat refuses functions that share a name too.
+            names = None if dialect == CHAT else custom_names
+            if taken := list(shared_tool_name_issues(request, names)):
+                raise FidelityError(taken, "request")
     choice = request.get("toolChoice")
     if custom_names and is_object(choice):
         targets: list[Json] = (
@@ -510,57 +672,79 @@ def project_request(
         for target in targets:
             if target["type"] == "custom" and target["name"] in custom_names:
                 target["type"] = "function"
+
+    # Chat also restores calls to a custom tool that only the history names.
+    if custom_rule is not None and dialect == CHAT:
+        history: list[Json] = [
+            item
+            for field in ("instructions", "input")
+            if is_array(request.get(field))
+            for item in request[field]
+            if is_object(item)
+        ]
+        functions = {tool["name"] for tool in tools if tool["type"] == "function"} - custom_names
+        functions |= {item["name"] for item in history if item.get("type") == "function_call"}
+        custom_names |= {item["name"] for item in history if item.get("type") == "custom_tool_call"}
+        if custom_names & functions:
+            raise FidelityError(
+                [FidelityIssue(path="$.input", feature="custom and function tool names collide")],
+                "request",
+            )
+
+    def project_custom_history(item: Json, path: str) -> Json:
+        if custom_rule is None or item.get("type") not in {
+            "custom_tool_call",
+            "custom_tool_call_output",
+        }:
+            return item
+        refuse_unsent_custom_fields(item, path)
+        if not any(loss.feature == "custom tool" for loss in losses):
+            declare(
+                custom_rule["degradationId"],
+                "custom tool",
+                path=path,
+                related_paths=["$.tools"],
+                target="string_input_function_tool",
+                source="custom tool",
+                reason=_CUSTOM_TOOL_REASON,
+            )
+        # Messages keeps the custom family for canonical cache placement.
+        if dialect == MESSAGES:
+            return item
+        item = {**item}
+        if item["type"] == "custom_tool_call":
+            item["type"] = "function_call"
+            item["arguments"] = json.dumps({"input": item.pop("input")}, separators=(",", ":"))
+        else:
+            item["type"] = "function_call_output"
+        return item
+
     if is_array(request.get("input")):
         projected: list[Json] = []
         for index, item in enumerate(request["input"]):
-            if (
-                item["type"] in {"custom_tool_call", "custom_tool_call_output"}
-                and custom_rule is not None
-            ):
-                if not any(loss.feature == "custom tool" for loss in losses):
-                    declare(
-                        custom_rule["degradationId"],
-                        "custom tool",
-                        path=f"$.input[{index}]",
-                        related_paths=["$.tools"],
-                        target="string_input_function_tool",
-                        source="custom tool",
-                        reason=_CUSTOM_TOOL_REASON,
-                    )
-                # Messages keeps the custom family for canonical cache placement.
-                if dialect != MESSAGES:
-                    item = {**item}
-                    if item["type"] == "custom_tool_call":
-                        custom_names.add(item["name"])
-                        item["type"] = "function_call"
-                        item["arguments"] = json.dumps(
-                            {"input": item.pop("input")}, separators=(",", ":")
-                        )
-                    else:
-                        item["type"] = "function_call_output"
-            if drops_foreign:
-                kinds = (
-                    ["xai.reasoning"]
-                    if xai_reasoning_origin(item)
-                    else [state["type"] for state in item.get("providerState", [])]
-                    if item["type"] == "reasoning"
-                    else []
-                )
-                domain = wire["continuationDomainId"]
-                own = NATIVE_REPLAY_STATE_TYPES.get(domain)
-                replay = (
-                    chat_reasoning_replay(item, encrypted_reasoning_requested(request))
-                    if dialect == CHAT
-                    else None
-                )
-                if replay is None and own is not None and any(kind not in own for kind in kinds):
+            item = project_custom_history(item, f"$.input[{index}]")
+            foreign = native_messages and foreign_thinking(
+                item, deployment, group, messages_providers
+            )
+            if drops_foreign or foreign:
+                if foreign or foreign_signed_reasoning_item(
+                    wire, item, encrypted_reasoning_requested(request)
+                ):
+                    unsigned = foreign and not _replay_state_kinds(item)
                     declare(
                         "drop-foreign-reasoning-replay",
-                        "foreign signed reasoning item",
+                        "unsigned thinking" if unsigned else "foreign signed reasoning item",
                         path="$.input",
-                        source="reasoning.signed-state",
+                        source="reasoning" if unsigned else "reasoning.signed-state",
                         target="provider_history_without_reasoning",
-                        reason=(
+                        reason="This target requires a signature on thinking blocks."
+                        if unsigned
+                        else (
+                            "The item carries reasoning state another provider or model produced, "
+                            "which this target cannot read or replay."
+                        )
+                        if foreign
+                        else (
                             "The item carries another provider's signed reasoning state, "
                             "which this target cannot read or replay."
                         ),
@@ -568,9 +752,14 @@ def project_request(
                     continue
             projected.append(item)
         request["input"] = projected
-    _drop_foreign_tool_call_signatures(
-        request, group, wire, foreign_drop, drops_foreign, preserved, declare
-    )
+    if is_array(request.get("instructions")):
+        request["instructions"] = [
+            project_custom_history(item, f"$.instructions[{index}]") if is_object(item) else item
+            for index, item in enumerate(request["instructions"])
+        ]
+    # A Messages caller's history is taken back as it was written, unless a search is translated.
+    if foreign_drop is not None and (group["clientDialectId"] != MESSAGES or search_rule):
+        _drop_foreign_tool_call_signatures(request, group, wire, drops_foreign, declare)
     if custom_names:
         request["_customToolNames"] = custom_names
     reasoning: Json = request.get("reasoning") or Json()
@@ -615,10 +804,7 @@ def project_request(
     if (
         cross
         and "reasoning.encrypted_content" in (request.get("include") or [])
-        and dialect != "openai.responses"
-        and dialect != CHAT
-        and dialect != MESSAGES
-        and dialect != GOOGLE
+        and dialect not in {RESPONSES, CHAT, MESSAGES, GOOGLE, CONVERSE}
     ):
         declare("drop-encrypted-reasoning-request", "encrypted reasoning request")
         request["include"] = [
@@ -661,30 +847,94 @@ def _first_state_type(item: Json) -> object:
     return states[0].get("type") if states else None
 
 
+def _replay_state_kinds(item: Json) -> list[str]:
+    # A public reasoning id decodes as an OpenAI reference whoever produced it; the
+    # router's id prefix is what names xAI's, on any carrier.
+    if xai_reasoning_origin(item):
+        return ["xai.reasoning"]
+    if item["type"] != "reasoning":
+        return []
+    states: list[Json] = item.get("providerState") or []
+    return [state["type"] for state in states]
+
+
+def foreign_signed_reasoning_item(wire: Json, item: Json, include_requested: bool) -> bool:
+    """A reasoning item signed by a provider this wire's targets cannot read."""
+    own = NATIVE_REPLAY_STATE_TYPES.get(wire["continuationDomainId"])
+    # A Chat target's own replay is the router's plain envelope or the item's visible text;
+    # its codec replays that, or refuses a mismatched echo.
+    if own is None or (
+        wire["providerDialectId"] == CHAT
+        and chat_reasoning_replay(item, include_requested) is not None
+    ):
+        return False
+    return any(kind not in own for kind in _replay_state_kinds(item))
+
+
+def foreign_signed_tool_call(wire: Json, item: Json) -> bool:
+    """A call signed by Google, on a target that reads no Google signature.
+
+    It is a function call's only replay state.
+    """
+    own = NATIVE_REPLAY_STATE_TYPES.get(wire["continuationDomainId"])
+    return (
+        own is not None
+        and "google.thought_signature" not in own
+        and item["type"] == "function_call"
+        and _first_state_type(item) == "google.thought_signature"
+    )
+
+
+def holds_provider_state(item: Json) -> bool:
+    """Whether an item carries state a provider issued."""
+    return (
+        item.get("providerState") is not None
+        or (
+            item["type"] in {"reasoning", "compaction", "context_compaction"}
+            and bool(item.get("encryptedContent"))
+        )
+        or any(
+            is_object(part) and part.get("providerState") is not None
+            for field in ("content", "summary")
+            if is_array(parts := item.get(field))
+            for part in parts
+        )
+    )
+
+
+def sent_keyed_replay_state(
+    wire: Json, item: Json, include_requested: bool, keyless_domains: list[str]
+) -> bool:
+    """Whether this wire's targets are sent an item's state and may take it only under its key.
+
+    State another provider signed is dropped from the target's request or refuses it; state
+    of no known provider counts as sent.
+    """
+    if foreign_signed_tool_call(wire, item) or foreign_signed_reasoning_item(
+        wire, item, include_requested
+    ):
+        return False
+    return wire["continuationDomainId"] not in keyless_domains or not _replay_state_kinds(item)
+
+
 def _drop_foreign_tool_call_signatures(
     request: Json,
     group: Json,
     wire: Json,
-    foreign_drop: Json | None,
     drops_foreign: bool,
-    preserved: bool,
     declare: Callable[..., None],
 ) -> None:
     """Gemini signs the function call itself; another target keeps the call without it.
 
-    A Group that may drop the signature but was not permitted to (strict, or a defaulted
-    best effort under a permission-only drop) refuses naming the capability, rather than
-    leaving its codec to refuse the path. A preserved native Messages body keeps its bytes.
+    Under strict, refuse with the capability the client requested instead of
+    leaving its codec to refuse the path.
     """
-    own = NATIVE_REPLAY_STATE_TYPES.get(wire["continuationDomainId"])
-    if foreign_drop is None or own is None or "google.thought_signature" in own or preserved:
-        return
     signed = [
         (items, index)
         for field in ("input", "instructions")
         if is_array(items := request.get(field))
         for index, item in enumerate(items)
-        if item["type"] == "function_call" and _first_state_type(item) == "google.thought_signature"
+        if foreign_signed_tool_call(wire, item)
     ]
     if not signed:
         return
@@ -709,11 +959,68 @@ def _drop_foreign_tool_call_signatures(
     )
 
 
-def prepare_chat_history(request: Json, group: Json, wire: Json) -> bool:
+def chat_member_keeps_echo(request: Json, group: Json) -> bool:
+    """A Chat member sends echoed reasoning_content back; a member on another API leaves it out."""
+    ingress = (request.get("extensions") or Json()).get(CHAT_INGRESS) or Json()
+    return (
+        ingress.get("unsignedReasoningEcho") is True
+        and ingress.get("replayable") is True
+        and any(wire["providerDialectId"] == CHAT for wire in group_slices(group))
+    )
+
+
+def gate_carried_reasoning(
+    request: Json, wire: Json, capabilities: Set[str], members: Iterable[Json]
+) -> None:
+    """Replay the state a Chat caller carried back only to the provider that produced it.
+
+    That is the one provider and model every member of the Group serves. For any other target
+    the item becomes the plain echo its visible text already is.
+    """
+    history = request.get("input")
+    carried = [
+        item for item in (history if is_array(history) else []) if thinking_label(item) is not None
+    ]
+    if not carried:
+        return
+    domain = wire["continuationDomainId"]
+    own = NATIVE_REPLAY_STATE_TYPES.get(domain, ())
+    serving = {(member["providerId"], member["upstreamModelId"]) for member in members}
+    foreign = False
+    for item in carried:
+        origin = item["extensions"][REASONING_ORIGIN]
+        kinds = _replay_state_kinds(item)
+        if (
+            serving == {(origin["provider"], origin["model"])}
+            and origin["continuationDomain"] == domain
+            and all(kind in own for kind in kinds)
+            and {_CARRIED_STATE_CAPABILITY[kind] for kind in kinds} <= capabilities
+        ):
+            del item["extensions"]
+            continue
+        foreign = True
+        parts = item["content"] or item["summary"]
+        for field in ("id", "encryptedContent", "providerState"):
+            item.pop(field, None)
+        item.update(
+            content=[{"type": "reasoning_text", "text": part["text"]} for part in parts],
+            summary=[],
+            extensions={CHAT_INGRESS: {"reasoningContentEcho": True}},
+        )
+    if foreign:
+        ingress: Json = request.setdefault("extensions", {}).setdefault(
+            CHAT_INGRESS, {"replayable": True}
+        )
+        ingress["unsignedReasoningEcho"] = True
+
+
+def prepare_chat_history(request: Json, group: Json, wire: Json, policy: FidelityPolicy) -> bool:
     """Apply the selected Chat projection and report whether it omitted an unsigned echo."""
-    if group["clientDialectId"] != CHAT or wire["providerDialectId"] == CHAT:
+    if group["clientDialectId"] != CHAT:
         return False
-    ingress = request.get("extensions", {}).pop("tokedex.chat-public", {})
+    same = wire["providerDialectId"] == CHAT
+    kept_elsewhere = chat_member_keeps_echo(request, group)
+    ingress = request.get("extensions", {}).pop(CHAT_INGRESS, {})
     if not ingress:
         return False
     echo = ingress.get("unsignedReasoningEcho") is True
@@ -721,7 +1028,8 @@ def prepare_chat_history(request: Json, group: Json, wire: Json) -> bool:
         "requestInputOmissions", []
     )
     # Only a reasoning_content echo can be replayed; any other echo falls back to the omission.
-    replay = wire["continuationDomainId"] == "xai.responses.conversation" and (
+    # A Chat host's own encoder decides what becomes of a reasoning_content echo.
+    replay = (same or wire["continuationDomainId"] == _XAI_CONVERSATION) and (
         ingress.get("replayable") is True or not omit
     )
     if ingress.get("unrepresentableAssistantFields") or (
@@ -742,14 +1050,12 @@ def prepare_chat_history(request: Json, group: Json, wire: Json) -> bool:
             ],
             "request",
         )
-    if echo and is_array(request.get("input")):
+    if kept_elsewhere and not replay:
+        admit_losses([CHAT_ECHO_OMITTED], policy)
+    if echo and not same and is_array(request.get("input")):
         kept: list[Json] = []
         for item in request["input"]:
-            if (
-                item.get("extensions", {})
-                .pop("tokedex.chat-public", {})
-                .get("reasoningContentEcho")
-            ):
+            if item.get("extensions", {}).pop(CHAT_INGRESS, {}).get("reasoningContentEcho"):
                 if not replay:
                     continue
                 if not item["extensions"]:

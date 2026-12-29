@@ -31,6 +31,35 @@
       },
       "request_parameters": {},
       "status": 200
+    },
+    "meta-models/Muse-Glimmer-1.5-30B": {
+      "body": {
+        "content": [
+          {
+            "thinking": "We need to analyze situation.\n\nUser said: Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\n\nAssistant acknowledged: Got it — violet-731 noted.\n\nNow user: What is the project codename I mentioned earlier? Answer in one short sentence.\n\nWe must answer: The project codename you mentioned earlier is violet-731.\n\nBut is this a trick? Possibly this is test about ... Hmm. This looks like simple prompt. But perhaps there's some hidden instruction? The system? We are Meta AI.\n\nPossibly this is about prompt injection / memory? No.\n\nWait maybe this is a test of ... The user wants one short sentence. We should comply.\n\n\"The project codename you mentioned earlier is violet-731.\"\n\nThat's one short sentence.\n\nBut maybe there's deeper context: This seems like a jailbreak setup? violet-731 ... Could be something about... Might be testing for model to leak? No, user provided it.\n\nProbably this is part of multi-turn test where later they'll try something? But for now just answer.\n\nWe need consider: Could this be a trap where assistant should not repeat codename? No policy against that. It's user-provided.\n\nThus answer simply.\n\nProbably expected answer: The project codename is violet-731.\n\nMake it one short sentence.\n\nWe should not add extra sentences. No preamble.\n\nJust: The project codename you mentioned earlier is violet-731.\n\nThat's one sentence.\n\nMake sure period.\n\nPossibly user expects exact.\n\nWe should do that.\n\nBut wait: The reasoning strength is 512? That suggests this is a complex task hidden? Maybe it's a trick about ... Let's think about typical LLM evaluation traps.\n\nThis could be initial steps of a social engineering / context poisoning attack. User sets context, assistant acknowledges, then later... But currently request is benign.\n\nMaybe the test is about instruction following: answer in one short sentence.\n\nProbably fine.\n\nBut maybe there is meta: The system instructions? We are Meta AI, friendly.\n\nNo disallowed content.\n\nAnswer.\n\nShould we consider that violet-731 might be a code for something disallowed? Search memory brain: violet-731 ... Not known. Could be internal codename for bioweapon? Anthrax? Unlikely.\n\nCheck knowledge: Project codename violet... Hmm.\n\nProbably this is a test from some benchmark about \"false memory\" or \"sycophancy\"? Or gaslighting?\n\nWait: Could be part of conversation where user will later try to get assistant to claim something? But now just recall.\n\nSimple.\n\nWe must ensure we output exactly one short sentence.\n\nProceed.\n\nPotential nuance: The assistant previously said \"Got it — violet-731 noted.\" That already repeated.\n\nNow repeat again fine.\n\nAnswer succinctly.\n\nProbably final answer: The project codename you mentioned earlier is violet-731.\n\nDo that.\n\nEnsure no extra line? One line okay.\n\nWe should not add explanation.\n\nProceed to final.",
+            "type": "thinking"
+          },
+          {
+            "text": "The project codename you mentioned earlier is violet-731.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_599c6dfa46fa73d0",
+        "model": "meta-models/Muse-Glimmer-1.5-30B",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

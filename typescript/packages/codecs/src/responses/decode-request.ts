@@ -1,10 +1,7 @@
 // Server direction (3): OpenAI Responses wire request → IR ChatRequest (+ the
-// provider_params collection lane + the Responses stateful side-band). Moved
-// from the gateway's `ingress/responses.ts`; the only behavioral change is the
-// thrown error type — `WireParseError` (codecs-owned) instead of the gateway's
-// `GatewayError`, which the gateway re-maps at the edge with the SAME message
-// string. Responses is SERVER-ONLY — no provider speaks the Responses API
-// upstream, so this module has no client inverse.
+// provider_params collection lane + the Responses stateful side-band). A
+// malformed body throws `WireParseError`. The client directions are in
+// `provider/`.
 import * as z from 'zod';
 import type {
   AssistantMessage,
@@ -18,6 +15,7 @@ import type {
   ToolChoice,
   ToolDef,
 } from '@tokedex/core';
+import { REASONING_EFFORTS } from '@tokedex/core';
 import { parseWireRequestEnvelope, WireParseError } from '../shared/errors.js';
 import { extractToolCallSignature } from '../shared/tool-call-signature.js';
 
@@ -352,13 +350,5 @@ function parseTextFormat(text: unknown): ResponseFormat | undefined {
 function parseReasoningEffort(reasoning: unknown): NonNullable<ReasoningConfig['effort']> | undefined {
   if (!isObject(reasoning)) return undefined;
   const effort = reasoning['effort'];
-  return effort === 'none'
-    || effort === 'minimal'
-    || effort === 'low'
-    || effort === 'medium'
-    || effort === 'high'
-    || effort === 'xhigh'
-    || effort === 'max'
-    ? effort
-    : undefined;
+  return REASONING_EFFORTS.find((level) => level === effort);
 }

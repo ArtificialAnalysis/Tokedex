@@ -7,7 +7,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { describe, it, vi, onTestFinished } from 'vitest';
-import type { TestContext } from 'vitest';
 import { createInMemoryAccessStore, type StoredEntity } from '@tokedex/ports';
 import { MASTER, workspacesService } from '../access/access.fixtures.js';
 import type { AccessService, FoundationAccessTx } from '../access/service.js';
@@ -150,7 +149,7 @@ describe('the Slack app: written in a plan', () => {
     assert.equal((await storedSecrets(store))?.recordRevision, 1);
   });
 
-  it('removes the app with its sealed record, readable or not, and a staged removal never reads back', async (t: TestContext) => {
+  it('removes the app with its sealed record, readable or not, and a staged removal never reads back', async () => {
     // node:test restored a case's `t.mock` replacements when the case ended.
     onTestFinished(() => { vi.restoreAllMocks(); });
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);

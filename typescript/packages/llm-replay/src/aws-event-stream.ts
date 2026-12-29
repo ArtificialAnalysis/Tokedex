@@ -1,4 +1,5 @@
 import { crc32 } from "node:zlib";
+import { converseEvents } from "./provider-streams.js";
 
 import { awsEventStreamString, decodeAwsEventStream } from "@tokedex/core/provider-utils";
 
@@ -83,4 +84,38 @@ function awsEventStreamToSse(bytes: Uint8Array): string {
     .join("");
 }
 
-export { AWS_EVENT_STREAM_CONTENT_TYPE, awsEventStreamToSse, sseToAwsEventStream };
+// Converse carries JSON directly under its event name, unlike Invoke's
+// base64-wrapped Messages events.
+function converseToAwsEventStream(stream: string): Uint8Array {
+  return Buffer.concat(
+    Array.from(converseEvents(stream), ([event, payload]) =>
+      frame(
+        {
+          ":message-type": "event",
+          ":content-type": "application/json",
+          ":event-type": event,
+        },
+        Buffer.from(JSON.stringify(payload), "utf8"),
+      ),
+    ),
+  );
+}
+function awsEventStreamToConverse(bytes: Uint8Array): string {
+  return decodeAwsEventStream(bytes)
+    .map((message) => {
+      const name = awsEventStreamString(message, ":event-type");
+      if (!name || awsEventStreamString(message, ":message-type") !== "event")
+        throw new Error("invalid Converse stream event");
+      const data: unknown = JSON.parse(Buffer.from(message.payload).toString("utf8"));
+      return "event: " + name + "\ndata: " + JSON.stringify(data) + "\n\n";
+    })
+    .join("");
+}
+
+export {
+  AWS_EVENT_STREAM_CONTENT_TYPE,
+  awsEventStreamToSse,
+  sseToAwsEventStream,
+  converseToAwsEventStream,
+  awsEventStreamToConverse,
+};

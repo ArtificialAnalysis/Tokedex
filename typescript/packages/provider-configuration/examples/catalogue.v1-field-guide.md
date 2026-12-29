@@ -120,6 +120,9 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `endpoints[].native.messagesWire.toolChoice` | Omitted means honoured. `ignored` means the provider accepts a required or named choice without honouring it. `refused` records an upstream rejection. `unsupported` means the reviewed contract does not admit required or named choices. All three reject forced choices before dispatch under either policy, because a text answer cannot stand in for the tool call. |
 | `endpoints[].native.messagesWire.parallelToolUse` | `ignored` when the model takes disable_parallel_tool_use but does not honour it; absent means honoured. |
 | `endpoints[].native.messagesWire.stopSequences` | `ignored` when the model takes stop_sequences but does not honour it; absent means honoured. |
+| `endpoints[].native.messagesWire.thinkingBudget` | `ignored` when the host takes a manual thinking budget but does not keep to it; `absent` when there is no evidence either way. Omitted means honoured. |
+| `endpoints[].native.messagesWire.reasoningEffort` | `ignored` when the model takes a named output effort but does not honour it; absent means honoured. |
+| `endpoints[].native.messagesWire.thinkingBudgetField` | The request field by which the host bounds thinking, sent beside `budget_tokens`; omitted when the host reads `budget_tokens` itself. |
 | `endpoints[].native.converseWire` | The reviewed Bedrock Converse wire facts that are model-gated on the one Converse request shape. |
 | `endpoints[].native.converseWire.namedToolChoice` | `accepted` when the model takes `toolChoice: {tool: {name}}`; `absent` refuses a named tool choice. |
 | `endpoints[].native.converseWire.toolResultStatus` | `accepted` when the model takes a tool result's `status`, so an error result can say so; `absent` refuses an error result. |
@@ -130,6 +133,8 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `endpoints[].routes[].operationId` | The portable semantic operation a caller asks for. |
 | `endpoints[].routes[].nativeOperationId` | The exact provider operation used to serve it. |
 | `endpoints[].routes[].hostDefaultReasoningEffort` | Reviewed named reasoning effort used by this host when the request omits effort; absent means unknown. |
+| `endpoints[].routes[].optionalSchemaProperties` | When a closed JSON schema leaves properties optional, this route enforces it with `strict: true` (`with-strict`) or with the flag omitted (`without-strict`). Omission of the fact means unverified. |
+| `endpoints[].routes[].strictSchemaRefuses` | The keywords and string formats this route refuses in a strict schema, of those most hosts take. Omission of the fact means it refuses none of them. |
 | `endpoints[].routes[].thinkingBudgetLevels` | On a route that takes named thinking levels but no token budget, the budget each level stands for, in strictly increasing order. With the route's reviewed approximation, best effort sends a requested budget as the nearest level; a tie goes to the lower level. |
 | `endpoints[].routes[].thinkingBudgetLevels[].effort` | A named reasoning effort the route takes. |
 | `endpoints[].routes[].thinkingBudgetLevels[].budgetTokens` | The thinking budget, in tokens, that the level stands for. |
@@ -183,7 +188,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `fidelityPolicies[].policyVersion` | Pins the policy shape. |
 | `fidelityPolicies[].policyId` | Stable authority for the policy. |
 | `fidelityPolicies[].mode` | Whether the policy can ever admit a degraded request at all. |
-| `fidelityPolicies[].defaultMode` | The posture used when a caller asks for none; omitting it compiles a strict-only plan even where approvals exist. |
+| `fidelityPolicies[].defaultMode` | Optional deployment policy metadata. A best-effort policy records `best_effort` when omitted. The public Group determines which modes it can serve. |
 | `fidelityPolicies[].operationApprovals` | The reviewed approvals, one per operation and client dialect. |
 | `fidelityPolicies[].operationApprovals[].approvedDegradationIds` | The exact adapter rules a caller may reach; anything else stays a rejection. |
 | `fidelityPolicies[].operationApprovals[].operationId` | The semantic operation being approved for. |
@@ -403,6 +408,9 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deployments[].native.messagesWire.toolChoice` | As `endpoints[].native.messagesWire.toolChoice`. |
 | `deployments[].native.messagesWire.parallelToolUse` | As `endpoints[].native.messagesWire.parallelToolUse`. |
 | `deployments[].native.messagesWire.stopSequences` | As `endpoints[].native.messagesWire.stopSequences`. |
+| `deployments[].native.messagesWire.thinkingBudget` | As `endpoints[].native.messagesWire.thinkingBudget`. |
+| `deployments[].native.messagesWire.reasoningEffort` | As `endpoints[].native.messagesWire.reasoningEffort`. |
+| `deployments[].native.messagesWire.thinkingBudgetField` | As `endpoints[].native.messagesWire.thinkingBudgetField`. |
 | `deployments[].native.converseWire` | The Endpoint's reviewed Converse wire facts, copied unchanged. |
 | `deployments[].native.converseWire.namedToolChoice` | Whether the model takes a named tool choice. |
 | `deployments[].native.converseWire.toolResultStatus` | Whether the model takes a tool result's error status. |
@@ -413,6 +421,8 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deployments[].operations` | One fully resolved contract per operation this Deployment serves. |
 | `deployments[].operations[].operationId` | The semantic operation being served. |
 | `deployments[].operations[].hostDefaultReasoningEffort` | The exact route's reviewed omitted-effort default, carried from Endpoint authority without inference. |
+| `deployments[].operations[].optionalSchemaProperties` | When a closed JSON schema leaves properties optional, this route enforces it with `strict: true` (`with-strict`) or with the flag omitted (`without-strict`). Omission of the fact means unverified. |
+| `deployments[].operations[].strictSchemaRefuses` | The keywords and string formats this route refuses in a strict schema, of those most hosts take. Omission of the fact means it refuses none of them. |
 | `deployments[].operations[].thinkingBudgetLevels` | The exact route's budget for each named thinking level, carried from Endpoint authority; the engine reads it only with the operation's own reviewed budget-as-level approximation. |
 | `deployments[].operations[].thinkingBudgetLevels[].effort` | A named reasoning effort the route takes. |
 | `deployments[].operations[].thinkingBudgetLevels[].budgetTokens` | The thinking budget, in tokens, that the level stands for. |
@@ -452,12 +462,12 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deployments[].operations[].effectiveBehaviorBindings[].parameterBindings[].parameterDomainId` | The reviewed value domain that survived intersection for that parameter. |
 | `deployments[].operations[].effectiveBehaviorBindings[].parameterBindings[].parameterId` | The behavior parameter being bound. |
 | `deployments[].operations[].fidelityAdmission` | The fidelity policy this Deployment enforces at admission. |
-| `deployments[].operations[].fidelityAdmission.defaultMode` | The posture used when the caller asks for none; taken from the tenant policy's defaultMode, strict when the policy omits it or is strict. |
+| `deployments[].operations[].fidelityAdmission.defaultMode` | The compiled tenant policy default. A strict-only policy records `strict`. A best-effort policy records its declared default or `best_effort`. |
 | `deployments[].operations[].fidelityAdmission.requestModes` | The postures a caller may ask for here; strict is always among them. |
 | `deployments[].operations[].fidelityAdmission.degradationDecisions` | The admitted losses, reachable only in best-effort; empty means every unsupported field is a rejection. |
 | `deployments[].operations[].fidelityAdmission.degradationDecisions[].degradationId` | The adapter-owned rule this decision instantiates. |
 | `deployments[].operations[].fidelityAdmission.degradationDecisions[].operationId` | The semantic operation the decision applies to. |
-| `deployments[].operations[].fidelityAdmission.degradationDecisions[].defaultEligible` | Optional literal `false`; excludes default derivation only, not approved `best_effort` execution or explicit requests. No fidelity header is required when another eligible decision preserves a `best_effort` default. |
+| `deployments[].operations[].fidelityAdmission.degradationDecisions[].defaultEligible` | Optional literal `false` retained in the sealed declaration. It does not distinguish omitted fidelity from explicit `best_effort`. |
 | `deployments[].operations[].fidelityAdmission.degradationDecisions[].clientDialectId` | The client dialect whose convention is being answered. |
 | `deployments[].operations[].fidelityAdmission.degradationDecisions[].reportCarrierId` | The carrier the disclosure is written to. |
 | `deployments[].operations[].fidelityAdmission.degradationDecisions[].when` | The request condition that triggers the decision. |
@@ -472,7 +482,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deployments[].operations[].reviewedDegradationApprovals` | `CompiledDegradationDecisionSchema[]` |
 | `deployments[].operations[].reviewedDegradationApprovals[].degradationId` | `CompiledDegradationDecisionSchema.degradationId` |
 | `deployments[].operations[].reviewedDegradationApprovals[].operationId` | `CompiledDegradationDecisionSchema.operationId` |
-| `deployments[].operations[].reviewedDegradationApprovals[].defaultEligible` | Optional literal `false`; excludes default derivation only, not approved `best_effort` execution or explicit requests. No fidelity header is required when another eligible decision preserves a `best_effort` default. |
+| `deployments[].operations[].reviewedDegradationApprovals[].defaultEligible` | Optional literal `false` retained in the sealed declaration. It does not distinguish omitted fidelity from explicit `best_effort`. |
 | `deployments[].operations[].reviewedDegradationApprovals[].clientDialectId` | `CompiledDegradationDecisionSchema.clientDialectId` |
 | `deployments[].operations[].reviewedDegradationApprovals[].reportCarrierId` | `CompiledDegradationDecisionSchema.reportCarrierId` |
 | `deployments[].operations[].reviewedDegradationApprovals[].when` | `CompiledDegradationDecisionSchema.when` |
@@ -521,7 +531,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deploymentGroups[].projectionContract.trustedImplementationVersion` | Pins the exact reviewed build of that implementation. |
 | `deploymentGroups[].projectionContract.requestInputOmissions` | Reviewed Chat history omissions, separate from provider request admission; actual unsigned reasoning echoes are omitted and disclosed before dispatch, including under strict. |
 | `deploymentGroups[].projectionContract.responseOutputOmissions` | Reviewed output-only losses, separate from request admission; actual loss is disclosed even under strict. |
-| `deploymentGroups[].projectionContract.responseOutputOmissions[].kind` | The approved omission: encrypted reasoning ciphertext or an Anthropic thinking signature; visible reasoning and its summary are retained. |
+| `deploymentGroups[].projectionContract.responseOutputOmissions[].kind` | The approved loss. Encrypted reasoning, an Anthropic thinking signature or redacted thinking is left out while visible reasoning and its summary stay. `chat-block-order` moves blocks a buffered Chat message cannot place, under best effort only. |
 | `deploymentGroups[].projectionContract.responseOutputOmissions[].providerDialectId` | The actual selected native wire to which this omission applies. |
 | `deploymentGroups[].projectionContract.responseOutputOmissions[].reportCarrierId` | Complete fidelity report in headers when known before commitment, and terminal `x-tokedex-fidelity-v1` metadata for streams; never terminal buffering. |
 | `deploymentGroups[].projectionContract.behaviorCeiling` | The widest behavior set any Group on this projection may expose; a Group can only narrow it. |
@@ -560,7 +570,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deploymentGroups[].alwaysSendDefaultReasoningEffort` | Whether every member must receive the Group's explicit default when the caller omits reasoning controls. |
 | `deploymentGroups[].defaultReasoningSummary` | The authored summary default, applied after member admission to each member whose reasoning-summary binding admits the value. |
 | `deploymentGroups[].continuationPolicyId` | The reviewed rule that reconstructs conversation state on a continued turn, for every slice. |
-| `deploymentGroups[].operations` | The Group has one wire slice. It serves every member in `deploymentIds` order. |
+| `deploymentGroups[].operations` | One wire slice for each provider API the members use, ordered by the first member on each. A slice serves the members on its `providerDialectId`. |
 | `deploymentGroups[].operations[].operationId` | The canonical operation actually executed, which may differ from the client dialect’s default. |
 | `deploymentGroups[].operations[].providerDialectId` | The provider wire protocol the call is made in. |
 | `deploymentGroups[].operations[].nativeOperationId` | The exact provider operation invoked. |
@@ -577,7 +587,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deploymentGroups[].operations[].effectiveBehaviorBindings[].parameterBindings[].parameterDomainId` | The reviewed value domain that survived intersection for that parameter. |
 | `deploymentGroups[].operations[].effectiveBehaviorBindings[].parameterBindings[].parameterId` | The behavior parameter being bound. |
 | `deploymentGroups[].operations[].fidelityAdmission` | The fidelity policy this Group enforces at admission. |
-| `deploymentGroups[].operations[].fidelityAdmission.defaultMode` | The posture used when the caller asks for none; strict whenever no reviewed approval survived narrowing. |
+| `deploymentGroups[].operations[].fidelityAdmission.defaultMode` | Omitting the policy is equivalent to asking for `best_effort`. Exact-only Groups apply `strict` to either request. |
 | `deploymentGroups[].operations[].fidelityAdmission.requestModes` | The postures a caller may ask for here; strict is always among them. |
 | `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions` | The admitted losses, reachable only in best-effort; empty means every unsupported field is a rejection. |
 | `deploymentGroups[].projectionContract.targetOperationIds` | The closed extra canonical targets a Group on this projection may name; omission permits only the semantic operation. |
@@ -586,7 +596,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deploymentGroups[].projectionContract.fidelityCeiling.reportCarriers[].reportCarrierId` | The exact carrier the report is written to. |
 | `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].degradationId` | The adapter-owned rule this decision instantiates. |
 | `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].operationId` | The semantic operation the decision applies to. |
-| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].defaultEligible` | Optional literal `false`; excludes default derivation only, not approved `best_effort` execution or explicit requests. No fidelity header is required when another eligible decision preserves a `best_effort` default. |
+| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].defaultEligible` | Optional literal `false` retained in the sealed declaration. It does not distinguish omitted fidelity from explicit `best_effort`. |
 | `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].clientDialectId` | The client dialect whose convention is being answered. |
 | `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].reportCarrierId` | The carrier the disclosure is written to. |
 | `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].when` | The request condition that triggers the decision. |
@@ -601,7 +611,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deploymentGroups[].operations[].reviewedDegradationApprovals` | `CompiledDegradationDecisionSchema[]` |
 | `deploymentGroups[].operations[].reviewedDegradationApprovals[].degradationId` | `CompiledDegradationDecisionSchema.degradationId` |
 | `deploymentGroups[].operations[].reviewedDegradationApprovals[].operationId` | `CompiledDegradationDecisionSchema.operationId` |
-| `deploymentGroups[].operations[].reviewedDegradationApprovals[].defaultEligible` | Optional literal `false`; excludes default derivation only, not approved `best_effort` execution or explicit requests. No fidelity header is required when another eligible decision preserves a `best_effort` default. |
+| `deploymentGroups[].operations[].reviewedDegradationApprovals[].defaultEligible` | Optional literal `false` retained in the sealed declaration. It does not distinguish omitted fidelity from explicit `best_effort`. |
 | `deploymentGroups[].operations[].reviewedDegradationApprovals[].clientDialectId` | `CompiledDegradationDecisionSchema.clientDialectId` |
 | `deploymentGroups[].operations[].reviewedDegradationApprovals[].reportCarrierId` | `CompiledDegradationDecisionSchema.reportCarrierId` |
 | `deploymentGroups[].operations[].reviewedDegradationApprovals[].when` | `CompiledDegradationDecisionSchema.when` |
@@ -631,7 +641,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `projectionContracts[].trustedImplementationVersion` | Pins the exact reviewed build of that implementation. |
 | `projectionContracts[].requestInputOmissions` | Reviewed Chat history omissions, separate from provider request admission; actual unsigned reasoning echoes are omitted and disclosed before dispatch, including under strict. |
 | `projectionContracts[].responseOutputOmissions` | Reviewed output-only losses, separate from request admission; actual loss is disclosed even under strict. |
-| `projectionContracts[].responseOutputOmissions[].kind` | The approved omission: encrypted reasoning ciphertext or an Anthropic thinking signature; visible reasoning and its summary are retained. |
+| `projectionContracts[].responseOutputOmissions[].kind` | The approved loss. Encrypted reasoning, an Anthropic thinking signature or redacted thinking is left out while visible reasoning and its summary stay. `chat-block-order` moves blocks a buffered Chat message cannot place, under best effort only. |
 | `projectionContracts[].responseOutputOmissions[].providerDialectId` | The actual selected native wire to which this omission applies. |
 | `projectionContracts[].responseOutputOmissions[].reportCarrierId` | Complete fidelity report in headers when known before commitment, and terminal `x-tokedex-fidelity-v1` metadata for streams; never terminal buffering. |
 | `projectionContracts[].behaviorCeiling` | The widest behavior set any Group on this projection may expose; a Group can only narrow it. |
@@ -885,7 +895,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `manifests[].operations[].degradationRules` | Every loss this adapter knows how to take and disclose; a rule is inert until a tenant policy approves it. |
 | `manifests[].operations[].degradationRules[].degradationId` | Identifies the adapter-owned rule so tenant policy and compiled decisions can name it. |
 | `manifests[].operations[].degradationRules[].operationId` | Limits the rule to one semantic operation. |
-| `manifests[].operations[].degradationRules[].defaultEligible` | Optional literal `false`; excludes default derivation only, not approved `best_effort` execution or explicit requests. No fidelity header is required when another eligible decision preserves a `best_effort` default. |
+| `manifests[].operations[].degradationRules[].defaultEligible` | Optional literal `false` retained in the sealed declaration. It does not distinguish omitted fidelity from explicit `best_effort`. |
 | `manifests[].operations[].degradationRules[].when` | The exact request condition that triggers the rule. |
 | `manifests[].operations[].degradationRules[].when.canonicalPath` | The canonical request field the convention arrives on. |
 | `manifests[].operations[].degradationRules[].when.semanticFeatureId` | The closed client-dialect convention the rule answers for. |
@@ -960,6 +970,9 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `upstreamCapabilities[].native.messagesWire.omittedReasoning` | Reviewed upstream capability declaration, keyed by ProviderApi and upstream model; routes grant contracts and domains, and native records exact wire facts including absence. |
 | `upstreamCapabilities[].native.messagesWire.parallelToolUse` | Reviewed upstream capability declaration, keyed by ProviderApi and upstream model; routes grant contracts and domains, and native records exact wire facts including absence. |
 | `upstreamCapabilities[].native.messagesWire.stopSequences` | Reviewed upstream capability declaration, keyed by ProviderApi and upstream model; routes grant contracts and domains, and native records exact wire facts including absence. |
+| `upstreamCapabilities[].native.messagesWire.thinkingBudget` | Reviewed upstream capability declaration, keyed by ProviderApi and upstream model; routes grant contracts and domains, and native records exact wire facts including absence. |
+| `upstreamCapabilities[].native.messagesWire.reasoningEffort` | Reviewed upstream capability declaration, keyed by ProviderApi and upstream model; routes grant contracts and domains, and native records exact wire facts including absence. |
+| `upstreamCapabilities[].native.messagesWire.thinkingBudgetField` | Reviewed upstream capability declaration, keyed by ProviderApi and upstream model; routes grant contracts and domains, and native records exact wire facts including absence. |
 | `upstreamCapabilities[].native.messagesWire.toolChoice` | Reviewed upstream capability declaration, keyed by ProviderApi and upstream model; routes grant contracts and domains, and native records exact wire facts including absence. |
 | `upstreamCapabilities[].native.converseWire` | As `endpoints[].native.converseWire`. |
 | `upstreamCapabilities[].native.converseWire.namedToolChoice` | As `endpoints[].native.converseWire.namedToolChoice`. |
@@ -974,6 +987,8 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `upstreamCapabilities[].routes[].degradationIds` | Reviewed upstream capability declaration, keyed by ProviderApi and upstream model; routes grant contracts and domains, and native records exact wire facts including absence. |
 | `upstreamCapabilities[].routes[].nativeOperationId` | Reviewed upstream capability declaration, keyed by ProviderApi and upstream model; routes grant contracts and domains, and native records exact wire facts including absence. |
 | `upstreamCapabilities[].routes[].hostDefaultReasoningEffort` | The reviewed host's named omitted-effort default; compiled routes must preserve this fact exactly, including absence. |
+| `upstreamCapabilities[].routes[].optionalSchemaProperties` | When a closed JSON schema leaves properties optional, this route enforces it with `strict: true` (`with-strict`) or with the flag omitted (`without-strict`). Omission of the fact means unverified. |
+| `upstreamCapabilities[].routes[].strictSchemaRefuses` | The keywords and string formats this route refuses in a strict schema, of those most hosts take. Omission of the fact means it refuses none of them. |
 | `upstreamCapabilities[].routes[].thinkingBudgetLevels` | The reviewed host's budget for each named thinking level; compiled routes must preserve this fact exactly, including absence. |
 | `upstreamCapabilities[].routes[].thinkingBudgetLevels[].effort` | A named reasoning effort the route takes. |
 | `upstreamCapabilities[].routes[].thinkingBudgetLevels[].budgetTokens` | The thinking budget, in tokens, that the level stands for. |
@@ -1016,7 +1031,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `contracts[].trustedImplementationVersion` | Pins the exact reviewed build of that implementation. |
 | `contracts[].requestInputOmissions` | Reviewed Chat history omissions, separate from provider request admission; actual unsigned reasoning echoes are omitted and disclosed before dispatch, including under strict. |
 | `contracts[].responseOutputOmissions` | Reviewed output-only losses, separate from request admission; actual loss is disclosed even under strict. |
-| `contracts[].responseOutputOmissions[].kind` | The approved omission: encrypted reasoning ciphertext or an Anthropic thinking signature; visible reasoning and its summary are retained. |
+| `contracts[].responseOutputOmissions[].kind` | The approved loss. Encrypted reasoning, an Anthropic thinking signature or redacted thinking is left out while visible reasoning and its summary stay. `chat-block-order` moves blocks a buffered Chat message cannot place, under best effort only. |
 | `contracts[].responseOutputOmissions[].providerDialectId` | The actual selected native wire to which this omission applies. |
 | `contracts[].responseOutputOmissions[].reportCarrierId` | Complete fidelity report in headers when known before commitment, and terminal `x-tokedex-fidelity-v1` metadata for streams; never terminal buffering. |
 | `contracts[].behaviorCeiling` | The widest behavior set any Group on this projection may expose; a Group can only narrow it. |

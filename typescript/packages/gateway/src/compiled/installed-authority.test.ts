@@ -8,7 +8,7 @@ import { getCompiledProviderConfiguration } from '@tokedex/provider-runtime-asse
 const COMPILED_PROVIDER_CONFIGURATION = getCompiledProviderConfiguration();
 import { getInstalledComposition, validateCompiledAuthority } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { sealArtifact } from '@tokedex/provider-configuration/artifact-digests';
-import { provenInFull } from '../../../provider-configuration/dist/proof-cache.js';
+import { provenInFull } from '../../../provider-configuration/src/proof-cache.js';
 import { compileStoredAuthoring } from './authoring.js';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { testEnv } from '../test-env.fixtures.js';
@@ -145,11 +145,11 @@ describe('installed compiled authority admission', () => {
       installed.validate();
       assert.equal(installed.initialAdminConfiguration.compiled, admitted.input);
       const started = provenInFull();
-      // A stored closure with the installed authoring's whole content takes the proof already made, as a copy of its own.
+      // A stored closure with the installed authoring's whole content takes the proof already made, and no reader can alter it for the next.
       const compileStored = () => compileStoredAuthoring(structuredClone(installed.authoring), installed.memberRoots);
       const stored = compileStored();
       assert.deepEqual(stored, admitted.input);
-      stored.deploymentGroups.length = 0;
+      Reflect.set(stored.deploymentGroups, 'length', 0);
       assert.deepEqual(compileStored(), admitted.input);
       assert.equal(provenInFull(), started);
       // One that differs is compiled, and its output validated, here.

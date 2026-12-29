@@ -1,6 +1,5 @@
 import { canonicalJson, type JsonObject } from '@tokedex/core/ir';
-import { validateAnthropicMessageResponse } from './response-validation.js';
-import { validateAnthropicStreamEvent } from './stream-validation.js';
+import { validateAnthropicFallbackMessage, validateAnthropicFallbackStreamEvent } from './fallback-validation.js';
 
 export type AnthropicFallbackObservation =
   | { readonly kind: 'message'; readonly model: string; readonly usage: JsonObject; readonly boundaries: readonly { readonly index: number; readonly block: JsonObject }[]; readonly stopReason: string; readonly stopSequence?: string | null }
@@ -36,7 +35,7 @@ function selectedStopSequence(value: Record<string, unknown>): { readonly stopSe
 
 /** Detached checked evidence; this reader supplies no routing or target authority. */
 export function readAnthropicFallbackMessageObservation(raw: unknown): AnthropicFallbackObservation & { readonly kind: 'message' } {
-  validateAnthropicMessageResponse(raw);
+  validateAnthropicFallbackMessage(raw);
   const value = record(raw);
   const content = value['content'] as Record<string, unknown>[];
   return {
@@ -50,7 +49,7 @@ export function readAnthropicFallbackMessageObservation(raw: unknown): Anthropic
 export function readAnthropicFallbackStreamObservation(raw: unknown): AnthropicFallbackObservation | undefined {
   const value = record(raw);
   const type = value['type'];
-  validateAnthropicStreamEvent(typeof type === 'string' ? type : undefined, raw);
+  validateAnthropicFallbackStreamEvent(typeof type === 'string' ? type : undefined, raw);
   if (type === 'message_start') {
     const message = record(value['message']);
     return { kind: 'start', model: message['model'] as string, usage: selectedUsage(message['usage']) };

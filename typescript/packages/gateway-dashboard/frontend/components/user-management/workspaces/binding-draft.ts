@@ -1,8 +1,20 @@
-// The group bindings a person was saving when the page was left, kept for this
-// tab. Confirming it's you through an identity provider is a full page load,
-// which would otherwise drop the edit the person was asked to confirm.
+// The group bindings a person is editing: what stays theirs once the groups are
+// read again, and the edit they were saving when the page was left, kept for
+// this tab. Confirming it's you through an identity provider is a full page
+// load, which would otherwise drop the edit they were asked to confirm.
 
 import { parseBindings, type IdpBindingView } from '../../../../src/user-management/workspaces.js';
+import { keepListEdits } from '../use-draft.js';
+
+/** What the groups card shows and edits. */
+export interface BindingEdit {
+  readonly bindings: readonly IdpBindingView[];
+}
+
+/** The groups once they are read again: a group bound or removed here stays so, beside what changed elsewhere. */
+export function keepBindingEdits(shown: BindingEdit, from: BindingEdit, read: BindingEdit): BindingEdit {
+  return { bindings: keepListEdits(shown.bindings, from.bindings, read.bindings, (binding) => JSON.stringify([binding.providerId, binding.group])) };
+}
 
 export const BINDING_DRAFT_KEY = 'tokedex-idp-bindings-draft';
 

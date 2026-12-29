@@ -27,7 +27,7 @@ test("shipped compaction keys are covered only where the route has a context win
       )
       .map(([id]) => JSON.parse(id) as [string, string, string, string]);
   const shipped = covered();
-  const seeded = shipped.find((id) => id[2] === "agent-seed");
+  const seeded = shipped.find((id) => id[2] === "agent-summarize");
   assert.ok(seeded);
   const [provider, wire, , model] = seeded;
   const keysFor = (ids: ReturnType<typeof covered>) =>

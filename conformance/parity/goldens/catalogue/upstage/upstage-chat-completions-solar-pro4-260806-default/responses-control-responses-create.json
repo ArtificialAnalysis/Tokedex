@@ -22,6 +22,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "upstage-chat-completions--solar-pro4-260806--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"upstage:openai-chat\"}",
           "x-tokedex-model": "solar-pro4-260806",
           "x-tokedex-provider": "upstage",
           "x-tokedex-strategy": "routing.single.v1"

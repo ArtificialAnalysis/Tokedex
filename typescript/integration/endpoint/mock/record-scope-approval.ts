@@ -1,4 +1,3 @@
-import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import { createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { isDeepStrictEqual } from "node:util";
@@ -65,10 +64,9 @@ export function recordScopeEnvelope(scope: Scope) {
 /** Agent cells a record scope admits only under declared per-request bounds. */
 const BOUNDED_AGENT_SCENARIOS = Object.freeze([
   "agent-native-compaction",
-  "agent-native-compaction-phased",
   "agent-tool-turn",
 ]);
-const BOUNDED_AGENT_CLIENTS = Object.freeze(["codex-cli", "stirrup-agent"]);
+const BOUNDED_AGENT_CLIENTS = Object.freeze(["stirrup-agent"]);
 
 export const boundedAgentCell = (
   scope: Pick<Scope, "recordBounds">,
@@ -816,7 +814,7 @@ export function validateRecordScopeApproval(
       ))
   )
     throw new Error(
-      "record scope approval supports only maintained strict native curl one-shot/continuation cells, and codex-cli or stirrup-agent cells when the scope declares its output cap and byte bound",
+      "record scope approval supports only maintained strict native curl one-shot/continuation cells, and stirrup-agent cells when the scope declares its output cap and byte bound",
     );
   for (const cell of approval.envelope) {
     const scoped = context.scope.cells.find(
@@ -838,8 +836,9 @@ export function validateRecordScopeApproval(
       !group ||
       (!indexRecord &&
         !boundedAgentCell(context.scope, scoped) &&
-        group.clientDialectId !==
-          singleWireOperation(group).providerDialectId) ||
+        group.operations.some(
+          (slice) => slice.providerDialectId !== group.clientDialectId,
+        )) ||
       group.routing.fallbackRules.length ||
       group.routing.maxTotalNativeAttempts !== 1
     )

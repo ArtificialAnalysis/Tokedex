@@ -610,10 +610,10 @@ export function describeAccessStoreConformance(label: string, factory: AccessSto
       assert.equal(await store.ephemeral.compareAndSet('identity', 'session', 'ses_1', created.version, session('ses_1', { body: { step: 2 } })), true);
       const next = await store.ephemeral.get('identity', 'session', 'ses_1', BEFORE_EXPIRY);
       assert.deepEqual(next, { ...session('ses_1', { body: { step: 2 } }), version: created.version + 1 });
-      await assert.rejects(store.ephemeral.compareAndSet('identity', 'session', 'ses_1', next!.version, session('ses_2')), TypeError);
-      assert.equal(await store.ephemeral.compareAndSet('identity', 'session', 'ses_1', next!.version, null), true);
+      await assert.rejects(store.ephemeral.compareAndSet('identity', 'session', 'ses_1', next.version, session('ses_2')), TypeError);
+      assert.equal(await store.ephemeral.compareAndSet('identity', 'session', 'ses_1', next.version, null), true);
       assert.equal(await store.ephemeral.get('identity', 'session', 'ses_1', BEFORE_EXPIRY), undefined);
-      assert.equal(await store.ephemeral.compareAndSet('identity', 'session', 'ses_1', next!.version, null), false, 'single-use: the second consume fails');
+      assert.equal(await store.ephemeral.compareAndSet('identity', 'session', 'ses_1', next.version, null), false, 'single-use: the second consume fails');
 
       const expiring = await store.ephemeral.put(session('ses_3'));
       clock.ms = Date.parse(AT_EXPIRY);
@@ -636,8 +636,8 @@ export function describeAccessStoreConformance(label: string, factory: AccessSto
       assert.equal(await store.ephemeral.replace('identity', 'session', 'ses_1', old.version, session('ses_3')), false, 'the old record is gone');
 
       const race = await Promise.all([
-        store.ephemeral.replace('identity', 'session', 'ses_2', rotated!.version, session('ses_3')),
-        store.ephemeral.replace('identity', 'session', 'ses_2', rotated!.version, session('ses_4')),
+        store.ephemeral.replace('identity', 'session', 'ses_2', rotated.version, session('ses_3')),
+        store.ephemeral.replace('identity', 'session', 'ses_2', rotated.version, session('ses_4')),
       ]);
       assert.equal(race.filter(Boolean).length, 1);
       const survivors = await store.ephemeral.listByParent('identity', 'session', 'usr_1', BEFORE_EXPIRY, 10);

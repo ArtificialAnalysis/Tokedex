@@ -1,5 +1,7 @@
 //! Native Gemini caller-side admission and projection.
-use super::{bad, fields, object, serial, typed_request};
+use super::{bad, fields, object, projection_error, serial, typed_request};
+use crate::canonical::names_caller;
+use crate::shared::unknown_event::leave_out_event;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use tokedex_core::{
@@ -597,9 +599,25 @@ fn function(item: &Value, args: &Value) -> Result<Value> {
     add_signature(item, &mut p);
     Ok(p)
 }
+/// Refuse an item no Gemini Part can say.
+///
+/// A function call has no field for the program that made it or for its namespace, and the client
+/// could not send either back. A hosted search is told of in the text and its grounding.
+fn check_has_part(item: &Value, index: u64) -> Result<()> {
+    let feature = match item["type"].as_str() {
+        Some("function_call") if item["namespace"].is_null() && !names_caller(item) => {
+            return Ok(());
+        }
+        Some("function_call") => "function-call metadata outside Gemini functionCall".to_owned(),
+        Some("message" | "reasoning" | "web_search_call") => return Ok(()),
+        kind => format!("{} output", kind.unwrap_or("unknown")),
+    };
+    Err(projection_error(&format!("$.output[{index}]"), &feature))
+}
 fn parts(output: &Value) -> Result<Vec<Value>> {
     let mut parts = vec![];
-    for item in array(output)? {
+    for (index, item) in (0..).zip(array(output)?) {
+        check_has_part(item, index)?;
         if item["type"] == "function_call" {
             parts.push(function(item, &item["arguments"])?);
         } else if item["type"] == "reasoning" || item["role"] == "assistant" {
@@ -607,14 +625,7 @@ fn parts(output: &Value) -> Result<Vec<Value>> {
                 let mut part = match p["type"].as_str() {
                     Some("output_text") => json!({"text":p["text"]}),
                     Some("reasoning_text") => json!({"text":p["text"],"thought":true}),
-                    Some("output_media") if p["source"]["type"] == "base64" => {
-                        json!({"inlineData":{"mimeType":p["source"]["mediaType"],"data":p["source"]["data"]}})
-                    }
-                    Some("output_media") if p["source"]["type"] == "url" => {
-                        let mut s = json!({"fileUri":p["source"]["url"]});
-                        fields(&p["source"], &mut s, &[("mediaType", "mimeType")]);
-                        json!({"fileData":s})
-                    }
+                    Some("output_media") => media_part(p)?,
                     _ => return Err(bad("output", "unsupported Gemini output part")),
                 };
                 add_signature(p, &mut part);
@@ -623,6 +634,20 @@ fn parts(output: &Value) -> Result<Vec<Value>> {
         }
     }
     Ok(parts)
+}
+fn media_part(part: &Value) -> Result<Value> {
+    let source = &part["source"];
+    match source["type"].as_str() {
+        Some("base64") => {
+            Ok(json!({"inlineData":{"mimeType":source["mediaType"],"data":source["data"]}}))
+        }
+        Some("url") => {
+            let mut file = json!({"fileUri":source["url"]});
+            fields(source, &mut file, &[("mediaType", "mimeType")]);
+            Ok(json!({"fileData":file}))
+        }
+        _ => Err(bad("output", "unsupported Gemini output part")),
+    }
 }
 fn add_usage(frame: &mut Value, usage: Option<&Value>, ext: &Value) -> Result<()> {
     if let Some(native) = ext.get("usageMetadata") {
@@ -678,7 +703,10 @@ fn frame(response: &Value, terminal: bool) -> Result<Value> {
         cand["content"] = json!({"role":"model","parts":parts(&response["output"])?});
     }
     let term = &response["termination"];
-    if let Some(r) = term["nativeReason"].as_str() {
+    if tokedex_core::schema_failure::is_schema_failure(term) {
+        cand["finishReason"] = json!("MAX_TOKENS");
+        cand["finishMessage"] = json!(tokedex_core::schema_failure::FINISH_MESSAGE);
+    } else if let Some(r) = term["nativeReason"].as_str() {
         cand["finishReason"] = json!(r);
     } else if let Some(r) = term["reason"].as_str() {
         cand["finishReason"] = json!(match r {
@@ -722,8 +750,11 @@ impl GeminiProjector {
         let id = e["itemId"].as_str().unwrap_or("");
         let part = match e["type"].as_str() {
             Some("response.created") => return Ok(vec![]),
-            Some("response.output_item.added") if e["item"]["type"] == "function_call" => {
-                self.calls.insert(idx, e["item"].clone());
+            Some("response.output_item.added") => {
+                check_has_part(&e["item"], idx)?;
+                if e["item"]["type"] == "function_call" {
+                    self.calls.insert(idx, e["item"].clone());
+                }
                 return Ok(vec![]);
             }
             Some("response.provider_replay_state.added")
@@ -749,6 +780,14 @@ impl GeminiProjector {
                     .ok_or_else(|| bad("functionCall", "missing call"))?,
                 &e["value"],
             )?,
+            // Media arrives whole. Text and thoughts open empty and follow as deltas.
+            Some("response.content_part.added") if e["part"]["type"] == "output_media" => {
+                media_part(&e["part"])?
+            }
+            Some("opaque") => {
+                leave_out_event(&e)?;
+                return Ok(vec![]);
+            }
             Some("response.completed" | "response.incomplete" | "response.failed") => {
                 return Ok(vec![frame(&e["response"], true)?]);
             }
@@ -872,5 +911,62 @@ impl GeminiInvocationProjector {
             }
         }
         Ok(frames)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refuses_an_item_no_gemini_part_can_say() {
+        let call = |extra: Value| {
+            let mut item = json!({"type":"function_call","id":"fc","idSource":"provider","callId":"c","callIdSource":"router","name":"lookup","arguments":"{}","assistantMessageId":"m"});
+            item.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            item
+        };
+        let direct = call(json!({"caller":{"type":"direct"}}));
+        assert_eq!(
+            parts(&json!([direct])).unwrap(),
+            [json!({"functionCall":{"name":"lookup","args":{}}})]
+        );
+        for (item, feature) in [
+            (
+                call(json!({"caller":{"type":"program","caller_id":"p"}})),
+                "function-call metadata",
+            ),
+            (call(json!({"namespace":"crm"})), "function-call metadata"),
+            (
+                json!({"type":"custom_tool_call","id":"ct","idSource":"provider","callId":"c","callIdSource":"router","name":"n","input":"x","assistantMessageId":"m"}),
+                "custom_tool_call output",
+            ),
+        ] {
+            let error = parts(&json!([item])).unwrap_err().to_string();
+            assert!(error.contains(feature), "{error}");
+            let event = serde_json::from_value(json!({"type":"response.output_item.added","sequenceNumber":1,"responseId":"r","outputIndex":0,"item":item})).unwrap();
+            let error = GeminiProjector::default()
+                .project(&event)
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(feature), "{error}");
+        }
+    }
+
+    #[test]
+    fn failed_schema_names_the_reason_on_the_last_candidate() {
+        let response = json!({"termination":{"reason":"length","nativeReason":"schema_enforcement_failed"},"output":[]});
+        for streamed in [false, true] {
+            let wire = frame(&response, streamed).unwrap();
+            let candidate = &wire["candidates"][0];
+            assert_eq!(candidate["finishReason"], "MAX_TOKENS");
+            assert!(
+                candidate["finishMessage"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("schema_enforcement_failed:")
+            );
+        }
     }
 }

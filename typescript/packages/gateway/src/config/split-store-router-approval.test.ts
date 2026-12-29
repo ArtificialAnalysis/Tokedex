@@ -14,7 +14,7 @@ test('saved router plan approvals bind cold and warm reads to the issuing catalo
   const savedOperator = JSON.parse(await readFile(f.path, 'utf8')) as Record<string, unknown>;
   const catalogueBeforePublication = catalogueBefore.storePublicationId;
   // The approval records what the approved plan serves, so a later build compares router-scoped keys with it.
-  const approvedSummary = exposureSummaryOf(installed.resolve!(edit), installed.detachedRouters!);
+  const approvedSummary = exposureSummaryOf(installed.resolve(edit), installed.detachedRouters!);
   assert.deepEqual((savedOperator['detachedPlanApproval'] as { exposureSummary?: unknown }).exposureSummary, approvedSummary);
 
   // An unrelated settings save on the approving store must not leave it trusting

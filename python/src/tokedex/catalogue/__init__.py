@@ -143,11 +143,8 @@ def _index(values: list[Json], field: str, version: str | None = None) -> dict[s
 
 
 def single_wire_operation(group: Json) -> Json:
-    """The Group's one wire slice.
-
-    Every compiled Group is served from exactly one until members on different native
-    wires are, so a Group with more is refused here rather than read as its first slice.
-    """
+    """The one wire slice of a Group that has only one. A Group with more is refused here
+    rather than read as its first slice: use member_slice once a member is known."""
     operations = group.get("operations")
     count = len(operations) if is_array(operations) else 0
     if not is_array(operations) or count != 1:
@@ -161,18 +158,33 @@ def single_wire_operation(group: Json) -> Json:
     return operation
 
 
-def member_slice(group: Json, deployment_id: str) -> Json:
-    """The wire slice that serves one of the Group's members.
+def group_slices(group: Json) -> list[Json]:
+    """A Group's wire slices, checked before any is read: at least one, none naming members."""
+    operations = group.get("operations")
+    if not is_array(operations) or not operations:
+        raise ValueError("compiled Group has no wire slice")
+    if any(not is_object(wire) or "deploymentIds" in wire for wire in operations):
+        raise ValueError("expected a wire slice without deploymentIds")
+    return cast(list[Json], operations)
 
-    Code that runs once a member is chosen reads its slice here, so serving members
-    on several wires changes this lookup rather than its callers.
-    """
+
+def member_slice(group: Json, deployment: Json) -> Json:
+    """The wire slice that serves one of the Group's members. A Group has at most one slice
+    per provider dialect, so the member's own dialect names it."""
     members = group.get("deploymentIds")
-    if not is_array(members) or deployment_id not in members:
+    identifier = deployment["deploymentId"]
+    if not is_array(members) or identifier not in members:
         raise ValueError(
-            f"Deployment {deployment_id} is not a member of Deployment Group {group['groupId']}"
+            f"Deployment {identifier} is not a member of Deployment Group {group['groupId']}"
         )
-    return single_wire_operation(group)
+    dialect = deployment_operation(deployment)["providerDialectId"]
+    slices = [slice for slice in group["operations"] if slice["providerDialectId"] == dialect]
+    if len(slices) != 1:
+        raise ValueError(
+            f"Deployment Group {group['groupId']} has {len(slices)} wire slices for {dialect}; "
+            "each member is served from exactly one"
+        )
+    return cast(Json, slices[0])
 
 
 def deployment_operation(deployment: Json) -> Json:
@@ -316,9 +328,18 @@ def hydrate_compiled(section: Json, registries: Json) -> Json:
         group["routingStrategy"] = lookup(
             routing, group.pop("routingStrategyRef"), "routingStrategy"
         )
-        operation = single_wire_operation(group)
-        members = [deployments[key] for key in group_member_ids(group, deployments)]
-        group["operations"] = [approvals(operation, members[0], members)]
+        slices = group_slices(group)
+        served = [
+            (deployments[key], member_slice(group, deployments[key]))
+            for key in group_member_ids(group, deployments)
+        ]
+        hydrated: list[Json] = []
+        for operation in slices:
+            members = [member for member, wire in served if wire is operation]
+            if not members:
+                raise ValueError("compiled wire slice serves no member")
+            hydrated.append(approvals(operation, members[0], members))
+        group["operations"] = hydrated
     for group in source.get("modelGroups", []):
         if "modelGroupStrategyRef" in group:
             group["modelGroupStrategy"] = strategy(group.pop("modelGroupStrategyRef"))

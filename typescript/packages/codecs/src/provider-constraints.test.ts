@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import { fidelityDecision, fidelityReport, providerEgressContext, type CanonicalResponseRequest, type ProviderProfile } from '@tokedex/core/ir';
-import {
-  ANTHROPIC_MESSAGES_PROFILE,
-  analyzeAnthropicRequest as analyzeAnthropicRequestCanonical,
-  encodeAnthropicRequest as encodeAnthropicRequestCanonical,
-} from './anthropic/canonical.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from './anthropic/provider/profile.js';
+import { analyzeAnthropicRequest as analyzeAnthropicRequestCanonical } from './anthropic/provider/analyze-request.js';
+import { encodeAnthropicRequest as encodeAnthropicRequestCanonical } from './anthropic/provider/encode-request.js';
 import { messagesWireForModel } from './anthropic/messages-wire.fixtures.js';
 
 function analyzeAnthropicRequest(request: CanonicalResponseRequest, profile: ProviderProfile) {

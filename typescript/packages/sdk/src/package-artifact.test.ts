@@ -37,8 +37,10 @@ import {
 const run = promisify(execFile);
 const PACKAGE_ROOT = dirname(fileURLToPath(new URL("./", import.meta.url)));
 const TYPESCRIPT_ROOT = dirname(dirname(PACKAGE_ROOT));
-const REPOSITORY_ROOT = dirname(TYPESCRIPT_ROOT);
-const pnpmCli = process.env.npm_execpath;
+// A standalone pnpm names its binary here, which Node can't run.
+const pnpmCli = /\.[cm]?js$/u.test(process.env.npm_execpath ?? "")
+  ? process.env.npm_execpath
+  : undefined;
 const workerPackages = [
   "anthropic",
   "bedrock",
@@ -549,6 +551,10 @@ const richProviders = {
   'bitdeer.messages': {
     credential: ['authorization', 'Bearer synthetic-bitdeer-key'],
     create: (_cell, fetch) => anthropic({ baseUrl: 'https://api-inference.bitdeer.ai', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-bitdeer-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 131_072, fetch }),
+  },
+  'togetherai.messages': {
+    credential: ['authorization', 'Bearer synthetic-togetherai-key'],
+    create: (_cell, fetch) => anthropic({ baseUrl: 'https://api.together.ai', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-togetherai-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 1_000_000, fetch }),
   },
   'digitalocean.openai-compatible': {
     credential: ['authorization', 'Bearer synthetic-digitalocean-key'],
@@ -1189,6 +1195,9 @@ function installConsumer(): Promise<string> {
           `file:${filename}`,
         ]),
       ]);
+      const { packageManager } = JSON.parse(
+        await readFile(join(TYPESCRIPT_ROOT, "package.json"), "utf8"),
+      ) as { readonly packageManager: string };
       await writeFile(
         join(consumer, "package.json"),
         `${JSON.stringify(
@@ -1196,6 +1205,8 @@ function installConsumer(): Promise<string> {
             name: "sdk-package-consumer",
             private: true,
             type: "module",
+            // Outside the workspace a newer global pnpm would run instead, and it ignores the overrides below.
+            packageManager,
             pnpm: { overrides },
           },
           null,

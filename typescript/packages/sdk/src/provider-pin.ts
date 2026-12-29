@@ -21,6 +21,8 @@ export interface Served {
   readonly deployment?: string;
   /** The routing strategy that chose it, such as `routing.ordered.v1`. */
   readonly strategy?: string;
+  /** Why the call used a different provider API from the preferred one. */
+  readonly apiSelection?: string;
 }
 
 /**
@@ -98,7 +100,8 @@ export function servedFromHeaders(headers: Headers): Served | undefined {
   if (provider === null || upstreamModel === null) return undefined;
   const deployment = headers.get('x-tokedex-deployment');
   const strategy = headers.get('x-tokedex-strategy');
-  return Object.freeze({ provider, upstreamModel, ...(deployment === null ? {} : { deployment }), ...(strategy === null ? {} : { strategy }) });
+  const apiSelection = headers.get('x-tokedex-api-selection');
+  return Object.freeze({ provider, upstreamModel, ...(apiSelection === null ? {} : { apiSelection }), ...(deployment === null ? {} : { deployment }), ...(strategy === null ? {} : { strategy }) });
 }
 
 /** Who served, from the receipt an embedded call's serving deployment issues. */
@@ -115,7 +118,7 @@ export function servedFromReceipt(index: DisclosureIndex, receipt: CompiledServi
 /** A gateway's `provider_not_served` body, in any of its dialect envelopes. */
 export function providerNotServedFrom(error: Readonly<Record<string, unknown>> | undefined, message: string, requested: readonly string[]): ProviderNotServedError | undefined {
   if (error === undefined) return undefined;
-  const list = (value: unknown): readonly string[] | undefined => Array.isArray(value) && value.every((item) => typeof item === 'string') ? value as string[] : undefined;
+  const list = (value: unknown): readonly string[] | undefined => Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : undefined;
   if (error.code === 'provider_not_served') return new ProviderNotServedError(message, requested, list(error.providers) ?? []);
   // Gemini's envelope carries the refusal as an ErrorInfo detail, its providers comma-separated.
   const details = Array.isArray(error.details) ? error.details as unknown[] : [];

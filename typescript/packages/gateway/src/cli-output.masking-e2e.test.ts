@@ -141,21 +141,8 @@ describe('startup output masking, end-to-end', () => {
     }
     assert.ok(read > 0, 'every artifact vanished before it could be scanned — the scan proved nothing');
 
-    // Guard the guard: the store really does hold the secrets, so a scan that
-    // found nothing anywhere would be caught as broken rather than read as a pass.
-    //
-    // Sealed custody SPLIT THIS ASSERTION IN TWO, and the split is the finding.
-    // It used to require ALL THREE sentinels to be present in the store — which
-    // was true, and was the defect: the provider key sat in `~/.tokedex/
-    // config.json` in the clear while the boot banner advertised a KEK file.
-    // The provider key is now an envelope, so demanding its plaintext
-    // would be demanding the leak back.
-    // THE STORE HOLDS NO SENTINEL EITHER, now virtual keys are verifier-only. This loop used to
-    // REQUIRE each one to be present — the store was the documented exception,
-    // and the requirement was what stopped a scan that found nothing anywhere
-    // from reading as a pass. Sealed provider keys, the master-key verifier and verifier-only virtual keys removed the three exceptions one
-    // at a time; with none left, the honest assertion is the inverse, and the
-    // vacuous-pass guard moves to the presence pairs below.
+    // THE STORE HOLDS NO SENTINEL: the provider key is sealed, and the master key
+    // and virtual keys are held as verifiers.
     const store = await readFile(storePath, 'utf8');
     for (const [label, value] of SENTINELS) {
       assert.equal(store.includes(value), false, `the ${label} is still at rest in the store`);

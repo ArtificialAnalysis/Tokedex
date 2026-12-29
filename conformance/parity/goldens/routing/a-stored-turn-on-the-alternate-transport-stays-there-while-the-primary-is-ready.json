@@ -23,6 +23,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "google-generate-content--gemma-4-26b-a4b-it--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"google:ai-studio:gemini\"}",
           "x-tokedex-model": "gemma-4-26b-a4b-it",
           "x-tokedex-provider": "google",
           "x-tokedex-strategy": "routing.single.v1"
@@ -91,6 +92,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "google-generate-content--gemma-4-26b-a4b-it--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"google:ai-studio:gemini\"}",
           "x-tokedex-model": "gemma-4-26b-a4b-it",
           "x-tokedex-provider": "google",
           "x-tokedex-strategy": "routing.single.v1"
@@ -290,5 +292,5 @@
       }
     ]
   },
-  "caseDigest": "c2d72baac7f8a86834c28673b965b6f95f9f4790db1d2d2d0c353cd7e151b77b"
+  "caseDigest": "5d9637637ffc9f8f3411d1df6c81dd38445d04b878317c3210e60b290199ac7f"
 }

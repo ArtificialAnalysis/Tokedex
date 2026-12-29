@@ -1,8 +1,10 @@
 // Converted from scripts/sdk-runtime/native-cases.mjs: the gateway reference driver
 // evaluates these against the installed catalogue and writes each entry to
 // conformance/parity/cases as language-neutral JSON.
-/* eslint-disable @typescript-eslint/no-explicit-any -- cases are built and edited as plain JSON */
 import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
+import assert from 'node:assert/strict';
+
+import type { ReferenceRun } from './gateway.fixtures.js';
 import { nativeFixture, nativeRequest as request, nativeResources, nativeToolFixture } from './upstream.fixtures.js';
 import type { NativeData } from './authority.fixtures.js';
 
@@ -210,7 +212,7 @@ export function nativeGeminiCases({ geminiCell: cell, cells }: NativeData): any[
     ['unknown populated part', withParts([{ text: 'one' }, { unknownPart: 'two' }]), false],
     ['empty provider call id', withParts([{ functionCall: { name: 'lookup', args: {}, id: '' } }]), false],
     ['malformed usage details', { ...body, usageMetadata: { ...body.usageMetadata, promptTokensDetails: 'TEXT' } }, false],
-    ['unrecognized usage counter', { ...body, usageMetadata: { ...body.usageMetadata, unrecognizedCount: 1 } }, false],
+    ['unrecognized usage counter', { ...body, usageMetadata: { ...body.usageMetadata, unrecognizedCount: 1 } }, true],
   ];
   for (const [name, json, accepted] of samples) {
     cases.push({ name: `Gemini provider ${name}`, cell, operation: 'native.generate_content.create', input, fixtures: [{ json }], accepted, calls: 1 });
@@ -237,6 +239,31 @@ export function nativeGeminiCases({ geminiCell: cell, cells }: NativeData): any[
       cell: address, operation: `native.${nativeResources[address.clientDialect]}.${stream ? 'stream' : 'create'}`,
       input: request(address, stream), fixtures: [stream ? { text: frame(packet) } : { json: packet }], accepted: true,
     });
+  }
+  // A client that writes the call back from its own tool schema fills in the schema's default. The signed call goes back as Gemini made it.
+  const parameters = { type: 'object', properties: { key: { type: 'string' }, all: { type: 'boolean', default: false } }, required: ['key'] };
+  for (const address of [cell, ...cells.filter((entry: any) => entry.name === 'google' && entry.clientDialect === 'openai.responses')]) {
+    const gemini = address === cell;
+    const asked = { role: 'user', content: 'Look it up.' };
+    const turns = (args: object): readonly [object, object] => gemini
+      ? [{ contents: [{ role: 'user', parts: [{ text: 'Look it up.' }] }] }, { contents: [{ role: 'user', parts: [{ text: 'Look it up.' }] },
+        { role: 'model', parts: [{ functionCall: { id: 'call_fixture', name: 'lookup', args }, thoughtSignature: 'U0lHTkVE' }] },
+        { role: 'user', parts: [{ functionResponse: { id: 'call_fixture', name: 'lookup', response: { output: 'found' } } }] }] }]
+      : [{ input: [asked] }, { input: [asked, { type: 'function_call', call_id: '$nativeCallId', name: 'lookup', arguments: JSON.stringify(args) },
+        { type: 'function_call_output', call_id: '$nativeCallId', output: 'found' }] }];
+    const tools = gemini ? [{ functionDeclarations: [{ name: 'lookup', parametersJsonSchema: parameters }] }] : [{ type: 'function', name: 'lookup', parameters }];
+    for (const stream of [false, true]) for (const [kind, all] of [['default', false], ['other value than the default', true]] as const) {
+      const operation = `native.${gemini ? 'generate_content' : nativeResources[address.clientDialect]}.${stream ? 'stream' : 'create'}`;
+      cases.push({
+        name: `${address.clientDialect} signed tool call back with the ${kind} filled in ${stream ? 'stream' : 'create'}`, cell: address, operation, accepted: !all, calls: all ? 1 : 2,
+        steps: turns({ all, key: 'value' }).map((turn) => ({ operation, input: { model: address.model, tools, ...turn } })),
+        fixtures: [nativeToolFixture(address, stream), nativeFixture(address, stream, 'lookup complete')],
+        ...(all ? {} : { checkGateway: ({ upstream }: ReferenceRun) => {
+          const part = (upstream[1]!.body as any).contents.flatMap((turn: any) => turn.parts).find((entry: any) => entry.functionCall !== undefined);
+          assert.deepEqual([part.functionCall.args, part.thoughtSignature], [{ key: 'value' }, 'U0lHTkVE']);
+        } }),
+      });
+    }
   }
   return cases;
 }
@@ -284,7 +311,8 @@ export function nativeScalarCases({ cells, authority }: NativeData): any[] {
     ['null limit uses legacy limit', { max_completion_tokens: null, max_tokens: 8.5 }, true],
     ['invalid preferred limit shadows legacy limit', { max_completion_tokens: 'invalid', max_tokens: 3 }, true],
     ['ignore mistyped controls', { top_p: false, seed: '8', logprobs: 1, top_logprobs: '1', parallel_tool_calls: null, max_tokens: '99' }, true],
-    ...['frequency_penalty', 'presence_penalty', 'unknown_fixture'].map((key) => [`unsupported null ${key}`, { [key]: null }, false]),
+    ...['frequency_penalty', 'presence_penalty'].map((key) => [`null ${key}`, { [key]: null }, true]),
+    ['unsupported null unknown_fixture', { unknown_fixture: null }, false],
   ];
   const chat = cases.map(([label, fields, accepted]: any) => ({
     name: `Chat scalar ${label}`, operation: 'native.chat.completions.create', cell,
@@ -391,12 +419,12 @@ export function nativePresenceCases({ cells }: NativeData): any[] {
     const nested: any[] = responses ? [
       ['message status and extension', { input: [{ type: 'message', role: 'user', content: 'hi', status: 'completed', fixture_extra: 1 }] }, true],
       ['empty reasoning and foreign text option', { reasoning: {}, text: { fixture_extra: true } }, true],
-      ['null effort', { reasoning: { effort: null } }, false],
+      ['null effort', { reasoning: { effort: null } }, true],
     ] : messages ? [
       ['nullable optional controls', { top_k: null, service_tier: null, cache_control: null, container: null }, true],
       ['service tier', { service_tier: 'standard_only' }, true],
     ] : [
-      ['null stop', { stop: null }, false], ['null response format', { response_format: null }, false],
+      ['null stop', { stop: null }, true], ['null response format', { response_format: null }, false],
       ['unsupported extended effort', { reasoning_effort: 'minimal' }, false],
       ['native message extensions', { messages: [{ role: 'user', content: [{ type: 'text', text: 'hi', fixture_extra: true }], fixture_extra: true }] }, true],
       ['null function description', { tools: [{ type: 'function', function: { name: 'lookup', description: null } }] }, true],
@@ -496,7 +524,9 @@ export function nativeGeminiMetadataCases({ geminiCell: cell }: NativeData): any
     }, true],
     ...[{ finishMessage: {} }, { avgLogprobs: '-0.2' }, { citationMetadata: [] }].map((fields: any) =>
       ['invalid ' + Object.keys(fields)[0], { candidates: [{ ...candidate, ...fields }] }, false]),
-    ...[null, { name: 'unknown' }, { message: 12 }].map((modelStatus: any) =>
+    // A member nobody has named is left out.
+    ['invalid modelStatus {"name":"unknown"}', { modelStatus: { name: 'unknown' } }, true],
+    ...[null, { message: 12 }].map((modelStatus: any) =>
       ['invalid modelStatus ' + JSON.stringify(modelStatus), { modelStatus }, false]),
   ];
   return [...cases, ...samples.map(([name, fields, accepted]: any) => ({

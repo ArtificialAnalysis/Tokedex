@@ -61,14 +61,14 @@ export function assertCompiledCompactionDiscovery(
 const PREFLIGHT_CHECKS: readonly RouterPreflightAssertion[] = Object.freeze([
   {
     name: "target configuration",
-    assert: (probes: RouterProbes, state: RouterPreflightState) => {
+    assert: (probes: RouterProbes) => {
       assert.equal(probes.target.kind, "router");
       assert.equal(probes.target.protocol, "router");
     },
   },
   {
     name: "health",
-    assert: (probes: RouterProbes, state: RouterPreflightState) => {
+    assert: (probes: RouterProbes) => {
       assert.equal(probes.health.status, 200);
       assertJsonContent(probes.health, "health");
       assert.equal(probes.health.payload?.ok, true);
@@ -83,7 +83,7 @@ const PREFLIGHT_CHECKS: readonly RouterPreflightAssertion[] = Object.freeze([
   },
   {
     name: "readiness and release identity",
-    assert: (probes: RouterProbes, state: RouterPreflightState) => {
+    assert: (probes: RouterProbes) => {
       assert.equal(probes.ready.status, 200);
       assertJsonContent(probes.ready, "readyz");
       assertJsonContent(probes.version, "version");
@@ -159,7 +159,7 @@ const PREFLIGHT_CHECKS: readonly RouterPreflightAssertion[] = Object.freeze([
   },
   {
     name: "missing authentication envelope",
-    assert: (probes: RouterProbes, state: RouterPreflightState) => {
+    assert: (probes: RouterProbes) => {
       const expected = probes.target.capabilities.unauthenticated;
       assert.equal(probes.missingAuth.status, expected.status);
       assertJsonContent(probes.missingAuth, "missing authentication");

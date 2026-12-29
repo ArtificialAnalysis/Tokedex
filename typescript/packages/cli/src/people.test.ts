@@ -114,13 +114,13 @@ async function fixture() {
   const directory = await mkdtemp(join(tmpdir(), 'cli-people-'));
   const requests: { method: string | undefined; path: string | undefined; body: unknown }[] = [];
   let reply: unknown = person; let status = 200; let beforeReply = () => {};
-  const server = createServer(async (req, res) => {
+  const server = createServer((req, res) => void (async () => {
     const chunks: Buffer[] = []; for await (const chunk of req) chunks.push(Buffer.from(chunk));
     const raw = Buffer.concat(chunks).toString('utf8');
     requests.push({ method: req.method, path: req.url, body: raw ? JSON.parse(raw) : null });
     beforeReply();
     res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(reply));
-  });
+  })());
   await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   const address = server.address(); assert.ok(address && typeof address !== 'string');
   return { directory, requests, env: { TOKEDEX_HOST: `http://127.0.0.1:${address.port}`, TOKEDEX_TOKEN: bearer,
@@ -551,7 +551,7 @@ test('public CLI reaches an assembled disposable gateway: raw invitation custody
   const directory = await mkdtemp(join(tmpdir(), 'cli-people-gateway-'));
   const requests: { method: string; path: string; status: number }[] = [];
   const mintedLinks: string[] = [];
-  const server = createServer(async (req, res) => {
+  const server = createServer((req, res) => void (async () => {
     const chunks: Buffer[] = []; for await (const chunk of req) chunks.push(Buffer.from(chunk));
     const body = Buffer.concat(chunks).toString('utf8');
     const response = await harness.request(req.url!, { method: req.method!, headers: {
@@ -565,7 +565,7 @@ test('public CLI reaches an assembled disposable gateway: raw invitation custody
       mintedLinks.push(value.url);
     }
     res.writeHead(response.status, { 'content-type': 'application/json' }); res.end(raw);
-  });
+  })());
   await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   const address = server.address(); assert.ok(address && typeof address !== 'string');
   const env = { TOKEDEX_HOST: `http://127.0.0.1:${address.port}`, TOKEDEX_TOKEN: MASTER_TOKEN,
@@ -665,7 +665,7 @@ test('public CLI obeys merged first-account rules for create/regenerate, preserv
     } });
   const directory = await mkdtemp(join(tmpdir(), 'cli-first-account-'));
   const requests: { method: string; path: string; status: number; error: unknown }[] = [];
-  const server = createServer(async (req, res) => {
+  const server = createServer((req, res) => void (async () => {
     const chunks: Buffer[] = []; for await (const chunk of req) chunks.push(Buffer.from(chunk));
     const response = await harness.request(req.url!, { method: req.method!, headers: {
       authorization: req.headers.authorization ?? '', 'content-type': 'application/json',
@@ -673,7 +673,7 @@ test('public CLI obeys merged first-account rules for create/regenerate, preserv
     const raw = await response.text();
     requests.push({ method: req.method!, path: req.url!, status: response.status, error: (JSON.parse(raw) as { error?: { code: unknown } }).error?.code ?? null });
     res.writeHead(response.status, { 'content-type': 'application/json' }); res.end(raw);
-  });
+  })());
   await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   const address = server.address(); assert.ok(address && typeof address !== 'string');
   const env = { TOKEDEX_HOST: `http://127.0.0.1:${address.port}`, TOKEDEX_TOKEN: MASTER_TOKEN,

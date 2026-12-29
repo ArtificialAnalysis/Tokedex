@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import { DocumentInputError, documentInputPublicMessage } from '../errors.js';
-import type { CanonicalResponseRequest, InputContentPart } from '../ir/types.js';
+import type { CanonicalResponseRequest } from '../ir/request.js';
+import type { InputContentPart } from '../ir/content.js';
 import { prepareImageUrlParts } from './document-input.js';
 
 // An upstream that reads image bytes only inline is sent each image URL's
@@ -9,7 +10,6 @@ import { prepareImageUrlParts } from './document-input.js';
 // the provider is called.
 
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
-const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]);
 const PDF = new TextEncoder().encode('%PDF-1.4\n');
 
 const request = (...content: InputContentPart[]): CanonicalResponseRequest => ({ model: 'm', input: [{ type: 'message', role: 'user', content }] });

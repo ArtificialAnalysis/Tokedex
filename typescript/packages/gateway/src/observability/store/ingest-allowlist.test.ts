@@ -170,7 +170,7 @@ describe('ingest allowlist: sentinel never reaches the sqlite file (capture off)
     const path = join(dir, 'capture-off.sqlite');
     const emb = await createEmbeddedObservability({ path, captureText: false });
     try {
-      emb.drain.export({ resourceSpans: [] }, sentinelCall({ captureText: true }));
+      await emb.drain.export({ resourceSpans: [] }, sentinelCall({ captureText: true }));
       emb.flush();
       emb.store.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
 
@@ -266,7 +266,7 @@ describe('ingest bounded error (F2 / F2-a): structured signal always, freeform m
     const path = join(dir, 'error-off.sqlite');
     const emb = await createEmbeddedObservability({ path, captureText: false });
     try {
-      emb.drain.export({ resourceSpans: [] }, errorCall(true));
+      await emb.drain.export({ resourceSpans: [] }, errorCall(true));
       emb.flush();
       emb.store.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
 

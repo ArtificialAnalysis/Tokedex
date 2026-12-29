@@ -1,15 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import { GatewayError } from '@tokedex/engine';
 import type { StoredEntity } from '@tokedex/ports';
-import { authenticate } from '../auth/authenticate.js';
-import { computeMasterKeyVerifier } from '../auth/master-key.js';
-import { mintVirtualKey } from '../auth/virtual-key-verifier.js';
-import type { GatewayConfig } from '../config/types.js';
-import { ROOT_ENV } from '../test-env.fixtures.js';
 import { DEFAULT_WORKSPACE_ID, defaultWorkspace, serializeWorkspace, type WorkspaceStatus } from './workspaces/model.js';
 import type { AccessKeyRecord, RoleAssignment, UserRecord } from './contract/index.js';
-import { applyAccessDelta, buildAccessModel, type AccessModel } from './snapshot-builder.js';
+import { applyAccessDelta, buildAccessModel } from './snapshot-builder.js';
 
 const NOW = Date.parse('2026-09-29T00:00:00.000Z');
 const USER_ID = 'usr_01J9ZX0000000000000000EEE1';
@@ -53,7 +47,7 @@ function userEntity(status: UserRecord['status']): StoredEntity {
     id: USER_ID, email: 'p@example.test', emailVerified: true, displayName: 'Priya', status, statusChangedAt: null, statusChangedBy: null,
     breakGlass: false, authEpoch: 0, via: 'invite', createdAt: 0, createdBy: { kind: 'master_key', id: null },
   } satisfies UserRecord;
-  return entity('identity', 'user', USER_ID, body as unknown as StoredEntity['body']);
+  return entity('identity', 'user', USER_ID, body);
 }
 
 /** One of the user's roles, open-ended unless it is given an end. */

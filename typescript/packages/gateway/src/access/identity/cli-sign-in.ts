@@ -20,7 +20,7 @@
 // acts with what its owner may do at each use, ends with their sessions, and
 // counts against their cap.
 
-import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import type { Context, Hono } from 'hono';
 import { constantTimeEquals } from '../../auth/credential-verifier.js';
 import { readBoundedBody } from '../../bounded-body.js';

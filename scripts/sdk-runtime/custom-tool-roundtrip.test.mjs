@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { afterAll, test } from 'vitest';
-import { validateCatalogueFile } from '../../typescript/packages/provider-configuration/dist/catalogue-file.js';
+import { validateCatalogueFile } from '@tokedex/provider-configuration/catalogue-file';
 import { cataloguePath, fixtureCredentials, retainAuthorityClosure } from './authority.mjs';
 import { TOOL_NAME, customToolCells, customToolWire, runCustomTool } from './custom-tool-roundtrip.mjs';
 import { functionCallFixture, nativeCustomCallFixture } from './custom-tool-fixtures.mjs';
@@ -64,3 +64,28 @@ for (const surface of SURFACES) {
     }
   }
 }
+
+test('a cancelled round trip starts no second turn, and a refusal cannot hide a request for another model', async () => {
+  const cell = clients[0].cells.values().find(({ dialect, native, tokenEndpoint }) => dialect === 'openai.chat-completions' && !native && tokenEndpoint === undefined);
+  const call = functionCallFixture(cell, false, { id: 'provider-call', name: TOOL_NAME, text });
+  for (const surface of ['gateway', 'typescript']) {
+    const run = (answers, options) => runCustomTool({ surface, cell, authority: compiled, credentials: credentialsOf(cell), streamed: false, text, receipt, answers, ...options });
+    const pass = new AbortController();
+    let turns = 0;
+    await assert.rejects(run([[call], [nativeFixture(cell, false, receipt)]], { signal: pass.signal, onExchange: () => { turns++; pass.abort(); } }), { name: 'AbortError' });
+    assert.equal(turns, 1);
+    const unpaid = [[{ status: 402, json: { error: { message: 'Payment required' } } }]];
+    await assert.rejects(run(unpaid), (error) => error.fault === 'provider' && error.dispatchMiss === undefined);
+    await assert.rejects(run(unpaid, { cell: { ...cell, upstreamModelId: 'another-model' } }), { fault: 'translation', dispatchMiss: true });
+    // The second turn's request must carry the call and its result, however the provider answers it.
+    const second = (change = () => {}) => run([[call], ...unpaid], { onExchange: ({ turn, dispatches }) => { if (turn === 1) change(dispatches[0].body); } });
+    await assert.rejects(second(), (error) => error.fault === 'provider' && error.dispatchMiss === undefined);
+    for (const change of [
+      (body) => { body.messages.pop(); },
+      (body) => { body.messages.at(-1).tool_call_id = 'another-call'; },
+      (body) => { for (const message of body.messages) for (const made of message.tool_calls ?? []) made.id = 'another-call'; },
+      (body) => { body.tools = []; },
+      (body) => { body.messages.shift(); },
+    ]) await assert.rejects(second(change), { fault: 'translation', dispatchMiss: true });
+  }
+});

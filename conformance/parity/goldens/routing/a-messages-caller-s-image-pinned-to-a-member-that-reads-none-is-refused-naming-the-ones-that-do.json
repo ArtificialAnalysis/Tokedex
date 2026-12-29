@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-messages-caller-s-image-pinned-to-a-member-that-reads-none-is-refused-naming-the-ones-that-do",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-provider": "deepinfra"
+        },
+        "body": {
+          "model": "fixture/chat-wire-first",
+          "max_tokens": 64,
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "image",
+                  "source": {
+                    "type": "base64",
+                    "media_type": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "What is this?"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "provider_not_served",
+            "type": "invalid_request_error",
+            "message": "None of the requested providers (deepinfra) can serve this request. Providers that can serve it here: fireworks, minimax.",
+            "providers": [
+              "fireworks",
+              "minimax"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "type": "invalid_request_error",
+      "message": "None of the requested providers (deepinfra) can serve this request. Providers that can serve it here: fireworks, minimax.",
+      "providers": [
+        "fireworks",
+        "minimax"
+      ]
+    }
+  },
+  "caseDigest": "7befc21e750d1dae4594fa8adce87f736cdac219728397c39dbf313d55b3aa87"
+}

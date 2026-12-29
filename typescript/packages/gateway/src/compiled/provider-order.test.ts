@@ -9,7 +9,7 @@ import { describe, it } from 'vitest';
 import type { CompiledProviderConfiguration } from '@tokedex/provider-configuration';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { mintVirtualKey } from '../auth/virtual-key-verifier.js';
-import type { AdminIntent } from './admin-configuration.js';
+import type { AdminIntent } from './admin-intent.js';
 import { initializeAdminState, resolveAdminState } from './admin-lifecycle.js';
 import { createCompiledGatewayApp } from './app.js';
 import { compileStoredAuthoring } from './authoring.js';

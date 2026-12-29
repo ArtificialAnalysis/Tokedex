@@ -3,8 +3,6 @@
 // not change the runtime validation or discard diagnostic fields.
 
 import type { FidelityHeaderFinding } from "../run/types.ts";
-import type { ClaudeCompactionDiagnostics } from "../clients/claude-session-diagnostics.ts";
-import type { ClaudeSeedEvidence } from "../clients/claude-seed.ts";
 import type { MatrixContract } from "../matrix/cells.ts";
 import type { ReplayShard } from "../matrix/shards.ts";
 
@@ -52,6 +50,8 @@ export type DispositionRow = Partial<Coordinates> & {
     cachedWebSearch?: true;
     /** This Chat request asked Copilot to summarize the session. */
     copilotSummary?: boolean;
+    /** A strict Chat tool result repeated its assistant's unsigned reasoning. */
+    strictChatToolEcho?: true;
     path: string;
     status: number;
     route?: Readonly<{ deployment?: string; fidelity_policy?: string }>;
@@ -86,8 +86,6 @@ export type EvidenceRow = Coordinates &
     supportability?: unknown;
     attempt?: number;
     serving_routes?: Route[];
-    client_compaction_diagnostics?: ClaudeCompactionDiagnostics;
-    client_seed?: ClaudeSeedEvidence;
   };
 export type Route = {
   provider?: string;

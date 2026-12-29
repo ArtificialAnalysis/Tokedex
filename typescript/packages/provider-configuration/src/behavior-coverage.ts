@@ -10,7 +10,7 @@ const CLASSIFIED_CONTROLS = [
 
 function classifiedControls<const Prefix extends string, const Operation extends string>(prefix: Prefix, semanticOperationId: Operation) {
   return Object.freeze(CLASSIFIED_CONTROLS.map(([suffix, capabilityId, area]) => Object.freeze({
-    behaviorContractId: `${prefix}.${suffix}` as `${Prefix}.${typeof suffix}`, capabilityId, area,
+    behaviorContractId: `${prefix}.${suffix}`, capabilityId, area,
     semanticOperationId, phase: 'request' as const,
     parameterRequirements: Object.freeze([Object.freeze({ parameterId: 'control.honoring', required: true })]),
     requiredBehaviorContractIds: Object.freeze([]),

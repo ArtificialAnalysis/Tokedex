@@ -11,14 +11,12 @@ import type {
   ToolDef,
 } from '@tokedex/core';
 import { canonicalJson, type JsonObject, type PromptCacheBreakpoint } from '@tokedex/core/ir';
+import { isOutputEffort } from './efforts.js';
 import { parseWireRequestEnvelope, WireParseError } from '../shared/errors.js';
 import { normalizeToolCallSignature } from '../shared/tool-call-signature.js';
 
 // Server direction (3): Anthropic Messages wire request → IR ChatRequest (+ the
-// provider_params collection lane). Moved verbatim from the gateway's
-// `ingress/anthropic.ts`; the only behavioral change is the thrown error type —
-// `WireParseError` (codecs-owned) instead of the gateway's `GatewayError`,
-// which the gateway re-maps at the edge with the SAME message string.
+// provider_params collection lane). A malformed body throws `WireParseError`.
 //
 // The INVERSE of the codec's `toNative`: it turns Anthropic-shaped request
 // bodies into the canonical engine IR. Anthropic differs from OpenAI in
@@ -34,10 +32,9 @@ import { normalizeToolCallSignature } from '../shared/tool-call-signature.js';
 //   • `thinking` maps to the engine's native `reasoning.budgetTokens` (lossless
 //     1:1 — `toNative` reconstructs it exactly).
 
-// The legacy server codec still returns ChatRequest, so canonical controls that
-// have no ChatRequest field ride in this typed side-band until the gateway
-// composer consumes canonical requests directly. They must not be mislabeled
-// as provider_params: context_management has a normative canonical home.
+// ChatRequest has no field for these canonical controls, so they ride in this
+// typed side-band. They must not be mislabeled as provider_params:
+// context_management has a normative canonical home.
 export interface AnthropicExtra {
   readonly contextManagement?: readonly JsonObject[] | null;
 }
@@ -180,13 +177,13 @@ function parseOutputConfig(value: unknown): ParsedOutputConfig {
   if (value === null) return { providerParam: null };
   if (!isObject(value)) bad('$.output_config: expected object or null');
   const effort = value['effort'];
-  if (effort !== undefined && (!isString(effort) || !['low', 'medium', 'high', 'xhigh', 'max'].includes(effort))) {
+  if (effort !== undefined && !isOutputEffort(effort)) {
     bad('$.output_config.effort: expected a supported effort level');
   }
   const providerParam = { ...value };
   delete providerParam['effort'];
   return {
-    ...(effort !== undefined ? { effort: effort as NonNullable<ReasoningConfig['effort']> } : {}),
+    ...(effort !== undefined ? { effort: effort } : {}),
     ...(Object.keys(providerParam).length > 0 || Object.keys(value).length === 0 ? { providerParam } : {}),
   };
 }
@@ -292,12 +289,8 @@ function parseUserMessage(content: unknown): Message[] {
   return out;
 }
 
-// A real Anthropic client already puts `image` blocks in `tool_result` content;
-// we previously flattened them to text and discarded the images. Now we read
-// the shape the wire always allowed: an all-text (or bare-string) content stays
-// a string (byte-identical); any `image` block promotes the content to a
-// `ContentPart[]`, REUSING `parseUserPart` (which maps Anthropic image blocks to
-// the IR `image` part).
+// All-text (or bare-string) `tool_result` content stays a string; any `image`
+// block promotes it to a `ContentPart[]`, so the image is not lost.
 // A cache breakpoint inside all-text content keeps its text blocks too, since a
 // flattened string has nowhere to carry it; any other block is dropped exactly
 // as flattening drops it.

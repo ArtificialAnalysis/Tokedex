@@ -12,6 +12,7 @@ destination=${1:?usage: scripts/install-gitleaks.sh <directory>}
 archive=$(mktemp)
 trap 'rm -f "$archive"' EXIT
 curl --silent --show-error --fail --location \
+  --connect-timeout 10 --max-time 120 --retry 2 \
   "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
   --output "$archive"
 echo "$GITLEAKS_SHA256  $archive" | sha256sum --check --status

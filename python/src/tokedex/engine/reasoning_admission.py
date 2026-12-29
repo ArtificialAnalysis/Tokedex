@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import sys
-from typing import Any, NoReturn, cast
+from typing import Any, NoReturn
 
 from tokedex.catalogue import canonical_json
 from tokedex.codecs.canonical import MESSAGES, messages_thinking
+from tokedex.core._internal.json import is_array, is_object
 from tokedex.core.ir import (
     FidelityDecision,
     FidelityDegradation,
@@ -50,7 +51,6 @@ def _budget_as_level(
     operation: Json,
     decisions: list[Json],
     policy: FidelityPolicy,
-    defaulted: bool,
 ) -> tuple[str, FidelityDegradation] | None:
     """A budget a member that takes only named levels serves at best effort as the nearest one."""
     levels = operation.get("thinkingBudgetLevels")
@@ -59,9 +59,7 @@ def _budget_as_level(
         (
             rule
             for rule in decisions
-            if rule["degradationId"] == BUDGET_AS_LEVEL
-            and rule["action"] == "approximate"
-            and not (defaulted and rule.get("defaultEligible") is False)
+            if rule["degradationId"] == BUDGET_AS_LEVEL and rule["action"] == "approximate"
         ),
         None,
     )
@@ -114,6 +112,50 @@ def accepts_disabled_thinking(deployment: Json) -> bool:
     return wire.get("disabledThinking") == "accepted"
 
 
+def _forwards_ignored_effort(deployment: Json, decisions: Any, policy: str, effort: Any) -> bool:
+    """Whether best effort sends this effort unchanged to a Messages model that ignores it."""
+    native: Json = deployment.get("native") or {}
+    wire: Json = native.get("messagesWire", {})
+    return (
+        policy == "best_effort"
+        and isinstance(effort, str)
+        and effort != "none"
+        and wire.get("reasoningEffort") == "ignored"
+        and any(
+            rule["when"]["canonicalPath"] == "$.reasoning.effort"
+            and rule["action"] == "forward_unhonoured"
+            for rule in decisions
+        )
+    )
+
+
+def _fresh_user_turn(request: Json) -> bool:
+    # Leading instructions may arrive separately or as part of the input.
+    def instruction(item: Any) -> bool:
+        return (
+            is_object(item)
+            and item.get("type") == "message"
+            and item.get("role") in ("system", "developer")
+        )
+
+    instructions = request.get("instructions")
+    if instructions is not None and not isinstance(instructions, str):
+        if not is_array(instructions) or not all(map(instruction, instructions)):
+            return False
+    items = request.get("input")
+    if isinstance(items, str):
+        return True
+    if not is_array(items) or not items:
+        return False
+    user = items[-1]
+    return (
+        is_object(user)
+        and user.get("type") == "message"
+        and user.get("role") == "user"
+        and all(map(instruction, items[:-1]))
+    )
+
+
 def prepare_reasoning(
     request: Json,
     group: Json,
@@ -123,7 +165,6 @@ def prepare_reasoning(
     domains: Json,
     policy: FidelityPolicy,
     *,
-    defaulted: bool = False,
     custom_model: bool = False,
 ) -> list[FidelityDegradation]:
     operation: Json = deployment["operation"]
@@ -195,24 +236,26 @@ def prepare_reasoning(
                     ],
                     "request",
                 )
+    decisions = wire["fidelityAdmission"].get("degradationDecisions", [])
     if "effort" in output_config:
-        if (
-            group["clientDialectId"] != operation["providerDialectId"]
-            or not effort_domains
-            or not all(_contains(output_effort, domain) for domain in effort_domains)
+        if group["clientDialectId"] != operation["providerDialectId"] or not (
+            _forwards_ignored_effort(deployment, decisions, policy, output_effort)
+            or (
+                effort_domains
+                and all(_contains(output_effort, domain) for domain in effort_domains)
+            )
         ):
             refuse("effort", "unadmitted Anthropic output effort")
     if not reasoning:
         return []
     original = dict(reasoning)
-    decisions = wire["fidelityAdmission"].get("degradationDecisions", [])
     pinned = any(
         rule["degradationId"] in EFFORT_PINS
         for rule in operation["fidelityAdmission"].get("degradationDecisions", [])
     )
     losses: list[FidelityDegradation] = []
     skip_domain: set[str] = set()
-    levelled = _budget_as_level(original, paired, operation, decisions, policy, defaulted)
+    levelled = _budget_as_level(original, paired, operation, decisions, policy)
     if levelled is not None:
         effort, loss = levelled
         losses.append(loss)
@@ -254,21 +297,17 @@ def prepare_reasoning(
                     binding["behaviorContractId"] == "behavior.chat.reasoning-off-by-default.v1"
                     for binding in operation.get("effectiveBehaviorBindings", [])
                 ):
-                    items = request.get("input")
-                    # Compatible hosts can merge both raw namespaces before encoding.
+                    # Compatible hosts can merge every raw namespace before encoding.
                     other: Json = provider_options.get("other") or {}
+                    extensions: Json = request.get("extensions") or {}
                     if (
                         request.get("tools")
                         or request.get("previousResponseId") is not None
                         or provider_options.get("openai") is not None
                         or other.get(deployment["providerId"])
                         or other.get("openai")
-                        or not (
-                            isinstance(items, str)
-                            or isinstance(items, list)
-                            and len(cast(list[Json], items)) == 1
-                            and cast(Json, items[0]).get("role") == "user"
-                        )
+                        or extensions.get("openai.chat")
+                        or not _fresh_user_turn(request)
                     ):
                         refuse(field, "cannot guarantee reasoning off for this turn")
                 if accepts_disabled_thinking(deployment) and selected:
@@ -277,17 +316,26 @@ def prepare_reasoning(
                     continue
                 if not refs or operation["providerDialectId"] == "anthropic.messages":
                     refuse(field, "reasoning control is outside the selected deployment authority")
+            if field == "effort" and _forwards_ignored_effort(
+                deployment, decisions, policy, original[field]
+            ):
+                stated[parameter] = field
+                skip_domain.add(parameter)
+                continue
             switch_only = (
                 field == "effort"
                 and original[field] != "none"
                 and policy == "best_effort"
-                and any(
-                    binding["behaviorContractId"]
-                    in {
-                        "behavior.chat.disable-thinking-switch.v1",
-                        "behavior.chat.reasoning-off-by-default.v1",
-                    }
-                    for binding in operation.get("effectiveBehaviorBindings", [])
+                and (
+                    accepts_disabled_thinking(deployment)
+                    or any(
+                        binding["behaviorContractId"]
+                        in {
+                            "behavior.chat.disable-thinking-switch.v1",
+                            "behavior.chat.reasoning-off-by-default.v1",
+                        }
+                        for binding in operation.get("effectiveBehaviorBindings", [])
+                    )
                 )
                 and any(
                     domains[ref["parameterDomainId"]]["domain"].get("values") == ["none"]
@@ -302,7 +350,8 @@ def prepare_reasoning(
                 (
                     rule
                     for rule in decisions
-                    if rule["when"]["canonicalPath"] == path and rule["action"] != "approximate"
+                    if rule["when"]["canonicalPath"] == path
+                    and rule["action"] not in ("approximate", "forward_unhonoured")
                 ),
                 None,
             )

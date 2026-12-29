@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "schema-failure/stored-without-a-call-on-responses-best-effort-buffered",
+  "source": "all SDK paths pass a schema failure on to Messages and never present its turn as usable anywhere else > stored without a call on responses best_effort buffered",
+  "authority": "differential-schema-failure",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture/schema-responses",
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": "Look up both keys.",
+        "store": true
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    },
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture/schema-responses",
+        "input": "Try again.",
+        "previous_response_id": "$previous",
+        "store": false
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-fable-5",
+        "content": [
+          {
+            "type": "text",
+            "text": "Looking."
+          }
+        ],
+        "stop_reason": "schema_enforcement_failed",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        },
+        "stop_details": null
+      }
+    },
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-fable-5",
+        "content": [
+          {
+            "type": "text",
+            "text": "ready λ"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 2
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

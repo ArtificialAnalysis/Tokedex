@@ -35,7 +35,7 @@ for (const failure of [
 ] as const) {
   test(`typed image smoke ${failure === "none" || failure === "restart" ? "passes" : "refuses"} ${failure}`, async () => {
     const requests: { path: string; body: Record<string, unknown> }[] = [];
-    const server = createServer(async (request, response) => {
+    const server = createServer((request, response) => void (async () => {
       let text = "";
       for await (const chunk of request) text += String(chunk);
       const body = text ? (JSON.parse(text) as Record<string, unknown>) : {};
@@ -96,7 +96,7 @@ for (const failure of [
           ? {}
           : { id: "response-fixture" },
       );
-    });
+    })());
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
     const input: ImageSmokeInput = {

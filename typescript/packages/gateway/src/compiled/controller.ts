@@ -7,7 +7,11 @@ import { GatewayError, type CompiledClientProfile } from '@tokedex/engine';
 import type { CatalogueModel, CatalogueModelKind, CatalogueProvider, CatalogueReach, CatalogueSetupEfforts, ControllerCatalogue, GatewayController, PreparedMutation } from '../control-plane/controller.js';
 import type { StoreState } from '../config/store-state.js';
 import { providerDisplayNames } from '../control-plane/credential-bindings.js';
-import { createCompiledGatewayApp, keyAdmitsModel, keyDiscoveryScope, trackClose, type CompiledGatewayApp, type CompiledGatewayDeps, type KeyDiscoveryScope } from './app.js';
+import { createCompiledGatewayApp, type CompiledGatewayApp } from './app.js';
+import { keyAdmitsModel } from './app/principal.js';
+import { keyDiscoveryScope, type KeyDiscoveryScope } from './app/exposure.js';
+import { trackClose } from './app/runtime.js';
+import type { CompiledGatewayDeps } from './app/gateway-inputs.js';
 
 /** What the Providers page and a workspace's availability call `operator`: every custom model no reviewed provider's API serves. */
 const CUSTOM_ENDPOINTS = 'Custom endpoints';

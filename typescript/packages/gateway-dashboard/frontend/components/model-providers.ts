@@ -1,6 +1,6 @@
 // The providers that serve a model, as the Models page lists them, and how
 // each of its API formats picks among them: in the catalogue's default order
-// (cheapest list price, then first-party, then A–Z), or in an operator's
+// (providers nearing retirement last, then price, first-party and A–Z), or in an operator's
 // order. Every fact comes from the gateway's inventory or the selected
 // workspace's availability; nothing is inferred from an id.
 
@@ -124,7 +124,7 @@ export interface ModelProviderRouting {
 const ORDERED = 'routing.ordered.v1';
 
 /** The default order's rule, as the details and the editor label it. */
-export const DEFAULT_ORDER_LABEL = 'Default: cheapest, then first-party, then A–Z';
+export const DEFAULT_ORDER_LABEL = 'Default: cheapest, then first-party, then A–Z. Providers retiring within 14 days go last.';
 /** An order an operator set, as the details and the editor label it. */
 export const OPERATOR_ORDER_LABEL = 'Custom · set by an operator';
 /** What happens on a follow-up turn of a conversation, which no order changes. */

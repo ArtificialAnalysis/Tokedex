@@ -44,6 +44,7 @@ impl HttpTransport for Echo {
         Ok(HttpResponse::bytes(400,json!({"error":{"message":"bystander obvious-body-secret obvious-provider-key","code":"bystander obvious-body-secret","type":"bystander"},"request_id":"obvious-body-secret"}).to_string()))
     }
 }
+/// A model on one Chat host that takes raw options.
 fn public_model() -> String {
     let catalogue = Catalogue::bundled().unwrap();
     let definitions = &catalogue.compiled()["deployments"];
@@ -52,13 +53,20 @@ fn public_model() -> String {
         .unwrap()
         .iter()
         .find(|group| {
-            group["clientDialectId"] == "openai.responses"
+            group["clientDialectId"] == "openai.chat-completions"
                 && group["enabled"] == true
                 && group["totalNativeAttemptCeiling"] == 1
                 && group["publicModelId"].is_string()
                 && group["deploymentIds"].as_array().unwrap().iter().all(|id| {
                     definitions.as_array().unwrap().iter().any(|deployment| {
-                        deployment["deploymentId"] == *id && deployment["providerId"] == "openai"
+                        deployment["deploymentId"] == *id
+                            && deployment["operations"][0]["providerDialectId"]
+                                == "openai.chat-completions"
+                            && tokedex_codecs::canonical::chat_wire_host(
+                                deployment["providerId"].as_str().unwrap(),
+                            )
+                            .unwrap()
+                            .is_none()
                     })
                 })
         })

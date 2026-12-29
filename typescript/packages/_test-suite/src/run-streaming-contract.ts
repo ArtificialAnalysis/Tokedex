@@ -36,19 +36,16 @@ export function runStreamingContract(name: string, makeProvider: ProviderFactory
     // Invariant: cancellation honors AbortSignal — aborting tears the stream
     // DOWN; it must not silently drain the buffered body.
     //
-    // The previous version of this test was toothless: it served a fully
-    // buffered SSE body via a mock fetch that ignored the signal, then merely
-    // asserted "≤3 deltas after abort". Short fixtures (e.g. Google's 2-frame
-    // body) yield ≤3 deltas regardless, so a provider that completely ignored
-    // AbortSignal still passed.
+    // Counting deltas after the abort would prove nothing: short fixtures (e.g.
+    // Google's 2-frame body) yield few even from a provider that ignores
+    // AbortSignal.
     //
     // Real `fetch` errors the response body stream when its signal aborts.
     // This mock mirrors that fidelity: it watches the signal the PROVIDER
     // forwarded to fetch (`init.signal`) and errors the body on abort,
     // delivering one SSE record per `pull()` so the abort bites on the very
     // next read. A provider that fails to forward `ctx.signal` never sees the
-    // abort, drains the buffer to a clean close, and does NOT throw — which
-    // now fails the assertion.
+    // abort, drains the buffer to a clean close, and does NOT throw.
     test('stream() honors AbortSignal cancellation mid-iteration', async () => {
       const controller = new AbortController();
       let forwardedSignal: AbortSignal | undefined | null = undefined;

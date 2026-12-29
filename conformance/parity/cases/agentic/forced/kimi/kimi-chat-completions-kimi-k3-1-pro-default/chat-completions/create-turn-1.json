@@ -5,6 +5,8 @@
   "authority": "agentic-kimi-kimi-k3-1-pro-chat-completions",
   "credentials": {
     "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_WORKSPACE": "fixture-tenant",
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
     "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
@@ -13,7 +15,8 @@
     "PARASAIL_API_KEY": "obvious-offline-fixture-key",
     "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
     "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
-    "VERDA_API_KEY": "obvious-offline-fixture-key"
+    "VERDA_API_KEY": "obvious-offline-fixture-key",
+    "WAFER_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"

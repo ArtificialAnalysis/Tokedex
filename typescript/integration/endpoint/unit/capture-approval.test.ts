@@ -54,9 +54,10 @@ function nonFloorCalls() {
       (group) =>
         group.enabled &&
         group.discovery.listed &&
-        group.clientDialectId ===
-          singleWireOperation(group).providerDialectId &&
-        COMPILED_NATIVE_WIRES[singleWireOperation(group).providerDialectId] &&
+        group.operations.every(
+          (slice) => slice.providerDialectId === group.clientDialectId,
+        ) &&
+        COMPILED_NATIVE_WIRES[group.clientDialectId] &&
         !bindings.some((binding) => binding.groupId === group.groupId),
     )
     .map((group) =>

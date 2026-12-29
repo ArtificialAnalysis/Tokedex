@@ -54,7 +54,6 @@ def _project(dialect: str, domain: str, fmt: Json | None, policy: FidelityPolicy
         single_wire_operation(group),
         {"tools.custom-roundtrip", "tools.function-roundtrip"},
         policy,
-        defaulted=False,
     )
     return projected["tools"][0]["parameters"]["properties"]["input"]
 

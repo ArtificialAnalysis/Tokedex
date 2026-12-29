@@ -51,9 +51,10 @@ fn sha256(bytes: &[u8]) -> String {
         .collect()
 }
 
-fn case_ids() -> Vec<String> {
+/// Every `.json` under `cases` or `goldens`, as ids relative to it.
+fn corpus_ids(directory: &str) -> Vec<String> {
     fn walk(directory: &Path, base: &Path, ids: &mut Vec<String>) {
-        for entry in std::fs::read_dir(directory).expect("cases directory") {
+        for entry in std::fs::read_dir(directory).expect("corpus directory") {
             let path = entry.expect("case entry").path();
             if path.is_dir() {
                 walk(&path, base, ids);
@@ -69,40 +70,45 @@ fn case_ids() -> Vec<String> {
             }
         }
     }
-    let base = corpus().join("cases");
+    let base = corpus().join(directory);
     let mut ids = Vec::new();
     walk(&base, &base, &mut ids);
     ids.sort();
     ids
 }
 
+/// `authorities.v1.json`, parsed once: each expansion copies the shared subtrees it needs.
+fn packed_authorities() -> &'static Value {
+    static PACKED: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    PACKED.get_or_init(|| read_json(&corpus().join("authorities.v1.json")))
+}
+
+/// What the goldens or authorities were not written from: a case file or the catalogue.
 fn stale_corpus() -> Vec<String> {
-    let manifest = read_json(&corpus().join("manifest.v1.json"));
     let mut stale = Vec::new();
-    for group in ["catalogue", "contract"] {
-        for (path, digest) in manifest[group].as_object().expect("manifest digests") {
-            if sha256(&std::fs::read(root().join(path)).expect("manifest file"))
-                != digest.as_str().unwrap_or_default()
-            {
-                stale.push(path.clone());
-            }
+    for (path, digest) in packed_authorities()["catalogue"]
+        .as_object()
+        .expect("catalogue digests")
+    {
+        if sha256(&std::fs::read(root().join(path)).expect("catalogue file"))
+            != digest.as_str().unwrap_or_default()
+        {
+            stale.push(path.clone());
         }
     }
-    let cases = manifest["cases"].as_object().expect("manifest cases");
-    if cases.keys().cloned().collect::<Vec<_>>() != case_ids() {
+    let cases = corpus_ids("cases");
+    if cases != corpus_ids("goldens") {
         stale.push("the set of case files".into());
     }
-    for (id, digest) in cases {
-        let path = corpus().join("cases").join(format!("{id}.json"));
-        if path.exists()
-            && sha256(&std::fs::read(&path).expect("case")) != digest.as_str().unwrap_or_default()
+    for id in cases {
+        let golden = corpus().join("goldens").join(format!("{id}.json"));
+        let case = corpus().join("cases").join(format!("{id}.json"));
+        if golden.exists()
+            && read_json(&golden)["caseDigest"]
+                != sha256(&std::fs::read(&case).expect("case")).as_str()
         {
             stale.push(format!("cases/{id}.json"));
         }
-    }
-    let bytes = std::fs::read(corpus().join("authorities.v1.json")).expect("authorities");
-    if sha256(&bytes) != manifest["authorities"].as_str().unwrap_or_default() {
-        stale.push("authorities.v1.json".to_owned());
     }
     stale
 }
@@ -548,6 +554,9 @@ fn chunked(status: u16, bytes: Vec<u8>, exchange: &Value) -> HttpResponse {
         chunks.push((offset, bytes[offset..end].to_vec()));
         offset = end;
     }
+    if disconnect == Some(bytes.len()) {
+        chunks.push((bytes.len(), Vec::new()));
+    }
     let body = futures::stream::iter(chunks).then(move |(offset, chunk)| async move {
         if boundary.is_some_and(|at| offset == at) {
             if disconnect.is_some() {
@@ -568,9 +577,11 @@ fn chunked(status: u16, bytes: Vec<u8>, exchange: &Value) -> HttpResponse {
     }
 }
 
+#[derive(Default)]
 struct UpstreamReplay {
     exchanges: Mutex<VecDeque<Value>>,
     requests: Arc<Mutex<Vec<Value>>>,
+    issuers: BTreeSet<String>,
 }
 
 #[async_trait]
@@ -580,6 +591,16 @@ impl HttpTransport for UpstreamReplay {
         request: HttpRequest,
         _context: RequestContext,
     ) -> Result<HttpResponse, RouterError> {
+        // Credential exchanges must never consume a recorded provider reply.
+        if self.issuers.contains(&request.url) {
+            let token =
+                json!({"access_token":"fixture-token","expires_in":3600,"token_type":"Bearer"});
+            let mut response = HttpResponse::bytes(200, compact(&token));
+            response
+                .headers
+                .insert("content-type".into(), "application/json".into());
+            return Ok(response);
+        }
         let content_type = request
             .headers
             .iter()
@@ -638,7 +659,12 @@ impl HttpTransport for UpstreamReplay {
             })
             .unwrap_or_default();
         let mut response = if let Some(encoded) = exchange["base64"].as_str() {
-            HttpResponse::bytes(status, STANDARD.decode(encoded).expect("base64 exchange"))
+            let data = STANDARD.decode(encoded).expect("base64 exchange");
+            if exchange.get("disconnectAtByte").is_some() {
+                chunked(status, data, &exchange)
+            } else {
+                HttpResponse::bytes(status, data)
+            }
         } else if exchange.get("json").is_some() {
             headers.insert("content-type".into(), "application/json".into());
             HttpResponse::bytes(status, compact(&exchange["json"]))
@@ -1068,6 +1094,22 @@ fn native_call_ids(operation: &str, result: &Value) -> Vec<String> {
                 .filter_map(|block| block["id"].as_str())
                 .collect()
         }
+    } else if operation.starts_with("responses") {
+        if operation.ends_with(".stream") {
+            result
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|event| event["item"]["call_id"].as_str())
+                .collect()
+        } else {
+            result["output"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|item| item["call_id"].as_str())
+                .collect()
+        }
     } else {
         Vec::new()
     };
@@ -1125,9 +1167,18 @@ fn substitute(body: &Value, previous: &BTreeMap<String, String>) -> Value {
     resolved
 }
 
+fn gateway_error_record(gateway: &tokedex_engine::GatewayError) -> Value {
+    let mut record = json!({ "kind": gateway.kind, "message": gateway.message });
+    if let Some(code) = &gateway.code {
+        record["code"] = json!(code);
+    }
+    record
+}
+
 fn error_record(error: &Error) -> Value {
     let mut record = json!({ "message": error.to_string() });
     match error {
+        Error::Routing(gateway) => return gateway_error_record(gateway),
         Error::ProviderNotServed(refused) => {
             record["kind"] = json!("ProviderNotServed");
             record["status"] = json!(tokedex::ProviderNotServed::STATUS);
@@ -1136,12 +1187,7 @@ fn error_record(error: &Error) -> Value {
         }
         Error::Router(router) => {
             if let Some(gateway) = tokedex::router::gateway_error(router) {
-                record["kind"] = json!(format!("{:?}", gateway.kind));
-                record["message"] = json!(gateway.message);
-                if let Some(code) = &gateway.code {
-                    record["code"] = json!(code);
-                }
-                return record;
+                return gateway_error_record(gateway);
             }
             match router.as_ref() {
                 RouterError::FidelityError(fidelity) => {
@@ -1164,7 +1210,8 @@ fn error_record(error: &Error) -> Value {
                     }
                     if let Some(code) = raw
                         .as_deref()
-                        .and_then(|body| body.pointer("/error/code"))
+                        // A Responses error event has no `error` envelope.
+                        .and_then(|body| body.pointer("/error/code").or_else(|| body.get("code")))
                         .filter(|code| !code.is_null())
                     {
                         record["code"] = code.clone();
@@ -1283,62 +1330,79 @@ fn call_options(step: &Value) -> Result<RequestOptions, Error> {
     Ok(options)
 }
 
+enum StepFailure {
+    Sdk(Error),
+    Stream { reported: Value, events: Value },
+}
+
+/// Both fixture sources pass previous IDs through the same JSON boundary.
+async fn observe_step(
+    router: &Router,
+    step: &Value,
+    previous: &mut BTreeMap<String, String>,
+    options: RequestOptions,
+) -> Result<Value, StepFailure> {
+    let operation = step["operation"].as_str().expect("operation");
+    let body = substitute(&step["body"], previous);
+    let result = method(operation)(router.clone(), body, options)
+        .await
+        .map_err(StepFailure::Sdk)?;
+    let result: Value = serde_json::from_str(&result.to_string()).expect("JSON round trip");
+    if let Some(reported) = result
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find_map(stream_error)
+    {
+        return Err(StepFailure::Stream {
+            reported,
+            events: result,
+        });
+    }
+    if let Some(id) = response_id(&result) {
+        previous.insert("responseId".to_owned(), id);
+    }
+    let call_ids = native_call_ids(operation, &result);
+    if let Some(first) = call_ids.first() {
+        previous.insert("nativeCallId".to_owned(), first.clone());
+    }
+    for (index, id) in call_ids.into_iter().enumerate() {
+        previous.insert(format!("nativeCallId:{index}"), id);
+    }
+    if operation.starts_with("batches.")
+        && let Some(id) = result["id"].as_str()
+    {
+        previous.insert("batchId".to_owned(), id.to_owned());
+    }
+    Ok(result)
+}
+
 /// Runs a case's steps; a refusal's record, plus everything the error hands the
 /// caller (`Debug` includes a provider's raw body), searched for sensitive values.
 async fn observe(router: Router, case: &Value) -> (Result<(), Value>, Vec<Value>, String) {
     let mut results = Vec::new();
     let mut previous: BTreeMap<String, String> = BTreeMap::new();
     for step in case["steps"].as_array().expect("steps") {
-        let operation = step["operation"].as_str().expect("operation");
         let outcome = match call_options(step) {
-            Ok(options) => {
-                method(operation)(
-                    router.clone(),
-                    substitute(&step["body"], &previous),
-                    options,
-                )
-                .await
-            }
-            Err(error) => Err(error),
+            Ok(options) => observe_step(&router, step, &mut previous, options).await,
+            Err(error) => Err(StepFailure::Sdk(error)),
         };
         match outcome {
-            Ok(result) => {
-                let result: Value =
-                    serde_json::from_str(&result.to_string()).expect("JSON round trip");
-                if let Some(id) = response_id(&result) {
-                    previous.insert("responseId".to_owned(), id);
+            Ok(result) => results.push(result),
+            Err(StepFailure::Stream { reported, events }) => {
+                let mut refusal = json!({ "kind": "StreamError", "message": reported["message"].as_str().unwrap_or_default() });
+                if reported["code"].is_string() || reported["code"].is_number() {
+                    refusal["code"] = reported["code"].clone();
                 }
-                let call_ids = native_call_ids(operation, &result);
-                if let Some(first) = call_ids.first() {
-                    previous.insert("nativeCallId".to_owned(), first.clone());
+                if !reported["projectionReport"].is_null() {
+                    refusal["projectionReport"] = reported["projectionReport"].clone();
                 }
-                for (index, id) in call_ids.into_iter().enumerate() {
-                    previous.insert(format!("nativeCallId:{index}"), id);
-                }
-                if operation.starts_with("batches.")
-                    && let Some(id) = result["id"].as_str()
-                {
-                    previous.insert("batchId".to_owned(), id.to_owned());
-                }
-                if let Some(reported) = result
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .find_map(stream_error)
-                {
-                    let mut refusal = json!({ "kind": "StreamError", "message": reported["message"].as_str().unwrap_or_default() });
-                    if reported["code"].is_string() || reported["code"].is_number() {
-                        refusal["code"] = reported["code"].clone();
-                    }
-                    if !reported["projectionReport"].is_null() {
-                        refusal["projectionReport"] = reported["projectionReport"].clone();
-                    }
-                    // The failed stream is no result, but what it exposed is searched for secrets.
-                    return (Err(refusal), results, result.to_string());
-                }
-                results.push(result);
+                // The failed stream is no result, but what it exposed is searched for secrets.
+                return (Err(refusal), results, events.to_string());
             }
-            Err(error) => return (Err(error_record(&error)), results, format!("{error:?}")),
+            Err(StepFailure::Sdk(error)) => {
+                return (Err(error_record(&error)), results, format!("{error:?}"));
+            }
         }
     }
     (Ok(()), results, String::new())
@@ -1417,12 +1481,8 @@ fn check_refusal(case: &Value, golden: &Value, error: &Value, mode: &str) -> Res
     Ok(())
 }
 
-async fn run_case(
-    declared: Value,
-    golden: Value,
-    mode: String,
-    authority: Value,
-) -> Result<(), String> {
+async fn run_case(id: &str, declared: &Value, mode: &str) -> Result<(), String> {
+    let golden = read_json(&corpus().join("goldens").join(format!("{id}.json")));
     // Bodies and answers run written out; comparisons fold them back.
     let mut repeats = Vec::new();
     repeats_of(
@@ -1443,11 +1503,21 @@ async fn run_case(
                 value.as_str().map(|value| (name.clone(), value.to_owned()))
             })
             .collect();
+        let packed = packed_authorities();
+        let name = case["authority"].as_str().expect("authority");
         let mut options = RouterOptions {
-            authority: Some(authority),
+            authority: Some(expand_shared(
+                &packed["authorities"][name],
+                &packed["shared"],
+            )),
             ..Default::default()
         };
         options.credentials = Some(Arc::new(move |name| credentials.get(name).cloned()));
+        // The parity gateway defaults to 2026-01-02 UTC.
+        let now = case["router"]["nowMs"]
+            .as_u64()
+            .unwrap_or(1_767_312_000_000);
+        options.now = Some(Arc::new(move || now));
         options.continuation.owner_key = case["router"]["ownerKey"].as_str().map(str::to_owned);
         options.batch_receipt_secret = case["router"]["batch"]["receiptSecret"]
             .as_str()
@@ -1466,6 +1536,7 @@ async fn run_case(
                     .into(),
             ),
             requests: upstream.clone(),
+            ..Default::default()
         });
         options.document_transport = Some(transport.clone());
         options.transport = Some(transport);
@@ -1587,7 +1658,7 @@ async fn run_case(
                 ));
             }
         }
-        Err(error) => check_refusal(&case, &golden, error, &mode)?,
+        Err(error) => check_refusal(&case, &golden, error, mode)?,
     }
     let observed = format!("{results:?} {outcome:?} {exposed}");
     for secret in case["sensitiveValues"]
@@ -1693,9 +1764,23 @@ fn vectors() -> Result<(), Failed> {
     Ok(())
 }
 
+#[path = "parity/call_options.rs"]
+mod call_options;
+#[path = "parity/canonical_requests.rs"]
+mod canonical_requests;
+#[path = "parity/catalogue.rs"]
+mod catalogue;
+#[path = "parity/provider_answers.rs"]
+mod provider_answers;
+#[path = "parity/request_fields.rs"]
+mod request_fields;
+
 fn main() {
     let arguments = Arguments::from_args();
-    let ids = case_ids();
+    if arguments.filter.as_deref() == Some("catalogue-matrix") {
+        libtest_mimic::run(&arguments, catalogue::trials()).exit();
+    }
+    let ids = corpus_ids("cases");
     let cases: BTreeMap<String, Value> = ids
         .iter()
         .map(|id| {
@@ -1705,6 +1790,7 @@ fn main() {
             )
         })
         .collect();
+    let cases = Arc::new(cases);
     let planned_corpus: Vec<String> = ids
         .iter()
         .filter(|id| !run_modes(&cases[*id]).is_empty())
@@ -1768,63 +1854,49 @@ fn main() {
             let cases = cases.clone();
             let planned = planned_corpus.clone();
             Trial::test(
-                "the planned cases are the manifest less curl-only cases and skips",
+                "the planned cases are the goldens less curl-only cases and skips",
                 move || {
-                    let manifest = read_json(&corpus().join("manifest.v1.json"));
-                    let expected: Vec<String> = manifest["cases"]
-                        .as_object()
-                        .expect("cases")
-                        .keys()
+                    let expected: Vec<String> = corpus_ids("goldens")
+                        .into_iter()
                         .filter(|id| {
                             cases
-                                .get(*id)
+                                .get(id)
                                 .is_some_and(|case| !run_modes(case).is_empty())
                         })
-                        .cloned()
                         .collect();
                     if expected == planned {
                         Ok(())
                     } else {
-                        Err("the planned cases differ from the manifest".into())
+                        Err("the planned cases differ from the goldens".into())
                     }
                 },
             )
         },
     ];
-    let packed = read_json(&corpus().join("authorities.v1.json"));
-    let mut authorities: BTreeMap<String, Value> = BTreeMap::new();
     for id in planned_corpus {
-        let case = cases[&id].clone();
-        let name = case["authority"].as_str().expect("authority").to_owned();
-        let authority = authorities
-            .entry(name.clone())
-            .or_insert_with(|| expand_shared(&packed["authorities"][&name], &packed["shared"]))
-            .clone();
-        let golden = read_json(&corpus().join("goldens").join(format!("{id}.json")));
-        for mode in run_modes(&case) {
-            let (case, golden, authority) = (case.clone(), golden.clone(), authority.clone());
+        for mode in run_modes(&cases[&id]) {
+            let cases = Arc::clone(&cases);
+            let id = id.clone();
             trials.push(Trial::test(format!("{id} {mode}"), move || {
                 runtime()
-                    .block_on(run_case(case, golden, mode, authority))
+                    .block_on(run_case(&id, &cases[&id], &mode))
                     .map_err(Failed::from)
             }));
         }
     }
+    trials.extend(request_fields::trials());
+    trials.extend(call_options::trials());
+    trials.extend(canonical_requests::trials());
+    trials.extend(provider_answers::trials());
     // A recorded difference still runs, and must still differ: one that stops
     // reproducing fails, so its skip and ledger row are removed with the fix.
     for id in ids {
-        let case = cases[&id].clone();
-        let skip = case["skip"]["rust"].clone();
+        let case = &cases[&id];
+        let skip = &case["skip"]["rust"];
         if skip.is_null() {
             continue;
         }
-        let runs = run_modes(&case);
-        let name = case["authority"].as_str().expect("authority").to_owned();
-        let authority = authorities
-            .entry(name.clone())
-            .or_insert_with(|| expand_shared(&packed["authorities"][&name], &packed["shared"]))
-            .clone();
-        let golden = read_json(&corpus().join("goldens").join(format!("{id}.json")));
+        let runs = run_modes(case);
         for mode in case["modes"]
             .as_array()
             .into_iter()
@@ -1832,15 +1904,12 @@ fn main() {
             .filter_map(Value::as_str)
             .filter(|mode| !runs.iter().any(|run| run == mode))
         {
-            let (case, golden, authority, mode) = (
-                case.clone(),
-                golden.clone(),
-                authority.clone(),
-                mode.to_owned(),
-            );
+            let cases = Arc::clone(&cases);
+            let id = id.clone();
+            let mode = mode.to_owned();
             let ledger = skip["ledger"].as_str().unwrap_or_default().to_owned();
             trials.push(Trial::test(format!("{id} {mode} differs ({ledger})"), move || {
-                match runtime().block_on(run_case(case, golden, mode, authority)) {
+                match runtime().block_on(run_case(&id, &cases[&id], &mode)) {
                     Err(_) => Ok(()),
                     Ok(()) => Err(format!("the recorded difference \"{ledger}\" no longer reproduces: remove its skip and update the ledger row").into()),
                 }

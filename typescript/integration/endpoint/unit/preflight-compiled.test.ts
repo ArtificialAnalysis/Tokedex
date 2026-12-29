@@ -79,7 +79,12 @@ test("compiled provider scopes union every enabled candidate across dialects and
         providerId: "openai",
         upstreamModelId: "a",
         operations: [
-          { operationId: "chat.completions", effectiveBehaviorBindings: [] },
+          {
+            operationId: "chat.completions",
+            providerDialectId:
+              CLIENT_DIALECT_IDS_BY_PROTOCOL["chat-completions"],
+            effectiveBehaviorBindings: [],
+          },
         ],
       },
       {
@@ -88,7 +93,12 @@ test("compiled provider scopes union every enabled candidate across dialects and
         providerId: "google",
         upstreamModelId: "b",
         operations: [
-          { operationId: "chat.completions", effectiveBehaviorBindings: [] },
+          {
+            operationId: "chat.completions",
+            providerDialectId:
+              CLIENT_DIALECT_IDS_BY_PROTOCOL["chat-completions"],
+            effectiveBehaviorBindings: [],
+          },
         ],
       },
       {
@@ -97,7 +107,11 @@ test("compiled provider scopes union every enabled candidate across dialects and
         providerId: "openai",
         upstreamModelId: "c",
         operations: [
-          { operationId: "chat.completions", effectiveBehaviorBindings: [] },
+          {
+            operationId: "chat.completions",
+            providerDialectId: CLIENT_DIALECT_IDS_BY_PROTOCOL.messages,
+            effectiveBehaviorBindings: [],
+          },
         ],
       },
       {
@@ -106,7 +120,12 @@ test("compiled provider scopes union every enabled candidate across dialects and
         providerId: "anthropic",
         upstreamModelId: "d",
         operations: [
-          { operationId: "chat.completions", effectiveBehaviorBindings: [] },
+          {
+            operationId: "chat.completions",
+            providerDialectId:
+              CLIENT_DIALECT_IDS_BY_PROTOCOL["chat-completions"],
+            effectiveBehaviorBindings: [],
+          },
         ],
       },
     ],
@@ -560,7 +579,6 @@ const COREWEAVE_ADDRESSES = [
     "deepseek/deepseek-v4.1-flash-1017",
     "deepseek/deepseek-v4.1-flash-1214",
     "ibm-granite/granite-4.2-8b",
-    "nvidia/nemotron-3-ultra-550b-a55b",
     "nvidia/nemotron-3.5-lightning",
     "nvidia/nemotron-3.5-super-vl",
     "qwen/qwen3.6-35b-a3b",
@@ -570,6 +588,7 @@ const COREWEAVE_ADDRESSES = [
     "moonshotai/kimi-k2.7-code",
     "openai/gpt-oss-120b",
     "qwen/qwen3.8-27b",
+    "qwen/qwen4-35b-a3b",
     "z-ai/glm-5.3-flash",
   ].flatMap((model) =>
     ["anthropic.messages", "openai.chat-completions", "openai.responses"].map(
@@ -633,11 +652,18 @@ test("a named-host run owes discovery only for models whose Group has a member o
 });
 
 test("an only-credential host whose members are ineligible on one dialect doesn't make that dialect owe the router", () => {
-  const deployment = (deploymentId: string) => ({
+  const deployment = (
+    deploymentId: string,
+    operationId: string,
+    providerDialectId: string,
+  ) => ({
     deploymentId,
     enabled: true,
     providerId: "fixture-host",
     upstreamModelId: "fixture/model",
+    operations: [
+      { operationId, providerDialectId, effectiveBehaviorBindings: [] },
+    ],
   });
   const group = (
     groupId: string,
@@ -661,8 +687,12 @@ test("an only-credential host whose members are ineligible on one dialect doesn'
   });
   const authority = {
     deployments: [
-      deployment("fixture-chat-member"),
-      deployment("fixture-messages-member"),
+      deployment(
+        "fixture-chat-member",
+        "chat.completions",
+        "openai.chat-completions",
+      ),
+      deployment("fixture-messages-member", "messages", "anthropic.messages"),
     ],
     deploymentGroups: [
       group(

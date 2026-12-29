@@ -11,29 +11,23 @@ import {
   type ProviderIngressContext,
   type ProviderProfile,
 } from '@tokedex/core/ir';
+import { createOpenAiChatStreamDecoder } from './openai-chat/provider/stream-decoder.js';
+import { decodeOpenAiChatResponse } from './openai-chat/provider/decode-response.js';
+import { decodeResponsesEvent } from './responses/provider/decode-event.js';
+import { decodeResponsesResponse } from './responses/provider/decode-response.js';
+import { analyzeResponsesRequest } from './responses/provider/analyze-request.js';
 import {
-  createOpenAiChatStreamDecoder,
-  decodeOpenAiChatResponse,
-} from './openai-chat/provider-canonical.js';
-import {
-  decodeResponsesEvent,
-  decodeResponsesResponse,
-  analyzeResponsesRequest,
   encodeCompiledResponsesRequest as encodeCompiledResponsesRequestCanonical,
   encodeResponsesRequest as encodeResponsesRequestCanonical,
-  OPENAI_RESPONSES_PROFILE,
-} from './responses/canonical.js';
-import {
-  createAnthropicStreamDecoder,
-  decodeAnthropicResponse,
-  analyzeAnthropicRequest,
-  encodeAnthropicRequest as encodeAnthropicRequestCanonical,
-  ANTHROPIC_MESSAGES_PROFILE,
-} from './anthropic/canonical.js';
-import {
-  createGeminiStreamDecoder,
-  decodeGeminiResponse,
-} from './google/canonical.js';
+} from './responses/provider/encode-request.js';
+import { OPENAI_RESPONSES_PROFILE } from './responses/provider/profile.js';
+import { createAnthropicStreamDecoder } from './anthropic/provider/stream-decoder.js';
+import { decodeAnthropicResponse } from './anthropic/provider/decode-response.js';
+import { analyzeAnthropicRequest } from './anthropic/provider/analyze-request.js';
+import { encodeAnthropicRequest as encodeAnthropicRequestCanonical } from './anthropic/provider/encode-request.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from './anthropic/provider/profile.js';
+import { createGeminiStreamDecoder } from './google/provider/stream-decoder.js';
+import { decodeGeminiResponse } from './google/provider/decode-response.js';
 
 const encodeResponsesRequest = (request: Parameters<typeof encodeResponsesRequestCanonical>[0]) =>
   encodeResponsesRequestCanonical(request, providerEgressContext(OPENAI_RESPONSES_PROFILE, 'https://provider.test/v1/responses', undefined, fidelityDecision(OPENAI_RESPONSES_PROFILE, fidelityReport())));
@@ -127,6 +121,22 @@ describe('canonical codec stream/sync parity', () => {
 
     assert.equal(argumentsDone?.event.type === 'response.function_call_arguments.done' ? argumentsDone.event.name : undefined, 'lookup');
     assert.deepEqual(normalizeResponse(accumulated(events)), normalizeResponse(sync));
+  });
+
+  it('allows an empty Chat tool type only on argument fragments of a known call', () => {
+    const decoder = createOpenAiChatStreamDecoder(context('compatible', 'openai.chat_completions'));
+    const chunk = (type: string, id = '', name = '', args = '}', finish: string | null = null) => ({
+      id: 'chatcmpl_fragment', model: 'chat-model', created: 10,
+      choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id, type, function: { name, arguments: args } }] }, finish_reason: finish }],
+    });
+    assert.throws(() => decoder.decode(chunk('')), /expected "function"/);
+    const start = decoder.decode(chunk('function', 'call_1', 'lookup', '{'));
+    assert.throws(() => decoder.decode(chunk('other')), /expected "function"/);
+    assert.throws(() => decoder.decode(chunk('', 'call_2', 'write')), /expected "function"/);
+    const events = [...start, ...decoder.decode(chunk('', '', '', '}', 'tool_calls')), ...decoder.finish()];
+    const call = accumulated(events).output[0];
+    assert.ok(call?.type === 'function_call');
+    assert.deepEqual([call.callId, call.name, call.arguments], ['call_1', 'lookup', '{}']);
   });
 
   it('starts a new Chat stream call when a named delta brings a new id at an index in use, and keeps a renamed id on an unnamed one', () => {

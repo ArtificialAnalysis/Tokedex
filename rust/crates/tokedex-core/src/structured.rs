@@ -286,7 +286,9 @@ mod tests {
                 assert_eq!(subkind, ConfigurationErrorSubkind::InvalidConfig);
                 assert!(message.contains("object schema"), "msg: {message}");
             }
-            other => panic!("expected Router(Configuration), got {other:?}"),
+            other @ StructuredError::Parse(_) => {
+                panic!("expected Router(Configuration), got {other:?}")
+            }
         }
     }
 

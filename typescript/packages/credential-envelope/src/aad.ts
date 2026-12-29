@@ -45,11 +45,10 @@ export const KEK_VERSION_CONTEXT_KEY = 'kekVersion';
 
 // ── CANONICALIZATION (normative) ────────────────────────────────────────────
 //
-// WHY THIS IS NOT JSON ANY MORE. Until now both canonicalizations
-// were `JSON.stringify` of a sorted map. Under AWS that was survivable because
-// KMS canonicalizes `EncryptionContext` itself; under GCP the AAD is one opaque
-// byte string, so OUR encoding IS the cryptographic protocol — and the protocol
-// was "whatever this runtime's JSON encoder does". Measured, one context:
+// WHY THIS IS NOT JSON. AWS KMS canonicalizes `EncryptionContext` itself, but
+// under GCP the AAD is one opaque byte string, so OUR encoding IS the
+// cryptographic protocol. `JSON.stringify` of a sorted map would make that
+// "whatever this runtime's JSON encoder does". Measured, one context:
 //
 //   JS   JSON.stringify : {"providerSlot":"équipe/api",...}
 //   PY   json.dumps     : {"providerSlot": "équipe/api", ...}
@@ -302,11 +301,10 @@ function concatAll(chunks: ReadonlyArray<Uint8Array>): Uint8Array {
 /**
  * Structural validation. Anything surprising is a hard error, never a coercion.
  *
- * UNKNOWN FIELDS ARE REJECTED. This used to DROP them, on the reasoning that an
- * unencoded field cannot ride along unauthenticated — true, and the wrong
- * failure mode. A caller who adds `region` to the AAD has stated an intent to
- * bind it; dropping honours the letter (nothing unauthenticated is carried) and
- * inverts the meaning (the thing they meant to authenticate silently is not).
+ * UNKNOWN FIELDS ARE REJECTED, not dropped. A caller who adds `region` to the
+ * AAD has stated an intent to bind it; dropping honours the letter (nothing
+ * unauthenticated is carried) and inverts the meaning (the thing they meant to
+ * authenticate silently is not).
  * The whole point of an AAD is that its field set is exact, so a field outside
  * the set is a caller error, not an input to normalise away.
  */

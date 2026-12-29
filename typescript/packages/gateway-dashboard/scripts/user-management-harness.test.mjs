@@ -14,7 +14,7 @@ const playwright = fileURLToPath(new URL('../../../node_modules/@playwright/test
 // (test/node-test-context.mjs) in a real Playwright Test run, so its body and
 // after-hook failure accounting are Playwright's. The browser fixture controls
 // only Playwright's public request lifecycle events.
-async function scenario(t, openPage, EventEmitter, mode) {
+async function scenario(t, browser, openPage, EventEmitter, mode) {
   // Playwright prints the failing source lines, so the sentinels the output
   // must never carry are built here rather than spelled out.
   const secret = ['do', 'not', 'log'].join('-');
@@ -37,7 +37,8 @@ async function scenario(t, openPage, EventEmitter, mode) {
   };
   context.unrouteAll = async () => {};
   context.close = async () => { console.log('fixture context closed'); };
-  await openPage(t, { newContext: async () => context }, `https://${secret}.example`);
+  browser.newContext = async () => context;
+  await openPage(t, browser, `https://${secret}.example`);
   const finished = request('/finished');
   const failed = request('/failed');
   const openBody = request('/body-open');
@@ -61,9 +62,11 @@ for (const mode of ['pass', 'body', 'render', 'csp', 'cleanup-only', 'diagnostic
     writeFileSync(join(directory, 'playwright.config.mjs'), `export default { testDir: '.', testMatch: 'scenario.spec.mjs', outputDir: 'results', reporter: 'list', workers: 1, retries: 0 };\n`);
     writeFileSync(join(directory, 'scenario.spec.mjs'), `
       import { EventEmitter } from 'node:events';
-      import { test } from ${JSON.stringify(context)};
+      import { test as browserTest } from ${JSON.stringify(context)};
       import { openPage } from ${JSON.stringify(harness)};
-      test(${JSON.stringify(mode)}, ({ t }) => (${scenario})(t, openPage, EventEmitter, ${JSON.stringify(mode)}));
+      // A browser of the test's own making, so none is launched.
+      const test = browserTest.extend({ browser: [async ({}, use) => use({ contexts: () => [] }), { scope: 'worker' }] });
+      test(${JSON.stringify(mode)}, ({ t, browser }) => (${scenario})(t, browser, openPage, EventEmitter, ${JSON.stringify(mode)}));
     `);
     const env = { ...process.env, NODE_OPTIONS: '', FORCE_COLOR: '0' };
     const result = spawnSync(process.execPath, [playwright, 'test', '--config', join(directory, 'playwright.config.mjs')], { cwd: directory, env, encoding: 'utf8' });

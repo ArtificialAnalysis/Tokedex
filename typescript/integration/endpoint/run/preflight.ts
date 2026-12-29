@@ -5,7 +5,7 @@ import { createEngine, FIDELITY_HEADER_REFUSAL } from "@tokedex/engine";
 
 import { catalogueSlugs } from "../matrix/cells.ts";
 import { readCatalogue } from "../config/catalogue.ts";
-import { getInstalledRouterPlan } from "../../../packages/provider-runtime-assets/dist/trusted-composition.js";
+import { getInstalledRouterPlan } from "@tokedex/provider-runtime-assets/trusted-composition";
 import { replayProviderBindings } from "../mock/replay-bindings.ts";
 import { PREFLIGHT_CHECKS, PREFLIGHT_CHECK_NAMES } from "./preflight-checks.ts";
 
@@ -586,10 +586,7 @@ async function runRouterPreflight({
   // Both gateway variants parse fidelity before dispatch. Probe a direct address and
   // a matrix address so an aa/* binding cannot bypass the same admission.
   const fidelityModel =
-    fidelityProbeModel(
-      compiledAuthority as CompiledAuthorityDocument,
-      new Set(expectedSlugs),
-    ) ?? probeModel;
+    fidelityProbeModel(compiledAuthority, new Set(expectedSlugs)) ?? probeModel;
   const sealedModel = [...(bindings?.values() ?? [])].flatMap((binding) =>
     binding.kind === "sealed" ? [binding.requestModel] : [],
   )[0];
@@ -612,10 +609,7 @@ async function runRouterPreflight({
   const sealedWindows =
     bindings === undefined
       ? undefined
-      : compiledSealedWindows(
-          authority ?? (compiledAuthority as CompiledAuthorityDocument),
-          bindings,
-        );
+      : compiledSealedWindows(authority ?? compiledAuthority, bindings);
   const probes: RouterProbes = {
     ...(bindings === undefined ? {} : { bindings }),
     ...(sealedWindows === undefined ? {} : { sealedWindows }),

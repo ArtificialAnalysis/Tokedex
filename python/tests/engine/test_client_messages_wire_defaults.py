@@ -10,6 +10,7 @@ import pytest
 from tests.engine.support import ManagedEngine
 
 from tokedex.catalogue import content_digest, load_runtime
+from tokedex.core.ir import FidelityDecision
 from tokedex.engine.runtime import CallOptions
 
 Json = dict[str, Any]
@@ -140,3 +141,68 @@ async def test_compiled_messages_omitted_reasoning_and_caller_cache_placement(
         assert "thinking" not in sent[0]
     assert "cache_control" not in json.dumps(sent[0])
     assert request.get("reasoning") == ({"effort": "none"} if off else None)
+
+
+async def test_manual_thinking_discloses_the_group_approximation_once() -> None:
+    compiled = load_runtime()["compiled"]
+    deployment = next(
+        d
+        for d in compiled["deployments"]
+        if d["trustedImplementationId"] == "anthropic.direct"
+        and d["native"]["messagesWire"]["thinkingBlock"] == "accepted"
+        and d["native"]["messagesWire"]["adaptiveThinking"] == "absent"
+    )
+    model = next(
+        g["publicModelId"]
+        for g in compiled["deploymentGroups"]
+        if g["enabled"]
+        and g.get("addressable", True)
+        and g["clientDialectId"] == "anthropic.messages"
+        and deployment["deploymentId"] in g["deploymentIds"]
+    )
+    decisions: list[FidelityDecision] = []
+    sent: list[Json] = []
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(
+            200,
+            json={
+                "id": "msg_fixture",
+                "type": "message",
+                "role": "assistant",
+                "model": deployment["upstreamModelId"],
+                "content": [{"type": "text", "text": "ready"}],
+                "stop_reason": "end_turn",
+                "usage": {"input_tokens": 1, "output_tokens": 1},
+            },
+        )
+
+    def credential(name: str) -> str | None:
+        return (
+            _credential(name) if name == deployment["credentialResolverRef"]["reference"] else None
+        )
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
+        async with ManagedEngine(credentials=credential, http_client=client) as router:
+            await router.create(
+                {
+                    "model": model,
+                    "input": "ordinary",
+                    "maxOutputTokens": 4096,
+                    "reasoning": {"mode": "adaptive", "effort": "medium"},
+                },
+                CallOptions(fidelity="best_effort", on_fidelity_decision=decisions.append),
+                dialects=("anthropic.messages",),
+            )
+    assert [body["thinking"] for body in sent] == [{"type": "enabled", "budget_tokens": 1024}]
+    assert len(decisions) == 1
+    loss, effort = decisions[0].degradations
+    assert effort.code == "provider.degradation.anthropic.reasoning_effort_manual_budget"
+    assert effort.path == "$.reasoning.effort"
+    assert loss.path == "$.reasoning.mode"
+    assert loss.code == "provider.degradation.anthropic.adaptive_thinking_manual_budget"
+    assert loss.model_dump(mode="json", by_alias=True, exclude_none=True)["reasoning"] == {
+        "requested": {"mode": "adaptive", "effort": "medium"},
+        "effective": {"mode": "manual", "budgetTokens": 1024},
+    }

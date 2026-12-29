@@ -11,7 +11,7 @@ import { toolCallSignatureField, type ToolCallSignatureExtra } from '../shared/t
 
 // Server directions (4): IR ChatResponse → OpenAI Chat Completions wire
 // (non-stream `encodeResponse`) and IR ChatDelta stream → `chat.completion.chunk`
-// SSE (`encodeStream`). Moved from the gateway's `egress/chat-completions.ts`.
+// SSE (`encodeStream`).
 //
 // The base encoder is route-blind. Hosts can layer route-specific response
 // extras onto this wire format.
@@ -160,7 +160,7 @@ function chunk(
 ): unknown {
   // `logprobs` is a sibling of `delta` on the wire choice (NOT inside delta).
   // Emitted only on the dedicated logprobs-passthrough chunk; other chunks omit
-  // the key entirely (they never carried it before this change).
+  // the key entirely.
   const choice =
     logprobs === undefined
       ? { index: 0, delta, finish_reason: finishReason }

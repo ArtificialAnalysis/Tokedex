@@ -260,7 +260,7 @@ describe('pricing: the prices a gateway holds', () => {
   for (const [what, stray, beside] of besideTheInput) {
     it(`refuses by its deployment id an entry that carries anything beside its input and version: ${what}`, () => {
       assert.throws(
-        () => installedDeploymentPrices(new Map([['dep-near', declared()], ['dep-odd', { ...declared(), ...beside() } as DeploymentPriceInput]])),
+        () => installedDeploymentPrices(new Map([['dep-near', declared()], ['dep-odd', { ...declared(), ...beside() }]])),
         (error: unknown) => error instanceof GatewayError && error.kind === 'Configuration' && error.message.includes('"dep-odd"') && !error.message.includes('"dep-near"')
           && error.message.includes(`${stray} is not a field of a deployment price`),
       );

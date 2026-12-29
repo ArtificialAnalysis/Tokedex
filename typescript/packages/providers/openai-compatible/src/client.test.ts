@@ -199,7 +199,7 @@ describe('openAiCompatible() factory', () => {
     // `none` is included: asking an upstream to turn reasoning OFF is a request
     // it is entitled to answer for itself.
     for (const effort of ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const) {
-      const report = provider.analyzeRequest?.({ model: 'm', input: 'hi', reasoning: { effort } } as never, 'strict');
+      const report = provider.analyzeRequest?.({ model: 'm', input: 'hi', reasoning: { effort } }, 'strict');
       assert.notEqual(report?.fidelity, 'unsupported', effort);
       assert.ok(
         !(report?.issues ?? []).some((issue) => issue.path === '$.reasoning.effort'),
@@ -207,11 +207,6 @@ describe('openAiCompatible() factory', () => {
       );
     }
   });
-
-  // END-TO-END counterpart: a declared vocabulary is only real if the effort
-  // survives candidate admission and lands on the wire. `xhigh` and `max` are
-  // the tiers that previously died at admission, so they are the ones worth
-  // pinning against the upstream body rather than against the profile alone.
 
   it('classifies malformed or empty successful response shapes as invalid upstream evidence', async () => {
     for (const choices of ['not-an-array', []] as const) {

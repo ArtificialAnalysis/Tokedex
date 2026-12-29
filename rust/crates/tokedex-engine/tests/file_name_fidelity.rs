@@ -91,6 +91,9 @@ async fn public_strict_file_requests_disclose_only_labels_the_native_wire_omits(
             json!({"type":"input_file","filename":"omitted.png","source":{"type":"base64","mediaType":"image/png","data":"AQID"}}),
             json!({"type":"input_file","filename":"kept.pdf","source":{"type":"base64","mediaType":"application/pdf","data":"AQID"}}),
         ];
+        if family == "chat" {
+            parts.push(json!({"type":"input_file","filename":"note.txt","source":{"type":"base64","mediaType":"text/plain","data":"aGVsbG8="}}));
+        }
         if family == "responses" {
             parts.push(json!({"type":"input_file","filename":"remote.pdf","source":{"type":"url","mediaType":"application/pdf","url":"https://files.example/fixture.pdf"}}));
         }
@@ -138,6 +141,21 @@ async fn public_strict_file_requests_disclose_only_labels_the_native_wire_omits(
         let requests = recorded.0.lock().unwrap();
         assert_eq!(requests.len(), 1);
         let wire = requests[0].to_string();
+        if family == "chat" {
+            assert!(wire.contains("hello") && wire.contains("note.txt"));
+            let inline = decision
+                .issues
+                .as_ref()
+                .unwrap()
+                .iter()
+                .find(|i| i.code.as_deref() == Some("provider.openai.text_file_inlined"))
+                .unwrap();
+            assert_eq!(inline.path, "$.input[0].content[2]");
+            assert_eq!(
+                inline.fidelity,
+                tokedex_core::ir::Fidelity::LosslessTransform
+            );
+        }
         assert!(!wire.contains("omitted.png"));
         assert!(!wire.contains("remote.pdf"));
         assert_eq!(wire.contains("kept.pdf"), family != "google", "{family}");

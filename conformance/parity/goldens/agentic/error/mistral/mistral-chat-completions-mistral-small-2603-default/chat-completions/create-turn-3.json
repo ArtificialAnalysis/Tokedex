@@ -109,7 +109,8 @@
         "headers": {
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "mistral-chat-completions--mistral-small-2603--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"mistral:openai-chat\"}",
           "x-tokedex-model": "mistral-small-2603",
           "x-tokedex-provider": "mistral",
           "x-tokedex-strategy": "routing.single.v1"

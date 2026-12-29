@@ -27,6 +27,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.answer.stop_reason_replaced\",\"path\":\"$.termination\",\"feature\":\"stop reason\",\"action\":\"approximate\",\"source\":\"function_call\",\"target\":\"stop\",\"reason\":\"The provider ended the answer to call a tool, but the answer holds no call, so it reads as one that ended normally.\"},{\"code\":\"provider.degradation.answer.content_omitted\",\"path\":\"$.output\",\"relatedPaths\":[\"$.choices[*].message.function_call\"],\"feature\":\"answer content\",\"action\":\"omit\",\"source\":\"$.choices[*].message.function_call\",\"reason\":\"The provider sent content that this answer has no place for, at the related paths of its answer. It is left out.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"deepinfra:openai-chat\"}",
           "x-tokedex-model": "XiaomiMiMo/MiMo-V2.6-Flash",
           "x-tokedex-provider": "deepinfra",
           "x-tokedex-strategy": "routing.single.v1"
@@ -42,7 +43,7 @@
               "text": "yes"
             }
           ],
-          "stop_reason": null,
+          "stop_reason": "end_turn",
           "stop_sequence": null,
           "usage": {
             "input_tokens": 3,
@@ -88,7 +89,7 @@
       "id": "$identity-0",
       "model": "fixture-chat",
       "role": "assistant",
-      "stop_reason": null,
+      "stop_reason": "end_turn",
       "stop_sequence": null,
       "type": "message",
       "usage": {

@@ -100,7 +100,7 @@ export async function openPostgresAuditJournal(db: Kysely<Database>, options: Po
       totalBytes: Number(agg.bytes),
       segments: Number(agg.n) > 0 ? 1 : 0,
       generation: row.generation,
-      oldestRecordedAt: oldest === null || oldest === undefined ? null : new Date(oldest as unknown as string | Date).toISOString(),
+      oldestRecordedAt: oldest === null || oldest === undefined ? null : new Date(oldest).toISOString(),
     };
   }
   await refreshHealth();

@@ -22,6 +22,10 @@ pub const DEFAULT_MAX_DOCUMENT_BYTES: usize = 12_000_000;
 pub const DEFAULT_MAX_TOTAL_DOCUMENT_BYTES: usize = 12_000_000;
 
 #[cfg(test)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "pinned_document_client refuses redirects for the builders these tests pass it"
+)]
 #[path = "../tests/support/document_transport_review.rs"]
 mod transport_review;
 #[derive(Clone, Debug)]

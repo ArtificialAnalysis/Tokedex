@@ -1,7 +1,6 @@
 import {
   assertSecretFreeArtifact,
   canonicalJson,
-  type JsonValue,
 } from '@tokedex/provider-configuration';
 import type { CallReservation } from './call-budget.js';
 import { ControlRejection } from './control-error.js';
@@ -73,7 +72,7 @@ interface StrictObjectCapture {
 }
 
 function descriptorsOf(input: object): DescriptorSnapshot {
-  return intrinsicGetOwnPropertyDescriptors(input) as DescriptorSnapshot;
+  return intrinsicGetOwnPropertyDescriptors(input);
 }
 
 function sameDescriptor(left: PropertyDescriptor, right: PropertyDescriptor): boolean {
@@ -295,11 +294,11 @@ export function createScenarioExecutorRegistry(
       if (typeof execute !== 'function') throw new Error('Scenario executor binding requires execute');
       executionContract.assertUnchanged();
       binding.assertUnchanged();
-      assertSecretFreeArtifact(executionContract.value as unknown as JsonValue);
+      assertSecretFreeArtifact(executionContract.value);
       const installed = intrinsicFreeze({
         executionContract: executionContract.value,
         execute: (request: ScenarioExecutionRequest): Promise<unknown> =>
-          intrinsicApply(execute, executor, [request]) as Promise<unknown>,
+          intrinsicApply(execute, executor, [request]),
       });
       const assertUnchanged = (): void => {
         executionContract.assertUnchanged();
@@ -357,8 +356,8 @@ export function validateConstructedScenarioExecutorRegistry(
     installedContracts[index] = state.bindings[index]!.executionContract;
   }
   if (
-    canonicalJson(installedContracts as unknown as JsonValue) !==
-    canonicalJson(requiredInputs.value as unknown as JsonValue)
+    canonicalJson(installedContracts) !==
+    canonicalJson(requiredInputs.value)
   ) {
     throw new ControlRejection('executor-contract-mismatch');
   }
@@ -376,5 +375,5 @@ export function executeRegisteredScenario(
     | InstalledBinding
     | undefined;
   if (binding === undefined) throw new ControlRejection('executor-contract-mismatch');
-  return intrinsicApply(binding.execute, undefined, [request]) as Promise<unknown>;
+  return intrinsicApply(binding.execute, undefined, [request]);
 }

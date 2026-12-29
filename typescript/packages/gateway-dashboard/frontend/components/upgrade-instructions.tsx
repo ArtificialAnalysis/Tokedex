@@ -53,27 +53,13 @@ export function ManualSteps({ installation, target }: { installation: string; ta
 
 function PromptCopy({ prompt }: { prompt: string }) {
   const id = useId();
-  const [pinned, setPinned] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [above, setAbove] = useState(true);
-
-  function placePreview(control: HTMLElement) {
-    const bounds = control.closest('.modal-body')?.getBoundingClientRect();
-    const group = control.parentElement?.getBoundingClientRect();
-    if (bounds && group) setAbove(group.top - bounds.top >= bounds.bottom - group.bottom);
-  }
-
-  return <div className="manual-upgrade-prompt" onMouseLeave={() => setHovered(false)}>
-    <div onMouseEnter={(event) => { placePreview(event.currentTarget); setHovered(true); }}
-      onFocus={(event) => { placePreview(event.currentTarget); setFocused(true); }} onBlur={() => setFocused(false)}>
-      <CopyButton text={prompt} label="Copy prompt for your agent" describedBy={id} successMessage="Prompt copied"
-        onCopyFailed={() => setPinned(true)} failureAction="Select the prompt below and copy it manually." />
-    </div>
-    <button type="button" className="link-button" aria-expanded={pinned} aria-controls={id}
-      onClick={() => { setHovered(false); setPinned(!pinned); }}>{pinned ? 'Hide prompt' : 'Preview prompt'}</button>
+  const [open, setOpen] = useState(false);
+  return <div className="manual-upgrade-prompt">
+    <CopyButton text={prompt} label="Copy prompt for your agent" successMessage="Prompt copied"
+      onCopyFailed={() => setOpen(true)} failureAction="Select the prompt below and copy it manually." />
+    <button type="button" className="link-button" aria-expanded={open} aria-controls={id}
+      onClick={() => setOpen(!open)}>{open ? 'Hide prompt' : 'Preview prompt'}</button>
     <p>Copy only. Nothing is sent.</p>
-    <pre id={id} className="manual-upgrade-text" role="tooltip" hidden={!pinned && !hovered && !focused}
-      data-placement={pinned ? undefined : above ? 'above' : 'below'} tabIndex={pinned ? 0 : undefined}>{prompt}</pre>
+    <pre id={id} className="manual-upgrade-text" tabIndex={0} hidden={!open}>{prompt}</pre>
   </div>;
 }

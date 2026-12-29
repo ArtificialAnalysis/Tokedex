@@ -86,6 +86,20 @@ fn engine_with_credentials(
     edit: impl FnOnce(&mut Value),
     reply: Reply,
 ) -> (CompiledEngine, Arc<Recorded>) {
+    // A Responses Group that already admits signed and redacted reasoning on
+    // canonical history, as Converse's does.
+    let signed = ["reasoning.signed-state", "reasoning.redacted-state"];
+    engine_for("openai.responses", &signed, values, edit, reply)
+}
+
+/// As `engine_with_credentials`, for a cross-dialect Group on `client` with these capabilities.
+fn engine_for(
+    client: &str,
+    capabilities: &[&str],
+    values: &[(&str, &str)],
+    edit: impl FnOnce(&mut Value),
+    reply: Reply,
+) -> (CompiledEngine, Arc<Recorded>) {
     let recorded = Arc::new(Recorded {
         sent: Mutex::new(Vec::new()),
         reply,
@@ -109,14 +123,15 @@ fn engine_with_credentials(
         .iter_mut()
         .find(|group| {
             group["enabled"] == true
-                && group["clientDialectId"] == "openai.responses"
-                // A cross-dialect Responses Group that already admits signed
-                // and redacted reasoning on canonical history, as Converse's does.
-                && group["operations"][0]["providerDialectId"] != "openai.responses"
+                && group["clientDialectId"] == client
+                && group["operations"][0]["providerDialectId"] != client
                 && group["continuationPolicyId"] == "canonical-history"
-                && ["reasoning.signed-state", "reasoning.redacted-state"]
-                    .iter()
-                    .all(|capability| group["capabilities"].as_array().unwrap().contains(&json!(capability)))
+                && capabilities.iter().all(|capability| {
+                    group["capabilities"]
+                        .as_array()
+                        .unwrap()
+                        .contains(&json!(capability))
+                })
                 && group["deploymentIds"].as_array().unwrap().len() == 1
                 && catalogue
                     .deployment(group["deploymentIds"][0].as_str().unwrap())
@@ -431,7 +446,7 @@ async fn signed_reasoning_replays_on_its_own_route_and_foreign_reasoning_is_refu
         json!({"type": "anthropic.redacted_thinking", "data": "foreign"}),
         json!({"type": "openai.reasoning", "itemId": "rs_foreign", "encryptedContent": "foreign"}),
     ] {
-        let foreign = canonical(json!({"input": [
+        let foreign = canonical(json!({"fidelity": "strict", "input": [
             {"type": "message", "role": "user", "content": "hello"},
             {"type": "reasoning", "id": "rs_foreign", "assistantMessageId": "turn", "content": [], "summary": [], "providerState": [state]},
             {"type": "message", "role": "assistant", "assistantMessageId": "turn", "content": [{"type": "output_text", "text": "ready", "annotations": []}]},
@@ -886,4 +901,55 @@ async fn a_whole_small_failed_body_keeps_its_scrubbed_preview() {
         .unwrap_err()
         .into_router();
     assert!(upstream(&error), "{error:?}");
+}
+
+#[tokio::test]
+async fn a_buffered_chat_reply_keeps_text_after_a_converse_tool_call_and_reports_the_move() {
+    let credentials = [
+        ("AWS_BEDROCK_SECRET_ACCESS_KEY", SECRET),
+        ("AWS_BEDROCK_ACCESS_KEY_ID", "AKIDEXAMPLE"),
+        ("AWS_BEDROCK_REGION", "us-east-1"),
+    ];
+    let mut body = native();
+    body["output"]["message"]["content"] = json!([
+        {"text": "Looking it up. "},
+        {"toolUse": {"toolUseId": "call_fixture", "name": "lookup", "input": {}}},
+        {"text": "One moment."}
+    ]);
+    body["stopReason"] = json!("tool_use");
+    let (engine, _) = engine_for(
+        "openai.chat-completions",
+        &["tools.function-roundtrip"],
+        &credentials,
+        |_| {},
+        Box::new(move |_| HttpResponse::bytes(200, body.to_string())),
+    );
+    for fidelity in ["best_effort", "strict"] {
+        let request = canonical(json!({
+            "input": "Use lookup", "maxOutputTokens": 64, "fidelity": fidelity,
+            "tools": [{"type": "function", "name": "lookup", "parameters": {"type": "object", "properties": {}}}]
+        }));
+        let options = CallOptions {
+            client_dialect: Some("openai.chat-completions".into()),
+            ..Default::default()
+        };
+        let (response, report) = engine
+            .respond_with_fidelity(request, options, false)
+            .await
+            .unwrap();
+        let reply = tokedex_codecs::public_wire::encode_chat_response(&response, MODEL);
+        let moved = report
+            .degradations
+            .iter()
+            .any(|loss| loss.code == "provider.degradation.chat.block_order_changed");
+        assert_eq!(moved, fidelity == "best_effort");
+        if moved {
+            let choice = &json!(reply.unwrap())["choices"][0];
+            assert_eq!(choice["message"]["content"], "Looking it up. One moment.");
+            assert_eq!(choice["message"]["tool_calls"][0]["id"], "call_fixture");
+            assert_eq!(choice["finish_reason"], "tool_calls");
+        } else {
+            assert!(matches!(reply, Err(RouterError::FidelityError(_))));
+        }
+    }
 }

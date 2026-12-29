@@ -16,13 +16,19 @@ import {
   type ProviderReplayState,
 } from '@tokedex/core/ir';
 import { publicRedactedThinkingData, publicRedactedThinkingState, publicThinkingSignature, publicThinkingState } from './anthropic/thinking-origin.js';
-import { ANTHROPIC_MESSAGES_PROFILE, encodeAnthropicRequest } from './anthropic/canonical.js';
-import { decodeCompiledAnthropicRequest, encodeCompiledAnthropicResponse, rehydrateCompiledAnthropicRequest } from './anthropic/compiled-native.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from './anthropic/provider/profile.js';
+import { encodeAnthropicRequest } from './anthropic/provider/encode-request.js';
+import { decodeCompiledAnthropicRequest } from './anthropic/native/decode-request.js';
+import { encodeCompiledAnthropicResponse } from './anthropic/native/encode-response.js';
+import { rehydrateCompiledAnthropicRequest } from './anthropic/native/rehydrate-request.js';
 import { createAnthropicPublicStreamProjector } from './anthropic/public-canonical.js';
 import { chatReasoningCarrier, chatReasoningDetailItems } from './openai-chat/reasoning-details.js';
-import { GEMINI_PROFILE, encodeGeminiRequest } from './google/canonical.js';
-import { OPENAI_RESPONSES_PROFILE, encodeResponsesRequest } from './responses/canonical.js';
-import { decodeCanonicalResponsesRequest, inputItemToWire } from './responses/public-canonical.js';
+import { GEMINI_PROFILE } from './google/provider/profile.js';
+import { encodeGeminiRequest } from './google/provider/encode-request.js';
+import { OPENAI_RESPONSES_PROFILE } from './responses/provider/profile.js';
+import { encodeResponsesRequest } from './responses/provider/encode-request.js';
+import { decodeCanonicalResponsesRequest } from './responses/public/decode-request.js';
+import { inputItemToWire } from './responses/public/input-items.js';
 import { withReasoningOrigin } from './shared/reasoning-origin.js';
 
 // Bedrock Converse reasoning replay state: its own provider-state members,
@@ -53,14 +59,14 @@ describe('Bedrock reasoning replay state', () => {
   });
 
   it('rides public Messages in its own envelopes, and a native signature in that namespace stays Anthropic', () => {
-    const signature = publicThinkingSignature(SIGNED as never);
+    const signature = publicThinkingSignature(SIGNED);
     assert.ok(signature.startsWith('tokedex.bedrock-reasoning.v1:'));
     assert.deepEqual(publicThinkingState(signature), SIGNED);
     // Opaque Anthropic bytes that look like the Bedrock carrier are escaped, so they come back as Anthropic's.
     const lookalike = { type: 'anthropic.thinking' as const, signature: 'tokedex.bedrock-reasoning.v1:"forged"' };
     assert.deepEqual(publicThinkingState(publicThinkingSignature(lookalike)), lookalike);
     assert.throws(() => publicThinkingState('tokedex.bedrock-reasoning.v1:not-json'));
-    const data = publicRedactedThinkingData(REDACTED as never);
+    const data = publicRedactedThinkingData(REDACTED);
     assert.ok(data.startsWith('tokedex.bedrock-redacted-reasoning.v1:'));
     assert.deepEqual(publicRedactedThinkingState(data), REDACTED);
     assert.deepEqual(publicRedactedThinkingState('opaque-anthropic'), { type: 'anthropic.redacted_thinking', data: 'opaque-anthropic' });
@@ -153,7 +159,7 @@ describe('Bedrock reasoning replay state', () => {
       }
     }
     // Ordinary OpenAI ciphertext is not wrapped.
-    assert.equal((inputItemToWire({ type: 'reasoning', id: 'rs_openai', assistantMessageId: 'am', content: [], summary: [], encryptedContent: 'gAAAA' } as InputItem, '$') as Record<string, unknown>)['encrypted_content'], 'gAAAA');
+    assert.equal((inputItemToWire({ type: 'reasoning', id: 'rs_openai', assistantMessageId: 'am', content: [], summary: [], encryptedContent: 'gAAAA' }, '$') as Record<string, unknown>)['encrypted_content'], 'gAAAA');
   });
 
   describe('streams redacted reasoning that arrives after its item opens as one complete public Messages block', () => {
@@ -164,7 +170,7 @@ describe('Bedrock reasoning replay state', () => {
       return events.flatMap((event) => projector.project({ responseIndex: 0, inputIndex: 0, candidateIndex: 0, event }))
         .map((frame) => JSON.parse(/^event: [^\n]+\ndata: (.+)\n\n$/s.exec(frame)![1]!) as Record<string, unknown>);
     };
-    const created: CanonicalStreamEvent = { type: 'response.created', sequenceNumber: 0, responseId: 'resp_stream', response: base as never };
+    const created: CanonicalStreamEvent = { type: 'response.created', sequenceNumber: 0, responseId: 'resp_stream', response: base };
     const added: CanonicalStreamEvent = { type: 'response.output_item.added', sequenceNumber: 1, responseId: 'resp_stream', outputIndex: 0, item: empty as never };
     const done = (state?: ProviderReplayState): CanonicalStreamEvent => ({ type: 'response.output_item.done', sequenceNumber: 3, responseId: 'resp_stream', outputIndex: 0, item: { ...empty, status: 'completed', ...(state === undefined ? {} : { providerState: [state] }) } as never });
     const late = (state: ProviderReplayState): CanonicalStreamEvent => ({ type: 'response.provider_replay_state.added', sequenceNumber: 2, responseId: 'resp_stream', itemId: 'rs_late', outputIndex: 0, state });
@@ -175,7 +181,7 @@ describe('Bedrock reasoning replay state', () => {
     ];
     const shape = (frames: readonly Record<string, unknown>[]) => frames.map((frame) => frame['type'] === 'message_start' ? { type: 'message_start' } : frame);
     for (const state of [REDACTED, { type: 'anthropic.redacted_thinking', data: 'opaque-anthropic' } as const]) {
-      const data = publicRedactedThinkingData(state as never);
+      const data = publicRedactedThinkingData(state);
       const text: CanonicalStreamEvent = { type: 'response.reasoning_text.delta', sequenceNumber: 2, responseId: 'resp_stream', itemId: 'rs_late', outputIndex: 0, contentIndex: 0, delta: 'thought' } as never;
       const signature = late({ type: 'anthropic.thinking', signature: 'fixture-signature' });
       it(`${state.type} only on the done item after reasoning text or a signature is refused`, () => {

@@ -23,6 +23,8 @@ test("capture rejects other scope selectors before opening the selection or cred
     const run = spawnSync(
       process.execPath,
       [
+        "--import",
+        "tsx",
         new URL("../mock/run-mockgen.ts", import.meta.url).pathname,
         "--capture-cover",
         "/nonexistent-selection",

@@ -1,9 +1,8 @@
 // Contract for the shared atomic+durable writer. The KEK race test
 // exercises the concurrency window with real threads; this pins the observable
-// contract that the verifier root and config store now inherit by delegating here,
-// including the exact property the reviewer found violated by the old direct
-// `writeFileSync(.., { flag: 'wx' })` / in-place `writeFile`: the target is never
-// observable in a partial or empty state, and no temp file is left behind.
+// contract that the verifier root and config store inherit by delegating here:
+// the target is never observable in a partial or empty state, and no temp file
+// is left behind.
 
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';

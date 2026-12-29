@@ -4,6 +4,7 @@
 // custom models or a caller-selected upstream model served by a reviewed
 // provider. Routing within a model is the catalogue's.
 
+import { toolReport } from './schema-failure.js';
 import { createReplayableChatSdkStreamProjector, decodeChatSdkRequest, encodeReplayableChatSdkResponse } from '@tokedex/codecs/openai-chat';
 import type {
   ChatCallOptions,
@@ -37,7 +38,7 @@ import {
   compileOperatorAuthority,
   createOperatorAdapterRegistry,
   createOperatorProjectionRegistry,
-  installedProviderHostedTemplate,
+  installedProviderHostedTemplate, apiSelectionReason, withoutMessagesLimit,
   isOperatorProtocol,
   operatorCredentialPorts,
   providerHostedClientDialects,
@@ -153,7 +154,7 @@ export interface RouterProviderModel {
   readonly provider: string;
   /** The provider's own id for the model. */
   readonly upstreamModel: string;
-  /** The provider API it is called on; required only where the provider has more than one. */
+  /** Override the provider API. Defaults to Messages, then Responses, then Chat Completions. */
   readonly protocol?: ProviderHostedProtocol;
   /** On a Messages provider, the most a call may ask for and the default when it sets none. */
   readonly messages?: { readonly maxOutputTokens: number };
@@ -301,7 +302,7 @@ export interface RouterCallOptions {
   /**
    * The fidelity policy to admit this call under. A Responses request may
    * also name one in its own `fidelity`; when either asks for `strict`, the
-   * call is admitted strictly. With neither, the served Group's default applies.
+   * call is admitted strictly. With neither, the call uses best effort.
    */
   readonly fidelity?: FidelityPolicy;
   /**
@@ -337,6 +338,14 @@ export interface RouterCallOptions {
 }
 /** Per-call controls for a native gateway-dialect resource. */
 export interface RouterNativeCallOptions extends RouterCallOptions {
+  /**
+   * In embedded mode, receives the final report when a buffered reply lost
+   * something or the provider's answer was unusual. It can hold only a note, so
+   * check `degradations` before you treat it as a loss. Admission stays separate.
+   * For a stream, read the report on the terminal event or thrown error. Only a
+   * Gemini stream has no field for it, so its report comes here too.
+   */
+  readonly onResponseProjectionReport?: (decision: FidelityDecision) => void;
   /** Public dialect headers, such as anthropic-version and anthropic-beta; never provider credentials. */
   readonly headers?: Readonly<Record<string, string>>;
 }
@@ -571,6 +580,8 @@ class SdkHost {
   readonly batches: RouterBatches;
   readonly #catalogue: ReturnType<typeof catalogueHost>;
   readonly #custom: ServingHost | undefined;
+  readonly #withoutLimit?: ServingHost;
+  readonly #apiSelections = new Map<string, string>();
   readonly #customIds: ReadonlySet<string>;
   readonly #hostedProviders: ReadonlyMap<string, readonly string[]>;
   readonly #customRoutingProviders: ReadonlySet<string>;
@@ -637,7 +648,7 @@ class SdkHost {
       ...catalogue.authority.deploymentGroups, ...(catalogue.authority.modelGroups ?? []),
     ].map(({ publicModelId }) => publicModelId));
     const activeAuthority = options.authority === undefined ? undefined : catalogue.authority;
-    this.#passthroughHost = (models) => customHost(models, fetchImpl, this.#now, health, credential, authentication, { leases, activeAuthority });
+    this.#passthroughHost = (models) => customHost(models, fetchImpl, this.#now, health, credential, authentication, leases, { activeAuthority });
     this.batches = embeddedBatches(this.#catalogue.engine, this.#catalogue.tenantId, batch, this.#now, this.#providerOrder, this.#providers);
     const custom = (options.customModels ?? []).map((model, index) => customModel(model, index, this.#catalogue));
     this.#customIds = new Set(custom.map((model) => model.declaration.publicModelId));
@@ -651,7 +662,14 @@ class SdkHost {
     this.#hostedProviders = hostedProviders;
     this.#customRoutingProviders = new Set(custom.length === this.#customIds.size ? []
       : getInstalledRuntime().compiled.deployments.map(({ providerId }) => providerId));
-    this.#custom = custom.length === 0 ? undefined : customHost(custom, fetchImpl, this.#now, health, credential, authentication);
+    const alternate = custom.map((entry) => {
+      const template = withoutMessagesLimit(entry.declaration);
+      if (template === undefined) return entry;
+      this.#apiSelections.set(JSON.stringify([entry.declaration.publicModelId, entry.declaration.provider]), apiSelectionReason(template.protocol));
+      return { ...entry, declaration: { ...entry.declaration, protocol: template.protocol }, baseUrl: template.deployment.providerApiOrigin };
+    });
+    if (this.#apiSelections.size > 0) this.#withoutLimit = customHost(alternate, fetchImpl, this.#now, health, credential, authentication, leases);
+    this.#custom = custom.length === 0 ? undefined : customHost(custom, fetchImpl, this.#now, health, credential, authentication, leases);
   }
 
   discover(signal?: AbortSignal): RouterDiscovery {
@@ -701,7 +719,12 @@ class SdkHost {
         const count = await session.countTokens(signal);
         return { input_tokens: count.inputTokens, estimated: count.estimated, ...(count.fidelity === undefined ? {} : { fidelity: count.fidelity }) };
       }
-      return (await session.respond(signal)).body;
+      let projection: FidelityDecision | undefined;
+      const { body } = await session.respond(signal, {
+        onResponseProjectionReport: (report) => { projection = report; },
+      });
+      if (projection !== undefined) options?.onResponseProjectionReport?.(projection);
+      return body;
     } catch (error) {
       throw callerPinError(error);
     } finally {
@@ -721,6 +744,8 @@ class SdkHost {
           if (value !== undefined) yield value;
         }
       }
+      // Every other API's stream carries the report itself.
+      if (responseProjectionReport !== undefined && op.binding.clientDialectId === 'google.generate-content') options.onResponseProjectionReport?.(responseProjectionReport);
     } catch (error) {
       if (responseProjectionReport !== undefined && error instanceof Error) {
         Object.assign(error, { responseProjectionReport });
@@ -746,7 +771,7 @@ class SdkHost {
         ...(policy === undefined ? {} : { fidelity: policy }),
         ...(providers === undefined ? {} : { providers }),
         ...(providerOrder === undefined ? {} : { providerOrder }),
-      }, op.binding, scope, ingress);
+      }, op.binding, scope, ingress, op.count);
     } catch (error) {
       const failure = scope.sanitizeError(callerPinError(error));
       scope.dispose();
@@ -764,6 +789,7 @@ class SdkHost {
     mode: readonly DialectBinding[] | DialectBinding,
     scope?: ReturnType<typeof decodeCompiledRequest>,
     ingress?: Parameters<typeof decodeCompiledRequest>[2],
+    count = false,
   ): Promise<CompiledServingSession> {
     if (!('clientDialectId' in mode)) assertSingleCandidateRequest(request);
     assertModel(request.model);
@@ -783,7 +809,8 @@ class SdkHost {
     }
     const callOrder = callProviderOrder(options?.providerOrder, undefined) ?? this.#providerOrder.get(request.model);
     const order = 'clientDialectId' in mode ? [mode] : mode;
-    let host = customHost ? this.#custom! : this.#catalogue;
+    const alternate = !count && request.maxOutputTokens == null ? this.#withoutLimit : undefined;
+    let host = customHost ? alternate ?? this.#custom! : this.#catalogue;
     let routedProviders = providers;
     let routedOrder = customHost ? undefined : callOrder;
     const clientApi = order[0]?.clientDialectId;
@@ -816,7 +843,9 @@ class SdkHost {
           throw callerPinError(new CompiledProviderNotServedError(providers, members, 'not-serving'));
         }
       }
+      const paired = customHost && request.previousResponseId ? (alternate ? this.#custom : this.#withoutLimit) : undefined;
       return await serveCompiled({
+        pairedTarget: paired && routeTarget(paired.plan, address, ingress),
         ...(scope === undefined ? {} : { dispose: scope.dispose, sanitizeError: scope.sanitizeError, redact: scope.redact }),
         ...(options?.signal === undefined ? {} : { signal: options.signal }),
         engine: host.engine,
@@ -840,7 +869,10 @@ class SdkHost {
           ...(onServed === undefined || disclosure === undefined ? {} : {
             onServingReceipt: (receipt) => {
               const served = servedFromReceipt(disclosure, receipt);
-              if (served !== undefined) onServed(served);
+              if (served !== undefined) {
+                const apiSelection = host === alternate ? this.#apiSelections.get(JSON.stringify([request.model, served.provider])) : undefined;
+                onServed(apiSelection === undefined ? served : { ...served, apiSelection });
+              }
             },
           }),
         },
@@ -876,8 +908,7 @@ function requestedFidelity(request: FidelityPolicy | undefined, call: FidelityPo
  */
 type LaneCallOptions = RouterCallOptions & Pick<ChatCallOptions, 'admitFidelity'>;
 
-// An omitted policy stays omitted, so the served Group's default applies. The
-// run's deadline rides along, so every model call plans against its time left.
+// The engine resolves omission as best effort. Each model call uses the run's remaining deadline.
 function callOptions(options: ChatCallOptions | StreamCallOptions | undefined): LaneCallOptions {
   return {
     ...keptCallDeadline(options),
@@ -911,7 +942,8 @@ class HelperChatLane {
       const session = await this.router.open(decodeChatSdkRequest(input), options, this.bindings);
       // The native result keeps each part's replay state, so the caller can send it back next turn.
       const { nativeResult } = await session.respond(options?.signal ?? new AbortController().signal);
-      return encodeReplayableChatSdkResponse(nativeResult);
+      const fidelity = toolReport(nativeResult.responses[0]!, session.fidelityDecision());
+      return encodeReplayableChatSdkResponse({ ...nativeResult, ...(fidelity === undefined ? {} : { fidelity }) });
     } catch (error) {
       throw callerPinError(error);
     }
@@ -920,6 +952,7 @@ class HelperChatLane {
   /** The stream, returning the response its deltas add up to. */
   async *streamWithResponse(input: ChatRequest, options?: LaneCallOptions): AsyncGenerator<ChatDelta, ChatResponse, void> {
     let terminal: CanonicalResponse | undefined;
+    let sawCall = false;
     let session: CompiledServingSession;
     try {
       session = await this.router.open(decodeChatSdkRequest({ ...input, stream: true }), options, this.bindings);
@@ -929,6 +962,7 @@ class HelperChatLane {
     try {
       for await (const packet of servedPackets(session, options?.signal, chatProjection)) {
         const lifecycle = packet.event.event;
+        sawCall ||= lifecycle.type === 'response.output_item.added' && (lifecycle.item.type === 'function_call' || lifecycle.item.type === 'custom_tool_call');
         if (packet.committed && (lifecycle.type === 'response.completed' || lifecycle.type === 'response.incomplete')) terminal = lifecycle.response;
         yield* packet.publicEvents as readonly ChatDelta[];
       }
@@ -936,7 +970,7 @@ class HelperChatLane {
       throw callerPinError(error);
     }
     if (terminal === undefined) throw new ConfigurationError({ kind: 'Configuration', subkind: 'InvalidConfig', message: 'run stream ended without a terminal response' });
-    const fidelity = session.fidelityDecision();
+    const fidelity = toolReport(terminal, session.fidelityDecision(), sawCall);
     return encodeReplayableChatSdkResponse({ responses: [terminal], coordinates: [{ responseIndex: 0, inputIndex: 0, candidateIndex: 0 }], ...(fidelity === undefined ? {} : { fidelity }) });
   }
 }
@@ -977,14 +1011,14 @@ export function streamTools(
     const { model, clientDialectId, routing, timeoutMs, options } = splitOptionsModel(arg2 as RouterRunOptions<ZodTypeAny>);
     const lane = toolHosts.get(router)!.lane(model, clientDialectId, routing);
     return cancellableStream(arg3?.signal, async function* (signal) {
-      yield* invoke(lane, arg1, options as RunOptions<ZodTypeAny>, runCall({ ...arg3, signal }, timeoutMs));
+      yield* invoke(lane, arg1, options, runCall({ ...arg3, signal }, timeoutMs));
     });
   }
   const { model, clientDialectId, routing, timeoutMs, options } = splitOptionsModel(arg1);
   const lane = toolHosts.get(router)!.lane(model, clientDialectId, routing);
   const call = arg2 as StreamCallOptions | undefined;
   return cancellableStream(call?.signal, async function* (signal) {
-    yield* invoke(lane, options as RunOptions<ZodTypeAny>, runCall({ ...call, signal }, timeoutMs));
+    yield* invoke(lane, options, runCall({ ...call, signal }, timeoutMs));
   });
 }
 
@@ -1197,10 +1231,11 @@ function providerModel(model: RouterProviderModel): SdkCustomModel {
     throw error;
   }
   const messages = template.protocol === 'anthropic.messages';
-  if (messages !== (model.messages !== undefined)) {
+  if (messages ? model.protocol !== undefined && model.messages === undefined : model.messages !== undefined) {
     throw configurationError(messages ? `Router custom model ${model.model} on a Messages provider needs messages.maxOutputTokens` : `Router custom model ${model.model} sets messages only on a Messages provider`);
   }
-  return hostedModel(model, template);
+  const hosted = hostedModel(model, template);
+  return model.protocol === undefined ? { ...hosted, declaration: { ...hosted.declaration, implicitProtocol: true } } : hosted;
 }
 
 /** Resolve an unlisted upstream model against the provider pin, preferred order and client API. */
@@ -1284,7 +1319,7 @@ function customProviderPrice(value: unknown): RouterProviderModel['price'] {
 
 function customHost(models: readonly SdkCustomModel[], fetchImpl: typeof fetch, now: () => number, health: HealthTracker,
   credential: (name: string) => string | undefined, authentication: CompiledAuthenticationResolver,
-  passthrough?: { readonly leases: ContinuationLeaseStore; readonly activeAuthority: CompiledProviderConfiguration | undefined }): ServingHost {
+  leases: ContinuationLeaseStore, passthrough?: { readonly activeAuthority: CompiledProviderConfiguration | undefined }): ServingHost {
   const bindings = passthrough === undefined ? CUSTOM_BINDINGS : PASSTHROUGH_BINDINGS;
   const reviewedAuthority = passthrough?.activeAuthority;
   let authority;
@@ -1331,7 +1366,7 @@ function customHost(models: readonly SdkCustomModel[], fetchImpl: typeof fetch, 
           isReady: (reference) => 'environment' in reference && keys.has(reference.environment),
         }, hostedPorts?.authentication),
         ...(hostedPorts === undefined ? {} : { slotResolver: hostedPorts.slotResolver }),
-        continuationStore: passthrough?.leases ?? createInMemoryContinuationLeaseStore({ now }),
+        continuationStore: leases,
         health,
         now,
       },

@@ -1,10 +1,34 @@
 //! Ordered canonical item codecs shared by native provider and engine paths.
 pub mod chat;
 mod google_search;
+pub(crate) const MESSAGES_SEARCH_TOOL: &str = "web_search_20250305";
+pub(crate) mod messages_search;
 mod reasoning_report;
+mod xai_request;
+mod xai_tools;
+use messages_search::SearchReading;
 pub use reasoning_report::report_reasoning_changes;
 
+pub use crate::chat_scope::refuse_raw_chat_controls;
+use crate::message_name::Omits;
+pub use crate::request_fields::refuse_unsent_custom_fields;
+pub use crate::request_issues::names_caller;
+use crate::request_issues::{
+    call_metadata_issue, custom_names, foreign_option_issues, google_allowed_functions,
+    google_tool_choice_issues, in_report_order, original_image_detail_issues,
+    standalone_control_issues,
+};
+pub use crate::request_issues::{shared_custom_tool_name_issues, shared_tool_name_issues};
+use crate::responses_items::{
+    assistant_message_after, in_assistant_message, known_output_type, opening_call, read_event,
+    read_item, response_events, wire_name,
+};
+use crate::shared::unknown_event::carries_content;
+use crate::shared::unknown_members::{
+    CHAT, CHAT_SEARCH, GEMINI, MESSAGES, Place, RESPONSES, RESPONSES_DELTA, UnknownMembers,
+};
 use serde_json::{Value, json};
+use std::borrow::Cow;
 use tokedex_catalogue::Catalogue;
 use tokedex_core::errors::RouterError;
 use tokedex_core::ir::create_canonical_id;
@@ -123,6 +147,12 @@ pub struct NativePolicy {
 }
 
 impl NativePolicy {
+    /// Standalone clients have no compiled binding. For a compiled request,
+    /// the implementation decides whether the provider's compatible host applies.
+    fn compatible_chat_binding(&self) -> Option<bool> {
+        (self.reviewed_chat || self.request_contract_id.is_some()).then_some(self.reviewed_chat)
+    }
+
     /// The reviewed host row whose own Chat wire applies to this Chat policy, or null.
     fn chat_wire_row(&self) -> &Value {
         static NULL: Value = Value::Null;
@@ -139,8 +169,8 @@ impl NativePolicy {
 }
 
 /// The row keys that give a reviewed host its own Chat wire. Each carries secondary rules too:
-/// `requestFields` refuses an inline PDF, non-text system content, message names, assistant
-/// refusals and names, and tool-call `providerState`, and keeps system parts as text chunks;
+/// `requestFields` refuses an inline PDF, non-text system content, assistant refusals and
+/// tool-call `providerState`, takes no message name, and keeps system parts as text chunks;
 /// `thinkingChunks` keeps an explicit empty answer; `reasoningReplayField: "thinking-chunk"`
 /// keeps a thinking-only list beside `tool_calls`, and joins a call only to its own assistant
 /// turn.
@@ -233,7 +263,10 @@ pub fn bind_default_args(
         if unbounded_default {
             return Err(tokedex_core::errors::mark_candidate_local_refusal(
                 tokedex_core::errors::FidelityError::new(
-                    vec![unbounded_max_tokens_issue(&unbounded_provider)],
+                    vec![unbounded_max_tokens_issue(
+                        "providerOptions.other",
+                        &unbounded_provider,
+                    )],
                     tokedex_core::errors::FidelityPhase::Request,
                 ),
             )
@@ -491,7 +524,11 @@ pub fn native_client(
         request_contract_id: None,
         reviewed_chat: false,
         exact_reasoning_aliases: false,
-        chat_media: None,
+        // With no deployment to say what the model takes, the host's own carriers stand.
+        chat_media: chat_wire
+            .as_ref()
+            .map(|host| host["mediaInput"].clone())
+            .filter(Value::is_object),
         responses_cache: None,
         chat_wire: chat_wire.clone(),
     };
@@ -503,6 +540,7 @@ pub fn native_client(
     let invoking = decoding.clone();
     let model_streaming = streaming.clone();
     let option_namespace = provider.clone();
+    let analysis_namespace = provider.clone();
     let profile_provider = authority_provider.to_owned();
     let profile_public = provider.clone();
     let profile_dialect = dialect.clone();
@@ -515,7 +553,7 @@ pub fn native_client(
             Arc::new(move |request: &Value| {
                 let mut policy = count_policy.clone();
                 policy.model = request["model"].as_str().unwrap_or("").into();
-                let mut body = encode_request(request, &policy)?;
+                let mut body = messages_search::encode_client_request(request, &policy)?;
                 for key in [
                     "max_tokens",
                     "temperature",
@@ -648,6 +686,10 @@ pub fn native_client(
             Ok(profile)
         }),
         analyze: Some(Arc::new(move |request| {
+            let mut request = request.clone();
+            if analysis_dialect == "openai.chat-completions" {
+                select_chat_options(&mut request, &analysis_namespace, &analysis_provider);
+            }
             let mut report = analyze_native_request(
                 &analysis_provider,
                 &analysis_dialect,
@@ -694,46 +736,25 @@ pub fn native_client(
             let mut policy = encoding.clone();
             policy.model = request["model"].as_str().unwrap_or("").into();
             let mut request = request.clone();
-            if policy.dialect == "openai.responses" {
-                standalone_responses_options(&request)?;
+            if policy.dialect == "openai.chat-completions" {
+                select_chat_options(&mut request, &option_namespace, &policy.provider);
             }
-            if matches!(
-                policy.dialect.as_str(),
-                "openai.chat-completions" | "openai.responses"
-            ) && let Some(other) = request
-                .pointer_mut("/providerOptions/other")
-                .and_then(Value::as_object_mut)
-            {
-                let selected = if other
-                    .get(&option_namespace)
-                    .is_some_and(|value| !value.is_null())
-                {
-                    &option_namespace
-                } else {
-                    "openai"
-                };
-                let own = other
-                    .get(selected)
-                    .and_then(|value| value.as_object().cloned())
-                    .unwrap_or_default();
-                other.remove("openai");
-                other.remove(&option_namespace);
-                other.remove(&policy.provider);
-                if !own.is_empty() {
-                    other.insert(policy.provider.clone(), Value::Object(own));
-                }
-            }
-            encode_request(&request, &policy)
+            messages_search::encode_client_request(&request, &policy)
         }),
         decode: Arc::new(move |raw, model| {
             let mut policy = decoding.clone();
             policy.model = model.into();
-            decode_response(raw, &policy, model)
+            let search = if policy.dialect == "anthropic.messages" {
+                SearchReading::Kept
+            } else {
+                SearchReading::Unread
+            };
+            decode_response_for(raw, &policy, model, search)
         }),
         decoder: Arc::new(move |model| {
             let mut policy = streaming.clone();
             policy.model = model.into();
-            Box::new(NativeStreamDecoder::new(policy, model.into()))
+            Box::new(NativeStreamDecoder::new(policy, model.into()).keeping_messages_searches())
         }),
     };
     if let Some(policy) = chat_cache_policy {
@@ -766,43 +787,35 @@ pub fn native_client(
     Ok(client)
 }
 
-fn standalone_responses_options(request: &Value) -> Result<(), RouterError> {
-    if request
-        .pointer("/providerOptions/openai/prediction")
-        .is_some_and(|value| !value.is_null())
-    {
-        return Err(unsupported(
-            "$.providerOptions.openai.prediction",
-            "Chat prediction control on a Responses target",
-        ));
+/// Keeps the one bag of raw options the encoder reads: a host's own, or else `openai`.
+fn select_chat_options(request: &mut Value, namespace: &str, provider: &str) {
+    let Some(other) = request
+        .pointer_mut("/providerOptions/other")
+        .and_then(Value::as_object_mut)
+    else {
+        return;
+    };
+    let selected = if other.get(namespace).is_some_and(|value| !value.is_null()) {
+        namespace
+    } else {
+        "openai"
+    };
+    let own = other
+        .get(selected)
+        .and_then(|value| value.as_object().cloned())
+        .unwrap_or_default();
+    for key in ["openai", namespace, provider] {
+        other.remove(key);
     }
-    if request
-        .pointer("/providerOptions/anthropic")
-        .and_then(Value::as_object)
-        .is_some_and(|options| options.keys().any(|key| key != "betas"))
-    {
-        return Err(unsupported(
-            "$.providerOptions.anthropic",
-            "Anthropic options on a Responses target",
-        ));
+    if !own.is_empty() {
+        // The encoder reads `openai` too, so a refusal names the bag as the caller did.
+        let name = if selected == "openai" {
+            "openai"
+        } else {
+            provider
+        };
+        other.insert(name.to_owned(), Value::Object(own));
     }
-    if request.pointer("/providerOptions/google").is_some() {
-        return Err(unsupported(
-            "$.providerOptions.google",
-            "Google options on a Responses target",
-        ));
-    }
-    if request
-        .pointer("/providerOptions/other")
-        .and_then(Value::as_object)
-        .is_some_and(|options| !options.is_empty())
-    {
-        return Err(unsupported(
-            "$.providerOptions.other",
-            "provider options for another dialect",
-        ));
-    }
-    Ok(())
 }
 
 pub fn unsupported(path: &str, feature: &str) -> RouterError {
@@ -909,7 +922,10 @@ pub fn provider_profile(
     } else if key == "openai.responses" {
         profile["id"] = json!(format!("{provider}:responses"));
     }
-    if operation.is_some() || dialect == "google.generate-content" {
+    // Admission forwards levels outside the binding to a model that ignores them.
+    let ignores_effort =
+        deployment.is_some_and(|row| row["native"]["messagesWire"]["reasoningEffort"] == "ignored");
+    if (operation.is_some() && !ignores_effort) || dialect == "google.generate-content" {
         profile["reasoningEffort"] = json!({"named":effort});
     }
     Ok(profile)
@@ -924,16 +940,35 @@ struct ThinkingRewrite {
     budget_omitted: bool,
 }
 
+pub(crate) fn set_thinking_budget_field(body: &mut Value, wire: Option<&Value>) {
+    let reads_field = wire
+        .is_some_and(|wire| wire["thinkingBudgetField"] == "extra_params.thinking_token_budget");
+    let budget = body["thinking"]["budget_tokens"].clone();
+    if reads_field
+        && body["thinking"]["type"] == "enabled"
+        && budget.is_number()
+        && body["extra_params"]["thinking_token_budget"].is_null()
+    {
+        body["extra_params"]["thinking_token_budget"] = budget;
+    }
+}
+
 fn anthropic_thinking_for_policy(
     request: &Value,
     catalogue: &Catalogue,
     policy: &NativePolicy,
 ) -> Result<ThinkingRewrite, RouterError> {
-    let wire = policy.messages_wire.as_ref().or_else(|| {
+    anthropic_thinking_request(request, catalogue, policy_messages_wire(catalogue, policy))
+}
+
+fn policy_messages_wire<'a>(
+    catalogue: &'a Catalogue,
+    policy: &'a NativePolicy,
+) -> Option<&'a Value> {
+    policy.messages_wire.as_ref().or_else(|| {
         catalogue
             .anthropic_messages_wire(policy.catalogue_model.as_deref().unwrap_or(&policy.model))
-    });
-    anthropic_thinking_request(request, catalogue, wire)
+    })
 }
 
 /// Protocol notices accompany the shared profile-owned admission decision.
@@ -1066,10 +1101,14 @@ fn anthropic_thinking_request(
         budget_omitted = true;
     }
     let reasoning = &result["reasoning"];
+    // A raw Responses field is refused by name, whatever the effort.
+    let extended = reasoning["extensions"]
+        .as_object()
+        .is_some_and(|held| held.keys().any(|dialect| dialect != "openai.responses"));
     if reasoning["effort"] == "none"
         && (reasoning.get("mode").is_some_and(|v| !v.is_null())
             || reasoning.get("budgetTokens").is_some_and(|v| !v.is_null())
-            || reasoning.get("extensions").is_some_and(|v| !v.is_null()))
+            || extended)
     {
         return Err(unsupported(
             "$.reasoning",
@@ -1117,39 +1156,40 @@ fn anthropic_thinking_request(
         .get("effort")
         .filter(|value| !value.is_null())
         .unwrap_or(&catalogue.facts()["anthropic"]["adaptiveDefaultEffort"]);
-    let tier = catalogue.facts()["anthropic"]["manualEffortBudgetTokens"]
+    let tiers = &catalogue.facts()["anthropic"]["manualEffortBudgetTokens"];
+    let tier = tiers
         .get(effort.as_str().unwrap_or(""))
-        .and_then(Value::as_u64)
-        .ok_or_else(|| {
-            unsupported(
-                "$.reasoning.effort",
-                "requested effort has no reviewed manual thinking tier",
-            )
-        })?;
+        .and_then(Value::as_u64);
+    // Above the reviewed ladder, the budget can be capped only when
+    // output_config.effort still carries the requested depth on the wire.
+    let carries_effort =
+        adaptive && reasoning["effort"].is_string() && wire["outputEffort"] == "accepted";
+    if tier.is_none() && !carries_effort {
+        return Err(unsupported(
+            "$.reasoning.effort",
+            "requested effort has no reviewed manual thinking tier",
+        ));
+    }
     let maximum = request["maxOutputTokens"].as_f64().or_else(|| {
         request["model"]
             .as_str()
             .and_then(|model| catalogue.anthropic_max_output_tokens(model))
             .map(|limit| limit as f64)
     });
-    let fits = |budget: u64| maximum.is_none_or(|maximum| (budget as f64) < maximum);
-    let budget = if fits(tier) {
-        Some(tier)
-    } else {
-        catalogue.facts()["anthropic"]["manualEffortBudgetTokens"]
-            .as_object()
-            .into_iter()
-            .flat_map(|mapping| mapping.values())
-            .filter_map(Value::as_u64)
-            .filter(|budget| fits(*budget))
-            .max()
-    }
-    .ok_or_else(|| {
-        unsupported(
-            "$.maxOutputTokens",
-            "maximum leaves no room for a reviewed thinking tier",
-        )
-    })?;
+    let budget = tiers
+        .as_object()
+        .into_iter()
+        .flat_map(|mapping| mapping.values())
+        .filter_map(Value::as_u64)
+        .filter(|budget| tier.is_none_or(|tier| *budget <= tier))
+        .filter(|budget| maximum.is_none_or(|maximum| (*budget as f64) < maximum))
+        .max()
+        .ok_or_else(|| {
+            unsupported(
+                "$.maxOutputTokens",
+                "maximum leaves no room for a reviewed thinking tier",
+            )
+        })?;
     result["reasoning"]["budgetTokens"] = json!(budget);
     if adaptive {
         result["reasoning"]["mode"] = json!("manual");
@@ -1168,12 +1208,20 @@ fn anthropic_thinking_request(
     })
 }
 
-fn responses_document_analysis(
+/// What a Messages caller's document asks for beyond its bytes, on an API with no field for it.
+fn document_analysis(
     request: &Value,
+    dialect: &str,
     profile: &Value,
     policy: tokedex_core::ir::FidelityPolicy,
 ) -> Result<tokedex_core::ir::FidelityReport, RouterError> {
     use tokedex_core::ir::{Fidelity, fidelity_report};
+    let (family, target) = match dialect {
+        "openai.responses" => ("openai", "The Responses API"),
+        "openai.chat-completions" => ("openai", "Chat Completions"),
+        "google.generate-content" => ("google", "Gemini"),
+        _ => return Ok(fidelity_report(vec![], policy, vec![])),
+    };
     let mut contexts = Vec::new();
     let mut citations = Vec::new();
     let mut replayed = Vec::new();
@@ -1223,10 +1271,10 @@ fn responses_document_analysis(
             format!("{} documents' contexts are", contexts.len())
         };
         let mut issue = tokedex_core::ir::unsupported(&contexts[0], "document context", None);
-        issue.code = Some("provider.openai.document_context_inlined".into());
+        issue.code = Some(format!("provider.{family}.document_context_inlined"));
         issue.fidelity = Fidelity::LosslessTransform;
         issue.reason = Some(format!(
-            "The Responses API has no document context field, so {sent} sent as text just before the document."
+            "{target} has no document context field, so {sent} sent as text just before the document."
         ));
         issues.push(issue);
     }
@@ -1237,10 +1285,10 @@ fn responses_document_analysis(
             format!("{} cited texts are", replayed.len())
         };
         let mut issue = tokedex_core::ir::unsupported(&replayed[0], "replayed citations", None);
-        issue.code = Some("provider.openai.replayed_citations_omitted".into());
+        issue.code = Some(format!("provider.{family}.replayed_citations_omitted"));
         issue.fidelity = Fidelity::LosslessTransform;
         issue.reason = Some(format!(
-            "The Responses API takes no citations in history, so {sent} replayed without them."
+            "{target} takes no citations in history, so {sent} replayed without them."
         ));
         issues.push(issue);
     }
@@ -1252,10 +1300,12 @@ fn responses_document_analysis(
             format!("{} documents ask", citations.len())
         };
         let mut issue = tokedex_core::ir::unsupported("$.input", "document citations", None);
-        issue.code = Some("provider.degradation.openai.document_citations_omitted".into());
+        issue.code = Some(format!(
+            "provider.degradation.{family}.document_citations_omitted"
+        ));
         issue.related_paths = Some(citations);
         issue.reason = Some(format!(
-            "{asked} for citations, which only an Anthropic Messages upstream returns; The Responses API cannot."
+            "{asked} for citations, which only an Anthropic Messages upstream returns; {target} cannot."
         ));
         let extra = tokedex_core::ir::apply_provider_degradations(
             profile,
@@ -1268,6 +1318,37 @@ fn responses_document_analysis(
         report.degradations.extend(extra.degradations);
     }
     Ok(report)
+}
+
+fn located_input_parts(request: &Value) -> impl Iterator<Item = (&Value, String, bool)> {
+    ["instructions", "input"]
+        .into_iter()
+        .flat_map(move |field| {
+            request[field]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate()
+                .flat_map(move |(index, item)| {
+                    let carrier = match item["type"].as_str() {
+                        Some("message") => "content",
+                        Some("function_call_output" | "custom_tool_call_output") => "output",
+                        _ => "",
+                    };
+                    item[carrier]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .enumerate()
+                        .map(move |(part, value)| {
+                            (
+                                value,
+                                format!("$.{field}[{index}].{carrier}[{part}]"),
+                                carrier == "output",
+                            )
+                        })
+                })
+        })
 }
 
 fn file_name_issues(request: &Value, dialect: &str) -> Vec<tokedex_core::ir::FidelityIssue> {
@@ -1292,41 +1373,28 @@ fn file_name_issues(request: &Value, dialect: &str) -> Vec<tokedex_core::ir::Fid
         _ => return vec![],
     };
     let mut paths = Vec::new();
-    for field in ["instructions", "input"] {
-        for (index, item) in request[field].as_array().into_iter().flatten().enumerate() {
-            let carrier = match item["type"].as_str() {
-                Some("message") => "content",
-                Some("function_call_output" | "custom_tool_call_output") => "output",
-                _ => continue,
-            };
-            for (part_index, part) in item[carrier].as_array().into_iter().flatten().enumerate() {
-                if part["type"] != "input_file"
-                    || part["filename"].as_str().is_none_or(str::is_empty)
-                {
-                    continue;
-                }
-                let image = part["source"]["mediaType"]
-                    .as_str()
-                    .is_some_and(|media| media.trim().to_ascii_lowercase().starts_with("image/"));
-                let omitted = match dialect {
-                    "openai.responses" => part["source"]["type"] != "base64" || image,
-                    "google.generate-content" => true,
-                    "openai.chat-completions" => {
-                        image
-                            || part["source"]["type"] == "file_id"
-                            || part["source"]["mediaType"].as_str().is_some_and(|mime| {
-                                mime.trim().to_ascii_lowercase().starts_with("audio/")
-                                    || mime.trim().to_ascii_lowercase().starts_with("video/")
-                            })
-                    }
-                    _ => image,
-                };
-                if omitted {
-                    paths.push(format!(
-                        "$.{field}[{index}].{carrier}[{part_index}].filename"
-                    ));
-                }
+    for (part, path, _) in located_input_parts(request) {
+        if part["type"] != "input_file" || part["filename"].as_str().is_none_or(str::is_empty) {
+            continue;
+        }
+        let image = part["source"]["mediaType"]
+            .as_str()
+            .is_some_and(|media| media.trim().to_ascii_lowercase().starts_with("image/"));
+        let omitted = match dialect {
+            "openai.responses" => part["source"]["type"] != "base64" || image,
+            "google.generate-content" => true,
+            "openai.chat-completions" => {
+                image
+                    || part["source"]["type"] == "file_id"
+                    || part["source"]["mediaType"].as_str().is_some_and(|mime| {
+                        mime.trim().to_ascii_lowercase().starts_with("audio/")
+                            || mime.trim().to_ascii_lowercase().starts_with("video/")
+                    })
             }
+            _ => image,
+        };
+        if omitted {
+            paths.push(format!("{path}.filename"));
         }
     }
     let Some(path) = paths.first() else {
@@ -1539,9 +1607,9 @@ fn messages_reasoning_issue(
     origin: MessagesThinkingOrigin,
 ) -> Option<tokedex_core::ir::FidelityIssue> {
     if item["type"] == "function_call"
-        && ["namespace", "caller", "providerState"]
-            .iter()
-            .any(|key| item.get(key).is_some())
+        && (names_caller(item)
+            || item.get("namespace").is_some()
+            || item.get("providerState").is_some())
     {
         return Some(tokedex_core::ir::unsupported(
             path,
@@ -1655,6 +1723,16 @@ fn chat_host(provider: &str) -> Result<Option<&'static Value>, RouterError> {
         .find(|host| host["providerId"] == provider))
 }
 
+fn request_chat_host(
+    provider: &str,
+    compatible_binding: Option<bool>,
+) -> Result<Option<&'static Value>, RouterError> {
+    if compatible_binding == Some(false) {
+        return Ok(None);
+    }
+    chat_host(provider)
+}
+
 /// The reviewed host's complete request property list, when its schema refuses any other.
 fn request_fields(policy: &NativePolicy) -> Option<&Vec<Value>> {
     policy.chat_wire("requestFields").as_array()
@@ -1721,19 +1799,27 @@ pub fn refuse_closed_schema_defaults(
     host: &Value,
     namespace: &str,
 ) -> Result<(), RouterError> {
+    refuse_closed_schema_fields(host, [("providerOptions.other", namespace, defaults)])
+}
+
+fn refuse_closed_schema_fields<'a>(
+    host: &Value,
+    bags: impl IntoIterator<Item = crate::chat_scope::Bag<'a>>,
+) -> Result<(), RouterError> {
     let Some(fields) = host["requestFields"].as_array() else {
         return Ok(());
     };
-    let issues: Vec<(String, String)> = defaults
-        .keys()
-        .filter(|key| !fields.iter().any(|field| field == key.as_str()))
-        .map(|key| {
-            (
-                format!("$.providerOptions.other.{namespace}.{key}"),
-                format!("request field {key}"),
-            )
-        })
-        .collect();
+    let mut issues = Vec::new();
+    for (location, name, bag) in bags {
+        for key in bag.keys() {
+            if !fields.iter().any(|field| field == key.as_str()) {
+                issues.push((
+                    format!("$.{location}.{name}.{key}"),
+                    format!("request field {key}"),
+                ));
+            }
+        }
+    }
     if issues.is_empty() {
         Ok(())
     } else {
@@ -1741,22 +1827,17 @@ pub fn refuse_closed_schema_defaults(
     }
 }
 
-/// Refuses the raw options left in the Chat bag the flat Chat projection spreads into the body,
+/// Refuses the raw options left in the Chat bags the flat Chat projection spreads into the body,
 /// when a closed request schema has no property for them.
 pub fn refuse_closed_schema_bag(
     request: &Value,
     host: &Value,
     provider: &str,
 ) -> Result<(), RouterError> {
-    let namespace = crate::chat_scope::chat_bag_namespace(request, provider);
-    match request
-        .pointer("/providerOptions/other")
-        .and_then(|other| other.get(namespace))
-        .and_then(Value::as_object)
-    {
-        Some(bag) => refuse_closed_schema_defaults(bag, host, namespace),
-        None => Ok(()),
-    }
+    refuse_closed_schema_fields(
+        host,
+        crate::chat_scope::bags(request, "openai.chat-completions", provider),
+    )
 }
 
 /// A Chat host carries reasoning as `reasoning` or `reasoning_content`, read as TypeScript does:
@@ -1784,14 +1865,6 @@ fn malformed(message: String) -> RouterError {
 }
 
 fn text_chunk(chunk: &serde_json::Map<String, Value>, at: &str) -> Result<String, RouterError> {
-    if let Some(key) = chunk
-        .keys()
-        .find(|key| !matches!(key.as_str(), "type" | "text"))
-    {
-        return Err(malformed(format!(
-            "{at}.{key}: not a field of this Mistral chunk"
-        )));
-    }
     chunk
         .get("text")
         .and_then(Value::as_str)
@@ -1826,14 +1899,6 @@ fn chunk_lanes(content: &[Value], path: &str) -> Result<Vec<(bool, String, bool)
             return Err(malformed(format!(
                 "{at}.type: unsupported Mistral content chunk {}",
                 js_type(chunk)
-            )));
-        }
-        if let Some(key) = chunk
-            .keys()
-            .find(|key| !matches!(key.as_str(), "type" | "thinking" | "signature" | "closed"))
-        {
-            return Err(malformed(format!(
-                "{at}.{key}: not a field of this Mistral chunk"
             )));
         }
         if chunk
@@ -2067,9 +2132,9 @@ const NONE_TOOL_CHOICE_REFUSED: &str =
 const MAX_TOKENS_DOES_NOT_BOUND_REASONING: &str =
     "provider.constraint.openai_compatible.max_tokens_does_not_bound_reasoning";
 
-fn unbounded_max_tokens_issue(provider: &str) -> tokedex_core::ir::FidelityIssue {
+fn unbounded_max_tokens_issue(location: &str, name: &str) -> tokedex_core::ir::FidelityIssue {
     let mut issue = tokedex_core::ir::unsupported(
-        &format!("$.providerOptions.other.{provider}.max_tokens"),
+        &format!("$.{location}.{name}.max_tokens"),
         "max_tokens passthrough",
         Some(
             "This host does not bound reasoning output by max_tokens; set the canonical output cap, which is sent as max_completion_tokens.",
@@ -2085,9 +2150,8 @@ fn assistant_history_issue(
     dialect: &str,
 ) -> Option<tokedex_core::ir::FidelityIssue> {
     use tokedex_core::ir::unsupported;
-    if dialect != "openai.chat-completions"
-        && request.pointer("/extensions/tokedex.chat-public/unrepresentableAssistantFields")
-            == Some(&Value::Bool(true))
+    if request.pointer("/extensions/tokedex.chat-public/unrepresentableAssistantFields")
+        == Some(&Value::Bool(true))
     {
         return Some(unsupported(
             "$.messages",
@@ -2149,18 +2213,87 @@ fn assistant_history_issue(
     None
 }
 
+/// Zero is no penalty, so Gemini is not sent it: some models refuse the field at any value.
+fn asks_for_penalty(value: &Value) -> bool {
+    value.as_f64().is_some_and(|penalty| penalty != 0.0)
+}
+
+/// Low and high pick the resolution a PDF's pages are read at. Auto leaves it to the provider.
+fn pdf_detail_issues(
+    request: &Value,
+    provider: Option<&str>,
+    dialect: &str,
+) -> Vec<tokedex_core::ir::FidelityIssue> {
+    let target = match dialect {
+        "openai.chat-completions" => "Chat Completions",
+        "anthropic.messages" => "Anthropic Messages",
+        "google.generate-content" => "Gemini",
+        "openai.responses" if provider == Some("xai") => "xAI Responses",
+        _ => return Vec::new(),
+    };
+    located_input_parts(request)
+        .filter(|(part, _, _)| {
+            // A URL or file ID can name a PDF without declaring its type.
+            let media = part["source"]["mediaType"].as_str().unwrap_or("");
+            let media = media.split(';').next().unwrap_or("").trim();
+            part["type"] == "input_file"
+                && matches!(part["detail"].as_str(), Some("low" | "high"))
+                && (media.is_empty()
+                    || media.eq_ignore_ascii_case("application/pdf")
+                    || media.eq_ignore_ascii_case("application/octet-stream"))
+        })
+        .map(|(_, path, _)| {
+            tokedex_core::ir::unsupported(
+                &format!("{path}.detail"),
+                "PDF detail",
+                Some(&format!("{target} has no reviewed PDF detail control")),
+            )
+        })
+        .collect()
+}
+
 fn native_control_issues(
     request: &Value,
     replay_model: &str,
     provider: Option<&str>,
     dialect: &str,
     origin: MessagesThinkingOrigin,
-    reviewed_chat: bool,
+    compatible_binding: Option<bool>,
     chat_wire: Option<&Value>,
 ) -> Result<Vec<tokedex_core::ir::FidelityIssue>, RouterError> {
     let mut issues: Vec<_> = assistant_history_issue(request, dialect)
         .into_iter()
         .collect();
+    // These controls have no wire representation. Reject during analysis so
+    // a failed candidate neither fires a decision callback nor takes a slot
+    // from another member that can carry the original request.
+    if matches!(
+        dialect,
+        "openai.chat-completions" | "anthropic.messages" | "google.generate-content"
+    ) {
+        for field in ["instructions", "input"] {
+            if let Some(index) = request[field].as_array().and_then(|items| {
+                items.iter().position(|item| {
+                    item["type"] == "compaction"
+                        || (item["type"] == "context_compaction"
+                            && !item["encryptedContent"].is_null())
+                })
+            }) {
+                issues.push(tokedex_core::ir::unsupported(
+                    &format!("$.{field}[{index}]"),
+                    "encrypted compaction state",
+                    Some("This protocol cannot replay encrypted Responses compaction state."),
+                ));
+            }
+        }
+    }
+    if dialect == "anthropic.messages" && request["text"]["format"]["type"] == "json_object" {
+        issues.push(tokedex_core::ir::unsupported(
+            "$.text.format",
+            "JSON object output without a schema",
+            Some("Anthropic requires a JSON schema for structured output."),
+        ));
+    }
     // Chat checks replay before stream options; Messages and Gemini check stream options first.
     let stream_obfuscation = || {
         request
@@ -2174,29 +2307,30 @@ fn native_control_issues(
                 )
             })
     };
-    if dialect != "openai.responses" {
-        for field in ["maxToolCalls", "prompt"] {
-            if !request[field].is_null() {
-                issues.push(tokedex_core::ir::unsupported(
-                    &format!("$.{field}"),
-                    field,
-                    None,
-                ));
-            }
-        }
-    }
-    if !request["providerOptions"]["openai"].is_null()
-        && matches!(dialect, "anthropic.messages" | "google.generate-content")
+    issues.extend(crate::request_fields::unsent_field_issues(request, dialect));
+    if dialect == "anthropic.messages"
+        && !matches!(&request["candidateCount"], count if count.is_null() || count == 1)
     {
-        let path = if dialect == "anthropic.messages" {
-            "$.providerOptions.openai"
-        } else {
-            "$.providerOptions"
-        };
         issues.push(tokedex_core::ir::unsupported(
-            path,
-            "provider options for another dialect",
+            "$.candidateCount",
+            "candidateCount",
             None,
+        ));
+    }
+    // Messages carries verbosity as an instruction; Chat and Gemini have no field for it.
+    if let Some(path) = match dialect {
+        "openai.chat-completions" => Some("$.text.verbosity"),
+        "google.generate-content" => Some("$.text"),
+        _ => None,
+    } && !request["text"]["verbosity"].is_null()
+    {
+        issues.push(tokedex_core::ir::unsupported(path, "verbosity", None));
+    }
+    issues.extend(pdf_detail_issues(request, provider, dialect));
+    if dialect != "openai.responses" {
+        issues.extend(crate::unknown_fields::setting_issues(
+            request,
+            crate::item_status::target(dialect).0,
         ));
     }
     if matches!(dialect, "openai.chat-completions" | "anthropic.messages")
@@ -2219,19 +2353,15 @@ fn native_control_issues(
         ));
     }
     if dialect == "openai.chat-completions" {
-        if !request["truncation"].is_null() && request["truncation"] != "disabled" {
-            issues.push(tokedex_core::ir::unsupported(
-                "$.truncation",
-                "truncation",
-                None,
-            ));
-        }
         if request.get("include").is_some_and(|value| !value.is_null())
             && !encrypted_reasoning_requested(request)
         {
             issues.push(tokedex_core::ir::unsupported("$.include", "include", None));
         }
-        let host = provider.map(chat_host).transpose()?.flatten();
+        let host = provider
+            .map(|name| request_chat_host(name, compatible_binding))
+            .transpose()?
+            .flatten();
         // A host sent no stream_options cannot be told to leave usage out.
         if chat_wire
             .or(host)
@@ -2246,7 +2376,13 @@ fn native_control_issues(
         }
         'history: for field in ["instructions", "input"] {
             for (index, item) in request[field].as_array().into_iter().flatten().enumerate() {
-                let replay = (reviewed_chat || host.is_some())
+                if let Some(issue) =
+                    call_metadata_issue(item, &format!("$.{field}[{index}]"), dialect)
+                {
+                    issues.push(issue);
+                    break 'history;
+                }
+                let replay = (compatible_binding == Some(true) || host.is_some())
                     .then(|| chat_reasoning_replay(item, encrypted_reasoning_requested(request)))
                     .flatten();
                 if replay == Some(ChatReasoningReplay::Mismatch) {
@@ -2286,6 +2422,28 @@ fn native_control_issues(
                     }
                 }
             }
+        }
+        // Only the cache key and how long it is kept have a Chat field. A hint that holds
+        // anything else is not sent in part.
+        if provider == Some("openai")
+            && ["mode", "ttl", "extensions"]
+                .iter()
+                .any(|field| !request["promptCache"][*field].is_null())
+        {
+            issues.push(tokedex_core::ir::unsupported(
+                "$.promptCache",
+                "prompt cache hint with more than a key and retention",
+                None,
+            ));
+        }
+        if !request["providerOptions"]["openai"]["moderation"].is_null()
+            && provider == Some("openai")
+        {
+            issues.push(tokedex_core::ir::unsupported(
+                "$.providerOptions.openai.moderation",
+                "OpenAI moderation on Chat Completions",
+                None,
+            ));
         }
         issues.extend(stream_obfuscation());
         if request
@@ -2336,65 +2494,41 @@ fn native_control_issues(
             issue.code = Some(NONE_TOOL_CHOICE_REFUSED.into());
             issues.push(issue);
         }
-        if let Some(provider) = provider
-            && host.is_some_and(|host| host["maxTokensDoesNotBoundReasoning"] == true)
-            && request
-                .pointer(&format!(
-                    "/providerOptions/other/{}/max_tokens",
-                    provider.replace('~', "~0").replace('/', "~1")
-                ))
-                .is_some()
-        {
-            issues.push(unbounded_max_tokens_issue(provider));
-        }
-        // The provider options bag is spread into the body as sent, so a refused field there is refused too.
+        // Raw fields go into the body as sent, so a field the host refuses is refused there too.
         if let Some(provider) = provider
             && let Some(host) = host
         {
-            let namespace = crate::chat_scope::chat_bag_namespace(request, provider);
-            let bag = request
-                .pointer("/providerOptions/other")
-                .and_then(|other| other.get(namespace));
-            if host["stopRefused"] == true && bag.and_then(|bag| bag.get("stop")).is_some() {
-                let mut issue = tokedex_core::ir::unsupported(
-                    &format!("$.providerOptions.other.{namespace}.stop"),
-                    "stop sequences",
-                    Some("This host refuses stop sequences."),
-                );
-                issue.code = Some(STOP_REFUSED.into());
-                issues.push(issue);
-            }
-            if host["noneToolChoiceRefused"] == true
-                && bag.and_then(|bag| bag.get("tool_choice")) == Some(&json!("none"))
-            {
-                let mut issue = tokedex_core::ir::unsupported(
-                    &format!("$.providerOptions.other.{namespace}.tool_choice"),
-                    "none tool choice",
-                    Some(
-                        "This host refuses a \"none\" tool_choice; send the request without tools instead.",
-                    ),
-                );
-                issue.code = Some(NONE_TOOL_CHOICE_REFUSED.into());
-                issues.push(issue);
+            for (location, name, bag) in crate::chat_scope::bags(request, dialect, provider) {
+                if host["maxTokensDoesNotBoundReasoning"] == true && bag.contains_key("max_tokens")
+                {
+                    issues.push(unbounded_max_tokens_issue(location, name));
+                }
+                if host["stopRefused"] == true && bag.contains_key("stop") {
+                    let mut issue = tokedex_core::ir::unsupported(
+                        &format!("$.{location}.{name}.stop"),
+                        "stop sequences",
+                        Some("This host refuses stop sequences."),
+                    );
+                    issue.code = Some(STOP_REFUSED.into());
+                    issues.push(issue);
+                }
+                if host["noneToolChoiceRefused"] == true
+                    && bag.get("tool_choice") == Some(&json!("none"))
+                {
+                    let mut issue = tokedex_core::ir::unsupported(
+                        &format!("$.{location}.{name}.tool_choice"),
+                        "none tool choice",
+                        Some(
+                            "This host refuses a \"none\" tool_choice; send the request without tools instead.",
+                        ),
+                    );
+                    issue.code = Some(NONE_TOOL_CHOICE_REFUSED.into());
+                    issues.push(issue);
+                }
             }
         }
     }
     if dialect == "anthropic.messages" {
-        for field in [
-            "seed",
-            "logprobs",
-            "frequencyPenalty",
-            "presencePenalty",
-            "logitBias",
-        ] {
-            if !request[field].is_null() {
-                issues.push(tokedex_core::ir::unsupported(
-                    &format!("$.{field}"),
-                    field,
-                    None,
-                ));
-            }
-        }
         if request.get("include").is_some_and(|value| !value.is_null())
             && !encrypted_reasoning_requested(request)
         {
@@ -2407,6 +2541,19 @@ fn native_control_issues(
                 messages_reasoning_issue(item, &format!("$.input[{index}]"), origin)
             {
                 issues.push(issue);
+                break;
+            }
+            if let Some(issue) = call_metadata_issue(item, &format!("$.input[{index}]"), dialect) {
+                issues.push(issue);
+                break;
+            }
+            // A Messages tool call has no field for a Gemini signature.
+            if item["type"] == "function_call" && !item["providerState"].is_null() {
+                issues.push(tokedex_core::ir::unsupported(
+                    &format!("$.input[{index}]"),
+                    "function call metadata/replay state",
+                    None,
+                ));
                 break;
             }
             let role = match item["type"].as_str() {
@@ -2425,18 +2572,13 @@ fn native_control_issues(
                 break;
             }
         }
+        issues.extend(shared_tool_name_issues(request));
     }
-    if dialect == "openai.responses" && request["instructions"].is_array() {
-        issues.push(tokedex_core::ir::unsupported(
-            "$.instructions",
-            "item instructions",
-            None,
-        ));
+    issues.extend(crate::unknown_fields::unread_issues(request, dialect));
+    if dialect == "openai.responses" {
+        issues.extend(crate::instruction_items::refusal(request));
     }
     if dialect == "google.generate-content" {
-        if !request["user"].is_null() {
-            issues.push(tokedex_core::ir::unsupported("$.user", "user", None));
-        }
         if request.get("include").is_some_and(|value| !value.is_null())
             && !encrypted_reasoning_requested(request)
         {
@@ -2448,19 +2590,6 @@ fn native_control_issues(
         let signed = google_signed_turns(&history, replay_model);
         for (index, item) in history.iter().enumerate() {
             let path = format!("$.input[{index}]");
-            if item["type"] == "message" && item.get("name").is_some() {
-                let role = match item["role"].as_str() {
-                    Some("system" | "developer") => "system",
-                    Some("assistant") => "assistant",
-                    _ => "user",
-                };
-                issues.push(tokedex_core::ir::unsupported(
-                    &path,
-                    &format!("named {role} message"),
-                    None,
-                ));
-                break;
-            }
             if let Some(issue) =
                 google_history_issue(item, &path, request["fidelity"] == "best_effort")
             {
@@ -2492,16 +2621,8 @@ fn native_control_issues(
                     break;
                 }
             }
-            if matches!(
-                item["type"].as_str(),
-                Some("custom_tool_call" | "custom_tool_call_output")
-            ) && (!item["namespace"].is_null() || !item["caller"].is_null())
-            {
-                issues.push(tokedex_core::ir::unsupported(
-                    &path,
-                    "custom tool replay",
-                    None,
-                ));
+            if let Some(issue) = call_metadata_issue(item, &path, dialect) {
+                issues.push(issue);
                 break;
             }
             if matches!(
@@ -2551,13 +2672,23 @@ fn native_control_issues(
             }
         }
     }
-    if dialect == "openai.responses" && provider.is_some_and(|id| id != "xai") {
+    if dialect == "openai.responses"
+        && let Some(provider) = provider.filter(|id| *id != "xai")
+    {
+        let takes_caller = takes_tool_metadata(provider)?;
         for (index, item) in request["input"]
             .as_array()
             .into_iter()
             .flatten()
             .enumerate()
         {
+            if names_caller(item) && !takes_caller {
+                issues.push(tokedex_core::ir::unsupported(
+                    &format!("$.input[{index}].caller"),
+                    "tool caller",
+                    Some("This host's Responses API has no field for what made a tool call."),
+                ));
+            }
             if xai_reasoning_origin(item) && item["providerState"][0]["type"] != "xai.reasoning" {
                 let mut issue = tokedex_core::ir::unsupported(
                     &format!("$.input[{index}]"),
@@ -2600,59 +2731,8 @@ fn native_control_issues(
             }
         }
     }
-    if dialect != "openai.responses" && request["background"] == true {
-        issues.push(tokedex_core::ir::unsupported(
-            "$.background",
-            "background generation",
-            Some("The selected protocol has no background generation control."),
-        ));
-    }
     if provider == Some("xai") && dialect == "openai.responses" {
-        for (index, item) in request["input"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .enumerate()
-        {
-            if !matches!(
-                item["type"].as_str(),
-                Some(
-                    "message"
-                        | "reasoning"
-                        | "function_call"
-                        | "function_call_output"
-                        | "custom_tool_call"
-                        | "custom_tool_call_output"
-                        | "compaction"
-                        | "context_compaction"
-                )
-            ) {
-                let mut issue = tokedex_core::ir::unsupported(
-                    &format!("$.input[{index}]"),
-                    &format!("{} item", item["type"].as_str().unwrap_or("")),
-                    Some("xAI Responses here replays messages, reasoning and function calls only."),
-                );
-                issue.code = Some("provider.fidelity.xai.unsupported".into());
-                issues.push(issue);
-            }
-        }
-        // Best effort tells the model a grammar the string function can't enforce; strict refuses it.
-        if request["fidelity"] != "best_effort" {
-            for (index, tool) in request["tools"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .enumerate()
-            {
-                if tool["type"] == "custom" && tool["format"]["type"] == "grammar" {
-                    issues.push(tokedex_core::ir::unsupported(
-                        &format!("$.tools[{index}].format"),
-                        "custom tool grammar",
-                        Some("A string-input function cannot enforce a custom tool grammar."),
-                    ));
-                }
-            }
-        }
+        issues.extend(xai_request::refusals(request));
     }
     Ok(issues)
 }
@@ -2664,7 +2744,15 @@ pub fn analyze_native_request(
 ) -> Result<tokedex_core::ir::FidelityReport, RouterError> {
     analyze_native_request_with_policy(provider, dialect, request, None, None, None, None)
 }
+pub use crate::foreign_cache::{
+    items_without_breakpoints as items_without_cache_breakpoints,
+    remove_breakpoints as remove_cache_breakpoints,
+    remove_request_breakpoints as remove_request_cache_breakpoints,
+};
+pub use crate::message_name::items_without_names as items_without_message_names;
+pub use crate::pathed_items::pathed_items;
 pub use crate::responses_cache::compiled_policy as compiled_responses_cache;
+pub use crate::strict_schema::extends_tool;
 /// Facts of the installed native wire used by request analysis.
 #[derive(Clone, Copy)]
 pub struct AnalysisContract<'a> {
@@ -2674,6 +2762,8 @@ pub struct AnalysisContract<'a> {
     pub preserves_messages: bool,
     /// The operation binds [`LEADING_SYSTEM_MESSAGE`].
     pub leading_system_message: bool,
+    /// The operation binds [`ORIGINAL_IMAGE_DETAIL`].
+    pub original_image_detail: bool,
 }
 
 /// Controls a model's reviewed Messages wire takes but ignores: the wire field,
@@ -2681,7 +2771,7 @@ pub struct AnalysisContract<'a> {
 /// code the Chat hosts use for the same loss, the canonical path and the
 /// feature named in the refusal. An ignored forced tool choice is not one:
 /// `refused_messages_tool_choice` refuses it under either policy.
-const IGNORED_WIRE_CONTROLS: [(&str, &str, &str, &str, &str); 2] = [
+const IGNORED_WIRE_CONTROLS: [(&str, &str, &str, &str, &str); 4] = [
     (
         "parallelToolUse",
         "tools.parallel_false_ignored",
@@ -2695,6 +2785,20 @@ const IGNORED_WIRE_CONTROLS: [(&str, &str, &str, &str, &str); 2] = [
         "provider.degradation.output.stop_sequences_unhonoured",
         "$.stop",
         "stop sequences",
+    ),
+    (
+        "thinkingBudget",
+        "reasoning.thinking_budget_ignored",
+        "provider.degradation.reasoning.thinking_budget_unhonoured",
+        "$.reasoning.budgetTokens",
+        "a manual thinking budget",
+    ),
+    (
+        "reasoningEffort",
+        "reasoning.effort_ignored",
+        "provider.degradation.reasoning.effort_unhonoured",
+        "$.reasoning.effort",
+        "a named reasoning effort",
     ),
 ];
 
@@ -2721,11 +2825,20 @@ fn ignored_messages_controls(
             stop.as_str().is_some_and(|stop| !stop.is_empty())
                 || stop.as_array().is_some_and(|stop| !stop.is_empty())
         }
+        "reasoning.thinking_budget_ignored" => !request["reasoning"]["budgetTokens"].is_null(),
+        "reasoning.effort_ignored" => [
+            &request["reasoning"]["effort"],
+            &request["providerOptions"]["anthropic"]["outputConfig"]["effort"],
+        ]
+        .iter()
+        .any(|effort| !effort.is_null() && **effort != "none"),
         _ => false,
     };
     IGNORED_WIRE_CONTROLS
         .iter()
-        .filter(|(field, signal, ..)| wire[*field] == "ignored" && requested(signal))
+        .filter(|(field, signal, ..)| {
+            (wire[*field] == "ignored" || wire[*field] == "absent") && requested(signal)
+        })
         .map(|(_, signal, code, path, feature)| {
             let reason = format!(
                 "\"{model}\" takes {feature} on the wire but does not honour it; best effort sends it unchanged."
@@ -2746,19 +2859,47 @@ pub fn analyze_native_request_with_policy(
     native_contract: Option<AnalysisContract<'_>>,
     catalogue_model: Option<&str>,
 ) -> Result<tokedex_core::ir::FidelityReport, RouterError> {
-    use tokedex_core::ir::{Fidelity, FidelityIssue, Presence};
     let raw = crate::inline_data::with_inline_data_urls(
         &serde_json::to_value(request).map_err(|_| unsupported("$", "invalid request"))?,
     );
-    let inlined = tokedex_core::ir::CanonicalResponseRequest::from_value(raw.clone())?;
-    let request = &inlined;
     // Cohere's codec owns its whole analysis: its own carriers and refusals.
     if dialect == crate::cohere::COHERE {
         return crate::cohere::analyze_report(&raw, request.fidelity.unwrap_or_default());
     }
-    if dialect == "openai.responses" {
-        crate::responses_cache::validate(&raw, cache)?;
+    let analyze = |request: Value| {
+        analyze_sent_request(
+            provider,
+            dialect,
+            request,
+            cache,
+            messages_wire,
+            native_contract,
+            catalogue_model,
+        )
+    };
+    if dialect != "openai.responses" {
+        return analyze(raw);
     }
+    let xai = (provider == "xai").then(|| xai_request::sent(&raw));
+    crate::responses_cache::validate(xai.as_ref().unwrap_or(&raw), cache)?;
+    let std::borrow::Cow::Owned(sent) = crate::instruction_items::in_input(&raw) else {
+        return analyze(raw);
+    };
+    let mut report = analyze(sent)?;
+    crate::instruction_items::at_own_paths(&raw, &mut report);
+    Ok(report)
+}
+
+fn analyze_sent_request(
+    provider: &str,
+    dialect: &str,
+    raw: Value,
+    cache: Option<&Value>,
+    messages_wire: Option<&Value>,
+    native_contract: Option<AnalysisContract<'_>>,
+    catalogue_model: Option<&str>,
+) -> Result<tokedex_core::ir::FidelityReport, RouterError> {
+    let request = &tokedex_core::ir::CanonicalResponseRequest::from_value(raw.clone())?;
     let references = crate::file_reference::foreign_file_reference_issues(&raw, provider, dialect);
     if !references.is_empty() {
         return Ok(tokedex_core::ir::fidelity_report(
@@ -2767,17 +2908,32 @@ pub fn analyze_native_request_with_policy(
             vec![],
         ));
     }
+    // The Router leaves a caller's cache breakpoint on a web search it translates, to be reported
+    // below. The mark is no setting of the search, so xAI's check is given the tools without it.
+    let marked = provider == "xai"
+        && native_contract.is_some()
+        && crate::foreign_cache::present(&raw, false);
+    let unmarked = marked.then(|| {
+        let mut unmarked = raw.clone();
+        remove_cache_breakpoints(&mut unmarked);
+        unmarked
+    });
     let mut controls = native_control_issues(
-        &raw,
+        unmarked.as_ref().unwrap_or(&raw),
         &request.model,
         Some(provider),
         dialect,
         native_contract.map_or(MessagesThinkingOrigin::Anthropic, |contract| {
             contract.origin
         }),
-        native_contract.is_some_and(|contract| contract.reviewed_chat),
+        native_contract.map(|contract| contract.reviewed_chat),
         None,
     )?;
+    controls.extend(foreign_option_issues(&raw, dialect, provider));
+    // The engine stores and chains responses, and settles reasoning controls, before this runs.
+    if native_contract.is_none() {
+        controls.extend(standalone_control_issues(&raw, dialect));
+    }
     // Refused before any candidate is chosen, so a caller's veto or a sibling
     // that honours the choice decides, never the encoder.
     if dialect == "anthropic.messages" {
@@ -2786,14 +2942,16 @@ pub fn analyze_native_request_with_policy(
         let wire = messages_wire.or_else(|| {
             catalogue.anthropic_messages_wire(catalogue_model.unwrap_or(&request.model))
         });
-        if let Some(feature) = refused_messages_tool_choice(&raw, provider, wire) {
+        if let Some(feature) = refused_messages_tool_choice(&raw, wire) {
             controls.push(tokedex_core::ir::unsupported("$.toolChoice", feature, None));
         }
     }
     if dialect == "google.generate-content" {
-        controls.extend(google_custom_tool_issue(
+        let contract = native_contract.map(|c| c.request_id);
+        controls.extend(google_custom_tool_issues(&raw, contract));
+        controls.extend(google_tool_choice_issues(
             &raw,
-            native_contract.map(|c| c.request_id),
+            contract == Some(GOOGLE_REQUEST_V2),
         ));
     }
     if native_contract.is_some() && provider == "openai" && dialect == "openai.chat-completions" {
@@ -2812,13 +2970,106 @@ pub fn analyze_native_request_with_policy(
             ));
         }
     }
-    if !controls.is_empty() {
-        return Ok(tokedex_core::ir::fidelity_report(
-            controls,
-            request.fidelity.unwrap_or_default(),
-            vec![],
-        ));
+    let original_target = match dialect {
+        "anthropic.messages" => Some("Anthropic Messages"),
+        "google.generate-content" => Some("Gemini"),
+        "openai.responses" if provider == "xai" => Some("xAI Responses"),
+        "openai.chat-completions"
+            if provider != "openai"
+                && !native_contract.is_some_and(|contract| contract.original_image_detail) =>
+        {
+            Some("This Chat Completions host")
+        }
+        _ => None,
+    };
+    if let Some(target) = original_target {
+        controls.extend(original_image_detail_issues(&raw, target));
     }
+    let policy = request.fidelity.unwrap_or_default();
+    let losses = analyze_native_losses(
+        provider,
+        dialect,
+        request,
+        &raw,
+        cache,
+        messages_wire,
+        native_contract,
+        catalogue_model,
+    );
+    let mut report = match losses {
+        Ok(report) => report,
+        // What is refused above can also be what stops the rest of the analysis.
+        Err(_) if !controls.is_empty() => {
+            tokedex_core::ir::fidelity_report(Vec::new(), policy, Vec::new())
+        }
+        Err(error) => return Err(error),
+    };
+    if !controls.is_empty() {
+        let google = dialect == "google.generate-content";
+        let refuses =
+            |start: &str| google && controls.iter().any(|issue| issue.path.starts_with(start));
+        // The check that refuses the first item Gemini can't replay, or the whole `include`,
+        // speaks for these losses too.
+        let spoken_for = [
+            (
+                refuses("$.input["),
+                "provider.degradation.google.thought_signature_substituted",
+            ),
+            (
+                refuses("$.include"),
+                "provider.degradation.google.reasoning_encrypted_content_omitted",
+            ),
+        ];
+        let found = std::mem::take(&mut report.issues);
+        for issue in found {
+            let named = spoken_for
+                .iter()
+                .any(|(refused, code)| *refused && issue.code.as_deref() == Some(code));
+            if !named && !controls.contains(&issue) {
+                controls.push(issue);
+            }
+        }
+        report = tokedex_core::ir::fidelity_report(controls, policy, Vec::new());
+    }
+    in_report_order(&mut report.issues, dialect);
+    Ok(report)
+}
+
+/// What the target is sent in another form or without, each beside the reviewed rule for it.
+#[allow(clippy::too_many_arguments)]
+fn analyze_native_losses(
+    provider: &str,
+    dialect: &str,
+    request: &tokedex_core::ir::CanonicalResponseRequest,
+    raw: &Value,
+    cache: Option<&Value>,
+    messages_wire: Option<&Value>,
+    native_contract: Option<AnalysisContract<'_>>,
+    catalogue_model: Option<&str>,
+) -> Result<tokedex_core::ir::FidelityReport, RouterError> {
+    use tokedex_core::ir::{Fidelity, FidelityIssue, Presence};
+    let omits = Omits::of(
+        dialect,
+        dialect == "openai.chat-completions"
+            && chat_host(provider)?.is_some_and(|host| host["requestFields"].is_array()),
+        native_contract.is_some_and(|contract| contract.leading_system_message),
+        false,
+    );
+    let mut late_losses: Vec<_> = crate::message_name::dialect_issue(raw, dialect, omits)
+        .map(|issue| (crate::message_name::FEATURE, issue))
+        .into_iter()
+        .chain(
+            crate::unknown_fields::dialect_issue(raw, dialect)
+                .map(|issue| (crate::unknown_fields::FEATURE, issue)),
+        )
+        .collect();
+    if dialect == "google.generate-content" {
+        late_losses.extend(
+            crate::strict_schema::omitted_issue(raw, crate::strict_schema::GOOGLE_OMITTED)
+                .map(|issue| (crate::strict_schema::FEATURE, issue)),
+        );
+    }
+    let (late_features, late_losses): (Vec<_>, Vec<_>) = late_losses.into_iter().unzip();
     // Replay controls bind to the wire model above; semantic domains belong to
     // the installed upstream model, not an operator's transport override.
     let mut profiled = request.clone();
@@ -2831,22 +3082,18 @@ pub fn analyze_native_request_with_policy(
         &serde_json::to_value(&profiled).map_err(|_| unsupported("$", "invalid request"))?,
     )?;
     let mut semantic = request.clone();
-    let mut xai_foreign = false;
     if provider == "xai" && dialect == "openai.responses" {
         let mut value =
             serde_json::to_value(request).map_err(|_| unsupported("$", "invalid request"))?;
         if let Some(input) = value["input"].as_array_mut() {
-            input.retain(|item| {
-                let foreign = xai_foreign_reasoning_state(item);
-                xai_foreign |= foreign;
-                !foreign
-            });
+            input.retain(|item| !xai_foreign_reasoning_state(item));
         }
         semantic = tokedex_core::ir::CanonicalResponseRequest::from_value(value)?;
     }
     let mut adaptive_budgeted = false;
     let mut output_effort_omitted = false;
     let mut budget_omitted = false;
+    let mut summarizes = false;
     if dialect == "anthropic.messages"
         && !matches!(request.reasoning, Presence::Absent | Presence::Null)
     {
@@ -2854,13 +3101,14 @@ pub fn analyze_native_request_with_policy(
             Catalogue::bundled().map_err(|_| unsupported("$", "catalogue unavailable"))?;
         let value =
             serde_json::to_value(request).map_err(|_| unsupported("$", "invalid request"))?;
-        match anthropic_thinking_request(
-            &value,
-            catalogue,
-            messages_wire.or_else(|| {
-                catalogue.anthropic_messages_wire(catalogue_model.unwrap_or(&request.model))
-            }),
-        ) {
+        let wire = messages_wire.or_else(|| {
+            catalogue.anthropic_messages_wire(catalogue_model.unwrap_or(&request.model))
+        });
+        // A Claude model that takes only a manual budget summarizes its thinking anyway.
+        summarizes = wire.is_some_and(|wire| {
+            wire["adaptiveThinking"] == "absent" && wire["thinkingBudget"] != "ignored"
+        });
+        match anthropic_thinking_request(&value, catalogue, wire) {
             Ok(rewrite) => {
                 semantic = tokedex_core::ir::CanonicalResponseRequest::from_value(rewrite.request)?;
                 adaptive_budgeted = rewrite.adaptive_budgeted;
@@ -2897,8 +3145,7 @@ pub fn analyze_native_request_with_policy(
             &serde_json::to_value(request).map_err(|_| unsupported("$", "invalid request"))?,
         );
     let google_reasoning_disclosed = dialect == "google.generate-content"
-        && native_contract
-            .is_some_and(|contract| contract.request_id == "google.generate-content.request.v2")
+        && native_contract.is_some_and(|contract| contract.request_id == GOOGLE_REQUEST_V2)
         && encrypted_reasoning_requested(
             &serde_json::to_value(request).map_err(|_| unsupported("$", "invalid request"))?,
         );
@@ -2916,18 +3163,9 @@ pub fn analyze_native_request_with_policy(
     let mut features = tokedex_core::canonical_execution::canonical_request_features(&semantic);
     if provider == "xai" && dialect == "openai.responses" {
         features.remove("prompt_cache.transport_hint");
-        if ["retention", "mode", "ttl"]
-            .iter()
-            .any(|key| !raw["promptCache"][*key].is_null())
-        {
-            features.insert("xai.prompt_cache_options".into());
-        }
-        if raw["reasoning"]
-            .get("summary")
-            .is_some_and(|summary| summary.is_null() || summary == "concise")
-        {
-            features.insert("xai.reasoning_summary".into());
-        }
+    }
+    if summarizes {
+        features.remove("reasoning.summary.auto");
     }
     if dialect == "anthropic.messages"
         && native_contract.is_some_and(|contract| contract.preserves_messages)
@@ -2944,23 +3182,22 @@ pub fn analyze_native_request_with_policy(
     let mut report = tokedex_core::canonical_execution::analyze_canonical_request_features(
         &profile, &semantic, features,
     )?;
-    if xai_foreign {
+    // xAI's own losses come before those it shares with OpenAI.
+    let mut own = std::collections::BTreeSet::new();
+    if provider == "xai" && dialect == "openai.responses" {
+        let (features, issues) = xai_request::losses(raw, &profile);
         let extra = tokedex_core::ir::apply_provider_degradations(
             &profile,
-            &std::collections::BTreeSet::from(["xai.foreign_reasoning_state".into()]),
-            vec![xai_foreign_reasoning_issue(&profile)?],
+            &features,
+            issues,
             request.fidelity.unwrap_or_default(),
         )?;
+        own.extend(extra.degradations.iter().map(|loss| loss.code.clone()));
         report.fidelity = report.fidelity.max(extra.fidelity);
-        report.issues.extend(extra.issues);
+        report.issues.splice(0..0, extra.issues);
         report.degradations.extend(extra.degradations);
     }
-    if dialect != "anthropic.messages"
-        && crate::foreign_cache::present(
-            &serde_json::to_value(request).map_err(|_| unsupported("$", "invalid request"))?,
-            cache.is_none(),
-        )
-    {
+    if dialect != "anthropic.messages" && crate::foreign_cache::present(raw, cache.is_none()) {
         let rule = profile["degradations"]
             .as_array()
             .into_iter()
@@ -3000,26 +3237,93 @@ pub fn analyze_native_request_with_policy(
         report.issues.extend(extra.issues);
         report.degradations.extend(extra.degradations);
     }
+    let strict_json = match dialect {
+        "anthropic.messages" => Some(("anthropic", "Anthropic Messages")),
+        "google.generate-content" => Some(("google", "Gemini")),
+        _ => None,
+    };
+    if let Some((family, target)) = strict_json {
+        report
+            .issues
+            .extend(crate::strict_schema::implied_json_note(raw, family, target));
+    }
+    report
+        .issues
+        .extend(crate::message_name::dialect_note(raw, dialect));
+    if dialect == "google.generate-content" {
+        report.issues.extend(crate::strict_schema::helper_note(
+            raw,
+            crate::strict_schema::GOOGLE_OMITTED,
+        ));
+    }
+    report
+        .issues
+        .extend(item_status_notes(raw, provider, dialect)?);
+    if dialect == "openai.responses" {
+        let best_effort = request.fidelity == Some(tokedex_core::ir::FidelityPolicy::BestEffort);
+        // xAI's preparation answers for a signed call itself.
+        let signed = crate::request_issues::signature_notes(raw, best_effort && provider != "xai");
+        let failed = crate::request_issues::inlined_error_note(raw, "Responses tool results have");
+        for issue in signed.into_iter().chain(failed) {
+            report.fidelity = report.fidelity.max(issue.fidelity);
+            report.issues.push(issue);
+        }
+    }
+    if dialect == "openai.chat-completions"
+        && !native_contract.is_some_and(|contract| contract.reviewed_chat)
+        && crate::pathed_items::pathed_items(raw).any(|(item, _)| is_chat_reasoning_echo(item))
+    {
+        // Both policies serve a history whose plain reasoning text has nowhere to go.
+        let mut issue = tokedex_core::ir::unsupported(
+            "$.input",
+            "unsigned assistant reasoning echo",
+            Some(
+                "This Chat Completions host takes no reasoning text back, so the assistant answer is sent without it.",
+            ),
+        );
+        issue.code = Some("provider.openai.reasoning_echo_omitted".into());
+        issue.fidelity = Fidelity::Native;
+        report.issues.push(issue);
+    }
+    if dialect == "anthropic.messages" {
+        report
+            .issues
+            .extend(crate::request_issues::cache_field_notes(raw));
+        report
+            .issues
+            .extend(crate::strict_schema::signed_reasoning_note(
+                raw,
+                "anthropic",
+                "Anthropic Messages",
+            ));
+    }
     report.issues.extend(file_name_issues(
         &serde_json::to_value(request).map_err(|_| unsupported("$", "invalid request"))?,
         dialect,
     ));
     if dialect == "openai.chat-completions" {
         let mut attachments = Vec::new();
-        for field in ["instructions", "input"] {
-            for (index, item) in raw[field].as_array().into_iter().flatten().enumerate() {
-                if matches!(
-                    item["type"].as_str(),
-                    Some("function_call_output" | "custom_tool_call_output")
-                ) {
-                    for (part, value) in item["output"].as_array().into_iter().flatten().enumerate()
-                    {
-                        if value["type"] != "input_text" {
-                            attachments.push(format!("$.{field}[{index}].output[{part}]"));
-                        }
-                    }
-                }
+        let mut inlined = Vec::new();
+        for (part, path, output) in located_input_parts(raw) {
+            if crate::input_admission::chat_inlined_text_file(part) {
+                inlined.push(path.clone());
             }
+            if output && part["type"] != "input_text" {
+                attachments.push(path);
+            }
+        }
+        if let Some(first) = inlined.first() {
+            let sent = match inlined.len() {
+                1 => "one text file is".to_owned(),
+                n => format!("{n} text files are"),
+            };
+            let mut issue = tokedex_core::ir::lossless_transform(first, "text file", None);
+            issue.code = Some("provider.openai.text_file_inlined".into());
+            issue.reason = Some(format!(
+                "Chat Completions has no text-file part, so {sent} sent as text inside a <file> tag."
+            ));
+            report.fidelity = report.fidelity.max(issue.fidelity);
+            report.issues.push(issue);
         }
         if let Some(first) = attachments.first() {
             let sent = match attachments.len() {
@@ -3035,7 +3339,13 @@ pub fn analyze_native_request_with_policy(
             report.fidelity = report.fidelity.max(issue.fidelity);
             report.issues.push(issue);
         }
-        if named_choice_as_required(&raw, chat_host(provider)?).is_some() {
+        if let Some(issue) =
+            crate::request_issues::inlined_error_note(raw, "Chat Completions tool messages have")
+        {
+            report.fidelity = report.fidelity.max(issue.fidelity);
+            report.issues.push(issue);
+        }
+        if named_choice_as_required(raw, chat_host(provider)?).is_some() {
             let mut issue = tokedex_core::ir::lossless_transform(
                 "$.toolChoice",
                 "named tool choice",
@@ -3070,6 +3380,18 @@ pub fn analyze_native_request_with_policy(
         report.fidelity = report.fidelity.max(issue.fidelity);
         report.issues.push(issue);
     }
+    if dialect == "anthropic.messages" && raw["reasoning"]["effort"] == "minimal" {
+        let mut issue = tokedex_core::ir::unsupported(
+            "$.reasoning.effort",
+            "minimal reasoning effort",
+            Some(
+                "Anthropic output_config.effort names no tier below low, so minimal is raised to it.",
+            ),
+        );
+        issue.code = Some("provider.fidelity.anthropic.reasoning_effort_raised".into());
+        report.fidelity = report.fidelity.max(issue.fidelity);
+        report.issues.push(issue);
+    }
     if dialect == "openai.chat-completions" && provider != "openai" {
         let value =
             serde_json::to_value(request).map_err(|_| unsupported("$", "invalid request"))?;
@@ -3077,12 +3399,14 @@ pub fn analyze_native_request_with_policy(
             .pointer("/providerOptions/openai")
             .and_then(Value::as_object)
             .is_some_and(|options| {
-                options.contains_key("prediction") || options.contains_key("safetyIdentifier")
+                ["prediction", "safetyIdentifier", "moderation"]
+                    .iter()
+                    .any(|field| options.get(*field).is_some_and(|value| !value.is_null()))
             })
         {
             report.issues.push(tokedex_core::ir::unsupported(
                 "$.providerOptions.openai",
-                "OpenAI-specific options on a compatible target",
+                "OpenAI-specific options on Chat-compatible target",
                 None,
             ));
         }
@@ -3142,7 +3466,7 @@ pub fn analyze_native_request_with_policy(
                 ("presencePenalty", "presence penalty"),
                 ("frequencyPenalty", "frequency penalty"),
             ] {
-                if !value[field].is_null() {
+                if asks_for_penalty(&value[field]) {
                     refuse(
                         &format!("$.{field}"),
                         feature,
@@ -3194,15 +3518,11 @@ pub fn analyze_native_request_with_policy(
             report.degradations.extend(extra.degradations);
         }
     }
-    if dialect == "openai.responses" {
-        let value =
-            serde_json::to_value(request).map_err(|_| unsupported("$", "invalid request"))?;
-        let extra =
-            responses_document_analysis(&value, &profile, request.fidelity.unwrap_or_default())?;
-        report.fidelity = report.fidelity.max(extra.fidelity);
-        report.issues.extend(extra.issues);
-        report.degradations.extend(extra.degradations);
-    }
+    let documents =
+        document_analysis(raw, dialect, &profile, request.fidelity.unwrap_or_default())?;
+    report.fidelity = report.fidelity.max(documents.fidelity);
+    report.issues.extend(documents.issues);
+    report.degradations.extend(documents.degradations);
     if adaptive_budgeted {
         let features =
             std::collections::BTreeSet::from(["reasoning.adaptive_manual_budget".to_owned()]);
@@ -3271,7 +3591,7 @@ pub fn analyze_native_request_with_policy(
         let wire = messages_wire.or_else(|| {
             catalogue.anthropic_messages_wire(catalogue_model.unwrap_or(&request.model))
         });
-        for (signal, issue) in ignored_messages_controls(&raw, wire, &request.model) {
+        for (signal, issue) in ignored_messages_controls(raw, wire, &request.model) {
             let extra = tokedex_core::ir::apply_provider_degradations(
                 &profile,
                 &std::collections::BTreeSet::from([signal.to_owned()]),
@@ -3306,28 +3626,10 @@ pub fn analyze_native_request_with_policy(
             "maximum output tokens",
             "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent",
         ))
-    } else if provider == "xai"
-        && dialect == "openai.responses"
-        && !matches!(&request.include, Presence::Value(values) if values.iter().any(|value| value == "reasoning.encrypted_content"))
-    {
-        Some((
-            "provider.xai.reasoning_state_withheld",
-            "$.include",
-            "encrypted reasoning",
-            "xAI returns encrypted reasoning whether or not it is asked for; the router passes it on only to a request whose include names reasoning.encrypted_content, so without it the model does not see its earlier reasoning on the next turn.",
-        ))
     } else {
         None
     };
-    let xai_max =
-        (provider == "xai" && dialect == "openai.responses" && !raw["maxOutputTokens"].is_null())
-            .then_some((
-                "provider.xai.max_output_tokens_not_enforced",
-                "$.maxOutputTokens",
-                "maximum output tokens",
-                "xAI accepts max_output_tokens but does not hold a response to it as a hard cap.",
-            ));
-    for (code, path, feature, reason) in xai_max.into_iter().chain(notice) {
+    if let Some((code, path, feature, reason)) = notice {
         report.issues.push(FidelityIssue {
             code: Some(code.into()),
             path: path.into(),
@@ -3342,18 +3644,29 @@ pub fn analyze_native_request_with_policy(
             },
         });
     }
+    if !late_losses.is_empty() {
+        let extra = tokedex_core::ir::apply_provider_degradations(
+            &profile,
+            &late_features.into_iter().map(str::to_owned).collect(),
+            late_losses,
+            request.fidelity.unwrap_or_default(),
+        )?;
+        report.fidelity = report.fidelity.max(extra.fidelity);
+        report.issues.extend(extra.issues);
+        report.degradations.extend(extra.degradations);
+    }
+    // Each loss in the profile's order, whichever step above found it.
+    let rules = profile["degradations"].as_array();
+    report.degradations.sort_by_key(|loss| {
+        let position = rules
+            .into_iter()
+            .flatten()
+            .position(|rule| rule["code"] == loss.code.as_str());
+        (!own.contains(&loss.code), position)
+    });
     Ok(report)
 }
 
-fn custom_names(request: &Value) -> std::collections::BTreeSet<&str> {
-    request["tools"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|tool| tool["type"] == "custom")
-        .filter_map(|tool| tool["name"].as_str())
-        .collect()
-}
 // A namespace may declare an ordinary function with the same bare name.
 fn is_custom_carrier(item: &Value, names: &std::collections::BTreeSet<&str>) -> bool {
     item["type"] == "function_call"
@@ -3872,7 +4185,10 @@ pub fn chat_request(request: &ChatRequest) -> Result<Value, RouterError> {
         canonical["tools"] = Value::Array(tools.iter().map(|tool| {
             let mut value = json!({"type":"function","name":tool["name"],"description":tool["description"]});
             if let Some(parameters) = tool.get("parameters") { value["parameters"] = parameters.clone(); }
-            if let Some(strict) = tool.get("strictCompatible") { value["strict"] = strict.clone(); }
+            if let Some(strict) = tool.get("strictCompatible") {
+                value["strict"] = strict.clone();
+                if strict == true { value["extensions"] = crate::strict_schema::by_schema(); }
+            }
             if let Some(marker) = tool.get("promptCacheBreakpoint") {
                 value["promptCacheBreakpoint"] = marker.clone();
             }
@@ -4007,7 +4323,11 @@ fn chat_provider_options(value: &Value, canonical: &mut Value) -> Result<(), Rou
                 canonical["promptCache"] = Value::Object(cache);
             }
         }
-        other.insert(namespace, Value::Object(values));
+        // Once its options are canonical fields, an empty bag asks for nothing. A host's own is
+        // kept all the same: even empty, it keeps the host off `openai`'s.
+        if !values.is_empty() || aliases.is_empty() {
+            other.insert(namespace, Value::Object(values));
+        }
     }
     if !other.is_empty() {
         typed.insert("other".into(), Value::Object(other));
@@ -4191,6 +4511,9 @@ const UNFENCED_TOOL_CALL_INSTRUCTION: &str = "When using a function, emit the ba
 /// host's parser drops, so a request with tools opens that turn with the JSON call format.
 const JSON_TOOL_CALL_FORMAT_SENTENCE: &str = r#"To call a function, respond with only the function call in the format {"name": function name, "parameters": dictionary of argument name and its value} and no other text. After you get the results, call more functions or answer the user."#;
 
+/// The model is reviewed for images at full resolution.
+pub const ORIGINAL_IMAGE_DETAIL: &str = "behavior.chat.original-image-detail.v1";
+
 /// Whether a compiled operation binds a behavior contract.
 pub fn binds_contract(operation: &Value, contract: &str) -> bool {
     operation["effectiveBehaviorBindings"]
@@ -4278,14 +4601,16 @@ fn plain_text(content: Value) -> Value {
 }
 
 pub fn encode_request(request: &Value, policy: &NativePolicy) -> Result<Value, RouterError> {
-    encode_request_for(request, policy, false)
+    encode_request_for(request, policy, false, request)
 }
 
 /// Encode a member's admitted search alongside its ordinary client tools.
+/// `caller` contains the original declarations before best-effort translation.
 pub fn encode_admitted_request(
     request: &Value,
     policy: &NativePolicy,
     decision: &tokedex_core::ir::FidelityDecision,
+    caller: &Value,
 ) -> Result<Value, RouterError> {
     let native = policy.dialect == "google.generate-content"
         && request["tools"].as_array().is_some_and(|tools| {
@@ -4293,10 +4618,9 @@ pub fn encode_admitted_request(
                 .iter()
                 .any(|t| t["extensions"]["google.generate-content"]["googleSearch"] == json!({}))
         });
-    if !native && !google_search::search_translated(decision)
-        || policy.dialect == "openai.responses"
+    if !native && !google_search::search_admitted(decision) || policy.dialect == "openai.responses"
     {
-        return encode_request(request, policy);
+        return encode_request_for(request, policy, false, caller);
     }
     let mut request = request.clone();
     let tools = request["tools"]
@@ -4311,7 +4635,6 @@ pub fn encode_admitted_request(
         request.as_object_mut().unwrap().remove("tools");
     }
     if policy.dialect != "google.generate-content" {
-        let mut policy = policy.clone();
         let search_client = policy.dialect == "anthropic.messages"
             && policy
                 .messages_wire
@@ -4335,21 +4658,14 @@ pub fn encode_admitted_request(
                 _ => return Err(unsupported("$.tools", "no reviewed Chat search binding")),
             },
             "anthropic.messages" => {
-                policy.caller_cache_placement = true;
                 if request["toolChoice"]["type"] == "web_search" {
                     request["toolChoice"] = json!({"type":"function","name":"web_search"});
                 }
-                let mut value = json!({"type":"web_search_20250305","name":"web_search"});
-                for key in ["max_uses", "allowed_domains", "blocked_domains"] {
-                    if let Some(v) = tool["extensions"]["anthropic.messages"].get(key) {
-                        value[key] = v.clone();
-                    }
-                }
-                value
+                messages_search::tool(&tool)
             }
             _ => return Err(unsupported("$.tools", "no reviewed search binding")),
         };
-        let mut body = encode_request(&request, &policy)?;
+        let mut body = encode_request_for(&request, policy, false, caller)?;
         if body["tools"].is_null() {
             body["tools"] = json!([]);
         }
@@ -4411,17 +4727,85 @@ pub fn encode_gateway_request(
     request: &Value,
     policy: &NativePolicy,
 ) -> Result<Value, RouterError> {
-    encode_request_for(request, policy, true)
+    encode_request_for(request, policy, true, request)
+}
+
+/// Reasoning text a Chat client echoed back in `reasoning_content`, with nothing to prove it.
+fn is_chat_reasoning_echo(item: &Value) -> bool {
+    item["type"] == "reasoning"
+        && item.pointer("/extensions/tokedex.chat-public/reasoningContentEcho")
+            == Some(&Value::Bool(true))
+}
+
+/// The notes for the item statuses this target has no field for.
+fn item_status_notes(
+    request: &Value,
+    provider: &str,
+    dialect: &str,
+) -> Result<Vec<tokedex_core::ir::FidelityIssue>, RouterError> {
+    let taken = dialect == "openai.responses" && takes_tool_metadata(provider)?;
+    let xai = provider == "xai";
+    let (target, family) = crate::item_status::target(dialect);
+    Ok(crate::item_status::omitted_notes(
+        request,
+        family,
+        target,
+        |item| {
+            dialect != "openai.responses"
+                || !(taken
+                    || always_with_status(item, xai)
+                    || xai_foreign_reasoning_state(item) && xai)
+        },
+    ))
+}
+
+/// A message and a custom tool call go to every Responses host with their status, but xAI is sent
+/// a custom call as a function's.
+fn always_with_status(item: &Value, xai: bool) -> bool {
+    match item["type"].as_str() {
+        Some("message") => true,
+        Some("custom_tool_call" | "custom_tool_call_output") => !xai,
+        _ => false,
+    }
+}
+
+/// Whether this host's Responses API takes back what the published contract adds to a replayed
+/// item: what made a tool call, and the status of an item the model made.
+fn takes_tool_metadata(provider: &str) -> Result<bool, RouterError> {
+    let catalogue = Catalogue::bundled().map_err(|_| unsupported("$", "catalogue unavailable"))?;
+    Ok(catalogue.facts()["responsesToolCallerProviders"]
+        .as_array()
+        .is_some_and(|providers| providers.iter().any(|id| id == provider)))
 }
 
 fn encode_request_for(
     request: &Value,
     policy: &NativePolicy,
     gateway: bool,
+    caller: &Value,
 ) -> Result<Value, RouterError> {
     let mut inlined = crate::inline_data::with_inline_data_urls(request);
     if let Some(model) = &policy.catalogue_model {
         inlined["model"] = json!(model);
+    }
+    if policy.dialect == "openai.responses"
+        && let std::borrow::Cow::Owned(moved) = crate::instruction_items::in_input(&inlined)
+    {
+        inlined = moved;
+    }
+    // Another gateway judges it against the provider it selects.
+    if policy.dialect == "openai.responses" && !gateway && !takes_tool_metadata(&policy.provider)? {
+        for item in inlined["input"].as_array_mut().into_iter().flatten() {
+            if !names_caller(item)
+                && let Some(fields) = item.as_object_mut()
+            {
+                fields.remove("caller");
+            }
+        }
+    }
+    // Before anything reads the request, so that no later step puts back what xAI is not sent.
+    if policy.provider == "xai" && policy.dialect == "openai.responses" {
+        inlined = xai_request::sent(&inlined);
     }
     let request = &inlined;
     if policy.dialect == crate::cohere::COHERE {
@@ -4437,17 +4821,21 @@ fn encode_request_for(
         (!gateway).then_some(policy.provider.as_str()),
         &policy.dialect,
         policy.messages_thinking_origin,
-        policy.reviewed_chat,
+        policy.compatible_chat_binding(),
         policy.chat_wire.as_ref(),
     )?
     .into_iter()
+    .chain(foreign_option_issues(
+        request,
+        &policy.dialect,
+        &policy.provider,
+    ))
     .next()
     {
-        if issue
-            .code
-            .as_deref()
-            .is_some_and(|code| code.starts_with("provider.fidelity.google."))
-        {
+        if issue.code.as_deref().is_some_and(|code| {
+            code.starts_with("provider.fidelity.google.")
+                || code.starts_with("provider.fidelity.xai.")
+        }) {
             return Err(tokedex_core::errors::FidelityError::new(
                 vec![issue],
                 tokedex_core::errors::FidelityPhase::Request,
@@ -4487,41 +4875,60 @@ fn encode_request_for(
             "provider protocol supports one candidate",
         ));
     }
+    let omits = Omits::of(
+        &policy.dialect,
+        request_fields(policy).is_some(),
+        policy.chat_wire("systemMessages") == "leading-only",
+        gateway,
+    );
+    if request["fidelity"] != "best_effort"
+        && let Some(issue) = crate::unknown_fields::dialect_issue(request, &policy.dialect)
+    {
+        return Err(tokedex_core::errors::FidelityError::new(
+            vec![issue],
+            tokedex_core::errors::FidelityPhase::Request,
+        )
+        .into());
+    }
+    let mut unnamed = Value::Null;
+    let request = match crate::message_name::dialect_issue(request, &policy.dialect, omits) {
+        None => request,
+        Some(issue) if request["fidelity"] != "best_effort" => {
+            return Err(tokedex_core::errors::FidelityError::new(
+                vec![issue],
+                tokedex_core::errors::FidelityPhase::Request,
+            )
+            .into());
+        }
+        Some(_) => {
+            unnamed.clone_from(request);
+            // The Messages encoder reads where each turn ends, so it passes over the message
+            // that only held a name itself.
+            crate::message_name::remove(
+                &mut unnamed,
+                omits,
+                policy.dialect != "anthropic.messages",
+            );
+            &unnamed
+        }
+    };
     let mut body = match policy.dialect.as_str() {
         "openai.responses" => encode_responses(request, policy, gateway),
         "openai.chat-completions" => encode_chat(request, policy),
-        "anthropic.messages" => encode_anthropic(request, policy, gateway),
+        "anthropic.messages" => encode_anthropic(request, policy, gateway, caller),
         "google.generate-content" => encode_google(request, policy),
         _ => Err(unsupported("$.model", "uninstalled provider dialect")),
     }?;
-    merge_provider_options(request, policy, &mut body)?;
-    let namespace = match policy.dialect.as_str() {
-        "google.generate-content" => Some("google.gemini"),
-        "anthropic.messages" => Some("anthropic.messages"),
-        "openai.responses" => Some("openai.responses"),
-        _ => None,
-    };
-    if let Some((namespace, values)) = namespace.and_then(|namespace| {
-        request
-            .get("extensions")
-            .and_then(|extensions| extensions.get(namespace))
-            .and_then(Value::as_object)
-            .map(|values| (namespace, values))
-    }) {
-        let values = if policy.dialect == "anthropic.messages" {
-            snake(&Value::Object(values.clone()))
-        } else {
-            Value::Object(values.clone())
-        };
-        for (key, value) in values.as_object().expect("extensions") {
-            if body.get(key).is_some() {
-                return Err(unsupported(
-                    &format!("$.extensions[{namespace:?}][{key:?}]"),
-                    "extensions cannot replace canonical request fields",
-                ));
-            }
-            body[key] = value.clone();
-        }
+    merge_provider_fields(request, policy, &mut body)?;
+    if policy.dialect == "anthropic.messages" {
+        // A raw thinking budget goes where the host reads one too.
+        set_thinking_budget_field(
+            &mut body,
+            policy_messages_wire(
+                Catalogue::bundled().map_err(|_| unsupported("$", "catalogue unavailable"))?,
+                policy,
+            ),
+        );
     }
     // Gemini generationConfig fields with no canonical home, as the native
     // GenerateContent decoder writes an OpenAPI responseSchema or a media
@@ -4589,155 +4996,105 @@ pub fn check_chat_body(body: &Value, host: &Value) -> Result<(), RouterError> {
     Ok(())
 }
 
-fn merge_provider_options(
+const OPTION_OVERRIDE: &str =
+    "provider options cannot replace canonical request or transport fields";
+
+/// Adds the options and raw fields the caller set for this provider to the body. One that would
+/// replace what is there is refused by name.
+fn merge_provider_fields(
     request: &Value,
     policy: &NativePolicy,
     body: &mut Value,
 ) -> Result<(), RouterError> {
-    let Some(options) = request
-        .get("providerOptions")
-        .filter(|value| !value.is_null())
-    else {
-        return Ok(());
+    let messages = policy.dialect == "anthropic.messages";
+    let google = policy.dialect == "google.generate-content";
+    let streamed_usage = policy.dialect == "openai.chat-completions"
+        && request["stream"] == true
+        && policy.chat_wire("omitStreamOptions") != true;
+    let merge = |body: &mut Value, key: &str, value: &Value, path: &str| {
+        // The call sets these itself, after the rest of the body.
+        let set_later = !google && matches!(key, "model" | "stream")
+            || streamed_usage && key == "stream_options";
+        // A Chat host is sent the request's own cap under another name.
+        let own_cap = policy.dialect == "openai.chat-completions" && key == "max_tokens";
+        if set_later || own_cap || body.get(key).is_some() {
+            return Err(unsupported(path, OPTION_OVERRIDE));
+        }
+        body[key] = value.clone();
+        Ok(())
     };
-    let namespace = match policy.dialect.as_str() {
+    let typed = match policy.dialect.as_str() {
         "anthropic.messages" => "anthropic",
         "google.generate-content" => "google",
         _ => "openai",
     };
-    let selected = options.get(namespace).filter(|value| !value.is_null());
-    let other = options.pointer(&format!(
-        "/other/{}",
-        policy.provider.replace('~', "~0").replace('/', "~1")
-    ));
-    for (value, typed) in selected
-        .into_iter()
-        .map(|value| (value, true))
-        .chain(other.into_iter().map(|value| (value, false)))
-    {
-        let value = if typed && policy.dialect != "google.generate-content" {
+    let options = &request["providerOptions"];
+    for (field, value) in options[typed].as_object().into_iter().flatten() {
+        // A null option is one left unset, and the betas go as a header.
+        if value.is_null() || field == "extensions" || messages && field == "betas" {
+            continue;
+        }
+        let path = format!("$.providerOptions.{typed}.{field}");
+        if messages && field == "outputConfig" && value.is_object() {
+            // The request's own effort and format are in place already.
+            for (key, value) in own_fields_to_wire(value).as_object().into_iter().flatten() {
+                let set = body["output_config"].get(key);
+                if set == Some(value) {
+                    continue;
+                }
+                if set.is_some() || key == "effort" {
+                    return Err(unsupported(&format!("{path}.{key}"), OPTION_OVERRIDE));
+                }
+                body["output_config"][key] = value.clone();
+            }
+            continue;
+        }
+        if messages && field == "outputConfig" {
+            return Err(unsupported(&path, OPTION_OVERRIDE));
+        }
+        let key = if google {
+            field.clone()
+        } else {
+            own_wire_name(field)
+        };
+        let mut value = if messages {
             snake(value)
         } else {
             value.clone()
         };
-        for (key, value) in value
-            .as_object()
-            .ok_or_else(|| unsupported("$.providerOptions", "provider options must be an object"))?
+        if key == "mcp_servers" {
+            for server in value.as_array_mut().into_iter().flatten() {
+                if server["tool_configuration"].is_null()
+                    && let Some(server) = server.as_object_mut()
+                {
+                    server.remove("tool_configuration");
+                }
+            }
+        }
+        merge(body, &key, &value, &path)?;
+    }
+    for (location, namespace, fields) in
+        crate::chat_scope::bags(request, &policy.dialect, &policy.provider)
+    {
+        let renamed = messages.then(|| messages_fields_to_wire(&Value::Object(fields.clone())));
+        for (key, value) in renamed
+            .as_ref()
+            .and_then(Value::as_object)
+            .unwrap_or(fields)
         {
-            if key == "extensions"
-                || (namespace == "anthropic" && key == "betas")
-                || (typed
-                    && namespace == "anthropic"
-                    && key == "output_config"
-                    && value.as_object().is_some_and(|config| config.len() == 1)
-                    && value.get("effort").is_some_and(|effort| {
-                        body.pointer("/output_config/effort") == Some(effort)
-                    }))
-                || (typed
-                    && policy.dialect == "openai.responses"
-                    && value.is_null()
-                    && matches!(key.as_str(), "moderation" | "safety_identifier"))
-            {
-                continue;
-            }
-            if namespace == "anthropic" && key == "mcp_servers" {
-                let mut servers = value.clone();
-                for server in servers.as_array_mut().into_iter().flatten() {
-                    if server["tool_configuration"].is_null() {
-                        server
-                            .as_object_mut()
-                            .expect("validated MCP server")
-                            .remove("tool_configuration");
-                    }
-                }
-                body[key] = servers;
-                continue;
-            }
-            let normalized = key
-                .chars()
-                .filter(|character| character.is_ascii_alphanumeric())
-                .flat_map(char::to_lowercase)
-                .collect::<String>();
-            if normalized == "streamoptions" {
-                let fields = value.as_object().ok_or_else(|| {
-                    unsupported(
-                        "$.providerOptions.streamOptions",
-                        "stream options must be an object",
-                    )
-                })?;
-                if fields.len() != 1
-                    || fields
-                        .get("include_usage")
-                        .or_else(|| fields.get("includeUsage"))
-                        .and_then(Value::as_bool)
-                        .is_none()
-                {
-                    return Err(unsupported(
-                        "$.providerOptions.streamOptions",
-                        "only include_usage boolean is supported",
-                    ));
-                }
-                body["stream_options"] = json!({"include_usage":fields.get("include_usage").or_else(||fields.get("includeUsage")).expect("validated")});
-                continue;
-            }
-            if matches!(
-                normalized.as_str(),
-                "model"
-                    | "stream"
-                    | "streamoptions"
-                    | "input"
-                    | "messages"
-                    | "contents"
-                    | "system"
-                    | "systeminstruction"
-                    | "tools"
-                    | "toolchoice"
-                    | "generationconfig"
-                    | "previousresponseid"
-                    | "conversation"
-                    | "store"
-                    | "headers"
-                    | "url"
-                    | "baseurl"
-                    | "endpoint"
-                    | "apikey"
-                    | "authorization"
-                    | "temperature"
-                    | "topp"
-                    | "maxtokens"
-                    | "maxoutputtokens"
-                    | "maxcompletiontokens"
-                    | "responseformat"
-                    | "reasoning"
-                    | "thinking"
-                    | "outputconfig"
-                    | "paralleltoolcalls"
-                    | "text"
-                    | "n"
-                    | "candidatecount"
-            ) {
-                if matches!(
-                    normalized.as_str(),
-                    "system" | "systeminstruction" | "generationconfig"
-                ) && body.get(key).is_none()
-                {
-                    body[key] = value.clone();
-                    continue;
-                }
-                return Err(unsupported(
-                    "$.providerOptions",
-                    "provider options cannot replace canonical request or transport fields",
-                ));
-            }
-            body[key] = value.clone();
+            merge(body, key, value, &format!("$.{location}.{namespace}.{key}"))?;
         }
     }
     Ok(())
 }
 
+/// What a tool result holds beside its text: the call's id, what the caller is told they are, and
+/// each part with its path.
+type Attachments = (String, &'static str, Vec<(String, Value)>);
+
 fn flush_chat_tool_attachments(
     messages: &mut Vec<Value>,
-    pending: &mut Vec<(String, &'static str, Vec<Value>)>,
+    pending: &mut Vec<Attachments>,
     following: Vec<Value>,
     policy: &NativePolicy,
 ) -> Result<(), RouterError> {
@@ -4752,7 +5109,7 @@ fn flush_chat_tool_attachments(
             _ => format!("Attachments returned by tool call {call_id}:"),
         };
         content.push(json!({"type":"text","text":label}));
-        let native = native_content(&Value::Array(parts), "chat", Some(policy))?;
+        let native = native_parts(parts, "chat", Some(policy))?;
         content.extend(native.as_array().into_iter().flatten().cloned());
         if noun == "content part" {
             content.push(json!({"type":"text","text":format!("End of content returned by tool call {call_id}.")}));
@@ -4811,29 +5168,22 @@ fn chat_instruction_content(
     path: &str,
     policy: &NativePolicy,
 ) -> Result<Value, RouterError> {
-    let mut native = native_content(&item["content"], "chat", Some(policy))?;
-    if item["content"].is_array() && native.is_string() {
+    let content = crate::foreign_cache::without_breakpoint_parts(&item["content"]);
+    let mut native = native_content(&content, &format!("{path}.content"), "chat", Some(policy))?;
+    if content.is_array() && native.is_string() {
         native = json!([{"type":"text","text":native}]);
     }
-    if request_fields(policy).is_some() {
-        if item.get("name").is_some_and(|name| !name.is_null()) {
-            return Err(closed_schema_refuse(
-                policy,
-                &format!("{path}.name"),
-                "message name",
-            ));
-        }
-        // A closed schema's system message (Mistral's) takes text chunks only.
-        if native
+    // A closed schema's system message (Mistral's) takes text chunks only.
+    if request_fields(policy).is_some()
+        && native
             .as_array()
             .is_some_and(|parts| parts.iter().any(|part| part["type"] != "text"))
-        {
-            return Err(closed_schema_refuse(
-                policy,
-                &format!("{path}.content"),
-                "non-text system content",
-            ));
-        }
+    {
+        return Err(closed_schema_refuse(
+            policy,
+            &format!("{path}.content"),
+            "non-text system content",
+        ));
     }
     host_content(native, &format!("{path}.content"), policy)
 }
@@ -4841,7 +5191,7 @@ fn chat_instruction_content(
 /// A held instruction before an assistant turn ends the turn before it, after any tool results.
 fn place_instructions_before_assistant(
     messages: &mut Vec<Value>,
-    pending: &mut Vec<(String, &'static str, Vec<Value>)>,
+    pending: &mut Vec<Attachments>,
     hoisted: &mut Vec<Value>,
     policy: &NativePolicy,
 ) -> Result<(), RouterError> {
@@ -4932,8 +5282,23 @@ fn single_call_turns(messages: Vec<Value>) -> Vec<Value> {
     turns
 }
 
+/// Gives an assistant message the name its item carries. One message has room for one name.
+fn name_assistant(message: &mut Value, item: &Value, path: &str) -> Result<(), RouterError> {
+    let Some(name) = item.get("name").filter(|name| !name.is_null()) else {
+        return Ok(());
+    };
+    if message.get("name").is_some_and(|previous| previous != name) {
+        return Err(unsupported(
+            &format!("{path}.name"),
+            "conflicting assistant names in one group",
+        ));
+    }
+    message["name"] = name.clone();
+    Ok(())
+}
+
 fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterError> {
-    let host = chat_host(&policy.provider)?;
+    let host = request_chat_host(&policy.provider, policy.compatible_chat_binding())?;
     let closed = request_fields(policy);
     let thinking_chunk_replay = policy.chat_wire("reasoningReplayField") == "thinking-chunk";
     if let Some(fields) = closed {
@@ -4944,21 +5309,16 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                 issues.push((format!("$.{field}"), feature.to_owned()));
             }
         }
-        let other = request.pointer(&format!(
-            "/providerOptions/other/{}",
-            policy.provider.replace('~', "~0").replace('/', "~1")
-        ));
-        for key in other
-            .and_then(Value::as_object)
-            .into_iter()
-            .flatten()
-            .map(|(key, _)| key)
+        for (location, name, bag) in
+            crate::chat_scope::bags(request, &policy.dialect, &policy.provider)
         {
-            if !fields.iter().any(|field| field == key.as_str()) {
-                issues.push((
-                    format!("$.providerOptions.other.{}.{key}", policy.provider),
-                    format!("request field {key}"),
-                ));
+            for key in bag.keys() {
+                if !fields.iter().any(|field| field == key.as_str()) {
+                    issues.push((
+                        format!("$.{location}.{name}.{key}"),
+                        format!("request field {key}"),
+                    ));
+                }
             }
         }
         if !issues.is_empty() {
@@ -4977,13 +5337,28 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
     if policy.chat_wire("kimiToolCallIds") == true {
         kimi_tool_call_ids(history.iter_mut().map(|(item, _)| item));
     }
+    let turns_with_items: std::collections::BTreeSet<String> = history
+        .iter()
+        .filter(|(item, _)| item["type"] != "message")
+        .filter_map(|(item, _)| item["assistantMessageId"].as_str().map(str::to_owned))
+        .collect();
+    // Each field's turns are encoded alone, so the input's first turn never joins the
+    // instructions' last one.
+    let mut instruction_messages = Vec::new();
+    let mut leftover = Vec::new();
+    let mut in_input = false;
     for (item, path) in history {
+        if !in_input && path.starts_with("$.input") {
+            in_input = true;
+            place_instructions_before_assistant(&mut messages, &mut pending, &mut hoisted, policy)?;
+            flush_chat_tool_attachments(&mut messages, &mut pending, Vec::new(), policy)?;
+            leftover.append(&mut hoisted);
+            instruction_messages = std::mem::take(&mut messages);
+            assistant_group = None;
+        }
         let instruction = item["type"] == "message"
             && matches!(item["role"].as_str(), Some("system" | "developer"));
         if leading_only {
-            if instruction && item.get("name").is_some_and(|name| !name.is_null()) {
-                return Err(unsupported(&format!("{path}.name"), "named system message"));
-            }
             if instruction && started {
                 if let Some(content) =
                     without_blank_text(chat_instruction_content(&item, &path, policy)?)
@@ -5011,9 +5386,17 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
             }
         }
         if item["type"] != "function_call_output" && !pending.is_empty() {
-            let user = item["type"] == "message" && item["role"] == "user";
+            // A named turn stays its own message, which is what carries the name.
+            let user = item["type"] == "message"
+                && item["role"] == "user"
+                && item.get("name").is_none_or(Value::is_null);
             let following = if user {
-                let content = native_content(&item["content"], "chat", Some(policy))?;
+                let content = native_content(
+                    &item["content"],
+                    &format!("{path}.content"),
+                    "chat",
+                    Some(policy),
+                )?;
                 let contents = std::mem::take(&mut hoisted)
                     .into_iter()
                     .chain([content])
@@ -5041,10 +5424,13 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
             "message" => {
                 let mut content = item["content"].clone();
                 let mut refusal = String::new();
-                if item["role"] == "assistant"
-                    && let Some(parts) = content.as_array_mut()
-                {
-                    parts.retain(|part| {
+                if instruction {
+                    content = crate::foreign_cache::without_breakpoint_parts(&content);
+                }
+                let content_path = format!("{path}.content");
+                let mut parts = located_parts(&content, &content_path)?;
+                if item["role"] == "assistant" && content.is_array() {
+                    parts.retain(|(_, part)| {
                         if part["type"] == "refusal" {
                             refusal.push_str(part["refusal"].as_str().unwrap_or(""));
                             false
@@ -5053,23 +5439,18 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                         }
                     });
                 }
-                if closed.is_some() && item["role"] == "assistant" {
-                    if !refusal.is_empty() {
-                        return Err(closed_schema_refuse(
-                            policy,
-                            &format!("{path}.content"),
-                            "assistant refusal",
-                        ));
-                    }
-                    if item.get("name").is_some_and(|name| !name.is_null()) {
-                        return Err(closed_schema_refuse(
-                            policy,
-                            &format!("{path}.name"),
-                            "assistant message name",
-                        ));
-                    }
+                if closed.is_some() && item["role"] == "assistant" && !refusal.is_empty() {
+                    return Err(closed_schema_refuse(
+                        policy,
+                        &format!("{path}.content"),
+                        "assistant refusal",
+                    ));
                 }
-                let mut native = native_content(&content, "chat", Some(policy))?;
+                let unread = parts
+                    .iter()
+                    .find(|(_, part)| part["type"] != "output_text")
+                    .map_or_else(|| content_path.clone(), |(path, _)| path.clone());
+                let mut native = native_parts(parts, "chat", Some(policy))?;
                 if item["role"] != "assistant" && content.is_array() && native.is_string() {
                     native = json!([{"type":"text","text":native}]);
                 }
@@ -5088,10 +5469,7 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                         }
                         Value::Null => None,
                         _ => {
-                            return Err(unsupported(
-                                "$.input.content",
-                                "unsupported assistant content",
-                            ));
+                            return Err(unsupported(&unread, "unsupported assistant content"));
                         }
                     };
                     if !merge_assistant
@@ -5109,28 +5487,21 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                         message["refusal"] =
                             json!(message["refusal"].as_str().unwrap_or("").to_owned() + &refusal);
                     }
+                    name_assistant(message, &item, &path)?;
                     continue;
                 }
-                if closed.is_some() && item["role"] != "assistant" {
-                    if item.get("name").is_some_and(|name| !name.is_null()) {
-                        return Err(closed_schema_refuse(
-                            policy,
-                            &format!("{path}.name"),
-                            "message name",
-                        ));
-                    }
-                    // A closed schema's system message (Mistral's) takes text chunks only.
-                    if item["role"] != "user"
-                        && native
-                            .as_array()
-                            .is_some_and(|parts| parts.iter().any(|part| part["type"] != "text"))
-                    {
-                        return Err(closed_schema_refuse(
-                            policy,
-                            &format!("{path}.content"),
-                            "non-text system content",
-                        ));
-                    }
+                // A closed schema's system message (Mistral's) takes text chunks only.
+                if closed.is_some()
+                    && !matches!(item["role"].as_str(), Some("assistant" | "user"))
+                    && native
+                        .as_array()
+                        .is_some_and(|parts| parts.iter().any(|part| part["type"] != "text"))
+                {
+                    return Err(closed_schema_refuse(
+                        policy,
+                        &format!("{path}.content"),
+                        "non-text system content",
+                    ));
                 }
                 if item["role"] != "assistant" {
                     native = host_content(native, &format!("{path}.content"), policy)?;
@@ -5157,7 +5528,14 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                     && let Some(parts) = native.as_array()
                 {
                     native = if parts.is_empty() {
-                        Value::Null
+                        // A turn with neither text nor calls was sent as empty text.
+                        if crate::message_name::holds_only_a_name(&item)
+                            && !turns_with_items.contains(group.unwrap_or_default())
+                        {
+                            json!("")
+                        } else {
+                            Value::Null
+                        }
                     } else if parts.iter().all(|part| part["type"] == "text") {
                         json!(
                             parts
@@ -5166,10 +5544,7 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                                 .collect::<String>()
                         )
                     } else {
-                        return Err(unsupported(
-                            "$.input.content",
-                            "unsupported assistant content",
-                        ));
+                        return Err(unsupported(&unread, "unsupported assistant content"));
                     };
                 }
                 let mut message = json!({"role":item["role"],"content":native});
@@ -5192,32 +5567,31 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                         previous["refusal"] =
                             json!(previous["refusal"].as_str().unwrap_or("").to_owned() + &refusal);
                     }
-                    if let Some(name) = name {
-                        if previous
-                            .get("name")
-                            .is_some_and(|previous| previous != name)
-                        {
-                            return Err(unsupported(
-                                &format!("{path}.name"),
-                                "conflicting assistant names in one group",
-                            ));
-                        }
-                        previous["name"] = name.clone();
-                    }
+                    name_assistant(previous, &item, &path)?;
                 } else {
                     messages.push(message);
                 }
             }
             "function_call" => {
-                // A closed schema's tool call (Mistral's) has no field for provider replay state.
-                if closed.is_some()
-                    && item["providerState"]
-                        .as_array()
-                        .is_some_and(|state| !state.is_empty())
+                // A Chat tool call carries only Gemini's signature, and a closed schema's
+                // (Mistral's) not even that.
+                let states = item["providerState"]
+                    .as_array()
+                    .map_or(&[][..], Vec::as_slice);
+                if states
+                    .iter()
+                    .any(|state| closed.is_some() || state["type"] != "google.thought_signature")
                 {
                     return Err(unsupported(&path, "function call metadata/replay state"));
                 }
-                let call = json!({"id":item["callId"],"type":"function","function":{"name":item["name"],"arguments":item["arguments"]}});
+                let mut call = json!({"id":item["callId"],"type":"function","function":{"name":item["name"],"arguments":item["arguments"]}});
+                if let Some(extra) = states.first().and_then(|state| {
+                    crate::shared::tool_call_signature::tool_call_signature_extra_value(
+                        state["signature"].as_str(),
+                    )
+                }) {
+                    call["extra_content"] = extra;
+                }
                 // Beside a replayed thinking chunk, a call joins only its own assistant turn.
                 let joins = !thinking_chunk_replay || group.is_none() || merge_assistant;
                 if let Some(message) = messages
@@ -5258,14 +5632,14 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                         return Err(string_content_refusal(&format!("{path}.output[{first}]")));
                     }
                     if attachment_seen {
-                        let attached: Vec<Value> = parts
-                            .iter()
-                            .filter(|part| whole || part["type"] != "input_text")
-                            .cloned()
-                            .collect();
+                        let attached: Vec<(String, Value)> =
+                            located_parts(output, &format!("{path}.output"))?
+                                .into_iter()
+                                .filter(|(_, part)| whole || part["type"] != "input_text")
+                                .collect();
                         let noun = if whole {
                             "content part"
-                        } else if attached.iter().all(|part| {
+                        } else if attached.iter().all(|(_, part)| {
                             part["type"] == "input_image"
                                 || (part["type"] == "input_file"
                                     && part["source"]["mediaType"]
@@ -5295,19 +5669,12 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                     }
                 }
                 if item["isError"] == true {
-                    text = if text.is_empty() {
-                        "Error".into()
-                    } else {
-                        format!("Error: {text}")
-                    };
+                    text = error_text(text);
                 }
                 messages.push(json!({"role":"tool","tool_call_id":item["callId"],"content":text}));
             }
             "reasoning" => {
-                if item.pointer("/extensions/tokedex.chat-public/reasoningContentEcho")
-                    == Some(&Value::Bool(true))
-                    && !policy.reviewed_chat
-                {
+                if is_chat_reasoning_echo(&item) && !policy.reviewed_chat {
                     continue;
                 }
                 let replay = (policy.reviewed_chat || host.is_some())
@@ -5390,6 +5757,8 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
     }
     place_instructions_before_assistant(&mut messages, &mut pending, &mut hoisted, policy)?;
     flush_chat_tool_attachments(&mut messages, &mut pending, Vec::new(), policy)?;
+    messages.splice(0..0, instruction_messages);
+    leftover.append(&mut hoisted);
     // A merge-leading host reads each leading instruction as its own system turn.
     let leading = messages
         .iter()
@@ -5402,7 +5771,7 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
         let contents: Vec<Value> = messages[..leading]
             .iter_mut()
             .map(|message| message["content"].take())
-            .chain(hoisted)
+            .chain(leftover)
             .collect();
         if !contents.is_empty() {
             // Parasail's Llama 4 template reads only a system message's first part.
@@ -5548,10 +5917,7 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
     {
         body[field] = maximum;
     }
-    if request["tools"]
-        .as_array()
-        .is_none_or(|tools| tools.is_empty())
-    {
+    if request["tools"].is_null() {
         body.as_object_mut()
             .expect("body")
             .remove("parallel_tool_calls");
@@ -5588,17 +5954,26 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                 }
             }
             json!({"type":"json_schema","json_schema":schema})
-        } else {
+        } else if matches!(format["type"].as_str(), Some("text" | "json_object")) {
             format.clone()
+        } else {
+            return Err(unsupported(
+                "$.text.format",
+                "output format on Chat Completions",
+            ));
         };
     }
     if let Some(tools) = request.get("tools").and_then(Value::as_array) {
         body["tools"] = Value::Array(
             tools
                 .iter()
-                .map(|tool| {
+                .enumerate()
+                .map(|(index, tool)| {
                     if tool["type"] != "function" {
-                        return Err(unsupported("$.tools", "non-function tool on Chat"));
+                        return Err(unsupported(
+                            &format!("$.tools[{index}]"),
+                            "non-function tool on Chat",
+                        ));
                     }
                     let mut function = json!({"name": tool["name"]});
                     for field in ["description", "parameters", "strict"] {
@@ -5646,6 +6021,24 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
     Ok(body)
 }
 
+/// A failed tool result as text, for a protocol with no error flag.
+pub(crate) fn error_text(text: String) -> String {
+    if text.is_empty() {
+        "Error".into()
+    } else {
+        format!("Error: {text}")
+    }
+}
+
+/// Says in a Responses tool result that the tool failed.
+fn inline_error(output: &mut Value) {
+    if let Some(parts) = output.as_array_mut() {
+        parts.insert(0, json!({"type":"input_text","text":"Error:"}));
+    } else {
+        *output = json!(error_text(output.as_str().unwrap_or("").to_owned()));
+    }
+}
+
 fn append_chunk(message: &mut Value, chunk: Value) {
     if !message["content"].is_array() {
         message["content"] = json!([]);
@@ -5656,7 +6049,13 @@ fn append_chunk(message: &mut Value, chunk: Value) {
         .push(chunk);
 }
 
-fn merge_responses_extension(native: &mut Value, node: &Value) -> Result<(), RouterError> {
+/// Adds a node's raw Responses fields to what it is sent as. None may replace a field the router
+/// set.
+fn merge_responses_extension(
+    native: &mut Value,
+    node: &Value,
+    path: &str,
+) -> Result<(), RouterError> {
     if let Some(extension) = node
         .pointer("/extensions/openai.responses")
         .and_then(Value::as_object)
@@ -5664,8 +6063,8 @@ fn merge_responses_extension(native: &mut Value, node: &Value) -> Result<(), Rou
         for (key, value) in extension {
             if native.get(key).is_some() {
                 return Err(unsupported(
-                    "$.extensions.openai.responses",
-                    "extension cannot replace a canonical wire field",
+                    &format!("{path}.extensions.openai.responses.{key}"),
+                    "canonical field override",
                 ));
             }
             native[key] = value.clone();
@@ -5673,24 +6072,40 @@ fn merge_responses_extension(native: &mut Value, node: &Value) -> Result<(), Rou
     }
     Ok(())
 }
-fn responses_tool(tool: &Value, depth: usize) -> Result<Value, RouterError> {
+pub(crate) fn responses_tools(
+    tools: &Value,
+    path: &str,
+    depth: usize,
+) -> Result<Value, RouterError> {
+    tools
+        .as_array()
+        .ok_or_else(|| unsupported(path, "tools must be an array"))?
+        .iter()
+        .enumerate()
+        .map(|(index, tool)| responses_tool(tool, &format!("{path}[{index}]"), depth))
+        .collect()
+}
+
+fn responses_tool(tool: &Value, path: &str, depth: usize) -> Result<Value, RouterError> {
     let mut native = if matches!(
         tool["type"].as_str(),
         Some("namespace" | "tool_search" | "deferred")
     ) {
         if depth >= 8 {
             return Err(unsupported(
-                "$.tools",
+                path,
                 "nested tool declarations exceed the codec depth limit",
             ));
         }
-        let mut config = tool["config"]
-            .as_object()
-            .cloned()
-            .ok_or_else(|| unsupported("$.tools.config", "configured tool requires an object"))?;
+        let mut config = tool["config"].as_object().cloned().ok_or_else(|| {
+            unsupported(
+                &format!("{path}.config"),
+                "configured tool requires an object",
+            )
+        })?;
         if config.contains_key("type") {
             return Err(unsupported(
-                "$.tools.config.type",
+                &format!("{path}.config.type"),
                 "configured tool cannot replace its discriminant",
             ));
         }
@@ -5732,15 +6147,7 @@ fn responses_tool(tool: &Value, depth: usize) -> Result<Value, RouterError> {
         );
         result["type"] = tool["type"].clone();
         if let Some(nested) = nested {
-            let tools = nested.as_array().ok_or_else(|| {
-                unsupported("$.tools.config.tools", "configured tools must be an array")
-            })?;
-            result["tools"] = Value::Array(
-                tools
-                    .iter()
-                    .map(|tool| responses_tool(tool, depth + 1))
-                    .collect::<Result<_, _>>()?,
-            );
+            result["tools"] = responses_tools(&nested, &format!("{path}.config.tools"), depth + 1)?;
         }
         result
     } else if tool["type"] == "mcp" {
@@ -5754,25 +6161,24 @@ fn responses_tool(tool: &Value, depth: usize) -> Result<Value, RouterError> {
             ("requireApproval", "require_approval"),
         ] {
             if let Some(value) = tool.get(canonical).filter(|value| !value.is_null()) {
-                result[wire] = if canonical == "headers" || canonical == "authorization" {
-                    value.clone()
-                } else {
-                    snake(value)
-                };
+                result[wire] = value.clone();
             }
         }
         result
     } else {
         let mut tool = tool.clone();
         tool.as_object_mut()
-            .ok_or_else(|| unsupported("$.tools", "tool declaration must be an object"))?
+            .ok_or_else(|| unsupported(path, "tool declaration must be an object"))?
             .remove("extensions");
         tool.as_object_mut()
             .expect("tool object")
             .remove("promptCacheBreakpoint");
-        snake(&tool)
+        if tool["type"] == "code_interpreter" && tool["container"].is_object() {
+            tool["container"] = own_fields_to_wire(&tool["container"]);
+        }
+        own_fields_to_wire(&tool)
     };
-    merge_responses_extension(&mut native, tool)?;
+    merge_responses_extension(&mut native, tool, path)?;
     Ok(native)
 }
 
@@ -5808,7 +6214,7 @@ fn responses_reasoning(reasoning: &Value) -> Result<Value, RouterError> {
             native[key] = value.clone();
         }
     }
-    merge_responses_extension(&mut native, reasoning)?;
+    merge_responses_extension(&mut native, reasoning, "$.reasoning")?;
     Ok(native)
 }
 
@@ -5819,7 +6225,7 @@ fn responses_text(text: &Value) -> Result<Value, RouterError> {
             native[key] = value.clone();
         }
     }
-    merge_responses_extension(&mut native, text)?;
+    merge_responses_extension(&mut native, text, "$.text")?;
     Ok(native)
 }
 
@@ -5847,9 +6253,6 @@ fn encode_responses(
             ));
         }
     }
-    if request["instructions"].is_array() {
-        return Err(unsupported("$.instructions", "item instructions"));
-    }
     if request["logprobs"]["enabled"] == false
         && request["include"].as_array().is_some_and(|values| {
             values
@@ -5865,13 +6268,16 @@ fn encode_responses(
     let input = if request["input"].is_string() {
         request["input"].clone()
     } else {
+        let takes_status = gateway || takes_tool_metadata(&policy.provider)?;
         let mut input = Vec::new();
-        for mut item in request["input"]
+        for (index, item) in request["input"]
             .as_array()
             .ok_or_else(|| unsupported("$.input", "this operation requires text or ordered items"))?
             .iter()
-            .cloned()
+            .enumerate()
         {
+            let mut item = item.clone();
+            let path = format!("$.input[{index}]");
             if policy.provider == "xai" {
                 if xai_foreign_reasoning_state(&item) {
                     if request["fidelity"] != "best_effort" {
@@ -5923,7 +6329,49 @@ fn encode_responses(
                 }
                 crate::public_wire::responses_item_to_wire(&item)?
             } else {
-                responses_item(&item, &policy.provider, policy.responses_cache.as_ref())?
+                let signature = (item["type"] == "function_call")
+                    .then(|| item.as_object_mut()?.remove("providerState"))
+                    .flatten();
+                let mut wire = responses_item(
+                    &item,
+                    &path,
+                    &policy.provider,
+                    takes_status,
+                    policy.responses_cache.as_ref(),
+                )?;
+                // The gateway decides for its own target what becomes of a tool result's name.
+                if gateway
+                    && matches!(
+                        item["type"].as_str(),
+                        Some("function_call_output" | "custom_tool_call_output")
+                    )
+                    && let Some(name) = item.get("name").filter(|name| !name.is_null())
+                {
+                    wire["name"] = name.clone();
+                }
+                // Another gateway takes a tool call's signature.
+                if let Some(states) = signature.as_ref().and_then(Value::as_array)
+                    && let Some(state) = states.first()
+                {
+                    if gateway && states.len() == 1 && state["type"] == "google.thought_signature" {
+                        wire["extra_content"] =
+                            json!({"google":{"thought_signature":state["signature"]}});
+                    } else if request["fidelity"] != "best_effort" {
+                        return Err(unsupported(
+                            &format!("{path}.providerState"),
+                            "signed tool call",
+                        ));
+                    }
+                }
+                // Another gateway takes the error flag. A provider reads it as text.
+                if item["type"] == "function_call_output" && !item["isError"].is_null() {
+                    if gateway {
+                        wire["is_error"] = item["isError"].clone();
+                    } else if item["isError"] == true {
+                        inline_error(&mut wire["output"]);
+                    }
+                }
+                wire
             };
             input.push(wire);
         }
@@ -5966,11 +6414,6 @@ fn encode_responses(
     ) {
         body.as_object_mut().expect("body").remove("metadata");
     }
-    for key in ["conversation", "audio"] {
-        if let Some(value) = body.get(key).cloned() {
-            body[key] = snake(&value);
-        }
-    }
     if let Some(prompt) = request.get("prompt").filter(|value| !value.is_null()) {
         let mut native = json!({"id":prompt["id"]});
         for key in ["version", "variables"] {
@@ -5978,7 +6421,7 @@ fn encode_responses(
                 native[key] = value.clone();
             }
         }
-        merge_responses_extension(&mut native, prompt)?;
+        merge_responses_extension(&mut native, prompt, "$.prompt")?;
         body["prompt"] = native;
     }
     if request["contextManagement"]
@@ -6047,14 +6490,7 @@ fn encode_responses(
             } else {
                 key
             }] = if key == "tools" {
-                Value::Array(
-                    value
-                        .as_array()
-                        .ok_or_else(|| unsupported("$.tools", "tools must be an array"))?
-                        .iter()
-                        .map(|tool| responses_tool(tool, 0))
-                        .collect::<Result<_, _>>()?,
-                )
+                responses_tools(value, "$.tools", 0)?
             } else if key == "reasoning" {
                 responses_reasoning(value)?
             } else if key == "text" {
@@ -6069,49 +6505,60 @@ fn encode_responses(
         if let Some(reasoning) = body.get_mut("reasoning").and_then(Value::as_object_mut) {
             reasoning.remove("summary");
         }
-        if let Some(tools) = request["tools"].as_array() {
-            body["tools"] = Value::Array(tools.iter().map(|tool| {
-                if tool["type"] != "custom" { return snake(tool); }
-                let mut input = json!({"type":"string"});
-                if let Some(format) = tool.get("format").filter(|v|!v.is_null()) {
-                    input["description"] = json!(format!("Input constrained by the caller's custom format: {}", format));
-                }
-                let mut native = json!({"type":"function","name":tool["name"],"parameters":{"type":"object","properties":{"input":input},"required":["input"],"additionalProperties":false}});
-                if let Some(description)=tool.get("description").filter(|v|!v.is_null()) {native["description"]=description.clone();}
-                native
-            }).collect());
+        let tools = body.get_mut("tools").and_then(Value::as_array_mut);
+        for native in tools.into_iter().flatten() {
+            if native["type"] != "custom" {
+                continue;
+            }
+            let mut input = json!({"type":"string"});
+            if let Some(format) = native.get("format").filter(|v| !v.is_null()) {
+                input["description"] = json!(format!(
+                    "Input constrained by the caller's custom format: {format}"
+                ));
+            }
+            let mut function = json!({"type":"function","name":native["name"],"parameters":{"type":"object","properties":{"input":input},"required":["input"],"additionalProperties":false}});
+            if let Some(description) = native.get("description").filter(|v| !v.is_null()) {
+                function["description"] = description.clone();
+            }
+            *native = function;
         }
         if request["toolChoice"]["type"] == "custom" {
             body["tool_choice"] = json!({"type":"function","name":request["toolChoice"]["name"]});
         }
     }
-    if let Some(value) = request
-        .pointer("/promptCache/key")
-        .filter(|value| !value.is_null() || policy.provider != "xai")
-    {
+    if let Some(value) = request.pointer("/promptCache/key") {
         body["prompt_cache_key"] = value.clone();
     }
-    if policy.provider != "xai" {
-        if let Some(value) = request.pointer("/promptCache/retention") {
-            body["prompt_cache_retention"] = value.clone();
-        }
-        let mut options = serde_json::Map::new();
-        for key in ["mode", "ttl"] {
-            if let Some(value) = request.pointer(&format!("/promptCache/{key}")) {
-                options.insert(key.into(), value.clone());
-            }
-        }
-        if !options.is_empty() {
-            body["prompt_cache_options"] = Value::Object(options);
+    if let Some(value) = request.pointer("/promptCache/retention") {
+        body["prompt_cache_retention"] = value.clone();
+    }
+    let mut options = serde_json::Map::new();
+    for key in ["mode", "ttl"] {
+        if let Some(value) = request.pointer(&format!("/promptCache/{key}")) {
+            options.insert(key.into(), value.clone());
         }
     }
-    merge_responses_extension(&mut body, request)?;
+    let raw = &request["promptCache"]["extensions"]["openai.responses"];
+    for (key, value) in raw.as_object().into_iter().flatten() {
+        if options.insert(key.clone(), value.clone()).is_some() {
+            return Err(unsupported(
+                &format!("$.promptCache.extensions.openai.responses.{key}"),
+                "canonical field override",
+            ));
+        }
+    }
+    if !options.is_empty() {
+        body["prompt_cache_options"] = Value::Object(options);
+    }
+    // The caller merges the request's own extension, as it does for every dialect.
     Ok(body)
 }
 
 fn responses_item(
     original: &Value,
+    path: &str,
     provider: &str,
+    takes_status: bool,
     cache: Option<&Value>,
 ) -> Result<Value, RouterError> {
     if original["type"] == "opaque" {
@@ -6119,7 +6566,7 @@ fn responses_item(
             Ok(original["data"].clone())
         } else {
             Err(unsupported(
-                "$.input",
+                path,
                 "opaque item belongs to another provider dialect",
             ))
         };
@@ -6145,7 +6592,7 @@ fn responses_item(
                 }
                 _ => {
                     return Err(unsupported(
-                        "$.input.providerState",
+                        &format!("{path}.providerState"),
                         "foreign replay state on Responses",
                     ));
                 }
@@ -6179,6 +6626,31 @@ fn responses_item(
             }
         }
     }
+    // Which call or program made this one: a program resumes only if its result names it.
+    fn caller(target: &mut Value, item: &Value) {
+        if let Some(caller) = item.get("caller").filter(|caller| !caller.is_null()) {
+            target["caller"] = caller.clone();
+        }
+    }
+    // An item is taken as completed unless it says otherwise.
+    let status = |target: &mut Value| {
+        if let Some(status) = item.get("status")
+            && (always_with_status(&item, provider == "xai")
+                || takes_status && status != "completed")
+        {
+            target["status"] = status.clone();
+        }
+    };
+    let output_parts = |field: &str| {
+        let parts = item[field]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        responses_output_parts(parts, &format!("{path}.{field}"))
+    };
+    let input_parts = |parts: &[Value], field: &str| {
+        responses_input_parts(parts, &format!("{path}.{field}"), provider == "xai", cache)
+    };
     let mut native = identity;
     match item["type"].as_str().unwrap_or("") {
         "message" => {
@@ -6186,44 +6658,30 @@ fn responses_item(
             native["role"] = item["role"].clone();
             native["content"] = if let Some(parts) = item["content"].as_array() {
                 if item["role"] == "assistant" {
-                    Value::Array(
-                        parts
-                            .iter()
-                            .map(responses_output_part)
-                            .collect::<Result<_, _>>()?,
-                    )
+                    output_parts("content")?
                 } else {
-                    Value::Array(responses_input_parts(parts, provider == "xai", cache)?)
+                    input_parts(parts, "content")?
                 }
             } else {
                 item["content"].clone()
             };
             fields(&mut native, &item, &[("name", "name")]);
             if item["role"] == "assistant" {
-                fields(&mut native, &item, &[("status", "status")]);
+                status(&mut native);
                 if let Some(phase) = item.get("phase").filter(|value| !value.is_null()) {
                     native["phase"] = phase.clone();
                 }
             }
-            merge_responses_extension(&mut native, &item)?;
         }
         "reasoning" => {
             native["type"] = json!("reasoning");
-            native["summary"] = Value::Array(
-                item["summary"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .map(responses_output_part)
-                    .collect::<Result<_, _>>()?,
-            );
-            if let Some(content) = item["content"].as_array().filter(|parts| !parts.is_empty()) {
-                native["content"] = Value::Array(
-                    content
-                        .iter()
-                        .map(responses_output_part)
-                        .collect::<Result<_, _>>()?,
-                );
+            status(&mut native);
+            native["summary"] = output_parts("summary")?;
+            if item["content"]
+                .as_array()
+                .is_some_and(|parts| !parts.is_empty())
+            {
+                native["content"] = output_parts("content")?;
             }
             if let Some(encrypted) = item
                 .get("encryptedContent")
@@ -6234,6 +6692,7 @@ fn responses_item(
         }
         "function_call" | "custom_tool_call" => {
             native["type"] = item["type"].clone();
+            status(&mut native);
             fields(
                 &mut native,
                 &item,
@@ -6243,27 +6702,27 @@ fn responses_item(
                     ("namespace", "namespace"),
                 ],
             );
+            caller(&mut native, &item);
             if item["type"] == "function_call" {
                 native["arguments"] = item["arguments"].clone();
             } else {
                 native["input"] = item["input"].clone();
-                fields(&mut native, &item, &[("status", "status")]);
             }
         }
         "function_call_output" | "custom_tool_call_output" => {
             native["type"] = item["type"].clone();
             native["call_id"] = item["callId"].clone();
-            if item["type"] == "custom_tool_call_output" {
-                fields(&mut native, &item, &[("status", "status")]);
-            } else if item.get("namespace").is_some() {
+            status(&mut native);
+            if item["type"] == "function_call_output" && item.get("namespace").is_some() {
                 fields(
                     &mut native,
                     &item,
                     &[("namespace", "namespace"), ("name", "name")],
                 );
             }
+            caller(&mut native, &item);
             native["output"] = if let Some(parts) = item["output"].as_array() {
-                Value::Array(responses_input_parts(parts, provider == "xai", cache)?)
+                input_parts(parts, "output")?
             } else {
                 item["output"].clone()
             };
@@ -6276,87 +6735,70 @@ fn responses_item(
                 native["type"] = item["type"].clone();
                 native["role"] = item["role"].clone();
             } else {
-                let mut rest = item.clone();
-                let object = rest.as_object_mut().expect("item");
-                for key in ["tools", "assistantMessageId", "idSource", "callIdSource"] {
-                    object.remove(key);
-                }
-                native = snake(&rest);
+                native = hosted_fields(native, item.clone());
             }
-            native["tools"] = Value::Array(
-                item["tools"]
-                    .as_array()
-                    .ok_or_else(|| unsupported("$.input.tools", "tool list must be an array"))?
-                    .iter()
-                    .map(|tool| responses_tool(tool, 0))
-                    .collect::<Result<_, _>>()?,
-            );
-            if item["type"] == "additional_tools" {
-                merge_responses_extension(&mut native, &item)?;
-            }
+            native["tools"] = responses_tools(&item["tools"], &format!("{path}.tools"), 0)?;
         }
         "computer_call_output" => {
             let source = &item["output"]["source"];
             native["type"] = item["type"].clone();
             native["call_id"] = item["callId"].clone();
-            native["output"] = match source["type"].as_str() {
-                Some("url") => json!({"type":"computer_screenshot","image_url":source["url"]}),
-                Some("file_id") => json!({"type":"computer_screenshot","file_id":source["fileId"]}),
-                Some("base64") => {
-                    json!({"type":"computer_screenshot","image_url":format!("data:{};base64,{}",source["mediaType"].as_str().unwrap_or(""),source["data"].as_str().unwrap_or(""))})
-                }
-                _ => {
-                    return Err(unsupported(
-                        "$.input.output.source",
-                        "invalid computer screenshot source",
-                    ));
-                }
-            };
+            native["output"] = computer_screenshot(source)?;
             if let Some(checks) = item.get("acknowledgedSafetyChecks") {
-                native["acknowledged_safety_checks"] = snake(checks);
+                native["acknowledged_safety_checks"] = checks.clone();
             }
         }
         "compaction" | "context_compaction" => {
             let encrypted = item
                 .get("encryptedContent")
                 .filter(|value| !value.is_null())
-                .ok_or_else(|| {
-                    unsupported("$.input", "durable compaction requires encrypted state")
-                })?;
+                .ok_or_else(|| unsupported(path, "durable compaction requires encrypted state"))?;
             native = json!({"type":"compaction","encrypted_content":encrypted});
-            merge_responses_extension(&mut native, &item)?;
         }
         "compaction_trigger" => {
             if item["payload"].get("type").is_some() {
                 return Err(unsupported(
-                    "$.input.payload.type",
+                    &format!("{path}.payload.type"),
                     "compaction payload cannot replace its item type",
                 ));
             }
-            native = snake(&item["payload"]);
+            native = item["payload"].clone();
             if !native.is_object() {
                 return Err(unsupported(
-                    "$.input.payload",
+                    &format!("{path}.payload"),
                     "compaction payload must be an object",
                 ));
             }
             native["type"] = json!("compaction_trigger");
         }
         _ => {
-            let mut rest = item.clone();
-            let object = rest
-                .as_object_mut()
-                .ok_or_else(|| unsupported("$.input", "item must be an object"))?;
-            for key in ["assistantMessageId", "idSource", "callIdSource"] {
-                object.remove(key);
+            if !item.is_object() {
+                return Err(unsupported("$.input", "item must be an object"));
             }
-            if item["idSource"] == "router" {
-                object.remove("id");
-            }
-            native = snake(&rest);
+            native = hosted_fields(native, item.clone());
         }
     }
+    // Whatever the item is, its raw fields go beside what was written.
+    merge_responses_extension(&mut native, &item, path)?;
     Ok(native)
+}
+
+/// A hosted tool's call or result as it was made, under the ID it may be sent with.
+fn hosted_fields(mut native: Value, mut item: Value) -> Value {
+    let fields = item.as_object_mut().expect("an item object");
+    for key in [
+        "assistantMessageId",
+        "id",
+        "idSource",
+        "callIdSource",
+        "extensions",
+    ] {
+        fields.remove(key);
+    }
+    if let Value::Object(fields) = own_fields_to_wire(&item) {
+        native.as_object_mut().expect("identity").extend(fields);
+    }
+    native
 }
 
 fn document_context(part: &Value) -> Option<&str> {
@@ -6368,22 +6810,55 @@ fn document_context(part: &Value) -> Option<&str> {
     }
 }
 
-fn responses_input_parts(
+pub(crate) fn computer_screenshot(source: &Value) -> Result<Value, RouterError> {
+    Ok(match source["type"].as_str() {
+        Some("url") => json!({"type":"computer_screenshot","image_url":source["url"]}),
+        Some("file_id") => json!({"type":"computer_screenshot","file_id":source["fileId"]}),
+        Some("base64") => {
+            json!({"type":"computer_screenshot","image_url":format!("data:{};base64,{}",source["mediaType"].as_str().unwrap_or(""),source["data"].as_str().unwrap_or(""))})
+        }
+        _ => {
+            return Err(unsupported(
+                "$.input.output.source",
+                "invalid computer screenshot source",
+            ));
+        }
+    })
+}
+
+pub(crate) fn responses_input_parts(
     parts: &[Value],
+    path: &str,
     xai: bool,
     cache: Option<&Value>,
-) -> Result<Vec<Value>, RouterError> {
+) -> Result<Value, RouterError> {
     let mut result = Vec::new();
-    for part in parts {
+    for (index, part) in parts.iter().enumerate() {
         if let Some(context) = document_context(part) {
             result.push(json!({"type":"input_text","text":context}));
         }
-        result.push(responses_part(part, xai, cache)?);
+        let path = format!("{path}[{index}]");
+        let mut native = responses_part(part, &path, xai, cache)?;
+        merge_responses_extension(&mut native, part, &path)?;
+        result.push(native);
     }
-    Ok(result)
+    Ok(Value::Array(result))
 }
 
-fn responses_output_part(part: &Value) -> Result<Value, RouterError> {
+fn responses_output_parts(parts: &[Value], path: &str) -> Result<Value, RouterError> {
+    parts
+        .iter()
+        .enumerate()
+        .map(|(index, part)| {
+            let path = format!("{path}[{index}]");
+            let mut native = responses_output_part(part, &path)?;
+            merge_responses_extension(&mut native, part, &path)?;
+            Ok(native)
+        })
+        .collect()
+}
+
+fn responses_output_part(part: &Value, path: &str) -> Result<Value, RouterError> {
     fn logprob(token: &Value) -> Value {
         let mut result = json!({"token":token["token"],"logprob":token["logprob"]});
         for (key, wire) in [("bytes", "bytes"), ("textOffset", "text_offset")] {
@@ -6406,7 +6881,7 @@ fn responses_output_part(part: &Value) -> Result<Value, RouterError> {
                     }
                     if annotation["dialect"] != "openai.responses" {
                         return Err(unsupported(
-                            "$.annotation",
+                            path,
                             "citation belongs to another provider dialect",
                         ));
                     }
@@ -6434,10 +6909,7 @@ fn responses_output_part(part: &Value) -> Result<Value, RouterError> {
                     ],
                     Some("file_path") => &[("fileId", "file_id"), ("index", "index")],
                     _ => {
-                        return Err(unsupported(
-                            "$.annotation",
-                            "unsupported Responses citation",
-                        ));
+                        return Err(unsupported(path, "unsupported Responses citation"));
                     }
                 };
                 let mut result = json!({"type":annotation["type"]});
@@ -6473,13 +6945,18 @@ fn responses_output_part(part: &Value) -> Result<Value, RouterError> {
             Ok(result)
         }
         _ => Err(unsupported(
-            "$.content",
+            path,
             "output part has no Responses replay carrier",
         )),
     }
 }
 
-fn responses_part(part: &Value, xai: bool, cache: Option<&Value>) -> Result<Value, RouterError> {
+fn responses_part(
+    part: &Value,
+    path: &str,
+    xai: bool,
+    cache: Option<&Value>,
+) -> Result<Value, RouterError> {
     let kind = part["type"].as_str().unwrap_or("");
     if kind == "input_text" {
         let mut out = json!({"type":"input_text","text":part["text"]});
@@ -6493,7 +6970,7 @@ fn responses_part(part: &Value, xai: bool, cache: Option<&Value>) -> Result<Valu
     if kind == "input_audio" {
         if source["type"] != "base64" {
             return Err(unsupported(
-                "$.input.content.source",
+                path,
                 "Responses audio requires inline base64 data",
             ));
         }
@@ -6507,22 +6984,16 @@ fn responses_part(part: &Value, xai: bool, cache: Option<&Value>) -> Result<Valu
         );
     }
     if !image && kind != "input_file" {
-        return Err(unsupported(
-            "$.input.content",
-            "unsupported Responses media part",
-        ));
+        return Err(unsupported(path, "unsupported Responses media part"));
     }
     let mut out = json!({"type":if image {"input_image"} else {"input_file"}});
     match source["type"].as_str() {
         Some("file_id") => out["file_id"] = source["fileId"].clone(),
         Some("url") => out[if image { "image_url" } else { "file_url" }] = source["url"].clone(),
         Some("base64") => {
-            let data = source["data"].as_str().ok_or_else(|| {
-                unsupported(
-                    "$.input.content.source.data",
-                    "base64 media data must be a string",
-                )
-            })?;
+            let data = source["data"]
+                .as_str()
+                .ok_or_else(|| unsupported(path, "base64 media data must be a string"))?;
             out[if image { "image_url" } else { "file_data" }] =
                 if !image && (xai || source_media == "application/octet-stream") {
                     json!(data)
@@ -6547,10 +7018,7 @@ fn responses_part(part: &Value, xai: bool, cache: Option<&Value>) -> Result<Valu
             }
         }
         _ => {
-            return Err(unsupported(
-                "$.input.content.source",
-                "unsupported Responses media source",
-            ));
+            return Err(unsupported(path, "unsupported Responses media source"));
         }
     }
     if (image || !xai)
@@ -6576,10 +7044,22 @@ fn apply_messages_parallel_control(body: &mut Value, request: &Value) {
     }
 }
 
+/// Raw fields that add blocks to an answer the Messages stream decoder does not read.
+const UNREAD_MESSAGES_STREAMS: [(&str, &str); 4] = [
+    ("mcp_servers", "streamed Anthropic MCP connectors"),
+    ("tools", "streamed raw Anthropic tools"),
+    ("fallbacks", "streamed Anthropic server-side fallback"),
+    (
+        "fallback_credit_token",
+        "streamed Anthropic server-side fallback",
+    ),
+];
+
 fn encode_anthropic(
     request: &Value,
     policy: &NativePolicy,
     gateway: bool,
+    caller: &Value,
 ) -> Result<Value, RouterError> {
     let catalogue = Catalogue::bundled().map_err(|_| unsupported("$", "catalogue unavailable"))?;
     let rewrite = anthropic_thinking_for_policy(request, catalogue, policy)?;
@@ -6611,10 +7091,19 @@ fn encode_anthropic(
         Vec::new()
     };
     for (index, item) in history.into_iter().enumerate() {
+        if crate::message_name::holds_only_a_name(&item) {
+            continue;
+        }
+        let path = format!("$.input[{index}]");
         let (role, mut content) = match item["type"].as_str().unwrap_or("") {
             "message" => {
                 let role = item["role"].as_str().unwrap_or("user");
-                let content = native_content(&item["content"], "anthropic", None)?;
+                let content = native_content(
+                    &item["content"],
+                    &format!("{path}.content"),
+                    "anthropic",
+                    None,
+                )?;
                 if role == "system" || role == "developer" {
                     if messages.is_empty() {
                         system.extend(content.as_array().expect("parts").iter().cloned());
@@ -6625,24 +7114,38 @@ fn encode_anthropic(
                 }
                 (role, content)
             }
+            "web_search_call" => {
+                let pair = &item["extensions"]["anthropic.messages"];
+                let call = &pair["call"];
+                let result = &pair["result"];
+                if call["type"] != "server_tool_use"
+                    || call["name"] != "web_search"
+                    || call["id"] != item["id"]
+                    || result["type"] != "web_search_tool_result"
+                    || result["tool_use_id"] != item["id"]
+                {
+                    return Err(unsupported(&path, "missing native web search result"));
+                }
+                ("assistant", json!([call, result]))
+            }
             "function_call" => (
                 "assistant",
-                json!([{"type":"tool_use","id":item["callId"],"name":item["name"],"input":parse_arguments(&item["arguments"])?}]),
+                json!([marked_tool_use(&item, parse_arguments(&item["arguments"])?)]),
             ),
             "custom_tool_call" => {
-                if item.get("namespace").is_some() || item.get("caller").is_some() {
-                    return Err(unsupported("$.input", "custom tool call metadata"));
+                if item.get("namespace").is_some() || names_caller(&item) {
+                    return Err(unsupported(&path, "custom tool call metadata"));
                 }
                 (
                     "assistant",
-                    json!([{"type":"tool_use","id":item["callId"],"name":item["name"],"input":{"input":item["input"]}}]),
+                    json!([marked_tool_use(&item, json!({"input":item["input"]}))]),
                 )
             }
             "function_call_output" | "custom_tool_call_output" => {
-                if item.get("namespace").is_some() || item.get("caller").is_some() {
-                    return Err(unsupported("$.input", "tool result metadata"));
+                if item.get("namespace").is_some() || names_caller(&item) {
+                    return Err(unsupported(&path, "tool result metadata"));
                 }
-                let mut result = json!({"type":"tool_result","tool_use_id":item["callId"],"content":if item["output"].is_array(){native_content(&item["output"],"anthropic",None)?}else{item["output"].clone()}});
+                let mut result = json!({"type":"tool_result","tool_use_id":item["callId"],"content":if item["output"].is_array(){native_content(&item["output"],&format!("{path}.output"),"anthropic",None)?}else{item["output"].clone()}});
                 if let Some(value) = item.get("isError").filter(|value| !value.is_null()) {
                     result["is_error"] = value.clone();
                 }
@@ -6657,24 +7160,21 @@ fn encode_anthropic(
             ),
             "reasoning" => {
                 let states = item["providerState"].as_array().ok_or_else(|| {
-                    unsupported(
-                        "$.input.reasoning",
-                        "Anthropic reasoning requires signed replay state",
-                    )
+                    unsupported(&path, "Anthropic reasoning requires signed replay state")
                 })?;
                 let state = states
                     .first()
-                    .ok_or_else(|| unsupported("$.input.reasoning", "missing reasoning state"))?;
+                    .ok_or_else(|| unsupported(&path, "missing reasoning state"))?;
                 if states.len() != 1 {
                     return Err(unsupported(
-                        "$.input.reasoning.providerState",
+                        &format!("{path}.providerState"),
                         "Messages replay requires one signed state",
                     ));
                 }
                 if state["type"] == "anthropic.redacted_thinking" {
                     if policy.messages_thinking_origin != MessagesThinkingOrigin::Anthropic {
                         return Err(unsupported(
-                            "$.input.reasoning.providerState",
+                            &format!("{path}.providerState"),
                             "foreign reasoning state",
                         ));
                     }
@@ -6683,7 +7183,7 @@ fn encode_anthropic(
                         .is_some_and(|parts| !parts.is_empty())
                     {
                         return Err(unsupported(
-                            "$.input.reasoning.content",
+                            &format!("{path}.content"),
                             "redacted thinking cannot carry ordinary text",
                         ));
                     }
@@ -6703,7 +7203,7 @@ fn encode_anthropic(
                         [part] => part["text"].as_str().unwrap_or("").to_owned(),
                         _ => {
                             return Err(unsupported(
-                                "$.input.reasoning.content",
+                                &format!("{path}.content"),
                                 "signed Messages thinking must retain one native block",
                             ));
                         }
@@ -6713,7 +7213,7 @@ fn encode_anthropic(
                         json!([{"type":"thinking","thinking":thinking,"signature":state["signature"]}]),
                     )
                 } else {
-                    return Err(unsupported("$.input.reasoning", "foreign reasoning state"));
+                    return Err(unsupported(&path, "foreign reasoning state"));
                 }
             }
             "opaque"
@@ -6722,8 +7222,25 @@ fn encode_anthropic(
             {
                 ("assistant", json!([item["data"]]))
             }
-            _ => return Err(unsupported("$.input", "item is not supported by Messages")),
+            "context_compaction" if item.get("encryptedContent").is_none() => {
+                return Err(unsupported(
+                    "$.input",
+                    "context compaction marker has no encrypted state",
+                ));
+            }
+            "compaction" | "context_compaction" => {
+                return Err(unsupported(
+                    &path,
+                    "Messages cannot replay OpenAI encrypted compaction state",
+                ));
+            }
+            _ => return Err(unsupported(&path, "item is not supported by Messages")),
         };
+        if let Some(control) = item.pointer(crate::foreign_cache::BLOCK_MARKER)
+            && let Some(block) = content.as_array_mut().and_then(|parts| parts.last_mut())
+        {
+            block["cache_control"] = control.clone();
+        }
         if stable_turns.contains(&index)
             && let Some(block) = content.as_array_mut().and_then(|parts| parts.last_mut())
         {
@@ -6823,10 +7340,12 @@ fn encode_anthropic(
         body["metadata"] = json!({"user_id": user});
     }
     if let Some(edits) = request.get("contextManagement") {
-        body["context_management"] = if edits.is_null() {
-            Value::Null
-        } else {
-            json!({"edits": snake(edits)})
+        body["context_management"] = match edits {
+            Value::Null => Value::Null,
+            Value::Array(edits) => {
+                json!({"edits": edits.iter().map(own_fields_to_wire).collect::<Vec<_>>()})
+            }
+            _ => return Err(unsupported("$.contextManagement", "edits must be an array")),
         };
     }
     controls(
@@ -6841,12 +7360,15 @@ fn encode_anthropic(
         ],
     );
     if let Some(tools) = request.get("tools").and_then(Value::as_array) {
-        body["tools"] = Value::Array(tools.iter().map(|tool| {
-            if tool["type"] != "function" { return Err(unsupported("$.tools", "unsupported Messages tool")); }
+        body["tools"] = Value::Array(tools.iter().enumerate().map(|(index, tool)| {
+            if tool["type"] != "function" { return Err(unsupported(&format!("$.tools[{index}]"), "unsupported Messages tool")); }
             let mut out = json!({"name":tool["name"],"input_schema":tool.get("parameters").filter(|v| !v.is_null()).cloned().unwrap_or(json!({"type":"object","properties":{}}))});
             if let Some(description) = tool.get("description").filter(|v| !v.is_null()) { out["description"] = description.clone(); }
             if let Some(strict)=tool.get("strict").filter(|value|!value.is_null()) {out["strict"]=strict.clone();}
             if let Some(control) = anthropic_cache_control(tool) {out["cache_control"]=control;}
+            for field in crate::request_fields::MESSAGES_TOOL_FIELDS {
+                if let Some(value) = tool["extensions"]["anthropic.messages"].get(field) { out[field] = value.clone(); }
+            }
             Ok(out)
         }).collect::<Result<_,_>>()?);
     }
@@ -6862,7 +7384,7 @@ fn encode_anthropic(
         catalogue
             .anthropic_messages_wire(policy.catalogue_model.as_deref().unwrap_or(&policy.model))
     });
-    if let Some(feature) = refused_messages_tool_choice(request, &policy.provider, wire) {
+    if let Some(feature) = refused_messages_tool_choice(request, wire) {
         return Err(unsupported("$.toolChoice", feature));
     }
     if let Some(effort) = request
@@ -6880,7 +7402,13 @@ fn encode_anthropic(
             }
             body["thinking"] = json!({"type":"disabled"});
         } else if wire["outputEffort"] == "accepted" {
-            body["output_config"] = json!({"effort":effort});
+            // Claude has no `minimal`, and `low` is its lowest.
+            let sent = if effort == "minimal" {
+                json!("low")
+            } else {
+                effort.clone()
+            };
+            body["output_config"] = json!({"effort":sent});
             if let Some(budget) = request
                 .pointer("/reasoning/budgetTokens")
                 .and_then(Value::as_u64)
@@ -6975,15 +7503,15 @@ fn encode_anthropic(
     {
         if body.get("thinking").is_none() {
             return Err(unsupported(
-                "$.reasoning.extensions",
+                "$.reasoning.extensions.anthropic.messages",
                 "thinking extensions require a thinking mode",
             ));
         }
         for (key, value) in extension {
             if body["thinking"].get(key).is_some() {
                 return Err(unsupported(
-                    "$.reasoning.extensions",
-                    "thinking extensions cannot replace canonical thinking fields",
+                    &format!("$.reasoning.extensions.anthropic.messages.{key}"),
+                    "canonical field override",
                 ));
             }
             body["thinking"][key] = value.clone();
@@ -6998,6 +7526,7 @@ fn encode_anthropic(
     {
         body["thinking"] = json!({"type":"adaptive"});
     }
+    set_thinking_budget_field(&mut body, wire);
     if let Some(format) = request
         .pointer("/text/format")
         .filter(|value| !value.is_null())
@@ -7027,9 +7556,25 @@ fn encode_anthropic(
             "MCP connector streaming is unsupported",
         ));
     }
+    if request["stream"] == true {
+        for (location, namespace, fields) in
+            crate::chat_scope::bags(request, &policy.dialect, &policy.provider)
+        {
+            let fields = own_fields_to_wire(&Value::Object(fields.clone()));
+            if let Some((field, feature)) = UNREAD_MESSAGES_STREAMS
+                .iter()
+                .find(|(field, _)| fields.get(field).is_some())
+            {
+                return Err(unsupported(
+                    &format!("$.{location}.{namespace}.{field}"),
+                    feature,
+                ));
+            }
+        }
+    }
     let hint = request.get("promptCache").filter(|value| !value.is_null());
     if automatic_cache {
-        cache_messages_prefix(&mut body);
+        cache_messages_prefix(&mut body, caller);
     }
     crate::anthropic::history::place_system_messages(&mut body);
     if let Some(verbosity) = request.pointer("/text/verbosity").and_then(Value::as_str) {
@@ -7059,7 +7604,7 @@ fn encode_anthropic(
 
 /// A choice the Messages body carries as `any` (required) or `tool` (named):
 /// the canonical choice, or one a native carrier merges in when it is absent.
-fn forced_messages_tool_choice(request: &Value, provider: &str) -> bool {
+fn forced_messages_tool_choice(request: &Value) -> bool {
     let choice = &request["toolChoice"];
     if choice == "required" || choice.is_object() {
         return true;
@@ -7068,7 +7613,7 @@ fn forced_messages_tool_choice(request: &Value, provider: &str) -> bool {
     [
         &request["extensions"]["anthropic.messages"],
         &options["anthropic"],
-        &options["other"][provider],
+        &options["other"]["anthropic"],
     ]
     .iter()
     .any(|carrier| {
@@ -7081,18 +7626,14 @@ fn forced_messages_tool_choice(request: &Value, provider: &str) -> bool {
 /// Why a Messages model's reviewed wire refuses the request's forced tool
 /// choice, if it does. An ignored one is refused too: a text answer cannot
 /// stand in for the call.
-fn refused_messages_tool_choice(
-    request: &Value,
-    provider: &str,
-    wire: Option<&Value>,
-) -> Option<&'static str> {
+fn refused_messages_tool_choice(request: &Value, wire: Option<&Value>) -> Option<&'static str> {
     let feature = match wire.and_then(|wire| wire["toolChoice"].as_str())? {
         "refused" => "a forced tool choice, which this model refuses",
         "ignored" => "a forced tool choice, which this model does not honour",
         "unsupported" => "a forced tool choice outside the reviewed Messages contract",
         _ => return None,
     };
-    forced_messages_tool_choice(request, provider).then_some(feature)
+    forced_messages_tool_choice(request).then_some(feature)
 }
 
 fn anthropic_cache_control(value: &Value) -> Option<Value> {
@@ -7100,6 +7641,15 @@ fn anthropic_cache_control(value: &Value) -> Option<Value> {
         .get("promptCacheBreakpoint")
         .filter(|value| !value.is_null())?;
     Some(anthropic_cache_marker(marker))
+}
+
+fn marked_tool_use(item: &Value, input: Value) -> Value {
+    let mut block =
+        json!({"type":"tool_use","id":item["callId"],"name":item["name"],"input":input});
+    if let Some(control) = anthropic_cache_control(item) {
+        block["cache_control"] = control;
+    }
+    block
 }
 
 fn anthropic_cache_marker(marker: &Value) -> Value {
@@ -7170,7 +7720,7 @@ fn stable_messages_turns(history: &[Value]) -> Vec<usize> {
     runs.into_iter().rev().skip(1).take(2).collect()
 }
 
-fn cache_messages_prefix(body: &mut Value) {
+fn cache_messages_prefix(body: &mut Value, caller: &Value) {
     if let Some(system) = body
         .get_mut("system")
         .and_then(Value::as_array_mut)
@@ -7178,10 +7728,20 @@ fn cache_messages_prefix(body: &mut Value) {
     {
         system["cache_control"] = json!({"type":"ephemeral"});
     }
+    // Tool conversion happens before encoding. Only an original function
+    // declaration can carry the automatic marker, even in a mixed tool list.
+    let custom = custom_names(caller);
     if let Some(tool) = body
         .get_mut("tools")
         .and_then(Value::as_array_mut)
-        .and_then(|tools| tools.last_mut())
+        .and_then(|tools| {
+            tools.iter_mut().rfind(|tool| {
+                tool.get("input_schema").is_some()
+                    && tool["name"]
+                        .as_str()
+                        .is_some_and(|name| !custom.contains(name))
+            })
+        })
     {
         tool["cache_control"] = json!({"type":"ephemeral"});
     }
@@ -7261,73 +7821,82 @@ fn google_arguments(item: &Value, path: &str) -> Result<Value, RouterError> {
     Ok(args)
 }
 
+/// The compiled Gemini operation's request contract, which sends a custom tool as a function.
+const GOOGLE_REQUEST_V2: &str = "google.generate-content.request.v2";
+
 // The compiled v2 operation admits and reports this approximation. A bare
 // provider codec has no such admission, even for a replay without tools.
-fn google_custom_tool_issue(
+fn google_custom_tool_issues(
     request: &Value,
     contract: Option<&str>,
-) -> Option<tokedex_core::ir::FidelityIssue> {
-    let allowed = contract == Some("google.generate-content.request.v2")
-        && request["fidelity"] == "best_effort";
+) -> Vec<tokedex_core::ir::FidelityIssue> {
+    let allowed = contract == Some(GOOGLE_REQUEST_V2) && request["fidelity"] == "best_effort";
     let choice = &request["toolChoice"];
     let custom = |tool: &Value| tool["type"] == "custom";
-    let refuse = || {
-        tokedex_core::ir::unsupported(
-            "$.tools",
-            "custom tool",
-            Some(
-                "Only a compiled Gemini operation can approximate free-form custom tools at best effort.",
-            ),
-        )
-    };
-    let mut tools = request["tools"].as_array().into_iter().flatten();
     if !allowed {
-        let replay = ["input", "instructions"]
+        let entries = |field: &'static str| {
+            request[field]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate()
+                .map(move |(index, entry)| (format!("$.{field}[{index}]"), entry))
+        };
+        let tools = entries("tools").filter(|(_, tool)| custom(tool));
+        let replayed = ["instructions", "input"]
             .into_iter()
-            .flat_map(|key| request[key].as_array().into_iter().flatten())
-            .any(|item| {
+            .flat_map(entries)
+            .find(|(_, item)| {
                 matches!(
                     item["type"].as_str(),
                     Some("custom_tool_call" | "custom_tool_call_output")
                 )
             });
-        return (replay
-            || custom(choice)
-            || choice["tools"].as_array().into_iter().flatten().any(custom)
-            || tools.any(custom))
-        .then(refuse);
+        let mut paths = tools
+            .chain(replayed)
+            .map(|(path, _)| path)
+            .collect::<Vec<_>>();
+        // A choice of a custom tool is named only where no custom tool is.
+        if paths.is_empty()
+            && (custom(choice) || choice["tools"].as_array().into_iter().flatten().any(custom))
+        {
+            paths.push("$.toolChoice".to_owned());
+        }
+        return paths
+            .into_iter()
+            .map(|path| {
+                tokedex_core::ir::unsupported(
+                    &path,
+                    "custom tool",
+                    Some(
+                        "Only a compiled Gemini operation can approximate free-form custom tools at best effort.",
+                    ),
+                )
+            })
+            .collect();
     }
     // The response identifies the carrier by name. Never reinterpret an
     // ordinary call (and discard its signature) as a custom call.
-    let names = custom_names(request);
-    if names.is_empty() {
-        return None;
-    }
-    let mut seen = std::collections::BTreeSet::new();
-    for tool in tools {
-        if !custom(tool) && tool["type"] != "function" {
-            continue;
-        }
-        let Some(name) = tool["name"].as_str() else {
-            return Some(refuse());
-        };
-        if names.contains(name) && !seen.insert(name) {
-            return Some(tokedex_core::ir::unsupported(
-                "$.tools",
-                "ambiguous custom tool name",
-                None,
-            ));
-        }
-        if custom(tool) && !tool["format"].is_null() && tool["format"]["type"] != "text" {
-            return Some(refuse());
-        }
-    }
-    None
+    shared_custom_tool_name_issues(request)
 }
 
+const SERIAL_TOOL_INSTRUCTION: &str = "Call at most one function before receiving its result.";
+
 fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, RouterError> {
-    if let Some(issue) = google_custom_tool_issue(request, policy.request_contract_id.as_deref()) {
+    let refused = google_custom_tool_issues(request, policy.request_contract_id.as_deref());
+    if let Some(issue) = refused.first() {
         return Err(unsupported(&issue.path, &issue.feature));
+    }
+    let v2 = policy.request_contract_id.as_deref() == Some(GOOGLE_REQUEST_V2);
+    let choice_issues = google_tool_choice_issues(request, v2);
+    if !choice_issues.is_empty() {
+        return Err(tokedex_core::errors::mark_candidate_local_refusal(
+            tokedex_core::errors::FidelityError::new(
+                choice_issues,
+                tokedex_core::errors::FidelityPhase::Request,
+            ),
+        )
+        .into());
     }
     let mut contents: Vec<Value> = Vec::new();
     let mut system = Vec::new();
@@ -7337,10 +7906,12 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
     let replay = items(request)?;
     let signed_turns = google_signed_turns(&replay, &policy.model);
     for (index, item) in replay.into_iter().enumerate() {
+        let path = format!("$.input[{index}]");
         let (role, parts) = match item["type"].as_str().unwrap_or("") {
             "message" => {
                 let role = item["role"].as_str().unwrap_or("user");
-                let parts = native_content(&item["content"], "google", None)?;
+                let parts =
+                    native_content(&item["content"], &format!("{path}.content"), "google", None)?;
                 if role == "system" || role == "developer" {
                     system.extend(parts.as_array().expect("parts").iter().cloned());
                     continue;
@@ -7352,7 +7923,7 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
                     item["callId"].as_str().unwrap_or("").to_owned(),
                     item["name"].clone(),
                 );
-                let mut part = json!({"functionCall":{"name":item["name"],"args":google_arguments(&item, &format!("$.input[{index}]"))?}});
+                let mut part = json!({"functionCall":{"name":item["name"],"args":google_arguments(&item, &path)?}});
                 if item["callIdSource"] != "router" {
                     part["functionCall"]["id"] = item["callId"].clone();
                     provider_call_ids.insert(item["callId"].as_str().unwrap_or("").to_owned());
@@ -7360,7 +7931,7 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
                 if let Some(state) = item["providerState"].as_array().and_then(|v| v.first()) {
                     if state["type"] != "google.thought_signature" {
                         return Err(unsupported(
-                            "$.input.providerState",
+                            &format!("{path}.providerState"),
                             "foreign Google replay state",
                         ));
                     }
@@ -7374,12 +7945,12 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
             }
             "function_call_output" | "custom_tool_call_output" => {
                 let call_id = item["callId"].as_str().unwrap_or("");
-                let name = item
-                    .get("name")
-                    .or_else(|| names.get(call_id))
+                let name = names
+                    .get(call_id)
+                    .or_else(|| item.get("name"))
                     .ok_or_else(|| {
                         unsupported(
-                            "$.input.callId",
+                            &format!("{path}.callId"),
                             "tool result has no matching function call",
                         )
                     })?;
@@ -7400,11 +7971,10 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
                             .filter_map(|part| part["text"].as_str())
                             .collect::<String>()
                     };
-                    let attached = parts
-                        .iter()
-                        .filter(|part| whole || part["type"] != "input_text")
-                        .cloned()
-                        .collect::<Vec<_>>();
+                    let attached = located_parts(&item["output"], &format!("{path}.output"))?
+                        .into_iter()
+                        .filter(|(_, part)| whole || part["type"] != "input_text")
+                        .collect();
                     (json!(text), attached)
                 } else {
                     (item["output"].clone(), Vec::new())
@@ -7426,7 +7996,7 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
                 }
                 let mut parts = vec![json!({"functionResponse":function})];
                 parts.extend(
-                    native_content(&json!(attached), "google", None)?
+                    native_parts(attached, "google", None)?
                         .as_array()
                         .into_iter()
                         .flatten()
@@ -7444,14 +8014,14 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
                         .is_some_and(|value| !value.is_null())
                 {
                     return Err(unsupported(
-                        "$.input.reasoning",
+                        &path,
                         "Google cannot replay foreign reasoning summaries or encrypted state",
                     ));
                 }
                 for state in item["providerState"].as_array().into_iter().flatten() {
                     if state["type"] != "google.thought_signature" {
                         return Err(unsupported(
-                            "$.input.providerState",
+                            &format!("{path}.providerState"),
                             "foreign Google replay state",
                         ));
                     }
@@ -7468,7 +8038,7 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
                         {
                             if state["type"] != "google.thought_signature" {
                                 return Err(unsupported(
-                                    "$.input.content.providerState",
+                                    &format!("{path}.content.providerState"),
                                     "foreign Google replay state",
                                 ));
                             }
@@ -7481,7 +8051,13 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
             }
             _ => {
                 return Err(unsupported(
-                    "$.input",
+                    if item["type"] == "context_compaction"
+                        && item.get("encryptedContent").is_none()
+                    {
+                        "$.input"
+                    } else {
+                        &path
+                    },
                     "item is not supported by GenerateContent",
                 ));
             }
@@ -7523,11 +8099,14 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
             ("candidateCount", "candidateCount"),
             ("maxOutputTokens", "maxOutputTokens"),
             ("stop", "stopSequences"),
-            ("frequencyPenalty", "frequencyPenalty"),
-            ("presencePenalty", "presencePenalty"),
             ("seed", "seed"),
         ],
     );
+    for field in ["frequencyPenalty", "presencePenalty"] {
+        if asks_for_penalty(&request[field]) {
+            generation[field] = request[field].clone();
+        }
+    }
     if let Some(enabled) = request
         .pointer("/logprobs/enabled")
         .and_then(Value::as_bool)
@@ -7541,7 +8120,6 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
             generation["logprobs"] = top.clone();
         }
     }
-    let v2 = policy.request_contract_id.as_deref() == Some("google.generate-content.request.v2");
     let level = |effort: &Value| {
         if v2 || effort.is_number() {
             effort.clone()
@@ -7604,6 +8182,8 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
             generation["responseJsonSchema"] = format["schema"].clone();
         } else if format["type"] == "json_object" {
             generation["responseMimeType"] = json!("application/json");
+        } else if !format.is_null() && format["type"] != "text" {
+            return Err(unsupported("$.text.format", "output format on Gemini"));
         }
     }
     if !generation.as_object().expect("generation").is_empty() {
@@ -7613,12 +8193,16 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
         .as_array()
         .filter(|tools| !tools.is_empty())
     {
-        body["tools"] = json!([{"functionDeclarations":tools.iter().map(|tool| {
+        body["tools"] = json!([{"functionDeclarations":tools.iter().enumerate().map(|(index, tool)| {
             let mut declaration = json!({"name":tool["name"]});
             if tool["type"] == "custom" {
-                declaration["parametersJsonSchema"] = json!({"type":"object","properties":{"input":{"type":"string"}},"required":["input"]});
+                let mut input = json!({"type":"string"});
+                if let Some(format) = tool.get("format").filter(|format| !format.is_null()) {
+                    input["description"] = json!(format!("Input constrained by the caller's custom format: {format}"));
+                }
+                declaration["parametersJsonSchema"] = json!({"type":"object","properties":{"input":input},"required":["input"]});
             } else if tool["type"] != "function" {
-                return Err(unsupported("$.tools", "unsupported Google tool"));
+                return Err(unsupported(&format!("$.tools[{index}]"), "unsupported Google tool"));
             } else if let Some(parameters) = tool.get("parameters") {
                 let key = if tool.pointer("/extensions/google.gemini/functionParametersField").and_then(Value::as_str) == Some("parameters") { "parameters" } else { "parametersJsonSchema" };
                 declaration[key] = parameters.clone();
@@ -7638,22 +8222,7 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
                 && choice["name"].is_string()
             {
                 json!({"mode":"ANY","allowedFunctionNames":[choice["name"]]})
-            } else if choice["type"] == "allowed_tools"
-                && choice["mode"] == "required"
-                && let Some(names) = choice["tools"]
-                    .as_array()
-                    .filter(|tools| !tools.is_empty())
-                    .and_then(|tools| {
-                        tools
-                            .iter()
-                            .map(|tool| {
-                                matches!(tool["type"].as_str(), Some("function" | "custom"))
-                                    .then(|| tool["name"].clone())
-                            })
-                            .collect::<Option<Vec<_>>>()
-                    })
-            {
-                // Gemini limits only a forced (ANY) call to a list of functions.
+            } else if let Some(names) = google_allowed_functions(choice) {
                 json!({"mode":"ANY","allowedFunctionNames":names})
             } else {
                 return Err(unsupported(
@@ -7663,6 +8232,15 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
             };
             body["toolConfig"] = json!({"functionCallingConfig":config});
         }
+        if request["fidelity"] == "best_effort" && request["parallelToolCalls"] == false {
+            // Gemini has no switch for this. The request analysis reports the instruction.
+            let mut parts = body["systemInstruction"]["parts"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            parts.push(json!({"text": SERIAL_TOOL_INSTRUCTION}));
+            body["systemInstruction"] = json!({"parts": parts});
+        }
     }
     Ok(body)
 }
@@ -7670,7 +8248,12 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
 fn controls(request: &Value, body: &mut Value, pairs: &[(&str, &str)]) {
     for (source, target) in pairs {
         if let Some(value) = request.get(source).filter(|v| !v.is_null()) {
-            body[*target] = value.clone();
+            // Only Chat Completions takes one stop sequence without a list.
+            body[*target] = if *source == "stop" && *target != "stop" && value.is_string() {
+                json!([value])
+            } else {
+                value.clone()
+            };
         }
     }
 }
@@ -7685,16 +8268,36 @@ pub(crate) const GOOGLE_CANDIDATE_METADATA: &[&str] = &[
     "tokenCount",
 ];
 
-fn validate_google_response_metadata(raw: &Value) -> Result<(), RouterError> {
-    if let Some(status) = raw.get("modelStatus")
-        && !status.as_object().is_some_and(|fields| {
-            fields.iter().all(|(key, value)| {
-                matches!(key.as_str(), "modelStage" | "message" | "retirementTime")
-                    && value.is_string()
-            })
-        })
-    {
-        return Err(unsupported("$.modelStatus", "invalid Gemini model status"));
+/// The frame with its usage and model status checked, and no member of either nobody has named.
+/// Null and empty usage both say that Gemini counted nothing here, as leaving it out does.
+fn known_google_metadata(raw: &Value) -> Result<Cow<'_, Value>, RouterError> {
+    let mut known = Cow::Borrowed(raw);
+    if let Some(status) = raw.get("modelStatus") {
+        let invalid = || unsupported("$.modelStatus", "invalid Gemini model status");
+        let mut status = status.as_object().ok_or_else(invalid)?.clone();
+        status.retain(|key, _| matches!(key.as_str(), "modelStage" | "message" | "retirementTime"));
+        if !status.values().all(Value::is_string) {
+            return Err(invalid());
+        }
+        known.to_mut()["modelStatus"] = Value::Object(status);
+    }
+    if let Some(usage) = raw.get("usageMetadata") {
+        let counted = if usage.is_null() {
+            None
+        } else {
+            Some(checked_google_usage_fields(usage)?).filter(|usage| **usage != json!({}))
+        };
+        match counted {
+            None => {
+                known
+                    .to_mut()
+                    .as_object_mut()
+                    .expect("a frame with usage")
+                    .shift_remove("usageMetadata");
+            }
+            Some(Cow::Owned(usage)) => known.to_mut()["usageMetadata"] = usage,
+            Some(Cow::Borrowed(_)) => {}
+        }
     }
     if let Some(feedback) = raw.get("promptFeedback")
         && !feedback.is_null()
@@ -7705,27 +8308,16 @@ fn validate_google_response_metadata(raw: &Value) -> Result<(), RouterError> {
             "expected a Gemini feedback object",
         ));
     }
-    Ok(())
+    Ok(known)
 }
 
 fn google_parts(candidate: &Value) -> Result<&[Value], RouterError> {
     let fields = candidate
         .as_object()
         .ok_or_else(|| unsupported("$.candidates", "expected a Gemini candidate"))?;
-    if fields.keys().any(|key| {
-        // An answer cut off at the output limit carries an opaque token that
-        // resumes it through a request field the gateway never sends, so no
-        // caller can use it: it is read and left out.
-        !matches!(
-            key.as_str(),
-            "index" | "content" | "finishReason" | "continuationToken"
-        ) && !GOOGLE_CANDIDATE_METADATA.contains(&key.as_str())
-    }) {
-        return Err(unsupported(
-            "$.candidates",
-            "unrecognized Gemini candidate field",
-        ));
-    }
+    // An answer cut off at the output limit carries an opaque token that
+    // resumes it through a request field the gateway never sends, so no
+    // caller can use it: it is read and left out.
     if fields
         .get("continuationToken")
         .is_some_and(|token| !token.is_null() && !token.is_string())
@@ -7766,6 +8358,37 @@ fn google_parts(candidate: &Value) -> Result<&[Value], RouterError> {
             .map(Vec::as_slice)
             .ok_or_else(|| unsupported("$.candidates.content.parts", "expected an array")),
     }
+}
+
+const GOOGLE_PART: &str = "text inlineData fileData functionCall functionResponse executableCode \
+    codeExecutionResult toolCall toolResponse thought thoughtSignature videoMetadata \
+    mediaResolution";
+
+/// The Part without what Gemini does not document, which `unknown` notes. A Part that held
+/// nothing else is refused as empty.
+fn documented_google_part(part: &Value, unknown: &mut UnknownMembers) -> Value {
+    const AT: &str = "candidates[*].content.parts[*]";
+    let Some(members) = part.as_object() else {
+        return part.clone();
+    };
+    let mut documented = unknown.leave_out(members, GOOGLE_PART, AT);
+    for (name, value) in &mut documented {
+        let known = match name.as_str() {
+            // The last two say that a call's arguments have not all arrived.
+            "functionCall" => "id name args partialArgs willContinue",
+            "inlineData" => "mimeType data",
+            "fileData" => "mimeType fileUri",
+            "executableCode" => "language code id",
+            "codeExecutionResult" => "outcome output id",
+            "toolCall" => "toolType id args",
+            "toolResponse" => "toolType id response",
+            _ => continue,
+        };
+        if let Some(members) = value.as_object() {
+            *value = Value::Object(unknown.leave_out(members, known, &format!("{AT}.{name}")));
+        }
+    }
+    Value::Object(documented)
 }
 
 fn validate_google_part(
@@ -7820,19 +8443,18 @@ fn validate_google_part(
 }
 
 fn google_usage(raw: Option<&Value>, provider: &str) -> Result<Value, RouterError> {
-    let Some(raw) = raw else {
+    let Some(raw) = raw.filter(|raw| !raw.is_null()) else {
         return Ok(Value::Null);
     };
     let normalized = checked_google_usage_fields(raw)?;
     usage_of(&normalized, "google.generate-content", provider)
 }
 
-pub(crate) fn checked_google_usage_fields(
-    raw: &Value,
-) -> Result<std::borrow::Cow<'_, Value>, RouterError> {
+/// Google's usage with its known fields checked. One nobody has named is left out.
+pub(crate) fn checked_google_usage_fields(raw: &Value) -> Result<Cow<'_, Value>, RouterError> {
     let invalid = || unsupported("$.usageMetadata", "invalid Gemini usage metadata");
     let fields = raw.as_object().ok_or_else(invalid)?;
-    let mut normalized = std::borrow::Cow::Borrowed(raw);
+    let mut normalized = Cow::Borrowed(raw);
     for (key, value) in fields {
         let valid = match key.as_str() {
             "promptTokenCount"
@@ -7855,7 +8477,11 @@ pub(crate) fn checked_google_usage_fields(
             | "promptTokensDetails"
             | "toolUsePromptTokensDetails" => value.is_array(),
             "trafficType" | "serviceTier" => value.as_str().is_some_and(|s| !s.is_empty()),
-            _ => false,
+            _ => {
+                let known = normalized.to_mut().as_object_mut().expect("usage fields");
+                known.shift_remove(key);
+                true
+            }
         };
         if !valid {
             return Err(invalid());
@@ -7989,15 +8615,13 @@ fn reasoning_text(item: &Value) -> String {
 
 fn chat_media_part(
     part: &Value,
+    path: &str,
     medium: &str,
     policy: Option<&NativePolicy>,
 ) -> Result<Value, RouterError> {
     let source = &part["source"];
     if source["type"] != "base64" {
-        return Err(unsupported(
-            "$.input.content.source",
-            "Chat media requires inline base64 data",
-        ));
+        return Err(unsupported(path, "Chat media requires inline base64 data"));
     }
     let media = source["mediaType"].as_str().unwrap_or("");
     let essence = media
@@ -8008,7 +8632,7 @@ fn chat_media_part(
         .to_ascii_lowercase();
     if !essence.starts_with(&format!("{medium}/")) {
         return Err(unsupported(
-            "$.input.content.source",
+            path,
             "the declared MIME type does not match the media part",
         ));
     }
@@ -8019,15 +8643,10 @@ fn chat_media_part(
             (medium == "audio" && policy.is_some_and(|policy| policy.provider == "openai"))
                 .then_some("input-audio")
         })
-        .ok_or_else(|| {
-            unsupported(
-                "$.input.content",
-                "this Chat deployment has no reviewed media carrier",
-            )
-        })?;
+        .ok_or_else(|| unsupported(path, "this Chat deployment has no reviewed media carrier"))?;
     let data = source["data"]
         .as_str()
-        .ok_or_else(|| unsupported("$.input.content.source", "media data is required"))?;
+        .ok_or_else(|| unsupported(path, "media data is required"))?;
     let url = format!("data:{media};base64,{data}");
     Ok(match shape {
         "input-audio" => {
@@ -8043,10 +8662,7 @@ fn chat_media_part(
                 value => value,
             };
             if !format_media.trim().eq_ignore_ascii_case(media.trim()) {
-                return Err(unsupported(
-                    "$.input.content.format",
-                    "audio format contradicts its MIME type",
-                ));
+                return Err(unsupported(path, "audio format contradicts its MIME type"));
             }
             json!({"type":"input_audio","input_audio":{"data":data,"format":format}})
         }
@@ -8054,15 +8670,12 @@ fn chat_media_part(
         "audio-url" => json!({"type":"audio_url","audio_url":{"url":url}}),
         "video-url" => json!({"type":"video_url","video_url":{"url":url}}),
         _ => {
-            return Err(unsupported(
-                "$.input.content",
-                "uninstalled Chat media carrier",
-            ));
+            return Err(unsupported(path, "uninstalled Chat media carrier"));
         }
     })
 }
 
-fn text_file_content(data: &str) -> Result<String, RouterError> {
+fn text_file_content(data: &str, path: &str) -> Result<String, RouterError> {
     use base64::engine::general_purpose::{GeneralPurpose, NO_PAD, PAD};
     use base64::{Engine, alphabet};
 
@@ -8077,33 +8690,47 @@ fn text_file_content(data: &str) -> Result<String, RouterError> {
         &alphabet::STANDARD,
         padding.with_decode_allow_trailing_bits(true),
     );
-    let invalid = || {
-        unsupported(
-            "$.input.content.source",
-            "file data is not base64 UTF-8 text",
-        )
-    };
+    let invalid = || unsupported(path, "file data is not base64 UTF-8 text");
     let bytes = decoder.decode(encoded).map_err(|_| invalid())?;
     std::str::from_utf8(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes))
         .map(str::to_owned)
         .map_err(|_| invalid())
 }
 
+/// Each part of a message's content, or of a tool result's output, with its path.
+fn located_parts(content: &Value, path: &str) -> Result<Vec<(String, Value)>, RouterError> {
+    if let Some(text) = content.as_str() {
+        return Ok(vec![(
+            path.to_owned(),
+            json!({"type":"input_text","text":text}),
+        )]);
+    }
+    Ok(content
+        .as_array()
+        .ok_or_else(|| unsupported(path, "invalid content"))?
+        .iter()
+        .enumerate()
+        .map(|(index, part)| (format!("{path}[{index}]"), part.clone()))
+        .collect())
+}
+
 fn native_content(
     content: &Value,
+    path: &str,
     dialect: &str,
     policy: Option<&NativePolicy>,
 ) -> Result<Value, RouterError> {
-    let parts = if let Some(text) = content.as_str() {
-        vec![json!({"type":"input_text","text":text})]
-    } else {
-        content
-            .as_array()
-            .cloned()
-            .ok_or_else(|| unsupported("$.input.content", "invalid content"))?
-    };
+    native_parts(located_parts(content, path)?, dialect, policy)
+}
+
+fn native_parts(
+    parts: Vec<(String, Value)>,
+    dialect: &str,
+    policy: Option<&NativePolicy>,
+) -> Result<Value, RouterError> {
     let mut output = Vec::new();
-    for part in parts {
+    for (path, part) in parts {
+        let path = path.as_str();
         if dialect != "anthropic"
             && let Some(context) = document_context(&part)
         {
@@ -8130,7 +8757,7 @@ fn native_content(
                 _ => None,
             };
             if let Some(medium) = medium {
-                output.push(chat_media_part(&part, medium, policy)?);
+                output.push(chat_media_part(&part, path, medium, policy)?);
                 continue;
             }
         }
@@ -8171,7 +8798,7 @@ fn native_content(
                 let data = source["data"].as_str();
                 let mut native = match dialect {
                     "chat" if image => {
-                        let mut native = json!({"type":"image_url","image_url":{"url":url.map(str::to_owned).or_else(|| data.map(|data| format!("data:{media};base64,{data}"))).ok_or_else(|| unsupported("$.input.content.source", "missing image source"))?}});
+                        let mut native = json!({"type":"image_url","image_url":{"url":url.map(str::to_owned).or_else(|| data.map(|data| format!("data:{media};base64,{data}"))).ok_or_else(|| unsupported(path, "missing image source"))?}});
                         if let Some(detail) = part.get("detail").filter(|value| !value.is_null()) {
                             native["image_url"]["detail"] = detail.clone();
                         }
@@ -8185,7 +8812,7 @@ fn native_content(
                         json!({"type":"file","file":{"file_id":source["fileId"]}})
                     }
                     "chat" if crate::input_admission::chat_inlined_text_file(&part) => {
-                        let text = text_file_content(data.unwrap_or(""))?;
+                        let text = text_file_content(data.unwrap_or(""), path)?;
                         let filename = part["filename"]
                             .as_str()
                             .filter(|name| !name.is_empty())
@@ -8209,25 +8836,25 @@ fn native_content(
                     {
                         if !crate::input_admission::chat_inlined_text_file(&part) {
                             return Err(unsupported(
-                                "$.input.content",
+                                path,
                                 "Anthropic documents accept PDF or UTF-8 text",
                             ));
                         }
-                        json!({"type":"document","source":{"type":"text","media_type":"text/plain","data":text_file_content(data.expect("checked"))?}})
+                        json!({"type":"document","source":{"type":"text","media_type":"text/plain","data":text_file_content(data.expect("checked"), path)?}})
                     }
                     "anthropic" => {
-                        json!({"type":if image {"image"} else {"document"},"source":if let Some(url)=url {json!({"type":"url","url":url})} else {json!({"type":"base64","media_type":media,"data":data.ok_or_else(|| unsupported("$.input.content.source", "missing source"))?})}})
+                        json!({"type":if image {"image"} else {"document"},"source":if let Some(url)=url {json!({"type":"url","url":url})} else {json!({"type":"base64","media_type":media,"data":data.ok_or_else(|| unsupported(path, "missing source"))?})}})
                     }
                     "google" => {
                         if let Some(url) = url {
                             json!({"fileData":{"fileUri":url,"mimeType":media}})
                         } else {
-                            json!({"inlineData":{"mimeType":media,"data":data.ok_or_else(|| unsupported("$.input.content.source", "missing source"))?}})
+                            json!({"inlineData":{"mimeType":media,"data":data.ok_or_else(|| unsupported(path, "missing source"))?}})
                         }
                     }
                     _ => {
                         return Err(unsupported(
-                            "$.input.content",
+                            path,
                             "document requires native file projection",
                         ));
                     }
@@ -8267,7 +8894,7 @@ fn native_content(
                 output.push(native);
             }
 
-            _ => return Err(unsupported("$.input.content", "unsupported content part")),
+            _ => return Err(unsupported(path, "unsupported content part")),
         }
         if dialect == "google"
             && let Some(state) = part["providerState"]
@@ -8276,7 +8903,7 @@ fn native_content(
         {
             if state["type"] != "google.thought_signature" {
                 return Err(unsupported(
-                    "$.input.content.providerState",
+                    &format!("{path}.providerState"),
                     "foreign Google replay state",
                 ));
             }
@@ -8310,6 +8937,70 @@ fn native_content(
     }
 }
 
+/// A field's wire name. One with an underscore is a wire name already.
+fn own_wire_name(name: &str) -> String {
+    if name.contains('_') {
+        name.to_owned()
+    } else {
+        wire_name(name)
+    }
+}
+
+/// An object's own fields under their wire names. What a field holds is copied as it is: a schema, a shell action or an environment is spelled by
+/// whoever made it.
+fn own_fields_to_wire(value: &Value) -> Value {
+    match value {
+        Value::Object(fields) => fields
+            .iter()
+            .map(|(key, value)| (own_wire_name(key), value.clone()))
+            .collect(),
+        _ => value.clone(),
+    }
+}
+
+/// A Messages setting under its wire names at every depth, except in the JSON a caller named itself.
+fn setting_to_wire(value: &Value) -> Value {
+    match own_fields_to_wire(value) {
+        Value::Object(fields) => fields
+            .into_iter()
+            .map(|(key, value)| match key.as_str() {
+                "input" | "input_schema" | "input_examples" | "schema" | "configs" => (key, value),
+                _ => {
+                    let value = setting_to_wire(&value);
+                    (key, value)
+                }
+            })
+            .collect(),
+        Value::Array(values) => values.iter().map(setting_to_wire).collect(),
+        value => value,
+    }
+}
+
+/// Raw Messages fields under their wire names. What one the API doesn't define holds is copied as
+/// it is.
+fn messages_fields_to_wire(value: &Value) -> Value {
+    let mut fields = own_fields_to_wire(value);
+    for key in [
+        "system",
+        "tools",
+        "tool_choice",
+        "thinking",
+        "output_config",
+        "metadata",
+        "context_management",
+        "cache_control",
+        "container",
+        "mcp_servers",
+        "fallbacks",
+    ] {
+        if let Some(value) = fields.get_mut(key) {
+            *value = setting_to_wire(value);
+        }
+    }
+    fields
+}
+
+/// Renames at every depth, so only for a value whose every name the API defines.
 pub(crate) fn snake(value: &Value) -> Value {
     match value {
         Value::Array(values) => Value::Array(values.iter().map(snake).collect()),
@@ -8317,18 +9008,8 @@ pub(crate) fn snake(value: &Value) -> Value {
             values
                 .iter()
                 .map(|(key, value)| {
-                    let encoded = key
-                        .chars()
-                        .flat_map(|c| {
-                            if c.is_ascii_uppercase() {
-                                vec!['_', c.to_ascii_lowercase()]
-                            } else {
-                                vec![c]
-                            }
-                        })
-                        .collect();
                     (
-                        encoded,
+                        wire_name(key),
                         if opaque_key(key) {
                             value.clone()
                         } else {
@@ -8358,9 +9039,6 @@ fn candidate_packets(raw: &Value, dialect: &str) -> Result<Vec<(usize, Value)>, 
     // A Cohere response is one candidate.
     if dialect == crate::cohere::COHERE {
         return Ok(vec![(0, raw.clone())]);
-    }
-    if dialect == "google.generate-content" {
-        validate_google_response_metadata(raw)?;
     }
     let field = if dialect == "openai.chat-completions" {
         "choices"
@@ -8441,6 +9119,13 @@ pub fn decode_invocation(
     policy: &NativePolicy,
     model: &str,
 ) -> Result<tokedex_core::ir::ModelInvocationResult, RouterError> {
+    let known;
+    let raw = if policy.dialect == "google.generate-content" {
+        known = known_google_metadata(raw)?;
+        &*known
+    } else {
+        raw
+    };
     let packets = candidate_packets(raw, &policy.dialect)?;
     let multi = packets.len() > 1;
     let mut responses = Vec::new();
@@ -8500,6 +9185,8 @@ pub struct NativeModelStreamDecoder {
     order: Vec<usize>,
     raw: Value,
     usage: Value,
+    /// Events nobody has named that came before the first choice.
+    early: Vec<Value>,
 }
 impl NativeModelStreamDecoder {
     pub fn new(policy: NativePolicy, model: String) -> Self {
@@ -8511,6 +9198,7 @@ impl NativeModelStreamDecoder {
             order: vec![],
             raw: json!({}),
             usage: Value::Null,
+            early: Vec::new(),
         }
     }
     /// Project each candidate as a public Gemini stream.
@@ -8537,6 +9225,27 @@ impl NativeModelStreamDecoder {
         &mut self,
         raw: &Value,
     ) -> Result<Vec<tokedex_core::ir::ModelStreamEvent>, RouterError> {
+        let known;
+        let raw = match self.policy.dialect.as_str() {
+            "google.generate-content" => {
+                known = known_google_metadata(raw)?;
+                &*known
+            }
+            // It belongs to no choice, so the first one carries it.
+            "openai.chat-completions" if unknown_chat_event(raw).is_some() => {
+                let Some(&first) = self.order.first() else {
+                    self.early.push(raw.clone());
+                    return Ok(Vec::new());
+                };
+                let decoder = self.decoders.get_mut(&first).expect("candidate decoder");
+                let events = decoder.push(raw)?;
+                return events
+                    .into_iter()
+                    .map(|event| self.wrap(first, event))
+                    .collect();
+            }
+            _ => raw,
+        };
         for (key, value) in raw
             .as_object()
             .ok_or_else(|| unsupported("$.stream", "native packet must be an object"))?
@@ -8558,11 +9267,12 @@ impl NativeModelStreamDecoder {
         for (index, packet) in packets {
             if !self.decoders.contains_key(&index) {
                 self.order.push(index);
-                self.decoders.insert(
-                    index,
-                    NativeStreamDecoder::new(self.policy.clone(), self.model.clone())
-                        .for_google_serving(self.serving_google),
-                );
+                let mut decoder = NativeStreamDecoder::new(self.policy.clone(), self.model.clone())
+                    .for_google_serving(self.serving_google);
+                for early in std::mem::take(&mut self.early) {
+                    decoder.push(&early)?;
+                }
+                self.decoders.insert(index, decoder);
             }
             let events = self
                 .decoders
@@ -8670,6 +9380,58 @@ fn google_termination(native: Option<&str>, has_calls: bool) -> (&'static str, &
     (reason, status)
 }
 
+/// The name of a Chat frame that is no chunk of the answer, such as a host's own progress event.
+/// `None` for one without choices that is, such as the usage.
+fn unknown_chat_event(frame: &Value) -> Option<&str> {
+    if frame["choices"].is_array()
+        || !frame["usage"].is_null()
+        || !frame["error"].is_null()
+        || frame["object"] == "chat.completion.chunk"
+        || frame.as_object().is_none_or(serde_json::Map::is_empty)
+    {
+        return None;
+    }
+    ["type", "object"]
+        .into_iter()
+        .filter_map(|key| frame[key].as_str())
+        .find(|name| !name.is_empty())
+        .or(Some("unnamed"))
+}
+
+/// Why a Messages turn ended, or `unknown` for a reason nobody has named.
+fn messages_finish(native: Option<&str>) -> &'static str {
+    match native.unwrap_or("end_turn") {
+        "tool_use" => "tool_calls",
+        "max_tokens" | "model_context_window_exceeded" | "schema_enforcement_failed" => "length",
+        "pause_turn" => "pause",
+        "refusal" => "content_filter",
+        "end_turn" | "stop_sequence" => "stop",
+        _ => "unknown",
+    }
+}
+
+/// The details of a Messages stop reason. Those of one nobody has named are its own, and are
+/// kept as sent.
+fn messages_stop_details(details: &Value, reason: &Value) -> Result<Option<Value>, RouterError> {
+    let sent = Some(details).filter(|details| details.is_object());
+    if messages_finish(reason.as_str()) == "unknown" {
+        return Ok(sent.cloned());
+    }
+    crate::public_wire::validate_messages_refusal_details(details, reason)?;
+    Ok(sent.map(camel))
+}
+
+/// Where a provider's answer is searched for members nobody has named.
+fn answer_places(policy: &NativePolicy) -> &'static [Place] {
+    match policy.dialect.as_str() {
+        "openai.chat-completions" if policy.chat_wire("webSearchTool").is_string() => &CHAT_SEARCH,
+        "openai.chat-completions" => &CHAT,
+        "openai.responses" => &RESPONSES,
+        "google.generate-content" => &GEMINI,
+        _ => &MESSAGES,
+    }
+}
+
 /// A canonical token as a Chat `logprobs.content` entry; `None` without a Chat field.
 fn chat_token_logprob(token: &Value, alternative: bool) -> Option<Value> {
     if token["extensions"]
@@ -8727,7 +9489,7 @@ pub fn decode_response(
     policy: &NativePolicy,
     public_model: &str,
 ) -> Result<Value, RouterError> {
-    decode_response_for(raw, policy, public_model, false)
+    decode_response_for(raw, policy, public_model, SearchReading::Unread)
 }
 
 /// Interpret server search parts only on a member that admitted the translation.
@@ -8737,12 +9499,28 @@ pub fn decode_admitted_response(
     public_model: &str,
     decision: &tokedex_core::ir::FidelityDecision,
 ) -> Result<Value, RouterError> {
-    decode_response_for(
-        raw,
-        policy,
-        public_model,
-        google_search::search_translated(decision),
-    )
+    decode_with_search_handle(raw, policy, public_model, decision, None)
+}
+
+/// The serving engine owns the private native result. Mint one public
+/// handle when the call and its matching result have both been validated.
+pub type SearchHandle =
+    Box<dyn Fn(&Value, &Value, &Value) -> Result<String, RouterError> + Send + Sync>;
+
+/// Decode a buffered reply, giving the engine custody of Messages search pairs.
+pub fn decode_with_search_handle(
+    raw: &Value,
+    policy: &NativePolicy,
+    public_model: &str,
+    decision: &tokedex_core::ir::FidelityDecision,
+    protect: Option<&SearchHandle>,
+) -> Result<Value, RouterError> {
+    let search = if google_search::search_admitted(decision) {
+        SearchReading::Translated(protect)
+    } else {
+        SearchReading::Unread
+    };
+    decode_response_for(raw, policy, public_model, search)
 }
 
 fn record_search_usage(raw: &Value, policy: &NativePolicy, extensions: &mut Option<Value>) {
@@ -8766,8 +9544,28 @@ fn decode_response_for(
     raw: &Value,
     policy: &NativePolicy,
     public_model: &str,
-    translated: bool,
+    search: SearchReading<'_>,
 ) -> Result<Value, RouterError> {
+    let mut unknown = UnknownMembers::default();
+    let mut response = decode_noting(raw, policy, public_model, search, &mut unknown)?;
+    if !matches!(
+        policy.dialect.as_str(),
+        crate::bedrock_converse::BEDROCK_CONVERSE | crate::cohere::COHERE
+    ) {
+        unknown.note(raw, answer_places(policy));
+        unknown.extend(&mut response);
+    }
+    Ok(response)
+}
+
+fn decode_noting(
+    raw: &Value,
+    policy: &NativePolicy,
+    public_model: &str,
+    search: SearchReading<'_>,
+    unknown: &mut UnknownMembers,
+) -> Result<Value, RouterError> {
+    let translated = matches!(search, SearchReading::Translated(_));
     if policy.dialect == crate::bedrock_converse::BEDROCK_CONVERSE {
         return crate::bedrock_converse::decode_response(raw, public_model);
     }
@@ -8782,16 +9580,22 @@ fn decode_response_for(
     let mut native_reason: Option<String> = None;
     let mut extensions: Option<Value> = None;
     let mut native_status = None;
+    let mut stop_details = None;
     match policy.dialect.as_str() {
         "openai.responses" => {
-            output = raw["output"]
+            let items = raw["output"]
                 .as_array()
-                .ok_or_else(|| unsupported("$.output", "malformed Responses output"))?
-                .iter()
-                .map(|item| {
-                    decode_responses_item(item, &policy.provider, raw["status"] == "incomplete")
-                })
-                .collect::<Result<_, _>>()?;
+                .ok_or_else(|| unsupported("$.output", "malformed Responses output"))?;
+            let decode = |item: &Value| {
+                decode_responses_item(item, &policy.provider, raw["status"] == "incomplete")
+            };
+            output = if policy.provider == "xai" {
+                let (visible, meta) = xai_tools::caller_output(items);
+                extensions = meta;
+                visible.into_iter().map(decode).collect::<Result<_, _>>()?
+            } else {
+                items.iter().map(decode).collect::<Result<_, _>>()?
+            };
             if policy.provider == "xai" {
                 let mut ids = std::collections::BTreeMap::new();
                 let mut counts = std::collections::BTreeMap::new();
@@ -8891,8 +9695,12 @@ fn decode_response_for(
                 crate::search_results::chat(message, tool, &mut output)?;
             }
             usage = usage_of(&raw["usage"], "openai.chat-completions", &policy.provider)?;
-            native_reason = choice["finish_reason"].as_str().map(str::to_owned);
-            let finish = choice["finish_reason"].as_str().unwrap_or("stop");
+            // Some hosts send an empty string for no reason.
+            native_reason = choice["finish_reason"]
+                .as_str()
+                .filter(|reason| !reason.is_empty())
+                .map(str::to_owned);
+            let finish = native_reason.as_deref().unwrap_or("stop");
             stop = match (
                 policy.chat_wire("nativeFinishReasons")[finish].as_str(),
                 finish,
@@ -8901,33 +9709,33 @@ fn decode_response_for(
                 // and a failed one with `error`.
                 (Some("length"), _) => "length",
                 (Some("error"), _) => return Err(failed_turn_error(policy)),
-                (_, "tool_calls") => "tool_calls",
+                (_, "tool_calls" | "function_call") => "tool_calls",
                 (_, "length") => "length",
                 (_, "content_filter") => "content_filter",
-                _ if output.iter().any(|item| item["type"] == "function_call") => "tool_calls",
                 (_, "stop") => "stop",
                 _ => "unknown",
             };
         }
         "anthropic.messages" => {
             crate::public_wire::validate_messages_fallback_usage(&raw["usage"])?;
-            crate::public_wire::validate_messages_refusal_details(
-                &raw["stop_details"],
-                &raw["stop_reason"],
-            )?;
             let blocks = raw["content"]
                 .as_array()
                 .ok_or_else(|| unsupported("$.content", "malformed Messages output"))?;
             let paired;
-            let blocks = if translated {
-                paired = crate::search_results::messages(blocks)?;
-                &paired
-            } else {
-                blocks
+            let blocks = match search {
+                SearchReading::Unread => blocks,
+                SearchReading::Translated(protect) => {
+                    paired = crate::search_results::messages(blocks, protect)?;
+                    &paired
+                }
+                SearchReading::Kept => {
+                    paired = crate::search_results::kept_messages(blocks)?;
+                    &paired
+                }
             };
             let mut completed_search = false;
             for block in blocks {
-                if translated && block["type"] == "web_search_call" {
+                if !matches!(search, SearchReading::Unread) && block["type"] == "web_search_call" {
                     completed_search |= block["status"] == "completed";
                     output.push(block.clone());
                     continue;
@@ -8980,6 +9788,7 @@ fn decode_response_for(
                     _ => return Err(unsupported("$.content", "unrecognized Messages output block")),
                 });
             }
+            stop_details = messages_stop_details(&raw["stop_details"], &raw["stop_reason"])?;
             usage = usage_of(&raw["usage"], "anthropic.messages", &policy.provider)?;
             native_reason = raw["stop_reason"].as_str().map(str::to_owned);
             let mut metadata = json!({});
@@ -8997,17 +9806,11 @@ fn decode_response_for(
                 metadata["usage"] = json!({"effective":selected});
             }
             extensions = Some(json!({"anthropic.messages":metadata}));
-            stop = match raw["stop_reason"].as_str().unwrap_or("end_turn") {
-                "tool_use" => "tool_calls",
-                "max_tokens" | "model_context_window_exceeded" => "length",
-                "pause_turn" => "pause",
-                "refusal" => "content_filter",
-                "end_turn" | "stop_sequence" => "stop",
-                _ => "unknown",
-            };
+            stop = messages_finish(raw["stop_reason"].as_str());
         }
         "google.generate-content" => {
-            validate_google_response_metadata(raw)?;
+            let known = known_google_metadata(raw)?;
+            let raw = &*known;
             let candidates = raw["candidates"]
                 .as_array()
                 .filter(|c| c.len() == 1)
@@ -9017,6 +9820,7 @@ fn decode_response_for(
             let mut call_ids = Default::default();
             let mut searches = translated.then(google_search::Searches::default);
             for part in google_parts(&candidates[0])? {
+                let part = &documented_google_part(part, unknown);
                 if let Some(searches) = &mut searches {
                     if part.get("toolCall").is_some() || part.get("toolResponse").is_some() {
                         if let Some(item) = searches.accept(part, output.len())? {
@@ -9088,8 +9892,10 @@ fn decode_response_for(
     }
     record_search_usage(raw, policy, &mut extensions);
     let assistant_id = id("msg");
+    let mut results = 0;
     for item in &mut output {
-        normalize_item(item, &assistant_id);
+        normalize_item(item, &assistant_message_after(&assistant_id, results));
+        results += usize::from(!in_assistant_message(item));
         if policy.dialect != "openai.responses" && item["type"] != "opaque" {
             item["idSource"] = json!("router");
             if item.get("status").is_none() {
@@ -9157,12 +9963,21 @@ fn decode_response_for(
             ("prompt", "prompt"),
             ("user", "user"),
         ] {
-            if let Some(value) = raw.get(wire) {
-                response[canonical] = camel(value);
+            // Only incomplete_details distinguishes an explicitly empty
+            // value from an omitted field on this provider response.
+            if let Some(value) = raw
+                .get(wire)
+                .filter(|v| !v.is_null() || wire == "incomplete_details")
+            {
+                response[canonical] = if wire == "prompt" {
+                    present(value, &["id", "version", "variables"])
+                } else {
+                    value.clone()
+                };
             }
         }
         if let Some(error) = raw.get("error").filter(|v| !v.is_null()) {
-            response["error"] = camel(error);
+            response["error"] = present(error, &["code", "message"]);
         }
         if status == "incomplete" {
             native_reason = raw["incomplete_details"]["reason"]
@@ -9185,17 +10000,23 @@ fn decode_response_for(
             && status == "incomplete"
             && raw["incomplete_details"].is_object()
         {
-            term["details"] = camel(&raw["incomplete_details"]);
+            term["details"] = raw["incomplete_details"].clone();
         }
-        if policy.dialect == "anthropic.messages"
-            && raw["stop_reason"] == "refusal"
-            && let Some(details) = raw.get("stop_details")
-        {
-            term["details"] = camel(details);
+        if let Some(details) = stop_details {
+            term["details"] = details;
         }
         response["termination"] = term;
     }
     Ok(response)
+}
+
+/// The members of `value` that are named here and hold something.
+fn present(value: &Value, names: &[&str]) -> Value {
+    let held = names.iter().filter(|name| !value[**name].is_null());
+    Value::Object(
+        held.map(|name| ((*name).to_owned(), value[*name].clone()))
+            .collect(),
+    )
 }
 
 /// Responses wire token logprobs; fields the wire does not define are dropped.
@@ -9260,56 +10081,33 @@ fn decode_responses_item(
     provider: &str,
     partial: bool,
 ) -> Result<Value, RouterError> {
-    // The opening event has an ID before the provider has chosen an action.
-    let pending_search = partial
-        && item["type"] == "web_search_call"
-        && item["status"] == "in_progress"
-        && item.get("action").is_none()
-        && item["id"].as_str().is_some_and(|id| !id.is_empty());
-    if pending_search || !known_output_type(item["type"].as_str().unwrap_or("")) {
+    // A hosted call opens before it has said what it does.
+    if opening_call(item, partial) || !known_output_type(item["type"].as_str().unwrap_or("")) {
         return Ok(
             json!({"type":"opaque","id":item["id"].as_str().map(str::to_owned).unwrap_or_else(||id("item")),"dialect":"openai.responses","nativeType":item["type"].as_str().unwrap_or("unknown"),"data":item}),
         );
     }
-    let mut out = camel(item);
-    if item["type"] == "message"
-        && let Some(parts) = out["content"].as_array_mut()
-    {
+    let mut out = read_item(item)?;
+    if let Some(parts) = out.get_mut("content").and_then(Value::as_array_mut) {
         for part in parts {
             normalize_responses_part(part)?;
         }
     }
-    if out.get("id").is_none() {
-        out["id"] = json!(create_canonical_id(if out["type"] == "reasoning" {
-            "reasoning"
-        } else {
-            "item"
-        }));
-    }
-    if item["type"] == "reasoning" {
-        if out.get("content").is_none() {
-            out["content"] = json!([]);
+    if item["type"] == "reasoning" && provider == "xai" {
+        if let Some(native) = out["id"].as_str() {
+            out["id"] = json!(if native.starts_with("rs_xai_") {
+                native.to_owned()
+            } else {
+                format!("rs_xai_{native}")
+            });
         }
-        if out.get("summary").is_none() {
-            out["summary"] = json!([]);
-        }
-        if provider == "xai" {
-            if let Some(native) = out["id"].as_str() {
-                out["id"] = json!(if native.starts_with("rs_xai_") {
-                    native.to_owned()
-                } else {
-                    format!("rs_xai_{native}")
-                });
-            }
-            if let Some(encrypted) = out
-                .as_object_mut()
-                .expect("reasoning")
-                .remove("encryptedContent")
-                .filter(|value| value.as_str().is_some_and(|value| !value.is_empty()))
-            {
-                out["providerState"] =
-                    json!([{"type":"xai.reasoning","encryptedContent":encrypted}]);
-            }
+        if let Some(encrypted) = out
+            .as_object_mut()
+            .expect("reasoning")
+            .remove("encryptedContent")
+            .filter(|value| value.as_str().is_some_and(|value| !value.is_empty()))
+        {
+            out["providerState"] = json!([{"type":"xai.reasoning","encryptedContent":encrypted}]);
         }
     }
     Ok(out)
@@ -9337,47 +10135,6 @@ fn xai_segment(
         }
     });
     item["id"] = json!(marked);
-}
-
-fn known_output_type(kind: &str) -> bool {
-    use std::collections::BTreeSet;
-    static TYPES: std::sync::OnceLock<BTreeSet<String>> = std::sync::OnceLock::new();
-    TYPES
-        .get_or_init(|| {
-            fn collect(
-                schema: &Value,
-                root: &Value,
-                seen: &mut BTreeSet<String>,
-                found: &mut BTreeSet<String>,
-            ) {
-                if let Some(reference) = schema["$ref"].as_str()
-                    && seen.insert(reference.to_owned())
-                    && let Some(target) =
-                        root.pointer(reference.strip_prefix('#').unwrap_or(reference))
-                {
-                    collect(target, root, seen, found);
-                }
-                if let Some(tag) = schema["properties"]["type"]["const"].as_str() {
-                    found.insert(tag.to_owned());
-                }
-                for key in ["oneOf", "anyOf", "allOf"] {
-                    for branch in schema[key].as_array().into_iter().flatten() {
-                        collect(branch, root, seen, found);
-                    }
-                }
-            }
-            let root =
-                &Catalogue::canonical_ir().expect("installed canonical schema")["jsonSchema"];
-            let mut found = BTreeSet::new();
-            collect(
-                &root["$defs"]["OutputItemSchema"],
-                root,
-                &mut BTreeSet::new(),
-                &mut found,
-            );
-            found
-        })
-        .contains(kind)
 }
 
 pub(crate) fn camel(value: &Value) -> Value {
@@ -9437,8 +10194,16 @@ fn anthropic_annotation(citation: &Value) -> Value {
 }
 
 fn usage_of(raw: &Value, dialect: &str, provider: &str) -> Result<Value, RouterError> {
-    if !raw.is_object() || raw.as_object().is_some_and(|v| v.is_empty()) {
-        return Ok(Value::Null);
+    // Messages always counts both sides, so half of a count is malformed there.
+    let messages = dialect == "anthropic.messages";
+    let malformed = || unsupported("$.usage", "usage must count both input and output tokens");
+    if raw.as_object().is_none_or(serde_json::Map::is_empty) {
+        // An empty report says no more than a missing one.
+        return if messages && !raw.is_null() && !raw.is_object() {
+            Err(malformed())
+        } else {
+            Ok(Value::Null)
+        };
     }
     use tokedex_core::ir::{RawProviderUsageSnapshot, normalize_provider_usage};
     let read = |value: &Value| -> Result<Option<u64>, RouterError> {
@@ -9457,32 +10222,42 @@ fn usage_of(raw: &Value, dialect: &str, provider: &str) -> Result<Value, RouterE
     };
     let mut i = read(&raw[input])?;
     let mut o = read(&raw[output])?;
-    let total = read(raw.get("total_tokens").unwrap_or(&raw["totalTokenCount"]))?;
-    let cached = read(
-        raw.get("cache_read_input_tokens")
-            .or_else(|| raw.pointer("/prompt_tokens_details/cached_tokens"))
-            .or_else(|| raw.pointer("/input_tokens_details/cached_tokens"))
-            .unwrap_or(&raw["cachedContentTokenCount"]),
-    )?;
-    let write = read(
-        raw.get("cache_creation_input_tokens")
-            .or_else(|| raw.pointer("/prompt_tokens_details/cache_write_tokens"))
-            .or_else(|| raw.pointer("/input_tokens_details/cache_write_tokens"))
-            .unwrap_or(&Value::Null),
-    )?;
-    let reasoning = if dialect == "anthropic.messages" {
-        read(&raw["output_tokens_details"]["thinking_tokens"])?
-    } else {
-        read(
-            raw.get("thoughtsTokenCount")
-                .or_else(|| raw.pointer("/completion_tokens_details/reasoning_tokens"))
-                .or_else(|| raw.pointer("/output_tokens_details/reasoning_tokens"))
-                .or_else(|| raw.pointer("/output_tokens_details/thinking_tokens"))
-                .unwrap_or(&Value::Null),
-        )?
-    };
-    let tool = read(&raw["toolUsePromptTokenCount"])?;
+    // An endpoint may send extension counters named after another API.
+    // Use only the counter family declared by the provider dialect.
     let google = dialect == "google.generate-content";
+    let total = read(if google {
+        &raw["totalTokenCount"]
+    } else {
+        &raw["total_tokens"]
+    })?;
+    let (input_details, output_details) = match dialect {
+        "openai.chat-completions" => (
+            &raw["prompt_tokens_details"],
+            &raw["completion_tokens_details"],
+        ),
+        "openai.responses" => (&raw["input_tokens_details"], &raw["output_tokens_details"]),
+        _ => (&Value::Null, &Value::Null),
+    };
+    let (cached, write, reasoning, tool) = match dialect {
+        "anthropic.messages" => (
+            read(&raw["cache_read_input_tokens"])?,
+            read(&raw["cache_creation_input_tokens"])?,
+            read(&raw["output_tokens_details"]["thinking_tokens"])?,
+            None,
+        ),
+        "google.generate-content" => (
+            read(&raw["cachedContentTokenCount"])?,
+            None,
+            read(&raw["thoughtsTokenCount"])?,
+            read(&raw["toolUsePromptTokenCount"])?,
+        ),
+        _ => (
+            read(&input_details["cached_tokens"])?,
+            read(&input_details["cache_write_tokens"])?,
+            read(&output_details["reasoning_tokens"])?,
+            None,
+        ),
+    };
     if google {
         i = i.and_then(|n| n.checked_add(tool.unwrap_or(0)));
         if let Some(total) = total {
@@ -9508,17 +10283,23 @@ fn usage_of(raw: &Value, dialect: &str, provider: &str) -> Result<Value, RouterE
         }
     }
     if i.is_none() || o.is_none() {
-        return Ok(Value::Null);
+        return if messages {
+            Err(malformed())
+        } else {
+            Ok(Value::Null)
+        };
     }
     let catalogue =
         Catalogue::bundled().map_err(|_| unsupported("$.usage", "catalogue unavailable"))?;
-    let count_predictions = !catalogue.facts()["openAiCompatibleHosts"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .any(|host| {
-            host["providerId"] == provider && host["predictionTokensNotPredictedOutputs"] == true
-        });
+    let count_predictions = dialect != "openai.chat-completions"
+        || !catalogue.facts()["openAiCompatibleHosts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|host| {
+                host["providerId"] == provider
+                    && host["predictionTokensNotPredictedOutputs"] == true
+            });
     let snapshot = RawProviderUsageSnapshot {
         input_tokens: i,
         output_tokens: o,
@@ -9528,27 +10309,17 @@ fn usage_of(raw: &Value, dialect: &str, provider: &str) -> Result<Value, RouterE
         reasoning_tokens: reasoning,
         tool_use_tokens: tool,
         accepted_prediction_tokens: if count_predictions {
-            read(
-                raw.pointer("/completion_tokens_details/accepted_prediction_tokens")
-                    .or_else(|| raw.pointer("/output_tokens_details/accepted_prediction_tokens"))
-                    .unwrap_or(&Value::Null),
-            )?
+            read(&output_details["accepted_prediction_tokens"])?
         } else {
             None
         },
         rejected_prediction_tokens: if count_predictions {
-            read(
-                raw.pointer("/completion_tokens_details/rejected_prediction_tokens")
-                    .or_else(|| raw.pointer("/output_tokens_details/rejected_prediction_tokens"))
-                    .unwrap_or(&Value::Null),
-            )?
+            read(&output_details["rejected_prediction_tokens"])?
         } else {
             None
         },
         ..Default::default()
     };
-    let catalogue =
-        Catalogue::bundled().map_err(|_| unsupported("$.usage", "catalogue unavailable"))?;
     let profile = &catalogue.facts()["protocolProfiles"][dialect];
     serde_json::to_value(normalize_provider_usage(&snapshot, profile)?)
         .map_err(|_| unsupported("$.usage", "invalid usage"))
@@ -9562,26 +10333,12 @@ fn normalize_item(item: &mut Value, assistant_id: &str) {
     {
         item["callIdSource"] = json!("provider");
     }
-    let assistant = item["role"] == "assistant"
-        || matches!(
-            item["type"].as_str(),
-            Some("reasoning" | "function_call" | "custom_tool_call" | "opaque")
-        );
-    let required_group = item["type"] != "message"
-        && Catalogue::canonical_ir()
-            .ok()
-            .and_then(|schema| {
-                schema["jsonSchema"]["$defs"]["OutputItemSchema"]["oneOf"].as_array()
-            })
-            .is_some_and(|variants| {
-                variants.iter().any(|variant| {
-                    variant["properties"]["type"]["const"] == item["type"]
-                        && variant["required"].as_array().is_some_and(|fields| {
-                            fields.iter().any(|field| field == "assistantMessageId")
-                        })
-                })
-            });
-    if (assistant || required_group) && item.get("assistantMessageId").is_none() {
+    let grouped = if item["type"] == "message" {
+        item["role"] == "assistant"
+    } else {
+        in_assistant_message(item)
+    };
+    if grouped && item.get("assistantMessageId").is_none() {
         item["assistantMessageId"] = json!(assistant_id);
     }
     if item["type"] == "reasoning" {
@@ -9733,7 +10490,10 @@ fn messages_stream_reasoning(raw: &Value, provider: &str) -> Result<Option<u64>,
 
 /// Stateful protocol decoder. Native ordering is retained until the validated terminal.
 pub struct NativeStreamDecoder {
+    search_handle: Option<SearchHandle>,
     search_stream: Option<crate::search_results::Stream>,
+    /// Whether a Messages search stays with Claude's own call, result and citations.
+    keeps_searches: bool,
     searches: Option<google_search::Searches>,
     google_replay: Option<Vec<GoogleReplayPart>>,
     policy: NativePolicy,
@@ -9757,8 +10517,11 @@ pub struct NativeStreamDecoder {
     native_reason: Option<String>,
     native_details: Option<Value>,
     terminal_response: Option<Value>,
+    document_tools: xai_tools::DocumentToolStream,
     xai_ids: std::collections::BTreeMap<usize, String>,
     xai_counts: std::collections::BTreeMap<String, u32>,
+    /// Where a Responses stream sent an item that is no part of an assistant message.
+    result_indexes: std::collections::BTreeSet<u64>,
     request: Value,
     string_functions: bool,
     custom_call_ids: std::collections::BTreeSet<String>,
@@ -9785,12 +10548,21 @@ pub struct NativeStreamDecoder {
     refusal_seen: bool,
     /// Output indices whose item has already ended (a Messages block ends at its own stop).
     finished: std::collections::BTreeSet<usize>,
+    /// The output index of the tool call a Messages turn ended without finishing.
+    interrupted: Option<usize>,
     /// A Chat stream's `created` is its first choice chunk's, as every later chunk repeats or advances it.
     created_fixed: bool,
     /// Bedrock Converse streams through its own decoder, one `{eventType: payload}` packet apiece.
     converse: Option<crate::bedrock_converse::ConverseStream>,
     /// Cohere's named events decode through its own codec.
     cohere: Option<crate::cohere::CohereStream>,
+    unknown: UnknownMembers,
+    /// Events nobody has named that came before the answer opened.
+    early: Vec<(String, Value)>,
+    /// Whether Messages said what the whole turn used, not only what it had used at the start.
+    usage_is_final: bool,
+    /// Whether Messages has counted the input. It can when the stream starts, or later.
+    input_counted: bool,
 }
 
 impl NativeStreamDecoder {
@@ -9803,6 +10575,8 @@ impl NativeStreamDecoder {
             .then(|| crate::cohere::CohereStream::new(&public_model));
         Self {
             search_stream: None,
+            keeps_searches: false,
+            search_handle: None,
             searches: None,
             google_replay: None,
             policy,
@@ -9829,8 +10603,10 @@ impl NativeStreamDecoder {
             native_reason: None,
             native_details: None,
             terminal_response: None,
+            document_tools: Default::default(),
             xai_ids: Default::default(),
             xai_counts: Default::default(),
+            result_indexes: Default::default(),
             request: Value::Null,
             string_functions: false,
             custom_call_ids: Default::default(),
@@ -9848,10 +10624,34 @@ impl NativeStreamDecoder {
             chunk_list_seen: false,
             refusal_seen: false,
             finished: Default::default(),
+            interrupted: None,
             created_fixed: false,
             converse,
             cohere,
+            unknown: UnknownMembers::default(),
+            early: Vec::new(),
+            usage_is_final: false,
+            input_counted: false,
         }
+    }
+
+    /// An event nobody has named, once the answer that a client reads first has opened.
+    fn unknown_event(&mut self, kind: &str, raw: &Value) -> Result<Vec<Value>, RouterError> {
+        if carries_content(&self.policy.dialect, kind) {
+            return Err(unsupported(
+                "$.type",
+                &format!("provider content event {kind:?}"),
+            ));
+        }
+        if !self.started {
+            self.early.push((kind.into(), raw.clone()));
+            return Ok(Vec::new());
+        }
+        let dialect = self.policy.dialect.clone();
+        Ok(vec![self.event(
+            "opaque",
+            json!({"dialect":dialect,"nativeType":kind,"data":raw}),
+        )])
     }
 
     /// Chunk text and reasoning in one lane continue its run; switching lanes opens a new item.
@@ -9921,6 +10721,7 @@ impl NativeStreamDecoder {
             if let Some(extensions) = &self.extensions {
                 response["extensions"] = extensions.clone();
             }
+            self.unknown.extend(&mut response);
         }
         if status == "in_progress"
             && let Some(extensions) = &self.extensions
@@ -10003,13 +10804,16 @@ impl NativeStreamDecoder {
                 catalogue.facts()["protocolProfiles"]["anthropic.messages"].clone(),
             ));
         }
-        self.usage = serde_json::to_value(
-            self.anthropic_usage
-                .as_mut()
-                .expect("usage accumulator")
-                .apply(snapshot)?,
-        )
-        .map_err(|_| unsupported("$.usage", "invalid usage"))?;
+        self.input_counted |= snapshot.input_tokens.is_some();
+        let usage = self
+            .anthropic_usage
+            .as_mut()
+            .expect("usage accumulator")
+            .apply(snapshot)?;
+        if self.input_counted {
+            self.usage =
+                serde_json::to_value(usage).map_err(|_| unsupported("$.usage", "invalid usage"))?;
+        }
         Ok(())
     }
 
@@ -10027,15 +10831,17 @@ impl NativeStreamDecoder {
             .as_array()
             .and_then(|parts| parts.len().checked_sub(1))
             .ok_or_else(|| unsupported("$.delta", "missing citation part"))?;
-        let annotation =
-            if self.search_stream.is_some() && citation["type"] == "web_search_result_location" {
-                crate::search_results::message_annotation(
-                    citation,
-                    &self.output[index]["content"][content_index]["text"],
-                )?
-            } else {
-                anthropic_annotation(citation)
-            };
+        let annotation = if self.search_stream.is_some()
+            && !self.keeps_searches
+            && citation["type"] == "web_search_result_location"
+        {
+            crate::search_results::message_annotation(
+                citation,
+                &self.output[index]["content"][content_index]["text"],
+            )?
+        } else {
+            anthropic_annotation(citation)
+        };
         let annotations = self.output[index]["content"][content_index]["annotations"]
             .as_array_mut()
             .ok_or_else(|| unsupported("$.delta", "citation does not address output text"))?;
@@ -10162,6 +10968,21 @@ impl NativeStreamDecoder {
         self
     }
 
+    /// Stamp the same protected ID on item start, completion and the terminal reply.
+    pub fn with_search_handle(mut self, handle: Option<SearchHandle>) -> Self {
+        self.search_handle = handle;
+        self
+    }
+
+    /// Read a Messages search with what Claude needs back on the next turn.
+    fn keeping_messages_searches(mut self) -> Self {
+        if self.policy.dialect == "anthropic.messages" {
+            self.keeps_searches = true;
+            self.search_stream = Some(Default::default());
+        }
+        self
+    }
+
     pub fn with_admitted_request(
         mut self,
         request: &Value,
@@ -10170,7 +10991,7 @@ impl NativeStreamDecoder {
         if google_search::translated(&self.policy, decision) {
             self.searches = Some(google_search::Searches::default());
         }
-        if google_search::search_translated(decision)
+        if google_search::search_admitted(decision)
             && matches!(
                 self.policy.dialect.as_str(),
                 "openai.chat-completions" | "anthropic.messages"
@@ -10434,6 +11255,26 @@ impl NativeStreamDecoder {
         if self.policy.dialect == "anthropic.messages" && self.terminal_response.is_some() {
             return Err(unsupported("$.stream", "event after terminal error"));
         }
+        let unnamed = match self.policy.dialect.as_str() {
+            "openai.chat-completions" => unknown_chat_event(raw),
+            "anthropic.messages" => raw["type"].as_str().filter(|kind| {
+                !matches!(
+                    *kind,
+                    "message_start"
+                        | "content_block_start"
+                        | "content_block_delta"
+                        | "content_block_stop"
+                        | "message_delta"
+                        | "message_stop"
+                        | "ping"
+                        | "error"
+                )
+            }),
+            _ => None,
+        };
+        if let Some(kind) = unnamed {
+            return self.unknown_event(kind, raw);
+        }
         if raw.get("error").is_some_and(|value| !value.is_null()) {
             if self.policy.dialect == "anthropic.messages" && !self.flat_chat {
                 let classification =
@@ -10464,6 +11305,13 @@ impl NativeStreamDecoder {
             }
             return Err(stream_provider_error(&self.policy, raw));
         }
+        let known;
+        let raw = if self.policy.dialect == "google.generate-content" {
+            known = known_google_metadata(raw)?;
+            &*known
+        } else {
+            raw
+        };
         let mut events = Vec::new();
         let envelope =
             if self.policy.dialect == "anthropic.messages" && raw["type"] == "message_start" {
@@ -10505,7 +11353,6 @@ impl NativeStreamDecoder {
             }
         }
         if self.policy.dialect == "google.generate-content" {
-            validate_google_response_metadata(raw)?;
             let metadata = self
                 .extensions
                 .get_or_insert_with(|| json!({"google.gemini":{}}));
@@ -10525,33 +11372,34 @@ impl NativeStreamDecoder {
                     "response.created",
                     json!({"response":self.response("in_progress")}),
                 ));
+                for (kind, raw) in std::mem::take(&mut self.early) {
+                    events.extend(self.unknown_event(&kind, &raw)?);
+                }
             }
         }
         match self.policy.dialect.as_str() {
             "openai.responses" => {
+                let moved;
+                let raw = if self.policy.provider == "xai" {
+                    let Some(event) = self.document_tools.accept(raw) else {
+                        return Ok(events);
+                    };
+                    moved = event;
+                    moved.as_ref()
+                } else {
+                    raw
+                };
                 let kind = raw["type"]
                     .as_str()
                     .ok_or_else(|| unsupported("$.type", "missing Responses stream event type"))?;
-                let schema = Catalogue::canonical_ir()
-                    .map_err(|_| unsupported("$", "canonical event schema unavailable"))?;
-                let variants = schema["jsonSchema"]["$defs"]["CanonicalStreamEventSchema"]["anyOf"]
-                    .as_array()
-                    .ok_or_else(|| unsupported("$", "canonical event schema unavailable"))?;
-                let has_type = |variant: &Value, kind: &str| {
-                    variant["properties"]["type"]["const"] == kind
-                        || variant["properties"]["type"]["enum"]
+                let Some(members) = response_events().get(kind) else {
+                    let family =
+                        response_events()["response.hosted_tool.progress"]["family"]["enum"]
                             .as_array()
-                            .is_some_and(|kinds| kinds.iter().any(|value| value == kind))
-                };
-                if !variants.iter().any(|variant| has_type(variant, kind)) {
-                    let family = variants
-                        .iter()
-                        .find(|variant| has_type(variant, "response.hosted_tool.progress"))
-                        .and_then(|variant| variant["properties"]["family"]["enum"].as_array())
-                        .into_iter()
-                        .flatten()
-                        .filter_map(Value::as_str)
-                        .find(|family| kind.starts_with(&format!("response.{family}.")));
+                            .into_iter()
+                            .flatten()
+                            .filter_map(Value::as_str)
+                            .find(|family| kind.starts_with(&format!("response.{family}.")));
                     let event = if let Some(family) = family {
                         let item_id = raw["item_id"]
                             .as_str()
@@ -10568,23 +11416,37 @@ impl NativeStreamDecoder {
                     };
                     events.push(event);
                     return Ok(events);
+                };
+                self.unknown.note(
+                    raw,
+                    if raw["item_id"].is_string() {
+                        &RESPONSES_DELTA
+                    } else {
+                        &RESPONSES
+                    },
+                );
+                let mut event = read_event(raw, members);
+                if event["part"]["type"] == "output_text" {
+                    normalize_responses_part(&mut event["part"])?;
                 }
-                let mut event = camel(raw);
-                if let Some(part) = event.get_mut("part") {
-                    normalize_responses_part(part)?;
+                if let Some(logprobs) = event.get_mut("logprobs") {
+                    *logprobs = camel(logprobs);
                 }
-                // Provider padding is transport metadata, not a semantic canonical event field.
-                // Unknown native events retain it inside their opaque payload above.
-                event
-                    .as_object_mut()
-                    .expect("event object")
-                    .remove("obfuscation");
                 event["responseId"] = json!(self.id);
                 event["sequenceNumber"] = json!(self.sequence);
                 self.sequence += 1;
                 if let Some(response) = raw.get("response") {
-                    let mut response = decode_response(response, &self.policy, &self.public_model)?;
+                    // The stream's own events have said what this response holds.
+                    let mut ignored = UnknownMembers::default();
+                    let mut response = decode_noting(
+                        response,
+                        &self.policy,
+                        &self.public_model,
+                        SearchReading::Unread,
+                        &mut ignored,
+                    )?;
                     response["id"] = json!(self.id);
+                    let mut results = 0;
                     for (index, item) in response["output"]
                         .as_array_mut()
                         .into_iter()
@@ -10592,18 +11454,20 @@ impl NativeStreamDecoder {
                         .enumerate()
                     {
                         if self.policy.provider == "xai" && item["type"] == "reasoning" {
-                            if let Some(native) = raw["response"]["output"][index]["id"].as_str() {
-                                item["id"] = json!(if native.starts_with("rs_xai_") {
-                                    native.to_owned()
-                                } else {
-                                    format!("rs_xai_{native}")
-                                });
+                            // The terminal response is filtered and segmented already.
+                            if let Some(marked) = self.xai_ids.get(&index) {
+                                item["id"] = json!(marked);
                             }
-                            xai_segment(item, index, &mut self.xai_ids, &mut self.xai_counts);
                         }
                         if item.get("assistantMessageId").is_some() {
-                            item["assistantMessageId"] = json!(self.assistant_id);
+                            item["assistantMessageId"] =
+                                json!(assistant_message_after(&self.assistant_id, results));
+                        } else {
+                            results += 1;
                         }
+                    }
+                    if matches!(kind, "response.completed" | "response.incomplete") {
+                        self.unknown.extend(&mut response);
                     }
                     self.output = response["output"].as_array().cloned().unwrap_or_default();
                     self.usage = response["usage"].clone();
@@ -10623,7 +11487,15 @@ impl NativeStreamDecoder {
                             &mut self.xai_counts,
                         );
                     }
-                    normalize_item(&mut item, &self.assistant_id);
+                    let index = raw["output_index"].as_u64().unwrap_or(0);
+                    let results = self.result_indexes.range(..index).count();
+                    normalize_item(
+                        &mut item,
+                        &assistant_message_after(&self.assistant_id, results),
+                    );
+                    if item.get("assistantMessageId").is_none() {
+                        self.result_indexes.insert(index);
+                    }
                     event["item"] = item;
                 }
                 self.restore_responses_function_identity(raw, &mut event)?;
@@ -10650,22 +11522,13 @@ impl NativeStreamDecoder {
                     self.terminal_response = Some(event["response"].clone());
                     self.responses_function_calls.clear();
                 }
-                let completed_field = match kind {
-                    "response.custom_tool_call_input.done" => Some("input"),
-                    _ if kind.ends_with("_arguments.done") => Some("arguments"),
-                    _ => None,
-                };
-                if let Some(field) = completed_field
-                    && let Some(value) = event.as_object_mut().expect("event").remove(field)
-                {
-                    event["value"] = value;
-                }
                 if kind == "error" {
                     return Err(stream_provider_error(&self.policy, raw));
                 }
                 events.push(event);
             }
             "openai.chat-completions" => {
+                self.unknown.note(raw, answer_places(&self.policy));
                 if let Some(usage) = raw.get("usage").filter(|v| !v.is_null()) {
                     self.usage = usage_of(usage, "openai.chat-completions", &self.policy.provider)?;
                     record_search_usage(raw, &self.policy, &mut self.extensions);
@@ -10880,7 +11743,11 @@ impl NativeStreamDecoder {
                     if self.search_stream.as_ref().is_some_and(|s| s.awaiting()) {
                         continue;
                     }
-                    if let Some(reason) = choice["finish_reason"].as_str() {
+                    // Some hosts send an empty string for no reason.
+                    if let Some(reason) = choice["finish_reason"]
+                        .as_str()
+                        .filter(|reason| !reason.is_empty())
+                    {
                         self.native_reason = Some(reason.into());
                         self.terminal = true;
                         self.finish_reason = match (
@@ -10890,12 +11757,13 @@ impl NativeStreamDecoder {
                             (Some("length"), _) => "length",
                             (Some("error"), _) => "error",
                             (_, "length") => "length",
-                            (_, "tool_calls") => "tool_calls",
+                            (_, "tool_calls" | "function_call") => "tool_calls",
                             (_, "content_filter") => "content_filter",
-                            _ if self
-                                .output
-                                .iter()
-                                .any(|item| item["type"] == "function_call") =>
+                            (_, "stop")
+                                if self
+                                    .output
+                                    .iter()
+                                    .any(|item| item["type"] == "function_call") =>
                             {
                                 "tool_calls"
                             }
@@ -10907,8 +11775,14 @@ impl NativeStreamDecoder {
                 }
             }
             "anthropic.messages" => match raw["type"].as_str().unwrap_or("") {
+                "content_block_start" | "content_block_delta" | "content_block_stop"
+                    if self.interrupted.is_some() =>
+                {
+                    return Err(unsupported("$.type", "content after the turn ended"));
+                }
                 "message_start" => {}
                 "content_block_start" => {
+                    self.unknown.note(raw, &MESSAGES);
                     let key = format!("block:{}", raw["index"]);
                     let block = &raw["content_block"];
                     if block["type"] != "text"
@@ -10946,8 +11820,12 @@ impl NativeStreamDecoder {
                                     unsupported("$.content", "invalid server arguments")
                                 })?;
                             }
-                            let mut items =
-                                crate::search_results::messages(&[call, block.clone()])?;
+                            let pair = [call, block.clone()];
+                            let mut items = if self.keeps_searches {
+                                crate::search_results::kept_messages(&pair)?
+                            } else {
+                                crate::search_results::messages(&pair, self.search_handle.as_ref())?
+                            };
                             let item = items.remove(0);
                             state.completed_search |= item["status"] == "completed";
                             let index = self.add(key, item, &mut events);
@@ -10994,6 +11872,7 @@ impl NativeStreamDecoder {
                     }
                 }
                 "content_block_delta" => {
+                    self.unknown.note(raw, &MESSAGES);
                     let key = format!("block:{}", raw["index"]);
                     let delta = &raw["delta"];
                     match delta["type"].as_str().unwrap_or("") {
@@ -11072,16 +11951,33 @@ impl NativeStreamDecoder {
                     }
                 }
                 "message_delta" => {
-                    crate::public_wire::validate_messages_refusal_details(
-                        &raw["delta"]["stop_details"],
-                        &raw["delta"]["stop_reason"],
-                    )?;
-                    self.update_anthropic_usage(&raw["usage"], "message_delta")?;
+                    let reason = &raw["delta"]["stop_reason"];
+                    if !reason.is_null() && reason.as_str().is_none_or(str::is_empty) {
+                        return Err(unsupported("$.delta.stop_reason", "malformed stop reason"));
+                    }
+                    let details = messages_stop_details(&raw["delta"]["stop_details"], reason)?;
+                    let counted = !raw["usage"].is_null() && raw["usage"] != json!({});
+                    let half =
+                        || unsupported("$.usage", "usage must count both input and output tokens");
+                    if counted {
+                        self.update_anthropic_usage(&raw["usage"], "message_delta")?;
+                        if raw["usage"]["output_tokens"].is_null() {
+                            return Err(half());
+                        }
+                        self.usage_is_final = true;
+                    }
+                    // No more counts can come. Those in message_start are only what the turn had
+                    // used by then.
+                    if reason.is_string() && !self.usage_is_final {
+                        self.usage = Value::Null;
+                    } else if reason.is_string() && !self.input_counted {
+                        return Err(half());
+                    }
+                    if let Some(reason) = reason.as_str() {
+                        self.interrupted = self.interrupted_call(reason)?;
+                    }
                     self.native_reason = raw["delta"]["stop_reason"].as_str().map(str::to_owned);
-                    self.native_details = raw["delta"]
-                        .get("stop_details")
-                        .filter(|value| value.is_object())
-                        .map(camel);
+                    self.native_details = details;
                     if let Some(sequence) = raw["delta"]
                         .get("stop_sequence")
                         .filter(|value| value.is_string())
@@ -11090,16 +11986,7 @@ impl NativeStreamDecoder {
                             .get_or_insert_with(|| json!({"anthropic.messages":{}}))["anthropic.messages"]
                             ["stopSequence"] = sequence.clone();
                     }
-                    self.finish_reason =
-                        match raw["delta"]["stop_reason"].as_str().unwrap_or("end_turn") {
-                            "tool_use" => "tool_calls",
-                            "max_tokens" | "model_context_window_exceeded" => "length",
-                            "pause_turn" => "pause",
-                            "refusal" => "content_filter",
-                            "end_turn" | "stop_sequence" => "stop",
-                            _ => "unknown",
-                        }
-                        .into();
+                    self.finish_reason = messages_finish(reason.as_str()).into();
                 }
                 "message_stop" => {
                     self.terminal = true;
@@ -11153,6 +12040,7 @@ impl NativeStreamDecoder {
                 _ => return Err(unsupported("$.type", "unsupported Messages stream event")),
             },
             "google.generate-content" => {
+                self.unknown.note(raw, &GEMINI);
                 if raw
                     .pointer("/promptFeedback/blockReason")
                     .and_then(Value::as_str)
@@ -11198,6 +12086,7 @@ impl NativeStreamDecoder {
                         }
                     }
                     for (part_index, part) in parts.iter().enumerate() {
+                        let part = &documented_google_part(part, &mut self.unknown);
                         if let Some(searches) = &mut self.searches
                             && (part.get("toolCall").is_some()
                                 || part.get("toolResponse").is_some())
@@ -11355,6 +12244,24 @@ impl NativeStreamDecoder {
             _ => return Err(unsupported("$.model", "uninstalled stream decoder")),
         }
         Ok(events)
+    }
+
+    /// The tool call still open when a Messages turn ends for `reason`. Anthropic leaves
+    /// only its last block open, and only for some endings; any other is malformed.
+    fn interrupted_call(&self, reason: &str) -> Result<Option<usize>, RouterError> {
+        let open = (0..self.output.len()).find(|index| {
+            self.output[*index]["type"] == "function_call" && !self.finished.contains(index)
+        });
+        if let Some(index) = open
+            && (index + 1 != self.output.len()
+                || !tokedex_core::schema_failure::can_leave_call_open(reason))
+        {
+            return Err(unsupported(
+                "$.content_block",
+                "the turn ended before its tool block stopped",
+            ));
+        }
+        Ok(open)
     }
 
     fn finish_item(&mut self, index: usize, events: &mut Vec<Value>) {
@@ -11547,6 +12454,15 @@ impl NativeStreamDecoder {
             0
         };
         self.close_chat_content(&mut events);
+        if self.policy.dialect == "anthropic.messages" {
+            // Anthropic leaves an interrupted call out of a buffered reply, and its partial
+            // arguments must never read as a finished call.
+            if let Some(index) = self.interrupted {
+                self.output.truncate(index);
+            } else {
+                self.interrupted_call("")?;
+            }
+        }
         for index in start..self.output.len() {
             if self.policy.dialect == "openai.chat-completions"
                 && self.output[index]["type"] != "function_call"
@@ -11661,18 +12577,22 @@ mod execution_policy_tests {
             chat_wire: None,
         }
     }
-    #[test]
-    fn google_search_refuses_conflicting_native_tool_controls() {
-        let mut policy = policy("google.generate-content");
-        policy.provider = "fixture".into();
-        policy.request_contract_id = Some("google.generate-content.request.v2".into());
-        let decision = serde_json::from_value(json!({
+    fn translated_search() -> tokedex_core::ir::FidelityDecision {
+        serde_json::from_value(json!({
             "providerProfileId":"fixture","policy":"best_effort","fidelity":"lossy_transform",
             "degradations":[{"code":"provider.degradation.hosted_web_search_translated",
                 "path":"$.tools","feature":"hosted web search","action":"approximate",
                 "source":"openai.responses","target":"provider_web_search","reason":"fixture"}]
         }))
-        .unwrap();
+        .unwrap()
+    }
+
+    #[test]
+    fn google_search_refuses_conflicting_native_tool_controls() {
+        let mut policy = policy("google.generate-content");
+        policy.provider = "fixture".into();
+        policy.request_contract_id = Some("google.generate-content.request.v2".into());
+        let decision = translated_search();
         let mut request =
             json!({"model":"fixture-model","input":"Search.","tools":[{"type":"web_search"}]});
         for options in [
@@ -11684,7 +12604,8 @@ mod execution_policy_tests {
         ] {
             request["providerOptions"] = options["providerOptions"].clone();
             request["extensions"] = options["extensions"].clone();
-            let error = encode_admitted_request(&request, &policy, &decision).unwrap_err();
+            let error =
+                encode_admitted_request(&request, &policy, &decision, &request).unwrap_err();
             assert!(
                 error
                     .to_string()
@@ -11719,6 +12640,23 @@ mod execution_policy_tests {
             }
             assert!(count("alibaba", json!({"thinking_tokens":1,"reasoning_tokens":2})).is_err());
         }
+    }
+
+    #[test]
+    fn chat_usage_uses_only_chat_counters() {
+        let usage = usage_of(
+            &json!({
+                "prompt_tokens":4,"completion_tokens":3,"total_tokens":7,
+                "completion_tokens_details":{"reasoning_tokens":0},
+                "cache_read_input_tokens":2,
+                "output_tokens_details":{"reasoning_tokens":15}
+            }),
+            "openai.chat-completions",
+            "openai",
+        )
+        .unwrap();
+        assert_eq!(usage["outputTokensDetails"]["reasoningTokens"], 0);
+        assert!(usage["inputTokensDetails"]["cachedTokens"].is_null());
     }
 
     #[test]
@@ -11831,6 +12769,54 @@ mod execution_policy_tests {
             );
         }
     }
+    #[test]
+    fn translated_search_keeps_messages_cache_placement() {
+        let mut host = policy("anthropic.messages");
+        host.messages_wire = Some(json!({"webSearchClient":"cli"}));
+        let decision = translated_search();
+        let mut request =
+            json!({"model":"fixture-model","input":"Search.","tools":[{"type":"web_search"}]});
+        let encode = |r: &Value, host: &NativePolicy| {
+            encode_admitted_request(r, host, &decision, r).unwrap()
+        };
+        let body = encode(&request, &host);
+        assert!(
+            body["system"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("cc_entrypoint")
+        );
+        assert!(body["system"][0].get("cache_control").is_none());
+        request["instructions"] = json!("stable");
+        let body = encode(&request, &host);
+        assert_eq!(body["system"][1]["cache_control"]["type"], "ephemeral");
+        assert!(body["tools"][0].get("cache_control").is_none());
+        host.caller_cache_placement = true;
+        assert!(
+            encode(&request, &host)["system"][1]
+                .get("cache_control")
+                .is_none()
+        );
+        host.caller_cache_placement = false;
+        request["promptCache"] = json!({"key":"fixture-cache","ttl":"5m"});
+        let body = encode(&request, &host);
+        assert!(body["system"][1].get("cache_control").is_none());
+        assert_eq!(
+            body["messages"][0]["content"][0]["cache_control"]["ttl"],
+            "5m"
+        );
+    }
+
+    #[test]
+    fn translated_search_keeps_the_callers_location() {
+        let location = json!({"type":"approximate","country":"US"});
+        let request = json!({"model":"fixture-model","input":"Search.",
+            "tools":[{"type":"web_search","userLocation":location}]});
+        let (host, decision) = (policy("anthropic.messages"), translated_search());
+        let body = encode_admitted_request(&request, &host, &decision, &request).unwrap();
+        assert_eq!(body["tools"][0]["user_location"], location);
+    }
+
     #[test]
     fn automatic_cache_placement_yields_to_explicit_intent() {
         let request = json!({"model":"fixture-model","instructions":"stable","input":"volatile","tools":[{"type":"function","name":"lookup","parameters":{"type":"object","properties":{}}}]});

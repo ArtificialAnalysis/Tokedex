@@ -22,7 +22,7 @@ function toolsCarryBreakpoint(tools: unknown, depth = 0): boolean {
   return tools.some((tool: unknown) => {
     if (tool === null || typeof tool !== 'object' || Array.isArray(tool)) return false;
     const declaration = tool as Record<string, unknown>;
-    if (declaration['type'] === 'function') return carriesBreakpoint(declaration);
+    if (declaration['type'] === 'function' || declaration['type'] === 'custom') return carriesBreakpoint(declaration);
     if (depth >= 8) return false;
     if (declaration['type'] !== 'namespace' && declaration['type'] !== 'tool_search' && declaration['type'] !== 'deferred') return false;
     const config = declaration['config'];
@@ -32,7 +32,10 @@ function toolsCarryBreakpoint(tools: unknown, depth = 0): boolean {
 }
 
 function itemCarriesBreakpoint(item: InputItem, parts: boolean): boolean {
-  if (item.type === 'function_call_output' && item.promptCacheBreakpoint !== undefined) return true;
+  // A tool call or its result carries one itself, and an assistant's text one no
+  // target but Messages has a place for.
+  if (carriesBreakpoint(item)) return true;
+  if (item.type === 'message' && item.role === 'assistant') return partsCarryBreakpoint(item.content);
   if (!parts) return false;
   if (item.type === 'message') return partsCarryBreakpoint(item.content);
   if (item.type === 'function_call_output' || item.type === 'custom_tool_call_output') return partsCarryBreakpoint(item.output);
@@ -41,8 +44,8 @@ function itemCarriesBreakpoint(item: InputItem, parts: boolean): boolean {
 
 /**
  * Whether the request carries a breakpoint this target cannot. `parts: false`
- * is for a target that carries content-part breakpoints itself, so only the
- * tool-result and tool-definition breakpoints remain.
+ * is for a target that carries the breakpoints on input parts itself, so only
+ * those on an assistant's turn, a tool result and a tool definition remain.
  */
 export function hasForeignCacheBreakpoints(request: CanonicalResponseRequest, options: { readonly parts?: boolean } = {}): boolean {
   const parts = options.parts ?? true;
@@ -57,18 +60,19 @@ export function hasForeignCacheBreakpoints(request: CanonicalResponseRequest, op
 
 const APPLICATION_DATA_KEYS = new Set(['parameters', 'arguments']);
 
+function stripBreakpoints(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripBreakpoints);
+  if (typeof value !== 'object' || value === null) return value;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([key]) => key !== 'promptCacheBreakpoint')
+    .map(([key, member]) => [key, APPLICATION_DATA_KEYS.has(key) ? member : stripBreakpoints(member)] as const);
+  return Object.fromEntries(entries);
+}
+
 /** The request without its breakpoints or prompt-cache hint, leaving a caller's own schemas and arguments as they are. */
 export function withoutCacheBreakpoints(request: CanonicalResponseRequest): CanonicalResponseRequest {
-  const stripItem = (item: unknown): unknown => {
-    if (Array.isArray(item)) return item.map(stripItem);
-    if (typeof item !== 'object' || item === null) return item;
-    const entries = Object.entries(item as Record<string, unknown>)
-      .filter(([key]) => key !== 'promptCacheBreakpoint')
-      .map(([key, value]) => [key, APPLICATION_DATA_KEYS.has(key) ? value : stripItem(value)] as const);
-    return Object.fromEntries(entries);
-  };
   const { promptCache: _promptCache, ...rest } = request;
-  return stripItem(rest) as CanonicalResponseRequest;
+  return stripBreakpoints(rest) as CanonicalResponseRequest;
 }
 
 /**
@@ -80,6 +84,21 @@ export function withoutBreakpointParts(content: string | readonly InputContentPa
   if (typeof content === 'string' || !content.some(carriesBreakpoint)) return content;
   if (!content.every((part) => part.type === 'input_text')) return content;
   return content.map((part) => (part.type === 'input_text' ? part.text : '')).join('');
+}
+
+/** The item with text that was split only to hold a breakpoint in one piece again. */
+function inOnePiece(item: InputItem): InputItem {
+  if (item.type === 'function_call_output' || item.type === 'custom_tool_call_output') return { ...item, output: withoutBreakpointParts(item.output) };
+  if (item.type !== 'message' || item.role === 'user' || typeof item.content === 'string') return item;
+  if (item.role !== 'assistant') return { ...item, content: withoutBreakpointParts(item.content) };
+  const text = item.content.flatMap((part) => part.type === 'output_text' ? [part.text] : []).join('');
+  return { ...item, content: [...(text === '' ? [] : [{ type: 'output_text' as const, text, annotations: [] }]), ...item.content.filter((part) => part.type !== 'output_text')] };
+}
+
+/** The items as they would be had the caller placed no breakpoint. The same array when none has one. */
+export function itemsWithoutCacheBreakpoints(items: readonly InputItem[]): readonly InputItem[] {
+  if (!items.some((item) => itemCarriesBreakpoint(item, true))) return items;
+  return items.map((item) => itemCarriesBreakpoint(item, true) ? stripBreakpoints(inOnePiece(item)) as InputItem : item);
 }
 
 export function foreignCacheBreakpointIssue(code: ProviderDegradationRule['code'], target: string): FidelityIssue {

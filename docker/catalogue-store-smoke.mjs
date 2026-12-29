@@ -85,7 +85,7 @@ try {
       adapterRegistry: file.registries.adapter, behaviorContractRegistry: file.registries.behaviorContract,
       projectionContractRegistry: file.registries.projectionContract, routingStrategyRegistry: file.registries.routingStrategy,
       modelGroupStrategyRegistry: file.registries.modelGroupStrategy, modelMetadata: file.modelMetadata };
-    const { contentDigest } = await import('../typescript/packages/provider-configuration/dist/artifact-digests.js');
+    const { contentDigest } = await import('@tokedex/provider-configuration/artifact-digests');
     const digest = contentDigest('admin-configuration.v1/authoring', authoring);
     const previous = JSON.parse(await node(`import fs from 'node:fs';console.log(fs.readFileSync(${JSON.stringify(cataloguePath)},'utf8'));`));
     const before = JSON.stringify({ ...previous, authoring, digest }, null, 2) + String.fromCharCode(10);

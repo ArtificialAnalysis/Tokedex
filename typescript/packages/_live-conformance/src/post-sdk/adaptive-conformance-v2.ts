@@ -1,4 +1,3 @@
-import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import * as z from 'zod';
 import type { CompiledProviderConfiguration } from '@tokedex/provider-configuration';
 import type { ScenarioCaseAuthority, ScenarioParameterValue } from '../framework/types.js';
@@ -14,7 +13,7 @@ export function planAdaptiveConformanceSupportV2(input: {
 }): { readonly status: 'supported' } | { readonly status: 'unsupported'; readonly reason: 'not-declared-by-compiled-group' } {
   if (!input.behaviorContractIds.includes(adaptive)) return { status: 'supported' };
   const group = input.compiled.deploymentGroups.find(candidate => candidate.groupId === input.groupId);
-  const bindings = group === undefined ? undefined : singleWireOperation(group).effectiveBehaviorBindings;
+  const bindings = group?.operations.map(slice => slice.effectiveBehaviorBindings).find(entries => entries.some(binding => binding.behaviorContractId === adaptive));
   if (bindings === undefined || input.behaviorContractIds.some(id => !bindings.some(binding => binding.behaviorContractId === id)) || input.parameterValues.some(value => {
     const parameter = bindings.find(binding => binding.behaviorContractId === value.behaviorContractId)?.parameterBindings.find(parameter => parameter.parameterId === value.parameterId);
     const domain = input.compiled.parameterDomainDefinitions.find(domain => domain.parameterDomainId === parameter?.parameterDomainId)?.domain;
@@ -49,7 +48,7 @@ export function adaptiveCoverageCaseV2(authority: ScenarioCaseAuthority, groupId
 /** State forms are admitted by effective contracts, never by a model-name switch. */
 export function adaptiveStateKindsV2(compiled: CompiledProviderConfiguration, model: string): readonly string[] {
   const group = compiled.deploymentGroups.find(candidate => candidate.clientDialectId === 'anthropic.messages' && candidate.publicModelId === model);
-  const bindings = group === undefined ? [] : singleWireOperation(group).effectiveBehaviorBindings;
+  const bindings = group?.operations.flatMap(slice => slice.effectiveBehaviorBindings) ?? [];
   return [
     ...(bindings.some(binding => binding.behaviorContractId === 'behavior.anthropic.messages.adaptive-signed-reasoning-state.v1' && binding.parameterBindings.some(parameter => parameter.parameterId === 'continuation.signed-state-kind')) ? ['anthropic.thinking'] : []),
     ...(bindings.some(binding => binding.behaviorContractId === 'behavior.anthropic.messages.adaptive-redacted-reasoning-state.v1') ? ['anthropic.redacted_thinking'] : []),

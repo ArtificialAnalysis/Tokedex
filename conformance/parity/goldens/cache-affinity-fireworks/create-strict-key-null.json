@@ -18,29 +18,111 @@
         }
       },
       "response": {
-        "status": 422,
+        "status": 200,
         "headers": {
-          "content-type": "application/json"
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1017--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+          "x-tokedex-provider": "fireworks",
+          "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
-          "error": {
-            "code": "unsupported",
-            "message": "request cannot be represented by this deployment without losing required state: $.promptCache",
-            "type": "invalid_request_error"
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1,
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
           }
         }
       }
     }
   ],
-  "upstream": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.fireworks.ai/inference/v1/chat/completions",
+      "body": {
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
   "outcome": {
-    "accepted": false,
-    "status": 422,
-    "error": {
-      "code": "unsupported",
-      "message": "request cannot be represented by this deployment without losing required state: $.promptCache",
-      "type": "invalid_request_error"
+    "accepted": true,
+    "result": {
+      "created_at": 1,
+      "id": "$identity-0",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      }
     }
   },
-  "caseDigest": "6ed3d7b1b0a314cd4db1320b5d335fe1cff77ddebeab42eebff48b100a6cbd27"
+  "caseDigest": "0e6acc3a0f069dd63a0bb44ecea33be1444cb575d5279e2d08f6f7f4ade2a50c"
 }

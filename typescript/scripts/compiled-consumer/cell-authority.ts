@@ -3,10 +3,10 @@ import type { CompiledOperationContract, JsonValue } from '@tokedex/provider-con
 import type { CatalogueRuntime } from '@tokedex/provider-configuration/catalogue-file';
 import { compiledGroupDefaultEffortRequest, compiledRequestBehaviorBindings, compiledRequestDecisionRelevant } from '@tokedex/engine';
 import { createInvocationSecretRegistry, type CanonicalResponseRequest } from '@tokedex/core/ir';
-import { decodeChatSdkRequest, decodeRequest } from '../../packages/codecs/dist/openai-chat/index.js';
-import { decodeCompiledAnthropicRequest } from '../../packages/codecs/dist/anthropic/index.js';
-import { decodeCompiledGoogleGenerateContentRequest } from '../../packages/codecs/dist/google/index.js';
-import { decodeCanonicalResponsesRequest } from '../../packages/codecs/dist/responses/index.js';
+import { decodeChatSdkRequest, decodeRequest } from '@tokedex/codecs/openai-chat';
+import { decodeCompiledAnthropicRequest } from '@tokedex/codecs/anthropic';
+import { decodeCompiledGoogleGenerateContentRequest } from '@tokedex/codecs/google';
+import { decodeCanonicalResponsesRequest } from '@tokedex/codecs/responses';
 import { basicCaptureBody } from '../../integration/endpoint/mock/capture-parameters.ts';
 import { COMPILED_NATIVE_WIRES } from '../../integration/endpoint/mock/providers.ts';
 import { memberProofGroup, memberProofRoute } from '../../integration/endpoint/targets/member-proof-authority.ts';
@@ -35,7 +35,7 @@ const DEPLOYMENT_KEYING = {
   // Entered scoped to the cell, beside the route.
   operations: 'unkeyed',
   // Outside the synchronous request a cell proves.
-  nativeBatch: 'unkeyed', nativeBatchTransport: 'unkeyed', variants: 'unkeyed',
+  deprecatedAt: 'unkeyed', nativeBatch: 'unkeyed', nativeBatchTransport: 'unkeyed', variants: 'unkeyed',
   // Measured speed sets the charge for a cut stream; it never shapes a request.
   outputTokensPerSecond: 'unkeyed',
 } as const satisfies Record<keyof Deployment, Keying>;
@@ -144,27 +144,30 @@ function scopedAdapter(adapter: Adapter, operation: Operation, scope: Selection)
   };
 }
 
-/**
- * A Group keyed as the one operation its slice and Group-level fields compose,
- * so a key moves with what the Group serves, not with how it is stored. Its
- * members are keyed once, on the Group.
- */
-export function composedGroup(group: Group) {
-  const { operations: _slices, continuationPolicyId, defaultReasoningEffort, alwaysSendDefaultReasoningEffort, defaultReasoningSummary, ...rest } = group;
-  const wire = singleWireOperation(group);
+function composedOperation(group: Group, slice: Group['operations'][number]) {
+  const { continuationPolicyId, defaultReasoningEffort, alwaysSendDefaultReasoningEffort, defaultReasoningSummary } = group;
   return {
-    ...rest,
-    operation: {
-      ...wire, clientDialectId: group.clientDialectId, continuationPolicyId,
-      ...(defaultReasoningEffort === undefined ? {} : { defaultReasoningEffort }),
-      ...(alwaysSendDefaultReasoningEffort === undefined ? {} : { alwaysSendDefaultReasoningEffort }),
-      ...(defaultReasoningSummary === undefined ? {} : { defaultReasoningSummary }),
-    },
+    ...slice, clientDialectId: group.clientDialectId, continuationPolicyId,
+    ...(defaultReasoningEffort === undefined ? {} : { defaultReasoningEffort }),
+    ...(alwaysSendDefaultReasoningEffort === undefined ? {} : { alwaysSendDefaultReasoningEffort }),
+    ...(defaultReasoningSummary === undefined ? {} : { defaultReasoningSummary }),
   };
 }
 
+/**
+ * A Group keyed as the operations its slices and Group-level fields compose,
+ * so a key moves with what the Group serves, not with how it is stored. Its
+ * members are keyed once, on the Group. A Group with one slice keeps the
+ * `operation` key its recorded cells were sealed under.
+ */
+export function composedGroup(group: Group) {
+  const { operations, continuationPolicyId: _policy, defaultReasoningEffort: _effort, alwaysSendDefaultReasoningEffort: _always, defaultReasoningSummary: _summary, ...rest } = group;
+  const composed = operations.map((slice) => composedOperation(group, slice));
+  return { ...rest, ...(composed.length === 1 ? { operation: composed[0]! } : { operations: composed }) };
+}
+
 function scopedGroup(proof: Group, scope: Selection, fidelity: Mode) {
-  const { operation } = composedGroup(proof);
+  const operation = composedOperation(proof, singleWireOperation(proof));
   return {
     ...keyed(proof, GROUP_KEYING), routing: keyed(proof.routing, ROUTING_KEYING),
     capabilities: proof.capabilities.filter((id) => scope.capabilities.has(id)),

@@ -105,7 +105,7 @@ function subset(narrow: ParameterDomainDefinition, broad: ParameterDomainDefinit
 }
 
 type CapabilitySubject = Pick<CompiledDeployment, 'deploymentId' | 'modelId' | 'endpointId' | 'providerId' | 'providerApiId' | 'upstreamModelId' | 'adapterManifestRef' | 'trustedImplementationId' | 'native'> & {
-  readonly operations: readonly Pick<CompiledDeployment['operations'][number], 'operationId' | 'nativeOperationId' | 'hostDefaultReasoningEffort' | 'thinkingBudgetLevels' | 'stopSequencesRefused' | 'stopSequencesAnswerOnly' | 'maxToolDefinitions' | 'requiresExplicitToolChoice' | 'effectiveBehaviorBindings' | 'reviewedDegradationApprovals'>[];
+  readonly operations: readonly Pick<CompiledDeployment['operations'][number], 'operationId' | 'nativeOperationId' | 'hostDefaultReasoningEffort' | 'optionalSchemaProperties' | 'strictSchemaRefuses' | 'thinkingBudgetLevels' | 'stopSequencesRefused' | 'stopSequencesAnswerOnly' | 'maxToolDefinitions' | 'requiresExplicitToolChoice' | 'effectiveBehaviorBindings' | 'reviewedDegradationApprovals'>[];
 };
 
 /** The upstream transport key also pins the identities used for fallback targets and prices. */
@@ -132,6 +132,8 @@ export function assertUpstreamCapabilities(deployment: CapabilitySubject, author
     const declaredRoute = declaration?.routes.find((candidate) => candidate.operationId === operation.operationId);
     const route = operator ? { operationId: profile.operationId, nativeOperationId: profile.nativeOperationId, behaviorBindings: profile.behaviorBindings } : declaredRoute;
     if (route === undefined || route.operationId !== operation.operationId || route.nativeOperationId !== operation.nativeOperationId) fail(`operation ${operation.operationId}/${operation.nativeOperationId}`);
+    if (operation.optionalSchemaProperties !== declaredRoute?.optionalSchemaProperties) fail(`operation ${operation.operationId} optional JSON schema properties`);
+    if (!same(operation.strictSchemaRefuses ?? null, declaredRoute?.strictSchemaRefuses ?? null)) fail(`operation ${operation.operationId} strict JSON schema refusals`);
     const hostDefault = declaredRoute?.hostDefaultReasoningEffort;
     if (operation.hostDefaultReasoningEffort !== hostDefault) fail(`operation ${operation.operationId} host default reasoning effort`);
     const budgetLevels = declaredRoute?.thinkingBudgetLevels;

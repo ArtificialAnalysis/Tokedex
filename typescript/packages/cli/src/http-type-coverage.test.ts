@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { describe, onTestFinished, test } from 'vitest';
 
-import { isValidRoutePattern, normalizeRoutePattern } from '../../gateway/dist/access/contract/routes.js';
+import { isValidRoutePattern, normalizeRoutePattern } from '../../gateway/src/access/contract/routes.js';
 
 const REPOSITORY = fileURLToPath(new URL('../../../../', import.meta.url));
 
@@ -145,8 +145,8 @@ interface Result { status: number; stdout: string; stderr: string }
 async function coverage(root: string, json: boolean): Promise<Result> {
   try {
     const [{ commandSchema }, { ROUTE_TABLE }] = await Promise.all([
-      import(pathToFileURL(join(root, 'typescript/packages/cli/dist/schema.js')).href) as Promise<{ commandSchema: { root: CommandNode } }>,
-      import(pathToFileURL(join(root, 'typescript/packages/gateway/dist/access/route-table.js')).href) as Promise<{ ROUTE_TABLE: unknown }>,
+      import(pathToFileURL(join(root, 'typescript/packages/cli/src/schema.ts')).href) as Promise<{ commandSchema: { root: CommandNode } }>,
+      import(pathToFileURL(join(root, 'typescript/packages/gateway/src/access/route-table.ts')).href) as Promise<{ ROUTE_TABLE: unknown }>,
     ]);
     const report = coverageReport(commandSchema, ROUTE_TABLE, emittedRoutes(root));
     return { status: 0, stdout: json ? `${JSON.stringify(report, null, 2)}\n` : humanReport(report), stderr: '' };
@@ -188,7 +188,7 @@ function fixture(overrides: Record<string, string | null> = {}): (mode?: '--json
       // the standard library for each fixture's independent compiler program.
       module: 'NodeNext', moduleResolution: 'NodeNext', target: 'ES2022', strict: true, noLib: true, types: [],
     } }),
-    'typescript/packages/cli/dist/schema.js': `export const commandSchema = ${JSON.stringify({ root: {
+    'typescript/packages/cli/src/schema.ts': `export const commandSchema = ${JSON.stringify({ root: {
       name: 'aa-router', operation: null, children: [
         leaf('view', fixed('get /control/v1/widgets/:id', 'GET /control/v1/widgets/:id')),
         leaf('login', fixed('GET /control/v1/widgets/:id', 'POST /control/v1/widgets'), 'profile'),
@@ -196,7 +196,7 @@ function fixture(overrides: Record<string, string | null> = {}): (mode?: '--json
         leaf('schema', { kind: 'none' }, 'framework'),
       ],
     } })};`,
-    'typescript/packages/gateway/dist/access/route-table.js': `export const ROUTE_TABLE = ${JSON.stringify(rows)};`,
+    'typescript/packages/gateway/src/access/route-table.ts': `export const ROUTE_TABLE = ${JSON.stringify(rows)};`,
     'typescript/packages/gateway/dist/identities.d.ts': `export type Read = { 'GET /control/v1/widgets/:key': unknown };
 export type Other = { 'GET /control/v1/other': unknown };`,
     'typescript/packages/gateway/dist/http-types.d.ts': `import type { Read, Other } from './identities.js';
@@ -257,7 +257,7 @@ Missing types are informational; no CLI runtime or deployment capability is impl
 
 test('existing public health/version dependencies are reported without claiming gated type coverage', async () => {
   const result = await fixture({
-    'typescript/packages/cli/dist/schema.js': `export const commandSchema = ${JSON.stringify({ root: {
+    'typescript/packages/cli/src/schema.ts': `export const commandSchema = ${JSON.stringify({ root: {
       name: 'aa-router', operation: null, children: [leaf('doctor', fixed('GET /healthz', 'GET /version', 'GET /control/v1/other'))],
     } })};`,
   })('--json');
@@ -268,7 +268,7 @@ test('existing public health/version dependencies are reported without claiming 
 });
 
 test('the compiled limits self view is reported outside the inventory; another data-plane route is still unknown', async () => {
-  const schema = (...routes: string[]) => ({ 'typescript/packages/cli/dist/schema.js': `export const commandSchema = ${JSON.stringify({ root: {
+  const schema = (...routes: string[]) => ({ 'typescript/packages/cli/src/schema.ts': `export const commandSchema = ${JSON.stringify({ root: {
     name: 'aa-router', operation: null, children: [leaf('limits', fixed(...routes))],
   } })};` });
   const result = await fixture(schema('GET /v1/limits'))('--json');
@@ -287,7 +287,7 @@ test('the compiled limits self view is reported outside the inventory; another d
 describe('unknown schema or emitted identities fail integrity with no partial report', () => {
   const declarations = 'typescript/packages/gateway/dist/http-types.d.ts';
   for (const [name, changes] of [
-    ['schema', { 'typescript/packages/gateway/dist/access/route-table.js': `export const ROUTE_TABLE = ${JSON.stringify(rows.filter((row) => row.method !== 'POST'))};` }],
+    ['schema', { 'typescript/packages/gateway/src/access/route-table.ts': `export const ROUTE_TABLE = ${JSON.stringify(rows.filter((row) => row.method !== 'POST'))};` }],
     ['emitted', { [declarations]: "export type HttpRoute = 'GET /control/v1/not-declared';" }],
   ] as const) {
     test(name, async () => {
@@ -357,7 +357,7 @@ describe('dynamic and none reject own or inherited route dependencies on profile
           ? `Object.assign(Object.create(${JSON.stringify({ routes })}), ${JSON.stringify({ kind })})`
           : JSON.stringify({ kind, routes });
         const result = await fixture({
-          'typescript/packages/cli/dist/schema.js': `export const commandSchema = { root: {
+          'typescript/packages/cli/src/schema.ts': `export const commandSchema = { root: {
             name: 'aa-router', operation: null, children: [{ name: 'profile', children: [],
               operation: { id: 'profile', target: 'profile', http: ${http} } }],
           } };`,
@@ -379,7 +379,7 @@ describe('missing or contradictory command HTTP classifications fail integrity',
     { id: 'local', target: 'local', http: { kind: 'none' } },
   ]) {
     test(operation.id, async () => {
-      const result = await fixture({ 'typescript/packages/cli/dist/schema.js': `export const commandSchema = ${JSON.stringify({ root: {
+      const result = await fixture({ 'typescript/packages/cli/src/schema.ts': `export const commandSchema = ${JSON.stringify({ root: {
         name: 'aa-router', operation: null, children: [{ name: operation.id, operation, children: [] }],
       } })};` })('--json');
       assert.equal(result.status, 1);

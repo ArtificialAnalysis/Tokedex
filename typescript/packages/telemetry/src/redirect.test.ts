@@ -7,13 +7,13 @@ import { tokedexTelemetry, EventBatchSchema, flushTelemetry } from '@tokedex/tel
 for (const status of [301, 302, 303, 307, 308]) for (const automatic of [false, true]) for (const collectorToken of ['synthetic-collector-token', undefined]) {
   test(`telemetry HTTP ${status} automatic=${automatic} token=${collectorToken !== undefined}: delivery drops redirects without forwarding authorization or events`, async () => {
     const requests: { path: string | undefined; method: string | undefined; authorization: string | undefined; body: string }[] = [];
-    const server = createServer(async (request, response) => {
+    const server = createServer((request, response) => void (async () => {
       let body = '';
       for await (const chunk of request) body += String(chunk);
       requests.push({ path: request.url, method: request.method, authorization: request.headers.authorization, body });
       if (request.url === '/target') response.writeHead(202).end();
       else response.writeHead(status, { location: '/target' }).end();
-    });
+    })());
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const address = server.address();
@@ -84,7 +84,7 @@ test('telemetry HTTP 307 to another origin: the other origin receives nothing', 
         return delivery;
       },
     });
-    telemetry.sink.onRequestStart?.({
+    void telemetry.sink.onRequestStart?.({
       requestId: 'synthetic-telemetry-request', provider: 'fixture-provider', model: 'fixture-model', startedAt: '2026-01-01T00:00:00.000Z',
       requestSummary: { messageCount: 1, hasTools: false, hasImages: false, hasReasoning: false },
     });

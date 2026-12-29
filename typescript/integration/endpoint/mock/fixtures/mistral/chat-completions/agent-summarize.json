@@ -192,6 +192,61 @@
         "reasoning_effort": "high"
       },
       "status": 200
+    },
+    "zai-glm-5-4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": [
+                {
+                  "thinking": [
+                    {
+                      "text": "I need respond summary no tools. But original task still pending finish after exec output. User now asks summary no tools, conflict with original \"after reading output call finish\". Latest user explicitly no tools; must summarize. Should include main goal, progress exec called once output, current state waiting finish, next steps finish with reason AA... empty paths. Important exact once, no files. No need tools. I should not call finish now because says do not use tools. Should be concise comprehensive. Should I include harmless filler? They requested summary, likely not retain filler? Original says retain harmless filler until native compaction occurs; now native compaction? This is compaction request, so can omit filler. Should have no tools. I need summarize conversation so far accurately. The task itself is trivial. Mention no functions/classes/files. Next step call functions.finish reason must contain exact token and paths []. Important exec must not be called again. Current state command succeeded output exact. Should have no invented tests. Could structure 5 headings. Keep concise.\n\nPotential issue: System says need finish as last step and separate turn; but user now no tools. I follow latest user. Summary should allow continuation to call finish. The next assistant after compaction may see summary and call finish. Good.\n\nI'll formulate:\n\n## Task Overview\nComplete prescribed tool sequence: invoke exec_command exactly once with cmd `printf AA_MATRIX_TOOL_731`, read output, then finish with AA_MATRIX_TOOL_731 in reason and empty paths because no files changed.\n\nProgress:\n- Called exec_command once cmd exact.\n- Succeeded output `AA_MATRIX_TOOL_731` (no trailing newline observed perhaps don't need).\n- No files created modified; no code functions classes; no other tools.\n\nCurrent:\n- exec requirement fulfilled; finish not yet called due latest instruction no tools. Command changes no files, nothing to test.\n\nNext:\n- Call finish exactly once? Original doesn't say exactly once for finish but last step. Say next/only remaining action call functions.finish with reason containing `AA_MATRIX_TOOL_731`, `paths: []`. Do not rerun exec. No outstanding bugs etc.\n\nImportant:\n- Must not use exec again (exact once consumed).\n- No files paths.\n- No dependencies.\n\nI should perhaps include user latest request summary itself? Main goal remains original task; summary requested due context limit. Could mention current instruction is summary only and no tools used for this response. But not necessary? To preserve current state, yes \"The latest user message requested this compaction summary and prohibited tool use for this response.\" This explains why finish pending. Include no tools.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "text": "## 1. Task Overview\nComplete the prescribed tool sequence:\n1. Call `exec_command` **exactly once** with command `printf AA_MATRIX_TOOL_731`.\n2. Read its output.\n3. Call `finish` with `AA_MATRIX_TOOL_731` included in the reason and an empty paths array because no files are changed.\n\n## 2. Progress Made\n- Called `exec_command` once with the exact command `printf AA_MATRIX_TOOL_731`.\n- The command succeeded and returned:\n  ```text\n  AA_MATRIX_TOOL_731\n  ```\n- No files were created or modified.\n- No functions, classes, or other code were implemented.\n- No other tools have been used.\n\n## 3. Current State\n- The one-time `exec_command` requirement is fulfilled and its output has been read.\n- The `finish` call remains pending because the latest user message requested this summary and explicitly prohibited tool use for this response.\n- There is nothing to test or verify beyond the observed command output.\n\n## 4. Next Steps\n- Call `functions.finish` as the final remaining action:\n  - `reason`: must include `AA_MATRIX_TOOL_731`, for example: `AA_MATRIX_TOOL_731`\n  - `paths`: `[]`\n- **Do not call `exec_command` again**; its exactly-once allowance has already been consumed.\n- There are no outstanding implementation tasks, bugs, or file paths.\n\n## 5. Important Context\n- The command changes no files, so the finish paths array must be empty.\n- The finish reason must contain the exact string `AA_MATRIX_TOOL_731`.\n- No dependencies, configurations, APIs, or data structures are involved.",
+                  "type": "text"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "prompt_logprobs": null,
+            "response_error": {
+              "content_validation": ["valid_think_chunk", "valid_text_chunk"],
+              "extra_tags": [],
+              "format_error": null,
+              "tool_calls_validation": []
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_898c394301534882",
+        "model": "zai-glm-5-4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

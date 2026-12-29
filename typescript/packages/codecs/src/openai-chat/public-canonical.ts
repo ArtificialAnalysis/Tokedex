@@ -1,16 +1,21 @@
+import { reportsSchemaFailure } from '../anthropic/schema-failure.js';
 import { publicStreamRecord, publicStreamDone, encodePublicStreamRecord, type PublicStreamRecord } from '../shared/public-wire.js';
 import type { EncodeMeta, Usage } from "@tokedex/core";
 import {
   FidelityError,
   assertModelStreamEvent,
   isCandidateModelStreamEvent,
+  type CanonicalResponse,
   type FidelityDecision,
   type ModelStreamEvent,
   type ModelInvocationResult,
 } from "@tokedex/core/ir";
 
+import { endedUnexplained } from '../shared/termination.js';
 import { toolCallSignatureField } from "../shared/tool-call-signature.js";
-import { chatProjectionIssues, createChatPublicDeltaProjector, encodeReplayableChatSdkResponse } from "./canonical.js";
+import { chatProjectionIssues } from './sdk/projection-issues.js';
+import { createChatPublicDeltaProjector } from './sdk/stream-projector.js';
+import { encodeReplayableChatSdkResponse } from './sdk/encode-response.js';
 import { encodeResponse, serializeUsage, type ChatCompletionWire, type WireToolCall } from "./encode.js";
 import { chatReasoningCarrier, type ChatReasoningDetail } from "./reasoning-details.js";
 import { chatSearchOutput, type ChatUrlCitation } from "./web-search.js";
@@ -20,7 +25,10 @@ export type PublicWireToolCall = WireToolCall | {
   readonly type: "custom";
   readonly custom: { readonly name: string; readonly input: string };
 };
-export type PublicChatCompletionWire = Omit<ChatCompletionWire, "choices"> & {
+export type PublicChatCompletionWire = Omit<ChatCompletionWire, "choices" | "usage"> & {
+  /** Absent when the provider reported none. */
+  readonly usage?: ChatCompletionWire["usage"];
+  readonly 'x-tokedex-fidelity-v1'?: FidelityDecision;
   readonly choices: readonly (Omit<ChatCompletionWire["choices"][number], "message"> & {
     readonly message: Omit<ChatCompletionWire["choices"][number]["message"], "tool_calls"> & {
       readonly tool_calls?: readonly PublicWireToolCall[];
@@ -29,6 +37,14 @@ export type PublicChatCompletionWire = Omit<ChatCompletionWire, "choices"> & {
     };
   })[];
 };
+
+/**
+ * The stop reason exactly as a Chat provider sent it, when nobody has named it.
+ * A native reason is still here only when the client uses the provider's API.
+ */
+function unnamedReason(response: CanonicalResponse): string | undefined {
+  return response.termination?.reason === "unknown" ? response.termination.nativeReason ?? undefined : undefined;
+}
 
 /** Public wire projection is not an admission or provider-authority gate. */
 export function encodeOpenAiChatPublicResponse(result: ModelInvocationResult, meta: EncodeMeta): PublicChatCompletionWire {
@@ -46,7 +62,7 @@ export function encodeOpenAiChatPublicResponse(result: ModelInvocationResult, me
   // Use the view for shared fields, then add the public carriers below.
   const { annotations, appendix } = chatSearchOutput(response);
   const shared = encodeReplayableChatSdkResponse({ ...result, responses: [response] });
-  const ordinary = encodeResponse({ ...shared, text: shared.text + appendix }, meta);
+  const { usage, ...ordinary } = encodeResponse({ ...shared, text: shared.text + appendix }, meta);
   const functions = ordinary.choices[0]?.message.tool_calls ?? [];
   let functionIndex = 0;
   const calls: PublicWireToolCall[] = [];
@@ -54,9 +70,9 @@ export function encodeOpenAiChatPublicResponse(result: ModelInvocationResult, me
     if (item.type === "function_call") calls.push(functions[functionIndex++]!);
     if (item.type === "custom_tool_call") calls.push({ id: item.callId, type: "custom", custom: { name: item.name, input: item.input } });
   }
-  return { ...ordinary, choices: ordinary.choices.map((choice) => ({
+  return { ...ordinary, ...(response.usage == null ? {} : { usage }), ...(reportsSchemaFailure(result.fidelity) ? { 'x-tokedex-fidelity-v1': result.fidelity } : {}), choices: ordinary.choices.map((choice) => ({
     ...choice,
-    finish_reason: choice.finish_reason === "stop" && calls.length > 0 && response.termination?.reason !== "error" && response.termination?.reason !== "cancelled" ? "tool_calls" : choice.finish_reason,
+    finish_reason: unnamedReason(response) ?? (choice.finish_reason === "stop" && calls.length > 0 && response.termination?.reason !== "error" && response.termination?.reason !== "cancelled" ? "tool_calls" : choice.finish_reason),
     message: {
       ...choice.message,
       content: choice.message.content === "" && calls.length > 0 ? null : choice.message.content,
@@ -180,6 +196,8 @@ export function createOpenAiChatPublicEventProjector(
       // sequence. Never relabel a canonical failure as `stop`: after a public
       // frame has been committed, the gateway owns the protocol-specific safe
       // error terminal; before commitment this remains fail-closed.
+      // A reason nobody has named is no failure: the answer ends as it does
+      // when it isn't streamed.
       const terminalReason =
         event.type === "response.completed" ||
         event.type === "response.incomplete" ||
@@ -191,8 +209,7 @@ export function createOpenAiChatPublicEventProjector(
         terminalReason === "error" ||
         terminalReason === "cancelled" ||
         terminalReason === "pause" ||
-        terminalReason === "unknown" ||
-        (event.type === "response.incomplete" && terminalReason === undefined);
+        (event.type === "response.incomplete" && endedUnexplained(event.response));
       if (unsuccessfulTerminal) {
         terminal = true;
         throw streamError(`unsuccessful terminal lifecycle: ${event.type}`);
@@ -205,7 +222,7 @@ export function createOpenAiChatPublicEventProjector(
       if ((event.type === "response.output_item.added" || event.type === "response.output_item.done") && event.item.type === "reasoning") {
         const carried = chatReasoningCarrier(event.item, detailIndex);
         if (event.type === "response.output_item.done") details = carried.details;
-        visible = { ...wrapped, event: { ...event, item: carried.item } } as ModelStreamEvent;
+        visible = { ...wrapped, event: { ...event, item: carried.item } };
       } else if (event.type === "response.output_item.added" && event.item.type === "opaque"
         && event.item.dialect === "openai.responses" && event.item.nativeType === "web_search_call"
         && event.item.assistantMessageId !== undefined) {
@@ -222,7 +239,7 @@ export function createOpenAiChatPublicEventProjector(
           chatReasoningCarrier(item, 0).details.length > 0 && output.slice(0, index).some((earlier) => earlier.type !== "reasoning" && earlier.type !== "web_search_call"));
         if (held >= 0)
           throw new FidelityError([{ path: `$.responses[0].output[${held}]`, feature: "interleaved reasoning", fidelity: "unsupported" }]);
-        visible = { ...wrapped, event: { ...event, response: { ...event.response, output: event.response.output.map((item) => chatReasoningCarrier(item, 0).item) } } } as ModelStreamEvent;
+        visible = { ...wrapped, event: { ...event, response: { ...event.response, output: event.response.output.map((item) => chatReasoningCarrier(item, 0).item) } } };
       }
       detailIndex += details.length;
       const deltas = deltaProjector.project(visible);
@@ -279,7 +296,7 @@ export function createOpenAiChatPublicEventProjector(
             if (appendix) frames.push(chunk(meta, { content: appendix }, null));
             if (annotations.length > 0) frames.push(chunk(meta, { annotations }, null));
           }
-          frames.push(chunk(meta, {}, delta.finishReason));
+          frames.push(chunk(meta, {}, ("response" in event ? unnamedReason(event.response) : undefined) ?? delta.finishReason));
         }
         if (delta.usage !== undefined) frames.push(usageFrame(meta, delta.usage));
       }

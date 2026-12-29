@@ -1,4 +1,4 @@
-import { parseSse } from "../../../packages/codecs/dist/shared/sse.js";
+import { parseSse } from "@tokedex/codecs";
 
 const MAX_RESPONSE_BYTES = 1_048_576;
 

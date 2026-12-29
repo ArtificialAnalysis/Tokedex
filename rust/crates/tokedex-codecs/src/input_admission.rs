@@ -1,6 +1,9 @@
 //! Standalone native clients admit attachments from installed per-model authority or explicit declarations.
 use serde_json::Value;
-use std::{collections::BTreeSet, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 use tokedex_catalogue::Catalogue;
 use tokedex_core::{
     canonical_execution::CanonicalClient,
@@ -575,10 +578,29 @@ fn part_kinds(part: &Value, dialect: &str) -> BTreeSet<InputModality> {
     result
 }
 
+/// Whether a Responses caller chose cache placement or its lifetime.
+/// Ignore ordinary affinity keys and markers inside user tool schemas.
+pub fn explicit_cache_requested(request: &Value) -> bool {
+    request["promptCache"].get("mode").is_some()
+        || request["promptCache"].get("ttl").is_some()
+        || crate::foreign_cache::present(request, true)
+}
+
 /// Input kinds carried by canonical content and native stored-prompt variables.
 /// Shared by compiled capability routing and the standalone authority classifier.
 pub fn requested_modalities(request: &Value, dialect: &str) -> BTreeSet<InputModality> {
-    fn parts(value: &Value, dialect: &str, found: &mut BTreeSet<InputModality>) {
+    requested_modality_parts(request, dialect)
+        .into_keys()
+        .collect()
+}
+
+/// Keep the first carrier of each required capability for precise refusals.
+/// An unrelated uploaded document must not change an earlier image error.
+pub fn requested_modality_parts<'a>(
+    request: &'a Value,
+    dialect: &str,
+) -> BTreeMap<InputModality, &'a Value> {
+    fn parts<'a>(value: &'a Value, dialect: &str, found: &mut BTreeMap<InputModality, &'a Value>) {
         match value {
             Value::Array(items) => {
                 for item in items {
@@ -586,12 +608,14 @@ pub fn requested_modalities(request: &Value, dialect: &str) -> BTreeSet<InputMod
                 }
             }
             Value::Object(item) => {
-                found.extend(part_kinds(value, dialect));
+                for kind in part_kinds(value, dialect) {
+                    found.entry(kind).or_insert(value);
+                }
                 if item
                     .get("type")
                     .is_some_and(|kind| kind == "computer_call_output")
                 {
-                    found.insert(InputModality::Image);
+                    found.entry(InputModality::Image).or_insert(value);
                 }
                 for key in ["input", "instructions", "content", "output"] {
                     if let Some(child) = item.get(key) {
@@ -602,7 +626,7 @@ pub fn requested_modalities(request: &Value, dialect: &str) -> BTreeSet<InputMod
             _ => {}
         }
     }
-    let mut found = BTreeSet::new();
+    let mut found = BTreeMap::new();
     parts(request, dialect, &mut found);
     for path in [
         "/prompt/variables",
@@ -615,7 +639,9 @@ pub fn requested_modalities(request: &Value, dialect: &str) -> BTreeSet<InputMod
             .into_iter()
             .flat_map(|variables| variables.values())
         {
-            found.extend(raw_part_kinds(variable, "openai.responses"));
+            for kind in raw_part_kinds(variable, "openai.responses") {
+                found.entry(kind).or_insert(variable);
+            }
         }
     }
     found

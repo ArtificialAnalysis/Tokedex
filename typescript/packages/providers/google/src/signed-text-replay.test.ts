@@ -70,13 +70,19 @@ for (const stream of [false, true]) {
     for (const part of [
       ...['', 7, null, {}, []].map(thoughtSignature => ({ text: 'alpha', thoughtSignature })),
       { text: 'alpha', thoughtSignature: 'SIG==', thought: 'false' },
-      { text: 'alpha', thoughtSignature: 'SIG==', unknown: true },
       { text: 'alpha', thoughtSignature: 'SIG==', functionCall: { name: 'f', args: {} } },
     ]) {
       const provider = google({ apiKey: 'synthetic', fetch: async () => response([part], stream) });
       await assert.rejects(consume(provider, stream), (error: unknown) => error instanceof RouterError
         && error.data.kind === 'Provider' && error.data.invalidResponse === true);
     }
+  });
+
+  test(`direct Google ${stream ? 'streamed' : 'buffered'} keeps signed text beside a member nobody has named`, async () => {
+    const provider = google({ apiKey: 'synthetic', fetch: async () => response([{ text: 'alpha', thoughtSignature: 'SIG==', unknown: true }], stream) });
+    const served = await consume(provider, stream);
+    assert.equal(served.text, 'alpha');
+    assert.ok(JSON.stringify(served.assistant?.replay).includes('SIG=='));
   });
 
   test(`direct Google ${stream ? 'streamed' : 'buffered'} incomplete signed text has no appendable assistant`, async () => {

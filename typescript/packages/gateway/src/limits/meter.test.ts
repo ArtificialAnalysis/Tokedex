@@ -55,6 +55,18 @@ const dropped: RouterErrorData = { kind: 'Network', subkind: 'Timeout', provider
 describe('the spend meter', () => {
 
 
+  it('charges only the successful attempt after a bare HTTP 404', () => {
+    const { observer, settled, meter } = harness();
+    chat(observer, [
+      { stage: 'pre-submit', request: {} },
+      { stage: 'error', durationMs: 1, error: { ...refused, subkind: 'BadRequest', statusCode: 404, message: '' } },
+      { stage: 'pre-submit', request: {}, routeIndex: 1 },
+      { stage: 'completion', durationMs: 5, response: { usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } } },
+    ]);
+    meter.finish();
+    assert.deepEqual(settled.map(({ pricing, costNanoUsd }) => [pricing, costNanoUsd]), [['none', 0], ['priced', 3_000_000]]);
+  });
+
   it('charges a failover\'s refused or unreached attempt nothing, estimates a dropped one, and settles each once', () => {
     const { observer, settled, meter } = harness();
     const unreached: RouterErrorData = { kind: 'Network', subkind: 'ConnectionRefused', provider: 'openai', model: 'gpt-test', message: 'refused' };

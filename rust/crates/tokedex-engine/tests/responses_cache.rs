@@ -166,3 +166,38 @@ async fn ordinary_factory_cannot_issue_compiled_cache_breakpoints() {
     );
     assert!(http.0.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn a_raw_extension_is_sent_to_openai_as_it_came() {
+    let (model, _, reference) = selected();
+    let http = Arc::new(Recorded(Mutex::new(vec![])));
+    let router = Router::new(RouterOptions {
+        credentials: Some(Arc::new(move |name| {
+            (name == reference).then(|| "obvious-fixture-key".into())
+        })),
+        transport: Some(http.clone()),
+        ..Default::default()
+    })
+    .unwrap();
+    for raw in [
+        json!({"store": true}),
+        json!({"store": false, "fixture_field": 1}),
+    ] {
+        let request = json!({"model": model, "input": "Hi", "fidelity": "strict",
+            "extensions": {"openai.responses": raw}});
+        router
+            .respond(CanonicalResponseRequest::from_value(request).unwrap())
+            .await
+            .unwrap();
+        let sent = http.0.lock().unwrap().pop().unwrap();
+        assert_eq!(sent.get("store"), raw.get("store"));
+        assert_eq!(sent.get("fixture_field"), raw.get("fixture_field"));
+    }
+    // An omitted store stays omitted.
+    let request = json!({"model": model, "input": "Hi"});
+    router
+        .respond(CanonicalResponseRequest::from_value(request).unwrap())
+        .await
+        .unwrap();
+    assert!(http.0.lock().unwrap()[0].get("store").is_none());
+}

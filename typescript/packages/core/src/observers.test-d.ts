@@ -3,12 +3,13 @@
 // shuffled between stages), this file stops compiling.
 
 import type { ChatDelta, ChatRequest, ChatResponse } from './types.js';
-import type { CanonicalResponseRequest, ModelInvocationResult, ModelStreamEvent } from './ir/types.js';
+import type { CanonicalResponseRequest } from './ir/request.js';
+import type { ModelInvocationResult } from './ir/response.js';
+import type { ModelStreamEvent } from './ir/stream-events.js';
 import type { Route } from './router.js';
 import type { RouterErrorData } from './errors.js';
 import type { LifecycleEvent, LifecycleObserver, RouterLifecycleEvent } from './observers.js';
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _narrowing: LifecycleObserver = (event) => {
   switch (event.stage) {
     case 'route-select': {
@@ -66,7 +67,6 @@ const _narrowing: LifecycleObserver = (event) => {
 // Base fields are present on every variant — pulled out before the switch
 // without needing to narrow first. Load-bearing test for the
 // "pre-flattened base" design call.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _baseAccess: LifecycleObserver = (event) => {
   const providerName: string = event.providerName;
   const model: string = event.model;
@@ -83,7 +83,6 @@ const _baseAccess: LifecycleObserver = (event) => {
 // Bad payload access — uncommenting these lines SHOULD break the build,
 // proving the discriminated-union narrowing is load-bearing.
 //
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _wrongPayload: LifecycleObserver = (event) => {
   if (event.stage === 'route-select') {
     // @ts-expect-error — `request` does not exist on the route-select variant
@@ -98,12 +97,10 @@ const _wrongPayload: LifecycleObserver = (event) => {
 };
 
 // Stage strings are typed as the union literal — typos caught at compile.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _stageLiteralCheck: LifecycleEvent['stage'] = 'route-select';
 
 // Canonical-aware observers opt into both protocol variants explicitly. A
 // broad observer remains assignable to RouterConfig's legacy-default slot.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _canonicalNarrowing: LifecycleObserver<RouterLifecycleEvent> = (event) => {
   if (!('protocol' in event)) return;
   if (event.stage === 'pre-submit') {
@@ -120,5 +117,4 @@ const _canonicalNarrowing: LifecycleObserver<RouterLifecycleEvent> = (event) => 
   }
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _canonicalObserverInLegacyDefaultSlot: LifecycleObserver = _canonicalNarrowing;

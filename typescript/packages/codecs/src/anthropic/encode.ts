@@ -2,7 +2,7 @@ import type { ChatResponse, EncodeMeta, FinishReason, ToolCall, Usage } from '@t
 import { normalizeToolCallSignature } from '../shared/tool-call-signature.js';
 
 // Buffered ChatResponse compatibility for direct SDK and conformance consumers.
-// The gateway variants' Messages paths use compiled-native.ts and public-canonical.ts.
+// The gateway variants' Messages paths use native/ and public-canonical.ts.
 
 export type AnthropicContentBlockWire =
   | { readonly type: 'text'; readonly text: string }

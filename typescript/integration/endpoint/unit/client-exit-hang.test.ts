@@ -1,27 +1,19 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { test } from "vitest";
-
-import {
-  copilotAnnouncedExit,
-  copilotTerminalFailure,
-} from "../clients/copilot.ts";
 import { AgentCliSmokeError, runProcess } from "../clients/process.ts";
-import {
-  FIDELITY_RULES,
-  expectedPublicReason,
-} from "../matrix/expected-errors.ts";
-import { boundedFailureReason, errorDetails } from "../report/classify.ts";
+import { errorDetails } from "../report/classify.ts";
 import { CLIENT_EXIT_HANG, CLIENT_EXIT_LINGER } from "../report/run-kind.ts";
 import { openRequestBudget } from "../run/request-budget.ts";
-import {
-  clientExitHangRefusal,
-  failureRowAfterExitHang,
-  gatewayRefusalFailure,
-} from "../run/run.ts";
+import { clientExitHangRefusal, failureRowAfterExitHang } from "../run/run.ts";
 import { closeServer, listenLoopback } from "../targets/http.ts";
 import type { RequestBudget } from "../run/request-budget.ts";
-import { fixtureValue } from "./fixture-values.ts";
+
+const terminalFailure = (line: string) => line === SESSION_ERROR;
+function announcedExit(line: string) {
+  const event = JSON.parse(line);
+  return event.type === "result" ? event.exitCode : undefined;
+}
 
 const SESSION_ERROR = JSON.stringify({
   type: "session.error",
@@ -98,24 +90,12 @@ function recordedBudget(
   } as unknown as RequestBudget;
 }
 
-test("Copilot's session.error line is its terminal failure event", () => {
-  assert.equal(copilotTerminalFailure(SESSION_ERROR), true);
-  for (const line of [
-    '{"type":"model.turn_failed"}',
-    '{"type":"result"}',
-    "session.error",
-    "",
-  ]) {
-    assert.equal(copilotTerminalFailure(line), false, line);
-  }
-});
-
 test("a client that does not exit after its terminal failure event is stopped after the grace period", async () => {
   const error = await runProcess(
     process.execPath,
     ["-e", stalledClient(false)],
     {
-      terminalFailureEvent: copilotTerminalFailure,
+      terminalFailureEvent: terminalFailure,
       exitGraceMs: 200,
       processTimeoutMs: 60_000,
       shutdownTimeoutMs: 1_000,
@@ -138,7 +118,7 @@ test("a client that exits after its terminal failure event fails as before", asy
   const error = await runProcess(
     process.execPath,
     ["-e", stalledClient(true)],
-    { terminalFailureEvent: copilotTerminalFailure, exitGraceMs: 5_000 },
+    { terminalFailureEvent: terminalFailure, exitGraceMs: 5_000 },
   ).then(
     () => assert.fail("the failing client resolved"),
     (caught: unknown) => caught,
@@ -148,28 +128,14 @@ test("a client that exits after its terminal failure event fails as before", asy
   assert.match(error.message, /failed \(exit 1\)/u);
 });
 
-test("Copilot's result line announces the exit code it is about to exit with", () => {
-  assert.equal(copilotAnnouncedExit(resultEvent(1)), 1);
-  assert.equal(copilotAnnouncedExit(resultEvent(0)), 0);
-  for (const line of [
-    '{"type":"result"}',
-    '{"type":"result","exitCode":"1"}',
-    SESSION_ERROR,
-    "result",
-    "",
-  ]) {
-    assert.equal(copilotAnnouncedExit(line), undefined, line);
-  }
-});
-
 test("a client that announced its failed exit and lingers fails as that exit, marked as lingering", async () => {
   const lines = [SESSION_ERROR, resultEvent(1)];
   const error = await runProcess(
     process.execPath,
     ["-e", lingeringClient(lines)],
     {
-      terminalFailureEvent: copilotTerminalFailure,
-      announcedExit: copilotAnnouncedExit,
+      terminalFailureEvent: terminalFailure,
+      announcedExit: announcedExit,
       exitGraceMs: 200,
       processTimeoutMs: 60_000,
       shutdownTimeoutMs: 1_000,
@@ -194,7 +160,7 @@ test("a client that announced success and lingers succeeds with its output", asy
     process.execPath,
     ["-e", lingeringClient(lines)],
     {
-      announcedExit: copilotAnnouncedExit,
+      announcedExit: announcedExit,
       exitGraceMs: 200,
       processTimeoutMs: 60_000,
       shutdownTimeoutMs: 1_000,
@@ -327,46 +293,6 @@ test("a hung client's cell is not marked unless the gateway's last answer was th
   }
 });
 
-test("the gateway's refusal matches the cell's expected-error rule, and the hang message does not", () => {
-  // A maker-prefixed slug the strict Copilot Messages budget refusal is expected on.
-  const slug = fixtureValue(
-    FIDELITY_RULES.find(
-      (rule) =>
-        rule.publicReason === "reasoning-control-unadmitted" &&
-        rule.clients.includes("copilot-cli") &&
-        rule.fidelities?.length === 1 &&
-        rule.fidelities[0] === "strict",
-    )?.slugs.find((candidate) => candidate.includes("/")),
-  );
-  const row = (reason: string, status: number | undefined) => ({
-    cell_id: `agent-native-compaction::copilot-cli::messages::${slug}::strict`,
-    scenario: "agent-native-compaction",
-    client: "copilot-cli",
-    protocol: "messages",
-    slug,
-    fidelity: "strict",
-    target_kind: "worker-compiled",
-    target_runtime: "compiled",
-    fidelity_header: "honoured",
-    classification: "gateway_admission_failure",
-    reason,
-    http_status: status,
-  });
-  const details = errorDetails(
-    gatewayRefusalFailure({ status: 422, body: GATEWAY_REFUSAL }),
-  );
-  assert.equal(
-    expectedPublicReason(
-      row(boundedFailureReason(details.output), details.status) as never,
-    ),
-    "reasoning-control-unadmitted",
-  );
-  assert.equal(
-    expectedPublicReason(row(HANG_MESSAGE, undefined) as never),
-    undefined,
-  );
-});
-
 test("a refusal followed by a request the gateway dropped is not a hang after the refusal", async () => {
   let requests = 0;
   const upstream = createServer((request, response) => {
@@ -402,26 +328,4 @@ test("a refusal followed by a request the gateway dropped is not a hang after th
     upstream.closeAllConnections();
     await closeServer(upstream);
   }
-});
-
-test("Copilot's terminal error survives a trailing usage checkpoint", async () => {
-  const output = [
-    SESSION_ERROR,
-    JSON.stringify({
-      type: "session.usage_checkpoint",
-      padding: "x".repeat(5000),
-    }),
-  ].join("\n");
-  await assert.rejects(
-    runProcess(
-      process.execPath,
-      ["-e", `console.log(${JSON.stringify(output)}); process.exitCode = 1`],
-      {
-        terminalFailureEvent: copilotTerminalFailure,
-      },
-    ),
-    (error: unknown) =>
-      error instanceof AgentCliSmokeError &&
-      error.message.includes(SESSION_ERROR),
-  );
 });

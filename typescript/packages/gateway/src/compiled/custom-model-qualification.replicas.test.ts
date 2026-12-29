@@ -181,8 +181,8 @@ describe('shared public qualification persists four ordinary native settlements 
     console.log(JSON.stringify({ phase: 'two-replicas', nativeCalls: calls - before, secondSuiteCalls: 0, staleOwnerEnabled: false }));
   });
   test('restart retains the unresolved claim and refuses replay with an actionable cause', async () => {
-    const restarted = await startStandaloneServer({ store: peerBackends!.configStore, baseEnv: env, backends: peerBackends!, compiled: installed,
-      custody: testCredentialCustody(), userManagement: await accessStoresOf(peerBackends!), manualPolls: true, dataPlane: { warn: () => undefined, logger: () => undefined } });
+    const restarted = await startStandaloneServer({ store: peerBackends.configStore, baseEnv: env, backends: peerBackends, compiled: installed,
+      custody: testCredentialCustody(), userManagement: await accessStoresOf(peerBackends), manualPolls: true, dataPlane: { warn: () => undefined, logger: () => undefined } });
     servers.push(restarted);
     const state = (await backends.configStore.read())!;
     assert.ok(state.qualificationClaims!.some((claim) => claim.publicModelId === 'synthetic-concurrent'));

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import type { CanonicalResponseRequest } from './types.js';
+import type { CanonicalResponseRequest } from './request.js';
 import {
   assertNativeRequestPreservationPermit,
   issueNativeRequestPreservationMarker,

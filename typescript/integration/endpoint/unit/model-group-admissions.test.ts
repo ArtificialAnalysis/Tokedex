@@ -46,7 +46,11 @@ const CANDIDATE_AUTHORITY: CompiledAuthorityDocument = {
     providerId: "fixture-provider",
     upstreamModelId: `${deploymentId}-upstream`,
     operations: [
-      { operationId: "chat.completions", effectiveBehaviorBindings: [] },
+      {
+        operationId: "chat.completions",
+        providerDialectId: DIALECT,
+        effectiveBehaviorBindings: [],
+      },
     ],
   })),
   deploymentGroups: FAST.map((groupId, index) => ({

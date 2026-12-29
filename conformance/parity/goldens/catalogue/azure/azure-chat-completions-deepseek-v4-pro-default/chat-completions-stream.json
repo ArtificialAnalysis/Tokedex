@@ -28,6 +28,7 @@
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "azure-chat-completions--DeepSeek-V4-Pro--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"azure:openai-chat\"}",
           "x-tokedex-model": "DeepSeek-V4-Pro",
           "x-tokedex-provider": "azure",
           "x-tokedex-strategy": "routing.single.v1"

@@ -1,8 +1,8 @@
 // The events API reads the journal in work bounded by what it answers, never
-// by what the journal holds. Each list page, detail and stream poll used to
-// read and parse every retained segment (up to the 256 MiB cap) on the event
-// loop. The proof is the bytes the journal reads from disk per request,
-// against a journal of several MiB spread over many segments.
+// by what the journal holds: parsing every retained segment (up to the 256 MiB
+// cap) for a list page, detail or stream poll would block the event loop. The
+// proof is the bytes the journal reads from disk per request, against a journal
+// of several MiB spread over many segments.
 
 import { strict as assert } from 'node:assert';
 import fs, { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

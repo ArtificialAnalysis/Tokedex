@@ -34,7 +34,7 @@ def _group(omissions: list[str]) -> Json:
 
 def _prepare(request: Json, omissions: list[str]) -> bool:
     group = _group(omissions)
-    return prepare_chat_history(request, group, group["operations"][0])
+    return prepare_chat_history(request, group, group["operations"][0], "strict")
 
 
 def _request(ingress: Json, *, item: bool) -> Json:

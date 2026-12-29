@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { ModelInvocationResult, OutputItem } from '@tokedex/core/ir';
-import { compiledAnthropicMessagesBinding, compiledOpenAiChatBinding, dialectErrorEncodings, type GatewayDialectBinding } from './standard-bindings.js';
+import { compiledAnthropicMessagesBinding, compiledOpenAiChatBinding, dialectErrorEncodings } from './standard-bindings.js';
 import type { CompiledPublicError } from './errors.js';
 
 test('compiled Anthropic binding uses the native ordered codec, not the legacy Chat bridge', () => {
@@ -65,7 +65,7 @@ test('the gateway captures each dialect\'s error encoding once, so a caller\'s l
 
 test('a streaming binding without a stream error encoder is refused', () => {
   const { errors: _errors, ...bare } = compiledOpenAiChatBinding();
-  assert.throws(() => dialectErrorEncodings([bare as GatewayDialectBinding]), /streaming binding a stream encoder/u);
+  assert.throws(() => dialectErrorEncodings([bare]), /streaming binding a stream encoder/u);
 });
 
 test('two bindings for one dialect must share one error encoding', () => {

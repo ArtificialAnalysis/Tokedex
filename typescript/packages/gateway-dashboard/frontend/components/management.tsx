@@ -12,6 +12,7 @@ import * as client from '../../src/client.js';
 import { ROUTER_PREFIX } from '../../src/model-choice.js';
 import { ROUTERS_TEXT } from '../../src/user-management/shared.js';
 import { ALL_WORKSPACES } from '../../src/user-management/workspaces.js';
+import { replaceQuery, useAddressText } from './address.js';
 import { CompiledModels } from './compiled-models.js';
 import { useGateway } from './gateway.js';
 import {
@@ -179,14 +180,12 @@ function ManagementPage({ kind, access }: { kind: ManagementKind; access: Manage
   const router = useRouter();
   const queryFilter = typeof router.query.q === 'string' ? router.query.q : '';
   const queryProvider = typeof router.query.provider === 'string' ? router.query.provider : '';
-  const [filter, setFilter] = useState(queryFilter);
-  const [provider, setProvider] = useState(queryProvider);
-  useEffect(() => setFilter(queryFilter), [queryFilter]);
-  useEffect(() => setProvider(queryProvider), [queryProvider]);
+  const filter = useAddressText(queryFilter);
+  const provider = useAddressText(queryProvider);
   function changeQuery(name: 'q' | 'provider', value: string) {
-    (name === 'q' ? setFilter : setProvider)(value);
-    const { [name]: _dropped, ...rest } = router.query;
-    void router.replace({ pathname: router.pathname, query: value === '' ? rest : { ...rest, [name]: value } }, undefined, { shallow: true });
+    const box = name === 'q' ? filter : provider;
+    box.change(value);
+    box.wrote(value, replaceQuery({ [name]: value }));
   }
   useEffect(() => {
     setMinted(null);
@@ -335,7 +334,7 @@ function ManagementPage({ kind, access }: { kind: ManagementKind; access: Manage
         <Loading />
       ) : kind === 'models' && compiledInventory ? (
         <>
-        {filter.trim().toLowerCase().startsWith(ROUTER_PREFIX) && (
+        {filter.value.trim().toLowerCase().startsWith(ROUTER_PREFIX) && (
           <div className="explainer" id="routers-note">
             <p>
               <strong>Routers.</strong> {ROUTERS_TEXT}
@@ -349,9 +348,9 @@ function ManagementPage({ kind, access }: { kind: ManagementKind; access: Manage
         )}
         <CompiledModels
           readOnly={readOnly}
-          filter={filter}
+          filter={filter.value}
           onFilterChange={(value) => changeQuery('q', value)}
-          provider={provider}
+          provider={provider.value}
           onProviderChange={(value) => changeQuery('provider', value)}
           groups={compiledInventory.groups}
           modelGroupInventory={compiledInventory.modelGroupInventory}

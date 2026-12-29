@@ -23,9 +23,9 @@ import type { LookupAddress } from 'node:dns';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Hono, type Context, type MiddlewareHandler } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { InMemoryKeyWrapper } from '@tokedex/credential-envelope';
-import { createInMemoryAccessStore, createInMemoryObservabilityStore, type AccessStore, type ObservabilityWriteStore, type SpendAlertStore, type SpendStore, type StoredEntity } from '@tokedex/ports';
+import { createInMemoryAccessStore, createInMemoryObservabilityStore, type AccessStore, type SpendAlertStore, type SpendStore, type StoredEntity } from '@tokedex/ports';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { initializeAdminState } from '../compiled/admin-lifecycle.js';
 import { qualifiedOperatorFixtureState } from '../compiled/operator/qualification.fixtures.js';
@@ -171,14 +171,14 @@ export function userEntity(id: `usr_${string}`, displayName: string): Omit<Store
 /** A role assignment as the identity namespace stores it; `expiresAt` is the role's end, when it has one. */
 export function assignmentEntity(id: string, userId: `usr_${string}`, role: string, scope: RoleAssignment['scope'] = {}, expiresAt: number | null = null): Omit<StoredEntity, 'recordRevision'> {
   const body: Omit<RoleAssignment, 'id'> = { userId, role, scope, source: 'manual', providerId: null, expiresAt, createdAt: T0, createdBy: { kind: 'master_key', id: null } };
-  return entity('role_assignment', id, body as unknown as Record<string, unknown>);
+  return entity('role_assignment', id, body);
 }
 
 /** A project workspace as the workspaces namespace stores it. */
 export function workspaceEntity(id: string, name: string, options: { readonly status?: WorkspaceRecord['status']; readonly idpBindings?: WorkspaceRecord['idpBindings'] } = {}): Omit<StoredEntity, 'recordRevision'> {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const record = { ...defaultWorkspace(), slug, name, purpose: 'project' as const, status: options.status ?? 'active', idpBindings: options.idpBindings ?? [], createdAt: T0 };
-  return { ...entity('workspace', id, serializeWorkspace(record) as Record<string, unknown>), namespace: 'workspaces', uniqueKey: `slug:${slug}`, status: record.status };
+  return { ...entity('workspace', id, serializeWorkspace(record)), namespace: 'workspaces', uniqueKey: `slug:${slug}`, status: record.status };
 }
 
 /**

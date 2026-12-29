@@ -1,3 +1,4 @@
+import { itemsWithoutCacheBreakpoints } from '@tokedex/codecs/google';
 import {
   CanonicalInputSchema,
   assertCredentialAffinity,
@@ -19,16 +20,15 @@ import {
   type ToolArgumentDefaults,
   type ToolDefinition,
 } from '@tokedex/core/ir';
-import { parseServingSelection } from '../catalogue/serving-selection.js';
-import type { CompiledServingReceipt, CompiledDeploymentServingReceipt } from '../catalogue/compiled-groups.js';
+import { parseServingSelection } from '../contracts/serving-selection.js';
+import type { CompiledServingReceipt, CompiledDeploymentServingReceipt } from '../contracts/receipts.js';
 import {
   MAX_RESPONSE_CONTINUATION_RECORD_BYTES,
   PublicToolTurnTooLargeError,
-  ResponseContinuationCapacityError,
   ResponseContinuationCorruptError,
   ResponseContinuationKeyError,
   assertResponseContinuationKey,
-} from './response-store.js';
+} from './response-store-limits.js';
 
 /**
  * A shared, owner-bound immutable record for one public assistant tool turn.
@@ -200,6 +200,7 @@ export interface PublicToolReplayVisibleTurn {
     readonly callId: string;
     readonly output: string | readonly InputContentPart[];
     readonly isError?: boolean | null;
+    readonly name?: string | null;
   }[];
 }
 
@@ -431,22 +432,8 @@ function publicCallArguments(call: ClientToolCall, clientDialectId: string): str
   }
 }
 
-function hasPromptCacheBreakpoint(items: readonly InputItem[]): boolean {
-  const hasPart = (parts: unknown): boolean => (
-    Array.isArray(parts) && parts.some((part) => (
-      typeof part === 'object' && part !== null && !Array.isArray(part)
-      && (part as { readonly promptCacheBreakpoint?: unknown }).promptCacheBreakpoint !== undefined
-    ))
-  );
-  return items.some((item) => {
-    if (item.type === 'message') return hasPart(item.content);
-    if (isClientToolResult(item)) return hasPart(item.output);
-    return false;
-  });
-}
-
 function assertNoAmbiguousCache(items: readonly InputItem[]): void {
-  if (hasPromptCacheBreakpoint(items)) {
+  if (itemsWithoutCacheBreakpoints(items) !== items) {
     throw new TypeError('Public tool replay cache boundaries require an explicit semantic mapping.');
   }
 }
@@ -829,6 +816,14 @@ function projectChatOrMessagesAssistantTurn(
       projected.push(visibleCall);
     }
   }
+  // Chat has one text per message, so text a call interrupted comes back joined and before the calls.
+  if (nativeTurn.authority.clientDialectId === 'openai.chat-completions' && content.length > 1) {
+    const text = content.map((part) => part.text).join('');
+    content.splice(0, content.length, Object.freeze({ type: 'output_text', text }));
+    projected.splice(0, projected.length,
+      { type: 'message', role: 'assistant', assistantMessageId, content: [{ type: 'output_text', text, annotations: [] }] },
+      ...projected.filter((item) => item.type !== 'message'));
+  }
   const visibleHistory = CanonicalInputSchema.parse([...publicInput, ...projected]);
   if (!Array.isArray(visibleHistory)) throw new TypeError('Public tool replay visible history is invalid.');
   return Object.freeze({ visibleHistory: Object.freeze(visibleHistory), visibleContent: Object.freeze(content), publicAssistantMessageId: assistantMessageId });
@@ -901,14 +896,16 @@ function assertVisibleTurn(record: PublicToolTurnRecord, turn: PublicToolReplayV
       if (!Array.isArray(parsed)) throw new TypeError('Public tool replay result is invalid.');
       assertNoAmbiguousCache(parsed);
     }
+    const name = result.name == null ? {} : { name: result.name };
     if (call.custom === true) {
-      results.push({ type: 'custom_tool_call_output', callId: call.nativeCallId, output: result.output });
+      results.push({ type: 'custom_tool_call_output', callId: call.nativeCallId, output: result.output, ...name });
       continue;
     }
     results.push({
       type: 'function_call_output',
       callId: call.nativeCallId,
       output: result.output,
+      ...name,
       ...(result.isError === undefined ? {} : { isError: result.isError }),
     });
   }
@@ -1157,7 +1154,7 @@ interface ExtractedPublicToolTurn {
   readonly assistantMessageId: string;
   readonly content: { readonly type: 'output_text'; readonly text: string }[];
   readonly toolCalls: PublicToolReplayVisibleCall[];
-  readonly results: { readonly callId: string; readonly output: string | readonly InputContentPart[]; readonly isError?: boolean | null }[];
+  readonly results: PublicToolReplayVisibleTurn['results'][number][];
 }
 
 function isPublicToolCandidate(value: string): boolean {
@@ -1201,6 +1198,7 @@ function extractPublicToolReplayRequest(input: readonly InputItem[]): {
         callId: item.callId,
         output: item.output,
         ...(item.type === 'custom_tool_call_output' || item.isError === undefined ? {} : { isError: item.isError }),
+        ...(item.name == null ? {} : { name: item.name }),
       });
       lastReplayIndex = index;
     }

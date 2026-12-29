@@ -1,4 +1,4 @@
-import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import { createConsumer } from './engine-consumer.mjs';

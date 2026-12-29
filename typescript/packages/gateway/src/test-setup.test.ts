@@ -91,10 +91,9 @@ describe('test hermeticity: network egress trap', () => {
   });
 
   it('offers no per-request fetch injection point at all', async () => {
-    // This used to assert that ctx.fetch was silently IGNORED. It was removed
-    // instead: a declared-but-unread injection point is a trap, not an API —
-    // the field's presence gave callers every reason to believe injecting there
-    // worked, and the request went to the real provider instead.
+    // RequestContext must not declare `fetch`. No provider reads one there, so
+    // callers would believe injecting it works while the request went to the real
+    // provider instead.
     //
     // The assertion is static, which is the only place it can be enforced: if
     // someone re-adds `fetch` to RequestContext, this @ts-expect-error becomes
@@ -128,10 +127,39 @@ describe('test hermeticity: network egress trap', () => {
     assert.equal(await response.text(), 'pong');
   });
 
+  it('blocks a redirect that leaves this machine', async () => {
+    for (const path of ['/leave', '/leave-disguised']) {
+      await assert.rejects(fetch(`${local.url}${path}`), (error: unknown) => {
+        const { cause } = error as { cause?: Error };
+        assert.equal(cause?.name, 'TestNetworkEgressError', `${path}: ${String(cause)}`);
+        assert.ok(cause.message.includes(`${redirects[path]} `), cause.message);
+        return true;
+      });
+    }
+  });
+
+  it('follows a redirect that stays on this machine, and hands a manual one back', async () => {
+    assert.equal(await (await fetch(`${local.url}/stay`)).text(), 'pong');
+    const manual = await fetch(`${local.url}/leave`, { redirect: 'manual' });
+    assert.equal(manual.status, 302);
+    assert.equal(manual.headers.get('location'), 'http://provider.invalid/v1');
+  });
+
+  const redirects: Record<string, string> = {
+    '/leave': 'http://provider.invalid/v1',
+    // Resolved as a URL of its own, this path names the host `localhost`.
+    '/leave-disguised': 'http://provider.invalid//localhost/v1',
+    '/stay': '/ping',
+  };
   let local: { url: string; close: () => Promise<void> };
 
   beforeAll(async () => {
-    const server: Server = createServer((_request, res) => {
+    const server: Server = createServer((request, res) => {
+      const location = redirects[request.url ?? ''];
+      if (location !== undefined) {
+        res.writeHead(302, { location }).end();
+        return;
+      }
       res.writeHead(200, { 'content-type': 'text/plain' });
       res.end('pong');
     });

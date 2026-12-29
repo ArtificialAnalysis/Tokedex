@@ -33,8 +33,6 @@ import { fileURLToPath } from 'node:url';
 /** A retired serving module. A `path` ending in `/` covers a directory. */
 export interface LegacyModule {
   readonly path: string;
-  /** Kept files under a directory entry. */
-  readonly except?: readonly string[];
   /** Only these exports are legacy; the rest of the module stays. */
   readonly names?: readonly string[];
   /** The retired module group, for example "resolve/*". */
@@ -70,10 +68,10 @@ export function repoPath(path: string): string {
 
 // Retired engine serving modules that must not return to compiled execution.
 export const LEGACY_ENGINE_MODULES: readonly LegacyModule[] = [
-  { path: 'dialects/', except: ['dialects/fidelity.ts'], row: 'dialects/* except fidelity.ts' },
+  { path: 'dialects/', row: 'dialects/*' },
   { path: 'policy/', row: 'policy/*, admit/*' },
   { path: 'admit/', row: 'policy/*, admit/*' },
-  { path: 'resolve/', except: ['resolve/provider-descriptors.ts', 'resolve/environment.ts'], row: 'resolve/* except provider-descriptors.ts' },
+  { path: 'resolve/', row: 'resolve/*' },
   ...['select', 'filters', 'estimator', 'strategies', 'executor', 'chain'].map((name) => ({
     path: `router/${name}.ts`,
     row: 'router/select.ts, filters.ts, estimator.ts, strategies.ts, executor.ts, chain.ts',
@@ -179,7 +177,7 @@ function legacyEntry(file: string, name: string, root: string, table: readonly L
   const path = relative(root, file).split('\\').join('/');
   if (path.startsWith('..')) return undefined;
   return table.find((entry) => {
-    const covered = entry.path.endsWith('/') ? path.startsWith(entry.path) && !(entry.except ?? []).includes(path) : path === entry.path;
+    const covered = entry.path.endsWith('/') ? path.startsWith(entry.path) : path === entry.path;
     return covered && (entry.names === undefined || name === '*' || entry.names.includes(name));
   });
 }

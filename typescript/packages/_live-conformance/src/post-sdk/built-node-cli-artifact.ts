@@ -58,12 +58,12 @@ export async function reservePort(): Promise<number> {
 }
 
 export async function writeCompiledStore(home: string, port = 0): Promise<void> {
-  const { createInstalledCompiledGatewayAuthority } = await import(new URL('../../../gateway/dist/compiled/installed-authority.js', import.meta.url).href);
+  const { createInstalledCompiledGatewayAuthority } = await import('../../../gateway/src/compiled/installed-authority.js');
   const installed = createInstalledCompiledGatewayAuthority();
   // The installed baseline is one frozen value shared by every reader. Each
   // process's home, config and store are written from it independently.
   const generated = installed.initialAdminConfiguration;
-  const { computeMasterKeyVerifier } = await import(new URL('../../../gateway/dist/auth/master-key.js', import.meta.url).href);
+  const { computeMasterKeyVerifier } = await import('../../../gateway/src/auth/master-key.js');
   await writeFile(
     join(home, 'state.json'),
     JSON.stringify({
@@ -78,8 +78,8 @@ export async function writeCompiledStore(home: string, port = 0): Promise<void> 
       adminConfiguration: generated.adminConfiguration,
     }),
   );
-  const { createFileDocumentPairStore } = await import(new URL('../../../gateway/dist/config/file-document-pair.js', import.meta.url).href);
-  const { createSplitConfigStore } = await import(new URL('../../../gateway/dist/config/split-store.js', import.meta.url).href);
+  const { createFileDocumentPairStore } = await import('../../../gateway/src/config/file-document-pair.js');
+  const { createSplitConfigStore } = await import('../../../gateway/src/config/split-store.js');
   const store = createSplitConfigStore(createFileDocumentPairStore(join(home, '.tokedex', 'config.json')), { TOKEDEX_VERIFIER_ROOT: VERIFIER_ROOT }, installed);
   const state = JSON.parse(await (await import('node:fs/promises')).readFile(join(home, 'state.json'), 'utf8')) as Parameters<typeof store.write>[0];
   await store.write(state);

@@ -129,7 +129,7 @@ describe('OpenAI-compatible host rows', () => {
     // Without them the same options are sent.
     await respond(router, { model: 'host-model', input: 'Hi', tools, providerOptions: { other: { meta: { tool_choice: 'auto' } } } });
     assert.equal(bodies[0]?.['tool_choice'], 'auto');
-    assert.equal(Object.hasOwn(bodies[0]!, 'stop'), false);
+    assert.equal(Object.hasOwn(bodies[0], 'stop'), false);
   });
 
 
@@ -197,7 +197,7 @@ describe('OpenAI-compatible host rows', () => {
     const { provider, calls } = hostClient('wafer', 'https://pass.wafer.ai');
     await send(provider, REPLAY);
     assert.equal(calls[0]?.url, 'https://pass.wafer.ai/v1/chat/completions');
-    assert.deepEqual(Object.fromEntries(calls[0]!.headers), {
+    assert.deepEqual(Object.fromEntries(calls[0].headers), {
       authorization: 'Bearer test-key', 'content-type': 'application/json',
     });
     const assistant = (calls[0]?.body['messages'] as Record<string, unknown>[])[1];
@@ -229,11 +229,11 @@ describe('OpenAI-compatible host rows', () => {
     const { provider, calls } = hostClient('digitalocean', 'https://inference.do-ai.run');
     await send(provider, { ...REPLAY, maxOutputTokens: 20 });
     assert.equal(calls[0]?.url, 'https://inference.do-ai.run/v1/chat/completions');
-    assert.deepEqual(Object.fromEntries(calls[0]!.headers), {
+    assert.deepEqual(Object.fromEntries(calls[0].headers), {
       authorization: 'Bearer test-key', 'content-type': 'application/json',
     });
     assert.equal(calls[0]?.body['max_completion_tokens'], 20);
-    assert.equal(Object.hasOwn(calls[0]!.body, 'max_tokens'), false);
+    assert.equal(Object.hasOwn(calls[0].body, 'max_tokens'), false);
     const assistant = (calls[0]?.body['messages'] as Record<string, unknown>[])[1];
     assert.equal(assistant?.['reasoning_content'], 'thought');
     assert.equal(assistant?.['reasoning'], undefined);
@@ -502,22 +502,6 @@ describe('DeepInfra', () => {
     });
   });
 
-
-  for (const [label, message, usage, expected] of [
-    [
-      'a cached DeepSeek V4.1 Flash answer with null message fields',
-      { role: 'assistant', content: 'yes', reasoning_content: null, name: null, tool_calls: null },
-      { prompt_tokens: 3965, total_tokens: 3967, completion_tokens: 2, estimated_cost: 3.4468e-05, prompt_tokens_details: { cached_tokens: 3840, cache_write_tokens: null }, completion_tokens_details: { reasoning_tokens: 0 } },
-      { inputTokens: 3965, cachedTokens: 3840, outputTokens: 2, reasoningTokens: 0, reasoning: [] },
-    ],
-    [
-      'a Qwen3.8 Flash answer counting reasoning inside completion_tokens',
-      { role: 'assistant', content: 'ok', reasoning_content: 'The user wants one word.', name: null, tool_calls: null },
-      { prompt_tokens: 68, total_tokens: 105, completion_tokens: 37, estimated_cost: 2.1818e-05, prompt_tokens_details: { cached_tokens: 0, cache_write_tokens: null }, completion_tokens_details: { reasoning_tokens: 34, text_tokens: 37 } },
-      { inputTokens: 68, cachedTokens: 0, outputTokens: 37, reasoningTokens: 34, reasoning: ['The user wants one word.'] },
-    ],
-  ] as const) {
-  }
 });
 
 describe('CoreWeave', () => {
@@ -529,7 +513,7 @@ describe('CoreWeave', () => {
     const { provider, calls } = hostClient('coreweave', 'https://api.inference.wandb.ai');
     await send(provider, { ...REPLAY, maxOutputTokens: 17 });
     assert.equal(calls[0]?.url, 'https://api.inference.wandb.ai/v1/chat/completions');
-    assert.deepEqual(Object.fromEntries(calls[0]!.headers), {
+    assert.deepEqual(Object.fromEntries(calls[0].headers), {
       authorization: 'Bearer test-key', 'content-type': 'application/json',
     });
     assert.equal(calls[0]?.body['max_completion_tokens'], 17);
@@ -597,7 +581,7 @@ describe('Baseten', () => {
     const request = { model: 'host-model', input: 'Hi', stream };
     if (!stream) return (await provider.invoke!(request, context)).responses[0]?.usage;
     let completed: { usage?: unknown } | undefined;
-    for await (const { event } of provider.streamEvents!(request, context)) if (event.type === 'response.completed') completed = event.response as never;
+    for await (const { event } of provider.streamEvents!(request, context)) if (event.type === 'response.completed') completed = event.response;
     if (completed === undefined) throw new Error('stream did not complete');
     return completed.usage;
   };
@@ -622,7 +606,7 @@ describe('Together', () => {
     const { provider, calls } = hostClient('togetherai', 'https://api.together.ai');
     await send(provider, { ...REPLAY, maxOutputTokens: 17 });
     assert.equal(calls[0]?.url, 'https://api.together.ai/v1/chat/completions');
-    assert.deepEqual(Object.fromEntries(calls[0]!.headers), {
+    assert.deepEqual(Object.fromEntries(calls[0].headers), {
       authorization: 'Bearer test-key', 'content-type': 'application/json',
     });
     assert.equal(calls[0]?.body['max_completion_tokens'], 17);
@@ -652,7 +636,7 @@ for (const { providerId, displayName, origin, credential, capField, catalogueAdm
       const { provider, calls } = hostClient(providerId, origin);
       await send(provider, { ...REPLAY, maxOutputTokens: 17 });
       assert.equal(calls[0]?.url, `${origin}/v1/chat/completions`);
-      assert.deepEqual(Object.fromEntries(calls[0]!.headers), {
+      assert.deepEqual(Object.fromEntries(calls[0].headers), {
         authorization: 'Bearer test-key', 'content-type': 'application/json',
       });
       const otherCap = capField === 'max_tokens' ? 'max_completion_tokens' : 'max_tokens';
@@ -681,7 +665,7 @@ for (const { providerId, displayName, origin, credential } of [
       const { provider, calls } = hostClient(providerId, origin);
       await send(provider, { ...REPLAY, maxOutputTokens: 17 });
       assert.equal(calls[0]?.url, `${origin}/v1/chat/completions`);
-      assert.deepEqual(Object.fromEntries(calls[0]!.headers), {
+      assert.deepEqual(Object.fromEntries(calls[0].headers), {
         authorization: 'Bearer test-key', 'content-type': 'application/json',
       });
       assert.equal(calls[0]?.body['max_completion_tokens'], 17);
@@ -736,7 +720,7 @@ for (const row of [
       const { provider, calls } = hostClient(providerId, origin);
       await send(provider, { ...REPLAY, maxOutputTokens: 17 });
       assert.equal(calls[0]?.url, `${origin}${pathPrefix}/chat/completions`);
-      assert.deepEqual(Object.fromEntries(calls[0]!.headers), {
+      assert.deepEqual(Object.fromEntries(calls[0].headers), {
         authorization: 'Bearer test-key', 'content-type': 'application/json',
       });
       assert.equal(calls[0]?.body[capField], 17);
@@ -824,10 +808,10 @@ describe('Alibaba Cloud Model Studio', () => {
     const { provider, calls } = hostClient('alibaba', origin);
     await send(provider, { ...REPLAY, maxOutputTokens: 17, reasoning: { effort: 'low' } });
     assert.equal(calls[0]?.url, 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions');
-    assert.deepEqual(Object.fromEntries(calls[0]!.headers), {
+    assert.deepEqual(Object.fromEntries(calls[0].headers), {
       authorization: 'Bearer test-key', 'content-type': 'application/json',
     });
-    const body = calls[0]!.body;
+    const body = calls[0].body;
     assert.equal(body['max_completion_tokens'], 17);
     assert.equal(Object.hasOwn(body, 'max_tokens'), false);
     assert.equal(body['reasoning_effort'], 'low');
@@ -1265,12 +1249,12 @@ describe('Mistral', () => {
       tools: [{ type: 'function', function: { name: 'lookup', parameters: tools[0]!.parameters } }],
     });
 
-    const second: CanonicalResponseRequest = { ...first, stream: true, input: [...first.input as InputItem[], ...turn!.output as InputItem[], { type: 'function_call_output', callId: 'call_1', output: 'found' }] };
+    const second: CanonicalResponseRequest = { ...first, stream: true, input: [...first.input as InputItem[], ...turn.output as InputItem[], { type: 'function_call_output', callId: 'call_1', output: 'found' }] };
     const events = [];
     for await (const { event } of provider.streamEvents!(second, context(provider))) events.push(event);
     assert.equal(calls[1]?.url, `${ORIGIN}/v1/chat/completions`);
     assert.equal(calls[1]?.body['stream'], true);
-    assert.equal(Object.hasOwn(calls[1]!.body, 'stream_options'), false);
+    assert.equal(Object.hasOwn(calls[1].body, 'stream_options'), false);
     assert.deepEqual((calls[1]?.body['messages'] as unknown[]).slice(2), [
       { role: 'assistant', content: [{ type: 'thinking', thinking: [{ type: 'text', text: 'Need lookup' }] }], tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'lookup', arguments: '{"key":"value"}' } }] },
       { role: 'tool', tool_call_id: 'call_1', content: 'found' },

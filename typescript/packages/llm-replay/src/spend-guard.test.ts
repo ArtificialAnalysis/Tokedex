@@ -15,13 +15,13 @@ const COMPLETION = {
 test("GenerateContent records the final capped generationConfig observed upstream", async () => {
   let observed: unknown;
   let recorded: Record<string, unknown> | undefined;
-  const upstream = createServer(async (request, response) => {
+  const upstream = createServer((request, response) => void (async () => {
     let text = "";
     for await (const chunk of request) text += chunk;
     observed = JSON.parse(text);
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify({ candidates: [] }));
-  });
+  })());
   upstream.listen(0, "127.0.0.1");
   await once(upstream, "listening");
   const address = upstream.address();
@@ -114,7 +114,7 @@ test("a refused call is answered by name and never forwarded, and each forwarded
 
 test("the guard's body is what is forwarded, the caller's is what is recorded, and a broken stream still settles", async () => {
   const seen: unknown[] = [];
-  const upstream = createServer(async (request, response) => {
+  const upstream = createServer((request, response) => void (async () => {
     let text = "";
     for await (const chunk of request) text += chunk;
     const sent = JSON.parse(text) as Record<string, unknown>;
@@ -127,7 +127,7 @@ test("the guard's body is what is forwarded, the caller's is what is recorded, a
     }
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify(COMPLETION));
-  });
+  })());
   upstream.listen(0, "127.0.0.1");
   await once(upstream, "listening");
   const address = upstream.address();

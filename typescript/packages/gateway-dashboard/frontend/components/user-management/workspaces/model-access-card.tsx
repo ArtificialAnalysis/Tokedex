@@ -29,6 +29,7 @@ import {
 import { ErrorMessage } from '../../common.js';
 import { CopyAsCurl } from '../copy-as-curl.js';
 import { useCatalogueModels, useRequiredUserManagement } from '../features.js';
+import { useDraft } from '../use-draft.js';
 import { useLoaded } from '../use-loaded.js';
 import { ProviderScopePicker } from '../provider-scope-picker.js';
 import type { WorkspacesData } from './data.js';
@@ -65,7 +66,7 @@ export function ModelAccessCard({ data, workspace, place, onChanged }: { data: W
       <h3 className="section-title">Model access</h3>
       {detail !== null && <>
         <p>Provider ceiling: {detail.effective.providers.value === 'all' ? 'All providers' : detail.effective.providers.value.join(', ') || 'No provider'}</p>
-        {editor !== null && <LayerProviders key={`${editor}-${JSON.stringify(detail[editor].providers ?? null)}`} data={data} workspace={workspace} layer={editor} current={detail[editor]} onSaved={saved} />}
+        {editor !== null && <LayerProviders key={editor} data={data} workspace={workspace} layer={editor} current={detail[editor]} onSaved={saved} />}
       </>}
       {editor === null || detail === null ? (
         value !== null && (
@@ -81,7 +82,7 @@ export function ModelAccessCard({ data, workspace, place, onChanged }: { data: W
       ) : editor === 'guardrail' ? (
         <>
           <LayerModels
-            key={`guardrail-${JSON.stringify(detail.guardrail.models ?? null)}`}
+            key="guardrail"
             data={data}
             workspace={workspace}
             layer="guardrail"
@@ -102,7 +103,7 @@ export function ModelAccessCard({ data, workspace, place, onChanged }: { data: W
       ) : (
         // A workspace admin narrows what the organisation allows here, never widens it: the list chooses only from that.
         <LayerModels
-          key={`rules-${JSON.stringify(detail.rules.models ?? null)}`}
+          key="rules"
           data={data}
           workspace={workspace}
           layer="rules"
@@ -187,17 +188,19 @@ interface EverythingChoice {
 }
 
 function LayerProviders({ data, workspace, layer, current, onSaved }: { data: WorkspacesData; workspace: WorkspaceView; layer: 'guardrail' | 'rules'; current: PolicyLayerView; onSaved: () => void }) {
-  const [providers, setProviders] = useState<readonly string[] | null>(current.providers ?? null);
+  const held = useMemo(() => ({ providers: current.providers ?? null }), [current.providers]);
+  const draft = useDraft<{ readonly providers: readonly string[] | null }>(held, { start: held });
+  const { providers } = draft.value ?? held;
   const [change, setChange] = useState<ReviewedChange | null>(null);
   const [error, setError] = useState('');
   const body = { [layer]: policyLayerBody({ ...policyLayerForm(current), providers }) };
   const route = (review: ReviewedBody, dryRun: boolean) => layer === 'guardrail' ? workspacesRequests.guardrail(workspace.id, body, review, dryRun) : workspacesRequests.rules(workspace.id, body, review, dryRun);
   const dirty = policyChangeSnapshot(providers) !== policyChangeSnapshot(current.providers ?? null);
   return <div className="stack-tight">
-    <ProviderScopePicker value={providers} onChange={setProviders} ceiling={layer === 'rules' && workspace.detail?.providersAboveRules !== 'all' ? workspace.detail?.providersAboveRules ?? null : null} />
+    <ProviderScopePicker value={providers} onChange={(chosen) => draft.change({ providers: chosen })} ceiling={layer === 'rules' && workspace.detail?.providersAboveRules !== 'all' ? workspace.detail?.providersAboveRules ?? null : null} />
     <button type="button" className="btn btn-secondary" disabled={!dirty || (providers !== null && providers.length === 0)} onClick={() => setChange({ preview: (review) => route(review, true), apply: (review) => route(review, false) })}>Save providers</button>
     <ErrorMessage error={error} />
-    {change !== null && <ReviewFlow change={change} words={data.words} onApplied={() => { setChange(null); onSaved(); }} onClose={(failure) => { setChange(null); if (failure !== undefined) setError(failure); }} />}
+    {change !== null && <ReviewFlow change={change} words={data.words} onApplied={() => { setChange(null); setError(''); draft.saved({ providers }); onSaved(); }} onClose={(failure) => { setChange(null); if (failure !== undefined) setError(failure); }} />}
   </div>;
 }
 
@@ -205,11 +208,17 @@ function LayerProviders({ data, workspace, layer, current, onSaved }: { data: Wo
 function LayerModels({ data, workspace, layer, current, choices: offered, everything, onSaved }: { data: WorkspacesData; workspace: WorkspaceView; layer: 'guardrail' | 'rules'; current: PolicyLayerView; choices: readonly string[] | null; everything: EverythingChoice; onSaved: () => void }) {
   const id = useId();
   const saved = current.models ?? null;
-  const [models, setModels] = useState<readonly string[] | null>(saved);
+  const held = useMemo(() => ({ models: saved }), [saved]);
+  const draft = useDraft<{ readonly models: readonly string[] | null }>(held, { start: held });
+  const { models } = draft.value ?? held;
   const [search, setSearch] = useState('');
   const [change, setChange] = useState<ReviewedChange | null>(null);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const setModels = (chosen: readonly string[] | null) => {
+    setStatus('');
+    draft.change({ models: chosen });
+  };
   const choices = useMemo(() => (offered === null ? null : modelAccessChoices(offered, saved)), [offered, saved]);
   const visible = (choices ?? []).filter((model) => model.toLowerCase().includes(search.trim().toLowerCase()));
   const chosen = models ?? [];
@@ -273,6 +282,8 @@ function LayerModels({ data, workspace, layer, current, choices: offered, everyt
           words={data.words}
           onApplied={() => {
             setChange(null);
+            setError('');
+            draft.saved({ models });
             setStatus('Saved.');
             onSaved();
           }}

@@ -9,7 +9,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import { createInMemorySpendStore, type SpendSettlement, type SpendStore } from '@tokedex/ports';
-import { mintVirtualKey } from '../../auth/virtual-key-verifier.js';
 import { ORG_SCOPE_ID, RAW_MONEY, type AccessKeyRecord, type SpendReader, type SpendScope } from '../contract/index.js';
 import { DEFAULT_WORKSPACE_ID, defaultWorkspace, type WorkspaceRecord } from './model.js';
 import { SPEND_REPORT_GROUPS, parseSpendReportQuery, spendReport, spendReportCsv, spendReportFilename, spendReportJson, type SpendReportGroup, type SpendReportInput } from './spend-report.js';
@@ -146,7 +145,7 @@ function reportInput(store: SpendStore, query: ReportQuery): SpendReportInput {
 }
 
 async function report(store: SpendStore, query: ReportQuery): Promise<Body> {
-  return spendReportJson(await spendReport(reportInput(store, query))) as Body;
+  return spendReportJson(await spendReport(reportInput(store, query)));
 }
 
 /** The CSV's rows as cells by column; no cell these tests write holds a comma. */
@@ -367,7 +366,7 @@ describe('spend report: CSV', () => {
     const [header, ...body] = csv.trimEnd().split('\n');
     assert.equal(header, 'period,name,workspace_id,workspace_slug,workspace_name,key_id,key_name,key_kind,person,held_by,model,calls,unpriced_calls,estimated_calls,input_tokens,cached_input_tokens,output_tokens,cost_usd,previous_cost_usd');
     assert.equal(body.length, 5, 'four keys and the other row; no total or coverage');
-    const column = header!.split(',').indexOf('cost_usd');
+    const column = header.split(',').indexOf('cost_usd');
     assert.equal(body.reduce((total, line) => total + nano(line.split(',')[column]!), 0), 6_750_000_000);
     assert.ok(body.some((line) => line.includes(`"'=ci"`)), 'a key name never becomes a formula');
     assert.equal(spendReportFilename(built, undefined), 'spend_all-workspaces_2026-10_by-key.csv');

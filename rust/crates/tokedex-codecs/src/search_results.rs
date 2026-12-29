@@ -196,19 +196,38 @@ fn search_input(action: &Value) -> Result<Value, RouterError> {
     }
 }
 
-pub(crate) fn messages(blocks: &[Value]) -> Result<Vec<Value>, RouterError> {
-    paired_messages(blocks, false)
+pub(crate) fn messages(
+    blocks: &[Value],
+    protect: Option<&crate::canonical::SearchHandle>,
+) -> Result<Vec<Value>, RouterError> {
+    paired_messages(blocks, false, false, protect)
+}
+
+/// An answer's searches, each holding Claude's own call and result for the next turn.
+pub(crate) fn kept_messages(blocks: &[Value]) -> Result<Vec<Value>, RouterError> {
+    paired_messages(blocks, false, true, None)
 }
 
 pub(crate) fn message_history(blocks: &[Value]) -> Result<Vec<Value>, RouterError> {
-    paired_messages(blocks, true)
+    paired_messages(blocks, true, true, None)
 }
 
-fn paired_messages(blocks: &[Value], history: bool) -> Result<Vec<Value>, RouterError> {
+fn paired_messages(
+    blocks: &[Value],
+    history: bool,
+    keep: bool,
+    protect: Option<&crate::canonical::SearchHandle>,
+) -> Result<Vec<Value>, RouterError> {
+    let signed = history
+        && blocks.iter().any(|block| {
+            block["type"] == "redacted_thinking"
+                || block["type"] == "thinking"
+                    && block["signature"].as_str().is_some_and(|s| !s.is_empty())
+        });
     let mut calls = std::collections::HashMap::new();
     let mut seen = std::collections::HashSet::new();
     let mut result = vec![];
-    for block in blocks {
+    for (index, block) in blocks.iter().enumerate() {
         match block["type"].as_str() {
             Some("server_tool_use") if block["name"] == "web_search" => {
                 let id = block["id"]
@@ -218,11 +237,19 @@ fn paired_messages(blocks: &[Value], history: bool) -> Result<Vec<Value>, Router
                 if !seen.insert(id) {
                     return Err(invalid());
                 }
-                calls.insert(id, &block["input"]);
+                calls.insert(id, (index, block));
             }
             Some("web_search_tool_result") => {
                 let id = block["tool_use_id"].as_str().ok_or_else(invalid)?;
-                let input = calls.remove(id).ok_or_else(invalid)?;
+                let (call_index, call) = calls.remove(id).ok_or_else(invalid)?;
+                // Collapsing a non-adjacent pair would move the signed call.
+                if signed && call_index + 1 != index {
+                    return Err(unsupported(
+                        "$.messages.content",
+                        "signed web search history requires adjacent calls and results",
+                    ));
+                }
+                let input = &call["input"];
                 let mut action = search_input(input)?;
                 if !history
                     && (input.get("type").is_some_and(|t| t != "search")
@@ -251,9 +278,14 @@ fn paired_messages(blocks: &[Value], history: bool) -> Result<Vec<Value>, Router
                 } else {
                     return Err(invalid());
                 };
-                result.push(
-                    json!({"type":"web_search_call","status":status,"id":id,"action":action}),
-                );
+                let mut item =
+                    json!({"type":"web_search_call","status":status,"id":id,"action":action});
+                if let Some(handle) = protect {
+                    item["id"] = json!(handle(&item, call, block)?);
+                } else if keep {
+                    item["extensions"] = json!({"anthropic.messages":{"call":call,"result":block}});
+                }
+                result.push(item);
             }
             Some("web_search_call") => return Err(invalid()),
             _ => result.push(block.clone()),
@@ -574,9 +606,9 @@ mod tests {
             json!({"type":"server_tool_use","id":"s","name":"web_search","input":{"query":"news"}});
         let result = json!({"type":"web_search_tool_result","tool_use_id":"s","content":[
             {"type":"web_search_result","url":"https://example.org/news","encrypted_content":"opaque"}]});
-        assert!(messages(std::slice::from_ref(&call)).is_err());
-        assert!(messages(std::slice::from_ref(&result)).is_err());
-        let mut items = messages(&[call, result]).unwrap();
+        assert!(messages(std::slice::from_ref(&call), None).is_err());
+        assert!(messages(std::slice::from_ref(&result), None).is_err());
+        let mut items = messages(&[call, result], None).unwrap();
         assert_eq!(items[0]["status"], "completed");
         crate::public_wire::web_search::visible_history(&mut items[0]).unwrap();
         assert_eq!(items[0]["role"], "assistant");
@@ -648,9 +680,9 @@ mod tests {
             action["sources"] = json!([{"type":"url","url":url}]);
             let pair = blocks(&json!({"id":"s","status":"completed","action":action})).unwrap();
             if action.get("queries").is_some() {
-                assert_eq!(messages(&pair).unwrap()[0]["action"], action);
+                assert_eq!(messages(&pair, None).unwrap()[0]["action"], action);
             } else {
-                assert!(messages(&pair).is_err());
+                assert!(messages(&pair, None).is_err());
             }
             let request = crate::public_wire::decode_messages_request(
                 &json!({"model":"fixture","max_tokens":10,"messages":[

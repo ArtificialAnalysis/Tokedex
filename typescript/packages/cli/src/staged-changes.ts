@@ -209,7 +209,7 @@ function shown(connection: BearerConnection, request: Data, id: string, read: Re
 
 function settle(connection: BearerConnection, request: Data, id: string, read: Reading): Data {
   if (read.state === 'applied') return shown(connection, request, id, read);
-  if (final(read.state)) throw outcomeError(read.state as Parameters<typeof outcomeError>[0], read.errorCode);
+  if (final(read.state)) throw outcomeError(read.state, read.errorCode);
   throw new CliError(7, 'STAGED_CHANGE_WAITING', `The change is still ${read.state} after the wait ended.`,
     `Read how it ends with ${commandName} staged-changes wait --id ${id}. Nothing else was sent.`);
 }

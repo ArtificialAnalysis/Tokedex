@@ -8,7 +8,7 @@ import { isIP, type LookupFunction } from 'node:net';
 import { Agent, fetch as undiciFetch } from 'undici';
 import { classifyAddress, guardedLookup, type LookupResolver } from '@tokedex/core/internal/guarded-lookup';
 import { admitsDestination, OperatorOriginError, type OperatorOrigin, type OperatorOriginPolicy } from './address-policy.js';
-import { OPERATOR_HOP_HEADER, outboundHops } from './hops.js';
+import { OPERATOR_HOP_HEADER, outboundHops, outboundSession } from './hops.js';
 
 export interface OperatorEgressLimits {
   readonly connectTimeoutMs: number;
@@ -57,6 +57,10 @@ export function createGuardedLookup(options: GuardedLookupOptions): LookupFuncti
 
 export interface OperatorFetchOptions extends GuardedLookupOptions {
   readonly limits?: OperatorEgressLimits;
+  /** The declaration's fixed headers; they replace the transport's defaults, such as its user agent. */
+  readonly headers?: Readonly<Record<string, string>>;
+  /** The header the request's session ID is sent in. */
+  readonly sessionHeader?: string;
 }
 
 export interface OperatorFetch {
@@ -99,6 +103,8 @@ export function createOperatorFetch(options: OperatorFetchOptions): OperatorFetc
     }
     if (!url.startsWith(prefix)) throw new OperatorOriginError('operator egress is limited to its declared base URL');
     const headers = new Headers(init?.headers);
+    for (const [name, value] of Object.entries(options.headers ?? {})) headers.set(name, value);
+    if (options.sessionHeader !== undefined) headers.set(options.sessionHeader, await outboundSession());
     headers.set(OPERATOR_HOP_HEADER, String(outboundHops()));
     const response = await undiciFetch(url, {
       ...(init as Parameters<typeof undiciFetch>[1]),
@@ -108,5 +114,5 @@ export function createOperatorFetch(options: OperatorFetchOptions): OperatorFetc
     });
     return response as unknown as Response;
   };
-  return { fetch: guarded as typeof fetch, close: () => dispatcher.close() };
+  return { fetch: guarded, close: () => dispatcher.close() };
 }

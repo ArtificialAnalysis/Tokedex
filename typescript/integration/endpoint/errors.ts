@@ -1,5 +1,3 @@
-import type { CodexCompaction } from "./clients/codex-rollout.ts";
-import type { ClaudeSeedEvidence } from "./clients/claude-seed.ts";
 import type { ProbeResponse } from "./run/types.ts";
 import type { Route } from "./report/types.ts";
 
@@ -28,9 +26,7 @@ export type MatrixErrorDetails = {
    * from output or status.
    */
   classification?: "client_execution_failure" | "client_compaction_unavailable";
-  clientCompactions?: readonly CodexCompaction[];
   clientOutput?: string;
-  clientSeed?: ClaudeSeedEvidence;
   gatewayAttempted?: boolean;
   providerDispatched?: boolean;
   response?: ProbeResponse;

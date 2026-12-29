@@ -164,14 +164,25 @@ fn a_refused_credential_or_account_can_fall_back() {
         provider_failure(BadRequest, Some(402), false, false),
         provider_failure(BadRequest, Some(412), false, false),
     ] {
-        assert_eq!(failure_class(&error), Some("provider-unavailable"));
+        assert_eq!(
+            failure_class(&error, &Value::Null, false),
+            Some("provider-unavailable")
+        );
     }
     assert_eq!(
-        failure_class(&provider_failure(BadRequest, Some(400), false, false)),
+        failure_class(
+            &provider_failure(BadRequest, Some(400), false, false),
+            &Value::Null,
+            false
+        ),
         None
     );
     assert_eq!(
-        failure_class(&provider_failure(Authentication, Some(401), false, true)),
+        failure_class(
+            &provider_failure(Authentication, Some(401), false, true),
+            &Value::Null,
+            false
+        ),
         None
     );
 }
@@ -194,13 +205,14 @@ fn overflow_fallback_requires_the_trusted_implementations_own_http_evidence() {
                 .or(body["error"]["status"].as_str())
                 .map(str::to_owned);
             *upstream = Some(Box::new(UpstreamErrorBody {
+                not_found: None,
                 status,
                 message: body["error"]["message"].as_str().map(str::to_owned),
                 body: body.to_string(),
                 truncated,
             }));
         }
-        model_group_failure(&error, Some(implementation))
+        model_group_failure(&error, Some(implementation), &Value::Null, false)
     };
     let contexts = [
         (
@@ -257,7 +269,9 @@ fn overflow_fallback_requires_the_trusted_implementations_own_http_evidence() {
     assert_eq!(
         model_group_failure(
             &provider_failure(ContextWindowExceeded, Some(400), false, false),
-            Some("anthropic.direct")
+            Some("anthropic.direct"),
+            &Value::Null,
+            false
         ),
         None
     );
@@ -740,4 +754,125 @@ fn a_templated_origin_has_no_credential_even_without_slots() {
     assert!(!engine.credential_ready(&templated));
     templated["slots"] = serde_json::json!({});
     assert!(!engine.credential_ready(&templated));
+}
+
+fn not_found(detail: Value) -> RouterError {
+    use tokedex_core::errors::UpstreamErrorBody;
+    let mut error = provider_failure(ProviderErrorSubkind::BadRequest, Some(404), false, false);
+    if let RouterError::Provider { upstream, .. } = &mut error {
+        *upstream = Some(Box::new(UpstreamErrorBody {
+            not_found: None,
+            status: 404,
+            message: None,
+            body: json!({"error":detail}).to_string(),
+            truncated: false,
+        }));
+    }
+    error
+}
+
+#[test]
+fn custom_server_404_needs_a_structured_model_signal() {
+    let request = json!({"model":"fixture","input":"hi"});
+    for detail in [
+        json!({}),
+        json!({"message":"model not found"}),
+        json!({"code":"ENDPOINT_NOT_FOUND"}),
+    ] {
+        let error = not_found(detail);
+        assert_eq!(failure_class(&error, &request, true), None);
+        assert_eq!(
+            failure_class(&error, &request, false),
+            Some("provider-unavailable")
+        );
+    }
+    assert_eq!(
+        failure_class(
+            &not_found(json!({"code":"model_not_found"})),
+            &request,
+            true
+        ),
+        Some("provider-unavailable")
+    );
+}
+
+#[test]
+fn model_404_ignores_free_text() {
+    for message in [
+        r#"Model ID "other-2" not found"#,
+        "Model not found: double-check the model name",
+        "Model not found: other-2",
+    ] {
+        let error = not_found(json!({"message":message}));
+        assert_eq!(
+            failure_class(&error, &json!({"model":"fixture","input":"hi"}), false),
+            Some("provider-unavailable"),
+            "{message}"
+        );
+    }
+}
+
+#[test]
+fn model_404_ignores_caller_fields_in_schemas_and_metadata() {
+    let fields = json!({"prompt":"text","batch":"text","file_id":"text","conversation":"text"});
+    let schema = json!({"type":"object","properties":fields.as_object().unwrap().keys()
+        .map(|name| (name.clone(),json!({"type":"string"}))).collect::<serde_json::Map<_,_>>()});
+    for request in [
+        json!({"tools":[{"type":"function","name":"run","parameters":schema}]}),
+        json!({"metadata":fields}),
+        json!({"text":{"format":{"type":"json_schema","name":"result","schema":schema}}}),
+    ] {
+        assert_eq!(
+            failure_class(&not_found(json!({})), &request, false),
+            Some("provider-unavailable"),
+            "{request}"
+        );
+    }
+}
+
+#[test]
+fn model_404_with_a_provider_resource_ends_the_call() {
+    let errors = [
+        not_found(json!({"code":"model_not_found","message":"Model not found: fixture"})),
+        not_found(json!({})),
+        not_found(json!({"type":"not_found_error","message":"File `file_fixture` not found."})),
+        not_found(
+            json!({"status":"NOT_FOUND","message":"Not found: cached content metadata for 1."}),
+        ),
+    ];
+    let mut seen = Vec::new();
+    for mut request in [
+        json!({"model":"ft:fixture:owner:id"}),
+        json!({"previousResponseId":"resp_fixture"}),
+        json!({"input":[{"type":"message","role":"user","content":[{"type":"input_file","source":{"type":"file_id","fileId":"file_fixture"}}]}]}),
+        json!({"input":[{"type":"item_reference","id":"item_fixture"}]}),
+        json!({"conversation":"conv_fixture"}),
+        json!({"prompt":{"id":"pmpt_fixture"}}),
+        json!({"tools":[{"type":"file_search","vectorStoreIds":["vs_fixture"]}]}),
+        json!({"tools":[{"type":"code_interpreter","container":"cntr_fixture"}]}),
+        json!({"batchId":"batch_fixture"}),
+        json!({"providerOptions":{"anthropic":{"container":{"id":"cntr_fixture"}}}}),
+        json!({"tools":[{"type":"image_generation","extensions":{"openai.responses":{"input_image_mask":{"file_id":"file_fixture"}}}}]}),
+        json!({"tools":[{"type":"function_shell","config":{"environment":{"type":"container_auto","file_ids":["file_fixture"]}}}]}),
+        json!({"extensions":{"anthropic.messages":{"container":"cntr_fixture"}}}),
+        json!({"providerOptions":{"other":{"anthropic":{"container":"cntr_fixture"}}}}),
+        json!({"providerOptions":{"google":{"cachedContent":"cachedContents/fixture"}}}),
+        json!({"providerOptions":{"other":{"google":{"cachedContent":"cachedContents/fixture"}}}}),
+        json!({"extensions":{"google.gemini":{"cachedContent":"cachedContents/fixture"}}}),
+        json!({"providerOptions":{"anthropic":{"container":{"skills":[{"type":"custom","skill_id":"skill_fixture"}]}}}}),
+        json!({"instructions":[{"type":"additional_tools","tools":[{"type":"namespace","config":{"tools":[{"type":"file_search","vector_store_ids":["vs_fixture"]}]}}]}]}),
+        json!({"input":[{"type":"code_interpreter_call","containerId":"cntr_fixture"}]}),
+        json!({"tools":[{"type":"code_interpreter","container":{"type":"auto","fileIds":["file_fixture"]}}]}),
+    ] {
+        for stream in [false, true] {
+            request["stream"] = json!(stream);
+            if errors
+                .iter()
+                .any(|error| failure_class(error, &request, false).is_some())
+            {
+                seen.push(request.clone());
+            }
+        }
+    }
+    assert!(seen.is_empty(), "{seen:?}");
 }

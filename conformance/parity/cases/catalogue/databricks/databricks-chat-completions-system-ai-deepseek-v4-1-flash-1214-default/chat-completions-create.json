@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/databricks/databricks-chat-completions-system-ai-deepseek-v4-1-flash-1214-default/chat-completions-create",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > databricks-chat-completions--system.ai.deepseek-v4-1-flash-1214--default chat.completions.create",
+  "authority": "catalogue-databricks",
+  "credentials": {
+    "DATABRICKS_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_WORKSPACE": "fixture-tenant"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "sdk-qualification-09fbb308d67e8c103de402854665af37",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "system.ai.deepseek-v4-1-flash-1214",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "system.ai.deepseek-v4-1-flash-1214"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

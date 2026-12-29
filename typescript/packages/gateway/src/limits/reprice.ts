@@ -11,7 +11,7 @@
 // price never charges it twice, and a call that was priced keeps its price.
 
 import { saturateSpendAmount, type SpanCost, type SpendReprice, type SpendSettlement, type SpendStore } from '@tokedex/ports';
-import type { HostedTool, PricedUsage } from '@tokedex/provider-configuration/pricing';
+import type { PricedUsage } from '@tokedex/provider-configuration/pricing';
 import { costCall, usdFromNano } from '../pricing/price-usage.js';
 import type { CatalogueDeployment, PriceKey, Pricer } from '../pricing/types.js';
 import type { SpendLedger } from './ledger.js';
@@ -53,7 +53,7 @@ export function repriceUsage(settlement: SpendSettlement): PricedUsage | undefin
     ...(usage.cacheCreationInputTokens === undefined ? {} : { cacheCreationInputTokens: usage.cacheCreationInputTokens }),
     ...(usage.reasoningOutputTokens === undefined ? {} : { reasoningOutputTokens: usage.reasoningOutputTokens }),
     ...(detail?.cacheCreationByTtl === undefined ? {} : { cacheCreationByTtl: detail.cacheCreationByTtl }),
-    ...(detail?.toolCalls === undefined ? {} : { toolCalls: detail.toolCalls as Readonly<Partial<Record<HostedTool, number>>> }),
+    ...(detail?.toolCalls === undefined ? {} : { toolCalls: detail.toolCalls }),
   };
 }
 

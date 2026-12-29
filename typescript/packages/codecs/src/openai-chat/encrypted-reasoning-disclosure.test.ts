@@ -3,7 +3,7 @@ import { test } from 'vitest';
 
 import type { CanonicalResponseRequest } from '@tokedex/core/ir';
 
-import { analyzeOpenAiChatRequest } from './provider-canonical.js';
+import { analyzeOpenAiChatRequest } from './provider/analyze-request.js';
 
 const REQUEST: CanonicalResponseRequest = {
   model: 'host-model',

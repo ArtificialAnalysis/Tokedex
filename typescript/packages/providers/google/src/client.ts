@@ -40,7 +40,7 @@ import {
   type GeminiRequestContract,
   geminiCustomToolNames,
 } from '@tokedex/codecs/google';
-import { canonicalResponseFault, isRetainedRedirect, networkErrorSubkind, parseProviderJsonResponse, parseRetryAfterMs, readBoundedResponseText, snapshotHeaders, requestAuthorization, staticRequestAuthorizer, nativeRequestUrl, type NativeTransport, type RequestAuthorizer, type RequestAuthorization, throwIfRequestEnded } from '@tokedex/core/provider-utils';
+import { canonicalResponseFault, isRetainedRedirect, networkErrorSubkind, parseProviderJsonResponse, parseRetryAfterMs, readBoundedResponseBody, readNotFoundBody, snapshotHeaders, requestAuthorization, staticRequestAuthorizer, nativeRequestUrl, type NativeTransport, type RequestAuthorizer, type RequestAuthorization, throwIfRequestEnded } from '@tokedex/core/provider-utils';
 import { chatThroughCanonical, streamThroughCanonical } from '@tokedex/codecs/openai-chat';
 import { GoogleSseDecodingError, GoogleSseRecordTooLargeError, parseSse } from './streaming/parse-sse.js';
 
@@ -513,7 +513,7 @@ function promptBlocked(model: string, stream = false): ProviderError {
 // operator diagnosis, scrubbed of every value in `secrets` — the
 // credential and static headers this client sent. `message` stays our own.
 async function googleHttpError(res: Response, model: string, secrets: ReadonlyArray<string | undefined>): Promise<ProviderError> {
-  const text = await readBoundedResponseText(res, {
+  const { text, complete } = res.status === 404 ? await readNotFoundBody(res) : await readBoundedResponseBody(res, {
     maximumBytes: MAX_GOOGLE_ERROR_BODY_BYTES,
     deadlineMs: GOOGLE_ERROR_BODY_READ_DEADLINE_MS,
   });
@@ -554,7 +554,7 @@ async function googleHttpError(res: Response, model: string, secrets: ReadonlyAr
     statusCode: res.status,
     clientSafeDetail: `provider returned HTTP ${res.status}`,
     message: 'google: provider request failed',
-    upstream: upstreamErrorBody(res.status, text, secrets),
+    ...(res.status !== 404 || complete ? { upstream: upstreamErrorBody(res.status, text, secrets, model) } : {}),
     ...(credentialFault ? { credentialFault: true as const } : {}),
     ...(signedStateRejected ? { signedStateRejected: true as const } : {}),
     // Google's structured category is the canonical `error.status` gRPC string
@@ -650,6 +650,8 @@ function classifyHttpStatus(httpStatus: number, message: string, status: string 
         return 'BadRequest';
       case 'INVALID_ARGUMENT':
         return isContextOverflow(message) ? 'ContextWindowExceeded' : 'BadRequest';
+      default:
+        break;
     }
   }
   // NOTE: a bad AI Studio key is frequently surfaced as HTTP 400

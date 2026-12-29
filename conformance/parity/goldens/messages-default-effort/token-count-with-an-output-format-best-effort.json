@@ -43,7 +43,7 @@
         "headers": {
           "content-type": "application/json",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}"
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.output.json_schema_unhonoured\",\"path\":\"$.text.format.type\",\"feature\":\"output.json-schema\",\"action\":\"forward_unhonoured\",\"source\":\"requested\",\"target\":\"unchanged\",\"reason\":\"The target receives the unchanged control without its honoring guarantee.\"}],\"fidelity\":\"lossy_transform\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}"
         },
         "body": {
           "input_tokens": 17
@@ -97,8 +97,18 @@
     "result": {
       "estimated": false,
       "fidelity": {
-        "degradations": [],
-        "fidelity": "native",
+        "degradations": [
+          {
+            "action": "forward_unhonoured",
+            "code": "provider.degradation.output.json_schema_unhonoured",
+            "feature": "output.json-schema",
+            "path": "$.text.format.type",
+            "reason": "The target receives the unchanged control without its honoring guarantee.",
+            "source": "requested",
+            "target": "unchanged"
+          }
+        ],
+        "fidelity": "lossy_transform",
         "issues": [
           {
             "code": "provider.max_output_tokens.provider_default",

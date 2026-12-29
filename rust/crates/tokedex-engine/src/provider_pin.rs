@@ -35,6 +35,8 @@ pub struct Served {
     pub deployment: Option<String>,
     /// The routing strategy that chose it, such as `routing.ordered.v1`.
     pub strategy: Option<String>,
+    /// Why the call used a different provider API from the preferred one.
+    pub api_selection: Option<String>,
 }
 
 /// Hears which provider served a call, once, before its result or first event.
@@ -320,7 +322,7 @@ pub fn effective_provider_order(
             ranked_effort: Default::default(),
         })
         .collect();
-    let targets = order_targets(targets, order);
+    let targets = order_targets(targets, order, 0);
     // Every member here is ready and admits the call.
     let targets = match pin {
         Some(pin) => pin_members(
@@ -435,12 +437,41 @@ fn provider(target: &Target) -> &str {
     target.deployment["providerId"].as_str().unwrap_or("")
 }
 
+pub(super) fn ordered(group: &serde_json::Value) -> bool {
+    group["routingStrategy"]["routingStrategyId"] == "routing.ordered.v1"
+}
+
+pub(super) fn retiring_last<T>(
+    items: &mut [T],
+    now: u64,
+    deployment: impl Fn(&T) -> &serde_json::Value,
+) {
+    if items.len() < 2 {
+        return;
+    }
+    let cutoff = i128::from(now) + 14 * 86_400_000;
+    items.sort_by_key(|item| {
+        deployment(item)["deprecatedAt"]
+            .as_str()
+            .and_then(|day| crate::workload_identity::utc_expiry_ms(&format!("{day}T00:00:00Z")))
+            .is_some_and(|date| date <= cutoff)
+    });
+}
+
 /// Rank the targets of each Group by `order`, never moving a target out of
 /// its Group: a run of targets sharing a Group and fallback path is one Group.
-pub(crate) fn order_targets(targets: Vec<Target>, order: Option<&[String]>) -> Vec<Target> {
-    let Some(order) = order else {
+pub(crate) fn order_targets(
+    targets: Vec<Target>,
+    order: Option<&[String]>,
+    now: u64,
+) -> Vec<Target> {
+    if order.is_none()
+        && !targets
+            .iter()
+            .any(|target| target.deployment.get("deprecatedAt").is_some())
+    {
         return targets;
-    };
+    }
     // A hosted custom model's per-provider Groups share one public route.
     if targets.first().is_some_and(|target| {
         target
@@ -448,7 +479,7 @@ pub(crate) fn order_targets(targets: Vec<Target>, order: Option<&[String]>) -> V
             .as_ref()
             .is_some_and(|model| model.provider.is_some())
     }) {
-        return order_by_providers(targets, order, provider);
+        return order_by_providers(targets, order.unwrap_or_default(), provider);
     }
     let mut runs: Vec<Vec<Target>> = Vec::new();
     for target in targets {
@@ -463,7 +494,15 @@ pub(crate) fn order_targets(targets: Vec<Target>, order: Option<&[String]>) -> V
         }
     }
     runs.into_iter()
-        .flat_map(|run| order_by_providers(run, order, provider))
+        .flat_map(|mut run| {
+            if ordered(&run[0].group) {
+                retiring_last(&mut run, now, |target| &target.deployment);
+            }
+            match order {
+                Some(order) => order_by_providers(run, order, provider),
+                None => run,
+            }
+        })
         .collect()
 }
 
@@ -720,6 +759,31 @@ mod tests {
     }
 
     #[test]
+    fn only_ordered_groups_demote_a_retiring_member_at_the_cutoff() {
+        let targets = || {
+            let mut first = target("a", "alpha", "root", false);
+            first.deployment["deprecatedAt"] = serde_json::json!("1970-01-16");
+            first.group["routingStrategy"] =
+                serde_json::json!({"routingStrategyId": "routing.ordered.v1"});
+            let mut fallback = target("c", "gamma", "helper", true);
+            fallback.deployment["deprecatedAt"] = serde_json::json!("1970-01-15");
+            vec![
+                first,
+                target("b", "beta", "root", false),
+                fallback,
+                target("d", "delta", "helper", true),
+            ]
+        };
+        let before = order_targets(targets(), None, 86_399_999);
+        assert_eq!(provider(&before[0]), "alpha");
+        let after = order_targets(targets(), None, 86_400_000);
+        assert_eq!(
+            after.iter().map(provider).collect::<Vec<_>>(),
+            ["beta", "alpha", "gamma", "delta"]
+        );
+    }
+
+    #[test]
     fn order_targets_stable_sorts_within_each_group() {
         let targets = vec![
             target("alpha-1", "alpha", "root", false),
@@ -730,7 +794,7 @@ mod tests {
             target("alpha-4", "alpha", "second", false),
             target("gamma-1", "gamma", "second", false),
         ];
-        let ordered = order_targets(targets, Some(&["gamma".into(), "beta".into()]));
+        let ordered = order_targets(targets, Some(&["gamma".into(), "beta".into()]), 0);
         let deployments: Vec<_> = ordered
             .iter()
             .map(|target| target.deployment["deploymentId"].as_str().unwrap())

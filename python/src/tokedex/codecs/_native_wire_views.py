@@ -53,7 +53,7 @@ NativeChatCompletionRequest = TypedDict(
         "seed": Union[None, float],
         "logprobs": Union[None, Literal[False], Literal[True]],
         "top_logprobs": Union[None, float],
-        "logit_bias": Union[None, "NativeReadonly2"],
+        "logit_bias": Union[None, "NativeReadonly3"],
         "frequency_penalty": Union[None, float],
         "presence_penalty": Union[None, float],
         "n": float,
@@ -106,7 +106,23 @@ NativeChatCompletionRequestToolsItemVariant0 = TypedDict(
     "NativeChatCompletionRequestToolsItemVariant0",
     {
         "type": Required[Literal["function"]],
-        "function": Required["NativeOmit"],
+        "function": Required["NativeChatCompletionRequestToolsItemVariant0Function"],
+        "cache_control": "NativeCacheControl",
+    },
+    total=False,
+)
+
+NativeChatCompletionRequestToolsItemVariant0Function = TypedDict(
+    "NativeChatCompletionRequestToolsItemVariant0Function",
+    {
+        "name": Required[str],
+        "description": Union[None, str],
+        "parameters": Union[None, "NativeReadonly"],
+        "strict": Union[None, Literal[False], Literal[True]],
+        "output_schema": Union[None, "NativeReadonly"],
+        "allowed_callers": Union[None, list[str]],
+        "defer_loading": Union[None, Literal[False], Literal[True]],
+        "cache_control": "NativeCacheControl",
     },
     total=False,
 )
@@ -116,6 +132,7 @@ NativeChatCompletionRequestToolsItemVariant1 = TypedDict(
     {
         "type": Required[Literal["custom"]],
         "custom": Required["NativeChatCompletionRequestToolsItemVariant1Custom"],
+        "cache_control": "NativeCacheControl",
     },
     total=False,
 )
@@ -125,7 +142,7 @@ NativeChatCompletionRequestToolsItemVariant1Custom = TypedDict(
     {
         "name": Required[str],
         "description": str,
-        "format": "NativeReadonly",
+        "format": "NativeReadonly2",
     },
     total=False,
 )
@@ -176,7 +193,7 @@ NativeChatCompletionRequestResponseFormatVariant1 = TypedDict(
     "NativeChatCompletionRequestResponseFormatVariant1",
     {
         "type": Required[Literal["json_schema"]],
-        "json_schema": Required["NativeOmit2"],
+        "json_schema": Required["NativeOmit"],
     },
     total=False,
 )
@@ -188,7 +205,8 @@ NativeChatCompletion = TypedDict(
         "id": Required[str],
         "created": Required[float],
         "model": Required[str],
-        "usage": Required["NativeWireUsage"],
+        "usage": "NativeWireUsage",
+        "x-tokedex-fidelity-v1": "NativeFidelityDecision",
         "choices": Required[list["NativeChatCompletionChoicesItem"]],
     },
     total=False,
@@ -199,7 +217,7 @@ NativeChatCompletionChoicesItem = TypedDict(
     {
         "index": Required[float],
         "finish_reason": Required[str],
-        "logprobs": Required[Union[None, "NativeReadonly3"]],
+        "logprobs": Required[Union[None, "NativeReadonly4"]],
         "message": Required["NativeChatCompletionChoicesItemMessage"],
     },
     total=False,
@@ -239,7 +257,7 @@ NativeChatCompletionChunkChoicesItem = TypedDict(
         "index": Required[float],
         "delta": Required["NativeChatCompletionChunkChoicesItemDelta"],
         "finish_reason": Required[Union[None, str]],
-        "logprobs": Union[None, "NativeReadonly"],
+        "logprobs": Union[None, "NativeReadonly2"],
     },
     total=False,
 )
@@ -331,9 +349,9 @@ NativeResponseRequest = TypedDict(
         "text": Union[None, "NativeResponseRequestTextVariant1"],
         "include": Union[None, list[str]],
         "top_logprobs": Union[None, float],
-        "metadata": Union[None, "NativeReadonly4"],
+        "metadata": Union[None, "NativeReadonly5"],
         "service_tier": Union[None, str],
-        "context_management": Union[None, list["NativeReadonly"]],
+        "context_management": Union[None, list["NativeReadonly2"]],
         "modalities": Union[None, list[Union[Literal["text"], Literal["audio"]]]],
         "audio": Union[None, "NativeResponseRequestAudioVariant1"],
         "seed": Union[None, float],
@@ -344,7 +362,7 @@ NativeResponseRequest = TypedDict(
         "user": Union[None, str],
         "safety_identifier": Union[None, str],
         "prompt": Union[None, "NativeResponseRequestPromptVariant1"],
-        "moderation": Union[None, "NativeReadonly"],
+        "moderation": Union[None, "NativeReadonly2"],
     },
     total=False,
 )
@@ -478,7 +496,7 @@ NativeResponseRequestPromptVariant1 = TypedDict(
     {
         "id": Required[str],
         "version": str,
-        "variables": "NativeReadonly5",
+        "variables": "NativeReadonly6",
     },
     total=False,
 )
@@ -541,7 +559,7 @@ NativeResponseObject = TypedDict(
             "NativeResponseObjectToolChoiceVariant6",
             "NativeResponseObjectToolChoiceVariant7",
         ],
-        "context_management": Union[None, list["NativeReadonly"]],
+        "context_management": Union[None, list["NativeReadonly2"]],
         "text": Union[None, "NativeResponseObjectTextVariant1"],
         "audio": Union[None, "NativeResponseObjectAudioVariant1"],
         "instructions": Union[None, str, list["NativeResponseItem"]],
@@ -556,7 +574,7 @@ NativeResponseObject = TypedDict(
         "reasoning": Union[None, "NativeReasoning"],
         "include": Union[None, list[str]],
         "top_logprobs": Union[None, float],
-        "metadata": Union[None, "NativeReadonly4"],
+        "metadata": Union[None, "NativeReadonly5"],
         "service_tier": Union[None, str],
         "modalities": Union[None, list[Union[Literal["text"], Literal["audio"]]]],
         "seed": Union[None, float],
@@ -567,7 +585,7 @@ NativeResponseObject = TypedDict(
         "user": Union[None, str],
         "safety_identifier": Union[None, str],
         "prompt": Union[None, "NativeResponseObjectPromptVariant1"],
-        "moderation": Union[None, "NativeReadonly"],
+        "moderation": Union[None, "NativeReadonly2"],
     },
     total=False,
 )
@@ -582,7 +600,7 @@ NativeResponseObjectOutputItemVariant0 = TypedDict(
         "arguments": Required[str],
         "status": str,
         "namespace": str,
-        "caller": "NativeReadonly",
+        "caller": Union[None, "NativeReadonly2"],
         "extra_content": "NativeResponseObjectOutputItemVariant0ExtraContent",
     },
     total=False,
@@ -611,6 +629,7 @@ NativeResponseObjectOutputItemVariant1 = TypedDict(
         "id": Required[str],
         "call_id": Required[str],
         "output": Required[Union[str, list["NativeResponsePart"]]],
+        "caller": Union[None, "NativeReadonly2"],
         "status": str,
     },
     total=False,
@@ -665,6 +684,7 @@ NativeResponseObjectOutputItemVariant4 = TypedDict(
         "name": Required[str],
         "input": Required[str],
         "namespace": str,
+        "caller": Union[None, "NativeReadonly2"],
         "status": str,
     },
     total=False,
@@ -677,6 +697,7 @@ NativeResponseObjectOutputItemVariant5 = TypedDict(
         "id": Required[str],
         "call_id": Required[str],
         "output": Required[Union[str, list["NativeResponsePart"]]],
+        "caller": Union[None, "NativeReadonly2"],
         "status": str,
     },
     total=False,
@@ -720,8 +741,8 @@ NativeResponseObjectOutputItemVariant7ContentItemVariant0 = TypedDict(
     {
         "type": Required[Literal["output_text"]],
         "text": Required[str],
-        "annotations": list["NativeReadonly"],
-        "logprobs": list["NativeReadonly"],
+        "annotations": list["NativeReadonly2"],
+        "logprobs": list["NativeReadonly2"],
     },
     total=False,
 )
@@ -776,7 +797,7 @@ NativeResponseObjectUsageVariant1InputTokensDetails = TypedDict(
         "cache_write_tokens": float,
         "audio_tokens": float,
         "image_tokens": float,
-        "cache_write_tokens_details": "NativeReadonly2",
+        "cache_write_tokens_details": "NativeReadonly3",
     },
     total=False,
 )
@@ -929,7 +950,7 @@ NativeResponseObjectPromptVariant1 = TypedDict(
     {
         "id": Required[str],
         "version": str,
-        "variables": "NativeReadonly5",
+        "variables": "NativeReadonly6",
     },
     total=False,
 )
@@ -993,7 +1014,7 @@ NativeResponseStreamEventVariant1 = TypedDict(
         "content_index": float,
         "summary_index": float,
         "delta": Required[str],
-        "logprobs": list["NativeReadonly"],
+        "logprobs": list["NativeReadonly2"],
         "x-tokedex-fidelity-v1": "NativeFidelityDecision",
     },
     total=False,
@@ -1015,7 +1036,7 @@ NativeResponseStreamEventVariant2 = TypedDict(
         "content_index": float,
         "summary_index": float,
         "text": Required[str],
-        "logprobs": list["NativeReadonly"],
+        "logprobs": list["NativeReadonly2"],
         "x-tokedex-fidelity-v1": "NativeFidelityDecision",
     },
     total=False,
@@ -1142,7 +1163,7 @@ NativeResponseStreamEventVariant9ItemVariant0 = TypedDict(
         "arguments": Required[str],
         "status": str,
         "namespace": str,
-        "caller": "NativeReadonly",
+        "caller": Union[None, "NativeReadonly2"],
         "extra_content": "NativeResponseStreamEventVariant9ItemVariant0ExtraContent",
     },
     total=False,
@@ -1171,6 +1192,7 @@ NativeResponseStreamEventVariant9ItemVariant1 = TypedDict(
         "id": Required[str],
         "call_id": Required[str],
         "output": Required[Union[str, list["NativeResponsePart"]]],
+        "caller": Union[None, "NativeReadonly2"],
         "status": str,
     },
     total=False,
@@ -1225,6 +1247,7 @@ NativeResponseStreamEventVariant9ItemVariant4 = TypedDict(
         "name": Required[str],
         "input": Required[str],
         "namespace": str,
+        "caller": Union[None, "NativeReadonly2"],
         "status": str,
     },
     total=False,
@@ -1237,6 +1260,7 @@ NativeResponseStreamEventVariant9ItemVariant5 = TypedDict(
         "id": Required[str],
         "call_id": Required[str],
         "output": Required[Union[str, list["NativeResponsePart"]]],
+        "caller": Union[None, "NativeReadonly2"],
         "status": str,
     },
     total=False,
@@ -1280,8 +1304,8 @@ NativeResponseStreamEventVariant9ItemVariant7ContentItemVariant0 = TypedDict(
     {
         "type": Required[Literal["output_text"]],
         "text": Required[str],
-        "annotations": list["NativeReadonly"],
-        "logprobs": list["NativeReadonly"],
+        "annotations": list["NativeReadonly2"],
+        "logprobs": list["NativeReadonly2"],
     },
     total=False,
 )
@@ -1370,7 +1394,7 @@ NativeResponseStreamEventVariant12 = TypedDict(
         "output_index": Required[float],
         "content_index": Required[float],
         "annotation_index": Required[float],
-        "annotation": Required["NativeReadonly"],
+        "annotation": Required["NativeReadonly2"],
         "x-tokedex-fidelity-v1": "NativeFidelityDecision",
     },
     total=False,
@@ -1502,14 +1526,14 @@ NativeMessageRequest = TypedDict(
             "NativeMessageRequestThinkingVariant0", "NativeMessageRequestThinkingVariant1"
         ],
         "output_config": "NativeMessageRequestOutputConfig",
-        "metadata": Union[None, "NativeReadonly4"],
+        "metadata": Union[None, "NativeReadonly5"],
         "context_management": Union[None, "NativeMessageRequestContextManagementVariant1"],
         "speed": Union[Literal["standard"], Literal["fast"]],
         "fallbacks": Union[None, Literal["default"], list["NativeMessageFallback"]],
         "fallback_credit_token": Union[
             None, str, "NativeMessageRequestFallbackCreditTokenVariant2"
         ],
-        "container": Union[None, str, "NativeReadonly"],
+        "container": Union[None, str, "NativeReadonly2"],
         "service_tier": Union[None, Literal["auto"], Literal["standard_only"]],
         "inference_geo": str,
     },
@@ -1552,7 +1576,7 @@ NativeMessageRequestToolsItemVariant0 = TypedDict(
     {
         "name": Required[str],
         "description": str,
-        "input_schema": Required["NativeReadonly6"],
+        "input_schema": Required["NativeReadonly"],
         "strict": bool,
         "cache_control": "NativeCacheControl",
         "eager_input_streaming": bool,
@@ -1575,6 +1599,7 @@ NativeMessageRequestToolsItemVariant1 = TypedDict(
         "max_uses": float,
         "allowed_domains": list[str],
         "blocked_domains": list[str],
+        "cache_control": "NativeCacheControl",
     },
     total=False,
 )
@@ -1586,7 +1611,7 @@ NativeMessageRequestMcpServersItem = TypedDict(
         "name": Required[str],
         "url": Required[str],
         "authorization_token": str,
-        "tool_configuration": Union[None, "NativeReadonly"],
+        "tool_configuration": Union[None, "NativeReadonly2"],
     },
     total=False,
 )
@@ -1644,7 +1669,7 @@ NativeMessageRequestOutputConfigFormat = TypedDict(
     "NativeMessageRequestOutputConfigFormat",
     {
         "type": Required[Literal["json_schema"]],
-        "schema": Required["NativeReadonly6"],
+        "schema": Required["NativeReadonly"],
     },
     total=False,
 )
@@ -1652,7 +1677,7 @@ NativeMessageRequestOutputConfigFormat = TypedDict(
 NativeMessageRequestContextManagementVariant1 = TypedDict(
     "NativeMessageRequestContextManagementVariant1",
     {
-        "edits": Required[list["NativeReadonly"]],
+        "edits": Required[list["NativeReadonly2"]],
     },
     total=False,
 )
@@ -1677,11 +1702,11 @@ NativeMessageResponse = TypedDict(
         "stop_reason": Required[Union[None, str]],
         "stop_sequence": Required[Union[None, str]],
         "usage": Required["NativeMessageUsage"],
-        "stop_details": Union[None, "NativeReadonly"],
-        "container": Union[None, "NativeReadonly"],
+        "stop_details": Union[None, "NativeReadonly2"],
+        "container": Union[None, "NativeReadonly2"],
         "context_management": Union[None, "NativeMessageResponseContextManagementVariant1"],
-        "diagnostics": Union[None, "NativeReadonly"],
-        "input_transformations": Union[None, "NativeReadonly"],
+        "diagnostics": Union[None, "NativeReadonly2"],
+        "input_transformations": Union[None, "NativeReadonly2"],
     },
     total=False,
 )
@@ -1689,7 +1714,7 @@ NativeMessageResponse = TypedDict(
 NativeMessageResponseContextManagementVariant1 = TypedDict(
     "NativeMessageResponseContextManagementVariant1",
     {
-        "applied_edits": Required[list["NativeReadonly"]],
+        "applied_edits": Required[list["NativeReadonly2"]],
     },
     total=False,
 )
@@ -1781,7 +1806,7 @@ NativeMessageStreamEventVariant2DeltaVariant4 = TypedDict(
     "NativeMessageStreamEventVariant2DeltaVariant4",
     {
         "type": Required[Literal["citations_delta"]],
-        "citation": Required["NativeReadonly"],
+        "citation": Required["NativeReadonly2"],
     },
     total=False,
 )
@@ -1814,8 +1839,8 @@ NativeMessageStreamEventVariant4Delta = TypedDict(
     {
         "stop_reason": Required[Union[None, str]],
         "stop_sequence": Required[Union[None, str]],
-        "stop_details": Union[None, "NativeReadonly"],
-        "container": Union[None, "NativeReadonly"],
+        "stop_details": Union[None, "NativeReadonly2"],
+        "container": Union[None, "NativeReadonly2"],
     },
     total=False,
 )
@@ -1823,7 +1848,7 @@ NativeMessageStreamEventVariant4Delta = TypedDict(
 NativeMessageStreamEventVariant4ContextManagementVariant1 = TypedDict(
     "NativeMessageStreamEventVariant4ContextManagementVariant1",
     {
-        "applied_edits": Required[list["NativeReadonly"]],
+        "applied_edits": Required[list["NativeReadonly2"]],
     },
     total=False,
 )
@@ -1928,7 +1953,7 @@ NativeMessageCountTokensRequestToolsItemVariant0 = TypedDict(
     {
         "name": Required[str],
         "description": str,
-        "input_schema": Required["NativeReadonly6"],
+        "input_schema": Required["NativeReadonly"],
         "strict": bool,
         "cache_control": "NativeCacheControl",
         "eager_input_streaming": bool,
@@ -1951,6 +1976,7 @@ NativeMessageCountTokensRequestToolsItemVariant1 = TypedDict(
         "max_uses": float,
         "allowed_domains": list[str],
         "blocked_domains": list[str],
+        "cache_control": "NativeCacheControl",
     },
     total=False,
 )
@@ -1996,7 +2022,7 @@ NativeMessageCountTokensRequestThinkingVariant1 = TypedDict(
 NativeMessageCountTokensRequestContextManagementVariant1 = TypedDict(
     "NativeMessageCountTokensRequestContextManagementVariant1",
     {
-        "edits": Required[list["NativeReadonly"]],
+        "edits": Required[list["NativeReadonly2"]],
     },
     total=False,
 )
@@ -2016,7 +2042,7 @@ NativeMessageCountTokensRequestOutputConfigFormat = TypedDict(
     "NativeMessageCountTokensRequestOutputConfigFormat",
     {
         "type": Required[Literal["json_schema"]],
-        "schema": Required["NativeReadonly6"],
+        "schema": Required["NativeReadonly"],
     },
     total=False,
 )
@@ -2028,7 +2054,7 @@ NativeMessageCountTokensRequestMcpServersItem = TypedDict(
         "name": Required[str],
         "url": Required[str],
         "authorization_token": str,
-        "tool_configuration": Union[None, "NativeReadonly"],
+        "tool_configuration": Union[None, "NativeReadonly2"],
     },
     total=False,
 )
@@ -2091,8 +2117,8 @@ NativeGeminiRequestToolsItemVariant0FunctiondeclarationsItem = TypedDict(
     {
         "name": Required[str],
         "description": str,
-        "parameters": Union[None, "NativeReadonly6"],
-        "parametersJsonSchema": Union[None, "NativeReadonly6"],
+        "parameters": Union[None, "NativeReadonly"],
+        "parametersJsonSchema": Union[None, "NativeReadonly"],
     },
     total=False,
 )
@@ -2100,7 +2126,7 @@ NativeGeminiRequestToolsItemVariant0FunctiondeclarationsItem = TypedDict(
 NativeGeminiRequestToolsItemVariant1 = TypedDict(
     "NativeGeminiRequestToolsItemVariant1",
     {
-        "googleSearch": Required["NativeReadonly"],
+        "googleSearch": Required["NativeReadonly2"],
     },
     total=False,
 )
@@ -2137,9 +2163,9 @@ NativeGeminiResponse = TypedDict(
         "candidates": list["NativeGeminiResponseCandidatesItem"],
         "responseId": str,
         "modelVersion": str,
-        "usageMetadata": "NativeReadonly6",
-        "promptFeedback": Union[None, "NativeReadonly6"],
-        "modelStatus": "NativeReadonly6",
+        "usageMetadata": "NativeReadonly",
+        "promptFeedback": Union[None, "NativeReadonly"],
+        "modelStatus": "NativeReadonly",
     },
     total=False,
 )
@@ -2150,13 +2176,13 @@ NativeGeminiResponseCandidatesItem = TypedDict(
         "index": Required[float],
         "content": "NativeGeminiContent",
         "finishReason": str,
-        "safetyRatings": Union[None, list["NativeReadonly6"]],
-        "citationMetadata": Union[None, "NativeReadonly6"],
+        "safetyRatings": Union[None, list["NativeReadonly"]],
+        "citationMetadata": Union[None, "NativeReadonly"],
         "finishMessage": Union[None, str],
-        "groundingMetadata": Union[None, "NativeReadonly6"],
-        "urlContextMetadata": Union[None, "NativeReadonly6"],
+        "groundingMetadata": Union[None, "NativeReadonly"],
+        "urlContextMetadata": Union[None, "NativeReadonly"],
         "avgLogprobs": Union[None, float],
-        "logprobsResult": Union[None, "NativeReadonly6"],
+        "logprobsResult": Union[None, "NativeReadonly"],
         "tokenCount": Union[None, float],
     },
     total=False,
@@ -2172,6 +2198,7 @@ NativeChatMessageVariant0 = TypedDict(
         "role": Required[Union[Literal["system"], Literal["user"], Literal["developer"]]],
         "content": Required[Union[str, list["NativeChatPart"]]],
         "name": str,
+        "cache_control": "NativeCacheControl",
     },
     total=False,
 )
@@ -2187,6 +2214,7 @@ NativeChatMessageVariant1 = TypedDict(
         "refusal": Union[None, str],
         "reasoning_content": Union[None, str],
         "reasoning_details": list["NativeChatReasoningDetail"],
+        "cache_control": "NativeCacheControl",
     },
     total=False,
 )
@@ -2197,38 +2225,37 @@ NativeChatMessageVariant2 = TypedDict(
         "role": Required[Literal["tool"]],
         "tool_call_id": Required[str],
         "content": Required[Union[str, list["NativeChatPart"]]],
-    },
-    total=False,
-)
-
-NativeOmit = TypedDict(
-    "NativeOmit",
-    {
-        "name": Required[str],
-        "description": Union[None, str],
-        "parameters": Union[None, "NativeReadonly6"],
-        "strict": Union[None, Literal[False], Literal[True]],
-        "output_schema": Union[None, "NativeReadonly6"],
-        "allowed_callers": Union[None, list[str]],
-        "defer_loading": Union[None, Literal[False], Literal[True]],
+        "name": str,
+        "cache_control": "NativeCacheControl",
     },
     total=False,
 )
 
 NativeReadonly: TypeAlias = dict[str, "NativeJsonValue"]
 
-NativeOmit2 = TypedDict(
-    "NativeOmit2",
+NativeCacheControl = TypedDict(
+    "NativeCacheControl",
     {
-        "name": Required[str],
-        "description": str,
-        "strict": Union[None, Literal[False], Literal[True]],
-        "schema": Required["NativeReadonly6"],
+        "type": Required[Literal["ephemeral"]],
+        "ttl": str,
     },
     total=False,
 )
 
-NativeReadonly2: TypeAlias = dict[str, float]
+NativeReadonly2: TypeAlias = dict[str, "NativeJsonValue"]
+
+NativeOmit = TypedDict(
+    "NativeOmit",
+    {
+        "name": Required[str],
+        "description": str,
+        "strict": Union[None, Literal[False], Literal[True]],
+        "schema": Required["NativeReadonly"],
+    },
+    total=False,
+)
+
+NativeReadonly3: TypeAlias = dict[str, float]
 
 NativeWireUsage = TypedDict(
     "NativeWireUsage",
@@ -2259,7 +2286,21 @@ NativeWireUsageCompletionTokensDetails = TypedDict(
     total=False,
 )
 
-NativeReadonly3: TypeAlias = dict[str, Any]
+NativeFidelityDecision = TypedDict(
+    "NativeFidelityDecision",
+    {
+        "policy": Required["NativeFidelityPolicy"],
+        "providerProfileId": Required[str],
+        "fidelity": Required[
+            Union[Literal["native"], Literal["lossless_transform"], Literal["lossy_transform"]]
+        ],
+        "degradations": Required[list["NativeFidelityDegradation"]],
+        "issues": list["NativeFidelityIssue"],
+    },
+    total=False,
+)
+
+NativeReadonly4: TypeAlias = dict[str, Any]
 
 NativePublicWireToolCall: TypeAlias = Union[
     "NativeWireToolCall", "NativePublicWireToolCallVariant1"
@@ -2342,20 +2383,6 @@ NativeChatUrlCitationUrlCitation = TypedDict(
     total=False,
 )
 
-NativeFidelityDecision = TypedDict(
-    "NativeFidelityDecision",
-    {
-        "policy": Required["NativeFidelityPolicy"],
-        "providerProfileId": Required[str],
-        "fidelity": Required[
-            Union[Literal["native"], Literal["lossless_transform"], Literal["lossy_transform"]]
-        ],
-        "degradations": Required[list["NativeFidelityDegradation"]],
-        "issues": list["NativeFidelityIssue"],
-    },
-    total=False,
-)
-
 NativeResponseItem: TypeAlias = Union[
     "NativeResponseMessage",
     "NativeResponseItemVariant1",
@@ -2377,7 +2404,7 @@ NativeResponseItemVariant1 = TypedDict(
         "arguments": Required[str],
         "status": str,
         "namespace": str,
-        "caller": "NativeReadonly",
+        "caller": Union[None, "NativeReadonly2"],
         "extra_content": "NativeResponseItemVariant1ExtraContent",
     },
     total=False,
@@ -2406,6 +2433,7 @@ NativeResponseItemVariant2 = TypedDict(
         "id": str,
         "call_id": Required[str],
         "output": Required[Union[str, list["NativeResponsePart"]]],
+        "caller": Union[None, "NativeReadonly2"],
         "status": str,
     },
     total=False,
@@ -2460,6 +2488,7 @@ NativeResponseItemVariant5 = TypedDict(
         "name": Required[str],
         "input": Required[str],
         "namespace": str,
+        "caller": Union[None, "NativeReadonly2"],
         "status": str,
     },
     total=False,
@@ -2472,6 +2501,7 @@ NativeResponseItemVariant6 = TypedDict(
         "id": str,
         "call_id": Required[str],
         "output": Required[Union[str, list["NativeResponsePart"]]],
+        "caller": Union[None, "NativeReadonly2"],
         "status": str,
     },
     total=False,
@@ -2492,9 +2522,9 @@ NativeFunctionTool = TypedDict(
         "type": Required[Literal["function"]],
         "name": Required[str],
         "description": Union[None, str],
-        "parameters": Union[None, "NativeReadonly6"],
+        "parameters": Union[None, "NativeReadonly"],
         "strict": Union[None, Literal[False], Literal[True]],
-        "output_schema": Union[None, "NativeReadonly6"],
+        "output_schema": Union[None, "NativeReadonly"],
         "allowed_callers": Union[None, list[str]],
         "defer_loading": Union[None, Literal[False], Literal[True]],
     },
@@ -2509,7 +2539,7 @@ NativeResponseMcpTool = TypedDict(
         "server_url": str,
         "connector_id": str,
         "authorization": str,
-        "headers": "NativeReadonly4",
+        "headers": "NativeReadonly5",
     },
     total=False,
 )
@@ -2621,16 +2651,16 @@ NativeResponseFormatVariant1 = TypedDict(
     {
         "type": Required[Literal["json_schema"]],
         "name": Required[str],
-        "schema": Required["NativeReadonly6"],
+        "schema": Required["NativeReadonly"],
         "strict": Union[None, Literal[False], Literal[True]],
         "description": str,
     },
     total=False,
 )
 
-NativeReadonly4: TypeAlias = dict[str, str]
+NativeReadonly5: TypeAlias = dict[str, str]
 
-NativeReadonly5: TypeAlias = dict[str, "NativeJsonValue"]
+NativeReadonly6: TypeAlias = dict[str, "NativeJsonValue"]
 
 NativeResponsePart: TypeAlias = Union[
     "NativeResponsePartVariant0",
@@ -2721,8 +2751,8 @@ NativeResponsePartVariant4 = TypedDict(
     {
         "type": Required[Literal["output_text"]],
         "text": Required[str],
-        "annotations": list["NativeReadonly"],
-        "logprobs": list["NativeReadonly"],
+        "annotations": list["NativeReadonly2"],
+        "logprobs": list["NativeReadonly2"],
     },
     total=False,
 )
@@ -2804,7 +2834,8 @@ NativeMessageInputBlockVariant1 = TypedDict(
         "type": Required[Literal["server_tool_use"]],
         "id": Required[str],
         "name": Required[Literal["web_search"]],
-        "input": Required["NativeReadonly"],
+        "input": Required["NativeReadonly2"],
+        "cache_control": "NativeCacheControl",
         "caller": "NativeMessageInputBlockVariant1Caller",
     },
     total=False,
@@ -2823,6 +2854,7 @@ NativeMessageInputBlockVariant2 = TypedDict(
     {
         "type": Required[Literal["web_search_tool_result"]],
         "tool_use_id": Required[str],
+        "cache_control": "NativeCacheControl",
         "caller": "NativeMessageInputBlockVariant2Caller",
         "content": Required[
             Union[
@@ -2888,7 +2920,7 @@ NativeMessageInputBlockVariant5 = TypedDict(
         "type": Required[Literal["tool_use"]],
         "id": Required[str],
         "name": Required[str],
-        "input": Required["NativeReadonly"],
+        "input": Required["NativeReadonly2"],
         "signature": str,
         "cache_control": "NativeCacheControl",
         "caller": "NativeMessageInputBlockVariant5Caller",
@@ -2911,7 +2943,7 @@ NativeMessageInputBlockVariant6 = TypedDict(
         "type": Required[Literal["fallback"]],
         "from": Required["NativeMessageInputBlockVariant6From"],
         "to": Required["NativeMessageInputBlockVariant6To"],
-        "trigger": Union[None, "NativeReadonly"],
+        "trigger": Union[None, "NativeReadonly2"],
     },
     total=False,
 )
@@ -3188,21 +3220,10 @@ NativeMessageTextBlock = TypedDict(
         "type": Required[Literal["text"]],
         "text": Required[str],
         "cache_control": "NativeCacheControl",
-        "citations": list["NativeReadonly"],
+        "citations": list["NativeReadonly2"],
     },
     total=False,
 )
-
-NativeCacheControl = TypedDict(
-    "NativeCacheControl",
-    {
-        "type": Required[Literal["ephemeral"]],
-        "ttl": str,
-    },
-    total=False,
-)
-
-NativeReadonly6: TypeAlias = dict[str, "NativeJsonValue"]
 
 NativeMessageFallback = TypedDict(
     "NativeMessageFallback",
@@ -3282,7 +3303,8 @@ NativeMessageOutputBlockVariant1 = TypedDict(
         "type": Required[Literal["server_tool_use"]],
         "id": Required[str],
         "name": Required[Literal["web_search"]],
-        "input": Required["NativeReadonly"],
+        "input": Required["NativeReadonly2"],
+        "cache_control": "NativeCacheControl",
         "caller": "NativeMessageOutputBlockVariant1Caller",
     },
     total=False,
@@ -3301,6 +3323,7 @@ NativeMessageOutputBlockVariant2 = TypedDict(
     {
         "type": Required[Literal["web_search_tool_result"]],
         "tool_use_id": Required[str],
+        "cache_control": "NativeCacheControl",
         "caller": "NativeMessageOutputBlockVariant2Caller",
         "content": Required[
             Union[
@@ -3366,7 +3389,7 @@ NativeMessageOutputBlockVariant5 = TypedDict(
         "type": Required[Literal["tool_use"]],
         "id": Required[str],
         "name": Required[str],
-        "input": Required["NativeReadonly"],
+        "input": Required["NativeReadonly2"],
         "signature": str,
         "cache_control": "NativeCacheControl",
         "caller": "NativeMessageOutputBlockVariant5Caller",
@@ -3389,7 +3412,7 @@ NativeMessageOutputBlockVariant6 = TypedDict(
         "type": Required[Literal["fallback"]],
         "from": Required["NativeMessageOutputBlockVariant6From"],
         "to": Required["NativeMessageOutputBlockVariant6To"],
-        "trigger": Union[None, "NativeReadonly"],
+        "trigger": Union[None, "NativeReadonly2"],
     },
     total=False,
 )
@@ -3627,8 +3650,8 @@ NativeGeminiGenerationConfig = TypedDict(
         "responseLogprobs": bool,
         "logprobs": float,
         "responseMimeType": str,
-        "responseSchema": "NativeReadonly6",
-        "responseJsonSchema": "NativeReadonly6",
+        "responseSchema": "NativeReadonly",
+        "responseJsonSchema": "NativeReadonly",
         "responseModalities": list[Literal["TEXT"]],
         "mediaResolution": "NativeGeminiMediaResolution",
         "enableEnhancedCivicAnswers": bool,
@@ -3738,6 +3761,7 @@ NativeAssistantChatPartVariant0 = TypedDict(
     {
         "type": Required[Literal["text"]],
         "text": Required[str],
+        "cache_control": "NativeCacheControl",
     },
     total=False,
 )
@@ -3789,26 +3813,6 @@ NativeCustomCallCustom = TypedDict(
     total=False,
 )
 
-NativeWireToolCall = TypedDict(
-    "NativeWireToolCall",
-    {
-        "id": Required[str],
-        "type": Required[Literal["function"]],
-        "function": Required["NativeWireToolCallFunction"],
-        "extra_content": "NativeToolCallSignatureExtra",
-    },
-    total=False,
-)
-
-NativeWireToolCallFunction = TypedDict(
-    "NativeWireToolCallFunction",
-    {
-        "name": Required[str],
-        "arguments": Required[str],
-    },
-    total=False,
-)
-
 NativeFidelityPolicy: TypeAlias = Union[Literal["strict"], Literal["best_effort"]]
 
 NativeFidelityDegradation = TypedDict(
@@ -3847,6 +3851,26 @@ NativeFidelityIssue = TypedDict(
         "fidelity": Required["NativeFidelity"],
         "reason": str,
         "providerProfileId": str,
+    },
+    total=False,
+)
+
+NativeWireToolCall = TypedDict(
+    "NativeWireToolCall",
+    {
+        "id": Required[str],
+        "type": Required[Literal["function"]],
+        "function": Required["NativeWireToolCallFunction"],
+        "extra_content": "NativeToolCallSignatureExtra",
+    },
+    total=False,
+)
+
+NativeWireToolCallFunction = TypedDict(
+    "NativeWireToolCallFunction",
+    {
+        "name": Required[str],
+        "arguments": Required[str],
     },
     total=False,
 )
@@ -3921,7 +3945,7 @@ NativeMessageFallbackOutputConfigFormatVariant1 = TypedDict(
     "NativeMessageFallbackOutputConfigFormatVariant1",
     {
         "type": Required[Literal["json_schema"]],
-        "schema": Required["NativeReadonly6"],
+        "schema": Required["NativeReadonly"],
     },
     total=False,
 )
@@ -4023,7 +4047,7 @@ NativeGeminiPartVariant3Functioncall = TypedDict(
     {
         "id": str,
         "name": Required[str],
-        "args": "NativeReadonly6",
+        "args": "NativeReadonly",
     },
     total=False,
 )
@@ -4041,7 +4065,7 @@ NativeGeminiPartVariant4Functionresponse = TypedDict(
     {
         "id": str,
         "name": Required[str],
-        "response": Required["NativeReadonly6"],
+        "response": Required["NativeReadonly"],
     },
     total=False,
 )
@@ -4057,22 +4081,6 @@ NativeGeminiMediaResolution: TypeAlias = Union[
 NativeImageDetail: TypeAlias = Union[
     Literal["low"], Literal["high"], Literal["auto"], Literal["original"]
 ]
-
-NativeToolCallSignatureExtra = TypedDict(
-    "NativeToolCallSignatureExtra",
-    {
-        "google": Required["NativeToolCallSignatureExtraGoogle"],
-    },
-    total=False,
-)
-
-NativeToolCallSignatureExtraGoogle = TypedDict(
-    "NativeToolCallSignatureExtraGoogle",
-    {
-        "thought_signature": Required[str],
-    },
-    total=False,
-)
 
 NativeFidelityDegradationAction: TypeAlias = Union[
     Literal["approximate"],
@@ -4106,6 +4114,22 @@ NativeFidelity: TypeAlias = Union[
     Literal["lossy_transform"],
     Literal["unsupported"],
 ]
+
+NativeToolCallSignatureExtra = TypedDict(
+    "NativeToolCallSignatureExtra",
+    {
+        "google": Required["NativeToolCallSignatureExtraGoogle"],
+    },
+    total=False,
+)
+
+NativeToolCallSignatureExtraGoogle = TypedDict(
+    "NativeToolCallSignatureExtraGoogle",
+    {
+        "thought_signature": Required[str],
+    },
+    total=False,
+)
 
 NativeGeminiVideoMetadata = TypedDict(
     "NativeGeminiVideoMetadata",

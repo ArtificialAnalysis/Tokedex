@@ -327,9 +327,6 @@ describe('SDK attachment admission on a reviewed route without file authority', 
     model: route!.model,
   });
   const userContent = (call: Call | undefined) => (call?.body['messages'] as { content?: unknown }[] | undefined)?.at(-1)?.content;
-  const openAiImageModel = firstModel(reviewedModels(openai({ apiKey: 'k' }), 'openai.chat-completions'), (kinds) => kinds.includes('image'));
-
-
 
   it('refuses a document before fetch, and sends an image, a text file as text, and plain text', async () => {
     assert.ok(route !== undefined);
@@ -381,7 +378,7 @@ describe('SDK attachment admission across routes', () => {
       const { messages, gemini, routes: configured } = members();
       await lane.run(createRouter({ routes: configured }), combination);
       assert.equal(messages.calls.length, 0, lane.name);
-      assert.deepEqual(gemini.calls.map((call: Call): boolean => call.url.includes(`/models/${capable!}:`)), [true], lane.name);
+      assert.deepEqual(gemini.calls.map((call: Call): boolean => call.url.includes(`/models/${capable}:`)), [true], lane.name);
       assert.ok(sentGeminiMedia(gemini.calls[0], 'audio/wav') && sentGeminiMedia(gemini.calls[0], 'application/pdf') && sentGeminiMedia(gemini.calls[0], 'image/png'), lane.name);
     }
   });

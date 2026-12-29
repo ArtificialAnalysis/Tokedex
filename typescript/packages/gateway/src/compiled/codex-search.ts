@@ -1,6 +1,6 @@
 import type { CompiledClientProfile, CompiledEngine } from '@tokedex/engine';
 import { codexSetupControls, type CodexSearch } from '@tokedex/gateway-dashboard';
-import type { KeyDiscoveryScope } from './app.js';
+import type { KeyDiscoveryScope } from './app/exposure.js';
 import { compiledResponsesBinding } from './standard-bindings.js';
 
 // Match the ordinary client's local functions and namespace sizes. Admission
@@ -18,7 +18,9 @@ const tools = [
 
 export function inspectCodexSearch(engine: CompiledEngine, tenantId: string, model: string, profile: CompiledClientProfile, scope: KeyDiscoveryScope): CodexSearch {
   const { effort, reasoningSummary, fidelity } = codexSetupControls(profile);
-  if (!profile.toolNamespaceModes?.includes(fidelity) || profile.functionTools === false || profile.requiresExplicitToolChoice) return 'incompatible';
+  // Exact-only deployments serve a best-effort request under their strict ceiling.
+  const admitted = profile.fidelityModes.includes(fidelity) ? fidelity : 'strict';
+  if (!profile.toolNamespaceModes?.includes(admitted) || profile.functionTools === false || profile.requiresExplicitToolChoice) return 'incompatible';
   const codec = compiledResponsesBinding().codec;
   const reasoning = { ...(effort === undefined ? {} : { effort }), ...(reasoningSummary === 'none' ? {} : { summary: reasoningSummary }) };
   const inspect = (live?: boolean) => {
@@ -28,10 +30,8 @@ export function inspectCodexSearch(engine: CompiledEngine, tenantId: string, mod
       ...(Object.keys(reasoning).length === 0 ? {} : { reasoning }),
       tools: live === undefined ? tools : [...tools, { type: 'web_search', external_web_access: live }],
     });
-    // Connect emits a fidelity header only for best_effort. With no
-    // header, a router applies each candidate's own default.
     return engine.inspectToolRequest({ tenantId, publicModelId: model, clientDialectId: 'openai.responses' },
-      fidelity === 'best_effort' ? { ...request, fidelity } : request, scope);
+      { ...request, fidelity }, scope);
   };
   const cached = inspect(false);
   if (cached === undefined) return inspect() === undefined ? 'incompatible' : 'disabled';

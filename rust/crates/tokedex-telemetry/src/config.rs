@@ -39,6 +39,7 @@ pub trait TelemetryTransport: Send + Sync {
 /// would resend credentials and telemetry to a host nobody configured: on a
 /// cross-origin hop reqwest strips only standard credential headers, so a
 /// vendor's custom key header would go with the request.
+#[expect(clippy::disallowed_methods, reason = "this client refuses redirects")]
 pub(crate) fn telemetry_http_client() -> reqwest::Client {
     reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())

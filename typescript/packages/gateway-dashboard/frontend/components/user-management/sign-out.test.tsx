@@ -21,7 +21,7 @@ function gateway(reply: () => Response): { readonly sent: { url: string; init: R
   globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
     sent.push({ url: String(url), init: init ?? {} });
     return reply();
-  }) as typeof fetch;
+  });
   return { sent };
 }
 
@@ -52,7 +52,7 @@ describe('signing out', () => {
   it('keeps the person signed in when the logout never reaches the gateway', async () => {
     globalThis.fetch = (async () => {
       throw new TypeError('Failed to fetch');
-    }) as typeof fetch;
+    });
     assert.equal(await endSession('csrf-1'), 'Sign-out did not reach the gateway, so you are still signed in. Check that it is running.');
   });
 

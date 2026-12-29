@@ -1,4 +1,4 @@
-// The `/control/v1/*` control-event read API (OBS1 read surface). Mounted UNDER
+// The `/control/v1/*` control-event read API. Mounted UNDER
 // the control-plane app at `/v1`, so the gate the standalone root registers on
 // the control prefix covers it (the master key alone with user management off:
 // a virtual key is rejected) and it registers none of its own, giving
@@ -238,5 +238,5 @@ function filtersFromQuery(query: (name: string) => string | undefined): ControlE
   }
   // Unknown query params are simply not read (additive-friendly); enum-valued
   // filters are compared as strings against the record, so no cast is needed.
-  return filters as ControlEventQueryFilters;
+  return filters;
 }

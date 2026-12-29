@@ -19,10 +19,12 @@ export type PublicRichCustodyHandleV2 = (id: string) => boolean;
 
 /**
  * Whether a Group's operation holds public tool custody, by the public replay
- * custody rule: only the sealed cross-native Chat/Messages Google operation with the
- * function-roundtrip and opaque-signed-tool-continuation behavior bindings.
+ * custody rule: only a Group whose one slice is the sealed cross-native
+ * Chat/Messages Google operation with the function-roundtrip and
+ * opaque-signed-tool-continuation behavior bindings.
  */
 export function documentedPublicToolCustodyV2(group: CompiledDeploymentGroup): boolean {
+  if (group.operations.length > 1) return false;
   const operation = singleWireOperation(group);
   const behaviors = new Set(operation.effectiveBehaviorBindings.map((binding) => binding.behaviorContractId));
   return (group.clientDialectId === 'openai.chat-completions' || group.clientDialectId === 'anthropic.messages')
@@ -67,10 +69,10 @@ function text(value: unknown, label: string): string {
   return value as string;
 }
 function count(value: unknown, expected: number, label: string): void {
-  assert.equal(typeof value, 'number', label); assert.ok(Number.isSafeInteger(value as number) && (value as number) >= 0, label); assert.equal(value, expected, label);
+  assert.equal(typeof value, 'number', label); assert.ok(Number.isSafeInteger(value) && (value as number) >= 0, label); assert.equal(value, expected, label);
 }
 function nonnegativeInteger(value: unknown, label: string): void {
-  assert.equal(typeof value, 'number', label); assert.ok(Number.isSafeInteger(value as number) && (value as number) >= 0, label);
+  assert.equal(typeof value, 'number', label); assert.ok(Number.isSafeInteger(value) && (value as number) >= 0, label);
 }
 function usage(value: unknown, turn: number, fields: readonly ['prompt_tokens', 'completion_tokens'] | readonly ['input_tokens', 'output_tokens']): void {
   assert.ok(value && typeof value === 'object', 'usage'); const source = value as Wire; count(source[fields[0]], turn, fields[0]); count(source[fields[1]], 1, fields[1]); count(source.total_tokens, turn + 1, 'total_tokens');

@@ -231,7 +231,7 @@ async function executeCurlScenario(
   const capture =
     process.env[CAPTURE_PLAN_ENV] === undefined
       ? undefined
-      : JSON.parse(process.env[CAPTURE_PLAN_ENV]!);
+      : JSON.parse(process.env[CAPTURE_PLAN_ENV]);
   if (
     capture &&
     (capture.cellId !== cell.id || cell.scenario !== "non-agent-one-shot")

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-provider-custom-tools/mixed-chat-to-anthropic-messages-strict",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "UnsupportedRequest",
+      "message": "compiled public group: Group operator-d597c5f8356470a6-chat reshapes tool 1 only at best effort"
+    }
+  },
+  "caseDigest": "d5016848246e36b72c3bca088948c0339665d3fe1b452ba8c586b6cbe1d03a0c"
+}

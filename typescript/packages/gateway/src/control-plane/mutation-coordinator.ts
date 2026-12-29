@@ -1,4 +1,4 @@
-// The mutation coordinator (OBS1) — the ONE audited mutation authority.
+// The mutation coordinator — the ONE audited mutation authority.
 //
 // Every privileged control-plane mutation (HTTP router, wizard, retained CLI
 // verbs) routes through `runMutation`, which wraps the controller's prepare →
@@ -292,7 +292,6 @@ export function createMutationCoordinator(options: CoordinatorOptions): Mutation
   const warn =
     options.warn ??
     ((message: string, error: unknown): void => {
-      // eslint-disable-next-line no-console
       console.warn(message, error);
     });
 
@@ -761,7 +760,7 @@ export function createMutationCoordinator(options: CoordinatorOptions): Mutation
   function controlStatus(): ControlStatus {
     const mode = options.mode;
     // `off`: no journal opened; unsafe operator override; all journal/writer
-    // fields null and queue capacities 0 (matches the OBS0 `off` golden).
+    // fields null and queue capacities 0 (matches the `off` golden).
     if (mode === 'off' || journal === undefined) {
       return {
         object: 'control_status',
@@ -1153,7 +1152,7 @@ function sortDeep(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortDeep);
   if (value !== null && typeof value === 'object') {
     const out: Record<string, unknown> = {};
-    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+    for (const key of Object.keys(value).sort()) {
       const v = (value as Record<string, unknown>)[key];
       if (v !== undefined) out[key] = sortDeep(v);
     }

@@ -12,7 +12,6 @@ import { formatMasterKeyRotatedNotice } from '../cli-output.js';
 import { adminCommandTarget, runCatalogueCommand } from '../compiled/admin-command.js';
 import { verifyAdminState } from '../compiled/admin-lifecycle.js';
 import type { AdminInstalledAuthority } from '../compiled/admin-lifecycle.js';
-import type { CompiledGatewayAuthoring } from '../compiled/authoring.js';
 import type { StoreState } from '../config/store-state.js';
 import { CatalogueOutOfSync } from '../config/split-store.js';
 import { dispatchVerb, setProviderCredential, type VerbResult } from '../control-plane/cli-verbs.js';
@@ -131,7 +130,7 @@ async function runVerbWith(
   { env, installed }: AdminContext,
   verb: (state: StoreState | undefined, custody: CredentialCustody) => Promise<VerbResult>
 ): Promise<Readonly<Record<string, unknown>>> {
-  const authoring = installed?.authoring ?? (COMPILED_GATEWAY_AUTHORING as CompiledGatewayAuthoring);
+  const authoring = installed?.authoring ?? COMPILED_GATEWAY_AUTHORING;
   const store = backends.configStore;
   const state = await store.read();
   if (state !== undefined) {

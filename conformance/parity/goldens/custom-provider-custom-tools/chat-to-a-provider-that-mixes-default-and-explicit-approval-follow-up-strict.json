@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-provider-custom-tools/chat-to-a-provider-that-mixes-default-and-explicit-approval-follow-up-strict",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "UnsupportedRequest",
+      "message": "compiled public group: Group operator-daf93e578041eb28 reshapes tool 0 only at best effort"
+    }
+  },
+  "caseDigest": "9630b0758074f851146de8b40c9f5e7875f1817b286dd9fbd6dc9b4fbb05ecfb"
+}

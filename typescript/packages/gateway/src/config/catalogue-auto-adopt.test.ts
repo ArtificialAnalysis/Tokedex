@@ -189,7 +189,7 @@ test('catalogue apply and status list a custom model the new catalogue serves in
     openAccessForReview: async () => ({ store: { load: async () => ({ revision: 1, keys: [], entities: [] }) }, close: async () => {} }) } as unknown as Backends;
   const applied = JSON.parse(await runAdminCommand(['apply', '--acknowledge', run.review.reviewDigest], backends, run.env, run.f.current)) as { customModelsShadowed: string[] };
   assert.deepEqual(applied.customModelsShadowed, [single.publicModelId]);
-  const status = JSON.parse(await runAdminCommand(['status'], { ...backends, configStore: run.f.open() } as Backends, run.env, run.f.current)) as { customModelsShadowed: string[] };
+  const status = JSON.parse(await runAdminCommand(['status'], { ...backends, configStore: run.f.open() }, run.env, run.f.current)) as { customModelsShadowed: string[] };
   assert.deepEqual(status.customModelsShadowed, [single.publicModelId]);
   // On a terminal too, not only with --json.
   const style = { color: false, width: 100, home: '/home/operator' };
@@ -482,7 +482,7 @@ for (const settingsChanged of [false, true]) test(`putting the replaced catalogu
   // The command the refusal prints puts the kept catalogue back.
   const printed = /catalogue restore --backup '?([^' ]+)'? --acknowledge ([0-9a-f]{64})/u.exec(refused.message);
   assert.equal(printed?.[1], backupName, refused.message);
-  await (await earlier().prepareCatalogueRestore(printed[1]!, printed[2]!)).persist();
+  await (await earlier().prepareCatalogueRestore(printed[1], printed[2]!)).persist();
   assert.equal((await run.f.documents.read()).catalogue, run.f.backups.get(backupName));
   const restored = (await earlier().readAtStartup())!;
   assert.equal(authoringDigest(restored.catalogueAuthoring!), authoringDigest(old));
@@ -510,7 +510,7 @@ test('catalogue rebuild refuses a readable recognized predecessor even with its 
   const { full, single } = models();
   const run = await upgrade(full, testAuthorityOver(without(full, [single.groupId])));
   const digest = createHash('sha256').update(run.before.catalogue!).digest('hex');
-  await assert.rejects(run.f.open().prepareCatalogueRebuild!(digest), /the stored catalogue is readable; use catalogue preview and catalogue apply --acknowledge <reviewDigest>/u);
+  await assert.rejects(run.f.open().prepareCatalogueRebuild(digest), /the stored catalogue is readable; use catalogue preview and catalogue apply --acknowledge <reviewDigest>/u);
   assert.deepEqual(await run.f.documents.read(), run.before);
   assert.equal(run.f.backups.size, 0);
 });
@@ -604,7 +604,7 @@ test('catalogue rebuild refuses a known predecessor this build compares but no l
   const run = await upgrade(leastBusyAuthoring(full).authoring, testAuthorityOver(full));
   assert.equal(run.review.verdict, 'automatic', 'preview compares the retired shape');
   const digest = createHash('sha256').update(run.before.catalogue!).digest('hex');
-  await assert.rejects(run.f.open().prepareCatalogueRebuild!(digest), /the stored catalogue is readable; use catalogue preview and catalogue apply/u);
+  await assert.rejects(run.f.open().prepareCatalogueRebuild(digest), /the stored catalogue is readable; use catalogue preview and catalogue apply/u);
   assert.deepEqual(await run.f.documents.read(), run.before);
   assert.equal(run.f.backups.size, 0);
 });
@@ -650,7 +650,7 @@ test('a key scoped to a built-in router and a provider loses it when the provide
   // The operator released the member's own address: the runtime keeps it under its member-only id.
   const aliases = { sourceEdits: {}, addresses: { [picked.dialect]: { [picked.group.publicModelId]: { target: null, replaces: picked.group.groupId } } } };
   const scopes = await readCatalogueKeyScopes(accessStore([{ keyId: 'router-key', allowedModels: [picked.router.publicModelId], allowedProviders: [picked.provider] }]));
-  const run = await upgrade(installed.authoring, { ...installed, authoring: droppingHost(installed.authoring, picked.group.groupId, picked.provider) }, { aliases } as never, scopes);
+  const run = await upgrade(installed.authoring, { ...installed, authoring: droppingHost(installed.authoring, picked.group.groupId, picked.provider) }, { aliases }, scopes);
   assert.deepEqual(run.review.scopedAccessLost, [{ keyId: 'router-key', addresses: [`${picked.router.publicModelId} on ${picked.dialect}`] }]);
 });
 

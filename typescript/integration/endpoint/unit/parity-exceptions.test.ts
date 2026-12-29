@@ -308,10 +308,7 @@ test("a compiled run records whether each excepted row gave the exact refusal", 
       context: {
         apiKey: "synthetic-unused-key",
         baseUrl: "http://127.0.0.1:1",
-        claudeBin: "claude",
-        codexBin: "codex",
         contextWindow: 64_000,
-        copilotBin: "copilot",
         requestHeaders: {},
         stirrupPython: "python",
         temporaryRoot: root,
@@ -493,10 +490,6 @@ test("the comparator allows an approved exception on the compiled side, and noth
   assert.equal(pairClass(legacyGreen, approved, families, options), "DIFFER");
 });
 
-function stepOf(id: string) {
-  return fixtureValue(MOCKED_GATE_STEPS.find((step) => step.id === id));
-}
-
 function cellOf(
   step: GateStep,
   id: string,
@@ -560,7 +553,6 @@ function gateWith(
       },
     }),
   );
-  const pair = LEGACY_STABLE;
   const parityExceptions = parityExceptionRecords([ENTRY], runs);
   const rules = gateRules({
     compareRecords,
@@ -587,17 +579,6 @@ function gateWith(
   });
   return { markdown, parityExceptions, rules, runs };
 }
-
-const LEGACY_STABLE = ["gateway", "worker"].map((gatewayVariant) => ({
-  client_prerequisite: [],
-  compared: 1,
-  first: `legacy-${gatewayVariant}-all`,
-  missing: null,
-  second: `legacy-${gatewayVariant}-all-reversed`,
-  serving_drift: [],
-  gatewayVariant,
-  unstable: [],
-}));
 
 const APPROVED_CELL: Partial<GateRunCell> = {
   disposition: { green: false, outcome: APPROVED_PARITY_EXCEPTION },
@@ -685,7 +666,7 @@ test("a served exception matches only its classification, answered by a deployme
     ["the policy not honoured", { fidelity_header: "ignored" }],
   ] as const) {
     assert.equal(
-      parityExceptionMatched(served, { ...row, ...changed } as typeof row),
+      parityExceptionMatched(served, { ...row, ...changed }),
       false,
       label,
     );

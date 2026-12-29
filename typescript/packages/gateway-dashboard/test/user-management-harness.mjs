@@ -1,30 +1,20 @@
-// The browser harness the user-management suites share: it detects a
-// gateway with user management, opens pages that record CSP violations and
+// The browser harness the user-management suites share: it opens pages that record CSP violations and
 // uncaught errors, signs in with the master key through the sign-in card (or
 // exchanges it for a session from the test, for a suite whose browser stays
 // read-only), and scans every page a principal can reach for the words a solo
 // install must never show.
 
 import assert from 'node:assert/strict';
-import { readAuthConfigProbe, SOLO_BANNED_WORDS, SOLO_VOCABULARY_PATTERN } from '../dist/user-management/shared.js';
+import { request } from '@playwright/test';
+import { settled } from './settled.mjs';
+import { SOLO_BANNED_WORDS, SOLO_VOCABULARY_PATTERN } from '../src/user-management/shared.ts';
 
 export { SOLO_BANNED_WORDS };
 
-// The full local browser run reuses this account for the Alerts cases.
 export const USER_MANAGEMENT_OWNER = { name: 'Fatima Owner', email: 'fatima@example.test', password: 'saffron lantern harbour kettle' };
 
-/**
- * The sign-in discovery document, or null for a gateway without user
- * management, which answers 404. A gateway that answers neither is not one
- * the suites can choose for, so it fails them rather than skipping one.
- */
-export async function detectUserManagement(base) {
-  const response = await fetch(new URL('/auth/v1/config', base));
-  const body = await response.json().catch(() => undefined);
-  const probe = readAuthConfigProbe(response.status, body);
-  if (probe.state === 'unreachable') throw new Error(`${base} answered /auth/v1/config with HTTP ${response.status}, neither the discovery document nor a 404`);
-  return probe.state === 'user-management' ? body : null;
-}
+/** Text matched literally inside a regular expression. */
+export const literally = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * A page on its own browser context. Model calls (`/v1/*` writes) and any
@@ -33,7 +23,7 @@ export async function detectUserManagement(base) {
  * and the test fails on any at its end.
  */
 export async function openPage(t, browser, base, options = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, ...(options.colorScheme ? { colorScheme: options.colorScheme } : {}) });
+  const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 860 }, ...(options.colorScheme ? { colorScheme: options.colorScheme } : {}) });
   const pending = new Map();
   context.on('request', (request) => {
     try {
@@ -97,6 +87,32 @@ export async function openPage(t, browser, base, options = {}) {
   return page;
 }
 
+/**
+ * Holds the read of `path` that follows a save there, or at `saves`, until
+ * `land()`; `held` is when it was asked for. Given `changed`, the save is answered without being made and that
+ * read answers with those fields; without it, the save is real.
+ */
+export async function holdRefresh(page, path, changed, saves = path) {
+  let saved = false;
+  let land;
+  let asked;
+  const landed = new Promise((resolve) => { land = resolve; });
+  const held = new Promise((resolve) => { asked = resolve; });
+  await page.route((url) => url.pathname === path || url.pathname === saves, async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === saves && route.request().method() !== 'GET') {
+      saved = true;
+      return changed === undefined ? route.fallback() : route.fulfill({ json: {} });
+    }
+    if (!saved || pathname !== path) return route.fallback();
+    asked();
+    const response = await route.fetch();
+    await landed;
+    await route.fulfill({ json: { ...(await response.json()), ...changed } });
+  });
+  return { held, land };
+}
+
 /** How long the gateway takes to answer a readiness check and this context's `/me`, sent by Playwright rather than the page. */
 async function directProbes(context, base) {
   return Promise.all(['/readyz', '/control/v1/me'].map(async (pathname) => {
@@ -143,32 +159,86 @@ export async function masterKeySession(context, base, key) {
   if (!response.ok()) throw new Error(`the master key was not exchanged for a session: HTTP ${response.status()} ${await response.text()}`);
 }
 
-/** Create the first Owner through the control plane on a fresh test gateway. */
-export async function createFirstOwner(browser, base, key, owner) {
-  const context = await browser.newContext();
+/** Makes the first account, an Owner, through the control plane of a fresh gateway. */
+export async function createFirstOwner(gateway, owner) {
+  const context = await request.newContext();
   try {
-    await masterKeySession(context, base, key);
-    const me = await context.request.get(new URL('/control/v1/me', base).href);
+    await masterKeySession({ request: context }, gateway.base, gateway.masterKey);
+    const me = await context.get(new URL('/control/v1/me', gateway.base).href);
     assert.equal(me.status(), 200);
     const { csrfToken } = await me.json();
-    const created = await context.request.post(new URL('/control/v1/profile', base).href, {
+    const created = await context.post(new URL('/control/v1/profile', gateway.base).href, {
       data: { displayName: owner.name, email: owner.email, password: owner.password },
-      headers: { Origin: new URL(base).origin, 'X-TOKEDEX-CSRF': csrfToken },
+      headers: { Origin: new URL(gateway.base).origin, 'X-TOKEDEX-CSRF': csrfToken },
     });
     assert.equal(created.status(), 201, await created.text());
   } finally {
-    await context.close();
+    await context.dispose();
   }
+}
+
+/**
+ * The gateway's API as the master key's own session, which some routes
+ * (invites) need instead of a bearer: `control(method, path, body)` answers
+ * with the reply's JSON and fails on a refusal, and `invited(person, target)`
+ * accepts an invite to `target` with a password and answers with the person's id.
+ */
+export async function masterKeyApi({ base, masterKey }) {
+  const origin = new URL(base).origin;
+  const send = async (method, path, body, headers = {}) => {
+    const response = await fetch(new URL(path, base), {
+      method,
+      headers: { origin, ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const text = await response.text();
+    if (!response.ok) throw new Error(`${method} ${path}: HTTP ${response.status} ${text}`);
+    return { headers: response.headers, json: text === '' ? {} : JSON.parse(text) };
+  };
+  const exchanged = await send('POST', '/auth/v1/session', { credential: masterKey });
+  const cookie = exchanged.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ');
+  const me = await send('GET', '/control/v1/me', undefined, { cookie });
+  const control = async (method, path, body) => (await send(method, path, body, { cookie, 'X-TOKEDEX-CSRF': me.json.csrfToken })).json;
+  const invited = async (person, target) => {
+    const invite = await control('POST', '/control/v1/invites', { email: person.email, target });
+    const token = String(invite.url).slice(String(invite.url).indexOf('#invite=') + '#invite='.length);
+    await send('POST', '/auth/v1/invites/accept', { token, displayName: person.name, password: person.password });
+    // The person an invite makes takes its id.
+    return `usr_${String(invite.id).slice('inv_'.length)}`;
+  };
+  return { control, invited };
+}
+
+/** A control call from the signed-in page, as the dashboard makes it: its session and CSRF token. */
+export async function asPage(page, method, path, body) {
+  return page.evaluate(
+    async ({ method, path, body }) => {
+      const me = await (await fetch('/control/v1/me', { credentials: 'same-origin' })).json();
+      const response = await fetch(path, {
+        method,
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', 'X-TOKEDEX-CSRF': me.csrfToken },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      const text = await response.text();
+      return { status: response.status, body: text === '' ? {} : JSON.parse(text) };
+    },
+    { method, path, body },
+  );
 }
 
 /** Sign in from the card's Master key field (an admin key works there too): in the open on a first run, under its disclosure after. */
 export async function signInWithKey(page, base, key) {
   await page.goto(base);
   await page.getByRole('heading', { name: 'Sign in to Tokedex' }).waitFor();
+  const field = page.getByLabel('Master key', { exact: true });
   const disclosure = page.getByText('Use the master key', { exact: true });
-  if ((await disclosure.count()) > 0) await disclosure.click();
-  await page.getByLabel('Master key', { exact: true }).fill(key);
+  await field.or(disclosure).filter({ visible: true }).waitFor();
+  if (await disclosure.isVisible()) await disclosure.click();
+  await field.fill(key);
   await page.getByRole('button', { name: /^(Continue with|Sign in with) master key$/ }).click();
+  // Opening another page before the session is made would cancel the sign-in.
+  await page.getByRole('heading', { name: 'Welcome to Tokedex' }).waitFor();
 }
 
 /** A solo master-key session's way to the first account: the dashboard banner's Create account. */
@@ -239,44 +309,32 @@ export async function readableText(page) {
 }
 
 /**
- * The solo-vocabulary check: visit every operational page the principal can
- * reach and list each banned word it reads there. A solo install must read none.
+ * The solo-vocabulary check: visit pages and list each banned word they read.
+ * A solo install must read none. It visits every operational page the sidebar
+ * offers (the manual explains every install tier), or the `workspacePaths`
+ * given instead, which each open on the workspace they name.
  */
-export async function soloVocabularyViolations(page, base, workspacePaths = []) {
-  // The manual explains every install tier. Scan the operational pages linked
-  // from the current workspace before opening any explicitly scoped variants.
-  const paths = (await reachablePaths(page)).filter((path) => !/^\/docs(?:\/|$)/.test(new URL(path, base).pathname));
-  const context = page.context();
+export async function soloVocabularyViolations(page, base, workspacePaths) {
+  const paths = workspacePaths ?? (await reachablePaths(page)).filter((path) => !/^\/docs(?:\/|$)/.test(new URL(path, base).pathname));
   const found = [];
-  const batchSize = 3;
-  for (const { urls, requireWorkspace } of [{ urls: paths, requireWorkspace: false }, { urls: workspacePaths, requireWorkspace: true }]) {
-    for (let offset = 0; offset < urls.length; offset += batchSize) {
-      const batch = urls.slice(offset, offset + batchSize);
-      const scans = await Promise.allSettled(batch.map((path) => scanVocabulary(context, base, path, requireWorkspace)));
-      for (const scan of scans) {
-        if (scan.status === 'rejected') throw scan.reason;
-        found.push(...scan.value);
-      }
-    }
-  }
+  for (const path of paths) found.push(...await scanVocabulary(page, base, path, workspacePaths !== undefined));
   return found;
 }
 
-async function scanVocabulary(context, base, path, requireWorkspace) {
-  const tab = await context.newPage();
+async function scanVocabulary(tab, base, path, requireWorkspace) {
   const errors = [];
-  tab.on('pageerror', (error) => errors.push(error.message));
+  const caught = (error) => errors.push(error.message);
+  tab.on('pageerror', caught);
   const url = new URL(path, base);
   await tab.goto(url.href);
   const root = requireWorkspace ? tab.locator(`#page-${url.pathname.split('/').filter(Boolean)[0]}`) : tab.locator('.page').first();
   await root.waitFor();
   if (requireWorkspace) await tab.waitForURL((location) => location.searchParams.has('ws'));
-  await tab.waitForLoadState('networkidle');
+  await settled(tab);
   const text = await readableText(tab);
   assert.deepEqual(await cspViolations(tab), [], `${path} has no Content-Security-Policy violations`);
   assert.deepEqual(errors, [], `${path} has no uncaught render or runtime errors`);
-  // Keep a failed tab open for the context's pending-request diagnostics.
-  await tab.close();
+  tab.off('pageerror', caught);
   return [...text.matchAll(new RegExp(SOLO_VOCABULARY_PATTERN.source, 'gi'))].map((match) => {
     const at = Math.max(0, match.index - 40);
     return `${path}: "${match[0]}" in …${text.slice(at, match.index + match[0].length + 40).replace(/\s+/g, ' ')}…`;

@@ -8,8 +8,8 @@ import {
   PublicToolTurnTooLargeError,
   ResponseContinuationCapacityError,
   ResponseContinuationKeyError,
-  createInMemoryResponseContinuationStore,
-} from './response-store.js';
+} from './response-store-limits.js';
+import { createInMemoryResponseContinuationStore } from './response-store.js';
 import {
   encodePublicToolTurnRecord,
   parsePublicToolTurnRecord,

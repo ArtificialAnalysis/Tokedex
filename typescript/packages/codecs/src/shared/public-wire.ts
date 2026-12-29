@@ -44,7 +44,7 @@ export const publicStreamDone: PublicStreamRecord = Object.freeze({ kind: 'done'
 function record(value: unknown): PublicStreamRecord {
   if (value === null || typeof value !== 'object') throw new TypeError('invalid public stream record');
   const entry = value as Partial<PublicStreamRecord>;
-  if (entry.kind === 'done') return entry as PublicStreamRecord;
+  if (entry.kind === 'done') return entry;
   if (entry.kind !== 'event' || !Object.hasOwn(entry, 'data')) throw new TypeError('invalid public stream record');
   if (entry.event !== undefined && (typeof entry.event !== 'string' || entry.event === '' || /[\r\n]/u.test(entry.event))) throw new TypeError('invalid public event name');
   return entry as PublicStreamRecord;

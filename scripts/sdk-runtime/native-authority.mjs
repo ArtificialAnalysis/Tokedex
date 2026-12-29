@@ -1,9 +1,9 @@
-import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
+import { memberSlice, singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
-import { deriveGroupOperationFidelity, sealArtifact } from '../../typescript/packages/provider-configuration/dist/index.js';
-import { exactChatControlFeatures } from '../../typescript/packages/provider-configuration/dist/behavior-coverage.js';
-import { validateCatalogueFile } from '../../typescript/packages/provider-configuration/dist/catalogue-file.js';
+import { deriveGroupOperationFidelity, sealArtifact } from '@tokedex/provider-configuration';
+import { exactChatControlFeatures } from '@tokedex/provider-configuration/behavior-coverage';
+import { validateCatalogueFile } from '@tokedex/provider-configuration/catalogue-file';
 import { isInvokedAsMain } from '../../typescript/scripts/invoked-as-main.mjs';
 import { cataloguePath, retainAuthorityClosure } from './authority.mjs';
 
@@ -20,19 +20,20 @@ const unseal = ({ revision: _revision, contentDigest: _digest, ...value }) => va
 function servingAlone(source, group, deploymentId) {
   assert.ok(group.deploymentIds.includes(deploymentId));
   if (group.deploymentIds.length === 1) return group;
-  const member = source.compiled.deployments.find((row) => row.deploymentId === deploymentId)
-    ?.operations.find((operation) => operation.operationId === singleWireOperation(group).operationId);
+  const deployment = source.compiled.deployments.find((row) => row.deploymentId === deploymentId);
+  const slice = memberSlice(group, deployment);
+  const member = deployment.operations.find((operation) => operation.operationId === slice.operationId);
   assert.ok(member, `${deploymentId} serves ${group.groupId}'s operation`);
   const single = source.compiled.deploymentGroups.find((candidate) => candidate.routingStrategy.routingStrategyId === 'routing.single.v1');
   assert.ok(single, 'the authority installs single-attempt routing');
   const contracts = new Map(source.compiled.behaviorContractDefinitions.map((row) => [row.behaviorContractId, row]));
   const domains = new Map(source.compiled.parameterDomainDefinitions.map((row) => [row.parameterDomainId, row]));
-  const effectiveBehaviorBindings = memberSelections(singleWireOperation(group).effectiveBehaviorBindings, member.effectiveBehaviorBindings, contracts, domains);
+  const effectiveBehaviorBindings = memberSelections(slice.effectiveBehaviorBindings, member.effectiveBehaviorBindings, contracts, domains);
   const exact = exactChatControlFeatures(effectiveBehaviorBindings, {
     getBehaviorContract: (id) => contracts.get(id), getParameterDomain: (id) => domains.get(id),
   });
   const { fidelityAdmission, reviewedDegradationApprovals } = deriveGroupOperationFidelity([member], group.projectionContract, exact);
-  const { reviewedDegradationApprovals: _spanning, ...operation } = singleWireOperation(group);
+  const { reviewedDegradationApprovals: _spanning, ...operation } = slice;
   const capabilities = [...new Set(effectiveBehaviorBindings.map((binding) => contracts.get(binding.behaviorContractId)?.capabilityId)
     .filter((capability) => capability !== undefined))].sort();
   return {
@@ -71,7 +72,8 @@ function memberSelections(selected, own, contracts, domains) {
 
 /** The richest Group on a client dialect serving a deployment, narrowed to it, whatever other hosts it spans. */
 function servedAloneOn(source, dialect, deploymentId) {
-  const byBindings = (a, b) => b.operation.effectiveBehaviorBindings.length - a.operation.effectiveBehaviorBindings.length;
+  const deployment = source.compiled.deployments.find((row) => row.deploymentId === deploymentId);
+  const byBindings = (a, b) => memberSlice(b, deployment).effectiveBehaviorBindings.length - memberSlice(a, deployment).effectiveBehaviorBindings.length;
   const richest = source.compiled.deploymentGroups.filter((group) => group.clientDialectId === dialect && group.deploymentIds.includes(deploymentId)).sort(byBindings)[0];
   return richest === undefined ? undefined : servingAlone(source, richest, deploymentId);
 }

@@ -41,7 +41,7 @@ export function toStoredCall(call: OtelCallExport, options: IngestOptions): Stor
   const requestJson = captureText ? payloadJson(traceEvents, REQUEST_STAGES, 'request') : null;
   const responseJson = captureText ? payloadJson(traceEvents, RESPONSE_STAGES, 'response') : null;
 
-  const error: StoredError | null = isError ? toStoredError((terminal as OtelCallError).error, captureText) : null;
+  const error: StoredError | null = isError ? toStoredError(terminal.error, captureText) : null;
 
   return {
     kind: 'provider_call',
@@ -64,7 +64,7 @@ export function toStoredCall(call: OtelCallExport, options: IngestOptions): Stor
     startedAt: start.startedAt,
     endedAt: terminal.endedAt,
     durationMs: durationMs(start.startedAt, terminal),
-    finishReason: isError ? null : (terminal as OtelCallEnd).finishReason ?? null,
+    finishReason: isError ? null : terminal.finishReason ?? null,
     usage,
     requestShape: {
       messageCount: start.requestSummary.messageCount,

@@ -9,32 +9,24 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test as playwrightTest } from './node-test-context.mjs';
-import { chromium } from 'playwright';
-import { createFirstOwner, detectUserManagement, openPage, signInWithPassword, USER_MANAGEMENT_OWNER as OWNER } from './user-management-harness.mjs';
+import { test } from './node-test-context.mjs';
+import { createFirstOwner, openPage, signInWithPassword, USER_MANAGEMENT_OWNER as OWNER } from './user-management-harness.mjs';
 
-const base = process.env.TOKEDEX_TEST_URL_STAGED_APPROVAL;
-if (!base) throw new Error('TOKEDEX_TEST_URL_STAGED_APPROVAL is unset: run this suite with Playwright (playwright.config.mjs), which starts the disposable built gateway');
-const key = process.env.TOKEDEX_TEST_MASTER_KEY;
-if (!key) throw new Error('Set TOKEDEX_TEST_MASTER_KEY to its disposable master key');
 const cli = fileURLToPath(new URL('../../cli/bin.mjs', import.meta.url));
 
-const config = await detectUserManagement(base);
-const test = config === null ? playwrightTest.skip : playwrightTest;
-
+// The test's own gateway and browser, and the CLI's profile directory.
+let base;
 let browser;
 let profiles;
-playwrightTest.beforeAll(async () => {
-  if (config === null) return;
-  browser = await chromium.launch({ executablePath: process.env.TOKEDEX_TEST_CHROMIUM });
-  await createFirstOwner(browser, base, key, OWNER);
+test.use({ gatewayKind: 'staged-approval' });
+test.beforeEach(async ({ gateway, browser: launched }) => {
+  base = gateway.base;
+  browser = launched;
+  await createFirstOwner(gateway, OWNER);
   // A real path: profile custody refuses a directory below a symlink, as macOS's temporary directory is.
   profiles = await realpath(await mkdtemp(join(tmpdir(), 'tokedex-staged-approval-')));
 });
-playwrightTest.afterAll(async () => {
-  await browser?.close();
-  if (profiles !== undefined) await rm(profiles, { recursive: true, force: true });
-});
+test.afterEach(() => rm(profiles, { recursive: true, force: true }));
 
 /** The built CLI as a running process, its own profile directory, no browser opener. */
 function tdx(...args) {

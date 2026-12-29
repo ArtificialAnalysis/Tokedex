@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Literal, TypeVar
 
-from tokedex.catalogue import single_wire_operation
+from tokedex.catalogue import deployment_operation, member_slice
 from tokedex.core.ir import FidelityError, FidelityIssue
 from tokedex.engine.errors import GatewayError
 from tokedex.engine.reasoning_admission import accepts_disabled_thinking
@@ -233,6 +233,10 @@ def placement(
     return labelled[fallback] if fallback is not None else Placement()
 
 
+def _serves_messages(group: Json) -> bool:
+    return any(wire["providerDialectId"] == "anthropic.messages" for wire in group["operations"])
+
+
 def accepted_efforts(
     group: Json,
     deployments: Mapping[str, Json],
@@ -251,22 +255,15 @@ def accepted_efforts(
         ]
         return sets[0].intersection(*sets[1:]) if sets else set()
 
-    ceiling = values(single_wire_operation(group))
     supported: set[str] = set()
     for key in ids if ids is not None else group["deploymentIds"]:
-        operation = next(
-            (
-                operation
-                for operation in deployments[key]["operations"]
-                if operation["operationId"] == single_wire_operation(group)["operationId"]
-            ),
-            Json(),
-        )
-        if accepts_disabled_thinking(deployments[key]) and ceiling and values(operation):
-            ceiling.add("none")
+        deployment = deployments[key]
+        ceiling = values(member_slice(group, deployment))
+        own = values(deployment_operation(deployment))
+        if accepts_disabled_thinking(deployment) and ceiling and own:
             supported.add("none")
-        supported.update(values(operation))
-    return ceiling & supported
+        supported.update(ceiling & own)
+    return supported
 
 
 def request_basis(request: Json | None) -> Basis:
@@ -341,33 +338,42 @@ def rank(
     dropped_budget: set[str] = set()
     dropped_effort: set[str] = set()
     preparation: dict[str, Json | Exception] = {}
-    if aware and request is not None:
+
+    def admission(group: Json) -> Json | Exception | None:
+        if not aware or request is None:
+            return None
+        key = group["groupId"]
+        if key in preparation:
+            return preparation[key]
+        try:
+            prepared = prepare(group, request)
+            preparation[key] = prepared
+            if prepared.get("fidelity") == "best_effort":
+                original = request.get("reasoning") or Json()
+                admitted = prepared.get("reasoning") or Json()
+                if (
+                    original.get("budgetTokens") is not None
+                    and admitted.get("budgetTokens") is None
+                ):
+                    dropped_budget.add(key)
+                if original.get("effort") not in (None, "none") and admitted.get("effort") is None:
+                    dropped_effort.add(key)
+        except Exception as error:
+            preparation[key] = error
+        return preparation[key]
+
+    # A dropped budget can change the first ranking. A dropped effort can
+    # change only a second ranking, after the entire requested slot refused.
+    reasoning: Json = (request or {}).get("reasoning") or {}
+    if requested.kind == "default" and reasoning.get("budgetTokens") is not None:
         for group in groups:
-            key = group["groupId"]
-            try:
-                prepared = prepare(group, request)
-                preparation[key] = prepared
-                if prepared.get("fidelity") == "best_effort":
-                    original = request.get("reasoning") or Json()
-                    admitted = prepared.get("reasoning") or Json()
-                    if (
-                        original.get("budgetTokens") is not None
-                        and admitted.get("budgetTokens") is None
-                    ):
-                        dropped_budget.add(key)
-                    if (
-                        original.get("effort") not in (None, "none")
-                        and admitted.get("effort") is None
-                    ):
-                        dropped_effort.add(key)
-            except Exception as error:
-                preparation[key] = error
+            admission(group)
 
     def basis_of(group: Json) -> Basis:
         if (
             native_default is not None
             and requested.kind not in {"effort", "disabled"}
-            and single_wire_operation(group)["providerDialectId"] == "anthropic.messages"
+            and _serves_messages(group)
         ):
             return Basis("default", native_default)
         return (
@@ -432,11 +438,7 @@ def rank(
             ):
                 candidates: list[Json] = []
                 for group in off:
-                    if (
-                        native_default
-                        and single_wire_operation(group)["providerDialectId"]
-                        == "anthropic.messages"
-                    ):
+                    if native_default and _serves_messages(group):
                         continue
                     ids: list[str] = []
                     for key in ready[group["groupId"]]:
@@ -454,12 +456,13 @@ def rank(
                 if candidates:
                     ranked = candidates
 
-    slot_servable = any(
-        not _effort_refusal(preparation[group["groupId"]])
-        if isinstance(preparation.get(group["groupId"]), Exception)
-        else True
-        for group in ranked
+    by_id = {group["groupId"]: group for group in groups}
+    slot_servable = requested.kind not in {"effort", "disabled"} or any(
+        not _effort_refusal(admission(by_id[group["groupId"]])) for group in ranked
     )
+    if not slot_servable and requested.kind == "effort":
+        for group in groups:
+            admission(group)
     if not slot_servable and dropped_effort:
         ranked = at(
             lambda group: Basis() if group["groupId"] in dropped_effort else basis_of(group)

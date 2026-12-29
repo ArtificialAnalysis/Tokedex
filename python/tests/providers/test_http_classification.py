@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import AsyncIterator
 from typing import Any, NotRequired, TypedDict
 
 import httpx2
@@ -577,6 +578,37 @@ async def test_http_diagnostics_are_bounded_redacted_and_opt_in(kind: str) -> No
         tokedex.core.ProviderErrorData.model_validate(wire)
     )
     assert restored.data.model_dump(by_alias=True, exclude_unset=True) == wire
+
+
+async def test_xai_classifies_the_original_404_before_normalizing() -> None:
+    class Broken(httpx2.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            yield b""
+            raise httpx2.ReadError("read failed")
+
+    cases = [
+        (httpx2.Response(404, json={"error": "missing", "model_id": "other"}), "other"),
+        (httpx2.Response(404, json={"error": "missing"}), "unspecified"),
+        (httpx2.Response(404, json={"error": "missing", "padding": "é" * 32768}), None),
+        (httpx2.Response(404, stream=Broken()), None),
+    ]
+    for response, target in cases:
+        async with httpx2.AsyncClient(
+            transport=httpx2.MockTransport(lambda request, reply=response: reply)
+        ) as client:
+            provider = tokedex.providers.openai_compatible.xai(
+                api="responses", api_key="obvious-fixture-key", http_client=client
+            )
+            with pytest.raises(ProviderError) as caught:
+                await getattr(provider, "invoke")(
+                    tokedex.core.ir.CanonicalResponseRequest(model="fixture", input="hello"),
+                    RequestContext(cancel=CancelToken()),
+                )
+        upstream = caught.value.data.upstream
+        if target is None:
+            assert upstream is None
+        else:
+            assert upstream is not None and upstream["notFound"] == target
 
 
 @pytest.mark.parametrize("reviewed_xai", [True, False])

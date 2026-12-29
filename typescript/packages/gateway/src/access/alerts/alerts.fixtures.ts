@@ -106,7 +106,7 @@ function mockSlackOrigins(origins: readonly string[], respond: SlackMock['respon
   const dispatcher = new MockAgent();
   // A post the mock does not take fails as a connection would, rather than reaching out.
   dispatcher.disableNetConnect();
-  const mock = { respond } as { respond: SlackMock['respond'] };
+  const mock = { respond };
   // A hanging reply holds a timer, as a real connection would hold its socket:
   // the send's own time limits do not keep the process alive.
   const hanging = new Set<NodeJS.Timeout>();
@@ -124,7 +124,7 @@ function mockSlackOrigins(origins: readonly string[], respond: SlackMock['respon
       const reply = mock.respond(post);
       if (reply === 'hang') {
         // A reply that comes only once the mock closes: undici waits on it until the send is aborted.
-        return { statusCode: 200, data: hang as unknown as string };
+        return { statusCode: 200, data: hang };
       }
       const body = reply.body ?? '';
       const { after } = reply;

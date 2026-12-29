@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-tool-follow-up/google-tool-declared-strict",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "google/gemini-3.8-flash",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call lookup."
+            },
+            {
+              "type": "custom_tool_call",
+              "id": "ctc_fixture",
+              "call_id": "call_fixture",
+              "name": "lookup",
+              "input": "text"
+            },
+            {
+              "type": "custom_tool_call_output",
+              "call_id": "call_fixture",
+              "output": "found"
+            },
+            {
+              "role": "user",
+              "content": "Call it again."
+            }
+          ],
+          "tools": [
+            {
+              "type": "custom",
+              "name": "lookup"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "tools[0] of type \"custom\" is served by this model only at best effort, reshaped and reported; send x-tokedex-fidelity-policy: best_effort, or leave the tool out",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "tools[0] of type \"custom\" is served by this model only at best effort, reshaped and reported; send x-tokedex-fidelity-policy: best_effort, or leave the tool out",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "4720d769e17818c5eede5e08b8cbae6946a701931f20246ce0b31d36147024d3"
+}

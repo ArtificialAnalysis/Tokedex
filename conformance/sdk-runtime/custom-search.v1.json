@@ -1,0 +1,156 @@
+{
+  "requests": {
+    "search": {"max_tokens": 64, "messages": [{"role": "user", "content": "hi"}], "tools": [{"type": "web_search_20250305", "name": "web_search"}]},
+    "search20260318": {"max_tokens": 64, "messages": [{"role": "user", "content": "hi"}], "tools": [{"type": "web_search_20260318", "name": "web_search"}]},
+    "search20260209": {"max_tokens": 64, "messages": [{"role": "user", "content": "hi"}], "tools": [{"type": "web_search_20260209", "name": "web_search"}]},
+    "chat": {"messages": [{"role": "user", "content": "hi"}], "web_search_options": {}},
+    "responses": {"input": "hi", "store": false, "tools": [{"type": "web_search"}]},
+    "cached": {"input": "hi", "store": false, "tools": [{"type": "web_search", "external_web_access": false}]},
+    "gemini": {"contents": [{"role": "user", "parts": [{"text": "hi"}]}], "tools": [{"googleSearch": {}}]},
+    "limited": {"input": "hi", "store": false, "tools": [{"type": "web_search"}], "max_output_tokens": 64}
+  },
+  "routes": [
+    {
+      "provider": "anthropic", "scope": "declared", "protocol": "anthropic.messages",
+      "cases": [
+        {"request": "search", "endpoint": null, "tools": null, "reports": []},
+        {"request": "chat", "endpoint": null, "tools": null, "reports": []},
+        {"request": "responses", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "cached", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.responses.cached_search_as_live_search", "provider.degradation.hosted_web_search_unverified"]}
+      ]
+    },
+    {
+      "provider": "anthropic", "scope": "passthrough", "protocol": "anthropic.messages",
+      "cases": [
+        {"request": "search", "endpoint": null, "tools": null, "reports": []},
+        {"request": "chat", "endpoint": null, "tools": null, "reports": []},
+        {"request": "responses", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "cached", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.responses.cached_search_as_live_search", "provider.degradation.hosted_web_search_unverified"]}
+      ]
+    },
+    {
+      "provider": "azure", "scope": "declared", "protocol": "anthropic.messages",
+      "cases": [
+        {"request": "search", "endpoint": null, "tools": null, "reports": []},
+        {"request": "chat", "endpoint": null, "tools": null, "reports": []},
+        {"request": "responses", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "cached", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.responses.cached_search_as_live_search", "provider.degradation.hosted_web_search_unverified"]}
+      ]
+    },
+    {
+      "provider": "minimax", "scope": "declared", "protocol": "anthropic.messages",
+      "cases": [
+        {"request": "search", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.hosted_web_search_unverified"]},
+        {"request": "search20260318", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "search20260209", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "chat", "endpoint": null, "tools": null, "reports": []},
+        {"request": "responses", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "cached", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.responses.cached_search_as_live_search", "provider.degradation.hosted_web_search_unverified"]}
+      ]
+    },
+    {
+      "provider": "minimax", "scope": "passthrough", "protocol": "anthropic.messages",
+      "cases": [
+        {"request": "search", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.hosted_web_search_unverified"]},
+        {"request": "chat", "endpoint": null, "tools": null, "reports": []},
+        {"request": "responses", "endpoint": null, "tools": null, "reports": []},
+        {"request": "cached", "endpoint": null, "tools": null, "reports": []}
+      ]
+    },
+    {
+      "provider": "alibaba", "scope": "declared", "protocol": "anthropic.messages",
+      "cases": [
+        {"request": "search", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.hosted_web_search_unverified"]},
+        {"request": "chat", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "responses", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "cached", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.responses.cached_search_as_live_search", "provider.degradation.hosted_web_search_unverified"]}
+      ]
+    },
+    {
+      "provider": "alibaba", "scope": "passthrough", "protocol": "anthropic.messages",
+      "cases": [
+        {"request": "search", "endpoint": null, "tools": null, "reports": []},
+        {"request": "chat", "endpoint": null, "tools": null, "reports": []},
+        {"request": "responses", "endpoint": null, "tools": null, "reports": []},
+        {"request": "cached", "endpoint": null, "tools": null, "reports": []}
+      ]
+    },
+    {
+      "provider": "xai", "scope": "declared", "protocol": "openai.responses",
+      "cases": [
+        {"request": "search", "endpoint": "/responses", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "chat", "endpoint": "/responses", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "responses", "endpoint": "/responses", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.hosted_web_search_unverified"]},
+        {"request": "cached", "endpoint": "/responses", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.responses.cached_search_as_live_search", "provider.degradation.hosted_web_search_unverified"]}
+      ]
+    },
+    {
+      "provider": "xai", "scope": "passthrough", "protocol": "openai.responses",
+      "cases": [
+        {"request": "search", "endpoint": "/responses", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "chat", "endpoint": "/responses", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "responses", "endpoint": "/responses", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.hosted_web_search_unverified"]},
+        {"request": "cached", "endpoint": "/responses", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.responses.cached_search_as_live_search", "provider.degradation.hosted_web_search_unverified"]}
+      ]
+    },
+    {
+      "provider": "xiaomi", "scope": "declared", "protocol": "openai.chat-completions",
+      "cases": [
+        {"request": "search", "endpoint": "/chat/completions", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "chat", "endpoint": "/chat/completions", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "responses", "endpoint": "/chat/completions", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "cached", "endpoint": "/chat/completions", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.responses.cached_search_as_live_search", "provider.degradation.hosted_web_search_unverified"]}
+      ]
+    },
+    {
+      "provider": "xiaomi", "scope": "passthrough", "protocol": "openai.chat-completions",
+      "cases": [
+        {"request": "search", "endpoint": "/chat/completions", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "chat", "endpoint": "/chat/completions", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "responses", "endpoint": "/chat/completions", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "cached", "endpoint": "/chat/completions", "tools": [{"type": "web_search"}], "reports": ["provider.degradation.responses.cached_search_as_live_search", "provider.degradation.hosted_web_search_unverified"]}
+      ]
+    },
+    {
+      "provider": "google", "scope": "declared", "protocol": "google.generate-content",
+      "cases": [
+        {"request": "search", "endpoint": ":generateContent", "tools": [{"googleSearch": {}}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "chat", "endpoint": ":generateContent", "tools": [{"googleSearch": {}}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "responses", "endpoint": ":generateContent", "tools": [{"googleSearch": {}}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "cached", "endpoint": ":generateContent", "tools": [{"googleSearch": {}}], "reports": ["provider.degradation.responses.cached_search_as_live_search", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "gemini", "endpoint": null, "tools": null, "reports": []}
+      ]
+    },
+    {
+      "provider": "vertex", "scope": "declared", "protocol": "google.generate-content",
+      "cases": [
+        {"request": "search", "endpoint": ":generateContent", "tools": [{"googleSearch": {}}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "chat", "endpoint": ":generateContent", "tools": [{"googleSearch": {}}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "responses", "endpoint": ":generateContent", "tools": [{"googleSearch": {}}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "cached", "endpoint": ":generateContent", "tools": [{"googleSearch": {}}], "reports": ["provider.degradation.responses.cached_search_as_live_search", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "gemini", "endpoint": null, "tools": null, "reports": []}
+      ]
+    },
+    {
+      "provider": "alibaba", "scope": "automatic", "protocol": null,
+      "cases": [
+        {"request": "limited", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "responses", "endpoint": null, "tools": null, "reports": []}
+      ]
+    },
+    {
+      "provider": "minimax", "scope": "automatic", "protocol": null,
+      "cases": [
+        {"request": "limited", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "responses", "endpoint": null, "tools": null, "reports": []}
+      ]
+    },
+    {
+      "provider": "azure", "scope": "automatic", "protocol": null,
+      "cases": [
+        {"request": "limited", "endpoint": "/messages", "tools": [{"type": "web_search_20250305", "name": "web_search"}], "reports": ["provider.degradation.hosted_web_search_translated", "provider.degradation.hosted_web_search_unverified"]},
+        {"request": "responses", "endpoint": null, "tools": null, "reports": []}
+      ]
+    }
+  ]
+}

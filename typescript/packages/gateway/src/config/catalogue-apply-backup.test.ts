@@ -30,7 +30,7 @@ async function apply(old: CompiledGatewayAuthoring, current: ReturnType<typeof d
 
 function withCatalogue(current: ReturnType<typeof defaultTestAuthority>, edit: (catalogue: Record<string, unknown> & { models: Record<string, unknown>[] }) => void) {
   const { revision: _revision, contentDigest: _digest, ...catalogue } = CatalogueArtifactSchema.parse(current.authoring.catalogue);
-  edit(catalogue as never);
+  edit(catalogue);
   return { ...current.authoring, catalogue: sealArtifact('catalogue.v1', catalogue as never) } as CompiledGatewayAuthoring;
 }
 

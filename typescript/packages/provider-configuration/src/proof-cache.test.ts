@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { assertArtifactDigestThenSecretFree, assertSecretFreeSealedArtifacts, sealArtifact } from './artifact-digests.js';
-import { compileProviderConfiguration, validateCompiledProviderConfiguration } from './compiler.js';
+import { compileProviderConfiguration } from './compiler/compile.js';
+import { validateCompiledProviderConfiguration } from './compiler/validate.js';
 import { provenInFull, secretScansRun } from './proof-cache.js';
 import { createUpstreamCapabilityAuthority } from './upstream-capabilities.js';
 import {
@@ -64,10 +65,8 @@ test('an unchanged catalogue is compiled once across store reads, and a changed 
 // Labels are unique per run so no case meets a digest another case remembered.
 
 const FAKE_SECRET = 'Bearer abcdefghijklmnop';
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- tests edit sealed documents as plain JSON
-type Loose = any;
-const looseSources = (): Loose => reread(sources());
-const reseal = (domain: string, document: Loose): Loose => {
+const looseSources = (): any => reread(sources());
+const reseal = (domain: string, document: any): any => {
   const { revision: _revision, contentDigest: _digest, ...body } = document as Record<string, unknown>;
   return sealArtifact(domain, body as { revisionInputs: Record<string, string> });
 };
@@ -76,8 +75,8 @@ const trustedAuthority = () => createUpstreamCapabilityAuthority(fixtureBehavior
 
 test('a clean forgery under a secret document\'s digest never clears that digest', () => {
   for (const check of [
-    (document: Loose) => { assertSecretFreeSealedArtifacts([['probe.v1', document]]); },
-    (document: Loose) => { assertArtifactDigestThenSecretFree('probe.v1', document); },
+    (document: any) => { assertSecretFreeSealedArtifacts([['probe.v1', document]]); },
+    (document: any) => { assertArtifactDigestThenSecretFree('probe.v1', document); },
   ]) {
     const secret = sealArtifact('probe.v1', { revisionInputs: { label: unique() }, note: FAKE_SECRET });
     const forgery = { ...secret, note: 'ordinary text' };
@@ -106,9 +105,9 @@ test('a remembered clean digest never covers a document whose bytes changed', ()
   const clean = sealArtifact('probe.v1', { revisionInputs: { label: unique() }, note: 'ordinary text' });
   for (let run = 0; run < 3; run += 1) assertSecretFreeSealedArtifacts([['probe.v1', clean]]);
   assertArtifactDigestThenSecretFree('probe.v1', clean);
-  assert.throws(() => { assertSecretFreeSealedArtifacts([['probe.v1', { ...clean, note: FAKE_SECRET } as Loose]]); }, /Secret-like value rejected/);
-  assert.throws(() => { assertArtifactDigestThenSecretFree('probe.v1', { ...clean, note: FAKE_SECRET } as Loose); }, /content digest does not match/);
-  assert.throws(() => { assertSecretFreeSealedArtifacts([['probe.v1', { ...clean, apiKey: 'x' } as Loose]]); }, /Secret-bearing key rejected/);
+  assert.throws(() => { assertSecretFreeSealedArtifacts([['probe.v1', { ...clean, note: FAKE_SECRET } as any]]); }, /Secret-like value rejected/);
+  assert.throws(() => { assertArtifactDigestThenSecretFree('probe.v1', { ...clean, note: FAKE_SECRET } as any); }, /content digest does not match/);
+  assert.throws(() => { assertSecretFreeSealedArtifacts([['probe.v1', { ...clean, apiKey: 'x' } as any]]); }, /Secret-bearing key rejected/);
 });
 
 test('the digest-then-scan check scans a verified digest once and a new one every time', () => {
@@ -126,7 +125,7 @@ test('a secret is still reported ahead of a document canonical JSON refuses', ()
   const sealed = sealArtifact('probe.v1', { revisionInputs: { label: unique() }, note: 'ordinary text' });
   const both = { ...sealed, note: `${FAKE_SECRET} \uD800` };
   assert.throws(() => { assertSecretFreeSealedArtifacts([['probe.v1', both]]); }, /Secret-like value rejected/);
-  assert.throws(() => { assertSecretFreeSealedArtifacts([['probe.v1', { ...sealed, note: '\uD800' } as Loose]]); }, /unpaired surrogate/);
+  assert.throws(() => { assertSecretFreeSealedArtifacts([['probe.v1', { ...sealed, note: '\uD800' } as any]]); }, /unpaired surrogate/);
 });
 
 
@@ -141,7 +140,7 @@ test('a proof is kept per immutable authority identity and never for a caller-bu
   validateCompiledProviderConfiguration(reread(compiled), trustedAuthority());
   assert.equal(provenInFull(), before + 1, 'another authority built from the same bytes proves in full');
 
-  const other = reread(fixtureBehaviorContractRegistry()) as Loose;
+  const other = reread(fixtureBehaviorContractRegistry()) as any;
   other.revisionInputs.authorityRevision += '-other';
   const foreign = createUpstreamCapabilityAuthority(reseal('behavior-contract-registry-snapshot.v1', other), { adapterRegistry: fixtureAdapterRegistry() });
   assert.throws(() => validateCompiledProviderConfiguration(reread(compiled), foreign), /behavior registry digest does not match/);

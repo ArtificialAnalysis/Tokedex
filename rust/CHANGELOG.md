@@ -5,6 +5,413 @@ This changelog tracks notable changes to the Tokedex Rust SDK. It follows
 
 ## [Unreleased]
 
+- A conversation that another provider signed, such as Gemini's or Claude's, can
+  now continue on OpenAI's own Responses models under best effort. The foreign
+  signature or signed reasoning is left out, and the fidelity report says so
+  with `provider.degradation.openai.foreign_reasoning_state_dropped`. Before,
+  it was refused. Strict still refuses it before any provider call.
+
+- The Anthropic client used without the Router sends Claude's `web_search` tool,
+  with its `userLocation` and the `max_uses`, `allowed_domains`,
+  `blocked_domains` and `cache_control` in its `extensions["anthropic.messages"]`.
+  Before, it refused the tool. Each search comes back as a `web_search_call` and
+  each citation as a `provider_citation`, buffered and streamed, and both are
+  sent back to Claude unchanged on the next turn. As in the TypeScript SDK,
+  strict refuses web search in a stream and as the forced tool.
+
+- A tool run the request did not ask for, such as code a provider ran on its
+  own, is an invalid provider response when the client API has no place for it.
+  Before, a Chat Completions or Messages caller got a `FidelityError`, which
+  reads as a mistake in the request.
+
+- **Breaking:** Embedded mode handles a field it has no name for by where it
+  is, as in the TypeScript SDK:
+  - In a setting, such as a tool, `text` or `reasoning`, the field is refused
+    by name. A Chat Completions caller gets this error on every provider, and a
+    Responses caller on every provider API but Responses.
+  - In a message, tool call or tool result, best effort sends the conversation
+    without the field and reports
+    `provider.degradation.<family>.unknown_field_omitted` with the places it
+    was in. Strict refuses.
+  - A Responses provider is still sent what a Responses caller added, now also
+    inside messages, tool calls and their parts. A raw `stream` field is
+    refused, where before it overrode how the answer was delivered.
+  - An unknown field inside an `input_audio` part is an error.
+
+- **Breaking:** Reasoning, signatures and other state that a Chat Completions
+  history carries, and that the request to the provider has no field for, are
+  now refused on Chat hosts too. The Router's own `reasoning_details` are read
+  back, and replayed only to the provider and model that wrote them. A Chat
+  host that takes no reasoning text back is sent the answer without it, with a
+  `provider.openai.reasoning_echo_omitted` note.
+
+- Conversation items in a Responses request's `instructions` reach Responses
+  and Bedrock Converse providers ahead of the input. Before, they were
+  refused. They are still refused beside `previous_response_id`,
+  `conversation` or `prompt`, which would come between them and the input.
+
+- What a hosted tool, or a replayed call or result of one, holds is sent as the
+  caller spelled it. Before, every name inside it was changed to snake case, so
+  an MCP tool's schema or a shell command's environment arrived altered. The
+  same goes for `outputConfig`, context management edits and raw options sent
+  to Messages providers.
+  - Replayed shell, MCP, file search, computer, Code Interpreter and patch
+    calls, a Code Interpreter container's `file_ids`, and a field a hosted tool
+    has no name for, such as `input_image_mask`, are no longer refused.
+  - `providerOptions.anthropic.outputConfig` may hold more than `effort`. It
+    still can't replace what the request itself sets.
+
+- The `status` of a tool call or result sent back reaches OpenAI and Azure
+  when it says the item is unfinished. Every other provider's report notes
+  `provider.<family>.item_status_omitted`.
+
+- An answer with something nobody has described is returned instead of failing
+  the call, as in the TypeScript SDK. The fidelity report says what was unusual:
+  - a stop reason the SDK doesn't know. The provider's own API returns it as
+    sent, and another API returns its usual value for a finished reply.
+  - a stop reason that says a tool was called, without the call. Chat
+    Completions and Messages return their usual value for a finished reply.
+  - no token usage, `null` or an empty object. Messages requires counts, so they
+    read 0.
+  - a stream event the SDK doesn't know, which is left out.
+  - a field the SDK doesn't know inside a message, a content part or a tool
+    call, which is left out.
+  - content no client API has a field for, such as audio in a Chat Completions
+    reply.
+
+- **Breaking:** a Messages answer with half its token usage is refused. Before,
+  the missing count was read as unknown without a report. A stream can count its
+  input as it starts and its output as it ends.
+
+- A streamed Gemini reply holds the images and files the model returned. Before,
+  they were left out.
+
+- **Breaking:** Canonical requests are refused when they ask for something the
+  provider's API has no field for, on every provider API, as in the TypeScript
+  SDK. Before, these were dropped without a report:
+  - `providerOptions` for another provider, or under a name no provider reads.
+    Flat Chat requests still leave them out, and now report it on Chat hosts
+    and Gemini too.
+  - image detail `original` on Chat hosts and xAI models not reviewed for it.
+  - the `caller` of a replayed tool call or result, where it names a program,
+    except on OpenAI's and Azure's Responses APIs, which are now sent it. A
+    call the model made itself (`{"type": "direct"}`) is served anywhere.
+  - `prompt`, `conversation`, `background`, audio output, reasoning `context`
+    and `mode`, and unknown `include` values on xAI.
+  - `previousResponseId`, `store: true` and reasoning controls the API lacks,
+    on a provider client used without the Router.
+
+- **Breaking:** A provider's encoder checks that it sent every field of a
+  canonical request, and refuses what it did not send by name, such as
+  `$.tools[0].outputSchema`. Before, these were dropped without a report:
+  - a function's `outputSchema`, `allowedCallers` and `deferLoading` outside
+    the Responses API, and an answer format the API has no field for.
+  - `promptCache.mode`, `ttl` and `extensions` on the OpenAI Chat client, which
+    refuses the whole hint.
+  - any field the canonical request does not define.
+
+- A raw field in `promptCache.extensions["anthropic.messages"]`, which Messages
+  is sent without, is named in the report
+  (`provider.anthropic.cache_field_omitted`). Before, it was dropped without one.
+
+- **Breaking:** Raw fields, under a provider's name in `providerOptions.other`
+  or in the `extensions` of the API, are sent, or refused by name. Before, those
+  on tools were mostly dropped, and so was everything in
+  `extensions["openai.chat"]`, which is now refused. On a message, a content
+  part, a tool call or a tool result, best effort leaves out a raw field the API
+  has no place for and reports it (`unknown_field_omitted`), and strict refuses
+  it. A raw field that would replace one already in the body is refused, as are
+  a raw `model` and `stream`. A Group refuses raw tools, tool choices and
+  response formats, which it admits by their canonical fields.
+
+- **Breaking:** A provider client used without the Router refuses a request
+  that loses something no reviewed rule allows. Before, Gemini turned
+  `reasoning.effort: "none"` into the lowest effort, even under strict.
+
+- Under best effort, Gemini is told to make one call at a time when
+  `parallelToolCalls` is false. Before, a Gemini client used without the Router
+  reported this and didn't send it.
+
+- `serviceTier: "auto"` is accepted on Bedrock's Converse and on Cohere, as it is
+  on every other API.
+
+- A failed tool result (`isError`) reaches Cohere as text that starts with
+  `Error:`, and the report says so. Before, the failure was dropped.
+
+- A Responses provider client used without the Router takes a tool call that
+  another provider signed. Best effort sends the call without the signature and
+  reports `provider.openai.tool_call_signature_omitted`. Strict refuses it at
+  `$.input[N].providerState`, as both policies did before. A signature on
+  anything else the assistant wrote is left out with a
+  `provider.openai.text_signature_omitted` note.
+
+- **Breaking:** A provider client used without the Router refuses
+  `reasoning.effort: "minimal"` for Claude, whose lowest effort is `low`
+  (`provider.fidelity.anthropic.reasoning_effort_raised`). Before, `minimal` was
+  sent as it was.
+
+- A single `stop` string reaches Anthropic's Messages API and Gemini as the
+  list they require.
+
+- Audio and video reach the Chat hosts that take them from a provider client
+  used without the Router. Before, they were refused.
+
+- **Breaking:** On xAI's Responses API, tools and tool choices xAI does not
+  serve are refused before the request is sent, as in the TypeScript SDK.
+  Before, they were sent:
+  - an `allowed_tools` or hosted tool choice.
+  - hosted tools such as `code_interpreter` and `local_shell`, on a provider
+    client used without the Router. Best effort still sends a plain
+    `web_search` whose tool choice is absent or `auto`.
+  - two tools with one name. The refusal names the second tool.
+
+- **Breaking:** `FunctionCallOutputItem` has a `created_by` field, and a hosted
+  item keeps OpenAI's own spelling inside `action`, `operation`, `caller` and
+  the other members whose content the provider or the caller defines. Before,
+  names inside them were changed to camelCase, so a Responses client got
+  `workingDirectory` where OpenAI sent `working_directory`.
+
+- A Responses reply holds every hosted item with every member OpenAI sent.
+  Before, a reply with `tools[].output_schema` or `allowed_callers` failed.
+
+- A Gemini client gets a refusal where Gemini's API has no form for part of the
+  answer: a custom tool call, or a function call that names a program or a
+  namespace. Before, these were dropped without a report.
+
+- **Breaking:** On Anthropic's Messages API, two function tools with one name are
+  refused before the request is sent, as in the TypeScript SDK. Before, both
+  were sent. The refusal names the second tool, and now does so for a function
+  and a custom tool with one name too.
+
+- **Breaking:** A tool that takes a custom tool's name is refused by its position,
+  such as `$.tools[1].name`, on every API that is sent a custom tool as a
+  function, as in the TypeScript SDK. Before, the refusal named `$.tools`. On
+  Cohere, Bedrock Converse and Responses hosts other than xAI, a custom tool no
+  longer stops two functions from sharing another name.
+
+- xAI's Responses API is no longer sent `toolChoice: "auto"` or
+  `parallelToolCalls` when a request declares no tools, as in the TypeScript
+  SDK. xAI refuses both there, and Codex's compaction request sets them. An
+  empty `tools` list and any other tool choice are still sent.
+
+- A Responses reply spells the `caller` of a tool call as OpenAI does, so a
+  program's call has `caller_id`, not `callerId`, and can be sent straight
+  back. A Chat or Messages reply no longer fails when OpenAI marks a call as
+  the model's own.
+
+- xAI is no longer sent `metadata`, which it refuses. Strict requests that set
+  it are refused, and best effort reports the loss.
+  The same goes for cache settings other than the key, in typed fields or in the
+  raw `openai.responses` extension.
+
+- Fields in a request's raw `openai.responses` extension reach OpenAI and xAI.
+  Before, every one was refused as a conflict with itself.
+
+- Chat hosts reached through the Router are sent the raw options under
+  `providerOptions.other.openai`. Before, they were dropped.
+
+- A refusal lists its reasons, and a decision its losses, in the order the
+  TypeScript SDK does.
+
+- Embedded mode no longer drops these Chat Completions fields without a word:
+  `name` on a tool message or on an assistant message with no content, and
+  `cache_control` on a message, a tool or an assistant's text. A Messages
+  provider is sent every `cache_control`. Any other provider leaves it out,
+  and a name it has no field for, with a report under best effort, and is
+  refused under strict. A tool message named after the function it answers
+  loses nothing, so both policies serve it with a
+  `tool_result_name_implied` note.
+
+- **Breaking:** A request that declares no function is treated as in the
+  TypeScript SDK:
+  - Gemini and Vertex AI requests with `toolChoice: "required"` or
+    `allowed_tools`, and no function to call, are refused. Before, they were
+    sent without the choice, and nothing reported it.
+  - Gemini and Vertex AI requests with `parallelToolCalls: false` are sent when
+    they declare no function. Before, they were refused, although the model
+    could make no call.
+
+- `strict` on a JSON schema answer from an Anthropic provider is sent on the
+  tool that gets that answer. Before, it was dropped.
+
+- `cache_control` on a Messages web search tool, on a past search and on the
+  text inside a tool result is no longer refused or dropped. Messages providers
+  are sent it, and any other provider's report lists it. A past search
+  translated for a Messages model keeps one mark, so a request that marks both
+  the search and its result is refused.
+
+- **Breaking:** `FunctionCallItem`, `CustomToolCallItem`, `CustomTool` and
+  `ContentPart::OutputText` have a `prompt_cache_breakpoint` field. The Chat
+  wire types have `cache_control` in the same places, and `Tool::Chat` holds a
+  `Box`.
+
+- Embedded mode treats a request field as left out when its value asks for what
+  leaving it out gives, as the gateway does. Examples are `n: 1`,
+  `frequency_penalty: 0`, `store: false` and `stop: null` on Chat Completions,
+  `background: false`, `include: []` and a null `reasoning` member on
+  Responses, `service_tier: "auto"`, `fallbacks: []`, `speed: "standard"` and
+  a null `cache_control` on Messages, and a zero penalty on Gemini. Before,
+  many were refused or reported, or were sent to a provider that has no use
+  for them. Messages providers still receive the caller's body as sent.
+
+- **Breaking:** On Messages, a tool's `eager_input_streaming` must be a
+  boolean. Only `true` is refused on providers that cannot stream tool input
+  that way.
+
+- **Breaking:** A tool result sent back with a provider's signature, encrypted
+  reasoning or compaction is refused only when more than one provider key
+  would be sent that state. A provider that cannot read it does not count, nor
+  does a GLM or Qwen host on Messages, which takes thinking under any key.
+  Before, a model on several keys refused every signature, whoever could read
+  it, but let through a compaction, a signed reasoning summary and state in
+  the instructions, which are now held to the same rule.
+
+- Under best effort, Cohere is sent history without another provider's signed
+  reasoning or tool call signature, and the drop is reported. Before, the
+  request was refused.
+
+- **Breaking:** When a provider reports that its response failed, Chat
+  Completions and Messages callers get `RouterError::Provider` with the
+  provider's code and message. Before, they could get a fidelity error or an
+  empty answer. The Router retries the call or tries the next provider while
+  nothing has reached the caller. Responses callers still receive the failed
+  response, and Gemini callers its finish reason. An `error` event from a
+  Messages provider now has the same subkind and status after output starts
+  as before it.
+
+- **Breaking:** A Chat Completions or Messages stream now ends in an error
+  when a provider cuts its answer short without a reason the SDK knows.
+
+- **Breaking:** A Responses call ends in an error when Gemini answers with an
+  image or a file, which Responses has no output part for. Before, the reply
+  succeeded with an `output_media` part that the API does not define, and
+  its text could be empty.
+
+- **Breaking:** Embedded mode refuses fields the provider's API cannot carry
+  instead of dropping them, as the gateway does. On Chat Completions, Messages
+  and Gemini this covers `conversation`, `background`, audio `modalities`,
+  `truncation: "auto"`, `moderation` and a PDF's `detail`. It also covers
+  `service_tier` and `text.verbosity` on Chat Completions and Gemini. A null
+  or default value is still accepted.
+
+- **Breaking:** A Messages request that replays a tool call signed by Gemini
+  is refused on every provider except Gemini. Before, the signature was
+  dropped with a report.
+
+- A `cache_control` on an assistant text, tool call or tool result block now
+  reaches Messages providers when the request is rebuilt for them. Elsewhere
+  it is reported under best effort and refused under strict. A document's
+  `context`, and citations left out of history, are now reported on Chat
+  Completions and Gemini too.
+
+- Under best effort, Gemini receives a custom tool's grammar as the
+  description of its string input instead of refusing the tool.
+
+- **Breaking:** A message's `name` no longer reaches OpenAI Responses
+  providers, which have no field for it. Everywhere a name cannot go, best
+  effort now sends the message without it and reports
+  `provider.degradation.<family>.message_name_omitted`, and strict refuses.
+  Before, Gemini, Bedrock, Cohere and some Chat Completions hosts refused a
+  named message in both modes, and Messages providers dropped the name
+  without a report. Chat Completions hosts that take a name still get it.
+
+- A Chat Completions caller's `name` on a system, user or assistant message
+  and `cache_control` on a content part are now read rather than refused or
+  dropped.
+
+- **Breaking:** A Chat Completions system or developer message with a part
+  that is not text is refused. Before, the part was dropped.
+
+- **Breaking:** Strict mode refuses a `strict: true` function tool on Gemini
+  and Bedrock Converse, which are not sent it. Best effort sends the tool and
+  reports `provider.degradation.<family>.strict_tool_schema_omitted`. Before,
+  Converse refused it in both modes. A tool that only the SDK's tool helper
+  marked strict is served in both, with a note.
+
+- The fidelity report now notes when a `strict` response schema is already
+  implied by the provider's API, and when encrypted reasoning comes back as
+  signatures. Neither note blocks the request.
+
+- **Breaking:** Strict mode refuses an image whose `detail` is `low` or
+  `high` on a model served over a Messages API, such as Claude, or on Gemini.
+  Best effort sends the image without the setting and reports
+  `provider.degradation.anthropic.image_detail_omitted` or
+  `provider.degradation.google.image_detail_omitted`. Both modes refuse
+  `original` there. Before, the setting was dropped without a report.
+
+- **Breaking:** Provider-hosted custom models now prefer Messages, then
+  Responses, then Chat Completions. Without a request limit or a declared
+  output ceiling, automatic selection skips Messages. Use `with_protocol`
+  to keep a specific API. Add `api_selection: None` to `Served` literals.
+
+- Under best effort, a buffered Chat Completions reply can now carry text or
+  reasoning that a Messages, Responses, Gemini or Bedrock provider wrote after
+  a tool call or after text. The fidelity report lists
+  `provider.degradation.chat.block_order_changed`. Strict mode still refuses
+  the reply. Neither mode moves thinking the provider needs back in place.
+
+- A Chat Completions caller can send back a turn in which Gemini wrote text
+  after a signed tool call. Before, the next request was refused because the
+  text no longer matched the recorded turn.
+
+- **Breaking:** `UpstreamErrorBody` has a new public field, `not_found`.
+  Set it to `None` in struct literals when no 404 classification is available.
+
+- Before output starts, a provider's HTTP 404 moves the call to the next
+  provider even if the body is empty. The call ends if the request uses a
+  private model or a provider resource such as a stored response, file or
+  container, or if a structured error field names another model or a
+  parameter other than `model`. A route or path error in structured fields,
+  malformed JSON or an unreadable body also ends the call. For a custom
+  server URL, fallback requires a structured model-not-found signal.
+
+- Embedded Messages and Responses calls now return opaque IDs for web
+  searches run by a Messages provider. To replay a signed turn, keep its
+  IDs and tools unchanged and use the same owner and process. The Router
+  restores the private results only for the deployment that issued them.
+  Messages continuations reject separated signed search calls and results
+  and enforce `max_uses` across the whole turn, including failed searches.
+
+- An embedded request with a tool namespace now identifies missing function
+  support or a required tool choice when either prevents the request. Strict
+  mode continues to refuse flattening a namespace.
+
+- `RequestOptions::on_response_projection_report` receives what a buffered reply
+  lost, and what was unusual about the provider's answer, in embedded mode. The
+  report can hold only a note, so check `degradations` before treating it as a
+  loss. A stream carries its report itself, except Gemini's, which has no field
+  for it and calls the observer too. Set it to `None` when constructing all the
+  fields explicitly.
+
+- **Breaking:** `tokedex_codecs::canonical::encode_admitted_request` takes the
+  caller's original request as its fourth argument. This keeps automatic
+  prompt caching on the last declared function when another tool is
+  translated to a string function. The Router handles this internally.
+- Chat Completions maps a custom tool call from Gemini to a public ID.
+  Pass back the same ID and exact input with the tool result. A changed
+  input is refused before the next provider call.
+
+- When Anthropic ends a turn with `schema_enforcement_failed`, Messages keeps
+  the native stop reason. Under either policy, Chat Completions and Responses
+  return incomplete replies with `x-tokedex-fidelity-v1`, and Gemini uses
+  `finishMessage`. A completed or interrupted client tool call still causes a
+  fidelity error on those APIs and in every tool run. Call-free tool runs end
+  with `Incomplete` and skip output validation. Stored Responses turns retain
+  the input alone. The provider bills the turn once.
+- A tool call that Anthropic leaves unfinished when a stream ends with
+  `schema_enforcement_failed` or `max_tokens` is never reported as completed. It
+  stays out of the final response's `output`, and Messages callers see its block stay
+  open. An unfinished call before any other stop reason is a malformed reply.
+- Responses and Google streams served by a Messages provider hold back the first
+  completed tool call, and every event after it, until the turn's ending is known,
+  when the request has a strict tool or a JSON schema. These events can arrive
+  together at the end. Streams from other provider APIs are not held.
+- Anthropic refusals with the `cryptanalysis` category are accepted. Only Messages
+  callers see the category, in `stop_details.category`. Chat Completions reports the
+  refusal as `finish_reason: "content_filter"`, Responses as
+  `incomplete_details.reason: "content_filter"` and Google as
+  `finishReason: "SAFETY"`.
+
 - `ProviderNotServed` recommends only providers that have a key here and
   admit the request as sent, so pinning one never meets that provider's own
   refusal. When none does, `providers` is empty, the message says

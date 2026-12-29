@@ -183,7 +183,7 @@ fn paired(slice: &Value, operation: &Value) -> Vec<Value> {
     result
 }
 
-pub(super) fn effort_domain<'a>(registry: &'a Value, bindings: &[Value]) -> Vec<&'a str> {
+pub(super) fn effort_domain<'a>(catalogue: &'a Catalogue, bindings: &[Value]) -> Vec<&'a str> {
     let mut sets = bindings
         .iter()
         .flat_map(|binding| {
@@ -194,13 +194,12 @@ pub(super) fn effort_domain<'a>(registry: &'a Value, bindings: &[Value]) -> Vec<
         })
         .filter(|parameter| parameter["parameterId"] == "reasoning.effort")
         .map(|parameter| {
-            registry["parameterDomains"]
-                .as_array()
+            parameter["parameterDomainId"]
+                .as_str()
                 .into_iter()
-                .flatten()
+                .flat_map(|id| catalogue.parameter_domains(id))
                 .find(|domain| {
-                    domain["parameterDomainId"] == parameter["parameterDomainId"]
-                        && domain["parameterId"] == parameter["parameterId"]
+                    domain["parameterId"] == parameter["parameterId"]
                         && domain["domain"]["kind"] == "enum"
                 })
                 .and_then(|domain| domain["domain"]["values"].as_array())
@@ -239,18 +238,55 @@ pub(super) fn accepts_disabled_thinking(deployment: &Value) -> bool {
     deployment["native"]["messagesWire"]["disabledThinking"] == "accepted"
 }
 
+/// Whether best effort sends this effort unchanged to a Messages model that ignores it.
+fn forwards_ignored_effort(
+    deployment: &Value,
+    slice: &Value,
+    request: &Value,
+    effort: &Value,
+) -> bool {
+    request["fidelity"] == "best_effort"
+        && effort.as_str().is_some_and(|effort| effort != "none")
+        && deployment["native"]["messagesWire"]["reasoningEffort"] == "ignored"
+        && slice["fidelityAdmission"]["degradationDecisions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|decision| {
+                decision["when"]["canonicalPath"] == "$.reasoning.effort"
+                    && decision["action"] == "forward_unhonoured"
+            })
+}
+
+// Leading instructions may arrive separately or as part of the input.
+fn fresh_user_turn(request: &Value) -> bool {
+    let instruction = |item: &Value| {
+        item["type"] == "message" && matches!(item["role"].as_str(), Some("system" | "developer"))
+    };
+    match &request["instructions"] {
+        Value::Null | Value::String(_) => {}
+        Value::Array(items) if items.iter().all(instruction) => {}
+        _ => return false,
+    }
+    match &request["input"] {
+        Value::String(_) => true,
+        Value::Array(items) => items.split_last().is_some_and(|(user, prefix)| {
+            user["type"] == "message" && user["role"] == "user" && prefix.iter().all(instruction)
+        }),
+        _ => false,
+    }
+}
+
 // Compatible hosts can merge both raw namespaces before encoding.
 fn has_chat_overrides(request: &Value, deployment: &Value) -> bool {
     let other = &request["providerOptions"]["other"];
-    deployment["providerId"]
-        .as_str()
-        .into_iter()
-        .chain(["openai"])
-        .any(|key| {
-            other[key]
-                .as_object()
-                .is_some_and(|fields| !fields.is_empty())
-        })
+    let filled = |bag: &Value| bag.as_object().is_some_and(|fields| !fields.is_empty());
+    // A Chat target is also sent the raw Chat fields beside the canonical ones.
+    filled(&request["extensions"]["openai.chat"])
+        || filled(&other["openai"])
+        || deployment["providerId"]
+            .as_str()
+            .is_some_and(|provider| filled(&other[provider]))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -264,10 +300,6 @@ pub(super) fn prepare(
     pinned: bool,
     hosted: bool,
 ) -> Result<Vec<FidelityDegradation>, EngineError> {
-    let levelled = budget_as_level(request, slice, operation)?;
-    let original = request.clone();
-    let empty = serde_json::Map::new();
-    let reasoning = original["reasoning"].as_object().unwrap_or(&empty);
     let registry = &catalogue.registries()["behaviorContract"];
     let definitions = registry["behaviorContracts"]
         .as_array()
@@ -275,9 +307,22 @@ pub(super) fn prepare(
     let domains = registry["parameterDomains"]
         .as_array()
         .ok_or_else(|| config("missing behavior domains"))?;
+    // Absent controls have no parameter domains to intersect. A native
+    // Messages output effort is a control even without a reasoning object.
+    if request.get("reasoning").is_none()
+        && request
+            .pointer("/providerOptions/anthropic/outputConfig/effort")
+            .is_none()
+    {
+        return Ok(Vec::new());
+    }
+    let levelled = budget_as_level(request, slice, operation)?;
+    let original = request.clone();
+    let empty = serde_json::Map::new();
+    let reasoning = original["reasoning"].as_object().unwrap_or(&empty);
     let mut bindings = paired(slice, operation);
     if hosted {
-        let mut available = effort_domain(registry, &bindings);
+        let mut available = effort_domain(catalogue, &bindings);
         if group["clientDialectId"] == "anthropic.messages" {
             // The Messages ingress expresses `none` with disabled thinking and
             // every other named level except `minimal` with output_config.effort.
@@ -328,13 +373,16 @@ pub(super) fn prepare(
             .filter(|parameter| parameter["parameterId"] == "reasoning.effort")
             .collect::<Vec<_>>();
         if group["clientDialectId"] != slice["providerDialectId"]
-            || selected.is_empty()
-            || selected.iter().any(|parameter| {
-                domains
-                    .iter()
-                    .find(|domain| domain["parameterDomainId"] == parameter["parameterDomainId"])
-                    .is_none_or(|domain| !contains(effort, &domain["domain"]))
-            })
+            || !forwards_ignored_effort(deployment, slice, &original, effort)
+                && (selected.is_empty()
+                    || selected.iter().any(|parameter| {
+                        domains
+                            .iter()
+                            .find(|domain| {
+                                domain["parameterDomainId"] == parameter["parameterDomainId"]
+                            })
+                            .is_none_or(|domain| !contains(effort, &domain["domain"]))
+                    }))
         {
             return Err(unsupported(
                 "$.providerOptions.anthropic.outputConfig.effort",
@@ -423,10 +471,7 @@ pub(super) fn prepare(
                         || !original["previousResponseId"].is_null()
                         || !original["providerOptions"]["openai"].is_null()
                         || has_chat_overrides(&original, deployment)
-                        || !(original["input"].is_string()
-                            || original["input"].as_array().is_some_and(|items| {
-                                items.len() == 1 && items[0]["role"] == "user"
-                            })))
+                        || !fresh_user_turn(&original))
                 {
                     return Err(unsupported(
                         "$.reasoning.effort",
@@ -443,30 +488,40 @@ pub(super) fn prepare(
                     return Err(unsupported("$.reasoning.effort", OUTSIDE_AUTHORITY).into());
                 }
             }
+            if *field == "effort"
+                && forwards_ignored_effort(deployment, slice, &original, &reasoning[*field])
+            {
+                stated.push((*id, *field));
+                skip_domain.insert(*id);
+                continue;
+            }
             let switch_only = *field == "effort"
                 && reasoning[*field] != "none"
                 && original["fidelity"] == "best_effort"
-                && operation["effectiveBehaviorBindings"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .any(|binding| {
-                        matches!(
-                            binding["behaviorContractId"].as_str(),
-                            Some(
-                                "behavior.chat.disable-thinking-switch.v1"
-                                    | "behavior.chat.reasoning-off-by-default.v1"
+                && (accepts_disabled_thinking(deployment)
+                    || operation["effectiveBehaviorBindings"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .any(|binding| {
+                            matches!(
+                                binding["behaviorContractId"].as_str(),
+                                Some(
+                                    "behavior.chat.disable-thinking-switch.v1"
+                                        | "behavior.chat.reasoning-off-by-default.v1"
+                                )
                             )
-                        )
-                    })
-                && effort_domain(registry, &bindings) == ["none"];
+                        }))
+                && effort_domain(catalogue, &bindings) == ["none"];
             if !parameters.is_empty() && !switch_only {
                 stated.push((*id, *field));
                 continue;
             }
             let path = format!("$.reasoning.{field}");
             let decision = decisions.iter().find(|decision| {
-                decision["when"]["canonicalPath"] == path && decision["action"] != "approximate"
+                decision["when"]["canonicalPath"] == path
+                    && decision["action"] != "approximate"
+                    && decision["action"] != "forward_unhonoured"
             });
             let Some(decision) = decision.filter(|_| original["fidelity"] == "best_effort") else {
                 return Err(unsupported(&path, OUTSIDE_AUTHORITY).into());
@@ -649,6 +704,36 @@ mod tests {
             "thinkingBudgetLevels": [{"effort": "low", "budgetTokens": 1024}, {"effort": "high", "budgetTokens": 4096}],
         });
         (group, operation)
+    }
+
+    #[test]
+    fn native_output_effort_is_checked_even_without_a_reasoning_object() {
+        let catalogue = Catalogue::bundled().unwrap();
+        let (group, operation) = authority();
+        let run = |request: &mut Value| {
+            prepare(
+                catalogue,
+                request,
+                &group,
+                &group["operations"][0],
+                (&Value::Null, &operation),
+                false,
+                false,
+                false,
+            )
+        };
+        let mut plain = json!({"fidelity": "strict"});
+        assert!(run(&mut plain).unwrap().is_empty());
+        assert_eq!(plain, json!({"fidelity": "strict"}));
+
+        let mut controlled = json!({
+            "fidelity": "strict", "providerOptions": {"anthropic": {"outputConfig": {"effort": "high"}}}
+        });
+        assert!(
+            matches!(run(&mut controlled), Err(EngineError::Router(error))
+            if matches!(error.as_ref(), RouterError::FidelityError(error)
+                if error.issues.iter().any(|issue| issue.path == "$.providerOptions.anthropic.outputConfig.effort")))
+        );
     }
 
     #[test]

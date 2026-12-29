@@ -1,4 +1,4 @@
-// Barrel for the OBS0 control-event contract, exposed via the
+// Barrel for the control-event contract, exposed via the
 // `@tokedex/gateway-dashboard/control-events` subpath. Re-exports the type-only
 // DTOs and the runtime validator/enums/privacy-guard so the gateway's mutation
 // coordinator and `/control/v1/events` API can import the canonical validator at

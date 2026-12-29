@@ -166,6 +166,9 @@ impl CompiledEngine {
                         .to_owned(),
                     deployment: id.as_str().map(str::to_owned),
                     strategy,
+                    api_selection: target.deployment["apiSelection"]
+                        .as_str()
+                        .map(str::to_owned),
                 },
             )
         });

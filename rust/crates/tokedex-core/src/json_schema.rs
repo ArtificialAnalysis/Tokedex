@@ -18,6 +18,7 @@
 //! target, so it must remain byte-faithful to the TS original.
 
 use serde_json::{Map, Value};
+use std::collections::{HashMap, HashSet};
 
 /// Result of [`strict_patch`]: the (possibly patched) schema plus whether it was
 /// strict-compatible. Mirrors the TS `ZodToStrictJsonSchemaResult`.
@@ -229,6 +230,195 @@ fn patch_closed_objects(node: &mut Value) {
     if let Some(Value::Object(definitions)) = obj.get_mut("definitions") {
         for def in definitions.values_mut() {
             patch_closed_objects(def);
+        }
+    }
+}
+
+// The keywords and string formats that hosts take in a strict schema. A host may
+// refuse any other one once `strict` is set, though it takes the same schema
+// without the flag. The catalogue names the hosts that take fewer.
+const STRICT_KEYWORDS: [&str; 23] = [
+    "type",
+    "properties",
+    "required",
+    "additionalProperties",
+    "items",
+    "anyOf",
+    "enum",
+    "const",
+    "$ref",
+    "title",
+    "description",
+    "default",
+    "examples",
+    "pattern",
+    "format",
+    "minLength",
+    "maxLength",
+    "minItems",
+    "maxItems",
+    "minimum",
+    "maximum",
+    "exclusiveMinimum",
+    "exclusiveMaximum",
+];
+const STRICT_FORMATS: [&str; 9] = [
+    "date-time",
+    "time",
+    "date",
+    "duration",
+    "email",
+    "hostname",
+    "ipv4",
+    "ipv6",
+    "uuid",
+];
+
+/// Which properties a closed schema has to require.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum SchemaFields {
+    Required,
+    Optional,
+}
+
+/// What a host's strict mode takes.
+#[derive(Clone, Copy, Default)]
+pub struct StrictSchemaHost<'a> {
+    /// A Responses host. It also takes `multipleOf` and definitions that refer to
+    /// themselves, which many Chat hosts refuse.
+    pub responses: bool,
+    /// The keywords and string formats this host refuses.
+    pub refuses: &'a [Value],
+}
+
+/// Whether a caller's schema already fits this host's strict mode, exactly as
+/// written: every object is closed and, unless `fields` is `Optional`, requires
+/// every property.
+pub fn accepts_closed_schema(
+    schema: &Value,
+    fields: SchemaFields,
+    host: StrictSchemaHost<'_>,
+) -> bool {
+    let Some(object) = schema.as_object() else {
+        return false;
+    };
+    if schema["type"] != "object" || object.contains_key("anyOf") {
+        return false;
+    }
+    let mut root = object.clone();
+    let mut targets = HashMap::new();
+    for key in ["$defs", "definitions"] {
+        root.remove(key);
+        match object.get(key) {
+            None => {}
+            Some(Value::Object(definitions)) => targets.extend(
+                definitions
+                    .iter()
+                    .map(|(name, definition)| (format!("#/{key}/{name}"), definition)),
+            ),
+            Some(_) => return false,
+        }
+    }
+    let references: Vec<_> = targets.keys().cloned().collect();
+    let mut check = ClosedSchema {
+        fields,
+        host,
+        targets,
+        read: HashMap::from([("#".to_owned(), false)]),
+    };
+    check.fits(&Value::Object(root)) && references.iter().all(|name| check.follow(name))
+}
+
+struct ClosedSchema<'a> {
+    fields: SchemaFields,
+    host: StrictSchemaHost<'a>,
+    targets: HashMap<String, &'a Value>,
+    // False while a definition is being read, so meeting it again is a recursion.
+    // `#` is the schema itself.
+    read: HashMap<String, bool>,
+}
+
+impl ClosedSchema<'_> {
+    fn follow(&mut self, reference: &str) -> bool {
+        if let Some(done) = self.read.get(reference) {
+            return *done || self.host.responses;
+        }
+        let Some(target) = self.targets.get(reference).copied() else {
+            return false;
+        };
+        self.read.insert(reference.to_owned(), false);
+        if !self.fits(target) {
+            return false;
+        }
+        self.read.insert(reference.to_owned(), true);
+        true
+    }
+
+    fn takes(&self, known: &[&str], name: &str) -> bool {
+        known.contains(&name) && !self.host.refuses.iter().any(|refused| refused == name)
+    }
+
+    fn fits(&mut self, value: &Value) -> bool {
+        let Some(node) = value.as_object() else {
+            return false;
+        };
+        if !node.keys().all(|key| {
+            self.takes(&STRICT_KEYWORDS, key)
+                || (self.host.responses && self.takes(&["multipleOf"], key))
+        }) {
+            return false;
+        }
+        if let Some(reference) = node.get("$ref") {
+            return node.len() == 1 && reference.as_str().is_some_and(|name| self.follow(name));
+        }
+        if !["type", "anyOf", "enum", "const"]
+            .iter()
+            .any(|key| node.contains_key(*key))
+        {
+            return false;
+        }
+        if let Some(format) = node.get("format")
+            && !format
+                .as_str()
+                .is_some_and(|name| self.takes(&STRICT_FORMATS, name))
+        {
+            return false;
+        }
+        let is = |name: &str| match &value["type"] {
+            Value::Array(types) => types.iter().any(|kind| kind == name),
+            kind => kind == name,
+        };
+        if is("object") || node.contains_key("properties") {
+            let empty = Map::new();
+            let properties = match node.get("properties") {
+                None => &empty,
+                Some(Value::Object(properties)) => properties,
+                Some(_) => return false,
+            };
+            let required = match node.get("required") {
+                None => &[][..],
+                Some(Value::Array(required)) => required.as_slice(),
+                Some(_) => return false,
+            };
+            let names: HashSet<_> = required.iter().filter_map(Value::as_str).collect();
+            if value["additionalProperties"] != false
+                || names.len() != required.len()
+                || !names.iter().all(|name| properties.contains_key(*name))
+                || (self.fields == SchemaFields::Required && names.len() != properties.len())
+                || !properties.values().all(|child| self.fits(child))
+            {
+                return false;
+            }
+        }
+        if (is("array") || node.contains_key("items"))
+            && !node.get("items").is_some_and(|items| self.fits(items))
+        {
+            return false;
+        }
+        match node.get("anyOf") {
+            None => true,
+            Some(Value::Array(branches)) => branches.iter().all(|branch| self.fits(branch)),
+            Some(_) => false,
         }
     }
 }

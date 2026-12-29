@@ -159,7 +159,7 @@ describe('Bedrock InvokeModel Messages transport', () => {
     assert.ok(call?.url.includes('%3A') && call.url.includes('%2F'), 'the ARN is a single encoded segment');
     assert.equal(call?.body['anthropic_version'], 'bedrock-2023-05-31');
     assert.deepEqual(call?.body['anthropic_beta'], ['fixture-beta-2099-01-01']);
-    for (const absent of ['model', 'stream']) assert.equal(Object.hasOwn(call!.body, absent), false, absent);
+    for (const absent of ['model', 'stream']) assert.equal(Object.hasOwn(call.body, absent), false, absent);
     for (const header of ['anthropic-version', 'anthropic-beta', 'x-api-key']) assert.equal(call?.headers.get(header), null, header);
     assert.match(call?.headers.get('authorization') ?? '', /^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE\/20260102\/eu-west-3\/bedrock\/aws4_request, SignedHeaders=[a-z0-9;-]*host;x-amz-date, Signature=[0-9a-f]{64}$/u);
     assert.ok(!JSON.stringify(sent).includes(SECRET), 'the secret key is never sent');
@@ -176,7 +176,7 @@ describe('Bedrock InvokeModel Messages transport', () => {
     for (const [call, path] of [[buffered.sent[0], 'invoke'], [streamed.sent[0], 'invoke-with-response-stream']] as const) {
       assert.equal(call?.url, `${ORIGIN}/model/${encodedArn}/${path}`);
       assert.equal(call?.headers.get('authorization'), 'Bearer fixture-bedrock-api-key');
-      assert.deepEqual([...call!.headers.keys()].filter((name) => name.startsWith('x-amz-')), []);
+      assert.deepEqual([...call.headers.keys()].filter((name) => name.startsWith('x-amz-')), []);
     }
     // Both set: the key pair signs.
     const both = client(() => Response.json(bedrockMessage()), { env: { ...ENV, ...env } });

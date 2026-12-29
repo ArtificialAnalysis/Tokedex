@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { deserialize, serialize } from 'node:v8';
 import { inject } from 'vitest';
 
 declare module 'vitest' {
@@ -31,7 +32,7 @@ export function seedStoreOnce(name: string, seed: (storePath: string) => Promise
     const directory = dirname(storePath);
     await mkdir(directory, { recursive: true });
     assert.deepEqual(await fileNames(directory), [], `${directory} already holds files: seeding a store there would reset the one they belong to`);
-    const template = await seededTemplate(name, seed);
+    const template = await seededTemplate(name, (staging) => seed(join(staging, 'config.json')));
     for (const file of await fileNames(template)) {
       await writeFile(join(directory, file), await readFile(join(template, file)));
       await chmod(join(directory, file), (await stat(join(template, file))).mode & 0o777);
@@ -39,13 +40,24 @@ export function seedStoreOnce(name: string, seed: (storePath: string) => Promise
   };
 }
 
+/** Build plain fixture data once per run. Workers read private copies, including Maps and shared subtrees. */
+export async function seededData<T>(name: string, build: () => T): Promise<T> {
+  const template = await seededTemplate(name, (staging) => writeFile(join(staging, 'data'), serialize(build())));
+  return deserialize(await readFile(join(template, 'data'))) as T;
+}
+
 /**
  * The run's template `name`. One process seeds it while holding the template's
  * lock, and the others wait for it; a failed seeding fails its own call, and
- * the next call seeds again.
+ * the next call seeds again. A process outside a test run, such as one that
+ * writes the parity authorities, names the directory in TOKEDEX_SEEDED_STORES.
  */
-async function seededTemplate(name: string, seed: (storePath: string) => Promise<unknown>): Promise<string> {
-  const template = join(inject('gatewaySeededStores'), name);
+export async function seededTemplate(
+  name: string,
+  seed: (staging: string) => Promise<unknown>,
+  directory = process.env.TOKEDEX_SEEDED_STORES ?? inject('gatewaySeededStores'),
+): Promise<string> {
+  const template = join(directory, name);
   const lock = `${template}.seeding`;
   for (;;) {
     if (existsSync(template)) return template;
@@ -58,7 +70,7 @@ async function seededTemplate(name: string, seed: (storePath: string) => Promise
       if (existsSync(template)) return template;
       const staging = await mkdtemp(`${template}.staging-`);
       try {
-        await seed(join(staging, 'config.json'));
+        await seed(staging);
         // A rename publishes the template whole: no process copies one half written.
         await rename(staging, template);
       } catch (error) {

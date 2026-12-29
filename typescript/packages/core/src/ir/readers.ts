@@ -1,11 +1,6 @@
-import type {
-  CanonicalResponse,
-  FunctionCallItem,
-  OutputContentPart,
-  OutputItem,
-  OutputTextPart,
-  ReasoningItem,
-} from './types.js';
+import type { CanonicalResponse } from './response.js';
+import type { FunctionCallItem, OutputItem, ReasoningItem } from './items.js';
+import type { OutputContentPart, OutputTextPart } from './content.js';
 
 function outputParts(item: OutputItem): readonly OutputContentPart[] {
   return item.type === 'message' && item.role === 'assistant' && Array.isArray(item.content)

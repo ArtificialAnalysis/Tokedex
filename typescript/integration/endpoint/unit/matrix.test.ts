@@ -9,499 +9,12 @@ import { sealArtifact } from "@tokedex/provider-configuration";
 import { composeCatalogueFile } from "@tokedex/provider-configuration/catalogue-file";
 import type { CompiledAuthorityDocument } from "../targets/compiled-route.ts";
 import {
-  expectedPublicReason,
-  FIDELITY_RULES,
-  matchesRule,
-  refusalOnly,
-} from "../matrix/expected-errors.ts";
-import {
-  requiresCustomToolDisclosure,
-  assertCustomToolDisclosure,
-} from "../run/request-budget.ts";
-
-function copilotRuleFixture(
-  includeMixed = false,
-  includeNarrowApproximate = false,
-  includeUnboundApproximate = false,
-) {
-  const cases = [
-    {
-      name: "approximate",
-      custom: true,
-      efforts: ["medium", "high"],
-      losses: ["custom-tool-as-string-function"],
-    },
-    {
-      name: "pinned",
-      custom: true,
-      efforts: ["none"],
-      losses: [
-        "custom-tool-as-string-function",
-        "pin-reasoning-effort-none-with-tools",
-      ],
-    },
-    {
-      name: "unbound",
-      custom: true,
-      efforts: undefined,
-      losses: [
-        "custom-tool-as-string-function",
-        "drop-unbound-reasoning-effort",
-      ],
-    },
-    { name: "unsupported", custom: false, efforts: ["medium"], losses: [] },
-    { name: "limited", custom: false, efforts: ["none", "max"], losses: [] },
-    {
-      name: "none-only",
-      custom: false,
-      efforts: ["none"],
-      losses: ["pin-reasoning-effort-none-with-tools"],
-    },
-    { name: "native", custom: true, efforts: ["medium"], losses: [] },
-    ...(includeMixed
-      ? [{ name: "narrow", custom: true, efforts: ["max"], losses: [] }]
-      : []),
-    ...(includeNarrowApproximate
-      ? [
-          {
-            name: "narrow-approximate",
-            custom: true,
-            efforts: ["high"],
-            losses: ["custom-tool-as-string-function"],
-          },
-        ]
-      : []),
-    ...(includeUnboundApproximate
-      ? [
-          {
-            name: "unbound-approximate",
-            custom: true,
-            efforts: undefined,
-            losses: ["custom-tool-as-string-function"],
-          },
-        ]
-      : []),
-  ];
-  const mixed = includeMixed
-    ? [
-        {
-          name: "approximate-first",
-          candidates: ["approximate", "native", "unsupported"],
-        },
-        {
-          name: "native-first",
-          candidates: ["native", "approximate", "unsupported"],
-        },
-        {
-          name: "unbound-first",
-          candidates: ["unbound", "native", "unsupported"],
-        },
-        {
-          name: "limited-first",
-          candidates: ["limited", "native", "unsupported"],
-        },
-        { name: "all-custom-blocked", candidates: ["limited", "unsupported"] },
-        { name: "all-effort-blocked", candidates: ["limited", "narrow"] },
-      ]
-    : [];
-  const bindings = (entry: (typeof cases)[number]) => [
-    { behaviorContractId: "fixture.function", parameterBindings: [] },
-    ...(entry.custom
-      ? [{ behaviorContractId: "fixture.custom", parameterBindings: [] }]
-      : []),
-    ...(entry.efforts
-      ? [
-          {
-            behaviorContractId: "fixture.effort",
-            parameterBindings: [
-              {
-                parameterId: "reasoning.effort",
-                parameterDomainId: entry.name,
-              },
-            ],
-          },
-        ]
-      : []),
-  ];
-  const authority: CompiledAuthorityDocument = {
-    modelGroups: mixed.map((entry) => ({
-      modelGroupId: entry.name,
-      enabled: true,
-      discovery: { listed: true },
-      publicModelId: `fixture/${entry.name}`,
-      modelGroupStrategy: { modelGroupStrategyId: "fixture.ordered" },
-      maxRequestNativeAttempts: entry.candidates.length,
-      clientDialects: [
-        {
-          clientDialectId: "openai.chat-completions",
-          candidates: entry.candidates.map((name) => ({
-            modelId: `fixture/${name}`,
-            groupId: name,
-          })),
-        },
-      ],
-    })),
-    behaviorContractDefinitions: [
-      {
-        behaviorContractId: "fixture.function",
-        capabilityId: "tools.function-roundtrip",
-      },
-      {
-        behaviorContractId: "fixture.custom",
-        capabilityId: "tools.custom-roundtrip",
-      },
-      {
-        behaviorContractId: "fixture.effort",
-        capabilityId: "reasoning.control",
-      },
-    ],
-    parameterDomainDefinitions: cases
-      .filter((entry) => entry.efforts)
-      .map((entry) => ({
-        parameterDomainId: entry.name,
-        domain: { kind: "enum", values: entry.efforts },
-      })),
-    deployments: cases.map((entry) => ({
-      deploymentId: entry.name,
-      enabled: true,
-      providerId: "fixture-provider",
-      upstreamModelId: `fixture/${entry.name}`,
-      operations: [
-        {
-          operationId: "chat.completions",
-          effectiveBehaviorBindings: bindings(entry),
-        },
-      ],
-    })),
-    deploymentGroups: cases.map((entry) => ({
-      groupId: entry.name,
-      enabled: true,
-      discovery: { listed: true },
-      publicModelId: `fixture/${entry.name}`,
-      clientDialectId: "openai.chat-completions",
-      deploymentIds: [entry.name],
-      capabilities: [
-        "tools.function-roundtrip",
-        ...(entry.custom ? ["tools.custom-roundtrip"] : []),
-        ...(entry.efforts ? ["reasoning.control"] : []),
-      ],
-      operations: [
-        {
-          operationId: "chat.completions",
-          providerDialectId: "openai.chat-completions",
-          effectiveBehaviorBindings: bindings(entry),
-          fidelityAdmission: {
-            requestModes: ["strict", "best_effort"],
-            degradationDecisions: entry.losses.map((degradationId) => ({
-              degradationId,
-              action: "approximate",
-              when: {
-                canonicalPath: degradationId.includes("effort")
-                  ? "$.reasoning.effort"
-                  : "$.tools",
-              },
-            })),
-          },
-        },
-      ],
-    })),
-  };
-  const routes = [...cases, ...mixed];
-  const cells = routes.flatMap((entry) =>
-    ["agent-tool-turn", "agent-native-compaction"].flatMap((scenario) =>
-      FIDELITIES.map((fidelity) => {
-        const cell = {
-          client: "copilot-cli",
-          protocol: "chat-completions",
-          scenario,
-          slug: `fixture/${entry.name}`,
-          fidelity,
-        };
-        return { ...cell, id: cellKey(cell), static_limitation: undefined };
-      }),
-    ),
-  );
-  return {
-    authority,
-    cells,
-    bindings: new Map(
-      routes.map((entry) => [
-        `fixture/${entry.name}`,
-        {
-          kind: "sealed" as const,
-          slug: `fixture/${entry.name}`,
-          requestModel: `fixture/${entry.name}`,
-        },
-      ]),
-    ),
-  };
-}
-
-test("heterogeneous Copilot ModelGroups distinguish first-Group losses from all-Group admission", () => {
-  const scope = copilotRuleFixture(true);
-  for (const target of ["gateway", "worker"] as const) {
-    const rules = admissionRules(scope.cells, scope, target);
-    const expected = [
-      ["approximate-first", "agent-tool-turn", "strict", undefined],
-      ["approximate-first", "agent-tool-turn", "best_effort", undefined],
-      ["native-first", "agent-tool-turn", "strict", undefined],
-      ["unbound-first", "agent-tool-turn", "strict", undefined],
-      ["unbound-first", "agent-tool-turn", "best_effort", undefined],
-      ["limited-first", "agent-tool-turn", "strict", undefined],
-      ["limited-first", "agent-native-compaction", "strict", undefined],
-      ["all-custom-blocked", "agent-tool-turn", "strict", "unadmitted-tool"],
-      [
-        "all-custom-blocked",
-        "agent-tool-turn",
-        "best_effort",
-        "unadmitted-tool",
-      ],
-      [
-        "all-effort-blocked",
-        "agent-native-compaction",
-        "strict",
-        "reasoning-effort-value-unadmitted",
-      ],
-      [
-        "all-effort-blocked",
-        "agent-native-compaction",
-        "best_effort",
-        "reasoning-effort-value-unadmitted",
-      ],
-    ];
-    for (const [name, scenario, fidelity, reason] of expected) {
-      const cell = scope.cells.find(
-        (entry) =>
-          entry.slug === `fixture/${name}` &&
-          entry.scenario === scenario &&
-          entry.fidelity === fidelity,
-      )!;
-      assert.ok(cell);
-      assert.deepEqual(
-        rules
-          .filter((rule) =>
-            matchesRule(cell, rule, "compiled", `${target}-compiled`),
-          )
-          .map((rule) => rule.publicReason),
-        reason ? [reason] : [],
-        `${target} ${name} ${scenario} ${fidelity}`,
-      );
-    }
-  }
-});
-
-test("Copilot Chat custom tools are refused under strict exactly where the route's first Group serves them only as string functions, and require disclosure at best effort", async () => {
-  const refused = ["fixture/approximate"];
-  const served = ["fixture/pinned", "fixture/native"];
-  for (const [targetKind, target] of [
-    ["gateway", "gateway-compiled"],
-    ["worker", "worker-compiled"],
-  ] as const) {
-    const scope = copilotRuleFixture();
-    const copilot = scope.cells.filter(
-      (cell) =>
-        cell.client === "copilot-cli" &&
-        cell.protocol === "chat-completions" &&
-        cell.scenario === "agent-tool-turn",
-    );
-    const rules = admissionRules(copilot, scope, targetKind).filter(
-      (rule) => rule.publicReason === "tool-requires-best-effort",
-    );
-    assert.deepEqual(
-      [...new Set(rules.flatMap((rule) => rule.slugs))].sort(),
-      refused,
-    );
-    for (const slug of [...refused, ...served]) {
-      const cell = {
-        client: "copilot-cli",
-        protocol: "chat-completions",
-        scenario: "agent-tool-turn",
-        slug,
-        fidelity: "strict",
-      };
-      const row = {
-        ...cell,
-        target_kind: target,
-        target_runtime: "compiled",
-        fidelity_header: "honoured" as const,
-        classification: "gateway_admission_failure",
-        http_status: 422,
-        reason: "custom tool is served only at best effort",
-      };
-      assert.equal(
-        expectedPublicReason(row, rules),
-        refused.includes(slug) ? "tool-requires-best-effort" : undefined,
-        slug,
-      );
-      assert.equal(
-        refusalOnly(cell, "compiled", target, rules),
-        refused.includes(slug),
-        slug,
-      );
-      for (const patch of [
-        { http_status: 400 },
-        { reason: "custom unsupported" },
-        { fidelity: "best_effort" },
-        { client: "codex-cli" },
-        { protocol: "responses" },
-        { scenario: "agent-native-compaction" },
-      ]) {
-        assert.equal(
-          expectedPublicReason({ ...row, ...patch }, rules),
-          undefined,
-        );
-      }
-      const best = { ...cell, fidelity: "best_effort" };
-      assert.equal(requiresCustomToolDisclosure(best, "compiled"), true);
-      assert.equal(requiresCustomToolDisclosure(best, "legacy"), false);
-      assert.equal(requiresCustomToolDisclosure(cell, "compiled"), false);
-      assert.ok(
-        rules.every((rule) => !matchesRule(best, rule, "compiled", target)),
-      );
-    }
-  }
-  assert.throws(
-    () => assertCustomToolDisclosure([]),
-    /no successful custom-bearing/u,
-  );
-});
-
-const copilotAgentRules = async (targetKind: "gateway" | "worker") => {
-  const scope = copilotRuleFixture();
-  const copilot = scope.cells.filter((cell) => cell.client === "copilot-cli");
-  return admissionRules(copilot, scope, targetKind);
-};
-const ruleCells = (
-  rules: Awaited<ReturnType<typeof copilotAgentRules>>,
-  publicReason: string,
-) =>
-  rules
-    .filter((rule) => rule.publicReason === publicReason)
-    .map((rule) =>
-      [rule.protocols, rule.scenarios, rule.slugs, rule.fidelities].join(" "),
-    )
-    .sort();
-
-test("Copilot's Chat custom tool is refused at both fidelities exactly where a route neither round-trips nor approximates it", async () => {
-  for (const [targetKind, target] of [
-    ["gateway", "gateway-compiled"],
-    ["worker", "worker-compiled"],
-  ] as const) {
-    const rules = await copilotAgentRules(targetKind);
-    assert.deepEqual(ruleCells(rules, "unadmitted-tool"), [
-      "chat-completions agent-tool-turn fixture/limited best_effort",
-      "chat-completions agent-tool-turn fixture/limited strict",
-      "chat-completions agent-tool-turn fixture/none-only best_effort",
-      "chat-completions agent-tool-turn fixture/unsupported best_effort",
-      "chat-completions agent-tool-turn fixture/unsupported strict",
-    ]);
-    const scope = copilotRuleFixture(true);
-    const cell = scope.cells.find(
-      (entry) =>
-        entry.slug === "fixture/limited-first" &&
-        entry.scenario === "agent-tool-turn" &&
-        entry.fidelity === "best_effort",
-    )!;
-    assert.ok(cell);
-    assert.deepEqual(
-      ruleCells(admissionRules([cell], scope, targetKind), "unadmitted-tool"),
-      [],
-    );
-    const narrowed = new Map(scope.bindings);
-    narrowed.set(cell.slug, {
-      kind: "sealed",
-      slug: cell.slug,
-      requestModel: "fixture/limited",
-    });
-    assert.deepEqual(
-      ruleCells(
-        admissionRules([cell], { ...scope, bindings: narrowed }, targetKind),
-        "unadmitted-tool",
-      ),
-      ["chat-completions agent-tool-turn fixture/limited-first best_effort"],
-    );
-    const row = {
-      client: "copilot-cli",
-      protocol: "chat-completions",
-      scenario: "agent-tool-turn",
-      slug: "fixture/limited",
-      fidelity: "best_effort",
-      target_kind: target,
-      target_runtime: "compiled",
-      fidelity_header: "honoured" as const,
-      classification: "gateway_admission_failure",
-      http_status: 422,
-      reason: String.raw`"message":"tools[4] of type \"custom\" is not supported by this model"`,
-    };
-    assert.equal(expectedPublicReason(row, rules), "unadmitted-tool");
-    assert.equal(refusalOnly(row, "compiled", target, rules), true);
-    for (const patch of [
-      { http_status: 400 },
-      { reason: "tools[4] of type function is not supported by this model" },
-      { client: "stirrup-agent" },
-    ]) {
-      assert.equal(
-        expectedPublicReason({ ...row, ...patch }, rules),
-        undefined,
-      );
-    }
-  }
-});
-
-test("Copilot's effort is refused at both fidelities exactly where every route Group's effort domain excludes it, save a none-only domain pinned for tools", async () => {
-  for (const [targetKind, target] of [
-    ["gateway", "gateway-compiled"],
-    ["worker", "worker-compiled"],
-  ] as const) {
-    const rules = await copilotAgentRules(targetKind);
-    // The tool turn there is refused for its custom tool first.
-    assert.deepEqual(ruleCells(rules, "reasoning-effort-value-unadmitted"), [
-      "chat-completions agent-native-compaction fixture/limited best_effort",
-      "chat-completions agent-native-compaction fixture/limited strict",
-    ]);
-    const row = {
-      client: "copilot-cli",
-      protocol: "chat-completions",
-      scenario: "agent-native-compaction",
-      slug: "fixture/limited",
-      fidelity: "strict",
-      target_kind: target,
-      target_runtime: "compiled",
-      fidelity_header: "honoured" as const,
-      classification: "gateway_admission_failure",
-      http_status: 422,
-      reason:
-        'reasoning effort ($.reasoning.effort) on this model accepts only "none" or "max"; send one of those or omit it',
-    };
-    assert.equal(
-      expectedPublicReason(row, rules),
-      "reasoning-effort-value-unadmitted",
-    );
-    assert.equal(
-      expectedPublicReason(
-        {
-          ...row,
-          reason:
-            "reasoning effort ($.reasoning.effort) is not supported by this model; omit it",
-        },
-        rules,
-      ),
-      undefined,
-    );
-  }
-});
-import {
-  CODEX_COMPACTION,
-  ENDPOINT_COMPACTION_SEED_REPETITIONS,
   ENDPOINT_COMPACTION_TEST_AUTO_COMPACT_TOKEN_LIMIT,
   ENDPOINT_COMPACTION_TEST_CONTEXT_WINDOW,
 } from "../config/compaction.ts";
 import {
   buildMatrix,
   buildReasoningToolCells,
-  cellKey,
-  CODING_AGENT_FIX_CELLS,
-  FIDELITIES,
   ASTRA_SLUG,
   GEMINI_WITNESS_CELLS,
   GEMINI_WITNESS_SLUGS,
@@ -520,115 +33,13 @@ import { MESSAGES_HOSTS } from "@tokedex/provider-configuration/messages-hosts";
 import { servesCalls } from "../../../packages/gateway/src/compiled/served-groups.fixtures.ts";
 import { readCatalogue } from "../config/catalogue.ts";
 import { TEST_CATALOGUE_PATH } from "../config/paths.ts";
-import {
-  HEADLESS_AGENT_CLIENTS,
-  PROTOCOLS,
-  SCENARIOS,
-} from "../matrix/dimensions.ts";
+import { PROTOCOLS, SCENARIOS } from "../matrix/dimensions.ts";
 import { staticLimitation } from "../matrix/static-limitations.ts";
+import { requiredRecordCredentials, resolveScope } from "../mock/scope.ts";
 import {
-  admissionRules,
-  requiredRecordCredentials,
-  resolveScope,
-} from "../mock/scope.ts";
-
-function copilotCompactionCells(slug: string) {
-  return FIDELITIES.map((fidelity) => {
-    const cell = {
-      client: "copilot-cli",
-      protocol: "responses",
-      scenario: "agent-native-compaction",
-      slug,
-      fidelity,
-    };
-    return { ...cell, id: cellKey(cell), static_limitation: undefined };
-  });
-}
-
-test("matrix effort rules pair distinct reasoning contracts without imposing a sibling domain", async () => {
-  const binding = (id: string) => ({
-    behaviorContractId: id,
-    parameterBindings: [
-      { parameterId: "reasoning.effort", parameterDomainId: id },
-    ],
-  });
-  const tools = { behaviorContractId: "fixture.tools", parameterBindings: [] };
-  const slug = "fixture/paired-efforts";
-  const authority: CompiledAuthorityDocument = {
-    behaviorContractDefinitions: [
-      {
-        behaviorContractId: tools.behaviorContractId,
-        capabilityId: "tools.function-roundtrip",
-      },
-      ...["none", "medium"].map((id) => ({
-        behaviorContractId: id,
-        capabilityId: "reasoning.control",
-      })),
-    ],
-    parameterDomainDefinitions: ["none", "medium"].map((id) => ({
-      parameterDomainId: id,
-      domain: { kind: "enum", values: [id] },
-    })),
-    deploymentGroups: [
-      {
-        groupId: "fixture-paired",
-        publicModelId: slug,
-        enabled: true,
-        discovery: { listed: true },
-        clientDialectId: "openai.responses",
-        capabilities: ["tools.function-roundtrip", "reasoning.control"],
-        deploymentIds: ["none", "medium"],
-        operations: [
-          {
-            operationId: "fixture.operation",
-            providerDialectId: "fixture.native",
-            effectiveBehaviorBindings: [
-              tools,
-              binding("none"),
-              binding("medium"),
-            ],
-          },
-        ],
-      },
-    ],
-    deployments: ["none", "medium"].map((id) => ({
-      deploymentId: id,
-      enabled: true,
-      providerId: "fixture",
-      upstreamModelId: id,
-      operations: [
-        {
-          operationId: "fixture.operation",
-          effectiveBehaviorBindings: [tools, binding(id)],
-        },
-      ],
-    })),
-  };
-  const cells = copilotCompactionCells(slug);
-  assert.equal(cells.length, 2);
-  const scope = {
-    authority,
-    bindings: new Map([
-      [slug, { kind: "sealed" as const, slug, requestModel: slug }],
-    ]),
-  };
-  assert.deepEqual(
-    admissionRules(cells, scope, "gateway").map((rule) => rule.publicReason),
-    [],
-  );
-  for (const id of ["none", "medium"]) {
-    authority.deploymentGroups[0]!.deploymentIds = [id];
-    assert.deepEqual(
-      admissionRules(cells, scope, "gateway").map((rule) => rule.publicReason),
-      id === "none"
-        ? [
-            "reasoning-effort-value-unadmitted",
-            "reasoning-effort-value-unadmitted",
-          ]
-        : [],
-    );
-  }
-});
+  endpointCompactionEvidence,
+  endpointExecutionContext,
+} from "../run/run.ts";
 
 test("heterogeneous shared public IDs derive host membership without borrowing another host's Groups", () => {
   const authority = structuredClone(
@@ -967,10 +378,6 @@ test("matrix construction accepts a shared public ID across heterogeneous host m
     rmSync(directory, { recursive: true, force: true });
   }
 });
-import {
-  endpointCompactionEvidence,
-  endpointExecutionContext,
-} from "../run/run.ts";
 
 test("explicit matrix subsets validate only requested direct groups while defaults audit all authority", async () => {
   const catalogue = structuredClone(readCatalogue(TEST_CATALOGUE_PATH));
@@ -1020,21 +427,10 @@ test("explicit matrix subsets validate only requested direct groups while defaul
 });
 
 test("endpoint compaction uses a bounded induced window without changing discovery evidence", async () => {
-  assert.deepEqual(ENDPOINT_COMPACTION_SEED_REPETITIONS, {
-    "claude-cli": [1_600],
-    "copilot-cli": [900, 900],
-  });
   const cells = await buildMatrix();
   const compaction = cells.find(
     (cell) =>
       cell.scenario === "agent-native-compaction" &&
-      cell.client === "claude-cli" &&
-      cell.static_limitation === undefined,
-  );
-  const codexCompaction = cells.find(
-    (cell) =>
-      cell.scenario === "agent-native-compaction" &&
-      cell.client === "codex-cli" &&
       cell.static_limitation === undefined,
   );
   const ordinary = cells.find(
@@ -1043,13 +439,11 @@ test("endpoint compaction uses a bounded induced window without changing discove
       cell.static_limitation === undefined,
   );
   assert.ok(compaction);
-  assert.ok(codexCompaction);
   assert.ok(ordinary);
   const base = { contextWindow: 64_000, marker: "base" };
   assert.deepEqual(endpointExecutionContext(base, compaction, 1_000_000), {
     advertisedContextWindow: 1_000_000,
     autoCompactTokenLimit: ENDPOINT_COMPACTION_TEST_AUTO_COMPACT_TOKEN_LIMIT,
-    compactionSeedRepetitions: ENDPOINT_COMPACTION_SEED_REPETITIONS,
     contextWindow: ENDPOINT_COMPACTION_TEST_CONTEXT_WINDOW,
     marker: "base",
   });
@@ -1059,15 +453,6 @@ test("endpoint compaction uses a bounded induced window without changing discove
       ENDPOINT_COMPACTION_TEST_AUTO_COMPACT_TOKEN_LIMIT,
     test_context_window: ENDPOINT_COMPACTION_TEST_CONTEXT_WINDOW,
   });
-  assert.deepEqual(endpointCompactionEvidence(codexCompaction, 1_000_000), {
-    advertised_context_window: 1_000_000,
-    test_auto_compact_token_limit: CODEX_COMPACTION.autoCompactTokenLimit,
-    test_context_window: CODEX_COMPACTION.contextWindow,
-  });
-  assert.equal(
-    endpointExecutionContext(base, codexCompaction, 1_000_000).contextWindow,
-    CODEX_COMPACTION.contextWindow,
-  );
   assert.deepEqual(endpointExecutionContext(base, ordinary, 200_000), {
     advertisedContextWindow: 200_000,
     contextWindow: 200_000,
@@ -1080,11 +465,6 @@ test("representative routes retain client, fidelity and continuation boundaries"
   const cells = await buildMatrix();
   const ids = new Set(cells.map((cell) => cell.id));
   const nativeInterfaces = [
-    ["codex-cli", "responses"],
-    ["claude-cli", "messages"],
-    ["copilot-cli", "responses"],
-    ["copilot-cli", "chat-completions"],
-    ["copilot-cli", "messages"],
     ["stirrup-agent", "responses"],
     ["stirrup-agent", "chat-completions"],
   ];
@@ -1122,9 +502,6 @@ test("representative routes retain client, fidelity and continuation boundaries"
   for (const slug of new Set(cells.map((cell) => cell.slug))) {
     // Astra's direct recording cases are listed with the other witnesses below.
     if (slug === ASTRA_SLUG) continue;
-    // A Gemini witness slug carries exactly its three cells: Copilot's custom-tool
-    // turn and the Stirrup agent's turn on Responses, and curl's transcript
-    // replay on Chat. Nothing else of the matrix.
     if (GEMINI_WITNESS_SLUGS.includes(slug)) {
       assert.deepEqual(
         cells.filter((cell) => cell.slug === slug).map((cell) => cell.id),
@@ -1149,25 +526,14 @@ test("representative routes retain client, fidelity and continuation boundaries"
       chatRoute !== "none" &&
       (responsesRoute === "none" || responsesRoute === chatRoute)
     ) {
-      // A headless agent's Chat turn is a row of its own, checked with the
-      // curated rows, as are the coding-agent fix cells.
-      const directCells = cells.filter(
-        (cell) =>
-          cell.slug === slug &&
-          !(HEADLESS_AGENT_CLIENTS as readonly string[]).includes(
-            cell.client,
-          ) &&
-          !CODING_AGENT_FIX_CELLS.includes(cell.id),
-      );
+      const directCells = cells.filter((cell) => cell.slug === slug);
       const directIds = [];
       for (const [scenario, client] of [
         ["non-agent-one-shot", "curl"],
         ["non-agent-one-shot", "stirrup"],
         ["non-agent-transcript-replay", "curl"],
         ["non-agent-transcript-replay", "stirrup"],
-        ["agent-tool-turn", "copilot-cli"],
         ["agent-tool-turn", "stirrup-agent"],
-        ["agent-native-compaction", "copilot-cli"],
         ["agent-native-compaction", "stirrup-agent"],
       ]) {
         for (const fidelity of ["strict", "best_effort"]) {
@@ -1187,10 +553,6 @@ test("representative routes retain client, fidelity and continuation boundaries"
         for (const [scenario, client] of [
           ["non-agent-one-shot", "curl"],
           ["non-agent-transcript-replay", "curl"],
-          ["agent-tool-turn", "claude-cli"],
-          ["agent-tool-turn", "copilot-cli"],
-          ["agent-native-compaction", "claude-cli"],
-          ["agent-native-compaction", "copilot-cli"],
         ]) {
           for (const fidelity of ["strict", "best_effort"]) {
             directIds.push(
@@ -1237,20 +599,9 @@ test("representative routes retain client, fidelity and continuation boundaries"
   // native transport for, and only curl continues natively, on Responses.
   const allProtocols = PROTOCOLS.map(({ id }) => id);
   const nativeProtocols: Record<string, readonly string[]> = {
-    "codex-cli": ["responses"],
-    "claude-cli": ["messages"],
-    "copilot-cli": allProtocols,
     "stirrup-agent": ["responses", "chat-completions"],
     stirrup: ["responses", "chat-completions"],
     curl: allProtocols,
-    opencode: ["responses", "chat-completions"],
-    pi: ["responses", "chat-completions"],
-    "grok-build": ["responses", "chat-completions"],
-    "kimi-code": ["responses", "messages"],
-    "mistral-vibe": ["responses"],
-    "deepseek-harness": ["responses", "chat-completions"],
-    mirror: ["responses", "chat-completions"],
-    cline: ["chat-completions"],
   };
   const coordinates = SCENARIOS.flatMap((scenario) =>
     scenario.clients.flatMap((client) =>
@@ -1320,7 +671,7 @@ test("representative routes retain client, fidelity and continuation boundaries"
   const taskRoutes = taskGroups.map((group) => group.publicModelId);
   const routes = [...state, ...compatible, ...routing];
   const both = ["strict", "best_effort"];
-  const agents = ["codex-cli", "claude-cli", "copilot-cli", "stirrup-agent"];
+  const agents = ["stirrup-agent"];
   type Row = readonly [
     string,
     string,
@@ -1355,7 +706,6 @@ test("representative routes retain client, fidelity and continuation boundaries"
       timeRoutes,
       ["strict"],
     ],
-    ["agent-tool-turn", "codex-cli", ["responses"], timeRoutes, ["strict"]],
     ["agent-tool-turn", "stirrup-agent", ["responses"], taskRoutes, ["strict"]],
     [
       "non-agent-transcript-replay",
@@ -1366,31 +716,6 @@ test("representative routes retain client, fidelity and continuation boundaries"
     ],
     ["non-agent-native-continuation", "curl", ["responses"], routes, both],
     ...nativeOn("agent-tool-turn", state),
-    [
-      "agent-tool-turn",
-      "copilot-cli",
-      ["chat-completions"],
-      [...compatible, ...routing],
-      both,
-    ],
-    ["agent-tool-turn", "copilot-cli", ["responses"], compatible, both],
-    // Each headless agent: one strict tool turn per API its dashboard setup
-    // speaks, Chat on a model whose providers speak Chat.
-    ...HEADLESS_AGENT_CLIENTS.flatMap((client): Row[] =>
-      nativeProtocols[client]!.map((protocol) => [
-        "agent-tool-turn",
-        client,
-        [protocol],
-        [
-          protocol === "messages"
-            ? "anthropic/claude-haiku-5.5"
-            : protocol === "chat-completions"
-              ? "deepseek/deepseek-v4-flash"
-              : "openai/gpt-6-luna",
-        ],
-        ["strict"],
-      ]),
-    ),
     ...buildReasoningToolCells(catalogue, [
       ...routes,
       ...Object.values(hostDirectMatrixSlugs()).flat(),
@@ -1405,14 +730,6 @@ test("representative routes retain client, fidelity and continuation boundaries"
         ] as const,
     ),
     ...nativeOn("agent-native-compaction", state),
-    ["agent-native-compaction", "copilot-cli", ["responses"], compatible, both],
-    [
-      "agent-native-compaction",
-      "copilot-cli",
-      ["chat-completions"],
-      ["x-ai/grok-4.7"],
-      both,
-    ],
     // xAI Responses recording witnesses.
     [
       "non-agent-transcript-replay",
@@ -1441,27 +758,6 @@ test("representative routes retain client, fidelity and continuation boundaries"
       ["responses"],
       ["x-ai/grok-4.7"],
       ["best_effort"],
-    ],
-    [
-      "agent-tool-turn",
-      "claude-cli",
-      ["messages"],
-      ["x-ai/grok-4.7"],
-      ["best_effort"],
-    ],
-    [
-      "agent-tool-turn",
-      "codex-cli",
-      ["responses"],
-      ["x-ai/grok-4.7"],
-      ["strict"],
-    ],
-    [
-      "agent-native-compaction",
-      "codex-cli",
-      ["responses"],
-      ["x-ai/grok-4.7"],
-      ["strict"],
     ],
   ];
   const expected = new Set(refused);
@@ -1540,13 +836,10 @@ test("representative routes retain client, fidelity and continuation boundaries"
   );
   assert.ok(directGroups.length > 0);
   assert.ok(directGroups.length < servedDirect.length);
-  // The headless agents run only their curated routes above.
-  const headless = new Set<string>(HEADLESS_AGENT_CLIENTS);
   for (const group of directGroups)
     for (const coordinate of coordinates)
       if (
         dialectOf[coordinate.protocol] === group.clientDialectId &&
-        !headless.has(coordinate.client) &&
         !refused.includes(Object.values(coordinate).join("::"))
       )
         for (const fidelity of both)
@@ -1559,7 +852,6 @@ test("representative routes retain client, fidelity and continuation boundaries"
           );
   // The recording witnesses are the only cells their slugs carry.
   for (const [scenario, client] of [
-    ["agent-tool-turn", "codex-cli"],
     ["agent-tool-turn", "stirrup-agent"],
     ["non-agent-native-continuation", "curl"],
     ["non-agent-one-shot", "curl"],
@@ -1568,7 +860,6 @@ test("representative routes retain client, fidelity and continuation boundaries"
       [scenario, client, "responses", ASTRA_SLUG, "strict"].join("::"),
     );
   for (const id of GEMINI_WITNESS_CELLS) expected.add(id);
-  for (const id of CODING_AGENT_FIX_CELLS) expected.add(id);
   assert.deepEqual(cells.map((cell) => cell.id).sort(), [...expected].sort());
   // Completeness and execution disposition are separate contracts: a present
   // cell must not silently become runnable (or refused) when the matrix grows.
@@ -1579,11 +870,6 @@ test("representative routes retain client, fidelity and continuation boundaries"
       .map((cell) => cell.id)
       .sort(),
     [...expected].filter((id) => !refusedIds.has(id)).sort(),
-  );
-  assert.ok(
-    !ids.has(
-      "agent-native-compaction::copilot-cli::responses::aa/fast::best_effort",
-    ),
   );
   assert.ok(
     !ids.has("non-agent-one-shot::stirrup::responses::x-ai/grok-4.7::strict"),

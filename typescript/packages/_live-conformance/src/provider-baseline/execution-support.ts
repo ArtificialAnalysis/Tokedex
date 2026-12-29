@@ -45,10 +45,10 @@ export const PROVIDER_BASELINE_CASE_DESCRIPTORS: readonly ProviderBaselineCaseDe
     executorContractId,
     minCalls,
     maxCalls,
-    evidencePredicateIds: Object.freeze([
+    evidencePredicateIds: Object.freeze<readonly [string, string, string]>([
       `${caseId}.request-authority`,
       `${caseId}.single-native-attempt`,
       `${caseId}.behavior-evidence`,
-    ]) as readonly [string, string, string],
+    ]),
   })),
 );

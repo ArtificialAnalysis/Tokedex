@@ -77,7 +77,7 @@ describe('compiled config file: shape', () => {
         }] }], workspaces: [{ id: DEFAULT_WORKSPACE_ID }],
       } }), 'fixture.json');
       const server = await startCompiledConfigServer(file, {
-        installed, baseEnv: { ...ENV, FIXTURE_POOL_KEY: 'synthetic-pool-key' }, warn: () => {},
+        installed, hostname: '127.0.0.1', baseEnv: { ...ENV, FIXTURE_POOL_KEY: 'synthetic-pool-key' }, warn: () => {},
         fetchImpl: async (input, init) => {
           const header = new Headers(input instanceof Request ? input.headers : init?.headers).get('authorization');
           calls.push(header ?? '');
@@ -249,7 +249,7 @@ describe('compiled config file: custom models', () => {
     const reviewed = chatUpstream();
     const file = narrowCompiledConfigFile(document(), 'gateway.yaml');
     const server = await startCompiledConfigServer(file, {
-      installed: defaultTestAuthority(),
+      installed: defaultTestAuthority(), hostname: '127.0.0.1',
       baseEnv: ENV, fetchImpl: reviewed.fetchImpl,
       warn: (message) => warnings.push(message), logger: (entry) => logs.push(JSON.stringify(entry)),
     });
@@ -301,7 +301,7 @@ describe('compiled config file: custom models', () => {
       const file = narrowCompiledConfigFile(document(overrides), 'gateway.yaml');
       const reviewed = chatUpstream();
       const server = await startCompiledConfigServer(file, {
-        installed: defaultTestAuthority(),
+        installed: defaultTestAuthority(), hostname: '127.0.0.1',
         baseEnv: ENV, fetchImpl: reviewed.fetchImpl,
         warn: (message) => warnings.push(message), logger: (entry) => logs.push(JSON.stringify(entry)),
       });
@@ -356,9 +356,8 @@ describe('compiled config file: serving', () => {
     const upstream = chatUpstream();
     const virtual = mintVirtualKey(0, ENV);
     const file = narrowCompiledConfigFile(document({ virtualKeys: [{ ...virtual.entry, allowedModels: ['team-target'] }] }), 'gateway.yaml');
-    const server = await startCompiledConfigServer(file, { installed: defaultTestAuthority(), baseEnv: ENV, fetchImpl: upstream.fetchImpl, warn: () => {} });
+    const server = await startCompiledConfigServer(file, { installed: defaultTestAuthority(), hostname: '127.0.0.1', baseEnv: ENV, fetchImpl: upstream.fetchImpl, warn: () => {} });
     try {
-      assert.ok(['::', '0.0.0.0'].includes(server.host), `binds every interface, got ${server.host}`);
       const base = `http://127.0.0.1:${server.port}`;
       const models = (await (await fetch(`${base}/v1/models`, { headers: master })).json()) as { data: Array<{ id: string }> };
       const ids = models.data.map((model) => model.id);
@@ -384,6 +383,19 @@ describe('compiled config file: serving', () => {
     }
   });
 
+  // A test that sends requests names the address: macOS can give a server on every
+  // interface a port another program holds on 127.0.0.1, and that program answers.
+  it('listens on every interface, or only on the address it is given', async () => {
+    const file = narrowCompiledConfigFile(document(), 'gateway.yaml');
+    const boundTo = async (address: { hostname?: string }) => {
+      const server = await startCompiledConfigServer(file, { installed: defaultTestAuthority(), baseEnv: ENV, warn: () => {}, ...address });
+      await server.close();
+      return server.host;
+    };
+    const host = await boundTo({});
+    assert.ok(['::', '0.0.0.0'].includes(host), `binds every interface, got ${host}`);
+    assert.equal(await boundTo({ hostname: '127.0.0.1' }), '127.0.0.1');
+  });
 
   it('refuses to boot without a verifier root it can check the file against', async () => {
     const file = narrowCompiledConfigFile(document(), 'gateway.yaml');
@@ -398,7 +410,7 @@ describe('compiled config file: serving', () => {
       }
       assert.deepEqual(await readdir(dir), [], 'no root is minted');
       await writeFile(join(dir, 'verifier-root.key'), `${ENV.TOKEDEX_VERIFIER_ROOT}\n`, { mode: 0o644 });
-      const server = await startCompiledConfigServer(file, { installed: defaultTestAuthority(), baseEnv: { ...rootless, TOKEDEX_VERIFIER_ROOT_DIR: dir }, warn: () => {} });
+      const server = await startCompiledConfigServer(file, { installed: defaultTestAuthority(), hostname: '127.0.0.1', baseEnv: { ...rootless, TOKEDEX_VERIFIER_ROOT_DIR: dir }, warn: () => {} });
       try {
         assert.equal((await stat(join(dir, 'verifier-root.key'))).mode & 0o777, 0o600, 'a world-readable root is tightened, as store mode does');
         await rm(join(dir, 'verifier-root.key'));

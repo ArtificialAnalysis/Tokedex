@@ -46,7 +46,7 @@ import {
   type ProviderProfile,
 } from "@tokedex/core/ir";
 import { awsEventStreamSse, BedrockEventStreamError } from './aws-event-stream-sse.js';
-import { AwsEventStreamError, canonicalResponseFault, isRetainedRedirect, networkErrorSubkind, parseProviderJsonResponse, parseRetryAfterMilliseconds, parseRetryAfterMs, snapshotHeaders, requestAuthorization, staticRequestAuthorizer, nativeRequestUrl, type NativeTransport, type RequestAuthorizer, type RequestAuthorization, throwIfRequestEnded } from "@tokedex/core/provider-utils";
+import { AwsEventStreamError, canonicalResponseFault, isRetainedRedirect, networkErrorSubkind, parseProviderJsonResponse, readNotFoundBody, parseRetryAfterMilliseconds, parseRetryAfterMs, snapshotHeaders, requestAuthorization, staticRequestAuthorizer, nativeRequestUrl, type NativeTransport, type RequestAuthorizer, type RequestAuthorization, throwIfRequestEnded } from "@tokedex/core/provider-utils";
 import {
   ANTHROPIC_MESSAGES_PROFILE,
   analyzeAnthropicRequest,
@@ -77,6 +77,7 @@ import {
   knownAnthropicErrorType,
   validateAnthropicStreamEvent,
   type AnthropicStreamHost,
+  isSchemaFailure,
   withAnthropicFilesApiBeta,
   type SseEvent,
 } from "@tokedex/codecs/anthropic";
@@ -351,7 +352,7 @@ function createAnthropicClient(opts: AnthropicOptions, requestGuard?: CompiledRe
           : input instanceof URL
             ? input.href
             : input.url;
-      const sdkHeaders = new Headers(init?.headers as HeadersInit | undefined);
+      const sdkHeaders = new Headers(init?.headers);
       const constructedCorrectly =
         sdkUrl === target &&
         init?.method?.toUpperCase() === "POST" &&
@@ -466,7 +467,6 @@ function createAnthropicClient(opts: AnthropicOptions, requestGuard?: CompiledRe
       opts.metadataNamespace,
       apiKey,
       body,
-      headerSecrets,
       framing,
     )) {
       yield reported || fidelity === undefined ? delta : { ...delta, fidelity };
@@ -790,6 +790,7 @@ function createAnthropicClient(opts: AnthropicOptions, requestGuard?: CompiledRe
         request.model,
         ctx.signal,
       );
+      if (isRecord(raw) && isSchemaFailure(raw["stop_reason"])) throw discardedTurn(request.model);
       try {
         if (isRecord(raw) && raw["stop_reason"] === "pause_turn") {
           throw new TypeError(
@@ -964,6 +965,19 @@ function readEnvironmentVariable(name: string): string | undefined {
   return runtime.process?.env?.[name];
 }
 
+// Marked invalid so that no route retries a turn that was billed and can fail the same way again.
+function discardedTurn(model: string): ProviderError {
+  return new ProviderError({
+    kind: "Provider",
+    subkind: "ServerError",
+    provider: "anthropic",
+    model,
+    invalidResponse: true,
+    clientSafeDetail: "schema_enforcement_failed: the output never matched the request's schema, so the whole turn must be discarded",
+    message: "anthropic: the turn ended with schema_enforcement_failed and must be discarded",
+  });
+}
+
 async function* anthropicStream(
   request: ChatRequest,
   ctx: RequestContext,
@@ -978,7 +992,6 @@ async function* anthropicStream(
   // the error path or resolved again.
   apiKey: RequestAuthorization,
   body: AnthropicMessagesBody,
-  headerSecrets: readonly string[],
   framing: StreamFraming,
 ): AsyncIterable<ChatDelta> {
   const res = await postFn(apiKey, body, request, ctx);
@@ -1000,7 +1013,7 @@ async function* anthropicStream(
     let parsed: unknown;
     try {
       parsed = JSON.parse(sseEvent.data);
-    } catch (e) {
+    } catch {
       throw new ProviderError({
         kind: "Provider",
         subkind: "ServerError",
@@ -1058,7 +1071,7 @@ async function* anthropicStream(
         { event: sseEvent.event, data: parsed },
         state,
       );
-    } catch (e) {
+    } catch {
       throw new ProviderError({
         kind: "Provider",
         subkind: "ServerError",
@@ -1069,6 +1082,7 @@ async function* anthropicStream(
         message: "anthropic stream: provider returned a malformed event",
       });
     }
+    if (isSchemaFailure(state.terminalStopReason)) throw discardedTurn(request.model);
     for (const delta of deltas) {
       const out = rekeyMetadataLane(delta, metadataNamespace);
         if (out !== undefined) {
@@ -1314,7 +1328,7 @@ async function anthropicHttpError(
   model: string,
   secrets: ReadonlyArray<string | undefined>,
 ): Promise<ProviderError> {
-  const text = await res.text().catch(() => "");
+  const { text, complete } = res.status === 404 ? await readNotFoundBody(res) : { text: await res.text().catch(() => ""), complete: true };
   let parsedMessage = text;
   let errorType: string | undefined;
   try {
@@ -1347,7 +1361,7 @@ async function anthropicHttpError(
     statusCode: res.status,
     clientSafeDetail: `provider returned HTTP ${res.status}`,
     message: "anthropic: provider request failed",
-    upstream: upstreamErrorBody(res.status, text, secrets),
+    ...(complete ? { upstream: upstreamErrorBody(res.status, text, secrets, model) } : {}),
     ...(errorType !== undefined ? { providerType: errorType } : {}),
     ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
   };

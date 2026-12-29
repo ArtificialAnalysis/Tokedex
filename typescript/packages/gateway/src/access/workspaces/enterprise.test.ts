@@ -358,7 +358,7 @@ describe('enterprise journey (workspaces)', () => {
     assert.deepEqual(rolesOf(harness, danId), ['member:idp', `workspace_developer@${nw.support}:idp`]);
     const refused = await infer(harness, key.token, served);
     assert.deepEqual([refused.status, (refused.body['error'] as Body)['code']], [403, 'key_suspended'], 'his Search key stops');
-    const now = await pageFor(harness, moved.session!);
+    const now = await pageFor(harness, moved.session);
     assert.equal((await now.get(`/control/v1/workspaces/${nw.search}`)).status, 404, 'Search is gone from his reach');
     // Leaving every mapped group refuses the sign-in, after withdrawing what the provider gave.
     const left = await roundTrip(harness, idp, { sub: 'dan-sso', email: 'dan@northwind.test', groups: ['alumni'] });

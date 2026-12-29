@@ -1,4 +1,4 @@
-import type { CompiledProviderConfiguration } from '../../typescript/packages/provider-configuration/dist/index.js';
+import type { CompiledProviderConfiguration } from '@tokedex/provider-configuration';
 
 export interface NativeCell {
   name: 'chat' | 'responses' | 'messages' | 'fallback' | 'google';

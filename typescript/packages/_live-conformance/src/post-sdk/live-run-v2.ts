@@ -22,7 +22,7 @@ import { deepFreeze } from "../framework/deep-freeze.js";
 import { implementationClosureDigest } from "../framework/implementation-closure.js";
 import { planInstalledScenariosV2 as planScenarios } from './installed-plan-v2.js';
 import { createPostSdkRunBindingV2, createPostSdkV2Authorization } from "./binding-v2.js";
-import { authorizePostSdkCombinedPlanV2, POST_SDK_COMBINED_CALL_CAPS_V2 } from "./combined-authority-v2.js";
+import { authorizePostSdkCombinedPlanV2 } from "./combined-authority-v2.js";
 import { POST_SDK_GATEWAY_CELLS_V2, POST_SDK_RICH_SCENARIOS_V2 } from "./cohort-v2.js";
 import { createConsumedSdkRichExecutionV2, createConsumedSdkRichCasePortsV2, assertConsumedSdkRichNativeRequestV2, type ConsumedSdkRichStateV2 } from "./consumed-sdk-rich-v2.js";
 import { assertSealedAuthority, createExternalGatewayExecutorPortsV2, type ExternalGatewayExecutionV2 } from "./external-gateway-executor-v2.js";
@@ -116,7 +116,7 @@ export function parsePostSdkAdaptiveContinuationLiveAuthorityV2(read: (name: str
 
 export function postSdkEvidenceDestinationIdV2(directory: string): string {
   if (!isAbsolute(directory) || normalize(directory) !== directory) throw new Error("post-SDK evidence directory must be normalized and absolute");
-  return `destination.post-sdk.${contentDigest("post-sdk-live-evidence-destination.v3", { directory } as never).slice("sha256:".length)}`;
+  return `destination.post-sdk.${contentDigest("post-sdk-live-evidence-destination.v3", { directory }).slice("sha256:".length)}`;
 }
 
 export function parsePostSdkLiveAuthorityV2(read: (name: AuthorityName) => string | undefined): PostSdkLiveAuthorityV2 {
@@ -526,7 +526,7 @@ export async function runPreparedPostSdkLiveWithDependenciesV2(
     if (plan[key] !== authorization[key]) throw new Error(`post-SDK prepared ${key} does not match plan`);
   if (contentDigest("post-sdk-prepared-source.v1", plan.source) !== contentDigest("post-sdk-prepared-source.v1", authorization.source))
     throw new Error("post-SDK prepared source does not match plan");
-  if (contentDigest("post-sdk-prepared-cases.v1", plan.orderedCases as never) !== contentDigest("post-sdk-prepared-cases.v1", authorization.orderedCases as never))
+  if (contentDigest("post-sdk-prepared-cases.v1", plan.orderedCases) !== contentDigest("post-sdk-prepared-cases.v1", authorization.orderedCases))
     throw new Error("post-SDK prepared ordered cases do not match authorization");
   const plannedCaps = new Map<string, number>();
   for (const entry of plan.orderedCases) plannedCaps.set(entry.scenario.route.providerId, (plannedCaps.get(entry.scenario.route.providerId) ?? 0) + entry.scenario.maxCalls);

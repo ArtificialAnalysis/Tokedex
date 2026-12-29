@@ -260,7 +260,7 @@ export function annotatedProperties(text: string, firstOnly = true): readonly An
         let nextLine = property.line;
         for (let previous = keyIndex - 1; previous >= 0; previous -= 1) {
           const comment = tokens[previous]!;
-          if (!comment.comment || lineAt(comment.end) + 1 < nextLine || text.slice(lines[lineAt(comment.start) - 1]!, comment.start).trim() !== '') break;
+          if (!comment.comment || lineAt(comment.end) + 1 < nextLine || text.slice(lines[lineAt(comment.start) - 1], comment.start).trim() !== '') break;
           leading.unshift(explanation(comment.text)); nextLine = lineAt(comment.start);
         }
         if (leading.some((part) => part !== '')) property.comment = leading.join('\n').trim();

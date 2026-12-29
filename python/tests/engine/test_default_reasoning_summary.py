@@ -72,7 +72,7 @@ def install(monkeypatch: pytest.MonkeyPatch) -> None:
             operation["effectiveBehaviorBindings"].append(
                 summary_binding("domain.fixture.summary.member.v1")
             )
-        member["operations"].append(operation)
+        member["operations"] = [operation]
     runtime = load_runtime()
     runtime["compiled"] = document
     monkeypatch.setattr("tokedex.engine.runtime.load_runtime", lambda: copy.deepcopy(runtime))

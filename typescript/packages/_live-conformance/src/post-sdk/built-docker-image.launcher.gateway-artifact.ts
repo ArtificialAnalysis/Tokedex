@@ -35,7 +35,7 @@ afterAll(removeDockerSuiteImageV2);
 test(
   "extracted Docker gateway launcher drives a sealed offline final fetch",
   async () => {
-    const cell = POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0]!;
+    const cell = POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0];
     const fixture = await runtimeBinding(cell);
     const tag = `tokedex-post-sdk-extracted-docker:${postSdkResourceIdV2()}`;
     const network = `tokedex-post-sdk-extracted-internal-${postSdkResourceIdV2()}`;

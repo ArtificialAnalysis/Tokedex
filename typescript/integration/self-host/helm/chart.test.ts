@@ -23,7 +23,6 @@ const DIGEST = `sha256:${'0123456789abcdef'.repeat(4)}`;
 type Backend = keyof typeof BACKENDS;
 type Mode = (typeof MODES)[number];
 // Rendered Kubernetes objects are read by path, as the chart's schema allows.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Manifest = Record<string, any>;
 type EnvEntry = { name: string; value?: string; valueFrom?: Manifest };
 
@@ -95,9 +94,17 @@ describe('gateway Helm chart', () => {
       const document = resource(defaults, kind);
       const podSpec = kind === 'Pod' ? document['spec'] : document['spec'].template.spec;
       const container = podSpec.containers[0];
-      assert.equal(container.image, 'tokedex/gateway:0.1.13', `${kind} did not use the public gateway image by default`);
+      assert.equal(container.image, 'tokedex/gateway:0.1.14', `${kind} did not use the public gateway image by default`);
       assert.equal(container.imagePullPolicy, 'IfNotPresent', `${kind} changed the default image pull policy`);
       assert.ok(!('imagePullSecrets' in podSpec), `${kind} requires credentials for the public image`);
+    }
+  });
+
+  it('reads Azure credentials and tenant settings only from the operator Secret', () => {
+    const env = gatewayEnv(resource(render(), 'Deployment'));
+    for (const name of ['AZURE_API_KEY', 'AZURE_RESOURCE_NAME']) {
+      assert.equal(env.get(name)?.value, undefined);
+      assert.deepEqual(env.get(name)?.valueFrom?.['secretKeyRef'], { name: 'fixture-keys', key: name, optional: true }, name);
     }
   });
 

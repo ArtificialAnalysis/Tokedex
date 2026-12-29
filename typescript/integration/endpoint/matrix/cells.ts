@@ -14,13 +14,7 @@ import {
   reasoningToolSelection,
   reasoningToolChoice,
 } from "../targets/compiled-route.ts";
-import {
-  FIDELITIES,
-  PROTOCOLS,
-  SCENARIOS,
-  isHeadlessAgentClient,
-} from "./dimensions.ts";
-import { HEADLESS_AGENT_ROUTES } from "./coding-agent-proof-routes.ts";
+import { FIDELITIES, PROTOCOLS, SCENARIOS } from "./dimensions.ts";
 import { staticLimitation } from "./static-limitations.ts";
 import { ROUTER_SLUGS, routerSlugsWith } from "./router-coverage.ts";
 import type { Coordinates } from "../report/types.ts";
@@ -43,31 +37,11 @@ export type MatrixCell = Coordinates & {
   reasoningToolAllowAbsentReasoning?: true;
 };
 
-export type MatrixContract = "ordinary" | "mocked-phased";
-const MATRIX_CONTRACT_ENV = "AA_ROUTER_INTEGRATION_MATRIX_CONTRACT";
-const PHASED_COMPACTION_SCENARIO = "agent-native-compaction-phased";
-
-function matrixContractFrom(environment: NodeJS.ProcessEnv): MatrixContract {
-  const contract = environment[MATRIX_CONTRACT_ENV] ?? "ordinary";
-  if (contract !== "ordinary" && contract !== "mocked-phased") {
-    throw new Error(`unknown endpoint matrix contract ${contract}`);
-  }
-  return contract;
-}
-
+export type MatrixContract = "ordinary" | "mocked";
 function isCompactionScenario(scenario: string) {
-  return (
-    scenario === "agent-native-compaction" ||
-    scenario === PHASED_COMPACTION_SCENARIO
-  );
+  return scenario === "agent-native-compaction";
 }
 
-// Gemini 4 and Gemini Helium keep three cells per model, each recorded per
-// model and replayed: Copilot's tool turn on Responses, whose apply_patch is a
-// custom tool, witnesses the custom-tool policy these models share with Gemini
-// 3.8 Flash; the Stirrup agent's tool turn records the agent keys; curl's
-// transcript replay records both replay turns. Vertex-only models cannot replay
-// the credential exchange.
 const GEMINI_WITNESS_SLUGS = Object.freeze([
   "google/gemini-4-carbon",
   "google/gemini-4-hydrogen",
@@ -76,18 +50,13 @@ const GEMINI_WITNESS_SLUGS = Object.freeze([
 ]);
 const GEMINI_WITNESS_CELLS = Object.freeze(
   GEMINI_WITNESS_SLUGS.flatMap((slug) => [
-    `agent-tool-turn::copilot-cli::responses::${slug}::best_effort`,
     `agent-tool-turn::stirrup-agent::responses::${slug}::strict`,
     `non-agent-transcript-replay::curl::chat-completions::${slug}::best_effort`,
   ]),
 );
 
-// These direct witnesses supply the Responses recordings needed when a
-// ranked router selects Astra. Codex answers after the tool, Stirrup calls
-// finish, and the native continuation records both transcript turns.
 export const ASTRA_SLUG = "openai/gpt-6.3-astra";
 const ASTRA_CELLS = Object.freeze([
-  `agent-tool-turn::codex-cli::responses::${ASTRA_SLUG}::strict`,
   `agent-tool-turn::stirrup-agent::responses::${ASTRA_SLUG}::strict`,
   `non-agent-native-continuation::curl::responses::${ASTRA_SLUG}::strict`,
   `non-agent-one-shot::curl::responses::${ASTRA_SLUG}::strict`,
@@ -113,92 +82,14 @@ const STATE_ROUTE_SLUGS = Object.freeze([
   "google/gemini-3.8-flash",
 ]);
 const COMPATIBLE_ROUTE_SLUGS = Object.freeze(["x-ai/grok-4.7"]);
-export { HEADLESS_AGENT_ROUTES };
 const STIRRUP_AGENT_ROUTER_SLUGS = routerSlugsWith("stirrupAgentToolTurn");
-// Retain xAI Responses recording witnesses, including the Messages projection,
-// and Codex's strict refusals without restoring its client/model cross-product.
 const XAI_RESPONSES_BOUNDARY_CELLS = Object.freeze([
   "non-agent-transcript-replay::curl::responses::x-ai/grok-4.7::best_effort",
   "non-agent-one-shot::stirrup::responses::x-ai/grok-4.7::best_effort",
   "non-agent-transcript-replay::stirrup::responses::x-ai/grok-4.7::best_effort",
   "agent-tool-turn::stirrup-agent::responses::x-ai/grok-4.7::best_effort",
-  "agent-tool-turn::claude-cli::messages::x-ai/grok-4.7::best_effort",
-  "agent-tool-turn::codex-cli::responses::x-ai/grok-4.7::strict",
-  "agent-native-compaction::codex-cli::responses::x-ai/grok-4.7::strict",
 ]);
-// The API each coding agent's dashboard setup calls on a model whose host
-// speaks Chat Completions. Copilot's turn there is a direct-host cell already.
-const CHAT_HOST_AGENTS = Object.freeze({
-  "claude-cli": "messages",
-  "kimi-code": "messages",
-  "codex-cli": "responses",
-  "mistral-vibe": "responses",
-  opencode: "chat-completions",
-  pi: "chat-completions",
-  "grok-build": "chat-completions",
-  "deepseek-harness": "chat-completions",
-  mirror: "chat-completions",
-  cline: "chat-completions",
-});
-// One tool turn for every coding agent a gateway fix affects, on a model that
-// needs the fix, over a route the matrix otherwise leaves out: the Responses
-// or Messages Group over its Chat Group's own members, or a headless agent off
-// its dashboard route. Each runs at the fidelity the dashboard's setup gets.
-const CODING_AGENT_FIXES: readonly {
-  slug: string;
-  agents: Readonly<Record<string, string>>;
-}[] = [
-  // Together's Qwen template takes system messages only at the start, so
-  // instructions are joined there and a later one moves into the user turn.
-  { slug: "qwen/qwen3.5-9b", agents: CHAT_HOST_AGENTS },
-  // CoreWeave's Kimi loses its next call unless replayed call ids take its form.
-  { slug: "moonshotai/kimi-k2.7-code", agents: CHAT_HOST_AGENTS },
-  // Both Llamas write prose unless the call format is restated, and Llama
-  // 3.3's template replays one call a turn.
-  { slug: "meta-llama/llama-3.3-70b-instruct", agents: CHAT_HOST_AGENTS },
-  { slug: "meta-llama/llama-4-maverick", agents: CHAT_HOST_AGENTS },
-  // DeepSeek continues the text of Claude Code's later system message, and
-  // gpt-oss-120b drops it, unless it is hoisted into the user turn.
-  { slug: "deepseek/deepseek-v4-flash", agents: { "claude-cli": "messages" } },
-  { slug: "openai/gpt-oss-120b", agents: { "claude-cli": "messages" } },
-  // These replay an empty or repeated reasoning summary, which Chat now sends
-  // as nothing, to a host that takes instructions only as system.
-  {
-    slug: "moonshotai/kimi-k3.1-pro-highspeed",
-    agents: { "kimi-code": "responses", opencode: "responses" },
-  },
-  // The Responses agents continue from xAI's encrypted reasoning, now bound on
-  // Grok 4.3, and Codex's tool namespaces are flattened for it.
-  {
-    slug: "x-ai/grok-4.3",
-    agents: {
-      "codex-cli": "responses",
-      "grok-build": "responses",
-      "kimi-code": "responses",
-      "mistral-vibe": "responses",
-      mirror: "responses",
-    },
-  },
-];
-const CODING_AGENT_FIX_CELLS: readonly string[] = Object.freeze([
-  ...CODING_AGENT_FIXES.flatMap(({ slug, agents }) =>
-    Object.entries(agents).map(
-      ([client, protocol]) =>
-        `agent-tool-turn::${client}::${protocol}::${slug}::best_effort`,
-    ),
-  ),
-  // Keep the recorded compaction boundaries when these translated Groups
-  // acquire the same members as Chat. Each has a client-specific failure.
-  "agent-native-compaction::claude-cli::messages::meta-llama/llama-3.3-70b-instruct::best_effort",
-  "agent-native-compaction::codex-cli::responses::meta-llama/llama-3.3-70b-instruct::best_effort",
-  // The only Messages client whose summary can record agent-summarize on
-  // Alibaba's Messages wire: Copilot's compaction cell is capped at 512 tokens.
-  // The cell itself is pinned (mock/policy-records.ts): Qwen repeats its Bash call.
-  "agent-native-compaction::claude-cli::messages::qwen/qwen4-35b-a3b::best_effort",
-]);
-
 function representativeCell(cell: Coordinates, hostDirect: boolean) {
-  if (CODING_AGENT_FIX_CELLS.includes(cellKey(cell))) return true;
   if (cell.slug === ASTRA_SLUG) return ASTRA_CELLS.includes(cellKey(cell));
   if (GEMINI_WITNESS_SLUGS.includes(cell.slug))
     return GEMINI_WITNESS_CELLS.includes(cellKey(cell));
@@ -207,13 +98,6 @@ function representativeCell(cell: Coordinates, hostDirect: boolean) {
     // fidelity. Keep each unsupported interface once, with an explicit row.
     return cell.slug === "aa/fastest" && cell.fidelity === "strict";
   }
-  // A headless agent runs one tool turn per API its dashboard setup speaks,
-  // on that API's route above.
-  if (isHeadlessAgentClient(cell.client))
-    return (
-      cell.slug === HEADLESS_AGENT_ROUTES[cell.protocol] &&
-      cell.fidelity === "strict"
-    );
   // Preserve every supported client/state boundary of the reviewed direct
   // hosts on each dialect that buildMatrixCells keeps for them.
   if (hostDirect) return true;
@@ -239,27 +123,11 @@ function representativeCell(cell: Coordinates, hostDirect: boolean) {
       STATE_ROUTE_SLUGS.includes(cell.slug) ||
       (cell.protocol === "responses" &&
         cell.fidelity === "strict" &&
-        ((cell.client === "codex-cli" && cell.slug === "aa/fastest") ||
-          (cell.client === "stirrup-agent" &&
-            STIRRUP_AGENT_ROUTER_SLUGS.includes(cell.slug)))) ||
-      (cell.client === "copilot-cli" &&
-        ((cell.protocol === "chat-completions" &&
-          (COMPATIBLE_ROUTE_SLUGS.includes(cell.slug) ||
-            ROUTER_SLUGS.includes(cell.slug))) ||
-          (cell.protocol === "responses" &&
-            COMPATIBLE_ROUTE_SLUGS.includes(cell.slug))))
+        STIRRUP_AGENT_ROUTER_SLUGS.includes(cell.slug))
     );
   }
-  if (isCompactionScenario(cell.scenario)) {
-    return (
-      STATE_ROUTE_SLUGS.includes(cell.slug) ||
-      (COMPATIBLE_ROUTE_SLUGS.includes(cell.slug) &&
-        cell.client === "copilot-cli" &&
-        (cell.protocol === "responses" ||
-          (cell.slug === "x-ai/grok-4.7" &&
-            cell.protocol === "chat-completions")))
-    );
-  }
+  if (isCompactionScenario(cell.scenario))
+    return STATE_ROUTE_SLUGS.includes(cell.slug);
   return false;
 }
 
@@ -577,11 +445,9 @@ export function buildReasoningToolCells(
 
 async function buildMatrix({
   slugs = undefined,
-  contract = "ordinary",
   cataloguePath = undefined,
 }: {
   slugs?: readonly string[];
-  contract?: MatrixContract;
   cataloguePath?: string;
 } = {}): Promise<readonly MatrixCell[]> {
   const capture = process.env.ENDPOINT_RECORDER_CAPTURE_PLAN;
@@ -594,7 +460,7 @@ async function buildMatrix({
       ],
     ),
   ];
-  return buildMatrixCells(authority, publicSlugs, { contract });
+  return buildMatrixCells(authority, publicSlugs);
 }
 
 /** The same representative selection for callers with an in-memory authority. */
@@ -604,7 +470,6 @@ export function buildMatrixCells(
     ...MATRIX_SLUGS,
     ...hostDirectPublicIds(authority),
   ],
-  { contract = "ordinary" }: { contract?: MatrixContract } = {},
 ): readonly MatrixCell[] {
   const publicSlugs = [...new Set(slugs)];
   const directDialects = hostDirectDialects({
@@ -631,23 +496,13 @@ export function buildMatrixCells(
           if (unserved) continue;
           for (const fidelity of FIDELITIES) {
             const cell = {
-              scenario:
-                contract === "mocked-phased" &&
-                scenario.id === "agent-native-compaction" &&
-                client === "copilot-cli" &&
-                protocol === "chat-completions" &&
-                slug === "google/gemini-3.8-flash" &&
-                fidelity === "strict"
-                  ? PHASED_COMPACTION_SCENARIO
-                  : scenario.id,
+              scenario: scenario.id,
               client,
               protocol,
               slug,
               fidelity,
             };
-            // A translated dialect reaches its Chat route, so only a fix cell runs it.
-            if (translated && !CODING_AGENT_FIX_CELLS.includes(cellKey(cell)))
-              continue;
+            if (translated) continue;
             if (!representativeCell(cell, directDialects.has(slug))) continue;
             cells.push(
               Object.freeze({
@@ -670,7 +525,6 @@ function manifestHash(cells: readonly unknown[]) {
 }
 
 export {
-  CODING_AGENT_FIX_CELLS,
   GEMINI_WITNESS_CELLS,
   GEMINI_WITNESS_SLUGS,
   hostDirectDialects,
@@ -678,9 +532,6 @@ export {
   hostDirectMatrixSlugs,
   hostDirectPublicIds,
   hostDirectSlugs,
-  MATRIX_CONTRACT_ENV,
-  PHASED_COMPACTION_SCENARIO,
-  matrixContractFrom,
   isCompactionScenario,
   PROTOCOLS,
   SCENARIOS,

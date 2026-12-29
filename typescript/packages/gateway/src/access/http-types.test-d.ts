@@ -4,7 +4,7 @@ import type { HttpRequestBody, HttpRequestParams, HttpRequestQuery, HttpResponse
 import type { AccessJson } from '@tokedex/ports';
 import type { Context, TypedResponse } from 'hono';
 import type { JSONParsed } from 'hono/utils/types';
-import { send } from '../../dist/access/contract/http.js';
+import { jsonBody, onlyFields, send } from './contract/http.js';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 type Assert<T extends true> = T;
@@ -345,3 +345,11 @@ export const inheritedStringIndexWire: JSONParsed<typeof stringIndexArray> = ['f
 export const inheritedNumericIndexWire: JSONParsed<typeof numericIndexArray> = ['fixture', 42];
 // @ts-expect-error Hono also rejects null holes and the number in this actual sparse wire body.
 export const inheritedSparseIndexWire: JSONParsed<typeof sparseIndexArray> = ['fixture', null, null, 42];
+
+export async function readsABody(c: Context): Promise<unknown> {
+  const body = await jsonBody(c);
+  // @ts-expect-error A route refuses the fields it doesn't take before it reads one.
+  void body.name;
+  onlyFields(body, ['name']);
+  return body.name;
+}

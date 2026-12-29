@@ -200,7 +200,6 @@ export interface Sink {
 /** Receives the message and error of a suppressed sink or observer failure. */
 export type SinkWarnLogger = (message: string, error: unknown) => void;
 let _sinkWarnLogger: SinkWarnLogger = (message, error) => {
-  // eslint-disable-next-line no-console
   console.warn(message, error);
 };
 // Invoker — always calls the CURRENT logger. Exported as a function (not

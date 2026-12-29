@@ -12,16 +12,15 @@ import {
   type OutputItem,
   type ProviderIngressContext,
 } from "@tokedex/core/ir";
-import {
-  analyzeOpenAiChatRequest,
-  createOpenAiChatStreamDecoder,
-  chatReasoningReplay,
-  decodeOpenAiChatResponse,
-  encodeOpenAiChatRequest,
-  OPENAI_CHAT_PROFILE,
-  type OpenAiChatHostConventions,
-} from "./provider-canonical.js";
-import { decodeCanonicalResponsesRequest } from "../responses/public-canonical.js";
+import { analyzeOpenAiChatRequest } from './provider/analyze-request.js';
+import { createOpenAiChatStreamDecoder } from './provider/stream-decoder.js';
+import { chatReasoningReplay } from './provider/reasoning-replay.js';
+import { decodeOpenAiChatResponse } from './provider/decode-response.js';
+import { encodeOpenAiChatRequest } from './provider/encode-request.js';
+import { OPENAI_CHAT_PROFILE } from './provider/profile.js';
+import type { OpenAiChatHostConventions } from './provider/host-conventions.js';
+import { decodeCanonicalResponsesRequest } from '../responses/public/decode-request.js';
+import { unknownMemberPaths } from '../shared/unknown-members.js';
 
 // Chat Completions shapes that OpenAI-compatible hosts send and OpenAI does
 // not: reasoning under `reasoning` or `reasoning_content`, and an explicit
@@ -339,10 +338,8 @@ describe("Chat system message placement", () => {
     assert.deepEqual(encode({ input: [user("Hi"), assistant("Hel"), system("Finish the word.")] }, LEADING)[0], { role: "system", content: "Finish the word." });
   });
 
-  it("drops a blank later instruction and refuses a named one", () => {
+  it("drops a blank later instruction", () => {
     assert.deepEqual(encode({ input: [user("Hi"), assistant("Hello"), system("  "), user("Bye")] }, LEADING).at(-1), { role: "user", content: "Bye" });
-    assert.throws(() => encode({ input: [{ type: "message", role: "system", name: "lead", content: "Be brief." }, user("Hi")] }, LEADING), (error: unknown) =>
-      JSON.stringify((error as { issues?: unknown }).issues).includes("named system message"));
   });
 
   it("reports a later instruction as a degradation that best effort admits", () => {
@@ -481,13 +478,6 @@ function completedUsage(chunks: readonly Record<string, unknown>[]) {
 // Without stream_options.include_usage, Moonshot reports usage only in the
 // finish chunk's choice. A top-level usage chunk always wins over it.
 describe("OpenAI Chat streamed usage", () => {
-  const choiceUsage = { prompt_tokens: 90, completion_tokens: 33, total_tokens: 123, completion_tokens_details: { reasoning_tokens: 17 } };
-
-
-
-
-
-
   it("leaves incomplete buffered, top-level and choice usage absent", () => {
     for (const usage of [undefined, null, {}, { prompt_tokens: 90 }, { completion_tokens: 33 }, { total_tokens: 123 }, { prompt_tokens_details: { cached_tokens: 20 } }]) {
       assert.equal(decodeOpenAiChatResponse({ ...completion({ content: "READY" }), usage }, ingress()).responses[0]!.usage, undefined);
@@ -642,17 +632,6 @@ describe("OpenAI Chat malformed responses", () => {
     }
   });
 
-  const toolDelta = (index: number, id: string | null, name: string | null, args: string | null) => chunk({ tool_calls: [{ index, id, type: "function", function: { name, arguments: args } }] });
-  const streamedCalls = (deltas: Record<string, unknown>[], context: Partial<ProviderIngressContext> = {}, conventions: OpenAiChatHostConventions = {}) => {
-    const decoder = createOpenAiChatStreamDecoder({ ...ingress(), ...context }, conventions);
-    const events = [...deltas, { ...chunk({}), choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] }].flatMap((raw) => decoder.decode(raw));
-    const completed = [...events, ...decoder.finish()].flatMap(({ event }) => event.type === "response.completed" ? [event.response] : [])[0];
-    return completed?.output.map((item) => item.type === "function_call" ? [item.callId, item.callIdSource, item.name, item.arguments]
-      : item.type === "custom_tool_call" ? [item.callId, item.callIdSource, item.name, item.input] : [item.type]);
-  };
-
-
-
 });
 
 // Mistral's Chat Completions sends reasoning as `thinking` chunks in the
@@ -732,18 +711,25 @@ describe("Mistral Chat convention", () => {
       [["bare string"], /expected object/u],
       [[{ type: "text" }], /\.text: expected string/u],
       [[{ type: "text", text: 7 }], /\.text: expected string/u],
-      [[{ type: "text", text: "ok", extra: true }], /\.extra: not a field/u],
       [[{ type: "thinking", thinking: "flat" }], /\.thinking: expected a chunk list/u],
       [[{ type: "thinking" }], /\.thinking: expected a chunk list/u],
       [[{ type: "thinking", thinking: [], closed: "yes" }], /\.closed: expected a boolean/u],
-      [[{ type: "thinking", thinking: [], extra: 1 }], /\.extra: not a field/u],
       [[think("ok"), { type: "thinking", thinking: [{ type: "reference", reference_ids: [1] }] }], /\[1\]\.thinking\[0\]\.type: a reference chunk comes from a Mistral built-in tool/u],
       [[{ type: "thinking", thinking: [{ type: "tool_reference", tool: "web_search", title: "t" }] }], /a tool_reference chunk comes from a Mistral built-in tool/u],
       [[{ type: "thinking", thinking: [{ type: "image_url" }] }], /unsupported Mistral thinking chunk "image_url"/u],
-      [[{ type: "thinking", thinking: [{ type: "text", text: "a", extra: 1 }] }], /\.extra: not a field/u],
     ] as const) {
       assert.throws(() => decoded({ content }), pattern, JSON.stringify(content));
       assert.throws(() => streamed([{ content }]), pattern, JSON.stringify(content));
+    }
+    // A member nobody has named beside text that is served is noted instead.
+    for (const [content, path] of [
+      [[{ type: "text", text: "ok", extra: true }], "$.choices[*].message.content[*].extra"],
+      [[{ type: "thinking", thinking: [], extra: 1 }], "$.choices[*].message.content[*].extra"],
+      [[{ type: "thinking", thinking: [{ type: "text", text: "a", extra: 1 }] }], "$.choices[*].message.content[*].thinking[*].extra"],
+    ] as const) {
+      const last = streamed([{ content }]).at(-1);
+      assert.ok(last?.type === "response.completed");
+      for (const response of [decoded({ content }), last.response]) assert.deepEqual(unknownMemberPaths(response), [path]);
     }
   });
 
@@ -939,9 +925,7 @@ describe("Mistral Chat convention", () => {
     assert.deepEqual(refused({ stream: true, streamOptions: { includeUsage: true } }), []);
     assert.deepEqual(refused({ logitBias: { "42": 5 } }), [["$.logitBias", "logit bias"]]);
     assert.deepEqual(refused({ providerOptions: { other: { openai: { safe_prompt: true, store_hint: 1 } } } }), [["$.providerOptions.other.openai.store_hint", "request field store_hint"]]);
-    assert.deepEqual(refused({ input: [{ type: "message", role: "user", name: "ana", content: "Hi" }] }), [["$.input[0].name", "message name"]]);
     assert.deepEqual(refused({ input: [{ type: "message", role: "assistant", assistantMessageId: "a1", content: [{ type: "refusal", refusal: "No." }] }] }), [["$.input[0].content", "assistant refusal"]]);
-    assert.deepEqual(refused({ input: [{ type: "message", role: "assistant", assistantMessageId: "a1", name: "bot", content: "ok" }] }), [["$.input[0].name", "assistant message name"]]);
     assert.deepEqual(refused({ input: [{ type: "message", role: "user", content: [{ type: "input_file", filename: "a.pdf", source: { type: "base64", mediaType: "application/pdf", data: "JVBERi0=" } }] }] }), [["$.input[0].content[0]", "inline PDF"]]);
     assert.deepEqual(refused({ input: [{ type: "function_call", assistantMessageId: "a1", callId: "call_1", callIdSource: "provider", name: "lookup", arguments: "{}", providerState: [{ type: "google.thought_signature", signature: "c2ln", encoding: "base64" }] }] }), [["$.input[0]", "function call metadata/replay state"]]);
     for (const request of [{ user: "end-user-1" }, { logitBias: { "42": 5 } }]) {

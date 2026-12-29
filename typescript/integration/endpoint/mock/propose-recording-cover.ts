@@ -1,8 +1,6 @@
-import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import { existsSync } from "node:fs";
 import { readFile, writeFile, stat } from "node:fs/promises";
 import { format } from "prettier";
-import { rankedToolGroups } from "../matrix/ranked-tool-groups.ts";
 import { readCatalogue } from "../config/catalogue.ts";
 import {
   cellRoute,
@@ -11,13 +9,11 @@ import {
   resolveScope,
   XAI_RECORD_MODEL,
   REPLAY_PARTITION_SCOPES,
-  CONFIGURED_REPLAY_SCOPES,
   recordingIsStrict,
 } from "./scope.ts";
 import { fixturePath } from "./fixtures.ts";
 import { admittedEntryFidelityPolicy } from "../targets/compiled-route.ts";
 import { isReasoningToolCell } from "../matrix/cells.ts";
-import { PROVIDER_PIN_SCOPE } from "../matrix/provider-pin-cells.ts";
 import { reasoningToolExpectation } from "../scenarios/reasoning-tool.ts";
 import { COMPILED_NATIVE_WIRES } from "./providers.ts";
 import { requiresToolRoundtrip } from "./classify.ts";
@@ -38,23 +34,16 @@ export const REPLAYED_SCOPES = [
   "deepinfra-reasoning-tool",
   "direct-groups",
   "continuation-loss",
-  PROVIDER_PIN_SCOPE,
 ] as const;
-
-/** Replayed on the gateway alone (see resolveScope). */
-export const GATEWAY_REPLAYED_SCOPES: readonly string[] = [PROVIDER_PIN_SCOPE];
 
 /** Recompute exact protected needs from existing scope definitions, never recordings. */
 export async function protectedRecordingRetentions(resolve = resolveScope) {
   const entries = new Map<string, RecordingRetention>();
   const scopes = [
     ...REPLAYED_SCOPES.map((name) => ({ name, options: { environment: {} } })),
-    ...CONFIGURED_REPLAY_SCOPES,
   ];
   for (const { name, options } of scopes) {
-    for (const targetKind of GATEWAY_REPLAYED_SCOPES.includes(name)
-      ? ["gateway"]
-      : ["gateway", "worker"]) {
+    for (const targetKind of ["gateway", "worker"]) {
       const scope = await resolve(name, {
         ...options,
         targetKind,
@@ -128,37 +117,6 @@ export async function protectedRecordingRetentions(resolve = resolveScope) {
   }
 }
 
-// Isolated agent replays explicitly enable signed deployments that the
-// ordinary endpoint scopes leave unready. In a single-member Group both
-// turns must come from that member, even when no other scope uses its wire.
-export async function shippedRecordingRetentions() {
-  const retained = await protectedRecordingRetentions();
-  const entries = new Map(retained.map((row) => [coordinateId(row), row]));
-  const deployments = new Map(
-    readCatalogue().compiled.deployments.map((row) => [row.deploymentId, row]),
-  );
-  for (const { router, group } of rankedToolGroups()) {
-    if (group.deploymentIds.length !== 1) continue;
-    const member = deployments.get(group.deploymentIds[0]!)!;
-    const wire =
-      COMPILED_NATIVE_WIRES[singleWireOperation(group).providerDialectId];
-    if (!wire) throw new Error(`No native replay wire for ${group.groupId}`);
-    for (const key of ["agent-tool", "agent-post-tool"]) {
-      const coordinate = {
-        provider: member.providerId,
-        wire,
-        model: member.upstreamModelId,
-        key,
-      };
-      const id = coordinateId(coordinate);
-      const entry = entries.get(id) ?? { ...coordinate, cells: [] as string[] };
-      entry.cells.push(`isolated ${router.publicModelId} / ${group.groupId}`);
-      entries.set(id, entry);
-    }
-  }
-  return [...entries.values()];
-}
-
 export async function loadRecordingCover() {
   const data = JSON.parse(
     await readFile(COVER_DATA_PATH, "utf8"),
@@ -166,7 +124,7 @@ export async function loadRecordingCover() {
   return recordingCoverPolicy(
     readCatalogue(),
     data,
-    await shippedRecordingRetentions(),
+    await protectedRecordingRetentions(),
   );
 }
 
@@ -181,7 +139,7 @@ export async function writeCoverProposal(
 
 export async function runCoverProposal(
   args: string[],
-  retain = shippedRecordingRetentions,
+  retain = protectedRecordingRetentions,
 ) {
   const bindingsIndex = args.indexOf("--basic-bindings");
   const bindingsPath =
@@ -199,7 +157,7 @@ export async function runCoverProposal(
     (args.length === 1 && !["--accept-initial", "--write"].includes(args[0]!))
   )
     throw new Error(
-      "usage: node mock/propose-recording-cover.ts [--accept-initial|--write] [--baseline path]",
+      "usage: node --import tsx mock/propose-recording-cover.ts [--accept-initial|--write] [--baseline path]",
     );
   const runtime = readCatalogue();
   let existing: RecordingCoverData | undefined;

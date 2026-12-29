@@ -257,7 +257,7 @@ describe('SCIM groups', () => {
     // And when they link Entra from a session they already have.
     const sal = await pushUser('sal@northwind.test', 'oid-sal');
     assert.equal((await members(await groupIdOf('grp-eng'), 'add', [sal.recordId])).status, 204);
-    assert.equal((await signInThrough(harness, entra, 'entra', { sub: 'entra-pairwise-sal', email: 'sal@northwind.test', extra: { oid: 'oid-sal', hasgroups: true } }, 'link', await signIn(harness, sal.userId as `usr_${string}`))).target, '/account/');
+    assert.equal((await signInThrough(harness, entra, 'entra', { sub: 'entra-pairwise-sal', email: 'sal@northwind.test', extra: { oid: 'oid-sal', hasgroups: true } }, 'link', await signIn(harness, sal.userId))).target, '/account/');
   });
 
   it('refuses a push that would change the groups of a person whose identity is disputed', async () => {

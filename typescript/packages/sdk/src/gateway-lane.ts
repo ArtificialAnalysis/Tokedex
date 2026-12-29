@@ -8,6 +8,7 @@ import { GEMINI_PROFILE, analyzeGeminiRequest, createGeminiStreamDecoder, decode
 import { ConfigurationError, type ChatCallOptions, type ChatLane, type ChatRequest } from '@tokedex/core';
 import { fidelityDecision, fidelityDecisionSchema, providerEgressContext, type CanonicalResponse, type FidelityDecision, type ModelStreamEvent, type ProviderIngressContext } from '@tokedex/core/ir';
 import { anthropicMessagesDialectBinding, assertSingleCandidateRequest, FIDELITY_REPORT_HEADER, googleGenerateContentDialectBinding, openAiChatDialectBinding, openAiResponsesDialectBinding } from '@tokedex/engine';
+import { gatewayFailure, toolReport } from './schema-failure.js';
 import { keptCallDeadline } from './call-deadline.js';
 import { nativePath, type NativeOperation } from './native.js';
 import type { GatewayHost } from './gateway.js';
@@ -59,7 +60,12 @@ export function gatewayLane(host: GatewayHost, model: string, url: (path: string
     provider: 'tokedex', model,
     async chat(request, options) {
       const { op, context, selected } = await prepare(request, false, options);
-      return encodeReplayableChatSdkResponse(selected.decode(await host.respond(op, { ...options, ...routing }), context));
+      const body = await host.respond(op, { ...options, ...routing });
+      const result = selected.decode(body, context);
+      const report = body !== null && typeof body === 'object' && FIDELITY_REPORT_HEADER in body
+        ? fidelityDecisionSchema.parse(body[FIDELITY_REPORT_HEADER]) : gatewayFailure(body, options?.fidelity) ?? result.fidelity;
+      const fidelity = toolReport(result.responses[0]!, report, false, options?.fidelity);
+      return encodeReplayableChatSdkResponse({ ...result, ...(fidelity && { fidelity }) });
     },
     async *stream(request, options) {
       const { op, context, selected } = await prepare(request, true, options);
@@ -67,20 +73,24 @@ export function gatewayLane(host: GatewayHost, model: string, url: (path: string
       const projector = createReplayableChatSdkStreamProjector();
       let terminal: CanonicalResponse | undefined;
       let fidelity: FidelityDecision | undefined;
+      let sawCall = false;
       function* publish(events: readonly ModelStreamEvent[]) {
         for (const event of events) {
+          sawCall ||= event.event.type === 'response.output_item.added' && (event.event.item.type === 'function_call' || event.event.item.type === 'custom_tool_call');
           if (event.event.type === 'response.completed' || event.event.type === 'response.incomplete') terminal = event.event.response;
           yield* projector.project(fidelity ? { ...event, fidelity } : event);
         }
       }
       for await (const frame of host.streamFrames(op, { ...options, ...routing, signal: options?.signal ?? new AbortController().signal })) {
-        if (op.binding.clientDialectId === 'openai.responses' && FIDELITY_REPORT_HEADER in frame.data) {
+        if (FIDELITY_REPORT_HEADER in frame.data) {
           fidelity = fidelityDecisionSchema.parse(frame.data[FIDELITY_REPORT_HEADER]);
         }
+        fidelity ??= gatewayFailure(frame.data, options?.fidelity);
         yield* publish(decoder.decode(frame.data, frame.event));
       }
       yield* publish(decoder.finish());
       if (!terminal) throw new ConfigurationError({ kind: 'Configuration', subkind: 'InvalidConfig', message: 'Run stream ended without a terminal response' });
+      fidelity = toolReport(terminal, fidelity, sawCall, options?.fidelity);
       return encodeReplayableChatSdkResponse({ responses: [terminal], coordinates: singleCoordinate(), ...(fidelity && { fidelity }) });
     },
   };

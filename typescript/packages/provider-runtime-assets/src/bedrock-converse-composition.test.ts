@@ -57,7 +57,7 @@ function manifest(): AdapterManifest {
       continuationDomainIds: ['bedrock.converse.conversation'], continuationPolicyIds: ['canonical-history'],
       behaviorCeiling: [...BASE_BEHAVIORS, ...REPLAY_BEHAVIORS], degradationRules: [], reportCarriers: [],
     }],
-  } as AdapterManifest;
+  };
 }
 
 const adapters: AdapterRegistrySnapshot = AdapterRegistrySnapshotSchema.parse(sealArtifact('adapter-registry-snapshot.v1', {
@@ -163,7 +163,7 @@ const reads = { count: 0 };
 const signingWith = (env: Readonly<Record<string, string>>): CompiledAuthenticationResolver => ({
   resolve: (identity, operation) => {
     const registry = createRequestAuthorizerRegistry({ kinds: ['aws-sigv4'], now: () => Date.UTC(2026, 0, 2, 3, 4, 5) });
-    return registry.authorizer(resolveAuthProfile(operation) as never, { tenantId: 'production', providerTenantId: identity.deployment.providerTenantId, reference: identity.deployment.credentialResolverRef.reference },
+    return registry.authorizer(resolveAuthProfile(operation), { tenantId: 'production', providerTenantId: identity.deployment.providerTenantId, reference: identity.deployment.credentialResolverRef.reference },
       { candidateId: 'fixture', read: () => { reads.count += 1; return env[identity.deployment.credentialResolverRef.reference]!; }, readCompanion: (name) => { reads.count += 1; return env[name]; } });
   },
   isReady: () => true,
@@ -264,7 +264,7 @@ function decodePublic(body: unknown): CanonicalResponseRequest {
 function followUp(output: readonly unknown[]): CanonicalResponseRequest {
   const callId = (output.find((item) => (item as { type?: unknown }).type === 'function_call') as { call_id: string }).call_id;
   return decodePublic({
-    model: MODEL, tools: [{ type: 'function', name: 'lookup_weather', parameters: TOOLS![0]!.type === 'function' ? TOOLS![0]!.parameters : {} }],
+    model: MODEL, tools: [{ type: 'function', name: 'lookup_weather', parameters: TOOLS![0]!.type === 'function' ? TOOLS![0].parameters : {} }],
     input: [{ role: 'user', content: 'Weather in Tromsø?' }, ...output, { type: 'function_call_output', call_id: callId, output: '{"sky":"clear"}' }],
   });
 }
@@ -284,7 +284,7 @@ test('a compiled Responses Group on Converse reaches /converse through the trust
   const { engine: compiledEngine, calls } = engine(turnOne);
   const result = await compiledEngine.respond(ADDRESS, FIRST, OWNER);
   assert.equal(calls[0]?.url, `${ORIGIN}/model/${encodeURIComponent(UPSTREAM)}/converse`);
-  assert.equal(Object.hasOwn(calls[0]!.body, 'model'), false);
+  assert.equal(Object.hasOwn(calls[0].body, 'model'), false);
   assert.match(calls[0]?.headers.get('authorization') ?? '', /^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE\/20260102\/eu-west-3\/bedrock\/aws4_request, SignedHeaders=[a-z0-9;-]*host;x-amz-date;x-amz-security-token, Signature=[0-9a-f]{64}$/u);
   assert.equal(calls[0]?.headers.get('x-amz-security-token'), ENV['AWS_BEDROCK_SESSION_TOKEN']);
   assert.deepEqual(result.responses[0]?.output.map((item) => item.type), ['reasoning', 'reasoning', 'message', 'function_call']);
@@ -297,7 +297,7 @@ test('a Converse Group sends a Bedrock API key as a bearer token without the key
   await bearer.engine.respond(ADDRESS, FIRST, OWNER);
   assert.equal(bearer.calls[0]?.url, `${ORIGIN}/model/${encodeURIComponent(UPSTREAM)}/converse`);
   assert.equal(bearer.calls[0]?.headers.get('authorization'), 'Bearer fixture-bedrock-api-key');
-  assert.deepEqual([...bearer.calls[0]!.headers.keys()].filter((name) => name.startsWith('x-amz-')), []);
+  assert.deepEqual([...bearer.calls[0].headers.keys()].filter((name) => name.startsWith('x-amz-')), []);
   const both = engine(turnOne, {}, signingWith({ ...ENV, AWS_BEDROCK_API_KEY: 'fixture-bedrock-api-key' }));
   await both.engine.respond(ADDRESS, FIRST, OWNER);
   assert.match(both.calls[0]?.headers.get('authorization') ?? '', /^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE\/20260102\/eu-west-3\/bedrock\/aws4_request, /u);

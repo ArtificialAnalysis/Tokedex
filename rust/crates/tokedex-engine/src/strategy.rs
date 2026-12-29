@@ -1,5 +1,5 @@
 //! Evaluation of the sealed strategy tree against independently sealed metadata.
-use crate::catalogue::single_wire_operation;
+use crate::catalogue::member_slice;
 use crate::error::{EngineError, GatewayError, GatewayErrorKind, config};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -117,12 +117,7 @@ fn facts(
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(|reference| {
-                catalogue.compiled()["deploymentGroups"]
-                    .as_array()?
-                    .iter()
-                    .find(|group| group["groupId"] == reference["groupId"])
-            })
+            .filter_map(|reference| catalogue.deployment_group(reference["groupId"].as_str()?))
             .flat_map(|group| group["deploymentIds"].as_array().into_iter().flatten())
             .filter_map(|id| catalogue.deployment(id.as_str()?))
             .filter(|d| crate::routing::provider_allowed(&layers, d))
@@ -428,9 +423,6 @@ fn accepted_efforts(
     group: &Value,
     ready: Option<&dyn Fn(&Value) -> bool>,
 ) -> Vec<String> {
-    let Ok(slice) = single_wire_operation(group) else {
-        return Vec::new();
-    };
     let ids = group["deploymentIds"]
         .as_array()
         .map(Vec::as_slice)
@@ -446,19 +438,48 @@ fn accepted_efforts(
             .cloned()
             .collect();
         if !selected.is_empty() {
-            return deployment_efforts(catalogue, slice, &selected);
+            return group_efforts(catalogue, group, &selected);
         }
     }
-    deployment_efforts(catalogue, slice, ids)
+    group_efforts(catalogue, group, ids)
+}
+
+fn group_efforts(catalogue: &Catalogue, group: &Value, ids: &[Value]) -> Vec<String> {
+    let mut efforts = Vec::new();
+    for slice in group["operations"].as_array().into_iter().flatten() {
+        let members: Vec<_> = ids
+            .iter()
+            .filter(|id| {
+                id.as_str()
+                    .and_then(|id| catalogue.deployment(id))
+                    .and_then(|deployment| member_slice(group, deployment).ok())
+                    .is_some_and(|own| own["providerDialectId"] == slice["providerDialectId"])
+            })
+            .cloned()
+            .collect();
+        for effort in deployment_efforts(catalogue, slice, &members) {
+            if !efforts.contains(&effort) {
+                efforts.push(effort);
+            }
+        }
+    }
+    efforts
+}
+
+fn serves_messages(group: &Value) -> bool {
+    group["operations"].as_array().is_some_and(|slices| {
+        slices
+            .iter()
+            .any(|slice| slice["providerDialectId"] == "anthropic.messages")
+    })
 }
 
 fn deployment_efforts(catalogue: &Catalogue, slice: &Value, ids: &[Value]) -> Vec<String> {
-    let registry = &catalogue.registries()["behaviorContract"];
     let values = |operation: &Value| {
         let bindings = operation["effectiveBehaviorBindings"]
             .as_array()
             .map_or(&[][..], Vec::as_slice);
-        crate::reasoning_admission::effort_domain(registry, bindings)
+        crate::reasoning_admission::effort_domain(catalogue, bindings)
     };
     let mut ceiling = values(slice);
     let mut supported = BTreeSet::new();
@@ -644,19 +665,19 @@ impl<'a> Pipeline<'a> {
 fn rank_at(
     catalogue: &Catalogue,
     model_group: &Value,
-    groups: Vec<Value>,
+    groups: &[Value],
     ready: Option<&dyn Fn(&Value) -> bool>,
     basis_of: &impl Fn(&Value) -> Basis,
 ) -> Result<Vec<RankedGroup>, EngineError> {
     let pipeline = Pipeline::parse(&model_group["modelGroupStrategy"])?;
     let entries = groups
-        .into_iter()
+        .iter()
         .map(|group| {
             let (facts, effort) = facts(
                 catalogue,
                 model_group,
-                &group,
-                &basis_of(&group),
+                group,
+                &basis_of(group),
                 &pipeline,
                 ready,
             );
@@ -666,7 +687,10 @@ fn rank_at(
     Ok(pipeline
         .evaluate(entries)
         .into_iter()
-        .map(|((group, effort), _)| RankedGroup { group, effort })
+        .map(|((group, effort), _)| RankedGroup {
+            group: group.clone(),
+            effort,
+        })
         .collect())
 }
 
@@ -701,18 +725,11 @@ fn only_ready_off(
         })
         .cloned()
         .collect();
-    let mut off = rank_at(
-        catalogue,
-        model_group,
-        candidates.clone(),
-        Some(ready),
-        &|_| Basis::Disabled,
-    )?;
+    let mut off = rank_at(catalogue, model_group, &candidates, Some(ready), &|_| {
+        Basis::Disabled
+    })?;
     off.retain_mut(|entry| {
-        let Ok(slice) = single_wire_operation(&entry.group) else {
-            return false;
-        };
-        if native_default.is_some() && slice["providerDialectId"] == "anthropic.messages" {
+        if native_default.is_some() && serves_messages(&entry.group) {
             return false;
         }
         let ids: Vec<_> = entry.group["deploymentIds"]
@@ -721,7 +738,7 @@ fn only_ready_off(
             .flatten()
             .filter(|id| {
                 ready_id(id)
-                    && deployment_efforts(catalogue, slice, std::slice::from_ref(*id))
+                    && group_efforts(catalogue, &entry.group, std::slice::from_ref(*id))
                         .iter()
                         .any(|effort| effort == "none")
             })
@@ -739,13 +756,9 @@ fn only_ready_off(
     });
     if !off.is_empty() {
         for effort in [None].into_iter().chain(EFFORTS.map(Some)) {
-            if !rank_at(
-                catalogue,
-                model_group,
-                candidates.clone(),
-                Some(ready),
-                &|_| Basis::Effort(effort.map(str::to_owned)),
-            )?
+            if !rank_at(catalogue, model_group, &candidates, Some(ready), &|_| {
+                Basis::Effort(effort.map(str::to_owned))
+            })?
             .is_empty()
             {
                 return Ok(vec![]);
@@ -753,6 +766,13 @@ fn only_ready_off(
         }
     }
     Ok(off)
+}
+
+#[derive(Clone, Copy, Default)]
+struct RankingAdmission {
+    dropped_budget: bool,
+    dropped_effort: bool,
+    effort_refused: bool,
 }
 
 pub(super) fn rank(
@@ -768,37 +788,49 @@ pub(super) fn rank(
     let (continued, native_default) = context;
     let pinned = continued.is_some();
     let aware = effort_aware(model_group);
+    let requested_basis = basis(request);
+    // The first ranking needs to know about dropped budgets. A dropped
+    // effort matters only if every member in the requested slot refuses the
+    // effort itself. Defer those pure admission checks until then.
+    let mut checked = BTreeMap::new();
+    let mut check = |group: &Value| {
+        *checked
+            .entry(group["groupId"].as_str().unwrap_or("").to_owned())
+            .or_insert_with(|| {
+                let Some(request) = request.filter(|_| aware) else {
+                    return RankingAdmission::default();
+                };
+                match prepare(group, request) {
+                    Ok(prepared) if prepared["fidelity"] == "best_effort" => RankingAdmission {
+                        dropped_budget: !request["reasoning"]["budgetTokens"].is_null()
+                            && prepared["reasoning"]["budgetTokens"].is_null(),
+                        dropped_effort: !request["reasoning"]["effort"].is_null()
+                            && request["reasoning"]["effort"] != "none"
+                            && prepared["reasoning"]["effort"].is_null(),
+                        effort_refused: false,
+                    },
+                    Err(error) => RankingAdmission {
+                        effort_refused: crate::reasoning_admission::effort_slot_refusal(&error),
+                        ..Default::default()
+                    },
+                    _ => RankingAdmission::default(),
+                }
+            })
+    };
     let mut dropped_budget = BTreeSet::new();
-    let mut dropped_effort = BTreeSet::new();
-    let mut preparation = BTreeMap::new();
-    if aware && let Some(request) = request {
+    if matches!(requested_basis, Basis::Default)
+        && request.is_some_and(|r| !r["reasoning"]["budgetTokens"].is_null())
+    {
         for group in &groups {
-            let prepared = prepare(group, request);
-            if let Ok(prepared) = &prepared
-                && prepared["fidelity"] == "best_effort"
-            {
-                let id = group["groupId"].as_str().unwrap_or("").to_owned();
-                if !request["reasoning"]["budgetTokens"].is_null()
-                    && prepared["reasoning"]["budgetTokens"].is_null()
-                {
-                    dropped_budget.insert(id.clone());
-                }
-                if !request["reasoning"]["effort"].is_null()
-                    && request["reasoning"]["effort"] != "none"
-                    && prepared["reasoning"]["effort"].is_null()
-                {
-                    dropped_effort.insert(id);
-                }
+            if check(group).dropped_budget {
+                dropped_budget.insert(group["groupId"].as_str().unwrap_or(""));
             }
-            preparation.insert(group["groupId"].as_str().unwrap_or("").to_owned(), prepared);
         }
     }
-    let requested_basis = basis(request);
     let basis_of = |group: &Value| {
         if let Some(effort) = native_default
             && !matches!(requested_basis, Basis::Effort(_) | Basis::Disabled)
-            && single_wire_operation(group)
-                .is_ok_and(|slice| slice["providerDialectId"] == "anthropic.messages")
+            && serves_messages(group)
         {
             return Basis::NativeDefault(effort.into());
         }
@@ -810,7 +842,7 @@ pub(super) fn rank(
             requested_basis.clone()
         }
     };
-    let mut ranked = rank_at(catalogue, model_group, groups.clone(), ready, &basis_of)?;
+    let mut ranked = rank_at(catalogue, model_group, &groups, ready, &basis_of)?;
     if aware
         && matches!(requested_basis, Basis::Best)
         && let Some(request) = request
@@ -831,14 +863,20 @@ pub(super) fn rank(
     }
     // A stated effort is only dropped and re-ranked after every member in that
     // slot refused the effort itself. Other admission errors retain precedence.
-    let slot_servable = ranked.iter().any(|entry| {
-        match preparation.get(entry.group["groupId"].as_str().unwrap_or("")) {
-            Some(Ok(_)) | None => true,
-            Some(Err(error)) => !crate::reasoning_admission::effort_slot_refusal(error),
+    let slot_servable = !matches!(requested_basis, Basis::Effort(_) | Basis::Disabled)
+        || ranked
+            .iter()
+            .any(|entry| !check(&entry.group).effort_refused);
+    let mut dropped_effort = BTreeSet::new();
+    if !slot_servable && matches!(requested_basis, Basis::Effort(_)) {
+        for group in &groups {
+            if check(group).dropped_effort {
+                dropped_effort.insert(group["groupId"].as_str().unwrap_or(""));
+            }
         }
-    });
+    }
     if !slot_servable && !dropped_effort.is_empty() {
-        ranked = rank_at(catalogue, model_group, groups.clone(), ready, &|group| {
+        ranked = rank_at(catalogue, model_group, &groups, ready, &|group| {
             if dropped_effort.contains(group["groupId"].as_str().unwrap_or("")) {
                 Basis::Best
             } else {
@@ -887,9 +925,7 @@ pub(super) fn rank(
             } else {
                 Basis::Effort(Some(effort.into()))
             };
-            for entry in rank_at(catalogue, model_group, groups.clone(), ready, &|_| {
-                basis.clone()
-            })? {
+            for entry in rank_at(catalogue, model_group, &groups, ready, &|_| basis.clone())? {
                 if (effort != "none"
                     || accepted_efforts(catalogue, &entry.group, ready)
                         .iter()
@@ -946,9 +982,7 @@ fn refusal(
         } else {
             Basis::Effort(Some(effort.into()))
         };
-        let ranking = rank_at(catalogue, model_group, groups.clone(), ready, &|_| {
-            basis.clone()
-        })?;
+        let ranking = rank_at(catalogue, model_group, &groups, ready, &|_| basis.clone())?;
         qualified |= !ranking.is_empty();
         if ranking.iter().any(|entry| {
             if effort == "none" {
@@ -985,10 +1019,8 @@ fn refusal(
         if qualified {
             break;
         }
-        qualified = !rank_at(catalogue, model_group, groups.clone(), ready, &|_| {
-            basis.clone()
-        })?
-        .is_empty();
+        qualified =
+            !rank_at(catalogue, model_group, &groups, ready, &|_| basis.clone())?.is_empty();
     }
     if !qualified {
         return Err(crate::error::gateway(
@@ -1596,7 +1628,7 @@ mod tests {
             ]),
         );
         assert_eq!(
-            rank_at(&catalogue, &model_group, groups.clone(), None, &|_| {
+            rank_at(&catalogue, &model_group, &groups, None, &|_| {
                 Basis::Best
             })
             .unwrap()
@@ -1605,6 +1637,7 @@ mod tests {
         );
         let request = json!({"model":"invented-request","input":"prompt","reasoning":{"effort":"minimal"},"fidelity":"best_effort"});
         for effort_only in [false, true] {
+            let inspected = std::cell::RefCell::new(Vec::new());
             let result = rank(
                 &catalogue,
                 &model_group,
@@ -1613,6 +1646,9 @@ mod tests {
                 (None, None),
                 None,
                 |group, request| {
+                    inspected
+                        .borrow_mut()
+                        .push(group["canonicalModelId"].clone());
                     if group["canonicalModelId"] == pinned {
                         return Err(tokedex_codecs::canonical::unsupported(
                             if effort_only {
@@ -1643,6 +1679,12 @@ mod tests {
                     .any(|entry| entry.group["canonicalModelId"] != pinned),
                 effort_only
             );
+            let expected = if effort_only {
+                vec![pinned.clone(), json!("fixture-flexible")]
+            } else {
+                vec![pinned.clone()]
+            };
+            assert_eq!(inspected.into_inner(), expected);
             assert_eq!(
                 result.iter().any(|entry| entry.effort.send.is_some()),
                 effort_only
@@ -1934,7 +1976,7 @@ mod tests {
         let mut mg = json!({"strategySource":"operator", "models":members.map(|id|json!({"modelId":id,"rankingVariantId":"only"})),
             "modelGroupStrategy":{"language":"strategy-tree.v1","facts":{"cost-per-task":{"metric":metric},"time-per-task":{"metric":metric}}}});
         let order = |mg: &Value| {
-            rank_at(&catalogue, mg, groups.to_vec(), None, &|_| Basis::Default)
+            rank_at(&catalogue, mg, &groups, None, &|_| Basis::Default)
                 .unwrap()
                 .into_iter()
                 .map(|entry| entry.group["canonicalModelId"].clone())

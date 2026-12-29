@@ -52,7 +52,8 @@ export function KeyList({
   const catalog = useLoaded(type === 'management' ? controlRequests.permissions() : null, parsePermissionCatalog);
   const creatable = canCreateKey(um, type, personal, catalog.value);
   // Why someone is offered no access token: nothing they hold fits one, or no role in the organisation lets them hold one at all.
-  const noToken = type === 'management' && personal && catalog.value !== null && !creatable ? (fitPresets(um.me, catalog.value, true).length === 0 ? 'none-fits' : 'no-org-role') : null;
+  // Only once what they hold (`um.me`) is read, or it would say they hold nothing.
+  const noToken = type === 'management' && personal && um.me !== null && catalog.value !== null && !creatable ? (fitPresets(um.me, catalog.value, true).length === 0 ? 'none-fits' : 'no-org-role') : null;
   const [revealed, setRevealed] = useState<(MintedKeyView & { readonly token: string }) | null>(null);
   // What of the last key's request was not applied, said beside the list.
   const [notice, setNotice] = useState('');
@@ -63,7 +64,7 @@ export function KeyList({
   const spec = useMemo(() => controlRequests.keys(type, { ...filters, limit: 50, ...(cursor === undefined ? {} : { cursor }) }), [type, filterKey, cursor]);
   const list = useLoaded(spec, parseKeyList);
   const openId = query.get('key');
-  const openType = (query.get('type') === 'management' ? 'management' : query.get('type') === 'inference' ? 'inference' : type) as KeyType;
+  const openType = query.get('type') === 'management' ? 'management' : query.get('type') === 'inference' ? 'inference' : type;
   const workspaces = useWorkspacesData();
   // With one workspace every API key is in it; past that, each row says which.
   const manyWorkspaces = type === 'inference' && (workspaces.workspaces?.length ?? 0) > 1;
@@ -137,7 +138,7 @@ export function KeyList({
         />
       )}
       {revealed !== null && <SecretRevealModal minted={revealed} onDone={() => setRevealed(null)} />}
-      {openId !== '' && <KeyDetailDrawer type={openType} keyId={openId} initialTab={query.get('keyTab') === 'connect' ? 'Connect' : 'Overview'} onClose={() => query.set({ key: '', type: '', keyTab: '' })} onChanged={list.reload} />}
+      {openId !== '' && <KeyDetailDrawer key={openId} type={openType} keyId={openId} initialTab={query.get('keyTab') === 'connect' ? 'Connect' : 'Overview'} onClose={() => query.set({ key: '', type: '', keyTab: '' })} onChanged={list.reload} />}
     </div>
   );
 }

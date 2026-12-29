@@ -23,7 +23,7 @@ import type {
   UsageSeriesInterval,
   UsageSeriesPoint,
   UsageSeriesRank,
-} from '@tokedex/gateway-dashboard/observability';
+} from '@tokedex/ports/observability-dto';
 import { GatewayError } from '@tokedex/engine';
 import {
   EMPTY_TRACE_FILTERS,

@@ -1,0 +1,278 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-history/openai-responses-on-google-function-named-like-an-earlier-custom-tool",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-google",
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          ],
+          "input": [
+            {
+              "role": "user",
+              "content": "Hello"
+            },
+            {
+              "type": "custom_tool_call",
+              "id": "ctc_fixture",
+              "call_id": "custom-1",
+              "name": "lookup",
+              "input": "one two"
+            },
+            {
+              "type": "custom_tool_call_output",
+              "call_id": "custom-1",
+              "output": "done"
+            },
+            {
+              "role": "user",
+              "content": "Again"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "google-generate-content--gemini-3.1-pro-preview--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.google.custom_tool_as_string_function\",\"path\":\"$.input[1]\",\"relatedPaths\":[\"$.tools\"],\"feature\":\"custom tool\",\"action\":\"approximate\",\"source\":\"custom tool\",\"target\":\"string_input_function_tool\",\"reason\":\"The target has no custom tool, so supported unconstrained or text custom tools use a function tool with one string input; this adaptation does not support custom grammars.\"},{\"code\":\"provider.degradation.google.thought_signature_substituted\",\"path\":\"$.input\",\"feature\":\"replayed function call without its thought signature\",\"action\":\"approximate\",\"source\":\"responses.unsigned_replayed_call\",\"target\":\"google.skip_thought_signature_validator\",\"reason\":\"Gemini admits a replayed call without its thought signature only behind its documented validator placeholder. The router has none to send: a custom tool call's signature is dropped when the call is decoded, and a function call's is no longer held once the conversation before it changed.\",\"providerProfileId\":\"google:ai-studio:gemini\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"google:ai-studio:gemini\"}",
+          "x-tokedex-model": "gemini-3.1-pro-preview",
+          "x-tokedex-provider": "google",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "fixture-google",
+          "status": "completed",
+          "output": [
+            {
+              "type": "function_call",
+              "id": "$identity-1",
+              "status": "completed",
+              "call_id": "call_fixture",
+              "name": "lookup",
+              "arguments": "{\"key\":\"value\"}",
+              "extra_content": {
+                "google": {
+                  "thought_signature": "U0lHTkVE"
+                }
+              }
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "google:ai-studio:gemini",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.google.custom_tool_as_string_function",
+                "path": "$.input[1]",
+                "relatedPaths": [
+                  "$.tools"
+                ],
+                "feature": "custom tool",
+                "action": "approximate",
+                "source": "custom tool",
+                "target": "string_input_function_tool",
+                "reason": "The target has no custom tool, so supported unconstrained or text custom tools use a function tool with one string input; this adaptation does not support custom grammars."
+              },
+              {
+                "code": "provider.degradation.google.thought_signature_substituted",
+                "path": "$.input",
+                "feature": "replayed function call without its thought signature",
+                "action": "approximate",
+                "source": "responses.unsigned_replayed_call",
+                "target": "google.skip_thought_signature_validator",
+                "reason": "Gemini admits a replayed call without its thought signature only behind its documented validator placeholder. The router has none to send: a custom tool call's signature is dropped when the call is decoded, and a function call's is no longer held once the conversation before it changed.",
+                "providerProfileId": "google:ai-studio:gemini"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro-preview:generateContent",
+      "body": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Hello"
+              }
+            ]
+          },
+          {
+            "role": "model",
+            "parts": [
+              {
+                "functionCall": {
+                  "id": "custom-1",
+                  "name": "lookup",
+                  "args": {
+                    "input": "one two"
+                  }
+                },
+                "thoughtSignature": "c2tpcF90aG91Z2h0X3NpZ25hdHVyZV92YWxpZGF0b3I="
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "functionResponse": {
+                  "id": "custom-1",
+                  "name": "lookup",
+                  "response": {
+                    "result": "done"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Again"
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "lookup",
+                "parametersJsonSchema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "completed_at": "$clock",
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "fixture-google",
+      "object": "response",
+      "output": [
+        {
+          "arguments": "{\"key\":\"value\"}",
+          "call_id": "call_fixture",
+          "extra_content": {
+            "google": {
+              "thought_signature": "U0lHTkVE"
+            }
+          },
+          "id": "$identity-1",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [
+          {
+            "action": "approximate",
+            "code": "provider.degradation.google.custom_tool_as_string_function",
+            "feature": "custom tool",
+            "path": "$.input[1]",
+            "reason": "The target has no custom tool, so supported unconstrained or text custom tools use a function tool with one string input; this adaptation does not support custom grammars.",
+            "relatedPaths": [
+              "$.tools"
+            ],
+            "source": "custom tool",
+            "target": "string_input_function_tool"
+          },
+          {
+            "action": "approximate",
+            "code": "provider.degradation.google.thought_signature_substituted",
+            "feature": "replayed function call without its thought signature",
+            "path": "$.input",
+            "providerProfileId": "google:ai-studio:gemini",
+            "reason": "Gemini admits a replayed call without its thought signature only behind its documented validator placeholder. The router has none to send: a custom tool call's signature is dropped when the call is decoded, and a function call's is no longer held once the conversation before it changed.",
+            "source": "responses.unsigned_replayed_call",
+            "target": "google.skip_thought_signature_validator"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "policy": "best_effort",
+        "providerProfileId": "google:ai-studio:gemini"
+      }
+    }
+  },
+  "caseDigest": "cbea0a427b14044d40dca5e3e68d95c6e616cdbe2f1b50f86dbce116adcdf577"
+}

@@ -190,7 +190,7 @@ function smtpFromParts(env: EnvSource, rawHost: string): Omit<SmtpConfig, 'from'
   const hasUser = user !== undefined && user !== '';
   const hasPassword = password !== undefined && password !== '';
   if (hasUser !== hasPassword) refuse(`${SMTP_USER_ENV} and ${SMTP_PASSWORD_ENV} go together`);
-  return { host: host!, port: portNumber, tls: tlsMode(env, 'smtp:', portNumber), auth: hasUser ? { user: user!, password: password! } : null };
+  return { host, port: portNumber, tls: tlsMode(env, 'smtp:', portNumber), auth: hasUser ? { user, password: password! } : null };
 }
 
 /** Throws `GatewayError('Configuration')` naming the variable at fault, never its value. */
@@ -206,7 +206,7 @@ export function readSpendAlertsConfig(env: EnvSource): SpendAlertsConfig {
     }
     const from = setting(env, SMTP_FROM_ENV);
     if (from === undefined) refuse(`${SMTP_FROM_ENV} is required when ${url !== undefined ? SMTP_URL_ENV : SMTP_HOST_ENV} is set`);
-    smtp = { ...server, from: sender(from!) };
+    smtp = { ...server, from: sender(from) };
   } else {
     const stray = [SMTP_PORT_ENV, SMTP_USER_ENV, SMTP_PASSWORD_ENV, SMTP_FROM_ENV, SMTP_TLS_ENV].find((name) => setting(env, name) !== undefined);
     if (stray !== undefined) refuse(`${stray} is set, but no SMTP server is: set ${SMTP_URL_ENV} or ${SMTP_HOST_ENV} too, or unset it`);

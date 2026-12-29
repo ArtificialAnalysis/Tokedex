@@ -1,4 +1,5 @@
-import type { CanonicalResponseRequest, InputItem, InputMessageItem } from '@tokedex/core/ir';
+import type { CanonicalResponseRequest, FidelityIssue, FidelityPolicy, InputItem, InputMessageItem } from '@tokedex/core/ir';
+import { messagesFieldsToWire } from './wire.js';
 
 // The raw provider bags an encoder spreads over its wire body, in the order it
 // spreads them. The encoders merge from these, and input admission reads the
@@ -13,6 +14,14 @@ export interface PassthroughBag {
 
 export function passthroughBag(location: PassthroughBag['location'], namespace: string, values: Readonly<Record<string, unknown>> | null | undefined): PassthroughBag[] {
   return values == null ? [] : [{ location, namespace, values }];
+}
+
+/** Messages spreads the residual `anthropic` options, then the `anthropic.messages` extension beside them. */
+export function messagesPassthroughBags(request: CanonicalResponseRequest): readonly PassthroughBag[] {
+  return [
+    ...passthroughBag('providerOptions.other', 'anthropic', request.providerOptions?.other?.['anthropic']),
+    ...passthroughBag('extensions', 'anthropic.messages', request.extensions?.['anthropic.messages']),
+  ].map((bag) => ({ ...bag, values: messagesFieldsToWire(bag.values) }));
 }
 
 /** Gemini spreads the residual `google` options, then the `google.gemini` extension over them. */
@@ -31,7 +40,23 @@ export function geminiSystemItem(item: InputItem): item is InputMessageItem & { 
 /** Chat Completions spreads one bag: its host's residual options, else OpenAI's. */
 export function openAiChatPassthroughBags(request: CanonicalResponseRequest, host: string): readonly PassthroughBag[] {
   const other = request.providerOptions?.other;
-  return other?.[host] != null
-    ? passthroughBag('providerOptions.other', host, other[host])
-    : passthroughBag('providerOptions.other', 'openai', other?.['openai']);
+  const namespace = other?.[host] != null ? host : 'openai';
+  return passthroughBag('providerOptions.other', namespace, other?.[namespace]);
+}
+
+/** Where the caller wrote a bag's field. */
+export function passthroughPath(bag: PassthroughBag, field: string): string {
+  return `$.${bag.location}.${bag.namespace}.${field}`;
+}
+
+/**
+ * A raw `stream` among the residual options that contradicts the call. The client sends the call's own, so best
+ * effort serves the request without the raw one. One in the request's `extensions` is refused.
+ */
+export function overriddenStreamIssues(request: CanonicalResponseRequest, bags: readonly PassthroughBag[], family: 'openai' | 'anthropic', policy: FidelityPolicy): FidelityIssue[] {
+  return bags.filter(({ location, values }) => location === 'providerOptions.other' && values['stream'] != null && values['stream'] !== (request.stream === true)).map((bag) => ({
+    ...(policy === 'strict' ? {} : { code: `provider.${family}.raw_stream_omitted` }),
+    path: passthroughPath(bag, 'stream'), feature: 'raw stream field', fidelity: policy === 'strict' ? 'unsupported' : 'lossless_transform',
+    reason: 'The call sets how the answer is delivered: use the streaming method, or `stream` on the request.',
+  }));
 }

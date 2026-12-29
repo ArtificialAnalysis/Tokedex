@@ -1,4 +1,4 @@
-import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 // The TypeScript SDK keeps a signed tool turn only until the earlier of the
 // catalogue's replay retention and the store's TTL. It needs a mocked clock and
 // a store that reports what it commits, so it is a TypeScript test rather than a
@@ -7,10 +7,10 @@ import { singleWireOperation } from '../../typescript/packages/provider-configur
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test, vi } from 'vitest';
-import { validateCatalogueFile } from '../../typescript/packages/provider-configuration/dist/catalogue-file.js';
-import { createInMemoryContinuationLeaseStore } from '../../typescript/packages/core/dist/ir/index.js';
-import { createInMemoryResponseContinuationStore } from '../../typescript/packages/engine/dist/index.js';
-import { Router } from '../../typescript/packages/sdk/dist/index.js';
+import { validateCatalogueFile } from '@tokedex/provider-configuration/catalogue-file';
+import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
+import { createInMemoryResponseContinuationStore } from '@tokedex/engine';
+import { Router } from 'tokedex';
 import { cataloguePath, retainAuthorityClosure } from './authority.mjs';
 
 const tools = ['alpha', 'beta'].map((name) => ({ type: 'function', function: { name, parameters: { type: 'object', properties: {} } } }));

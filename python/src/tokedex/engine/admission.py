@@ -36,9 +36,9 @@ def _invalid() -> ConfigurationError:
 
 
 def requested_policy(
-    requested: FidelityPolicy | None, call: FidelityPolicy | None, default: FidelityPolicy
+    requested: FidelityPolicy | None, call: FidelityPolicy | None
 ) -> FidelityPolicy:
-    return "strict" if "strict" in (requested, call) else call or requested or default
+    return "strict" if "strict" in (requested, call) else call or requested or "best_effort"
 
 
 def _losses(decision: FidelityDecision) -> str:

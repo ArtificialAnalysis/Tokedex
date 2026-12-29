@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any, NoReturn
 
-from tokedex.core._internal.json import is_array, is_object
+from tokedex.codecs.request_issues import located_items
+from tokedex.core._internal.json import array_value, is_array, is_object
 from tokedex.core.ir import FidelityError, FidelityIssue
 
 Json = dict[str, Any]
@@ -45,12 +46,103 @@ def foreign_breakpoints(request: Json, *, parts: bool = True) -> bool:
                 marked(tool) for tool, _ in _tools(item.get("tools"), "$." + field)
             ):
                 return True
-            if item.get("type") == "function_call_output" and marked(item):
+            # A tool call or its result carries one itself, and an assistant's text one no
+            # target but Messages has a place for.
+            if marked(item):
                 return True
             content = item.get("content") if item.get("type") == "message" else item.get("output")
-            if parts and is_array(content) and any(marked(part) for part in content):
+            if (
+                (parts or item.get("role") == "assistant")
+                and is_array(content)
+                and any(marked(part) for part in content)
+            ):
                 return True
     return any(marked(tool) for tool, _ in _tools(request.get("tools"), "$.tools"))
+
+
+def without_breakpoint_parts(content: Any) -> Any:
+    """Marked text parts as the plain string they were split from.
+
+    Only a mark needs the parts, and a Chat host may take an instruction as a string only.
+    """
+    if (
+        is_array(content)
+        and any("promptCacheBreakpoint" in part for part in content)
+        and all(part["type"] == "input_text" for part in content)
+    ):
+        return "".join(part["text"] for part in content)
+    return content
+
+
+def items_without_breakpoints(history: list[Json]) -> list[Json]:
+    """The items as they would be had the caller placed no breakpoint.
+
+    Text that was split only to hold one is in one piece again. The same list when none has one.
+    """
+    if not foreign_breakpoints({"input": history}):
+        return history
+    plain: list[Json] = []
+    for item in history:
+        field = "content" if item["type"] == "message" else "output"
+        parts = item.get(field)
+        row = {key: value for key, value in item.items() if key != "promptCacheBreakpoint"}
+        if is_array(parts) and any("promptCacheBreakpoint" in part for part in parts):
+            bare = [
+                {key: value for key, value in part.items() if key != "promptCacheBreakpoint"}
+                for part in parts
+            ]
+            if item.get("role") == "assistant":
+                text = "".join(part["text"] for part in bare if part["type"] == "output_text")
+                row[field] = [
+                    *([{"type": "output_text", "text": text, "annotations": []}] if text else []),
+                    *(part for part in bare if part["type"] != "output_text"),
+                ]
+            else:
+                joined = parts if item.get("role") == "user" else without_breakpoint_parts(parts)
+                row[field] = joined if isinstance(joined, str) else bare
+        plain.append(row)
+    return plain
+
+
+def _breakpoint_carriers(request: Json) -> Iterator[tuple[Json, str]]:
+    """What a Messages caller's breakpoints are kept on, and the field that holds each.
+
+    The canonical request has a place for one wherever the Messages API takes one: a tool, an
+    item or a content part. A web search keeps its own among its Messages fields.
+    """
+    history = request.get("input")
+    items: list[Json] = history if is_array(history) else []
+    for node in [*array_value(request.get("tools")), *items]:
+        yield node, "promptCacheBreakpoint"
+        fields: Json = (node.get("extensions") or Json()).get("anthropic.messages") or Json()
+        for block in (fields, fields.get("call"), fields.get("result")):
+            if is_object(block):
+                yield block, "cache_control"
+    for item in items:
+        parts = item.get("content" if item["type"] == "message" else "output")
+        for part in parts if is_array(parts) else []:
+            yield part, "promptCacheBreakpoint"
+
+
+def carried_breakpoints(request: Json) -> int:
+    return sum(carrier.get(field) is not None for carrier, field in _breakpoint_carriers(request))
+
+
+def drop_breakpoints(request: Json) -> None:
+    """Leave the request a target without breakpoints is sent, as if none had been placed."""
+    history = request.get("input")
+    items: list[Json] = history if is_array(history) else []
+    for item in items:
+        if item["type"] == "function_call_output":
+            item["output"] = without_breakpoint_parts(item["output"])
+    for carrier, field in list(_breakpoint_carriers(request)):
+        carrier.pop(field, None)
+    for node in [*array_value(request.get("tools")), *items]:
+        extensions = node.get("extensions")
+        if extensions and extensions.get("anthropic.messages") == {}:
+            del extensions["anthropic.messages"]
+            if not extensions:
+                del node["extensions"]
 
 
 def assert_cache_breakpoints(request: Json, policy: Json | None) -> None:
@@ -79,10 +171,7 @@ def assert_cache_breakpoints(request: Json, policy: Json | None) -> None:
     extensions(request, "$")
     tools(request.get("tools"), "$.tools")
     count = 0
-    for index, item in enumerate(
-        request.get("input", []) if is_array(request.get("input")) else []
-    ):
-        path = f"$.input[{index}]"
+    for item, path in located_items(request):
         extensions(item, path)
         if item.get("type") in {"additional_tools", "tool_search_output"}:
             tools(item.get("tools"), path + ".tools")

@@ -1,15 +1,9 @@
 import type { ChatRequest, ChatResponse } from './types.js';
-import type {
-  CanonicalResponseRequest,
-  ModelInvocationResult,
-  ModelStreamEvent,
-  ProviderProfile,
-  ProviderRequestAnalysis,
-  FidelityPolicy,
-  FidelityDecision,
-  SensitiveValueResolver,
-  Usage,
-} from './ir/types.js';
+import type { CanonicalResponseRequest } from './ir/request.js';
+import type { ModelInvocationResult, Usage } from './ir/response.js';
+import type { ModelStreamEvent } from './ir/stream-events.js';
+import type { ProviderProfile, ProviderRequestAnalysis, SensitiveValueResolver } from './ir/provider-contract.js';
+import type { FidelityPolicy, FidelityDecision } from './ir/fidelity-types.js';
 import { validateProviderProfile } from './ir/fidelity.js';
 import type { CapabilityRequirements, ProviderCapability } from './provider-utils/capabilities.js';
 
@@ -99,19 +93,13 @@ export type PromptCachePlacement = "caller";
 
 // DELIBERATELY ABSENT: a per-request `fetch`.
 //
-// This interface used to declare one. No provider ever read it — every provider
-// binds `opts.fetch ?? globalThis.fetch` at FACTORY construction and ignores the
-// context entirely — so injecting there looked supported, was silently dropped,
-// and the request went to the real API. A dead injection point that causes live
-// egress is a trap rather than an API, and it is worse than a missing one,
-// because the field's presence gives a caller every reason to believe it works.
-// (Found by the test-egress audit; Rust's RequestContext never had it,
-// so removing this restores three-language parity.)
+// Every provider binds `opts.fetch ?? globalThis.fetch` at FACTORY construction
+// and ignores the context entirely, so a field here would look supported, be
+// silently dropped, and send the request to the real API.
 //
-// Inject at the factory instead: `openai({ apiKey, fetch: myFake })`. If a
-// per-request override is ever genuinely wanted, it should be designed — with
-// providers actually honouring it and a conformance vector proving they do —
-// not resurrected because a field once existed.
+// Inject at the factory instead: `openai({ apiKey, fetch: myFake })`. A
+// per-request override needs providers that honour it and a conformance vector
+// proving they do.
 //
 // TypeScript cannot police re-introduction on its own: the excess-property
 // check skips named literals (`const ctx = { signal, fetch }`), which is the

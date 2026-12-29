@@ -4,12 +4,13 @@ import { ApiError, GoogleGenAI } from '@google/genai';
 import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
 import { providerFileIdentity } from '@tokedex/engine';
 import { createInMemoryProviderFileStore } from '@tokedex/ports';
-import { testStaticAuthentication } from '../../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testStaticAuthentication } from '../../../engine/src/compiled-authentication.fixtures.js';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { mintVirtualKey } from '../auth/virtual-key-verifier.js';
 import type { RequestLogEntry } from '../logging/logger.js';
 import { COMPILED_GATEWAY_TEST_INPUT, compiledGatewayTestValidator, createCompiledGatewayTestComposition } from './app.fixtures.js';
-import { createCompiledGatewayApp, type CompiledGatewayDeps } from './app.js';
+import { createCompiledGatewayApp } from './app.js';
+import type { CompiledGatewayDeps } from './app/gateway-inputs.js';
 import { startCompiledNodeGateway } from './node.js';
 import { compiledGoogleGenerateContentBinding, compiledOpenAiChatBinding } from './standard-bindings.js';
 
@@ -335,7 +336,7 @@ test('a Gemini Files page token only continues the same owner and Google account
     } },
   });
   try {
-    const ownerKey = `virtual:${deps.auth!.virtualKeys![0]!.keyId}`;
+    const ownerKey = `virtual:${deps.auth.virtualKeys![0]!.keyId}`;
     const save = async (key: string, name: string, createdAt: number) => {
       const account = await providerFileIdentity(ORIGIN, { 'x-goog-api-key': key });
       assert.ok(account);

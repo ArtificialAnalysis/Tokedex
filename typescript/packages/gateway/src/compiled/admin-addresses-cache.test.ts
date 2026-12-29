@@ -21,8 +21,10 @@ function fixture() {
 }
 
 test('an unchanged address view compares its snapshot without recompiling saved authoring', () => {
-  const { state, manager } = fixture();
-  const catalogue = state.compiledAuthoring!.catalogue;
+  const { state: { compiledAuthoring: saved, ...rest }, manager } = fixture();
+  const catalogue = saved!.catalogue;
+  // A copy of the saved closure that counts its reads: the closure itself is immutable.
+  const state = { ...rest, compiledAuthoring: { ...saved! } };
   let reads = 0;
   Object.defineProperty(state.compiledAuthoring, 'catalogue', {
     enumerable: true,

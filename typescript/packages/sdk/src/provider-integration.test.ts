@@ -104,9 +104,9 @@ describe('SDK -> real provider adapters -> canonical IR integration', () => {
       return true;
     };
 
-    await assert.rejects(() => createResponse(router, request, { secrets }), rejected);
+    await assert.rejects(() => createResponse(router, request, { secrets, fidelity: 'strict' }), rejected);
     await assert.rejects(async () => {
-      for await (const _event of streamResponseEvents(router, request, { secrets })) {
+      for await (const _event of streamResponseEvents(router, request, { secrets, fidelity: 'strict' })) {
         // The request must fail fidelity analysis before a provider event exists.
       }
     }, rejected);
@@ -157,7 +157,7 @@ describe('SDK -> real provider adapters -> canonical IR integration', () => {
     }).request);
     const secrets = createInvocationSecretRegistry(() => 'unused');
     {
-      const options = { secrets };
+      const options = { secrets, fidelity: 'strict' as const };
       const assertReplayIssue = (error: unknown): boolean => {
         assert.ok(error instanceof FidelityError);
         assert.deepEqual(error.issues, [{

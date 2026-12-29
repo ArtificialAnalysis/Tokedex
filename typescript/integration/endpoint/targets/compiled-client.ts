@@ -1,3 +1,4 @@
+import { replayNow } from "./replay-clock.ts";
 import { CompiledProviderConfigurationSchema } from "@tokedex/provider-configuration";
 import assert from "node:assert/strict";
 export type WireRecord = Record<string, unknown>;
@@ -80,7 +81,7 @@ import {
   createCompiledGatewayApp,
   createCompiledGatewayDepsFromStore,
   createInstalledCompiledGatewayAuthority,
-} from "./compiled-gateway-dist.ts";
+} from "./compiled-gateway.ts";
 import { createProjectedNativeReply } from "./compiled-client-native-replies.ts";
 import {
   projectedNativeFacts,
@@ -627,7 +628,6 @@ function syntheticNativeResponse(
   issueTool: boolean | undefined,
   toolPath: string | undefined,
   toolId: string | undefined,
-  toolName: string | undefined,
   responseId: string | undefined,
   terminalText: string | undefined,
 ) {
@@ -818,161 +818,172 @@ async function startCompiledClientObserverProxy({
     );
   let activeInference: object | undefined;
   const controllers = new Set<AbortController>();
-  const proxy = createServer(async (request, response_) => {
-    // Claude probes this exact non-inference endpoint before its first request.
-    // Mirror the compiled gateway's bodyless 200 without allocating controller
-    // state, reading a body, or touching credentials.
-    if (request.method === "HEAD" && request.url === "/api/hello") {
-      response_.writeHead(200);
-      response_.end();
-      return;
-    }
-    if (activeInference !== undefined) {
-      stopDispatch?.();
-      response_.writeHead(429, { "content-type": "application/json" });
-      response_.end(
-        '{"error":{"message":"synthetic fixture rejects concurrent inference"}}',
-      );
-      return;
-    }
-    const inference = Object.freeze({});
-    activeInference = inference;
-    const releaseInference = () => {
-      if (activeInference === inference) activeInference = undefined;
-    };
-    const controller = new AbortController();
-    controllers.add(controller);
-    request.once("aborted", () => controller.abort());
-    response_.once("close", () => {
-      if (!response_.writableFinished) controller.abort();
-    });
-    try {
-      const chunks = [];
-      let size = 0;
-      for await (const chunk of request) {
-        size += chunk.byteLength;
-        if (size > PROXY_MAX_BODY_BYTES)
-          throw new Error("compiled client fixture request exceeds bound");
-        chunks.push(chunk);
-      }
-      const bytes = Buffer.concat(chunks);
-      const encoding = request.headers["content-encoding"];
-      if (typeof encoding !== "undefined" && typeof encoding !== "string")
-        throw new Error("compiled client fixture rejected content encoding");
-      const body = wireRecord(
-        JSON.parse(decodeProxyRequest(bytes, encoding).toString("utf8")),
-      );
-      const pathname = new URL(request.url ?? "/", "http://fixture.invalid")
-        .pathname;
-      if (
-        route !== undefined &&
-        (request.method !== "POST" ||
-          pathname !== route.path ||
-          body.model !== route.publicModelId)
-      ) {
-        throw new Error("compiled client ingress differs from bound route");
-      }
-      const ingressCache =
-        pathname === "/v1/messages"
-          ? closedAnthropicCache(body)
-          : closedResponsesObservation(body).cache;
-      const before = observations.length;
-      const assertSuccessfulObservation = () => {
-        if (
-          observations.length !== before + 1 ||
-          (route !== undefined &&
-            observations.at(-1)?.targetId !== route.providerDialectId) ||
-          ((route === undefined ||
-            route.clientDialectId === route.providerDialectId) &&
-            JSON.stringify(observations.at(-1)?.cache) !==
-              JSON.stringify(ingressCache)) ||
-          (route !== undefined &&
-            route.clientDialectId !== route.providerDialectId &&
-            (ingressCache !== undefined ||
-              observations.at(-1)?.cache !== undefined))
-        ) {
-          throw new Error(
-            "compiled client fixture cache carrier changed before native transport",
-          );
+  const proxy = createServer(
+    (request, response_) =>
+      void (async () => {
+        // Claude probes this exact non-inference endpoint before its first request.
+        // Mirror the compiled gateway's bodyless 200 without allocating controller
+        // state, reading a body, or touching credentials.
+        if (request.method === "HEAD" && request.url === "/api/hello") {
+          response_.writeHead(200);
+          response_.end();
+          return;
         }
-      };
-      const headers = Object.fromEntries(
-        Object.entries(request.headers).flatMap(([name, value]) =>
-          typeof value === "string" ? [[name, value]] : [],
-        ),
-      );
-      if (typeof request.method !== "string")
-        throw new Error("compiled client fixture request lacks HTTP method");
-      if (dispatchRequest !== undefined) {
-        let delivered = false;
-        await dispatchRequest({
-          request: new Request(`${gatewayUrl}${request.url}`, {
+        if (activeInference !== undefined) {
+          stopDispatch?.();
+          response_.writeHead(429, { "content-type": "application/json" });
+          response_.end(
+            '{"error":{"message":"synthetic fixture rejects concurrent inference"}}',
+          );
+          return;
+        }
+        const inference = Object.freeze({});
+        activeInference = inference;
+        const releaseInference = () => {
+          if (activeInference === inference) activeInference = undefined;
+        };
+        const controller = new AbortController();
+        controllers.add(controller);
+        request.once("aborted", () => controller.abort());
+        response_.once("close", () => {
+          if (!response_.writableFinished) controller.abort();
+        });
+        try {
+          const chunks = [];
+          let size = 0;
+          for await (const chunk of request) {
+            size += chunk.byteLength;
+            if (size > PROXY_MAX_BODY_BYTES)
+              throw new Error("compiled client fixture request exceeds bound");
+            chunks.push(chunk);
+          }
+          const bytes = Buffer.concat(chunks);
+          const encoding = request.headers["content-encoding"];
+          if (typeof encoding !== "undefined" && typeof encoding !== "string")
+            throw new Error(
+              "compiled client fixture rejected content encoding",
+            );
+          const body = wireRecord(
+            JSON.parse(decodeProxyRequest(bytes, encoding).toString("utf8")),
+          );
+          const pathname = new URL(request.url ?? "/", "http://fixture.invalid")
+            .pathname;
+          if (
+            route !== undefined &&
+            (request.method !== "POST" ||
+              pathname !== route.path ||
+              body.model !== route.publicModelId)
+          ) {
+            throw new Error("compiled client ingress differs from bound route");
+          }
+          const ingressCache =
+            pathname === "/v1/messages"
+              ? closedAnthropicCache(body)
+              : closedResponsesObservation(body).cache;
+          const before = observations.length;
+          const assertSuccessfulObservation = () => {
+            if (
+              observations.length !== before + 1 ||
+              (route !== undefined &&
+                observations.at(-1)?.targetId !== route.providerDialectId) ||
+              ((route === undefined ||
+                route.clientDialectId === route.providerDialectId) &&
+                JSON.stringify(observations.at(-1)?.cache) !==
+                  JSON.stringify(ingressCache)) ||
+              (route !== undefined &&
+                route.clientDialectId !== route.providerDialectId &&
+                (ingressCache !== undefined ||
+                  observations.at(-1)?.cache !== undefined))
+            ) {
+              throw new Error(
+                "compiled client fixture cache carrier changed before native transport",
+              );
+            }
+          };
+          const headers = Object.fromEntries(
+            Object.entries(request.headers).flatMap(([name, value]) =>
+              typeof value === "string" ? [[name, value]] : [],
+            ),
+          );
+          if (typeof request.method !== "string")
+            throw new Error(
+              "compiled client fixture request lacks HTTP method",
+            );
+          if (dispatchRequest !== undefined) {
+            let delivered = false;
+            await dispatchRequest({
+              request: new Request(`${gatewayUrl}${request.url}`, {
+                body: bytes,
+                headers,
+                method: request.method,
+                signal: controller.signal,
+              }),
+              deliver: async (upstream, signal) => {
+                if (delivered || controller.signal.aborted || signal.aborted)
+                  throw new Error("controlled client delivery is not active");
+                if (upstream.ok) assertSuccessfulObservation();
+                delivered = true;
+                response_.writeHead(
+                  upstream.status,
+                  Object.fromEntries(upstream.headers),
+                );
+                await pipeline(
+                  upstream.body === null
+                    ? Readable.from([])
+                    : Readable.fromWeb(
+                        upstream.body as ReadableStream<Uint8Array>,
+                      ),
+                  response_,
+                  { signal: AbortSignal.any([signal, controller.signal]) },
+                );
+                releaseInference();
+              },
+            });
+            if (!delivered)
+              throw new Error(
+                "controlled client request omitted HTTP delivery",
+              );
+            return;
+          }
+          const upstream = await fetchImpl(`${gatewayUrl}${request.url}`, {
             body: bytes,
             headers,
             method: request.method,
-            signal: controller.signal,
-          }),
-          deliver: async (upstream, signal) => {
-            if (delivered || controller.signal.aborted || signal.aborted)
-              throw new Error("controlled client delivery is not active");
-            if (upstream.ok) assertSuccessfulObservation();
-            delivered = true;
-            response_.writeHead(
-              upstream.status,
-              Object.fromEntries(upstream.headers),
+            redirect: "error",
+            signal: AbortSignal.any([
+              controller.signal,
+              AbortSignal.timeout(120_000),
+            ]),
+          });
+          if (upstream.status < 400) assertSuccessfulObservation();
+          else if (observations.length !== before)
+            throw new Error(
+              "synthetic rejection unexpectedly reached native transport",
             );
+          response_.writeHead(
+            upstream.status,
+            Object.fromEntries(upstream.headers),
+          );
+          if (upstream.body === null) response_.end();
+          else
             await pipeline(
-              upstream.body === null
-                ? Readable.from([])
-                : Readable.fromWeb(upstream.body as ReadableStream<Uint8Array>),
+              Readable.fromWeb(upstream.body as ReadableStream<Uint8Array>),
               response_,
-              { signal: AbortSignal.any([signal, controller.signal]) },
             );
-            releaseInference();
-          },
-        });
-        if (!delivered)
-          throw new Error("controlled client request omitted HTTP delivery");
-        return;
-      }
-      const upstream = await fetchImpl(`${gatewayUrl}${request.url}`, {
-        body: bytes,
-        headers,
-        method: request.method,
-        redirect: "error",
-        signal: AbortSignal.any([
-          controller.signal,
-          AbortSignal.timeout(120_000),
-        ]),
-      });
-      if (upstream.status < 400) assertSuccessfulObservation();
-      else if (observations.length !== before)
-        throw new Error(
-          "synthetic rejection unexpectedly reached native transport",
-        );
-      response_.writeHead(
-        upstream.status,
-        Object.fromEntries(upstream.headers),
-      );
-      if (upstream.body === null) response_.end();
-      else
-        await pipeline(
-          Readable.fromWeb(upstream.body as ReadableStream<Uint8Array>),
-          response_,
-        );
-    } catch {
-      stopDispatch?.();
-      if (!response_.headersSent && !response_.destroyed) {
-        response_.writeHead(502, { "content-type": "application/json" });
-        response_.end(
-          '{"error":{"message":"synthetic fixture rejected request"}}',
-        );
-      }
-    } finally {
-      controllers.delete(controller);
-      releaseInference();
-    }
-  });
+        } catch {
+          stopDispatch?.();
+          if (!response_.headersSent && !response_.destroyed) {
+            response_.writeHead(502, { "content-type": "application/json" });
+            response_.end(
+              '{"error":{"message":"synthetic fixture rejected request"}}',
+            );
+          }
+        } finally {
+          controllers.delete(controller);
+          releaseInference();
+        }
+      })(),
+  );
   await new Promise((resolve, reject) => {
     proxy.once("error", reject);
     proxy.listen(port, "127.0.0.1", () => {
@@ -1249,7 +1260,6 @@ async function startCompiledClientTarget({
               issueTool,
               toolPath,
               toolId,
-              toolName,
               responseId,
               terminalText,
             );
@@ -1278,6 +1288,7 @@ async function startCompiledClientTarget({
   };
   const started = await startCompiledNodeGateway(
     createCompiledGatewayDepsFromStore({
+      now: replayNow,
       authority: authority.authority,
       installed: authority.authority,
       baseEnv,
@@ -1363,6 +1374,7 @@ async function startControlledCompiledClientTarget({
       createGatewayHandler: (fetchImpl) => {
         const gateway = createCompiledGatewayApp(
           createCompiledGatewayDepsFromStore({
+            now: replayNow,
             authority: authority.authority,
             installed: authority.authority,
             baseEnv,

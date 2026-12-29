@@ -78,8 +78,12 @@ async fn an_explicit_best_effort_count_also_reports_unchanged_admission() {
     let router = router();
     let mut input = wire::MessagesRequest::new("fixture", vec![wire::Message::user("hello")]);
     input.max_tokens = Some(32.into());
+    let implicit = router.messages().count_tokens(input.clone()).await.unwrap();
     assert!(
         router
+            .with_options(
+                tokedex::RequestOptions::default().fidelity(tokedex::FidelityPolicy::Strict)
+            )
             .messages()
             .count_tokens(input.clone())
             .await
@@ -97,6 +101,7 @@ async fn an_explicit_best_effort_count_also_reports_unchanged_admission() {
         .await
         .unwrap();
     assert!(result.estimated);
+    assert_eq!(result.fidelity, implicit.fidelity);
     assert!(result.fidelity.unwrap().degradations.is_empty());
 }
 

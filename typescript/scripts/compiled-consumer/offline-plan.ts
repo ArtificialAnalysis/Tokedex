@@ -1,4 +1,3 @@
-import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { canonicalJson, canonicalJsonOfMembers, contentDigestOfCanonicalJson, indexModelMetadata, type JsonValue, type CompiledOperationContract } from '@tokedex/provider-configuration';
 import type { CatalogueRuntime } from '@tokedex/provider-configuration/catalogue-file';
 import { consumedPriceFields, memberIntelligenceInputs, memberTaskMetricInputs } from '@tokedex/provider-configuration/strategy';
@@ -215,6 +214,19 @@ function buildInventory(runtime: CatalogueRuntime, definitions: Readonly<Record<
     cells.push({ ...detached, dependencies: closure });
     if (!usable) gap({ target, kind, parameters }, 'Unmapped obligation; no executable plan or evidence claim');
   }
+  /** A Group's cells name no slice, so an obligation two slices share is planned once. */
+  function enumerateGroup(group: CatalogueRuntime['compiled']['deploymentGroups'][number], emit: (target: Target, kind: string, parameters: ObjectValue, mapped: boolean) => void, report: typeof gap): void {
+    const planned = new Set<string>();
+    for (const slice of group.operations) {
+      const target: Target = { scope: 'group', id: group.groupId, publicId: group.publicModelId, operation: slice.operationId, dialect: group.clientDialectId };
+      obligations.enumerate(target, slice, (kind, parameters, mapped) => {
+        const obligation = canonical({ target, kind, parameters });
+        if (planned.has(obligation)) return;
+        planned.add(obligation);
+        emit(target, kind, parameters, mapped);
+      }, report);
+    }
+  }
   function behaviors(target: Target, operation: Pick<CompiledOperationContract, 'effectiveBehaviorBindings' | 'fidelityAdmission'>, dependencies: unknown, native = false, graphResolved = true, accepts: (intent: Intent | undefined) => boolean = () => false): void {
     obligations.enumerate(target, operation, (kind, parameters, mapped) => {
       const maintained = kind === 'behavior.openai.chat-completions.reasoning.v1' || toolControlScenarios.some((entry) => entry.kind === kind);
@@ -226,7 +238,7 @@ function buildInventory(runtime: CatalogueRuntime, definitions: Readonly<Record<
           return;
         }
         // Retain the existing generic reasoning plans when no public capture
-        // route exists. Only fidelity-bearing cells enter the live writer.
+        // route exists.
         if (toolControlScenarios.some((entry) => entry.kind === kind)) mapped = false;
       }
       add(target, kind, memberBasicParameters(c, target, kind, parameters), dependencies, mapped, graphResolved);
@@ -271,8 +283,7 @@ function buildInventory(runtime: CatalogueRuntime, definitions: Readonly<Record<
     };
     for (const group of c.deploymentGroups) {
       if (!group.enabled) continue;
-      const target: Target = { scope: 'group', id: group.groupId, publicId: group.publicModelId, operation: singleWireOperation(group).operationId, dialect: group.clientDialectId };
-      obligations.enumerate(target, singleWireOperation(group), (kind, parameters) => remember(target, kind, parameters), () => {});
+      enumerateGroup(group, (target, kind, parameters) => remember(target, kind, parameters), () => {});
     }
     for (const group of c.modelGroups ?? []) {
       if (!group.enabled) continue;
@@ -298,9 +309,9 @@ function buildInventory(runtime: CatalogueRuntime, definitions: Readonly<Record<
     if (!group.enabled) continue;
     const closure = groupClosure(group.groupId);
     groups.set(group.groupId, closure);
-    const target: Target = { scope: 'group', id: group.groupId, publicId: group.publicModelId, operation: singleWireOperation(group).operationId, dialect: group.clientDialectId };
-    behaviors(target, singleWireOperation(group), closure.value, false, closure.resolved);
-    for (const capability of group.capabilities) if (!singleWireOperation(group).effectiveBehaviorBindings.some((binding) => contracts.get(binding.behaviorContractId)?.capabilityId === capability)) gap({ target, capability }, 'Advertised capability lacks effective behavior mapping');
+    enumerateGroup(group, (target, kind, parameters, mapped) => add(target, kind, parameters, closure.value, mapped, closure.resolved), gap);
+    const target: Target = { scope: 'group', id: group.groupId, publicId: group.publicModelId, operation: [...new Set(group.operations.map((slice) => slice.operationId))].join('+'), dialect: group.clientDialectId };
+    for (const capability of group.capabilities) if (!group.operations.some((slice) => slice.effectiveBehaviorBindings.some((binding) => contracts.get(binding.behaviorContractId)?.capabilityId === capability))) gap({ target, capability }, 'Advertised capability lacks effective behavior mapping');
   }
   for (const group of c.modelGroups ?? []) {
     if (!group.enabled) continue;

@@ -8,7 +8,12 @@ import httpx2
 from pydantic import BaseModel
 
 from tokedex import Router, RouterOptions, SyncStream, run_tools
-from tokedex.core.run import PlainRunResult, RunMaxStepsResult, RunResultWithOutput
+from tokedex.core.run import (
+    PlainRunResult,
+    RunIncompleteResult,
+    RunMaxStepsResult,
+    RunResultWithOutput,
+)
 from tokedex.sdk.wire import (
     ChatCompletion,
     ChatCompletionChunk,
@@ -74,7 +79,7 @@ def check_sync_client(client: httpx2.Client) -> None:
     assert_type(run_tools(router, "hello", model="fixture", tools=[]), PlainRunResult)
     assert_type(
         run_tools(router, "hello", model="fixture", tools=[], output_schema=Answer),
-        RunResultWithOutput[Answer] | RunMaxStepsResult,
+        RunResultWithOutput[Answer] | RunMaxStepsResult | RunIncompleteResult,
     )
     router.responses.create(model="fixture", input="hello", store="yes")  # pyright: ignore
     router.messages.count_tokens(

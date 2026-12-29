@@ -20,6 +20,7 @@ import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import asdict, is_dataclass
+from functools import cache
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import unquote
@@ -72,27 +73,33 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def golden_ids() -> list[str]:
+    root = CORPUS / "goldens"
+    return sorted(
+        path.relative_to(root).with_suffix("").as_posix() for path in root.rglob("*.json")
+    )
+
+
 def stale_corpus() -> list[str]:
-    """The corpus files that differ from the manifest the goldens were written with."""
-    manifest = cast(JsonObject, read_json(CORPUS / "manifest.v1.json"))
-    stale: list[str] = []
-    for group in ("catalogue", "contract"):
-        for path, digest in cast(dict[str, str], manifest[group]).items():
-            if sha256((ROOT / path).read_bytes()) != digest:
-                stale.append(path)
-    cases = cast(dict[str, str], manifest["cases"])
-    if sorted(cases) != case_ids():
+    """What the goldens or authorities were not written from: a case file or the catalogue."""
+    stale = [
+        path
+        for path, digest in packed_authorities()["catalogue"].items()
+        if sha256((ROOT / path).read_bytes()) != digest
+    ]
+    if case_ids() != golden_ids():
         stale.append("the set of case files")
-    for case_id, digest in cases.items():
-        path = CORPUS / "cases" / f"{case_id}.json"
-        if path.exists() and sha256(path.read_bytes()) != digest:
+    for case_id in case_ids():
+        golden = CORPUS / "goldens" / f"{case_id}.json"
+        case = CORPUS / "cases" / f"{case_id}.json"
+        if golden.exists() and read_json(golden)["caseDigest"] != sha256(case.read_bytes()):
             stale.append(f"cases/{case_id}.json")
-    if sha256((CORPUS / "authorities.v1.json").read_bytes()) != manifest["authorities"]:
-        stale.append("authorities.v1.json")
     return stale
 
 
-_AUTHORITIES: dict[str, Json] = {}
+@cache
+def packed_authorities() -> dict[str, dict[str, Json]]:
+    return read_json(CORPUS / "authorities.v1.json")
 
 
 def expand_shared(node: Json, shared: dict[str, Json]) -> Json:
@@ -148,11 +155,16 @@ def custom_models(case: JsonObject) -> list[RouterCustomModel]:
     ]
 
 
+@cache
+def authority_snapshot(name: str) -> str:
+    packed = packed_authorities()
+    expanded = expand_shared(packed["authorities"][name], packed["shared"])
+    return json.dumps(expanded, separators=(",", ":"))
+
+
 def authority(name: str) -> Json:
-    if name not in _AUTHORITIES:
-        packed = cast(dict[str, dict[str, Json]], read_json(CORPUS / "authorities.v1.json"))
-        _AUTHORITIES[name] = expand_shared(packed["authorities"][name], packed["shared"])
-    return json.loads(json.dumps(_AUTHORITIES[name]))
+    # Share only the serialized snapshot. Each router gets a fresh, private input.
+    return json.loads(authority_snapshot(name))
 
 
 # ── Normalisation ───────────────────────────────────────────────────────────
@@ -384,6 +396,8 @@ class ChunkedBody(httpx2.AsyncByteStream):
             end = min(offset + 7, limit, len(self._content))
             yield self._content[offset:end]
             offset = end
+        if self._disconnect == offset:
+            raise httpx2.ReadError("fixture body disconnected")
 
 
 def compact(value: Json) -> bytes:
@@ -398,9 +412,10 @@ async def replay_response(exchange: JsonObject) -> httpx2.Response:
     headers = dict(cast(dict[str, str], exchange.get("headers", {})))
     status = cast(int, exchange.get("status", 200))
     if "base64" in exchange:
-        return httpx2.Response(
-            status, headers=headers, content=base64.b64decode(exchange["base64"])
-        )
+        payload = base64.b64decode(exchange["base64"])
+        if "disconnectAtByte" in exchange:
+            return httpx2.Response(status, headers=headers, stream=ChunkedBody(payload, exchange))
+        return httpx2.Response(status, headers=headers, content=payload)
     if "json" in exchange:
         headers["content-type"] = "application/json"
         return httpx2.Response(status, headers=headers, content=compact(exchange["json"]))
@@ -537,7 +552,12 @@ GEMINI_NAMES = {
 }
 
 
-async def native(router: AsyncRouter, operation: str, body: JsonObject, step: JsonObject) -> Any:
+async def native(
+    router: AsyncRouter,
+    operation: str,
+    body: JsonObject,
+    step: JsonObject,
+) -> Any:
     resource_name, _, delivery = operation.rpartition(".")
     resource = {
         "generate_content": router.generate_content,
@@ -548,7 +568,7 @@ async def native(router: AsyncRouter, operation: str, body: JsonObject, step: Js
     names = GEMINI_NAMES if resource_name == "generate_content" else {}
     declared = inspect.signature(getattr(resource, delivery)).parameters
     # A member the SDK has no keyword for goes in extra_body, as an application sends it.
-    keywords: dict[str, Any] = {}
+    keywords: dict[str, Any] = dict(step.get("callbacks", {}))
     extra: dict[str, Any] = {}
     for key, value in body.items():
         if names.get(key, key) in declared:
@@ -673,12 +693,6 @@ def members(node: Any) -> list[Any]:
     return cast(list[Any], node) if isinstance(node, list) else []
 
 
-def native_call_id(operation: str, result: Json) -> str | None:
-    """The first native tool-call id of a buffered result or an event list."""
-    ids = native_call_ids(operation, result)
-    return ids[0] if ids else None
-
-
 def native_call_ids(operation: str, result: Json) -> list[str]:
     """Every native tool-call id of a buffered result or an event list, in order."""
     found: list[Any] = []
@@ -711,6 +725,13 @@ def native_call_ids(operation: str, result: Json) -> list[str]:
             ]
         )
         found = [member(block, "id") for block in blocks]
+    elif operation.startswith("responses."):
+        items = (
+            [member(event, "item") for event in members(result)]
+            if operation.endswith(".stream")
+            else members(member(result, "output"))
+        )
+        found = [member(item, "call_id") for item in items]
     ids: list[str] = []
     for value in found:
         if isinstance(value, str) and value and value not in ids:
@@ -749,7 +770,7 @@ def substitute(body: JsonObject, previous: dict[str, str]) -> JsonObject:
             return {key: visit(child) for key, child in cast(JsonObject, node).items()}
         return node
 
-    resolved = cast(JsonObject, visit(json.loads(json.dumps(body))))
+    resolved = cast(JsonObject, visit(body))
     if resolved.get("previous_response_id") == "$previous":
         resolved["previous_response_id"] = previous["responseId"]
     return resolved
@@ -789,7 +810,7 @@ def error_record(error: BaseException) -> JsonObject:
         record["status"] = status
     if isinstance(code, (str, int)):
         record["code"] = code
-    for name in ("phase", "issues"):
+    for name in ("phase", "issues", "path"):
         if hasattr(error, name):
             record[name] = plain(getattr(error, name))
     report = getattr(error, "response_projection_report", None)
@@ -820,22 +841,36 @@ def stream_error(packet: Json) -> JsonObject | None:
     return found
 
 
+async def observe_step(
+    router: AsyncRouter, step: JsonObject, previous: dict[str, str]
+) -> tuple[Json, JsonObject | None]:
+    """Resolve markers from this SDK's own replies for both goldens and catalogue cases."""
+    operation = step["operation"]
+    body = substitute(step.get("body", {}), previous)
+    result = json.loads(json.dumps(await METHODS[operation](router, body, step)))
+    reported = next((e for e in map(stream_error, members(result)) if e is not None), None)
+    if reported is not None:
+        return result, reported
+
+    response = response_id(result)
+    if isinstance(response, str):
+        previous["responseId"] = response
+    if operation.startswith("batches.") and isinstance(batch := member(result, "id"), str):
+        previous["batchId"] = batch
+    calls = native_call_ids(operation, result)
+    if calls:
+        previous["nativeCallId"] = calls[0]
+        for index, call_id in enumerate(calls):
+            previous[f"nativeCallId:{index}"] = call_id
+    return result, None
+
+
 async def observe(router: AsyncRouter, case: JsonObject) -> JsonObject:
     results: list[Json] = []
     previous: dict[str, str] = {}
     try:
         for step in cast(list[JsonObject], case["steps"]):
-            operation = cast(str, step["operation"])
-            result = json.loads(
-                json.dumps(
-                    await METHODS[operation](
-                        router, substitute(step.get("body", {}), previous), step
-                    )
-                )
-            )
-            reported = next(
-                (error for error in map(stream_error, members(result)) if error is not None), None
-            )
+            result, reported = await observe_step(router, step, previous)
             if reported is not None:
                 refusal: JsonObject = {
                     "kind": "StreamError",
@@ -853,19 +888,6 @@ async def observe(router: AsyncRouter, case: JsonObject) -> JsonObject:
                     "exposed": json.dumps(result, ensure_ascii=False),
                 }
             results.append(result)
-            batch: Any = member(result, "id") if operation.startswith("batches.") else None
-            markers: list[tuple[str, Any]] = [
-                ("responseId", response_id(result)),
-                ("nativeCallId", native_call_id(operation, result)),
-                ("batchId", batch),
-                *(
-                    (f"nativeCallId:{index}", call_id)
-                    for index, call_id in enumerate(native_call_ids(operation, result))
-                ),
-            ]
-            for key, value in markers:
-                if isinstance(value, str):
-                    previous[key] = value
         return {"ok": True, "results": results}
     except Exception as error:  # noqa: BLE001 - every refusal is compared with the golden
         return {
@@ -938,6 +960,7 @@ async def run_case(declared: JsonObject, golden: JsonObject, mode: str) -> None:
                 router = AsyncRouter(
                     AsyncRouterOptions(
                         credentials=case["credentials"],
+                        now=lambda: options.get("nowMs", 1_767_312_000_000) / 1000,
                         continuation=RouterContinuationOptions(owner_key=options.get("ownerKey")),
                         batch_receipt_secret=options.get("batch", {}).get("receiptSecret"),
                         xiaomi_batch_origin=options.get("batch", {}).get("xiaomiBatchOrigin"),
@@ -1000,9 +1023,10 @@ async def run_case(declared: JsonObject, golden: JsonObject, mode: str) -> None:
 
 # ── The corpus checks ───────────────────────────────────────────────────────
 
-CASES: dict[str, JsonObject] = {
-    case_id: read_json(CORPUS / "cases" / f"{case_id}.json") for case_id in case_ids()
-}
+
+@cache
+def golden_cases() -> dict[str, JsonObject]:
+    return {case_id: read_json(CORPUS / "cases" / f"{case_id}.json") for case_id in case_ids()}
 
 
 def run_modes(case: JsonObject) -> list[str]:
@@ -1014,12 +1038,31 @@ def run_modes(case: JsonObject) -> list[str]:
     return [mode for mode in modes if "modes" in skip and mode not in skip["modes"]]
 
 
-CORPUS_CASES = [case_id for case_id, case in CASES.items() if run_modes(case)]
-SKIPPED = [
-    case_id
-    for case_id, case in CASES.items()
-    if case["modes"] and len(run_modes(case)) < len(case["modes"])
-]
+@cache
+def planned_cases() -> list[str]:
+    return [case_id for case_id, case in golden_cases().items() if run_modes(case)]
+
+
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    # Catalogue workers import the replay helpers. Only collect the committed
+    # fixtures when pytest selects this module's golden tests.
+    if "case_id" in metafunc.fixturenames:
+        modes = [
+            (case_id, mode)
+            for case_id in planned_cases()
+            for mode in run_modes(golden_cases()[case_id])
+        ]
+        metafunc.parametrize(("case_id", "mode"), modes, ids=lambda value: str(value))
+    elif "skipped_id" in metafunc.fixturenames:
+        skipped = [
+            (case_id, mode)
+            for case_id, case in golden_cases().items()
+            for mode in case["modes"]
+            if mode not in run_modes(case)
+        ]
+        metafunc.parametrize(
+            ("skipped_id", "mode"), skipped or [("(none)", "")], ids=lambda value: str(value)
+        )
 
 
 def test_the_corpus_is_current() -> None:
@@ -1055,11 +1098,12 @@ def test_the_python_normaliser_passes_the_shared_vectors() -> None:
 
 
 def test_every_operation_has_an_accepted_and_a_refused_case() -> None:
+    corpus = golden_cases()
     for operation in SDK_OPERATIONS:
         cases = [
-            CASES[case_id]
-            for case_id in CORPUS_CASES
-            if any(step["operation"] == operation for step in CASES[case_id]["steps"])
+            corpus[case_id]
+            for case_id in planned_cases()
+            if any(step["operation"] == operation for step in corpus[case_id]["steps"])
         ]
         assert any(case["expect"]["accepted"] for case in cases), (
             f"{operation} has an accepted case"
@@ -1073,42 +1117,22 @@ def test_every_operation_has_a_method() -> None:
     assert sorted(set(SDK_OPERATIONS) - set(METHODS)) == []
 
 
-def test_the_planned_cases_are_the_manifest_less_curl_only_cases_and_skips() -> None:
-    manifest = cast(JsonObject, read_json(CORPUS / "manifest.v1.json"))
-    expected = [
-        case_id
-        for case_id in sorted(cast(dict[str, str], manifest["cases"]))
-        if run_modes(CASES[case_id])
-    ]
-    assert CORPUS_CASES == expected
+def test_the_planned_cases_are_the_goldens_less_curl_only_cases_and_skips() -> None:
+    expected = [case_id for case_id in golden_ids() if run_modes(golden_cases()[case_id])]
+    assert planned_cases() == expected
 
 
-@pytest.mark.parametrize(
-    ("case_id", "mode"),
-    [(case_id, mode) for case_id in CORPUS_CASES for mode in run_modes(CASES[case_id])],
-    ids=lambda value: str(value),
-)
 async def test_python_reproduces_curl_against_the_gateway(case_id: str, mode: str) -> None:
-    await run_case(CASES[case_id], read_json(CORPUS / "goldens" / f"{case_id}.json"), mode)
+    await run_case(golden_cases()[case_id], read_json(CORPUS / "goldens" / f"{case_id}.json"), mode)
 
 
-@pytest.mark.parametrize(
-    ("case_id", "mode"),
-    [
-        (case_id, mode)
-        for case_id in SKIPPED
-        for mode in CASES[case_id]["modes"]
-        if mode not in run_modes(CASES[case_id])
-    ]
-    or [("(none)", "")],
-    ids=lambda value: str(value),
-)
-async def test_recorded_python_difference_still_differs(case_id: str, mode: str) -> None:
+async def test_recorded_python_difference_still_differs(skipped_id: str, mode: str) -> None:
     """A recorded difference must still differ; one that stops reproducing loses its skip."""
-    if case_id == "(none)":
+    if skipped_id == "(none)":
         return
-    skip = CASES[case_id]["skip"]["python"]
-    golden = read_json(CORPUS / "goldens" / f"{case_id}.json")
+    case = golden_cases()[skipped_id]
+    skip = case["skip"]["python"]
+    golden = read_json(CORPUS / "goldens" / f"{skipped_id}.json")
     with pytest.raises(AssertionError):
-        await run_case(CASES[case_id], golden, mode)
+        await run_case(case, golden, mode)
     assert skip["ledger"], "every recorded difference names its ledger row"

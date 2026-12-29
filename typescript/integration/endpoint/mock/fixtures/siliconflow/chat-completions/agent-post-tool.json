@@ -3,40 +3,6 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "siliconflow",
   "responses": {
-    "MiniMaxAI/MiniMax-M3.1-Flash": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731\n\n97 is prime.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_e1177c6fd96ce9a0",
-        "model": "MiniMaxAI/MiniMax-M3.1-Flash",
-        "object": "chat.completion",
-        "system_fingerprint": "fp_mock_e1177c6fd96ce9a0",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "Qwen/Qwen3.6-35B-A3B": {
       "body": {
         "choices": [
@@ -181,33 +147,7 @@
       "request_parameters": {},
       "status": 200
     },
-    "google/gemma-4-26B-A4B-it": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731 97 is prime.",
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_d500b98583fa6cfe",
-        "model": "google/gemma-4-26B-A4B-it",
-        "object": "chat.completion",
-        "system_fingerprint": "fp_mock_d500b98583fa6cfe",
-        "usage": {
-          "completion_tokens": 0,
-          "prompt_tokens": 0,
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
-    "meituan-longcat/LongCat-2.0": {
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
       "body": {
         "choices": [
           {
@@ -215,22 +155,24 @@
             "index": 0,
             "logprobs": null,
             "message": {
-              "content": "AA_MATRIX_TOOL_731\n\n97 is prime.",
-              "reasoning_content": "\nThe command output is \"AA_MATRIX_TOOL_731\". Now I need to reply with that and the statement that 97 is prime.",
+              "content": "AA_MATRIX_TOOL_731 — 97 is prime.",
+              "reasoning_content": "We need answer exact requested: read stdout then reply with AA_MATRIX_TOOL_731 and statement that 97 is prime. Need perhaps say \"AA_MATRIX_TOOL_731 — 97 is prime.\" Concise.",
               "role": "assistant"
             }
           }
         ],
         "created": 1700000000,
-        "id": "chatcmpl_mock_9848f676db1dd7c7",
-        "model": "meituan-longcat/LongCat-2.0",
+        "id": "chatcmpl_mock_cedb3c610c920978",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
         "object": "chat.completion",
-        "system_fingerprint": "fp_mock_9848f676db1dd7c7",
+        "system_fingerprint": "fp_mock_cedb3c610c920978",
         "usage": {
           "completion_tokens": 0,
           "completion_tokens_details": {
             "reasoning_tokens": 0
           },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0
@@ -238,7 +180,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": {},
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
       "status": 200
     },
     "moonshotai/Kimi-K3.1-Pro": {

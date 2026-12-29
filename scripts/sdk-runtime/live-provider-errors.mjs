@@ -4,11 +4,23 @@ import { nativeFrames } from './live-support.mjs';
 
 const capacity = (reason) => ({ disposition: 'capacity', reason });
 const unavailable = (reason) => ({ disposition: 'provider-unavailable', reason });
-const accountUnavailable = (reason) => ({ ...unavailable(reason), accountUnavailable: true });
+const accountUnavailable = (accountReason, reason) => ({ ...unavailable(reason), accountReason });
+
+// https://developers.openai.com/api/docs/guides/rate-limits and https://help.openai.com/en/articles/5955604-troubleshooting-api-rate-limits-and-429-errors
+const openAiAccountLimits = new Set([
+  'insufficient_quota', 'billing_not_active', 'credit_balance_exhausted', 'organization_usage_limit_exceeded',
+  'organization_spend_limit_exceeded', 'project_spend_limit_exceeded', 'api_key_spend_limit_exceeded',
+]);
+
+// https://docs.z.ai/api-reference/api-code distinguishes depleted balances and
+// expired plans from rate limits, overload and model-specific access errors.
+const zaiAccountLimits = new Set(['1113', '1309', '1310', '1314', '1316', '1317', '1318', '1319', '1320', '1321']);
 
 export function providerSignal(provider, request, streamed, upstreamModelId) {
   if (!request) return undefined;
   const status = request.status ?? request.nativeResponse?.status;
+  // Only a dispatched provider response counts, never a gateway-generated 402.
+  if (status === 402) return accountUnavailable('payment', 'the provider requires payment on this account');
   // RFC 9110: the selected gateway received an invalid response from its upstream.
   if (status === 502) return unavailable('the provider received an invalid upstream response');
   // https://console.groq.com/docs/errors
@@ -31,15 +43,22 @@ export function providerSignal(provider, request, streamed, upstreamModelId) {
     const error = frame?.error ?? (frame?.type === 'response.failed' ? frame.response?.error : undefined);
     if (!error) continue;
     // Match the provider's own refusal, even when the gateway redacts it or another
-    // host served the request. A generic 402, 403, 404 or 529 remains ambiguous.
+    // host served the request. A generic 403, 404 or 529 remains ambiguous.
+    if (provider === 'openai' && status === 429 && (openAiAccountLimits.has(error.code) || error.type === 'insufficient_quota')) {
+      return accountUnavailable('billing-quota', 'OpenAI reported a billing or account quota limit');
+    }
+    if (provider === 'zai' && status === 429 && zaiAccountLimits.has(error.code)) {
+      return accountUnavailable('balance-or-plan', 'Z.ai reported an exhausted balance, usage limit or expired plan');
+    }
     if (typeof error.message === 'string') {
       const message = error.message;
-      if (provider === 'sambanova' && status === 402 && message.startsWith('You have run out of credits.')) {
-        return accountUnavailable('SambaNova reported that the account ran out of credits');
+      if (provider === 'anthropic' && status === 429
+        && message.startsWith('You have reached your API usage limits: your organization has crossed its monthly API usage threshold')) {
+        return accountUnavailable('monthly-limit', 'Anthropic reported that the account reached its monthly API usage limit');
       }
       if (provider === 'agnes-ng' && status === 403
         && message.startsWith("We've detected unusual activity on your account. Access has been temporarily restricted.")) {
-        return accountUnavailable('Agnes reported a temporary account restriction');
+        return accountUnavailable('restriction', 'Agnes reported a temporary account restriction');
       }
       if (provider === 'nebius' && status === 529 && message === 'System is overloaded') return capacity('Nebius reported overload');
       // https://developers.openai.com/api/docs/deprecations and https://ai.google.dev/gemini-api/docs/deprecations
@@ -54,7 +73,6 @@ export function providerSignal(provider, request, streamed, upstreamModelId) {
     }
     // https://console.groq.com/docs/changelog and https://console.groq.com/docs/tool-use
     if (status === 529 && error.type === 'overloaded_error') return capacity('the provider reported overload');
-    if (status === 402 && error.type === 'billing_error') return unavailable('the provider reported a billing error');
     if (provider === 'groq' && [400, 404, 410].includes(status) && error.code === 'model_decommissioned') return unavailable('the provider decommissioned the requested model');
     if (provider === 'groq' && status === 400 && error.code === 'tool_use_failed' && typeof error.failed_generation === 'string') return unavailable('the provider could not parse the generated tool call');
     // https://platform.claude.com/docs/en/api/errors and https://developers.openai.com/api/docs/guides/error-codes

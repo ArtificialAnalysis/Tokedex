@@ -298,7 +298,6 @@ export async function runCall(
         try {
           hook({ requestId, route, attempt: attemptNumber, error: err, backoffMs }, ctx);
         } catch (e) {
-          // eslint-disable-next-line no-console
           console.warn('[tokedex] onRetryAttempt hook threw — suppressed:', e);
         }
       }

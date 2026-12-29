@@ -1,6 +1,8 @@
 //! Public client-dialect codecs over ordered canonical execution.
 //! These codecs contain no HTTP host or provider transport dependencies.
 mod chat;
+#[cfg(feature = "openai-chat")]
+mod chat_history;
 mod event_kind;
 mod event_view;
 pub use event_kind::{MessagesEventKind, ResponseEventKind};
@@ -23,6 +25,7 @@ mod responses;
 mod types;
 #[doc(hidden)]
 pub mod web_search;
+use crate::shared::termination::ended_unexplained;
 #[cfg(feature = "openai-chat")]
 pub use chat::decode_chat_request;
 pub use chat::{ChatProjector, encode_chat_response};
@@ -34,11 +37,14 @@ pub use messages_policy::MessagesFallbackIntent;
 pub(crate) use messages_policy::validate_messages_fallback_block;
 pub use policy_types::{MessagesCreditMode, MessagesCreditToken, MessagesFallbacks};
 pub use request_types::*;
-pub(crate) use responses::item_to_wire as responses_item_to_wire;
 pub use responses::{
     ResponsesEgressOptions, decode_responses_request, decode_responses_request_with_references,
     encode_responses_event, encode_responses_event_with, encode_responses_response,
     encode_responses_response_with,
+};
+pub(crate) use responses::{
+    image_source as responses_image_source, input_part as responses_input_part,
+    item_to_wire as responses_item_to_wire, read_tool as responses_read_tool,
 };
 use serde_json::{Map, Value};
 use tokedex_core::{
@@ -62,6 +68,30 @@ fn openai_stream_flag<'de, D: serde::Deserializer<'de>>(
 
 pub(crate) fn bad(path: &str, message: &str) -> RouterError {
     crate::canonical::unsupported(path, message)
+}
+/// What an answer holds that the caller's API cannot carry.
+pub(crate) fn projection_error(path: &str, feature: &str) -> RouterError {
+    tokedex_core::errors::FidelityError::new(
+        vec![tokedex_core::ir::unsupported(path, feature, None)],
+        tokedex_core::errors::FidelityPhase::Response,
+    )
+    .into()
+}
+/// Refuse a content part the caller's API has no place for: only Gemini's has one for media, and
+/// an answer that is only media would read as empty.
+pub(crate) fn refuse_media(part: &Value) -> Result<(), RouterError> {
+    if part["type"] == "output_media" {
+        return Err(projection_error("$.part", "output_media"));
+    }
+    Ok(())
+}
+/// Whether Chat and Messages must refuse to end a stream on this terminal response. A reason
+/// nobody has named is no failure: the answer ends as it does when it isn't streamed.
+pub(crate) fn ended_unsuccessfully(kind: &str, response: &Value) -> bool {
+    matches!(
+        response["termination"]["reason"].as_str(),
+        Some("error" | "cancelled")
+    ) || kind == "response.incomplete" && ended_unexplained(response)
 }
 pub(crate) fn object<'a>(
     value: &'a Value,

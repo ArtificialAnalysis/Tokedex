@@ -42,7 +42,7 @@ import { createLeakReportPlane, REPORT_COMPROMISED_PATH, type LeakReportPlane } 
 import { createObservabilityReadAccess } from './observability-access.js';
 import { ROUTE_TABLE } from './route-table.js';
 import type { AccessRuntime } from './runtime.js';
-import { DEFAULT_WORKSPACE_ID, keyPreviewResource, registerWorkspaceRoutes, workspaceResource, workspaceSpendResource } from './workspaces/index.js';
+import { keyPreviewResource, registerWorkspaceRoutes, workspaceResource, workspaceSpendResource } from './workspaces/index.js';
 import { createLimitsControlApi } from '../limits/control-api.js';
 import { readSpendAlertsConfig } from './alerts/config.js';
 import { createSpendAlertsPlane, type SpendAlertsOptions, type SpendAlertsPlane } from './alerts/plane.js';
@@ -321,7 +321,7 @@ export async function createAccessControlPlane(runtime: AccessRuntime, options: 
     scim,
     sessions,
     guards,
-    identity: identity as IdentityContext,
+    identity,
     leakReport,
     dashboard: (assets) => ({
       headers: dashboardSecurityHeaders(assets),

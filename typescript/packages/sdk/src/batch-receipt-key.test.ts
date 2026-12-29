@@ -6,7 +6,7 @@ import { it, onTestFinished } from 'vitest';
 import { localBatchReceiptSecret } from './batch-receipt-key.js';
 import { BatchClientError, embeddedBatches } from './batch.js';
 
-it('creates one private key across concurrent first uses and refuses unsafe local state before dispatch', async (t) => {
+it('creates one private key across concurrent first uses and refuses unsafe local state before dispatch', async () => {
   const root = await mkdtemp(join(tmpdir(), 'sdk-batch-key-'));
   const oldState = process.env.XDG_STATE_HOME;
   const oldSecret = process.env.TOKEDEX_BATCH_RECEIPT_SECRET;

@@ -34,12 +34,10 @@ import {
   formatUtc,
   parsePriceRates,
   isObject,
-  keyFilterParams,
   keyListFiltersOf,
   list,
   meAllows,
   meHolds,
-  NO_KEY_FILTERS,
   ROLE_ASSIGNMENTS_LIMIT,
   ROLE_EXPECTED_LIMIT,
   obj,
@@ -1309,8 +1307,7 @@ export interface PolicyLayerForm {
   readonly providers?: readonly string[] | null;
   readonly maxKeyLifetimeDays: string;
   readonly keyRpmMax: string;
-  readonly keyBudgetMaxWindow: string;
-  readonly keyBudgetMaxLimit: string;
+  readonly keyBudgetMax: BudgetForm;
 }
 
 export function policyLayerForm(layer: PolicyLayerView): PolicyLayerForm {
@@ -1319,8 +1316,7 @@ export function policyLayerForm(layer: PolicyLayerView): PolicyLayerForm {
     providers: layer.providers === undefined ? null : [...layer.providers],
     maxKeyLifetimeDays: layer.maxKeyLifetimeDays === undefined ? '' : String(layer.maxKeyLifetimeDays),
     keyRpmMax: layer.keyRpmMax === undefined ? '' : String(layer.keyRpmMax),
-    keyBudgetMaxWindow: layer.keyBudgetMax?.window ?? 'month',
-    keyBudgetMaxLimit: layer.keyBudgetMax?.limit ?? '',
+    keyBudgetMax: budgetForm(layer.keyBudgetMax ?? null),
   };
 }
 
@@ -1341,7 +1337,7 @@ export function policyLayerProblems(form: PolicyLayerForm): Readonly<Record<stri
   if (form.providers !== undefined && form.providers !== null && form.providers.length === 0) problems['providers'] = 'Choose at least one provider, or allow every provider.';
   if (form.maxKeyLifetimeDays.trim() !== '' && wholeNumber(form.maxKeyLifetimeDays, 1, 3650) === null) problems['maxKeyLifetimeDays'] = 'A number of days from 1 to 3650.';
   if (form.keyRpmMax.trim() !== '' && wholeNumber(form.keyRpmMax, 1, 1_000_000) === null) problems['keyRpmMax'] = 'A whole number of requests a minute.';
-  if (form.keyBudgetMaxLimit.trim() !== '' && usdInput(form.keyBudgetMaxLimit) === null) problems['keyBudgetMaxLimit'] = 'A dollar amount such as 50 or 12.50.';
+  if (form.keyBudgetMax.amount.trim() !== '' && usdInput(form.keyBudgetMax.amount) === null) problems['keyBudgetMax'] = 'A dollar amount such as 50 or 12.50.';
   return problems;
 }
 
@@ -1362,13 +1358,13 @@ export function policyChangeSnapshot(body: unknown): string {
 export function policyLayerBody(form: PolicyLayerForm): Fields {
   const days = wholeNumber(form.maxKeyLifetimeDays, 1, 3650);
   const rpm = wholeNumber(form.keyRpmMax, 1, 1_000_000);
-  const cap = usdInput(form.keyBudgetMaxLimit);
+  const cap = budgetBody(form.keyBudgetMax);
   return {
     ...(form.models === null ? {} : { models: [...form.models] }),
     ...(form.providers === undefined || form.providers === null ? {} : { providers: [...form.providers] }),
     ...(days === null ? {} : { maxKeyLifetimeDays: days }),
     ...(rpm === null ? {} : { keyRpmMax: rpm }),
-    ...(cap === null ? {} : { keyBudgetMax: { window: form.keyBudgetMaxWindow, limit: cap } }),
+    ...(cap === null ? {} : { keyBudgetMax: cap }),
   };
 }
 
@@ -2198,7 +2194,7 @@ function samePlaced(read: Pick<UserView, 'assignments'>, fresh: Pick<UserView, '
   const placed = (user: Pick<UserView, 'assignments'>) =>
     JSON.stringify(user.assignments
       .filter((assignment) => body.places === undefined || body.places.some((place) => (place['workspaceId'] ?? '') === (assignment.scope['workspaceId'] ?? '')))
-      .map((assignment) => [assignment.id, assignment.role, assignment.expiresAt])
+      .map((assignment) => JSON.stringify([assignment.id, assignment.role, assignment.expiresAt]))
       .sort());
   return placed(read) === placed(fresh);
 }
@@ -3312,6 +3308,36 @@ export function accessEntriesOf(user: Pick<UserView, 'assignments'>): readonly A
     if (held === undefined || ROLE_RANK[role] > ROLE_RANK[held.role]) entries.set(workspaceId, { workspaceId, role, expiresAt: assignment.expiresAt, assignmentId: assignment.id });
   }
   return [...entries.values()];
+}
+
+/** What the access editor shows and edits: an org role, each workspace's role, and when the person was read. */
+export interface AccessEdit {
+  readonly startedAt: number;
+  readonly orgRole: OrgRole | null;
+  readonly entries: readonly AccessEntry[];
+}
+
+/** The access editor as it starts from a person read at `startedAt`. */
+export function accessEditOf(user: Pick<UserView, 'assignments'>, startedAt: number): AccessEdit {
+  return { startedAt, orgRole: accessOrgRoleOf(user, startedAt), entries: accessEntriesOf(user) };
+}
+
+/**
+ * What the access editor shows once the person is read again: an org role, or
+ * a role in a workspace, changed since `from` (what was last read or saved)
+ * stays as edited, and everything else is as just read. A role edited in a
+ * workspace the person has since been taken out of goes with it.
+ */
+export function keepAccessEdits(shown: AccessEdit, from: AccessEdit, read: AccessEdit): AccessEdit {
+  const roleIn = (edit: AccessEdit, workspaceId: string) => edit.entries.find((entry) => entry.workspaceId === workspaceId)?.role;
+  const edited = (workspaceId: string) => roleIn(shown, workspaceId) !== roleIn(from, workspaceId);
+  const kept = read.entries.flatMap((entry) => {
+    if (!edited(entry.workspaceId)) return [entry];
+    const role = roleIn(shown, entry.workspaceId);
+    return role === undefined ? [] : [{ ...entry, role }];
+  });
+  const added = shown.entries.filter(({ workspaceId }) => roleIn(from, workspaceId) === undefined && roleIn(read, workspaceId) === undefined);
+  return { startedAt: read.startedAt, orgRole: shown.orgRole === from.orgRole ? read.orgRole : shown.orgRole, entries: [...kept, ...added] };
 }
 
 /** The access editor's Ends cell: "Never", the day a role ends, or "Ended 2026-10-03" for one that has. */

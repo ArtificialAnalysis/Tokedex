@@ -18,16 +18,13 @@ import {
   createCanonicalIdGenerator,
   encodingProviderRequest,
   providerEgressContext,
-  type CanonicalResponse,
   type CanonicalResponseRequest,
-  type JsonObject,
   type ModelInvocationResult,
   type ModelStreamEvent,
   type ProviderIngressContext,
   type ProviderProfile,
 } from '@tokedex/core/ir';
 import {
-  COHERE_CHAT_EXTENSION,
   COHERE_PROFILE,
   analyzeCohereRequest,
   createCohereStreamDecoder,
@@ -41,7 +38,7 @@ import {
   networkErrorSubkind,
   parseProviderJsonResponse,
   parseRetryAfterMs,
-  readBoundedResponseText,
+  readBoundedResponseBody, readNotFoundBody,
   requestAuthorization,
   snapshotHeaders,
   staticRequestAuthorizer,
@@ -129,7 +126,7 @@ function createCohereClient(opts: CohereOptions, requestGuard?: CompiledRequestG
 
   async function post(request: CanonicalResponseRequest, body: unknown, ctx: RequestContext, stream: boolean): Promise<{ res: Response; auth: RequestAuthorization }> {
     const serialized = serialize(body);
-    const auth = await requestAuthorization(authorize, baseUrl, headerSecrets);
+    const auth = requestAuthorization(authorize, baseUrl, headerSecrets);
     let res: Response;
     try {
       const headers = await auth.headers({ method: 'POST', url, headers: { ...extraHeaders, 'Content-Type': 'application/json', Accept: stream ? 'text/event-stream' : 'application/json' }, body: serialized }, ctx.signal);
@@ -279,7 +276,7 @@ function validateBaseUrl(value: string): string {
 // Provider-owned prose classifies the failure and rides on `upstream`,
 // scrubbed of every value this client sent; `message` stays our own.
 async function cohereHttpError(res: Response, model: string, secrets: ReadonlyArray<string | undefined>): Promise<ProviderError> {
-  const text = await readBoundedResponseText(res, { maximumBytes: MAX_ERROR_BODY_BYTES, deadlineMs: ERROR_BODY_READ_DEADLINE_MS });
+  const { text, complete } = res.status === 404 ? await readNotFoundBody(res) : await readBoundedResponseBody(res, { maximumBytes: MAX_ERROR_BODY_BYTES, deadlineMs: ERROR_BODY_READ_DEADLINE_MS });
   let message = text;
   try {
     const body: unknown = text === '' ? undefined : JSON.parse(text);
@@ -294,7 +291,7 @@ async function cohereHttpError(res: Response, model: string, secrets: ReadonlyAr
     kind: 'Provider', subkind, provider: PROVIDER, model, statusCode: res.status,
     clientSafeDetail: `provider returned HTTP ${res.status}`,
     message: 'cohere: provider request failed',
-    upstream: upstreamErrorBody(res.status, text, secrets),
+    ...(res.status !== 404 || complete ? { upstream: upstreamErrorBody(res.status, text, secrets, model) } : {}),
     ...(!redirected && (res.status === 401 || res.status === 498) ? { credentialFault: true as const } : {}),
     ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
   }, secrets));

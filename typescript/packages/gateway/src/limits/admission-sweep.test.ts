@@ -37,7 +37,7 @@ function dispatch(admission: Admission): void {
 }
 
 describe('limits gate: the sweep for admissions the gateway never finished', () => {
-  it('finishes one admitted an hour ago, charging its attempt its bound and freeing its slot, and leaves a live one alone', async (t) => {
+  it('finishes one admitted an hour ago, charging its attempt its bound and freeing its slot, and leaves a live one alone', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     // node:test put its mock timers back after each case; so does this.
     onTestFinished(() => { vi.useRealTimers(); });

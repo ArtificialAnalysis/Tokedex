@@ -11,7 +11,6 @@ import {
   codeModeExecDeclared,
 } from "../clients/codex-code-mode.ts";
 import {
-  COPILOT_SHELL_TOOL,
   FINISH_TOOLS,
   finishCallArguments,
   finishCallText,
@@ -85,10 +84,7 @@ const TOOL_CALL_ARGUMENTS = new Map<
   (shell: ShellCommand) => Record<string, unknown>
 >([
   ["Bash", ({ command, description }) => ({ command, description })],
-  [
-    COPILOT_SHELL_TOOL,
-    ({ command, description }) => ({ command, description }),
-  ],
+  ["bash", ({ command, description }) => ({ command, description })],
   [
     "exec_command",
     ({ command, maxOutputTokens }) => ({

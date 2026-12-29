@@ -40,13 +40,6 @@ describe('responses decodeRequest: parallel_tool_calls sources to parallelToolCa
   });
 });
 
-// ── Colocated unit coverage for the Responses input-item parser + side-band ──
-// This decoder is the most complex of the three (an ordered input-item stream
-// plus a stateful decode side-band) and previously had NO colocated coverage of
-// its core surface. The gateway ingress suite exercises it transitively
-// (parseResponsesRequest delegates to this decodeRequest), but the codec is a
-// standalone published package — these pin the parser at its own boundary.
-
 describe('responses decodeRequest: validation + simple input', () => {
   it('rejects a non-object body and a missing / empty model', () => {
     assert.throws(() => decodeRequest(null), /must be a JSON object/);

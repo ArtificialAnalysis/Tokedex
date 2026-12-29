@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "parity-call-options.v1",
+  "comment": "One call of each SDK operation that reaches a provider, for the tests that every call option holds on every one of them. `lossy` adds what the provider can only approximate, which `strict` refuses. An operation without `lossy` has nothing for `strict` to refuse.",
+  "ownerKey": "virtual:01J00000000000000000000PAR",
+  "credentials": { "ANTHROPIC_API_KEY": "obvious-offline-fixture-key", "GEMINI_API_KEY": "obvious-offline-fixture-key", "OPENAI_API_KEY": "obvious-offline-fixture-key" },
+  "operations": {
+    "chat.completions.create": {
+      "authority": "native",
+      "body": { "model": "fixture-messages", "messages": [{ "role": "user", "content": "Reply ready." }] },
+      "lossy": { "tools": [{ "type": "custom", "custom": { "name": "patch" } }] }
+    },
+    "chat.completions.stream": {
+      "authority": "native",
+      "body": { "model": "fixture-messages", "messages": [{ "role": "user", "content": "Reply ready." }] },
+      "lossy": { "tools": [{ "type": "custom", "custom": { "name": "patch" } }] }
+    },
+    "responses.create": {
+      "authority": "native",
+      "body": { "model": "fixture-messages", "input": "Reply ready." },
+      "lossy": { "tools": [{ "type": "custom", "name": "patch" }] }
+    },
+    "responses.stream": {
+      "authority": "native",
+      "body": { "model": "fixture-messages", "input": "Reply ready." },
+      "lossy": { "tools": [{ "type": "custom", "name": "patch" }] }
+    },
+    "responses.parse": {
+      "authority": "native",
+      "body": { "model": "fixture-messages", "input": "Reply ready." },
+      "lossy": { "tools": [{ "type": "custom", "name": "patch" }] }
+    },
+    "messages.create": {
+      "authority": "native",
+      "body": { "model": "fixture-messages", "max_tokens": 4096, "messages": [{ "role": "user", "content": "Reply ready." }] },
+      "lossy": { "tools": [{ "type": "web_search_20250305", "name": "web_search" }] }
+    },
+    "messages.stream": {
+      "authority": "native",
+      "body": { "model": "fixture-messages", "max_tokens": 4096, "messages": [{ "role": "user", "content": "Reply ready." }] },
+      "lossy": { "tools": [{ "type": "web_search_20250305", "name": "web_search" }] }
+    },
+    "messages.count_tokens": {
+      "authority": "native",
+      "body": { "model": "fixture-messages", "messages": [{ "role": "user", "content": "Reply ready." }] },
+      "lossy": { "tools": [{ "type": "web_search_20250305", "name": "web_search" }] }
+    },
+    "generate_content.create": {
+      "authority": "native",
+      "body": { "model": "fixture-gemini", "contents": [{ "role": "user", "parts": [{ "text": "Reply ready." }] }] }
+    },
+    "generate_content.stream": {
+      "authority": "native",
+      "body": { "model": "fixture-gemini", "contents": [{ "role": "user", "parts": [{ "text": "Reply ready." }] }] }
+    },
+    "run_tools": {
+      "authority": "native",
+      "body": { "model": "fixture-responses" },
+      "lossy": { "seed": 7 }
+    },
+    "stream_tools": {
+      "authority": "native",
+      "body": { "model": "fixture-responses" },
+      "lossy": { "seed": 7 }
+    },
+    "batches.create": {
+      "authority": "batches-openai",
+      "body": {
+        "model": "sdk-qualification-0c798b57ba7fac11b6e9c98a5519e543",
+        "clientDialectId": "openai.responses",
+        "operation": "responses",
+        "items": [{ "customId": "one", "body": { "input": "Reply ready.", "max_output_tokens": 64 } }]
+      }
+    }
+  }
+}

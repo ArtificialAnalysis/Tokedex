@@ -4,6 +4,8 @@ import { ConfigurationError, StructuredOutputError } from '../errors.js';
 import type { ResponseFormat } from '../types.js';
 import { zodToStrictJsonSchema } from './json-schema.js';
 
+export { acceptsClosedSchema } from './json-schema.js';
+
 type JsonSchemaResponseFormat = Exclude<ResponseFormat, 'text' | 'json'>;
 
 /** A schema paired with the response format that asks the provider for it. */

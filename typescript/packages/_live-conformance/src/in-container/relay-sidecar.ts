@@ -42,7 +42,7 @@ export async function main(
 ): Promise<Server> {
   if (!Number.isInteger(input.port) || !input.upstream)
     throw new Error("sealed Docker relay sidecar is incomplete");
-  const server = createServer(async (request, response) => {
+  const server = createServer((request, response) => void (async () => {
     let step = "reading the request";
     try {
       const chunks: Buffer[] = [];
@@ -84,7 +84,7 @@ export async function main(
       log(`relay sidecar: ${step} failed: ${failureText(error)}\n`);
       response.writeHead(502).end("relay upstream unavailable");
     }
-  });
+  })());
   if (input.neverListen) {
     const timer = setInterval(() => {}, 1_000);
     server.once("close", () => clearInterval(timer));

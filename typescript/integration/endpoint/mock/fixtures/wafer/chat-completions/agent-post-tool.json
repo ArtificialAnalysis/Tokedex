@@ -107,6 +107,51 @@
       },
       "status": 200
     },
+    "Kimi-K3.1-Pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 163586,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731\n97 is prime.",
+              "reasoning_content": "I have output. I'll respond exact marker + statement 97 is prime. Could be \"AA_MATRIX_TOOL_731\\n97 is prime.\" This satisfies. No extra.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_902ccbee17643361",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 57,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "Kimi-K3.1-Pro",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen3.8-27B": {
       "body": {
         "choices": [

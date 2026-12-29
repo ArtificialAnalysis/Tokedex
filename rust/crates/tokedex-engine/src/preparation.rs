@@ -2,17 +2,16 @@
 use crate::config::CallOptions;
 use crate::continuation::{
     ContinuationStoreError, MAX_RESPONSE_CONTINUATION_RECORD_BYTES, ResponseReservation,
-    stores_response,
+    holds_provider_state, sent_keyed_replay_state, stores_response,
 };
 use crate::engine::CompiledEngine;
 use crate::error::{EngineError, GatewayError, GatewayErrorKind, config, gateway};
 use crate::routing::{Target, prefer_context_fits, preservation_association};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use tokedex_codecs::canonical::unsupported;
+use tokedex_codecs::canonical::{encrypted_reasoning_requested, unsupported};
 use tokedex_core::continuation::{ContinuationLeaseLookup, ContinuationLookupKey};
-use tokedex_core::errors::RouterError;
-use tokedex_core::ir::{CanonicalResponseRequest, validate_request};
+use tokedex_core::ir::{CanonicalResponseRequest, echoes_tool_call, validate_request};
 
 pub(super) struct Prepared {
     pub(super) request: Value,
@@ -57,6 +56,18 @@ impl Prepared {
     }
 }
 
+pub(crate) fn requested_fidelity(
+    request: Option<tokedex_core::ir::FidelityPolicy>,
+    options: Option<tokedex_core::ir::FidelityPolicy>,
+) -> tokedex_core::ir::FidelityPolicy {
+    use tokedex_core::ir::FidelityPolicy;
+    if request == Some(FidelityPolicy::Strict) || options == Some(FidelityPolicy::Strict) {
+        FidelityPolicy::Strict
+    } else {
+        FidelityPolicy::BestEffort
+    }
+}
+
 impl CompiledEngine {
     pub(super) async fn prepare(
         &self,
@@ -80,7 +91,11 @@ impl CompiledEngine {
                 tokedex_core::ir::Presence::Absent | tokedex_core::ir::Presence::Value(1)
             )
         {
-            return Err(config("Router resources require candidateCount to be 1"));
+            return Err(unsupported(
+                "$.candidateCount",
+                "Router resources require candidateCount to be 1",
+            )
+            .into());
         }
         if request.background == tokedex_core::ir::Presence::Value(true)
             || request
@@ -101,13 +116,7 @@ impl CompiledEngine {
         let mut request = serde_json::to_value(request)
             .map_err(|_| config("cannot serialize canonical request"))?;
         request = tokedex_codecs::inline_data::with_inline_data_urls(&request);
-        if request["fidelity"] == "strict"
-            || options.fidelity == Some(tokedex_core::ir::FidelityPolicy::Strict)
-        {
-            request["fidelity"] = json!("strict");
-        } else if let Some(fidelity) = options.fidelity {
-            request["fidelity"] = json!(fidelity);
-        }
+        request["fidelity"] = json!(requested_fidelity(original.fidelity, options.fidelity));
         let model = request["model"]
             .as_str()
             .filter(|m| !m.trim().is_empty())
@@ -115,10 +124,15 @@ impl CompiledEngine {
             .to_owned();
         // The caller's order is checked before anything else names a provider.
         let order = self.call_provider_order(&model, options.provider_order.as_deref())?;
+        if crate::search_replay::raw_signed(&request) {
+            self.check_search_origin(
+                &model,
+                options.client_dialect.as_deref(),
+                options.providers.as_deref(),
+            )?;
+        }
         // Read from the public request, before stored history is loaded.
         let follow_up_request = crate::follow_up::is_follow_up_turn(&request);
-        // A ModelGroup request naming no policy leaves it unset, so each
-        // candidate admits it under its own Group's default, as a direct request.
         let public_input = request["input"].as_array().cloned().unwrap_or_else(|| {
             vec![json!({"type":"message","role":"user","content":request["input"]})]
         });
@@ -214,12 +228,10 @@ impl CompiledEngine {
         let mut history = if let Some(text) = request["input"].as_str() {
             vec![json!({"type":"message","role":"user","content":text})]
         } else {
-            request["input"].as_array().cloned().ok_or_else(|| {
-                gateway(
-                    GatewayErrorKind::BadRequest,
-                    "input must be text or ordered items",
-                )
-            })?
+            request["input"]
+                .as_array()
+                .cloned()
+                .ok_or_else(|| unsupported("$.input", "input must be text or ordered items"))?
         };
         let previous = request["previousResponseId"].as_str().map(str::to_owned);
         let reservation = uuid::Uuid::new_v4().to_string();
@@ -399,19 +411,18 @@ impl CompiledEngine {
             for replay in lease.replay_items.iter().flatten() {
                 for item in &mut history {
                     if item["type"] == "function_call" && item["callId"] == replay.call_id {
-                        let same_arguments = item["arguments"].as_str().is_some_and(|arguments| {
-                            arguments == replay.arguments
-                                || serde_json::from_str::<Value>(arguments)
-                                    .ok()
-                                    .zip(serde_json::from_str::<Value>(&replay.arguments).ok())
-                                    .is_some_and(|(a, b)| a == b)
-                        });
-                        if item["name"] != replay.name || !same_arguments {
+                        if !echoes_tool_call(
+                            item,
+                            &replay.name,
+                            &replay.arguments,
+                            &request["tools"],
+                        ) {
                             return Err(gateway(
                                 GatewayErrorKind::BadRequest,
                                 "replayed tool call does not match its leased identity and arguments",
                             ));
                         }
+                        item["arguments"] = json!(replay.arguments);
                         item["providerState"] = serde_json::to_value(&replay.provider_state)
                             .map_err(|_| config("invalid leased replay state"))?;
                     }
@@ -419,48 +430,7 @@ impl CompiledEngine {
             }
         }
         if leases.is_empty() && !lease_lookup.keys.is_empty() {
-            // The accounts this request can reach: a provider pin narrows them, as it narrows the
-            // targets below, so a turn pinned to one host may carry another host's replay state.
-            let pin = options.providers.as_deref();
-            let distinct: BTreeSet<_> = targets
-                .iter()
-                .filter(|target| {
-                    pin.is_none_or(|pin| {
-                        pin.iter()
-                            .any(|id| target.deployment["providerId"].as_str() == Some(id.as_str()))
-                    })
-                })
-                .filter_map(|target| {
-                    target.deployment["credentialResolverRef"]["reference"].as_str()
-                })
-                .collect();
-            // A Group whose members span continuation domains retries a refused
-            // signature on another member, so client-held state reaches the host
-            // that signed it, whichever credential that host reads.
-            let signer_retried = self.model_group(&model).is_none()
-                && !targets.is_empty()
-                && targets.iter().all(|target| {
-                    crate::vertex_hosts::members_span_continuation_domains(
-                        &self.inner.catalogue,
-                        &target.group,
-                    )
-                });
-            if distinct.len() > 1
-                && !signer_retried
-                && history.iter().any(|item| {
-                    item.get("providerState").is_some()
-                        || item["content"]
-                            .as_array()
-                            .into_iter()
-                            .flatten()
-                            .any(|part| part.get("providerState").is_some())
-                })
-            {
-                return Err(gateway(
-                    GatewayErrorKind::BadRequest,
-                    "unleased provider replay state spans more than one credential account",
-                ));
-            }
+            self.admit_unleased_state(&request, &history, &targets, options.providers.as_deref())?;
         }
         if let Some(delta) = native_delta {
             request["input"] = json!(delta);
@@ -484,28 +454,34 @@ impl CompiledEngine {
                 .into());
             }
         }
-        self.bind_file_references(
-            &model,
-            (chat, options.client_dialect.as_deref()),
-            &request,
-            &mut targets,
-            previous.is_some() || !leases.is_empty(),
-            options.providers.as_deref(),
-        )?;
-        if previous.is_none() && lease_lookup.keys.is_empty() {
-            targets = self.with_fallback_targets(&model, targets);
+        let pinned = previous.is_some() || !leases.is_empty();
+        let bind_files = |targets: &mut Vec<Target>| {
             self.bind_file_references(
                 &model,
                 (chat, options.client_dialect.as_deref()),
                 &request,
-                &mut targets,
-                false,
+                targets,
+                pinned,
                 options.providers.as_deref(),
-            )?;
+            )
+        };
+        // An unpinned ModelGroup owes each candidate its input refusal first.
+        // Binding still checks ownership across the entire structural graph.
+        let model_group = self.model_group(&model);
+        let after_admission = !pinned && model_group.is_some();
+        if !after_admission {
+            bind_files(&mut targets)?;
+        }
+        if previous.is_none() && lease_lookup.keys.is_empty() {
+            targets = self.with_fallback_targets(&model, targets);
+            if !after_admission {
+                bind_files(&mut targets)?;
+            }
         }
         // The caller's order ranks each Group's targets; the pin then narrows
         // every target it could reach, roots and fallbacks alike.
-        let targets = crate::provider_pin::order_targets(targets, order.as_deref());
+        let targets = crate::provider_pin::order_targets(targets, order.as_deref(), self.now_ms());
+        let targets = crate::routing::honouring_first(&self.inner.catalogue, targets, &request);
         let targets = self.pin_targets(
             &model,
             targets,
@@ -519,11 +495,11 @@ impl CompiledEngine {
                 {
                     return Err(unsupported(&path, reason).into());
                 }
-                self.prepare_member_request(
+                self.prepare_member_for_call(
                     &request,
                     target,
                     native_preservation.is_some(),
-                    options.messages_request.is_some(),
+                    options.messages_request.as_deref(),
                 )
                 .map(|_| ())
             },
@@ -531,20 +507,18 @@ impl CompiledEngine {
         // Local admission and unavailable credentials do not consume native attempts.
         // The first refusal, by authored order then by target order, from a
         // member this call cannot dispatch to and from one it can.
-        let mut refusal: Option<((usize, usize), EngineError)> = None;
-        let mut ready_refusal: Option<((usize, usize), EngineError)> = None;
+        let mut refusal: Option<Refusal> = None;
+        let mut ready_refusal: Option<Refusal> = None;
         let input_too_large = serde_json::to_vec(&history)
             .map_err(|_| config("cannot encode continuation history"))?
             .len()
             > MAX_RESPONSE_CONTINUATION_RECORD_BYTES;
-        let model_group = self.model_group(&model);
         let hosted_routing = self
             .inner
             .custom
             .get(&model)
             .and_then(|group| group.routing.as_ref());
         let authored = model_group.and_then(|group| group["models"].as_array());
-        let mut refused = 0;
         let mut storage_refusal = false;
         let mut passed_over = None;
         let mut reported = BTreeMap::new();
@@ -567,11 +541,11 @@ impl CompiledEngine {
                 }
                 continue;
             }
-            match self.prepare_member_request(
+            match self.prepare_member_for_call(
                 &request,
                 &target,
                 native_preservation.is_some(),
-                options.messages_request.is_some(),
+                options.messages_request.as_deref(),
             ) {
                 Ok((_, decision)) => {
                     if input_too_large
@@ -592,8 +566,7 @@ impl CompiledEngine {
                     }
                     prepared.push(target);
                 }
-                Err(error) if matches!(&error, EngineError::Router(error) if matches!(error.as_ref(), RouterError::FidelityError(_))) =>
-                {
+                Err(error) if error.candidate_refusal() => {
                     if !root {
                         continue;
                     }
@@ -604,7 +577,6 @@ impl CompiledEngine {
                             })
                         })
                         .unwrap_or(usize::MAX);
-                    refused += 1;
                     let ready = crate::routing::custom_server(&target)
                         || self.credential_ready(&target.deployment);
                     let first = if ready {
@@ -612,12 +584,15 @@ impl CompiledEngine {
                     } else {
                         &mut refusal
                     };
-                    if first.as_ref().is_none_or(|(at, _)| (order, refused) < *at) {
-                        *first = Some(((order, refused), error));
+                    if first.as_ref().is_none_or(|(at, _)| order < *at) {
+                        *first = Some((order, error));
                     }
                 }
                 Err(error) => return Err(error),
             }
+        }
+        if after_admission && !prepared.is_empty() {
+            bind_files(&mut prepared)?;
         }
         // As in TypeScript, only a resolved lease pins; unleased tool results are fitted.
         let fits_context = previous.is_none() && leases.is_empty() && native_preservation.is_none();
@@ -641,25 +616,14 @@ impl CompiledEngine {
             {
                 return Err(unsupported(&path, reason).into());
             }
-            // Where admitting members lack credentials, the members this call
-            // can dispatch to refused the request, so the first of them answers
-            // for it, not the missing keys. Otherwise the first refusal does.
-            let answer = if unready {
-                ready_refusal
-            } else {
-                match (refusal, ready_refusal) {
-                    (Some(other), Some(ready)) => {
-                        Some(if other.0 < ready.0 { other } else { ready })
-                    }
-                    (other, ready) => other.or(ready),
-                }
-            };
-            return Err(answer.map(|(_, error)| error).unwrap_or_else(|| {
-                gateway(
-                    GatewayErrorKind::NotFound,
-                    "no compatible deployment with available credentials",
-                )
-            }));
+            return Err(
+                first_refusal(unready, refusal, ready_refusal).unwrap_or_else(|| {
+                    gateway(
+                        GatewayErrorKind::NotFound,
+                        "no compatible deployment with available credentials",
+                    )
+                }),
+            );
         }
         let max_attempts = model_group
             .and_then(|group| group["maxRequestNativeAttempts"].as_u64())
@@ -757,19 +721,91 @@ impl CompiledEngine {
             on_served: options.on_served.clone(),
         })
     }
+
+    /// Refuses client-held provider state when more than one credential account
+    /// would be sent it: whether a provider takes it under another key is
+    /// unproven. A target that cannot read the state never gets it, and one
+    /// that takes it under any key has nothing to prove.
+    fn admit_unleased_state(
+        &self,
+        request: &Value,
+        history: &[Value],
+        targets: &[Target],
+        pin: Option<&[String]>,
+    ) -> Result<(), EngineError> {
+        let held: Vec<_> = history
+            .iter()
+            .chain(request["instructions"].as_array().into_iter().flatten())
+            .filter(|item| holds_provider_state(item))
+            .collect();
+        if held.is_empty() {
+            return Ok(());
+        }
+        // The accounts this request can reach: a provider pin narrows them, as it narrows the
+        // targets later, so a turn pinned to one host may carry another host's replay state.
+        let account = |target: &'_ Target| {
+            pin.is_none_or(|pin| {
+                pin.iter()
+                    .any(|id| target.deployment["providerId"].as_str() == Some(id.as_str()))
+            })
+            .then(|| target.deployment["credentialResolverRef"]["reference"].as_str())
+            .flatten()
+            .map(str::to_owned)
+        };
+        let mut readers = Vec::new();
+        for group in targets.chunk_by(|a, b| a.group["groupId"] == b.group["groupId"]) {
+            let accounts: BTreeSet<_> = group.iter().filter_map(account).collect();
+            // A Group whose members span continuation domains retries a refused
+            // signature on another member, so client-held state reaches the host
+            // that signed it, whichever credential that host reads: one reader.
+            let spans = crate::vertex_hosts::members_span_continuation_domains(
+                &self.inner.catalogue,
+                &group[0].group,
+            );
+            for target in group {
+                let Some(account) = account(target) else {
+                    continue;
+                };
+                let reader = if spans {
+                    accounts.clone()
+                } else {
+                    BTreeSet::from([account])
+                };
+                readers.push((target.slice()?, reader));
+            }
+        }
+        let include_requested = encrypted_reasoning_requested(request);
+        let keyless_domains = &self.inner.catalogue.facts()["anthropic"]["keylessThinkingDomains"];
+        let several = held.iter().any(|item| {
+            let sent: BTreeSet<_> = readers
+                .iter()
+                .filter(|(slice, _)| {
+                    sent_keyed_replay_state(slice, item, include_requested, keyless_domains)
+                })
+                .map(|(_, reader)| reader)
+                .collect();
+            sent.len() > 1
+        });
+        if several {
+            return Err(gateway(
+                GatewayErrorKind::BadRequest,
+                "unleased provider replay state spans more than one credential account",
+            ));
+        }
+        Ok(())
+    }
 }
 
 type TargetIdentity = (String, String, Vec<(String, String)>);
-type ReportedSet = BTreeSet<(String, String, String)>;
+type ReportedSet = BTreeSet<(String, String)>;
 
 /// The prepared candidates that dispatch, in order, and whether a root lacked
 /// its credential.
 ///
 /// Context fitting chooses first, among the ready roots. With `stable`, the
-/// first root it keeps fixes the degradations a Group request reports: a retry or
-/// fallback goes only to a member that would report the same, and one that
-/// would not is dropped before `ready` reads its credential or any hook sees
-/// it, so the report never changes between attempts.
+/// first root it keeps fixes what a Group request may lose: a retry or fallback
+/// goes only to a member that loses the same, and one that does not is dropped
+/// before `ready` reads its credential or any hook sees it.
 fn select_ready(
     prepared: Vec<Target>,
     reported: &BTreeMap<TargetIdentity, ReportedSet>,
@@ -843,9 +879,82 @@ fn target_identity(target: &Target) -> TargetIdentity {
     )
 }
 
+type Refusal = (usize, EngineError);
+
+/// Where an admitting member lacks credentials, use the ready refusal.
+/// Otherwise keep the first authored candidate, preferring a ready sibling
+/// within that Group when all its members refuse for different reasons.
+fn first_refusal(
+    unready: bool,
+    other: Option<Refusal>,
+    ready: Option<Refusal>,
+) -> Option<EngineError> {
+    if unready {
+        return ready.map(|(_, error)| error);
+    }
+    match (other, ready) {
+        (Some(other), Some(ready)) => {
+            let projection = matches!(&other.1, EngineError::Router(error)
+                if !tokedex_core::errors::is_candidate_local_refusal(error));
+            if other.0 < ready.0 && !projection {
+                Some(other.1)
+            } else {
+                Some(ready.1)
+            }
+        }
+        (other, ready) => other.or(ready).map(|(_, error)| error),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_unavailable_codec_cannot_mask_the_ready_members_refusal() {
+        use tokedex_core::errors::{FidelityError, FidelityPhase, RouterError};
+        let codec = RouterError::FidelityError(FidelityError::new(
+            vec![tokedex_core::ir::unsupported(
+                "$.text.format",
+                "unavailable encoding",
+                None,
+            )],
+            FidelityPhase::Request,
+        ));
+        let stream = || Some((1, unsupported("$.stream", "streaming").into()));
+        let earlier = Some((0, codec.into()));
+        assert!(
+            first_refusal(false, earlier, stream())
+                .unwrap()
+                .to_string()
+                .contains("$.stream")
+        );
+        // Within one Group the ready sibling's reason is actionable.
+        let sibling = Some((1, unsupported("$.reasoning.effort", "effort").into()));
+        assert!(
+            first_refusal(false, sibling, stream())
+                .unwrap()
+                .to_string()
+                .contains("$.stream")
+        );
+        // Across Groups, retain the first authored candidate's refusal.
+        let control = Some((0, unsupported("$.reasoning.effort", "effort").into()));
+        assert!(
+            first_refusal(false, control, stream())
+                .unwrap()
+                .to_string()
+                .contains("$.reasoning.effort")
+        );
+    }
+
+    #[test]
+    fn omitted_fidelity_is_best_effort_and_strict_cannot_be_overridden() {
+        use tokedex_core::ir::FidelityPolicy::{BestEffort, Strict};
+        assert_eq!(requested_fidelity(None, None), BestEffort);
+        assert_eq!(requested_fidelity(None, Some(BestEffort)), BestEffort);
+        assert_eq!(requested_fidelity(Some(BestEffort), Some(Strict)), Strict);
+        assert_eq!(requested_fidelity(Some(Strict), Some(BestEffort)), Strict);
+    }
 
     fn target(member: &str, window: u64, path: &[(&str, &str)]) -> Target {
         Target {
@@ -861,11 +970,7 @@ mod tests {
     }
 
     fn loss() -> ReportedSet {
-        BTreeSet::from([(
-            "fixture-drop".to_owned(),
-            "$.reasoning.summary".to_owned(),
-            "\"omit\"".to_owned(),
-        )])
+        BTreeSet::from([("$.seed".to_owned(), "seed_omitted".to_owned())])
     }
 
     #[test]

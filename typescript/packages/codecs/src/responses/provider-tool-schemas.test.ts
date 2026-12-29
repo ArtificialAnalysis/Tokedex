@@ -1,7 +1,8 @@
 import { it } from 'vitest';
 import assert from 'node:assert/strict';
 
-import { decodeResponsesResponseObject, OPENAI_RESPONSES_PROFILE } from './canonical.js';
+import { decodeResponsesResponseObject } from './provider/decode-response.js';
+import { OPENAI_RESPONSES_PROFILE } from './provider/profile.js';
 
 it('keeps the property names of a function schema the provider returns in a tool list', () => {
   const parameters = { type: 'object', properties: { order_id: { type: 'string' } }, required: ['order_id'], additionalProperties: false };

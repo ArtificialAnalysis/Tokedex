@@ -1,5 +1,7 @@
 import { canonicalJson, type JsonValue } from './canonical-json.js';
-import { ModelGroupFailureClassSchema, RegistryIdSchema, type ModelGroupStrategy, type CompiledModelGroupStrategy } from './schemas.js';
+import { ModelGroupFailureClassSchema } from './model-group-failure-classes.js';
+import { RegistryIdSchema } from './registry-id.js';
+import type { ModelGroupStrategy, CompiledModelGroupStrategy } from './schemas.js';
 
 /** The facts read from the measured variant a member ranks at, each bound to one published index version. */
 export type StrategyMetricFact = 'intelligence' | 'cost-per-task' | 'time-per-task';

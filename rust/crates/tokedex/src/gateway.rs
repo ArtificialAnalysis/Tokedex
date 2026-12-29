@@ -253,6 +253,11 @@ impl Gateway {
         model: Option<&str>,
         options: &RequestOptions,
     ) -> Result<(HttpRequest, HttpResponse), RouterError> {
+        if options.on_response_projection_report.is_some() {
+            return Err(invalid(
+                "gateway mode reports response omissions in the response headers",
+            ));
+        }
         if options.admit_fidelity.is_some() || options.on_fidelity_decision.is_some() {
             return Err(invalid(
                 "gateway mode cannot execute local per-candidate fidelity callbacks",
@@ -371,6 +376,7 @@ impl Gateway {
                     upstream_model,
                     deployment: header("x-tokedex-deployment"),
                     strategy: header("x-tokedex-strategy"),
+                    api_selection: header("x-tokedex-api-selection"),
                 });
             }
         }

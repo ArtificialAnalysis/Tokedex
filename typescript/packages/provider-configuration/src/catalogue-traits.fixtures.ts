@@ -1,7 +1,6 @@
 import type { CatalogueContents } from './catalogue-file.js';
 import type { CompiledDeployment, CompiledDeploymentGroup, CompiledModelGroup } from './schemas.js';
 import type { MessagesNativeBlock } from './native-registry/anthropic-messages.js';
-import { singleWireOperation } from './group-operations.js';
 
 /**
  * Picks catalogue entries by what the catalogue says about them, never by id,
@@ -30,16 +29,17 @@ type MessagesWireField = keyof MessagesNativeBlock['messagesWire'];
 
 const trait = <View>(label: string, test: Trait<View>['test']): Trait<View> => ({ label, test });
 
-const bound = (view: GroupView, behaviorContractId: string) => singleWireOperation(view.group).effectiveBehaviorBindings
-  .some((binding) => binding.behaviorContractId === behaviorContractId);
+const bound = (view: GroupView, ...behaviorContractIds: readonly string[]) => view.group.operations
+  .some((slice) => slice.effectiveBehaviorBindings.some((binding) => behaviorContractIds.includes(binding.behaviorContractId)));
+const IMAGE_INPUT = ['behavior.chat.image-input.v1', 'behavior.responses.image-input.v1'];
 
 const pricedEndpoints = (authority: CatalogueContents) => new Set(
   (authority.modelMetadata?.endpoints ?? []).filter((endpoint) => endpoint.prices !== undefined).map((endpoint) => endpoint.endpointId),
 );
 
 export const traits = {
-  imageInput: trait<GroupView>('image input', (view) => singleWireOperation(view.group).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.chat.image-input.v1' || binding.behaviorContractId === 'behavior.responses.image-input.v1')),
-  textOnly: trait<GroupView>('text-only input', (view) => !singleWireOperation(view.group).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.chat.image-input.v1' || binding.behaviorContractId === 'behavior.responses.image-input.v1')),
+  imageInput: trait<GroupView>('image input', (view) => bound(view, ...IMAGE_INPUT)),
+  textOnly: trait<GroupView>('text-only input', (view) => !bound(view, ...IMAGE_INPUT)),
   fileInput: trait<GroupView>('file input', (view) => bound(view, 'behavior.chat.file-input.v1') || bound(view, 'behavior.responses.file-input.v1')),
   not: (wanted: GroupTrait): GroupTrait => trait(`not ${wanted.label}`, (view, authority) => !wanted.test(view, authority)),
   binds: (behaviorContractId: string): GroupTrait => trait(`binds ${behaviorContractId}`, (view) => bound(view, behaviorContractId)),

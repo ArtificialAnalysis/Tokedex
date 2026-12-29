@@ -1,19 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import type { CanonicalResponse, CanonicalResponseRequest, ModelInvocationResult } from '@tokedex/core/ir';
-import type {
-  CompiledExecutionContext,
-  CompiledGroupInventory,
-  CompiledModelGroupInventory,
-  CompiledProjectedStreamEvent,
-  CompiledServingReceipt,
-} from '../catalogue/compiled-groups.js';
-import {
-  createInMemoryResponseContinuationStore,
-  ResponseContinuationCapacityError,
-  ResponseContinuationStoreUnavailableError,
-  type ReservableResponseContinuationStore,
-} from '../continuation/response-store.js';
+import type { CompiledExecutionContext, CompiledProjectedStreamEvent } from '../host/execution-context.js';
+import type { CompiledGroupInventory, CompiledModelGroupInventory } from '../host/inventory-types.js';
+import type { CompiledServingReceipt } from '../contracts/receipts.js';
+import { createInMemoryResponseContinuationStore, type ReservableResponseContinuationStore } from '../continuation/response-store.js';
+import { ResponseContinuationCapacityError, ResponseContinuationStoreUnavailableError } from '../continuation/response-store-limits.js';
 import type { CompiledEngine } from '../engine.js';
 import { canonicalResponseHistoryRecord, continuationRoot, nativeResponseHandleRecord } from './continuation.js';
 import type { DialectBinding, DialectRoutePlan } from './dialect-bindings.js';
@@ -58,7 +50,7 @@ const response = (overrides: Partial<CanonicalResponse> = {}): CanonicalResponse
   output: [{ type: 'message', id: 'msg_1', assistantMessageId: 'msg_1', role: 'assistant', content: [{ type: 'output_text', text: 'hello', annotations: [] }] }] as never,
   ...overrides,
 });
-const result = (served = response()): ModelInvocationResult => ({ responses: [served], coordinates: [] }) as unknown as ModelInvocationResult;
+const result = (served = response()): ModelInvocationResult => ({ responses: [served], coordinates: [] });
 
 interface StubEngine {
   readonly engine: CompiledEngine;
@@ -123,7 +115,7 @@ function input(overrides: Partial<CompiledServingInput> & { readonly store?: Res
     binding: binding(),
     address: { tenantId: 'tenant', clientDialectId: 'fixture.responses', publicModelId: 'model' },
     target: groupTarget(canonicalGroup),
-    request: { model: 'model', input: 'hi' } as CanonicalResponseRequest,
+    request: { model: 'model', input: 'hi' },
     ownerKey: 'owner',
     exposureScope: { kind: 'unrestricted' },
     continuation: { store: store ?? createInMemoryResponseContinuationStore({ now }), now, ttlMs: 10_000, reservationTtlMs: 5_000 },
@@ -180,7 +172,7 @@ describe('serveCompiled refusals', () => {
 
   it('refuses previous_response_id on a dialect without continuation', async () => {
     await assert.rejects(
-      serveCompiled(input({ binding: binding(false), request: { model: 'model', input: 'hi', previousResponseId: 'resp_old' } as CanonicalResponseRequest })),
+      serveCompiled(input({ binding: binding(false), request: { model: 'model', input: 'hi', previousResponseId: 'resp_old' } })),
       refusedAs('previous-response-unsupported'),
     );
   });
@@ -228,7 +220,7 @@ describe('serveCompiled stored turns', () => {
     const stub = stubEngine({ receipt, served: response({ providerResponseId: 'native_new' }) });
     const session = await serveCompiled(input({
       store, engine: stub.engine, target: groupTarget(nativeGroup),
-      request: { model: 'model', input: 'again', previousResponseId: 'resp_old' } as CanonicalResponseRequest,
+      request: { model: 'model', input: 'again', previousResponseId: 'resp_old' },
     }));
     await session.respond(new AbortController().signal);
     assert.equal(stub.requests[0]!.previousResponseId, 'native_old');
@@ -244,7 +236,7 @@ describe('serveCompiled stored turns', () => {
     })!);
     const stub = stubEngine({ receipt });
     const session = await serveCompiled(input({
-      store, engine: stub.engine, request: { model: 'model', input: 'second', previousResponseId: 'resp_old', store: false } as CanonicalResponseRequest,
+      store, engine: stub.engine, request: { model: 'model', input: 'second', previousResponseId: 'resp_old', store: false },
     }));
     await session.respond(new AbortController().signal);
     const sent = stub.requests[0]!;
@@ -307,6 +299,15 @@ describe('serveCompiled stored turns', () => {
     assert.equal((await inner.get('resp_public', 'owner'))?.compiledNativeHandle?.nativeResponseId, 'native_new');
   });
 
+  it('stores the turn of a router\'s custom member, which only the target names', async () => {
+    const { store, inner } = instrumentedStore();
+    const custom = group({ groupId: 'custom', tenantId: 'operator', configurationRevision: 'sha256:operator', configurationContentDigest: 'sha256:operator' });
+    const session = await serveCompiled(input({ store, engine: stubEngine({ receipt: receiptFor(custom, 'routed', 'routed-group') }).engine,
+      target: { kind: 'model-group', modelGroup, candidates: [canonicalGroup, custom] } }));
+    await session.respond(new AbortController().signal);
+    const stored = (await inner.get('resp_public', 'owner'))?.compiledCanonicalHistory;
+    assert.deepEqual([stored?.tenantId, stored?.configurationRevision, stored?.groupId], ['tenant', 'sha256:revision', 'custom']);
+  });
 
   it('releases the reservation after a commit, and the record stays', async () => {
     const { store, inner, events } = instrumentedStore();
@@ -505,7 +506,7 @@ it('cancels a pending continuation lookup or reservation and releases a late gra
         reserveWrite: async (...args) => { if (phase === 'reserveWrite') await after(); return store.reserveWrite(...args); },
       },
       signal: signal.signal,
-      request: { model: 'model', input: 'hi', ...(phase === 'get' ? { previousResponseId: 'prev' } : {}) } as CanonicalResponseRequest,
+      request: { model: 'model', input: 'hi', ...(phase === 'get' ? { previousResponseId: 'prev' } : {}) },
     }));
     await started;
     signal.abort();

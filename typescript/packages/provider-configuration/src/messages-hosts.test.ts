@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
 
-import { MESSAGES_HOSTS, messagesHost } from './messages-hosts.js';
+import { KEYLESS_THINKING_DOMAINS, MESSAGES_HOSTS, messagesHost } from './messages-hosts.js';
 import { messagesWireNatives } from './native-registry/anthropic-messages.js';
 
 test('the Messages host rows import nothing, so the isolated catalogue build can load them', () => {
@@ -98,4 +98,17 @@ test('the Bitdeer row sends its key, as a bearer, to the origin a probe reached'
     origin: 'https://api-inference.bitdeer.ai', providerTenantId: 'bitdeer-default', credential: 'BITDEER_API_KEY',
     authProfileId: 'bitdeer.bearer', continuationDomainId: 'alibaba.messages.conversation', reportsUnhonouredControls: true,
   });
+});
+
+test('every domain that takes thinking under any key is a Messages host\'s', () => {
+  for (const domain of KEYLESS_THINKING_DOMAINS) assert.ok(MESSAGES_HOSTS.some((host) => host.continuationDomainId === domain), domain);
+  assert.ok(!KEYLESS_THINKING_DOMAINS.includes('anthropic.messages.conversation'), 'Claude checks its signatures');
+});
+
+test('the Together Messages endpoint authenticates with the serverless bearer key', () => {
+  const host = MESSAGES_HOSTS.find(row => row.credential === 'TOGETHERAI_API_KEY');
+  assert.ok(host);
+  assert.equal(host.origin, 'https://api.together.ai');
+  assert.equal(host.authProfileId, 'togetherai.bearer');
+  assert.equal(host.providerApiId, 'togetherai-messages');
 });

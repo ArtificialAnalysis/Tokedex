@@ -1,0 +1,216 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/strict-passes-over-a-member-that-can-t-take-echoed-reasoning-content-back-on-failover-on-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "fixture/chat-signer-second",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            },
+            {
+              "role": "assistant",
+              "content": "Yes.",
+              "reasoning_content": "I checked."
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/minimax-m3--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "accounts/fireworks/models/minimax-m3",
+          "x-tokedex-provider": "fireworks",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "upstream-fixture",
+          "object": "chat.completion",
+          "created": 1767225600,
+          "model": "fixture/chat-signer-second",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "ready λ"
+              },
+              "finish_reason": "stop",
+              "logprobs": null
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 3,
+            "completion_tokens": 2,
+            "total_tokens": 5
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
+      "body": {
+        "model": "MiniMaxAI/MiniMax-M3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          },
+          {
+            "role": "assistant",
+            "content": "Yes.",
+            "reasoning_content": "I checked."
+          },
+          {
+            "role": "user",
+            "content": "Go on."
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
+      "body": {
+        "model": "MiniMaxAI/MiniMax-M3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          },
+          {
+            "role": "assistant",
+            "content": "Yes.",
+            "reasoning_content": "I checked."
+          },
+          {
+            "role": "user",
+            "content": "Go on."
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
+      "body": {
+        "model": "MiniMaxAI/MiniMax-M3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          },
+          {
+            "role": "assistant",
+            "content": "Yes.",
+            "reasoning_content": "I checked."
+          },
+          {
+            "role": "user",
+            "content": "Go on."
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.fireworks.ai/inference/v1/chat/completions",
+      "body": {
+        "model": "accounts/fireworks/models/minimax-m3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          },
+          {
+            "role": "assistant",
+            "content": "Yes.",
+            "reasoning_content": "I checked."
+          },
+          {
+            "role": "user",
+            "content": "Go on."
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": "ready λ",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "upstream-fixture",
+      "model": "fixture/chat-signer-second",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "43d80aa0479b6d91b6f9de00dff6b8282a31794ca1a1ef4e54e3738dee78774f"
+}

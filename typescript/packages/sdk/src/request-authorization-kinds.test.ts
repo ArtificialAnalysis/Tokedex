@@ -21,10 +21,6 @@ vi.mock('@tokedex/engine', async (importOriginal) => {
 const { Router } = await import('./router.js');
 
 const REFERENCE = 'FIXTURE_SERVICE_ACCOUNT_JSON';
-const OAUTH = {
-  type: 'oauth2-jwt-bearer', header: 'authorization', credentialFormat: 'service-account-json.v1', tokenEndpoint: 'https://oauth2.fixture.invalid/token',
-  scope: 'https://scope.fixture.invalid/auth/fixture', assertionLifetimeSeconds: 3600, refreshSkewSeconds: 300, exchangeTimeoutSeconds: 30,
-} as const;
 
 function identity(authProfile: unknown): CompiledBindingIdentity {
   return {

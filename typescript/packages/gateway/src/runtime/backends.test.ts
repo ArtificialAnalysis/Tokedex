@@ -18,7 +18,6 @@ import { startStandaloneServer } from './standalone.js';
 import { testCredentialCustody } from '../control-plane/credential-custody.fixtures.js';
 import { runAdminCommand } from '../compiled/admin-command.js';
 import { reviewedSourceGroup, defaultTestAuthority } from '../compiled/installed-authority.fixtures.js';
-import { createTestFileStore } from '../config/file-store.fixtures.js';
 import { loadDatabaseSync } from '../sqlite/load-database-sync.js';
 import { runNamespacedSqliteMigrations } from '../sqlite/namespaced-migrations.js';
 import { InMemoryKeyWrapper } from '@tokedex/credential-envelope';
@@ -114,7 +113,7 @@ describe('backends contract', () => {
 describe('a backend open that fails part way', () => {
   // A Redis client on a refused loopback port fails its ping and then
   // reconnects for ever unless it is closed; no Redis server is involved.
-  it('closes what it opened and rethrows, so a short-lived process exits', async (t) => {
+  it('closes what it opened and rethrows, so a short-lived process exits', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aa-backends-partial-'));
     onTestFinished(() => rm(root, { recursive: true, force: true }));
     const source = `import { createBackendsFromEnv } from ${JSON.stringify(new URL('./backends.ts', import.meta.url).href)};
@@ -346,7 +345,7 @@ describe('shared backends', () => {
     }
   });
 
-  it('open Postgres and Redis backends from the contract', async (t) => {
+  it('open Postgres and Redis backends from the contract', async () => {
     const env = testEnv({
       TOKEDEX_DATABASE_URL: DATABASE_URL ?? '',
       TOKEDEX_DATABASE_SCHEMA: `aa_backends_${Date.now().toString(36)}`,
@@ -457,7 +456,7 @@ describe('shared backends', () => {
         assert.equal(upgraded.storeGeneration, raceBaseline.storeGeneration! + 1);
         assert.deepEqual(await operatorRow(), beforeRaceOperator, 'startup adoption preserves every operator row column');
         assert.equal(upgraded.catalogueReports?.length, 1, 'only the winning upgrade creates a report');
-        const report = upgraded.catalogueReports![0]!;
+        const report = upgraded.catalogueReports[0]!;
         assert.equal(report.source, sourceDigest);
         assert.equal(report.target, targetDigest);
         assert.equal(report.id, upgraded.storePublicationId);

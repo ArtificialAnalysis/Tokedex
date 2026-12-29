@@ -7,7 +7,6 @@ const TARGET_KINDS = Object.freeze([
   "gateway",
   "gateway-compiled",
   "worker-compiled",
-  "compiled-client",
 ]);
 const DEFAULT_TARGET_KIND = "gateway";
 
@@ -80,25 +79,6 @@ const TARGET_CAPABILITIES = Object.freeze({
     discovery: "managed",
     matrix: true,
     faultEvidence: "deployment-tag",
-  }),
-  // This is not a generic router-matrix target: it intentionally exposes only
-  // the two native client contracts under a synthetic restricted virtual key.
-  // Its driver is selected directly by the compiled-client compatibility QA.
-  "compiled-client": Object.freeze({
-    openaiWire: "responses",
-    canonicalOpenAIResponses: true,
-    unauthenticated: Object.freeze({ status: 401, code: "Unauthorized" }),
-    malformedBearer: Object.freeze({
-      hosted: Object.freeze({ status: 401, code: "Unauthorized" }),
-      local: Object.freeze({ status: 401, code: "Unauthorized" }),
-    }),
-    localProviderHeader: false,
-    modelsAuth: "bearer",
-    capabilitiesAuth: "bearer",
-    runtime: "compiled",
-    discovery: "compiled",
-    matrix: false,
-    faultEvidence: "attempt-order",
   }),
 });
 

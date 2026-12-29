@@ -9,6 +9,11 @@ The public docs site: a Next.js App Router project that prerenders every page in
 - **Every page is registered.** A new page goes into a group of `SECTIONS` in `src/lib/nav-data.mjs`, with a navigation label equal to its frontmatter `title`. `content/guides/` is not published.
 - **Translation choices.** Follow [capability fidelity](../AGENTS.md#capability-fidelity). When support changes, update the affected SDK and gateway guides and coding agent setup steps together. Show how to keep `strict`, when `best_effort` can help, what the user gives up and how to check the result.
 
+## Code Review Rules
+
+- Follow a setup or recovery recipe as a new user on the published version, with only the stated permissions and credentials. Check each affected language and platform view, including copies bundled in the dashboard or CLI. Flag steps that expose secrets, risk losing state, cause unexpected charges or leave a supported installation unable to start.
+- Check that the example request, generated client settings and claimed behaviour agree with the actual route. In particular, verify defaults, fallback, paid hosted tools and what the caller can observe when a control is approximated or refused.
+
 ## Pages Other Code Depends On
 
 - `content/gateway/` ships inside the gateway dashboard's manual. A new gateway page is also added to `typescript/packages/gateway-dashboard/src/documentation.ts` with the same title, and the dashboard build fails on a heading it links to that no longer exists. Rebuild the dashboard after editing these pages.
@@ -29,9 +34,9 @@ From `docs-website/`, after `pnpm install --frozen-lockfile`:
 
 ```sh
 pnpm dev                                         # http://localhost:3939
-pnpm build                                       # publication tests, link check, raw Markdown, next build
 pnpm check:links                                 # links, anchors, nav registration, title match
 pnpm lint && pnpm ts-check
+pnpm exec vitest run src/lib/<file>.test.mts     # one publication test
 ```
 
-`pnpm generate-raw-md` writes the git-ignored `public/**/*.md`, `llms.txt`, `llms-full.txt` and search index; `dev` and `build` run it. CI runs the build with sample classification and each language's sample project, also when a change touches only the SDK sources or READMEs the samples compile against.
+`pnpm generate-raw-md` writes the git-ignored `public/**/*.md`, `llms.txt`, `llms-full.txt` and search index; `dev` and `build` run it. CI runs the build (the publication tests, the link check and `next build`) with sample classification and each language's sample project, also when a change touches only the SDK sources or READMEs the samples compile against.

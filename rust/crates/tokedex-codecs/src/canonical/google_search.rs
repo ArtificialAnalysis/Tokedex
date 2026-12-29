@@ -8,10 +8,10 @@ use tokedex_core::ir::{FidelityDecision, FidelityDegradationAction, FidelityPoli
 pub(super) fn translated(policy: &NativePolicy, decision: &FidelityDecision) -> bool {
     policy.dialect == "google.generate-content"
         && policy.request_contract_id.as_deref() == Some("google.generate-content.request.v2")
-        && search_translated(decision)
+        && search_admitted(decision)
 }
 
-pub(super) fn search_translated(decision: &FidelityDecision) -> bool {
+pub(super) fn search_admitted(decision: &FidelityDecision) -> bool {
     decision.policy == FidelityPolicy::BestEffort
         && decision.degradations.iter().any(|loss| {
             loss.action == FidelityDegradationAction::Approximate
@@ -20,6 +20,7 @@ pub(super) fn search_translated(decision: &FidelityDecision) -> bool {
                     loss.code.as_str(),
                     "provider.degradation.responses.cached_search_as_live_search"
                         | "provider.degradation.hosted_web_search_translated"
+                        | "provider.degradation.hosted_web_search_unverified"
                 )
         })
 }

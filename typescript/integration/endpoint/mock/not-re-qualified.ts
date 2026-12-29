@@ -3,52 +3,13 @@ import { compiledCellFixtures, replayExposure } from "./scope.ts";
 import type { Scope } from "./types.ts";
 import type { Fixture } from "@tokedex/llm-replay";
 
-const codexReason =
-  "The retired address's recording does not qualify the replacement's Codex seed/tool/compaction exchanges.";
-
-// Shrink only. Cell, upstream model and each provider/wire/key must all match.
-export const NOT_RE_QUALIFIED = [
-  {
-    cell: "agent-native-compaction::codex-cli::responses::anthropic/claude-haiku-5.5::best_effort",
-    model: "claude-haiku-5-5",
-    fixtures: [
-      "anthropic/messages/agent-seed-tool",
-      "anthropic/messages/agent-seed-post-tool",
-      "anthropic/messages/agent-seed-summarize",
-    ],
-    reason: codexReason,
-  },
-  {
-    cell: "agent-native-compaction::codex-cli::responses::google/gemini-3.8-flash::best_effort",
-    model: "gemini-3.8-flash",
-    fixtures: [
-      "google/generate-content/agent-seed-tool",
-      "google/generate-content/agent-seed-post-tool",
-      "google/generate-content/agent-seed-summarize",
-    ],
-    reason: codexReason,
-  },
-  {
-    cell: "agent-native-compaction::codex-cli::responses::openai/gpt-6-luna::strict",
-    model: "gpt-6-luna",
-    fixtures: [
-      "openai/responses/agent-seed-tool",
-      "openai/responses/agent-seed-post-tool",
-      "openai/responses/agent-seed-summarize",
-    ],
-    reason: codexReason,
-  },
-  {
-    cell: "agent-native-compaction::codex-cli::responses::openai/gpt-6-luna::best_effort",
-    model: "gpt-6-luna",
-    fixtures: [
-      "openai/responses/agent-seed-tool",
-      "openai/responses/agent-seed-post-tool",
-      "openai/responses/agent-seed-summarize",
-    ],
-    reason: codexReason,
-  },
-] as const;
+// Every remaining unqualified cell has recordings that cannot represent its exchange.
+export const NOT_RE_QUALIFIED: readonly {
+  cell: string;
+  model: string;
+  fixtures: readonly string[];
+  reason: string;
+}[] = [];
 
 const sarvamStirrupReason =
   "Stirrup's compaction turns make Sarvam's sarvam-105b fill its 8,192-token output limit (in 3 of 3 live runs, on the tool, summarize or finish turn), and those turns share their fixture keys with Sarvam cells that pass, so replay can't represent the failure.";

@@ -1,14 +1,19 @@
-import { getInstalledComposition, resolveAuthProfile, trustedBindingCredentials } from '../../typescript/packages/provider-runtime-assets/dist/trusted-composition.js';
-import { authorizationReady, createRequestAuthorizerRegistry } from '../../typescript/packages/core/dist/provider-utils/index.js';
-import { createInMemoryContinuationLeaseStore } from '../../typescript/packages/core/dist/ir/index.js';
-import { startCompiledNodeGateway } from '../../typescript/packages/gateway/dist/compiled/node.js';
-import { createCompiledGatewayApp } from '../../typescript/packages/gateway/dist/compiled/app.js';
-import { compiledAnthropicMessagesBinding, compiledOpenAiChatBinding, compiledGoogleGenerateContentBinding, compiledResponsesBinding } from '../../typescript/packages/gateway/dist/compiled/standard-bindings.js';
-import { computeMasterKeyVerifier } from '../../typescript/packages/gateway/dist/auth/master-key.js';
-import { mintVirtualKey } from '../../typescript/packages/gateway/dist/auth/virtual-key-verifier.js';
+import { getInstalledComposition, resolveAuthProfile, trustedBindingCredentials } from '@tokedex/provider-runtime-assets/trusted-composition';
+import { authorizationReady, createRequestAuthorizerRegistry } from '@tokedex/core/provider-utils';
+import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
+import { startCompiledNodeGateway } from '@tokedex/gateway/compiled/node';
+import {
+  createCompiledGatewayApp,
+  compiledAnthropicMessagesBinding,
+  compiledOpenAiChatBinding,
+  compiledGoogleGenerateContentBinding,
+  compiledResponsesBinding,
+  computeMasterKeyVerifier,
+  mintVirtualKey,
+} from '@tokedex/gateway';
 import { dispatch, hasInsufficientBalance } from './consumer-runner.mjs';
 import { nativeCallIds, substituteNativeCallId } from './native-history.mjs';
-import { parseSse } from '../../typescript/packages/codecs/dist/anthropic/index.js';
+import { parseSse } from '@tokedex/codecs/anthropic';
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -79,12 +84,15 @@ function gatewayConfiguration(command) {
   const virtual = mintVirtualKey(0, env);
   // A host that exchanges its key for a token (Vertex) calls its token endpoint through the same recorded transport.
   const authorizers = createRequestAuthorizerRegistry({ kinds: ['static-header', 'aws-sigv4', 'oauth2-jwt-bearer'], fetch: transport });
+  const now = command.routingTimeMs === undefined ? Date.now : () => command.routingTimeMs;
   const deps = {
+    now,
     tenantId: command.authority.tenantId,
     compiled: {
       input: command.authority, composition: getInstalledComposition(),
       ports: {
-        continuationStore: createInMemoryContinuationLeaseStore(),
+        now,
+        continuationStore: createInMemoryContinuationLeaseStore({ now }),
         fetchImpl: transport,
         slotResolver: { resolve: ({ deployment }, slot) => !credentialNames.has(slot.reference)
           && !slot.reference.startsWith('TOKEDEX_')

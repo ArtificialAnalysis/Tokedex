@@ -10,7 +10,6 @@ import {
   XAI_RECORD_SCOPES,
   XAI_RESPONSES_FINISH_RECORD_SCOPE,
   XAI_RESPONSES_INCLUDE_RECORD_SCOPE,
-  XAI_RESPONSES_MESSAGES_RECORD_SCOPE,
   XAI_RESPONSES_RECORD_SCOPE,
   xaiRecordScope,
 } from "../mock/scope.ts";
@@ -18,16 +17,12 @@ import { MOCKGEN_ROOT } from "../config/paths.ts";
 import { assertReplayableScope } from "../replay/session.ts";
 
 const EXPECTED_KEYS = [
-  "agent-post-tool",
-  "agent-seed",
-  "agent-summarize",
-  "agent-tool",
   "one-shot",
   "transcript-replay-turn1",
   "transcript-replay-turn2",
 ];
 
-test("the xAI Responses recording binds three x-ai/grok-4.7 cells, seven keys and thirteen requests, with only the xAI key", async () => {
+test("the xAI Responses recording binds only HTTP one-shot and transcript replay, with only the xAI key", async () => {
   for (const record of [false, true]) {
     const scope = await resolveScope(XAI_RESPONSES_RECORD_SCOPE, {
       targetKind: "gateway",
@@ -38,11 +33,10 @@ test("the xAI Responses recording binds three x-ai/grok-4.7 cells, seven keys an
       [...scope.cellIds].sort(),
       [...XAI_RECORD_SCOPES[XAI_RESPONSES_RECORD_SCOPE]!.cells].sort(),
     );
-    assert.equal(scope.clientRequestCeiling, 13);
+    assert.equal(scope.clientRequestCeiling, 3);
     assert.deepEqual(scope.requestBudgets, {
       "non-agent-one-shot": 1,
       "non-agent-transcript-replay": 2,
-      "agent-native-compaction": 10,
     });
     assert.deepEqual(await requiredRecordCredentials(scope), ["XAI_API_KEY"]);
     assert.deepEqual(requiredFixtureKeys(scope).sort(), EXPECTED_KEYS);
@@ -119,43 +113,6 @@ test("the include recording binds Stirrup's two non-agent x-ai/grok-4.7 cells, t
   }
   await assert.rejects(
     resolveScope(XAI_RESPONSES_INCLUDE_RECORD_SCOPE, {
-      targetKind: "worker",
-      record: true,
-      environment: {},
-    }),
-    /compiled gateway/u,
-  );
-});
-
-test("the Messages recording binds Claude Code's one x-ai/grok-4.7 tool turn on xAI Responses grok-4.7, two keys, three requests and the xAI key", async () => {
-  for (const record of [false, true]) {
-    const scope = await resolveScope(XAI_RESPONSES_MESSAGES_RECORD_SCOPE, {
-      targetKind: "gateway",
-      record,
-      environment: {},
-    });
-    assert.deepEqual(scope.cellIds, [
-      "agent-tool-turn::claude-cli::messages::x-ai/grok-4.7::best_effort",
-    ]);
-    assert.equal(scope.clientRequestCeiling, 3);
-    assert.deepEqual(scope.requestBudgets, { "agent-tool-turn": 3 });
-    assert.deepEqual(await requiredRecordCredentials(scope), ["XAI_API_KEY"]);
-    assert.deepEqual(requiredFixtureKeys(scope).sort(), [
-      "agent-post-tool",
-      "agent-tool",
-    ]);
-    for (const tuple of await requiredFixtures(scope)) {
-      assert.equal(`${tuple.provider}/${tuple.wire}`, "xai/responses");
-    }
-    for (const deployment of cellRoute(scope, scope.cells[0]!)?.deployments ??
-      []) {
-      assert.equal(deployment.providerDialectId, "openai.responses");
-      assert.equal(deployment.upstreamModelId, "grok-4.7");
-    }
-    assert.equal(recordOutputs(scope).writesFixtures, false);
-  }
-  await assert.rejects(
-    resolveScope(XAI_RESPONSES_MESSAGES_RECORD_SCOPE, {
       targetKind: "worker",
       record: true,
       environment: {},

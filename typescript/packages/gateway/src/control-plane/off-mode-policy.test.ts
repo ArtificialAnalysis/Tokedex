@@ -15,7 +15,7 @@ import type { StateStore } from '../config/store.js';
 import type { StoreState } from '../config/store-state.js';
 import { testEnv } from '../test-env.fixtures.js';
 
-// QA-F1: with audit disabled (`mode: off`), the versioned control API is
+// With audit disabled (`mode: off`), the versioned control API is
 // READ-ONLY by policy — every mutation entry point (HTTP, CLI, wizard) rejects
 // with a stable 403 `audit_disabled`, and nothing is persisted. Only the explicit
 // `allowUnauditedMutations` break-glass lets mutations proceed (unaudited).
@@ -140,7 +140,7 @@ describe('QA-F1 env wiring: TOKEDEX_CONTROL_ALLOW_UNAUDITED_MUTATIONS', () => {
     try {
       await assert.rejects(() => strict.runMutation({ action: 'provider.create', source: 'control_cli', actor: { kind: 'operator', authMethod: 'none' } }, { prepare: () => ({}), persist: () => {}, activate: () => {} }), AuditDisabledError);
     } finally {
-      strict.close();
+      await strict.close();
     }
     const loose = createControlCoordinatorFromEnv({ TOKEDEX_CONTROL_JOURNAL_MODE: 'off', TOKEDEX_CONTROL_JOURNAL_DIR: freshDir(), TOKEDEX_CONTROL_ALLOW_UNAUDITED_MUTATIONS: '1' }, path);
     try {
@@ -148,7 +148,7 @@ describe('QA-F1 env wiring: TOKEDEX_CONTROL_ALLOW_UNAUDITED_MUTATIONS', () => {
       await loose.runMutation({ action: 'provider.create', source: 'control_cli', actor: { kind: 'operator', authMethod: 'none' } }, { prepare: () => order.push('p'), persist: () => void order.push('w'), activate: () => void order.push('a') });
       assert.deepEqual(order, ['p', 'w', 'a']);
     } finally {
-      loose.close();
+      await loose.close();
     }
   });
 });

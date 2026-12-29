@@ -4,11 +4,11 @@
 // each golden, and Python and Rust must send the same upstream request and
 // return the same projection. Converted from
 // scripts/sdk-runtime/native-interfaces.test.mjs.
-/* eslint-disable @typescript-eslint/no-explicit-any -- the contract and cases are plain JSON */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { providerHostedDegradations, providerHostedProtocols, providerHostedTemplate } from '@tokedex/custom-models';
+import { resolveAuthProfile } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { REPOSITORY_ROOT } from '../../../../sdk/src/parity.fixtures.js';
 import { installedCatalogue, retainAuthorityClosure } from './authority.fixtures.js';
 import type { DifferentialFamily } from './differential-cases.fixtures.js';
@@ -31,6 +31,8 @@ function hostingProvider(protocol: string, losses: readonly string[], acceptsCon
     if (providerId === exclude || !providerHostedProtocols(deployments, providerId).includes(protocol as never)) return false;
     const template = providerHostedTemplate(deployments, providerId, protocol as never);
     if (template.deployment.slots !== undefined) return false;
+    // These cases exercise x-api-key. The bearer cases share the hosted Messages fixture.
+    if (protocol === 'anthropic.messages' && resolveAuthProfile(template.operation).type !== 'api-key') return false;
     const shared = providerHostedDegradations(deployments, template)
       .map((decision) => `${decision.clientDialectId} ${decision.degradationId}`);
     if (!losses.every((loss) => shared.includes(loss))) return false;
@@ -50,15 +52,19 @@ function hostingProvider(protocol: string, losses: readonly string[], acceptsCon
   return providers[0];
 }
 
-/** The installed provider, with the fewest deployments, whose custom tool translations shared on Chat Completions, and reviewed behaviors, `matches` accepts. */
-function customToolProvider(protocol: string, matches: (translated: boolean, behaviors: readonly string[]) => boolean): string {
+/** The installed provider, with the fewest deployments, whose custom tool translations shared on Chat Completions, reviewed behaviors, and each reviewed model's own Chat Completions approval, `matches` accepts. */
+function customToolProvider(protocol: string, matches: (translated: boolean, behaviors: readonly string[], approvals: readonly ('default' | 'explicit' | 'none')[]) => boolean): string {
   const { compiled: { deployments } } = installedCatalogue();
   const serving = (providerId: string): any[] => deployments.filter((deployment: any) => deployment.providerId === providerId);
   const providers = [...new Set<string>(deployments.map((deployment: any) => deployment.providerId))].filter((providerId) => {
     if (!providerHostedProtocols(deployments, providerId).includes(protocol as never) || serving(providerId).some(({ slots }) => slots !== undefined)) return false;
     const shared = providerHostedDegradations(deployments, providerHostedTemplate(deployments, providerId, protocol as never));
     return matches(shared.some((decision) => decision.clientDialectId === 'openai.chat-completions' && decision.degradationId.startsWith('custom-tool-as-string-function')),
-      serving(providerId).flatMap(({ operations }) => operations.flatMap((operation: any) => operation.effectiveBehaviorBindings.map((binding: any) => binding.behaviorContractId))));
+      serving(providerId).flatMap(({ operations }) => operations.flatMap((operation: any) => operation.effectiveBehaviorBindings.map((binding: any) => binding.behaviorContractId))),
+      serving(providerId).flatMap(({ operations }) => operations.filter((operation: any) => operation.providerDialectId === protocol).map((operation: any) => {
+        const approval = operation.fidelityAdmission.degradationDecisions.find((decision: any) => decision.clientDialectId === 'openai.chat-completions' && decision.when.semanticFeatureId === 'operational.custom-tool');
+        return approval === undefined ? 'none' : approval.defaultEligible === false ? 'explicit' : 'default';
+      })));
   }).sort((left, right) => serving(left).length - serving(right).length || left.localeCompare(right));
   if (providers[0] === undefined) throw new Error(`no installed ${protocol} provider has the custom tool support asked for`);
   return providers[0];
@@ -123,23 +129,48 @@ export const NATIVE_INTERFACE_FAMILIES: readonly DifferentialFamily[] = [
         provider: customToolProvider('openai.responses', (translated, behaviors) => !translated && behaviors.includes('behavior.openai.responses.custom-roundtrip.v1')) };
       // One reviewed model there is not approved to translate custom tools on Chat Completions.
       const unshared = { protocol: 'openai.chat-completions', model: 'fixture-provider-unshared', provider: customToolProvider('openai.chat-completions', (translated) => !translated) };
-      const customModels = [...hosts, native, unshared].map(({ protocol, model, provider }) => ({ model, provider, upstreamModel: PROVIDER_UPSTREAM, protocol,
-        ...(protocol === 'anthropic.messages' ? { messages: { maxOutputTokens: 127 } } : {}) }));
+      // Not a Messages host: Python and Rust skip its custom tool cases for the cache marker, which would leave this rule untested there.
+      const mixed = { protocol: 'openai.chat-completions', model: 'fixture-provider-mixed',
+        provider: customToolProvider('openai.chat-completions', (_translated, _behaviors, approvals) => ['default', 'explicit'].every((form) => approvals.includes(form as never)) && !approvals.includes('none')) };
+      const declared = ({ protocol, model, provider }: { protocol: string; model: string; provider: string }) => ({ model, provider, upstreamModel: PROVIDER_UPSTREAM, protocol,
+        ...(protocol === 'anthropic.messages' ? { messages: { maxOutputTokens: 127 } } : {}) });
+      const customModels = [...hosts, native, unshared].map(declared);
       const nativeCall = { ...nativeFixture({ dialect: 'openai.responses', upstreamModelId: PROVIDER_UPSTREAM }, false) };
       nativeCall.json = { ...nativeCall.json, output: [{ type: 'custom_tool_call', id: 'ctc_fixture', call_id: 'call_fixture', name: 'lookup', input: 'text', status: 'completed' }] };
       const cases = [...hosts, native].flatMap(({ protocol, model }) => [
         { client: 'chat', operation: 'chat.completions.create', input: { model, messages: [{ role: 'user', content: 'hello' }], tools: [{ type: 'custom', custom: { name: 'lookup' } }] } },
         { client: 'responses', operation: 'responses.create', input: { model, input: 'hello', store: false, tools: [{ type: 'custom', name: 'lookup' }] } },
-      ].flatMap(({ client, operation, input }) => ['best_effort', 'strict'].map((fidelity) => {
-        const accepted = fidelity === 'best_effort' || model === native.model;
-        return { reference: 'typescript', modes: ['embedded'], router: { customModels }, name: `${client} to ${model === native.model ? 'native responses' : protocol} ${fidelity}`, operation, input,
-          nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity }, accepted, calls: accepted ? 1 : 0,
+        // Only the original function can carry the automatic cache marker.
+        ...(protocol === 'anthropic.messages' ? [{
+          client: 'mixed chat', operation: 'chat.completions.create',
+          input: { model, messages: [{ role: 'user', content: 'hello' }], tools: [
+            { type: 'function', function: { name: 'other', parameters: { type: 'object', properties: {} } } },
+            { type: 'custom', custom: { name: 'lookup' } },
+          ] },
+        }] : []),
+      ].flatMap(({ client, operation, input }) => [...(protocol === 'openai.responses' ? [undefined] : []), 'best_effort', 'strict'].map((fidelity): any => {
+        const accepted = fidelity !== 'strict' || model === native.model;
+        return { reference: 'typescript', modes: ['embedded'], router: { customModels }, name: `${client} to ${model === native.model ? 'native responses' : protocol} ${fidelity ?? 'no policy'}`, operation, input,
+          ...(fidelity === undefined ? {} : { nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } }), accepted, calls: accepted ? 1 : 0,
           fixtures: model === native.model ? [nativeCall] : accepted ? [nativeToolFixture({ dialect: protocol, upstreamModelId: PROVIDER_UPSTREAM }, false, JSON.stringify({ input: 'text' }))] : [] };
       })));
       cases.push({ reference: 'typescript', modes: ['embedded'], router: { customModels }, name: 'chat to a provider that does not share them best_effort', operation: 'chat.completions.create',
         input: { model: unshared.model, messages: [{ role: 'user', content: 'hello' }], tools: [{ type: 'custom', custom: { name: 'lookup' } }] },
         nativeHeaders: { 'x-tokedex-fidelity-policy': 'best_effort' }, accepted: false, calls: 0, fixtures: [] });
-      return { authority: providersAuthority([...hosts, native, unshared].map(({ provider }) => provider)), cases };
+      const question = { role: 'user', content: 'hello' };
+      const history = [question, { role: 'assistant', content: null, tool_calls: [{ id: 'call_fixture', type: 'custom', custom: { name: 'lookup', input: 'text' } }] },
+        { role: 'tool', tool_call_id: 'call_fixture', content: 'found' }, { role: 'user', content: 'again' }];
+      const tools = [{ type: 'custom', custom: { name: 'lookup' } }];
+      for (const [turn, input] of [['', { messages: [question], tools }], ['follow-up ', { messages: history, tools }], ['follow-up without the tool ', { messages: history }]] as const) {
+        cases.push(...[undefined, 'best_effort', 'strict'].map((fidelity): any => {
+          const accepted = fidelity !== 'strict';
+          const cell = { dialect: mixed.protocol, upstreamModelId: PROVIDER_UPSTREAM };
+          return { reference: 'typescript', modes: ['embedded'], router: { customModels: [declared(mixed)] }, name: `chat to a provider that mixes default and explicit approval ${turn}${fidelity ?? 'no policy'}`, operation: 'chat.completions.create',
+            input: { model: mixed.model, ...input }, ...(fidelity === undefined ? {} : { nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } }), accepted, calls: accepted ? 1 : 0,
+            fixtures: !accepted ? [] : ['tools' in input ? nativeToolFixture(cell, false, JSON.stringify({ input: 'text' })) : nativeFixture(cell, false)] };
+        }));
+      }
+      return { authority: providersAuthority([...hosts, native, unshared, mixed].map(({ provider }) => provider)), cases };
     },
   },
   {
@@ -334,8 +365,8 @@ export const NATIVE_INTERFACE_FAMILIES: readonly DifferentialFamily[] = [
           input: { ...responses, reasoning }, upstreamBody: { reasoning }, fixtures: [answer(responsesProtocol, false)], accepted: true, calls: 1 }),
         sdkOnly(responsesProtocol, { name: 'responses rejects an unknown field beside an admitted reasoning control', operation: 'responses.create',
           input: { ...responses, reasoning: { effort: 'low', fixture_extra: true } }, fixtures: [], accepted: false, calls: 0 }),
-        sdkOnly(responsesProtocol, { name: 'responses rejects a null summary beside an admitted effort', operation: 'responses.create',
-          input: { ...responses, reasoning: { effort: 'low', summary: null } }, fixtures: [], accepted: false, calls: 0 }),
+        sdkOnly(responsesProtocol, { name: 'responses serves a null summary beside an admitted effort', operation: 'responses.create',
+          input: { ...responses, reasoning: { effort: 'low', summary: null } }, upstreamBody: { reasoning: { effort: 'low' } }, fixtures: [answer(responsesProtocol, false)], accepted: true, calls: 1 }),
         ...([
           ['named effort', { output_config: { effort: 'high' } }, false],
           ['manual thinking budget', { thinking: { type: 'enabled', budget_tokens: 2048 } }, false],
@@ -426,7 +457,7 @@ export const NATIVE_INTERFACE_FAMILIES: readonly DifferentialFamily[] = [
     },
   },
   {
-    family: 'custom-responses-reasoning', modes: ['embedded'], test: 'nullable Responses reasoning fields cannot disappear before custom capability admission',
+    family: 'custom-responses-reasoning', modes: ['embedded'], test: 'a null Responses reasoning field asks nothing of a custom model',
     build: (data) => {
       const protocol = 'openai.responses';
       return {
@@ -434,7 +465,7 @@ export const NATIVE_INTERFACE_FAMILIES: readonly DifferentialFamily[] = [
         cases: ['effort', 'summary'].map((field) => sdkOnly(protocol, {
           name: `reasoning ${field} null`, operation: 'responses.create',
           input: { model: customModel(protocol).model, input: 'hello', store: false, reasoning: { [field]: null } },
-          fixtures: [answer(protocol, false)], accepted: false, calls: 0,
+          fixtures: [answer(protocol, false)], accepted: true, calls: 1,
         })),
       };
     },

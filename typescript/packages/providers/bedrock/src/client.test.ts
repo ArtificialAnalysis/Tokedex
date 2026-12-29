@@ -110,7 +110,7 @@ describe('Bedrock Converse transport', () => {
     const [call] = sent;
     assert.equal(call?.url, `${ORIGIN}/model/${encodedArn}/converse`);
     assert.ok(call?.url.includes('%3A') && call.url.includes('%2F'), 'the ARN is a single encoded segment');
-    for (const absent of ['model', 'stream', 'modelId']) assert.equal(Object.hasOwn(call!.body, absent), false, absent);
+    for (const absent of ['model', 'stream', 'modelId']) assert.equal(Object.hasOwn(call.body, absent), false, absent);
     assert.deepEqual(call?.body['inferenceConfig'], { maxTokens: 256 });
     assert.equal(call?.init.redirect, 'manual');
     assert.equal(call?.headers.get('accept'), 'application/json');
@@ -158,7 +158,7 @@ describe('Bedrock Converse stream failures', () => {
     const { converse } = client(() => eventStream([STREAM[0]!, STREAM[1]!, exception('throttlingException', 'slow down')]));
     const deltas: unknown[] = [];
     await assert.rejects(async () => {
-      for await (const delta of converse.stream!({ model: MODEL, messages: [{ role: 'user', content: 'Hi' }] }, { signal: new AbortController().signal })) deltas.push(delta);
+      for await (const delta of converse.stream({ model: MODEL, messages: [{ role: 'user', content: 'Hi' }] }, { signal: new AbortController().signal })) deltas.push(delta);
     }, (error: unknown) => error instanceof ProviderError && error.data.subkind === 'RateLimit');
     assert.ok(deltas.length >= 1);
   });

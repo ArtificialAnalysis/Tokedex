@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'vitest';
+import { ANTHROPIC_MESSAGES_PROFILE, createAnthropicStreamDecoder, decodeAnthropicResponse } from '@tokedex/codecs/anthropic';
 import { createOpenAiChatStreamDecoder, decodeOpenAiChatResponse, OPENAI_CHAT_PROFILE } from '@tokedex/codecs/openai-chat';
 import { decodeResponsesEvent, decodeResponsesResponse, OPENAI_RESPONSES_PROFILE } from '@tokedex/codecs/responses';
 import type { LifecycleObserver, RouterLifecycleEvent } from '@tokedex/core';
@@ -14,6 +15,22 @@ const base = { protocol: 'responses', providerName: 'fixture', model: 'fixture-m
 
 function emit(observer: LifecycleObserver<RouterLifecycleEvent>, event: Record<string, unknown>): void {
   observer({ ...base, ...event } as unknown as RouterLifecycleEvent);
+}
+
+/** What one attempt settles, once `answer` has told the meter's observer what the provider sent. */
+function settle(answer: (observer: LifecycleObserver<RouterLifecycleEvent>) => void): readonly SpendSettlement[] {
+  const settled: SpendSettlement[] = [];
+  const meter = createRequestMeter({
+    requestId: 'gateway-request', admittedAt: 0, scopes: [], pricer,
+    settle: (entry) => settled.push(entry), now: () => 1,
+    inputEstimate: () => 1_000, outputBound: () => 5, warn: () => undefined,
+  });
+  const observer = meter.observer();
+  emit(observer, { stage: 'pre-submit', request: { model: 'fixture-model', input: 'hello' } });
+  answer(observer);
+  meter.finish();
+  meter.finish();
+  return settled;
 }
 
 describe('decoded provider usage settles spend', () => {
@@ -37,32 +54,24 @@ describe('decoded provider usage settles spend', () => {
     ];
     for (const streamed of [false, true]) for (const testCase of cases) {
       it(`${dialect} ${streamed ? 'streamed' : 'buffered'}: ${testCase.name}`, () => {
-        const settled: SpendSettlement[] = [];
-        const meter = createRequestMeter({
-          requestId: 'gateway-request', admittedAt: 0, scopes: [], pricer,
-          settle: (entry) => settled.push(entry), now: () => 1,
-          inputEstimate: () => 1_000, outputBound: () => 5, warn: () => undefined,
-        });
-        const observer = meter.observer();
-        emit(observer, { stage: 'pre-submit', request: { model: 'fixture-model', input: 'hello' } });
         const response = {
           id: 'upstream', model: 'fixture-model', status: 'completed', output: [],
           ...(testCase.usage === undefined ? {} : { usage: testCase.usage }),
         };
-        if (streamed) {
-          const decoder = dialect === 'chat' ? createOpenAiChatStreamDecoder(context) : undefined;
-          const events = decoder === undefined
-            ? decodeResponsesEvent({ type: 'response.completed', sequence_number: 0, response }, context)
-            : [...decoder.decode({ id: 'upstream', choices: [{ index: 0, delta: { content: 'hello' }, finish_reason: 'stop' }], usage: testCase.usage }), ...decoder.finish()];
-          for (const event of events) emit(observer, { stage: 'chunk', event });
-        } else {
-          const result = dialect === 'chat'
-            ? decodeOpenAiChatResponse({ ...response, choices: [{ index: 0, message: { role: 'assistant', content: 'hello' }, finish_reason: 'stop' }] }, context)
-            : decodeResponsesResponse(response, context);
-          emit(observer, { stage: 'completion', durationMs: 1, result });
-        }
-        meter.finish();
-        meter.finish();
+        const settled = settle((observer) => {
+          if (streamed) {
+            const decoder = dialect === 'chat' ? createOpenAiChatStreamDecoder(context) : undefined;
+            const events = decoder === undefined
+              ? decodeResponsesEvent({ type: 'response.completed', sequence_number: 0, response }, context)
+              : [...decoder.decode({ id: 'upstream', choices: [{ index: 0, delta: { content: 'hello' }, finish_reason: 'stop' }], usage: testCase.usage }), ...decoder.finish()];
+            for (const event of events) emit(observer, { stage: 'chunk', event });
+          } else {
+            const result = dialect === 'chat'
+              ? decodeOpenAiChatResponse({ ...response, choices: [{ index: 0, message: { role: 'assistant', content: 'hello' }, finish_reason: 'stop' }] }, context)
+              : decodeResponsesResponse(response, context);
+            emit(observer, { stage: 'completion', durationMs: 1, result });
+          }
+        });
         const expected = testCase.expected ?? { inputTokens: 1_000, outputTokens: 5, costNanoUsd: 1_025_000 };
         assert.deepEqual(settled.map((entry) => [entry.settlementId, entry.pricing, entry.usage, entry.costNanoUsd]), [[
           'gateway-request:1', testCase.expected === undefined ? 'estimated' : 'priced',
@@ -70,5 +79,27 @@ describe('decoded provider usage settles spend', () => {
         ]]);
       });
     }
+  }
+
+  // Messages has no other partial report: half of one is refused.
+  for (const streamed of [false, true]) for (const [name, usage] of [['absent', undefined], ['null', null], ['empty', {}]] as const) {
+    it(`messages ${streamed ? 'streamed' : 'buffered'}: ${name}`, () => {
+      const context: ProviderIngressContext = { profile: ANTHROPIC_MESSAGES_PROFILE, requestModel: 'fixture-model', publicResponseIdFor: () => 'resp_fixture' };
+      const message = { id: 'upstream', type: 'message', role: 'assistant', model: 'fixture-model', content: [{ type: 'text', text: 'hello' }], stop_reason: 'end_turn', stop_sequence: null, usage };
+      const settled = settle((observer) => {
+        if (!streamed) return emit(observer, { stage: 'completion', durationMs: 1, result: decodeAnthropicResponse(message, context) });
+        const decoder = createAnthropicStreamDecoder(context);
+        const events = [
+          { type: 'message_start', message: { ...message, content: [], stop_reason: null } },
+          { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+          { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'hello' } },
+          { type: 'content_block_stop', index: 0 },
+          { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage },
+          { type: 'message_stop' },
+        ];
+        for (const event of events.flatMap((sent) => decoder.decode(sent.type, sent))) emit(observer, { stage: 'chunk', event });
+      });
+      assert.deepEqual(settled.map((entry) => [entry.pricing, entry.usage, entry.costNanoUsd]), [['estimated', { inputTokens: 1_000, outputTokens: 5 }, 1_025_000]]);
+    });
   }
 });

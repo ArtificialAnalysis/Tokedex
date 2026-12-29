@@ -114,13 +114,13 @@ describe('the staged change approval page', () => {
     const summary = page.indexOf('50 changes in 3 workspaces: 20 added, 20 changed, 10 removed. 1 gives access.');
     const warnings = page.indexOf('Check these first');
     const sections = [...page.matchAll(/<details class="disclosure" id="approve-(ws_\w+)" open="">/gu)];
-    assert.ok(summary >= 0 && warnings > summary && sections[0]!.index! > warnings, 'the summary, then the warnings, then the sections');
+    assert.ok(summary >= 0 && warnings > summary && sections[0]!.index > warnings, 'the summary, then the warnings, then the sections');
     for (const warning of [
       'Group team-00 gives a higher role, Developer, in Beta.',
       'Gamma loses its last group.',
       'Okta has pushed no group new-unpushed, so this binding in Alpha gives nobody anything yet.',
       'Group ops\\u{0435} in Gamma has characters outside ASCII.',
-    ]) assert.ok(page.indexOf(warning) > warnings && page.indexOf(warning) < sections[0]!.index!, warning);
+    ]) assert.ok(page.indexOf(warning) > warnings && page.indexOf(warning) < sections[0]!.index, warning);
 
     assert.deepEqual(sections.map((match) => match[1]), ['ws_beta', 'ws_gamma', 'ws_alpha'], 'every section open, the loud ones first');
     assert.equal(page.match(/<details/gu)?.length, 4, 'three sections and one collapsed list');

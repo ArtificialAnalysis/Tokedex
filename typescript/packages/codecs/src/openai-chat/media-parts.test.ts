@@ -11,7 +11,10 @@ import {
 } from '@tokedex/core/ir';
 import { decodeCompiledAnthropicRequest } from '../anthropic/index.js';
 import { decodeCanonicalResponsesRequest } from '../responses/index.js';
-import { analyzeOpenAiChatRequest, encodeOpenAiChatRequest, OPENAI_CHAT_PROFILE, type OpenAiChatHostConventions } from './provider-canonical.js';
+import { analyzeOpenAiChatRequest } from './provider/analyze-request.js';
+import { encodeOpenAiChatRequest } from './provider/encode-request.js';
+import { OPENAI_CHAT_PROFILE } from './provider/profile.js';
+import type { OpenAiChatHostConventions } from './provider/host-conventions.js';
 
 // A Chat host reads audio and video in the part its own documentation names,
 // and only when its conventions say so: a deployment reviewed to read them.
@@ -41,12 +44,6 @@ describe('Chat audio and video parts', () => {
 // A Responses input_file and a Messages document holding audio or video are
 // that medium, as admission reads them: a reviewed host is sent its own media
 // part, not a document part, and the dropped file name is disclosed.
-
-const AUDIO_SHAPES = {
-  'input-audio': { type: 'input_audio', input_audio: { data: WAV, format: 'wav' } },
-  'input-audio-data-url': { type: 'input_audio', input_audio: { data: `data:audio/wav;base64,${WAV}` } },
-  'audio-url': { type: 'audio_url', audio_url: { url: `data:audio/wav;base64,${WAV}` } },
-} as const;
 
 function publicResponses(part: unknown): CanonicalResponseRequest {
   const sensitiveValues = createInvocationSecretRegistry();

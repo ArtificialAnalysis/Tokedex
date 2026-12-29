@@ -7,7 +7,7 @@ import { compileProviderConfiguration } from '@tokedex/provider-configuration/co
 import { builtInRouterTestAuthority, testCatalogueInstalledAuthority as defaultTestAuthority } from './installed-authority.fixtures.js';
 
 function installedAuthoring(): CompiledGatewayAuthoring {
-  return structuredClone(defaultTestAuthority().authoring) as CompiledGatewayAuthoring;
+  return structuredClone(defaultTestAuthority().authoring);
 }
 
 describe('admin configuration', () => {

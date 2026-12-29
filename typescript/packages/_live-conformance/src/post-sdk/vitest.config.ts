@@ -11,9 +11,7 @@
 // (_live-conformance's) manifest. The test tree has no manifest of its own, because one would add an importer to the
 // frozen pnpm lockfile. The rest of _live-conformance is live conformance
 // tooling with its own project; that project must exclude src/post-sdk/**.
-// This config is excluded from the package build (../../tsconfig.json), and
-// its presence here is what makes the legacy node:test runner leave these
-// files to Vitest.
+// This config is excluded from the package build (../../tsconfig.json).
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 

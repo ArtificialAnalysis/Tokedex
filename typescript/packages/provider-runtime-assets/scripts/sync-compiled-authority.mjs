@@ -48,17 +48,27 @@ if (!VALIDATION_MODES.includes(validation)) {
   throw new Error(`TOKEDEX_AUTHORITY_VALIDATION must be one of ${VALIDATION_MODES.join(', ')}, or unset for full; got ${JSON.stringify(validation)}`);
 }
 
-// Installed router authority is reviewed beside the production catalogue; another
+// Installed router authority is generated beside the production catalogue; another
 // catalogue ships none unless the caller names the authority to project with it.
 const routerAuthorityPath = option('--router-authority')
   ?? (cataloguePath === productionCatalogue ? resolve(dirname(productionCatalogue), '../router-authority.v1.json') : undefined);
-const routerAuthority = routerAuthorityPath === undefined ? null : JSON.parse(readFileSync(resolve(routerAuthorityPath), 'utf8'));
-const predecessors = JSON.parse(readFileSync(resolve(option('--predecessors') ?? resolve(packageRoot, '../../catalogue/production/supported-predecessors.v1.json')), 'utf8'));
+const predecessorsPath = resolve(option('--predecessors') ?? resolve(packageRoot, '../../catalogue/production/supported-predecessors.v1.json'));
 
+// Tokedex ships its catalogue. The maintainers' repository generates it instead
+// of committing it, and generation needs this workspace's dependencies, so there
+// the first install (--install) says what to run next. Every build needs the files.
 const fail = (message) => {
   throw new Error(`${message}: ${cataloguePath}`);
 };
-if (!existsSync(cataloguePath)) fail('missing reviewed catalogue');
+const missing = [cataloguePath, routerAuthorityPath, predecessorsPath].find((path) => path !== undefined && !existsSync(resolve(path)));
+if (missing !== undefined) {
+  const message = `missing reviewed catalogue: ${missing}\nTokedex ships this file. In the maintainers' repository, generate it from the repository root: node scripts/generated.mjs`;
+  if (!process.argv.includes('--install')) throw new Error(message);
+  process.stderr.write(`${message}\n`);
+  process.exit(0);
+}
+const routerAuthority = routerAuthorityPath === undefined ? null : JSON.parse(readFileSync(resolve(routerAuthorityPath), 'utf8'));
+const predecessors = JSON.parse(readFileSync(predecessorsPath, 'utf8'));
 let file;
 try {
   file = JSON.parse(readFileSync(cataloguePath, 'utf8'));
@@ -139,7 +149,7 @@ if (validating && validation !== 'none') {
   if (predecessors.schemaVersion !== 'catalogue-predecessors.v1' || predecessors.target !== target) {
     fail('supported predecessor target does not match installed authoring; regenerate the reviewed catalogue and its supported predecessors together');
   }
-  const { buildValidatedAuthority, buildValidatedWorkerArtifact } = await import('../dist/build-worker-artifact.js');
+  const { buildValidatedAuthority, buildValidatedWorkerArtifact } = await import('@tokedex/provider-runtime-assets/build-worker-artifact');
   workerArtifact = buildValidatedWorkerArtifact(contents, routerAuthority ?? undefined);
   if (validation === 'full') buildValidated = buildValidatedAuthority(contents, workerArtifact);
 }

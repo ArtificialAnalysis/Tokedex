@@ -92,13 +92,7 @@ def test_only_a_first_party_implementation_of_its_own_provider_at_its_reviewed_o
         for implementation, row in WORKLOAD_IDENTITY_BINDINGS.items()
         if implementation != "anthropic.vertex"  # Fixture only, no shipped deployment.
     }
-    runtime_chat = (
-        "amazon-bedrock-runtime.chat-completions",
-        "amazon-bedrock",
-        "https://bedrock-runtime.{region}.amazonaws.com/openai",
-    )
-    assert runtime_chat in reviewed
-    assert minting == reviewed - {runtime_chat}
+    assert minting == reviewed
     for implementation, row in WORKLOAD_IDENTITY_BINDINGS.items():
         if row["exchange"] == "google-sts":
             for origin in (row["origin"], row["globalOrigin"]):

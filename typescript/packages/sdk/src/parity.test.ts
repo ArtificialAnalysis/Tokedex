@@ -18,13 +18,13 @@ import { describe, expect, test } from 'vitest';
 import { DRIVER_TEST_FILE_PREFIX, corpus } from './parity-cases.fixtures.js';
 import { methods } from './parity-observe.fixtures.js';
 import {
-  CORPUS_ROOT, checkManifest, codePointOrder, driverTestFileNames, normalizeResult, normalizeUpstreamRequest, operations, suppliedStrings,
+  CORPUS_ROOT, checkCorpus, codePointOrder, driverTestFileNames, normalizeResult, normalizeUpstreamRequest, operations, suppliedStrings,
   type Json, type RecordedUpstreamRequest, type UpstreamExchange,
 } from './parity.fixtures.js';
 
 describe('the parity corpus', () => {
-  test('is current: its cases, authorities, contract and catalogue match the manifest the goldens were written with', () => {
-    checkManifest();
+  test('is current: each golden was written from its case file, and the authorities from the installed catalogue', () => {
+    checkCorpus();
   });
 
   test('the TypeScript normaliser passes the shared normalisation vectors', () => {

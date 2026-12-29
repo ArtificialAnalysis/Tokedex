@@ -1,4 +1,4 @@
-import type { ContinuationLookupKey } from '../ir/types.js';
+import type { ContinuationLookupKey } from '../ir/continuation-types.js';
 
 /**
  * The canonical encoding of a continuation lookup key. It decides lease

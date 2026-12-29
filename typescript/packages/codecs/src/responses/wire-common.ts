@@ -2,7 +2,7 @@
 //
 // Deliberately not shared: `reasoningToWire`. The public variant also emits
 // `budget_tokens`, which is a real wire-format difference.
-import { FidelityError, type CanonicalResponseRequest, type JsonObject } from '@tokedex/core/ir';
+import { FidelityError, type CanonicalResponseRequest, type JsonObject, type OutputItem } from '@tokedex/core/ir';
 
 export function mergeExtension(
   wire: Record<string, unknown>,
@@ -17,6 +17,12 @@ export function mergeExtension(
   return { ...wire, ...extension };
 }
 
+export function computerScreenshot(source: Extract<OutputItem, { type: 'computer_call_output' }>['output']['source']): Record<string, unknown> {
+  if (source.type === 'url') return { type: 'computer_screenshot', image_url: source.url };
+  if (source.type === 'file_id') return { type: 'computer_screenshot', file_id: source.fileId };
+  return { type: 'computer_screenshot', image_url: `data:${source.mediaType};base64,${source.data}` };
+}
+
 export function toolChoiceToWire(value: NonNullable<CanonicalResponseRequest['toolChoice']>): unknown {
   if (typeof value === 'string') return value;
   const target = (entry: Exclude<typeof value, string | { readonly type: 'allowed_tools' }>): Record<string, unknown> => ({
@@ -25,7 +31,7 @@ export function toolChoiceToWire(value: NonNullable<CanonicalResponseRequest['to
     ...('serverLabel' in entry ? { server_label: entry.serverLabel } : {}),
   });
   if (value.type === 'allowed_tools') return { type: value.type, mode: value.mode, tools: value.tools.map((entry) => target(entry as never)) };
-  return target(value as never);
+  return target(value);
 }
 
 export function textToWire(value: NonNullable<CanonicalResponseRequest['text']>, path: string): unknown {

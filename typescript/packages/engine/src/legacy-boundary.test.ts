@@ -12,10 +12,6 @@ import {
   type AllowedImport,
 } from './legacy-boundary.fixtures.js';
 
-// The compiled catalogue, continuation and the SDK's single-response checks.
-// They must not import the retired serving engine.
-const COMPILED_ENGINE = /\/(?:catalogue\/compiled-[^/]+|continuation\/.+|execution\/.+)\.ts$/u;
-
 // Compiled engine code needs no legacy module today, so nothing is allowed.
 const ALLOWED: readonly AllowedImport[] = [];
 
@@ -24,23 +20,23 @@ const check = (file: string, source?: string) =>
 
 describe('compiled engine code stays off the legacy engine', () => {
   it('imports no retired serving module, and the allowlist only shrinks', () => {
-    const files = sourceFiles(ENGINE_SRC, (path) => COMPILED_ENGINE.test(path));
-    assert.ok(files.length >= 15, `found only ${files.length} compiled engine files`);
+    const files = sourceFiles(ENGINE_SRC);
+    assert.ok(files.length >= 100, `found only ${files.length} engine files`);
     const results = files.map((file) => check(file));
     assert.deepEqual(results.flatMap((result) => result.untraced), [], 'every imported name must trace to its declaring module');
     assert.deepEqual(fenceVerdict(results.flatMap((result) => result.violations), ALLOWED), { unexpected: [], stale: [] });
   });
 
   it('catches a legacy module imported directly, through a kept barrel, by name, or dynamically', () => {
-    const file = join(ENGINE_SRC, 'catalogue/compiled-probe.ts');
+    const file = join(ENGINE_SRC, 'routing/probe.ts');
     const planted = [
       "import { resolveGroupName } from '../resolve/registry.js';",
       "import { select } from '../router/select.js';",
-      "import type { HealthTracker } from '../router/index.js';",
+      "import type { HealthTracker } from '../credentials/health/index.js';",
       "import type { EngineOptions, CompiledEngineOptions } from '../engine.js';",
       "const plan = await import('../dialects/plan.js');",
       "import '../policy/index.js';",
-      "import { fidelityReportHeader } from '../dialects/fidelity.js';",
+      "import { fidelityReportHeader } from '../admission/fidelity.js';",
     ].join('\n');
     assert.deepEqual(check(file, planted).violations.map((violation) => `${violation.name} from ${violation.module}`), [
       'resolveGroupName from packages/engine/src/resolve/registry.ts',
@@ -88,9 +84,9 @@ describe('compiled engine code stays off the legacy engine', () => {
   });
 
   it('fails an allowlist entry that nothing needs any more', () => {
-    const stale = { file: 'packages/engine/src/catalogue/compiled-groups.ts', module: 'packages/engine/src/resolve/registry.ts', name: 'resolveGroupName', until: 'test' };
+    const stale = { file: 'packages/engine/src/routing/probe.ts', module: 'packages/engine/src/resolve/registry.ts', name: 'resolveGroupName', until: 'test' };
     assert.deepEqual(fenceVerdict([], [stale]).stale, [
-      'packages/engine/src/catalogue/compiled-groups.ts imports resolveGroupName from packages/engine/src/resolve/registry.ts: nothing needs this entry any more, delete it',
+      'packages/engine/src/routing/probe.ts imports resolveGroupName from packages/engine/src/resolve/registry.ts: nothing needs this entry any more, delete it',
     ]);
   });
 });

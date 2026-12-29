@@ -1,4 +1,4 @@
-import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
+import { memberSlice, singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 // The two predicates that pick a parity fixture's representative from the
 // installed catalogue. They live here, not inline in the fixture builders, so a
 // focused test can hold them against a synthetic catalogue: both exist to keep
@@ -38,9 +38,29 @@ export function takesProviderStateContinuation(group: any, deployment: any): boo
 }
 
 function bindsOnGroupOperation(group: any, deployment: any, behaviorContractId: string): boolean {
-  const operation = deployment.operations.find((candidate: any) => candidate.operationId === singleWireOperation<any>(group).operationId);
+  const operation = deployment.operations.find((candidate: any) => candidate.operationId === memberSlice<any>(group, deployment).operationId);
   return operation !== undefined && operation.effectiveBehaviorBindings
     .some((binding: any) => binding.behaviorContractId === behaviorContractId);
+}
+
+/** Keep single-wire Groups. Cases that need a particular wire can also use that slice of mixed Groups. */
+export function onOneWire(compiled: any, mixedWire?: string): any {
+  if (mixedWire === undefined) return { ...compiled, deploymentGroups: compiled.deploymentGroups.filter((group: any) => group.operations.length === 1) };
+  const deployments = new Map<string, any>(compiled.deployments.map((row: any) => [row.deploymentId, row]));
+  const capabilityOf = new Map<string, string>(compiled.behaviorContractDefinitions.map((row: any) => [row.behaviorContractId, row.capabilityId]));
+  const deploymentGroups = compiled.deploymentGroups.flatMap((group: any) => {
+    if (group.operations.length === 1) return [group];
+    const operation = group.operations.find((slice: any) => slice.providerDialectId === mixedWire);
+    if (operation === undefined) return [];
+    const selected = operation.effectiveBehaviorBindings.map((binding: any) => capabilityOf.get(binding.behaviorContractId));
+    const deploymentIds = group.deploymentIds.filter((id: string) => memberSlice<any>(group, deployments.get(id)) === operation);
+    const capacity = deploymentIds.reduce((sum: number, id: string) => sum + deployments.get(id).limits.maxNativeAttempts, 0);
+    const totalNativeAttemptCeiling = Math.min(group.totalNativeAttemptCeiling, capacity);
+    return [{ ...group, operations: [operation], deploymentIds, totalNativeAttemptCeiling,
+      routing: { ...group.routing, maxTotalNativeAttempts: totalNativeAttemptCeiling },
+      capabilities: [...new Set<string>(selected.filter((capability: unknown) => capability !== undefined))].sort() }];
+  });
+  return { ...compiled, deploymentGroups };
 }
 
 /** Whether a deployment is enabled and serves one provider dialect. */
@@ -84,10 +104,32 @@ export function pickSpanningResponsesGroup(compiled: any, responsesDialectId = '
   const members = (group: any): any[] => group.deploymentIds.map((id: string) => deployments.get(id)).filter(Boolean);
   const domainOf = (group: any, deployment: any): string | undefined =>
     deployment.operations.find((operation: any) => operation.operationId === singleWireOperation<any>(group).operationId)?.continuationDomainId;
-  return compiled.deploymentGroups.find((group: any) => group.enabled
+  return onOneWire(compiled).deploymentGroups.find((group: any) => group.enabled
     && group.clientDialectId === responsesDialectId && singleWireOperation<any>(group).providerDialectId === responsesDialectId
     && members(group).every((deployment: any) => deployment.enabled && takesResponsesReasoning(group, deployment)
       && takesProviderStateContinuation(group, deployment))
     && new Set(members(group).map((deployment: any) => domainOf(group, deployment))).size === members(group).length
     && members(group).length === 2);
+}
+
+/**
+ * The Groups on a client dialect whose members differ most: the one that spans
+ * the most provider wires, then the one with the most different sets of
+ * behaviours. A Group on one kind of host proves nothing about mixing them.
+ */
+export function pickMixedGroups(compiled: any, clientDialectId: string): any[] {
+  const deployments = new Map<string, any>(compiled.deployments.map((row: any) => [row.deploymentId, row]));
+  const operations = (group: any): any[] => group.deploymentIds.map((id: string) => deployments.get(id).operations.find((row: any) => row.operationId === memberSlice<any>(group, deployments.get(id)).operationId));
+  const count = (values: readonly unknown[]) => new Set(values.map((value) => JSON.stringify(value))).size;
+  const wires = (group: any) => count(operations(group).map((operation) => operation.providerDialectId));
+  const kinds = (group: any) => count(operations(group).map((operation) => [operation.providerDialectId, operation.effectiveBehaviorBindings]));
+  // A host that exchanges its key for a token first has no replayed exchange.
+  const usable = compiled.deploymentGroups.filter((group: any) => group.enabled && group.clientDialectId === clientDialectId && kinds(group) > 1
+    && group.deploymentIds.every((id: string) => deployments.get(id).enabled) && operations(group).every((operation) => operation.authProfile?.type !== 'oauth2-jwt-bearer'));
+  const most = (score: (group: any) => readonly number[]) => usable.toSorted((left: any, right: any) => {
+    const [a, b] = [score(left), score(right)];
+    const at = a.findIndex((value, index) => value !== b[index]);
+    return at === -1 ? (left.groupId < right.groupId ? -1 : 1) : b[at]! - a[at]!;
+  })[0];
+  return [...new Set([most((group) => [wires(group), kinds(group)]), most((group) => [kinds(group)])])].filter((group) => group !== undefined);
 }

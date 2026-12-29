@@ -167,6 +167,7 @@ function providerHostedImplementations<M extends OperatorModel>(authority: Opera
       manifests: base.manifests,
       resolveChatControlApplicability: (operation) => base.resolveChatControlApplicability(operation),
       resolveRequestGuard: (operation, capabilityIds) => base.resolveRequestGuard(operation, capabilityIds),
+      ...(authority.scope === 'declared' ? { declaredProviderModel: true as const } : {}),
       hasOutputTokenDefault: (deploymentId) => entryFor(authority, deploymentId).model.messagesOutputDefault !== undefined,
       assertBinding: ({ tenantId, deployment }) => {
         const entry = authority.deployments.get(deployment.deploymentId);

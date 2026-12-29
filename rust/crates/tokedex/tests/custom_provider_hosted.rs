@@ -33,6 +33,12 @@ impl HttpTransport for Upstream {
         request: HttpRequest,
         _context: RequestContext,
     ) -> Result<HttpResponse, RouterError> {
+        if request.url.contains("oauth") {
+            return Ok(HttpResponse::bytes(
+                200,
+                json!({"access_token":"fixture-token","expires_in":3600}).to_string(),
+            ));
+        }
         if let Some(status) = self
             .failures
             .lock()
@@ -43,7 +49,30 @@ impl HttpTransport for Upstream {
             self.sent.lock().unwrap().push(request);
             return Ok(HttpResponse::bytes(
                 status,
-                r#"{"error":{"message":"fixture failure"}}"#,
+                if status == 404 {
+                    r#"{"error":{"code":"model_not_found","message":"unknown model"}}"#
+                } else {
+                    r#"{"error":{"message":"fixture failure"}}"#
+                },
+            ));
+        }
+        if request.body["stream"] == true {
+            let fixture: Value = serde_json::from_str(include_str!(
+                "../../../../conformance/sdk-runtime/custom-endpoints.v1.json"
+            ))
+            .unwrap();
+            let protocol = if request.url.ends_with("/messages") {
+                "anthropic.messages"
+            } else {
+                "openai.chat-completions"
+            };
+            self.sent.lock().unwrap().push(request);
+            return Ok(HttpResponse::bytes(
+                200,
+                fixture["responses"][protocol]["streamed"]["text"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned(),
             ));
         }
         let body = if request.url.ends_with(":generateContent") {
@@ -53,8 +82,14 @@ impl HttpTransport for Upstream {
                 .flatten()
                 .flat_map(|content| content["parts"].as_array().into_iter().flatten())
                 .any(|part| part.get("functionResponse").is_some());
-            let parts = if request.body.get("tools").is_some() && !result_present {
-                json!([{"functionCall":{"id":"native-call","name":"lookup","args":{"query":"example"}},"thoughtSignature":GEMINI_SIGNATURE}])
+            let parts = if request.body.get("tools").is_some()
+                && request.body["tools"][0].get("googleSearch").is_none()
+                && !result_present
+            {
+                let args = if request.body["tools"][0]["functionDeclarations"][0]["parametersJsonSchema"]["properties"].get("input").is_some() {
+                    json!({"input":"line 1\nline 2"})
+                } else { json!({"query":"example"}) };
+                json!([{"functionCall":{"id":"native-call","name":"lookup","args":args},"thoughtSignature":GEMINI_SIGNATURE}])
             } else {
                 json!([{"text":"hosted"}])
             };
@@ -361,7 +396,7 @@ async fn hosted_chat_models_inherit_reviewed_azure_cloudflare_and_databricks_acc
             "DATABRICKS_API_KEY",
             "DATABRICKS_WORKSPACE",
             "fixture-workspace",
-            "https://fixture-workspace.cloud.databricks.com/serving-endpoints/chat/completions",
+            "https://fixture-workspace.cloud.databricks.com/ai-gateway/mlflow/v1/chat/completions",
         ),
     ] {
         let upstream = Arc::new(Upstream::default());
@@ -527,6 +562,84 @@ async fn hosted_gemini_replays_an_opaque_signed_tool_call_through_chat() {
     assert!(!native.contains(public_id));
 }
 
+#[tokio::test]
+async fn hosted_gemini_restores_custom_tool_input_and_its_owned_result_through_chat() {
+    let (options, codes) =
+        observed(RequestOptions::default().fidelity(tokedex::FidelityPolicy::BestEffort));
+    let upstream = Arc::new(Upstream::default());
+    let router = Router::builder()
+        .credentials(Arc::new(|name| {
+            (name == "GEMINI_API_KEY").then(|| "fixture-key".into())
+        }))
+        .transport(upstream.clone())
+        .custom_model(RouterCustomModel::on_provider(
+            "team/hosted",
+            "google",
+            UPSTREAM,
+        ))
+        .build()
+        .unwrap()
+        .with_options(options);
+    let user = json!({"role":"user","content":"look up example"});
+    let request = |messages| -> tokedex::wire::ChatCompletionsRequest {
+        serde_json::from_value(json!({"model":"team/hosted","messages":messages,
+            "tools":[{"type":"custom","custom":{"name":"lookup"}}]}))
+        .unwrap()
+    };
+    let first = router
+        .chat()
+        .completions()
+        .create(request(vec![user.clone()]))
+        .await
+        .unwrap();
+    let first = serde_json::to_value(first).unwrap();
+    let call = &first["choices"][0]["message"]["tool_calls"][0];
+    let public = call["id"].as_str().unwrap();
+    assert!(public.starts_with("tokedex_public_tool_"));
+    assert_eq!(call["custom"]["input"], "line 1\nline 2");
+    let resume = |turn: &Value| {
+        request(vec![
+            user.clone(),
+            json!({"role":"assistant","content":null,"tool_calls":[turn]}),
+            json!({"role":"tool","tool_call_id":public,"content":"found"}),
+        ])
+    };
+    let mut edited = call.clone();
+    edited["custom"]["input"] = json!("edited");
+    assert!(
+        router
+            .chat()
+            .completions()
+            .create(resume(&edited))
+            .await
+            .is_err()
+    );
+    assert_eq!(upstream.sent.lock().unwrap().len(), 1);
+    router
+        .chat()
+        .completions()
+        .create(resume(call))
+        .await
+        .unwrap();
+    let requests = upstream.sent.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    let second = requests[1].body.to_string();
+    assert!(!second.contains(public));
+    assert!(
+        second.contains("native-call")
+            && second.contains("c2tpcF90aG91Z2h0X3NpZ25hdHVyZV92YWxpZGF0b3I=")
+            && !second.contains(GEMINI_SIGNATURE)
+            && second.contains("found")
+    );
+    assert!(
+        codes
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|code| code.contains("provider.degradation.google.thought_signature_substituted"))
+    );
+}
+
 fn bedrock_credentials(name: &str) -> Option<String> {
     match name {
         "AWS_BEDROCK_REGION" => Some("us-west-2".into()),
@@ -679,16 +792,15 @@ fn a_provider_hosted_model_defaults_to_its_providers_only_api() {
             Err(_) => {}
         }
     }
-    // The catalogue has providers of both kinds: one API, which a declaration need not
-    // name, and several, which it must.
     assert!(
-        defaulted > 0 && asked > 0,
+        defaulted > 0 && asked == 0,
         "{defaulted} defaulted, {asked} asked"
     );
 }
 
 #[derive(Default)]
 struct MessagesUpstream {
+    tool_turn: bool,
     sent: Mutex<Vec<Value>>,
 }
 
@@ -704,11 +816,18 @@ impl HttpTransport for MessagesUpstream {
         Ok(HttpResponse::bytes(
             200,
             json!({"id":"msg_hosted","type":"message","role":"assistant","model":model,
-                "content":[{"type":"text","text":"seen"}],"stop_reason":"end_turn","stop_sequence":null,
+                "content":if self.tool_turn {json!([{"type":"thinking","thinking":"private","signature":"opaque"},{"type":"tool_use","id":"lookup-id","name":"lookup","input":{}}])}else{json!([{"type":"text","text":"seen"}])},"stop_reason":if self.tool_turn {"tool_use"}else{"end_turn"},"stop_sequence":null,
                 "usage":{"input_tokens":3,"output_tokens":1}})
             .to_string(),
         ))
     }
+}
+
+fn hosted_messages_fixture() -> Value {
+    serde_json::from_str(include_str!(
+        "../../../../conformance/sdk-runtime/hosted-messages.v1.json"
+    ))
+    .unwrap()
 }
 
 fn hosted_messages(provider: &str) -> RouterCustomModel {
@@ -720,7 +839,518 @@ fn hosted_messages(provider: &str) -> RouterCustomModel {
     )
 }
 
-/// A provider whose reviewed Messages API can host a custom model.
+#[test]
+fn messages_providers_offer_their_reviewed_native_apis_at_the_compatible_origin() {
+    let catalogue = Catalogue::bundled().unwrap();
+    let active: Vec<_> = catalogue.compiled()["deployments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["enabled"] == true)
+        .collect();
+    let serves = |d: &Value, dialect: &str| {
+        d["operations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|op| op["providerDialectId"] == dialect)
+    };
+    let providers: BTreeSet<_> = active
+        .iter()
+        .filter(|d| serves(d, "anthropic.messages"))
+        .map(|d| d["providerId"].as_str().unwrap())
+        .collect();
+    assert!(!providers.is_empty());
+    for provider in providers {
+        let origin = catalogue.facts()["openAiCompatibleHosts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["providerId"] == provider)
+            .map(|row| &row["origin"]);
+        for (dialect, protocol) in [
+            (
+                "openai.chat-completions",
+                RouterCustomProtocol::ChatCompletions,
+            ),
+            ("openai.responses", RouterCustomProtocol::Responses),
+            (
+                "anthropic.messages",
+                RouterCustomProtocol::Messages {
+                    api_version: "2023-06-01".into(),
+                    max_output_tokens: 64,
+                },
+            ),
+        ] {
+            let expected = active.iter().any(|d| {
+                d["providerId"] == provider
+                    && (dialect == "anthropic.messages"
+                        || origin.is_none_or(|o| *o == d["providerApiOrigin"]))
+                    && serves(d, dialect)
+            });
+            let result = Router::builder()
+                .credentials(Arc::new(|_| None))
+                .custom_model(
+                    RouterCustomModel::on_provider("team/hosted", provider, UPSTREAM)
+                        .with_protocol(protocol),
+                )
+                .build();
+            if expected {
+                result.unwrap();
+            } else {
+                assert!(
+                    result
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains("cannot serve a custom model on"),
+                    "{provider} {dialect}"
+                );
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_messages_only_member_without_a_limit_does_not_block_a_pinned_chat_member() {
+    let catalogue = Catalogue::bundled().unwrap();
+    let deployments = catalogue.compiled()["deployments"].as_array().unwrap();
+    let provider = deployments
+        .iter()
+        .filter(|d| d["enabled"] == true && d["slots"].is_null())
+        .find(|d| {
+            d["operations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|op| op["providerDialectId"] == "anthropic.messages")
+                && !deployments.iter().any(|other| {
+                    other["providerId"] == d["providerId"]
+                        && other["enabled"] == true
+                        && other["operations"].as_array().unwrap().iter().any(|op| {
+                            matches!(
+                                op["providerDialectId"].as_str(),
+                                Some("openai.responses" | "openai.chat-completions")
+                            )
+                        })
+                })
+        })
+        .expect("a Messages-only provider")["providerId"]
+        .as_str()
+        .unwrap();
+    let (chat_host, _, _) = hosting_provider();
+    let upstream = Arc::new(Upstream::default());
+    let router = Router::builder()
+        .credentials(Arc::new(|_| Some("fixture-key".into())))
+        .custom_model(RouterCustomModel::on_provider(
+            "team/hosted",
+            provider,
+            UPSTREAM,
+        ))
+        .custom_model(
+            RouterCustomModel::on_provider("team/hosted", &chat_host, UPSTREAM)
+                .with_protocol(RouterCustomProtocol::ChatCompletions),
+        )
+        .transport(upstream.clone())
+        .build()
+        .unwrap();
+    router
+        .with_options(RequestOptions::default().providers([chat_host.clone()]))
+        .chat()
+        .completions()
+        .create(chat())
+        .await
+        .unwrap();
+    let sent = upstream.sent.lock().unwrap();
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0].url.ends_with("/chat/completions"));
+}
+
+#[tokio::test]
+async fn a_pinned_declaration_keeps_history_on_its_uncapped_api() {
+    let catalogue = Catalogue::bundled().unwrap();
+    let host = |key: &str| {
+        catalogue.compiled()["deployments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| {
+                item["enabled"] == true && item["credentialResolverRef"]["reference"] == key
+            })
+            .unwrap()["providerId"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let responses = host("AZURE_API_KEY");
+    let chat = host("DEEPINFRA_API_KEY");
+    for (provider, endpoint) in [(&responses, "/responses"), (&chat, "/chat/completions")] {
+        let upstream = Arc::new(Upstream::default());
+        let router = Router::builder()
+            .credentials(Arc::new(|name: &str| match name {
+                "AZURE_RESOURCE_NAME" => Some("fixture-resource".into()),
+                "AZURE_API_KEY" | "DEEPINFRA_API_KEY" => Some("fixture-key".into()),
+                _ => None,
+            }))
+            .custom_model(RouterCustomModel::on_provider(
+                "team/hosted",
+                &responses,
+                UPSTREAM,
+            ))
+            .custom_model(RouterCustomModel::on_provider(
+                "team/hosted",
+                &chat,
+                UPSTREAM,
+            ))
+            .transport(upstream.clone())
+            .build()
+            .unwrap()
+            .with_options(RequestOptions::default().providers([provider.clone()]));
+        let first = router.responses().create(serde_json::from_value::<tokedex::wire::ResponsesRequest>(
+            json!({"model":"team/hosted","input":"remember this","max_output_tokens":64,"store":true})
+        ).unwrap()).await.unwrap();
+        router.responses().create(serde_json::from_value::<tokedex::wire::ResponsesRequest>(
+            json!({"model":"team/hosted","input":"continue","previous_response_id":first.id})
+        ).unwrap()).await.unwrap();
+        let sent = upstream.sent.lock().unwrap();
+        assert_eq!(sent.len(), 2);
+        assert!(sent.iter().all(|call| call.provider == *provider));
+        assert!(sent[0].url.ends_with("/messages"));
+        assert!(sent[1].url.ends_with(endpoint));
+        assert!(sent[1].body.to_string().contains("remember this"));
+        assert!(sent[1].body.get("previous_response_id").is_none());
+    }
+}
+
+#[tokio::test]
+async fn bearer_messages_tool_history_uses_chat_only_for_passthrough() {
+    let catalogue = Catalogue::bundled().unwrap();
+    let active: Vec<_> = catalogue.compiled()["deployments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["enabled"] == true && d["slots"].is_null())
+        .collect();
+    let messages = active
+        .iter()
+        .find(|d| {
+            d["operations"].as_array().unwrap().iter().any(|op| {
+                op["providerDialectId"] == "anthropic.messages"
+                    && op["authProfileId"].as_str().unwrap().ends_with(".bearer")
+            })
+        })
+        .unwrap();
+    let provider = messages["providerId"].as_str().unwrap();
+    let upstream = Arc::new(Upstream::default());
+    let router = Router::builder()
+        .credentials(Arc::new(|_| Some("fixture-key".into())))
+        .custom_model(RouterCustomModel::on_provider(
+            "team/hosted",
+            provider,
+            UPSTREAM,
+        ))
+        .custom_model(
+            RouterCustomModel::on_provider("team/ceiling", provider, UPSTREAM).with_protocol(
+                RouterCustomProtocol::Messages {
+                    api_version: "2023-06-01".into(),
+                    max_output_tokens: 9000,
+                },
+            ),
+        )
+        .transport(upstream.clone())
+        .build()
+        .unwrap();
+    let observed = Arc::new(Mutex::new(Vec::new()));
+    let served = observed.clone();
+    let caller = router.with_options(
+        RequestOptions::default()
+            .on_served(move |event| served.lock().unwrap().push(event.clone())),
+    );
+    caller
+        .chat()
+        .completions()
+        .create(
+            serde_json::from_value::<tokedex::wire::ChatCompletionsRequest>(json!({
+                "model":"team/hosted","messages":[{"role":"user","content":"hi"}],"max_tokens":8000
+            }))
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    caller.chat().completions().create(chat()).await.unwrap();
+    caller
+        .chat()
+        .completions()
+        .create(chat_model("team/ceiling"))
+        .await
+        .unwrap();
+    {
+        let calls = upstream.sent.lock().unwrap();
+        assert!(calls[0].url.ends_with("/messages"));
+        assert_eq!(calls[0].body["max_tokens"], 8000);
+        assert!(calls[1].url.ends_with("/chat/completions"));
+        assert!(calls[1].body.get("max_tokens").is_none());
+        assert_eq!(
+            observed.lock().unwrap()[1].api_selection.as_deref(),
+            Some("openai.chat-completions because Messages requires an output limit")
+        );
+        assert_eq!(calls[2].body["max_tokens"], 9000);
+    }
+    let host = upstream.sent.lock().unwrap()[2].provider.clone();
+    upstream.failures.lock().unwrap().insert(host, 404);
+    let error = caller
+        .chat()
+        .completions()
+        .create(chat_model("team/ceiling"))
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("anthropic.messages") && error.contains("with_protocol"),
+        "{error}"
+    );
+    assert_eq!(upstream.sent.lock().unwrap().len(), 4);
+    upstream.failures.lock().unwrap().clear();
+    let first = caller.responses().create(serde_json::from_value::<tokedex::wire::ResponsesRequest>(
+        json!({"model":"team/hosted","input":"remember this","max_output_tokens":64,"store":true})
+    ).unwrap()).await.unwrap();
+    caller.responses().create(serde_json::from_value::<tokedex::wire::ResponsesRequest>(
+        json!({"model":"team/hosted","input":"continue","previous_response_id":first.id,"max_output_tokens":null})
+    ).unwrap()).await.unwrap();
+    {
+        let sent = upstream.sent.lock().unwrap();
+        let last = sent.last().unwrap();
+        assert!(last.url.ends_with("/chat/completions"));
+        assert!(last.body["messages"].to_string().contains("remember this"));
+        assert!(
+            observed
+                .lock()
+                .unwrap()
+                .last()
+                .unwrap()
+                .api_selection
+                .is_some()
+        );
+    }
+    for declared in [true, false] {
+        let protocol = if declared {
+            "anthropic.messages"
+        } else {
+            "openai.chat-completions"
+        };
+        let target = active
+            .iter()
+            .find(|d| {
+                d["providerId"] == provider
+                    && d["operations"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|op| op["providerDialectId"] == protocol)
+            })
+            .unwrap();
+        let key = target["credentialResolverRef"]["reference"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let upstream = Arc::new(Upstream::default());
+        let mut builder = Router::builder()
+            .transport(upstream.clone())
+            .credentials(Arc::new(move |name: &str| {
+                (name == key).then(|| "fixture-key".into())
+            }));
+        if declared {
+            builder = builder.custom_model(hosted_messages(provider));
+        }
+        let router = builder.build().unwrap();
+        let caller = router.with_options(RequestOptions::default().providers([provider]));
+        let mut body = hosted_messages_fixture()["followUp"].clone();
+        body["model"] = json!("team/hosted");
+        let request =
+            || serde_json::from_value::<tokedex::wire::MessagesRequest>(body.clone()).unwrap();
+        caller.messages().create(request()).await.unwrap();
+        let mut stream = caller.messages().stream(request());
+        let mut received = false;
+        while let Some(event) = stream.next().await {
+            event.unwrap();
+            received = true;
+        }
+        assert!(received);
+        let sent = upstream.sent.lock().unwrap();
+        assert_eq!(sent.len(), 2);
+        for call in sent.iter() {
+            assert!(call.url.starts_with(&format!(
+                "{}/",
+                target["providerApiOrigin"].as_str().unwrap()
+            )));
+            assert!(call.url.ends_with(if declared {
+                "/messages"
+            } else {
+                "/chat/completions"
+            }));
+            assert_eq!(call.headers["authorization"], "Bearer fixture-key");
+            assert!(!call.headers.contains_key("x-api-key"));
+            assert_eq!(
+                call.body["model"],
+                if declared { UPSTREAM } else { "team/hosted" }
+            );
+            assert!(call.body["tools"].to_string().contains("lookup"));
+            assert!(call.body["messages"].to_string().contains("found"));
+        }
+    }
+}
+
+#[tokio::test]
+async fn hosted_messages_forwards_adaptive_and_schema_despite_reviewed_losses() {
+    let catalogue = Catalogue::bundled().unwrap();
+    let mut hosts = BTreeMap::<&str, Vec<(&Value, &Value)>>::new();
+    for deployment in catalogue.compiled()["deployments"].as_array().unwrap() {
+        if deployment["enabled"] != true || !deployment["slots"].is_null() {
+            continue;
+        }
+        for op in deployment["operations"].as_array().unwrap() {
+            if op["providerDialectId"] == "anthropic.messages" {
+                hosts
+                    .entry(deployment["providerId"].as_str().unwrap())
+                    .or_default()
+                    .push((deployment, op));
+            }
+        }
+    }
+    let schema = hosted_messages_fixture()["schema"].clone();
+    let format = json!({"type":"json_schema","schema":schema});
+    let messages = json!([{"role":"user","content":"hi"}]);
+    let mut covered = BTreeSet::new();
+    for (provider, siblings) in hosts {
+        let shared = |id: &str| {
+            siblings.iter().all(|(_, op)| {
+                op["fidelityAdmission"]["degradationDecisions"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|rule| rule["degradationId"] == id)
+            })
+        };
+        let adaptive = shared("approximate-adaptive-thinking-manual-budget");
+        let schema_loss = shared("forward-unhonoured-json-schema");
+        let budget = shared("forward-unhonoured-thinking-budget");
+        if !adaptive && !schema_loss && !budget {
+            continue;
+        }
+        let upstream = Arc::new(MessagesUpstream::default());
+        let model = hosted_messages(provider).with_protocol(RouterCustomProtocol::Messages {
+            api_version: "2023-06-01".into(),
+            max_output_tokens: 4096,
+        });
+        let router = Router::builder()
+            .transport(upstream.clone())
+            .credentials(Arc::new(|_| Some("fixture-key".into())))
+            .custom_model(model)
+            .build()
+            .unwrap();
+        let (options, codes) =
+            observed(RequestOptions::default().fidelity(tokedex::FidelityPolicy::BestEffort));
+        let client = router.with_options(options);
+        if budget {
+            let thinking = json!({"type":"enabled","budget_tokens":1024});
+            for policy in [
+                tokedex::FidelityPolicy::BestEffort,
+                tokedex::FidelityPolicy::Strict,
+            ] {
+                let (options, losses) = observed(RequestOptions::default().fidelity(policy));
+                let client = router.with_options(options);
+                for requested in [true, false] {
+                    let mut request = json!({
+                        "model":"team/hosted","max_tokens":4096,"messages":messages
+                    });
+                    if requested {
+                        request["thinking"] = thinking.clone();
+                    }
+                    client
+                        .messages()
+                        .create(
+                            serde_json::from_value::<tokedex::wire::MessagesRequest>(request)
+                                .unwrap(),
+                        )
+                        .await
+                        .unwrap();
+                    let sent = upstream.sent.lock().unwrap().pop().unwrap();
+                    assert_eq!(
+                        sent.get("thinking"),
+                        requested.then_some(&thinking),
+                        "{provider}"
+                    );
+                }
+                assert!(losses.lock().unwrap().is_empty(), "{provider}");
+            }
+            covered.insert("manual");
+        }
+        if adaptive {
+            for policy in [
+                tokedex::FidelityPolicy::BestEffort,
+                tokedex::FidelityPolicy::Strict,
+            ] {
+                let (options, losses) = observed(RequestOptions::default().fidelity(policy));
+                router.with_options(options).messages().create(serde_json::from_value::<tokedex::wire::MessagesRequest>(json!({
+                    "model":"team/hosted","max_tokens":4096,"messages":messages,"thinking":{"type":"adaptive"}
+                })).unwrap()).await.unwrap();
+                assert_eq!(
+                    upstream.sent.lock().unwrap().pop().unwrap()["thinking"],
+                    json!({"type":"adaptive"}),
+                    "{provider}"
+                );
+                assert!(losses.lock().unwrap().is_empty(), "{provider}");
+            }
+            covered.insert("adaptive");
+        }
+        if schema_loss {
+            client.messages().create(serde_json::from_value::<tokedex::wire::MessagesRequest>(json!({
+                "model":"team/hosted","max_tokens":64,"messages":messages,"output_config":{"format":format}
+            })).unwrap()).await.unwrap();
+            client.chat().completions().create(serde_json::from_value::<tokedex::wire::ChatCompletionsRequest>(json!({
+                "model":"team/hosted","messages":messages,"response_format":{"type":"json_schema","json_schema":{"name":"result","schema":schema,"strict":true}}
+            })).unwrap()).await.unwrap();
+            client.responses().create(serde_json::from_value::<tokedex::wire::ResponsesRequest>(json!({
+                "model":"team/hosted","input":"hi","store":false,"text":{"format":{"type":"json_schema","name":"result","schema":schema,"strict":true}}
+            })).unwrap()).await.unwrap();
+            let sent = upstream.sent.lock().unwrap();
+            assert_eq!(sent.len(), 3);
+            for call in sent.iter() {
+                assert_eq!(
+                    call["output_config"],
+                    json!({"format":format}),
+                    "{provider}"
+                );
+            }
+            covered.insert(
+                if siblings[0].1["authProfileId"]
+                    .as_str()
+                    .unwrap()
+                    .ends_with(".bearer")
+                {
+                    "bearer"
+                } else {
+                    "api-key"
+                },
+            );
+        }
+        assert!(codes.lock().unwrap().is_empty(), "{provider}");
+    }
+    assert_eq!(
+        covered,
+        BTreeSet::from(["adaptive", "manual", "bearer", "api-key"])
+    );
+}
+
+fn can_host_messages(provider: &str) -> bool {
+    Router::builder()
+        .credentials(Arc::new(|_| None))
+        .custom_model(hosted_messages(provider))
+        .build()
+        .is_ok()
+}
+
+/// A Messages host that accepts x-api-key, also eligible for passthrough.
 fn messages_hosting_provider() -> String {
     let catalogue = tokedex_catalogue::Catalogue::bundled().unwrap();
     let providers: BTreeSet<String> = catalogue.compiled()["deployments"]
@@ -728,19 +1358,24 @@ fn messages_hosting_provider() -> String {
         .into_iter()
         .flatten()
         .filter(|deployment| {
-            deployment["slots"].is_null() && deployment["nativeTransport"].is_null()
+            deployment["slots"].is_null()
+                && deployment["nativeTransport"].is_null()
+                && deployment["operations"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|op| {
+                        op["providerDialectId"] == "anthropic.messages"
+                            && catalogue.facts()["staticAuthProfiles"]
+                                [op["authProfileId"].as_str().unwrap()]["header"]
+                                == "x-api-key"
+                    })
         })
         .filter_map(|deployment| deployment["providerId"].as_str().map(str::to_owned))
         .collect();
     providers
         .into_iter()
-        .find(|provider| {
-            Router::builder()
-                .credentials(Arc::new(|_| None))
-                .custom_model(hosted_messages(provider))
-                .build()
-                .is_ok()
-        })
+        .find(|provider| can_host_messages(provider))
         .expect("an installed provider can host a custom model on Messages")
 }
 
@@ -1240,7 +1875,7 @@ async fn unlisted_routing_uses_default_override_header_and_failover_order() {
 }
 
 #[tokio::test]
-async fn unlisted_failover_honors_the_visit_budget_and_treats_generic_404_as_terminal() {
+async fn unlisted_failover_honors_the_visit_budget_including_a_generic_404() {
     let upstream = Arc::new(Upstream::default());
     let router = Router::builder()
         .providers(["fireworks", "deepinfra", "baseten"])
@@ -1250,10 +1885,7 @@ async fn unlisted_failover_honors_the_visit_budget_and_treats_generic_404_as_ter
         .transport(upstream.clone())
         .build()
         .unwrap();
-    for (first_status, expected) in [
-        (503, &["fireworks", "deepinfra"][..]),
-        (404, &["fireworks"][..]),
-    ] {
+    for first_status in [503, 404] {
         upstream.failures.lock().unwrap().extend([
             ("fireworks".into(), first_status),
             ("deepinfra".into(), 429),
@@ -1265,7 +1897,7 @@ async fn unlisted_failover_honors_the_visit_budget_and_treats_generic_404_as_ter
             .await
             .unwrap_err();
         assert!(
-            matches!(&error, Error::Router(error) if matches!(error.as_ref(), RouterError::Provider { status_code: Some(status), .. } if *status == if first_status == 404 { 404 } else { 429 })),
+            matches!(&error, Error::Router(error) if matches!(error.as_ref(), RouterError::Provider { status_code: Some(429), .. })),
             "{error:?}"
         );
         let mut sent = upstream.sent.lock().unwrap();
@@ -1273,7 +1905,7 @@ async fn unlisted_failover_honors_the_visit_budget_and_treats_generic_404_as_ter
             sent.iter()
                 .map(|request| request.provider.as_str())
                 .collect::<Vec<_>>(),
-            expected
+            ["fireworks", "deepinfra"]
         );
         sent.clear();
     }
@@ -1796,6 +2428,90 @@ async fn a_provider_hosted_chat_model_answers_messages_and_responses_clients_thr
 }
 
 #[tokio::test]
+async fn a_hosted_messages_model_takes_a_chat_custom_tool_unless_the_caller_is_strict() {
+    let mut approvals: BTreeMap<String, BTreeSet<bool>> = BTreeMap::new();
+    let catalogue = Catalogue::bundled().unwrap();
+    let rows = |value: &Value| value.as_array().cloned().unwrap_or_default();
+    for deployment in rows(&catalogue.compiled()["deployments"]) {
+        for operation in rows(&deployment["operations"]) {
+            if operation["providerDialectId"] != "anthropic.messages" {
+                continue;
+            }
+            let provider = deployment["providerId"].as_str().unwrap().to_owned();
+            approvals.entry(provider).or_default().extend(
+                rows(&operation["fidelityAdmission"]["degradationDecisions"])
+                    .iter()
+                    .filter(|decision| {
+                        decision["clientDialectId"] == "openai.chat-completions"
+                            && decision["when"]["semanticFeatureId"] == "operational.custom-tool"
+                    })
+                    .map(|decision| decision["defaultEligible"] != false),
+            );
+        }
+    }
+    let providers: Vec<_> = approvals
+        .into_iter()
+        .filter(|(provider, forms)| forms.len() == 2 && can_host_messages(provider))
+        .map(|(provider, _)| provider)
+        .collect();
+    assert!(!providers.is_empty());
+    let tools = json!([{"type":"custom","custom":{"name":"patch"}}]);
+    let history = json!([{"role":"user","content":"Apply it."},
+        {"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"custom","custom":{"name":"patch","input":"a patch"}}]},
+        {"role":"tool","tool_call_id":"call_1","content":"applied"},{"role":"user","content":"Now the next one."}]);
+    let turns = [
+        json!({"model":"team/hosted","messages":[{"role":"user","content":"Apply it."}],"tools":tools}),
+        json!({"model":"team/hosted","messages":history,"tools":tools}),
+        json!({"model":"team/hosted","messages":history}),
+    ];
+    for provider in providers {
+        let upstream = Arc::new(MessagesUpstream::default());
+        let router = Router::builder()
+            .credentials(Arc::new(|name: &str| {
+                bedrock_credentials(name).or_else(|| {
+                    (!name.starts_with("AWS_") && !name.ends_with("_WORKLOAD_IDENTITY"))
+                        .then(|| "provider-key".to_owned())
+                })
+            }))
+            .transport(upstream.clone())
+            .custom_model(hosted_messages(&provider))
+            .build()
+            .unwrap();
+        for turn in &turns {
+            for fidelity in [
+                None,
+                Some(tokedex::FidelityPolicy::BestEffort),
+                Some(tokedex::FidelityPolicy::Strict),
+            ] {
+                let strict = fidelity == Some(tokedex::FidelityPolicy::Strict);
+                let (options, codes) = observed(RequestOptions {
+                    fidelity,
+                    ..Default::default()
+                });
+                let request: tokedex::wire::ChatCompletionsRequest =
+                    serde_json::from_value(turn.clone()).unwrap();
+                let outcome = router
+                    .with_options(options)
+                    .chat()
+                    .completions()
+                    .create(request)
+                    .await;
+                let calls = std::mem::take(&mut *upstream.sent.lock().unwrap()).len();
+                assert_eq!(outcome.is_ok(), !strict, "{provider} {turn}");
+                assert_eq!(calls, usize::from(!strict), "{provider} {turn}");
+                if !strict {
+                    assert_eq!(
+                        *codes.lock().unwrap(),
+                        ["\"provider.degradation.anthropic.custom_tool_as_string_function\""],
+                        "{provider} {turn}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[tokio::test]
 async fn a_provider_hosted_messages_model_answers_a_chat_client_with_its_declared_maximum() {
     let provider = messages_hosting_provider();
     let upstream = Arc::new(MessagesUpstream::default());
@@ -1960,15 +2676,22 @@ async fn a_hosted_group_orders_and_pins_providers_across_native_apis() {
         assert!(sent[4].body.get("metadata").is_none());
         assert_eq!(sent[5].body["metadata"], json!({"user_id":"fixture-user"}));
     }
+    upstream.failures.lock().unwrap().insert(first.clone(), 404);
+    router.chat().completions().create(chat()).await.unwrap();
+    {
+        let sent = upstream.sent.lock().unwrap();
+        assert_eq!(sent[7].provider, first);
+        assert_eq!(sent[8].provider, second);
+    }
     upstream.failures.lock().unwrap().insert(first.clone(), 400);
     assert!(router.chat().completions().create(chat()).await.is_err());
     let sent = upstream.sent.lock().unwrap();
     assert_eq!(
         sent.len(),
-        8,
+        10,
         "a nonretryable failure does not try the other provider"
     );
-    assert_eq!(sent[7].provider, first);
+    assert_eq!(sent[9].provider, first);
 }
 
 #[tokio::test]
@@ -2038,4 +2761,239 @@ async fn a_hosted_group_validates_prices_and_keeps_unlisted_routes_callable() {
         first,
         "the exact 3:1 blend picks the lower weighted price"
     );
+}
+
+#[tokio::test]
+async fn unlisted_fine_tune_stays_with_its_provider_on_model_not_found() {
+    struct Missing(Mutex<Vec<String>>, &'static str);
+    #[async_trait]
+    impl HttpTransport for Missing {
+        async fn send(
+            &self,
+            request: HttpRequest,
+            _: RequestContext,
+        ) -> Result<HttpResponse, RouterError> {
+            self.0.lock().unwrap().push(request.provider);
+            Ok(HttpResponse::bytes(404, self.1))
+        }
+    }
+    for body in [
+        "",
+        r#"{"error":{"code":"model_not_found","message":"The model `ft:fixture:owner:id` does not exist"}}"#,
+    ] {
+        for stream in [false, true] {
+            let upstream = Arc::new(Missing(Mutex::default(), body));
+            let router = Router::builder()
+                .providers(["fireworks", "deepinfra"])
+                .credentials(Arc::new(|name: &str| {
+                    (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+                }))
+                .transport(upstream.clone())
+                .build()
+                .unwrap();
+            let request = chat_model("ft:fixture:owner:id");
+            let api = router.chat().completions();
+            if stream {
+                assert!(api.stream(request).next().await.unwrap().is_err());
+            } else {
+                assert!(api.create(request).await.is_err());
+            }
+            assert_eq!(*upstream.0.lock().unwrap(), ["fireworks"]);
+        }
+    }
+}
+
+#[tokio::test]
+async fn declared_messages_replays_its_own_tool_turn_and_drops_foreign_state() {
+    let upstream = Arc::new(MessagesUpstream {
+        tool_turn: true,
+        ..Default::default()
+    });
+    let router = Router::builder()
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture".into())
+        }))
+        .transport(upstream.clone())
+        .custom_model(hosted_messages(&messages_hosting_provider()))
+        .build()
+        .unwrap();
+    let mut body = json!({"model":"team/hosted","max_tokens":64,"messages":[{"role":"user","content":"lookup"}]});
+    let request =
+        |b: &Value| serde_json::from_value::<tokedex::wire::MessagesRequest>(b.clone()).unwrap();
+    let first = json!(router.messages().create(request(&body)).await.unwrap());
+    assert!(
+        first["content"][0]["signature"]
+            .as_str()
+            .unwrap()
+            .starts_with("tokedex.messages-thinking.v1:")
+    );
+    body["messages"].as_array_mut().unwrap().extend([json!({"role":"assistant","content":first["content"]}),json!({"role":"user","content":[{"type":"tool_result","tool_use_id":"lookup-id","content":"found"}]})]);
+    router.messages().create(request(&body)).await.unwrap();
+    assert_eq!(
+        upstream.sent.lock().unwrap()[1]["messages"][1]["content"][0]["signature"],
+        "opaque"
+    );
+    body["messages"][1]["content"][0]["signature"] = json!("unknown");
+    let losses = Arc::new(Mutex::new(Vec::new()));
+    let reported = losses.clone();
+    router
+        .with_options(RequestOptions {
+            on_fidelity_decision: Some(Arc::new(move |decision: tokedex::FidelityDecision| {
+                reported.lock().unwrap().extend(
+                    decision
+                        .degradations
+                        .into_iter()
+                        .map(|loss| (loss.code, loss.reason)),
+                );
+            })),
+            ..Default::default()
+        })
+        .messages()
+        .create(request(&body))
+        .await
+        .unwrap();
+    assert_eq!(
+        json!(*losses.lock().unwrap()),
+        json!([[
+            "provider.degradation.anthropic.foreign_reasoning_state_dropped",
+            "The item carries reasoning state another provider or model produced, which this target cannot read or replay."
+        ]])
+    );
+    let sent = upstream.sent.lock().unwrap();
+    assert_eq!(
+        sent[2]["messages"][1]["content"],
+        json!([first["content"][1]])
+    );
+    assert_eq!(sent[2]["messages"][2], body["messages"][2]);
+}
+
+#[tokio::test]
+async fn custom_search_dispatch_and_reports() {
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use tokedex::FidelityPolicy;
+    let matrix: Value = serde_json::from_str(include_str!(
+        "../../../../conformance/sdk-runtime/custom-search.v1.json"
+    ))
+    .unwrap();
+    let key = STANDARD.encode(include_bytes!(
+        "../../tokedex-engine/tests/fixtures/oauth-test-key.der"
+    ));
+    let account = json!({"type":"service_account", "client_email":"robot@fixture.invalid","private_key_id":"fixture","private_key":format!("-----BEGIN PRIVATE KEY-----\n{key}\n-----END PRIVATE KEY-----")}).to_string();
+    for route in matrix["routes"].as_array().unwrap() {
+        let provider = route["provider"].as_str().unwrap();
+        let mock = Arc::new(Upstream::default());
+        let account = account.clone();
+        let mut builder = Router::builder()
+            .transport(mock.clone())
+            .credentials(Arc::new(move |name: &str| match name {
+                "VERTEX_SERVICE_ACCOUNT_JSON" => Some(account.clone()),
+                _ if name.contains("WORKLOAD") => None,
+                _ => Some("fixture-key".into()),
+            }));
+        if route["scope"] != "passthrough" {
+            let model = RouterCustomModel::on_provider("team/hosted", provider, UPSTREAM);
+            builder = builder.custom_model(match route["protocol"].as_str() {
+                Some("anthropic.messages") => model.with_protocol(RouterCustomProtocol::Messages {
+                    api_version: "2023-06-01".into(),
+                    max_output_tokens: 128,
+                }),
+                Some("google.generate-content") => {
+                    model.with_protocol(RouterCustomProtocol::GoogleGenerateContent)
+                }
+                Some("openai.responses") => model.with_protocol(RouterCustomProtocol::Responses),
+                Some("openai.chat-completions") => {
+                    model.with_protocol(RouterCustomProtocol::ChatCompletions)
+                }
+                None => model,
+                _ => panic!("unexpected protocol"),
+            });
+        }
+        let router = builder.build().unwrap();
+        for row in route["cases"].as_array().unwrap() {
+            let name = row["request"].as_str().unwrap();
+            let downgraded = name.starts_with("search2026");
+            for policy in [
+                None,
+                Some(FidelityPolicy::BestEffort),
+                Some(FidelityPolicy::Strict),
+            ] {
+                let reports = Arc::new(Mutex::new(Vec::new()));
+                let captured = reports.clone();
+                let mut options = RequestOptions {
+                    on_fidelity_decision: Some(Arc::new(
+                        move |decision: tokedex::FidelityDecision| {
+                            if downgraded {
+                                assert!(
+                                    decision.degradations[0]
+                                        .reason
+                                        .contains("dynamic filtering")
+                                );
+                            }
+                            captured
+                                .lock()
+                                .unwrap()
+                                .extend(decision.degradations.into_iter().map(|d| d.code))
+                        },
+                    )),
+                    ..RequestOptions::default().providers([provider])
+                };
+                if let Some(mode) = policy {
+                    options = options.fidelity(mode);
+                }
+                let client = router.with_options(options);
+                let mut body = matrix["requests"][name].clone();
+                if name != "gemini" {
+                    body["model"] = json!("team/hosted");
+                }
+                let result = match name {
+                    "chat" => client
+                        .chat()
+                        .completions()
+                        .create(
+                            serde_json::from_value::<tokedex::wire::ChatCompletionsRequest>(body)
+                                .unwrap(),
+                        )
+                        .await
+                        .map(|_| ()),
+                    "search" | "search20260209" | "search20260318" => client
+                        .messages()
+                        .create(
+                            serde_json::from_value::<tokedex::wire::MessagesRequest>(body).unwrap(),
+                        )
+                        .await
+                        .map(|_| ()),
+                    "gemini" => client
+                        .generate_content()
+                        .create("team/hosted", body)
+                        .await
+                        .map(|_| ()),
+                    _ => client
+                        .responses()
+                        .create(
+                            serde_json::from_value::<tokedex::wire::ResponsesRequest>(body)
+                                .unwrap(),
+                        )
+                        .await
+                        .map(|_| ()),
+                };
+                let sent = std::mem::take(&mut *mock.sent.lock().unwrap());
+                let reports = json!(*reports.lock().unwrap());
+                let label = format!("{provider} {} {name} {policy:?}", route["scope"]);
+                if row["endpoint"].is_null() || policy == Some(FidelityPolicy::Strict) {
+                    assert!(result.is_err() && sent.is_empty(), "{label}");
+                    assert_eq!(reports, json!([]), "{label}");
+                } else {
+                    result.unwrap_or_else(|err| panic!("{label}: {err}"));
+                    assert_eq!(sent.len(), 1, "{label}");
+                    assert!(
+                        sent[0].url.ends_with(row["endpoint"].as_str().unwrap()),
+                        "{label}"
+                    );
+                    assert_eq!(sent[0].body["tools"], row["tools"], "{label}");
+                    assert!(sent[0].body.get("web_search_options").is_none());
+                    assert_eq!(reports, row["reports"], "{label}");
+                }
+            }
+        }
+    }
 }

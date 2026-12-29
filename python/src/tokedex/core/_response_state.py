@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import copy
 import inspect
-import json
 import time
 import uuid
 from collections.abc import Callable, Sequence
@@ -24,6 +23,7 @@ from tokedex.core.ir import (
     continuation_key_id,
     continuation_lookup,
     continuation_lookup_references,
+    echoes_tool_call,
     open_continuation_from_output_item,
     open_continuation_from_response,
     open_continuation_from_result,
@@ -104,11 +104,7 @@ def materialize_replay(request: Json, replay: Sequence[Json]) -> Json:
         signed = expected.get(item.get("callId")) if item["type"] == "function_call" else None
         if signed is not None:
             path = f"$.input[{index}]"
-            try:
-                equivalent = json.loads(item["arguments"]) == json.loads(signed["arguments"])
-            except (ValueError, TypeError):
-                equivalent = item["arguments"] == signed["arguments"]
-            if item["name"] != signed["name"] or not equivalent:
+            if not echoes_tool_call(item, signed, request.get("tools")):
                 refuse(
                     "affinity_conflict", "replayed tool call conflicts with its signed lease", path
                 )

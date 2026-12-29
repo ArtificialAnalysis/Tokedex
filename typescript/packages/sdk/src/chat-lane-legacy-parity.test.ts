@@ -262,6 +262,17 @@ describe('core Chat lane: more legacy shapes', () => {
     assert.deepEqual(calls.calls.map((call) => call.body['stream']), [true, true]);
   });
 
+  it('reports a raw stream option that the called method overrides, and refuses it under strict', async () => {
+    const calls = scripted([completion({ content: 'ok' })]);
+    const router = createRouter({ routes: [{ provider: openai({ apiKey: 'k', baseUrl: 'https://openai.test', fetch: calls.fetch, defaultArgs: { stream: true } }), model: 'gpt-test' }] });
+    const request = { messages: [{ role: 'user' as const, content: 'Hi' }], providerOptions: { openai: { stream: true } } };
+    const response = await chat(router, request);
+    assert.equal(calls.calls[0]?.body['stream'], false);
+    assert.deepEqual(response.fidelity?.issues?.filter((issue) => issue.feature === 'raw stream field').map((issue) => issue.path), ['$.providerOptions.other.openai.stream']);
+    await assert.rejects(chat(router, request, { fidelity: 'strict' }), /raw stream field/u);
+    assert.equal(calls.calls.length, 1);
+  });
+
   it('keeps a per-call OpenAI option over an openai() default for the same field, as the translator did', async () => {
     const calls = scripted([completion({ content: 'ok' }), completion({ content: 'ok' })]);
     const scopedKey = (key: string) => {

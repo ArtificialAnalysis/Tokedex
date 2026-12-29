@@ -81,7 +81,7 @@ interface ProviderWireEntry {
   ): Promise<Readonly<Record<string, string>>>;
   /**
    * How a streamed answer is framed when it is not server-sent events:
-   * Bedrock InvokeModelWithResponseStream's AWS event stream.
+   * Bedrock InvokeModelWithResponseStream and ConverseStream use AWS events.
    */
   streamFraming?: "aws-event-stream";
 }
@@ -117,7 +117,7 @@ function bearerJsonWire(provider: string, credential: string, upstreamBase: stri
 
 const SIGV4_KEY_ID = /^AWS4-HMAC-SHA256 Credential=([^/\s,]+)\//u;
 const BEDROCK_INVOKE_PATH = /^\/model\/([^/]+)\/(invoke|invoke-with-response-stream)$/u;
-const BEDROCK_CONVERSE_PATH = /^\/model\/([^/]+)\/converse$/u;
+const BEDROCK_CONVERSE_PATH = /^\/model\/([^/]+)\/(converse|converse-stream)$/u;
 const sigV4Signer = createRequestAuthorizerRegistry({ kinds: ["aws-sigv4"] });
 
 // A SigV4 wire records by re-signing: the gateway signs for the loopback proxy
@@ -293,9 +293,7 @@ function vertexChatWire(): ProviderWireEntry {
 }
 
 // Bedrock Converse shares the runtime host with InvokeModel, so it is its own
-// wire, told apart by path. Only the buffered converse call is a wire:
-// ConverseStream's events are not reassembled, so a streamed call is never
-// recorded.
+// wire, told apart by path. Both APIs use AWS frames but different events.
 function bedrockConverseWire(): ProviderWireEntry {
   const { credential, providerId } = BEDROCK_CONVERSE_HOST;
   const [profile] = Object.values(BEDROCK_CONVERSE_HOST.authProfiles);
@@ -304,11 +302,12 @@ function bedrockConverseWire(): ProviderWireEntry {
     credential,
     match: (url: URL) => {
       const matched = BEDROCK_CONVERSE_PATH.exec(url.pathname);
-      return matched === null ? undefined : { model: decodeURIComponent(matched[1] ?? ""), streaming: false };
+      return matched === null ? undefined : { model: decodeURIComponent(matched[1] ?? ""), streaming: matched[2] === "converse-stream" };
     },
     modelFrom: (_body: JsonRecord, match: WireMatch) => match.model,
     provider: providerId,
-    streamRequested: () => false,
+    streamFraming: "aws-event-stream" as const,
+    streamRequested: (_body: JsonRecord, match: WireMatch) => match.streaming === true,
     // The region is a host label, so the seed origin keeps the template; the compiled recorder replaces it.
     upstreamBase: new URL(BEDROCK_CONVERSE_HOST.origin).origin,
     wire: "converse",
@@ -418,6 +417,7 @@ const PROVIDER_WIRES: readonly ProviderWireEntry[] = Object.freeze([
   bearerJsonWire("baseten", "BASETEN_API_KEY", "https://inference.baseten.co", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerMessagesWire("baseten", "BASETEN_API_KEY", "https://inference.baseten.co", "/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   bearerJsonWire("togetherai", "TOGETHERAI_API_KEY", "https://api.together.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
+  bearerMessagesWire("togetherai", "TOGETHERAI_API_KEY", "https://api.together.ai", "/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   // MiniMax serves its own models on the Anthropic Messages wire, under /anthropic.
   messagesWire("minimax", "MINIMAX_API_KEY", "https://api.minimax.io", "/anthropic/v1/messages", /^(?!local-provider-stub$)\S{20,}$/u),
   // DeepInfra and Novita share that path, so they follow it: an untagged request there stays MiniMax's.
@@ -488,7 +488,7 @@ const PROVIDER_WIRES: readonly ProviderWireEntry[] = Object.freeze([
   // The account is a host label, so the seed origin keeps the template; the compiled recorder replaces it.
   keyPairJwtJsonWire("snowflake", "SNOWFLAKE_PRIVATE_KEY", new URL("https://{account}.snowflakecomputing.com").origin, "/api/v2/cortex/v1/chat/completions", "chat-completions"),
   // The AWS workspace's instance name is a host label, so the seed origin keeps the template; the compiled recorder replaces it.
-  bearerJsonWire("databricks", "DATABRICKS_API_KEY", new URL("https://{instance}.cloud.databricks.com").origin, "/serving-endpoints/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
+  bearerJsonWire("databricks", "DATABRICKS_API_KEY", new URL("https://{instance}.cloud.databricks.com").origin, "/ai-gateway/mlflow/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerMessagesWire("databricks", "DATABRICKS_API_KEY", new URL("https://{instance}.cloud.databricks.com").origin, "/ai-gateway/anthropic/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   // The project is a path segment, so the seed path keeps the template; the compiled recorder replaces it.
   vertexGenerateContentWire(),

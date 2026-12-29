@@ -47,7 +47,7 @@ export interface EntityKindSpec<T> {
 export type AnyEntityKindSpec = EntityKindSpec<unknown>;
 
 export function defineEntityKind<T>(spec: EntityKindSpec<T>): AnyEntityKindSpec {
-  return spec as unknown as AnyEntityKindSpec;
+  return spec;
 }
 
 /**

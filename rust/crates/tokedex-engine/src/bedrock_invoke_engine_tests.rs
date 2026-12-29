@@ -327,7 +327,6 @@ async fn a_beta_the_host_refuses_is_reported_unsupported_and_never_sent_the_othe
         engine.fidelity(
             &serde_json::to_value(carrying(betas)).unwrap(),
             &target,
-            crate::catalogue::single_wire_operation(&target.group).unwrap(),
             false,
         )
     };

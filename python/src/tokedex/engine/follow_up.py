@@ -64,10 +64,11 @@ class RetryFailure:
     retry_after_ms: float | None = None
 
 
-def _credential_fault(failure: RetryFailure) -> bool:
+def _refused(failure: RetryFailure) -> bool:
+    # Another try gets the same refusal.
     return (
         failure.credential_fault
-        or failure.status_code in {401, 402, 403, 412}
+        or failure.status_code in {401, 402, 403, 404, 412}
         or failure.subkind in {"Authentication", "PermissionDenied"}
     )
 
@@ -93,7 +94,7 @@ def follow_up_retry_wait(
         return None
     if not follow_up or policy is None or committed:
         return None
-    if _credential_fault(failure) or failure.signed_state_rejected:
+    if _refused(failure) or failure.signed_state_rejected:
         return None
     if failure.failure_class not in RETRYABLE_IN_PLACE:
         return None

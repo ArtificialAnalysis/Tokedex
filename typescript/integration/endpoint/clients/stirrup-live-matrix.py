@@ -12,11 +12,11 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel
-from stirrup import Agent, AssistantMessage, TextBlock, Tool, ToolMessage, ToolResult, ToolUseCountMetadata, UserMessage
+from stirrup import AssistantMessage, TextBlock, ToolMessage, ToolResult, ToolUseCountMetadata, UserMessage
 from stirrup.clients.chat_completions_client import ChatCompletionsClient
 from stirrup.clients.open_responses_client import OpenResponsesClient
 from stirrup.core.models import SummaryMessage
+from stirrup_task import ExecParams, run_task
 
 TOOL_MARKER = "AA_MATRIX_TOOL_731"
 ONE_SHOT_MARKER = "AA_MATRIX_ONE_SHOT_419"
@@ -30,23 +30,11 @@ def fold_marker_text(text: str) -> str:
     return text.translate(_MARKER_FOLD)
 
 
-class ExecParams(BaseModel):
-    cmd: str
-
-
 def execute_marker(params: ExecParams) -> ToolResult[ToolUseCountMetadata]:
     expected = f"printf {TOOL_MARKER}"
     if params.cmd != expected:
         return ToolResult(content=f"refused: expected {expected}", metadata=ToolUseCountMetadata(), success=False)
     return ToolResult(content=TOOL_MARKER, metadata=ToolUseCountMetadata(), success=True)
-
-
-EXEC_TOOL = Tool[ExecParams, ToolUseCountMetadata](
-    name="exec_command",
-    description=f"Run only `printf {TOOL_MARKER}`.",
-    parameters=ExecParams,
-    executor=execute_marker,
-)
 
 
 def parse_args() -> argparse.Namespace:
@@ -134,19 +122,19 @@ async def agent_scenario(client: Any, args: argparse.Namespace) -> dict[str, Any
         "and an empty paths array because the command changes no files."
         f"{filler}"
     )
-    agent = Agent(
-        client=client,
-        context_summarization_cutoff=cutoff,
+    finish, history, metadata = await run_task(
+        client,
+        prompt,
+        args.output_dir,
+        execute_marker,
+        f"Run only `printf {TOOL_MARKER}`.",
+        cutoff=cutoff,
         max_turns=8 if args.scenario == "agent-native-compaction" else 5,
-        name="aa_live_matrix",
-        tools=[EXEC_TOOL],
     )
-    async with agent.session(output_dir=args.output_dir, cache_on_interrupt=False) as session:
-        finish, history, metadata = await session.run(prompt)
     if finish is None or TOOL_MARKER not in finish.reason:
         raise RuntimeError("agent did not finish with the tool marker")
     tool_observed = any(
-        isinstance(message, ToolMessage) and message.name == EXEC_TOOL.name and message.success and TOOL_MARKER in str(message.content)
+        isinstance(message, ToolMessage) and message.name == "exec_command" and message.success and TOOL_MARKER in str(message.content)
         for segment in history
         for message in segment
     )

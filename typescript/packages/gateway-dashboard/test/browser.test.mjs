@@ -1,76 +1,46 @@
-// The dashboard's pages in a real browser, opt-in against a built gateway
-// (never next dev or a mock gateway). The browser's own writes are refused or
-// answered by the test, so no test reaches a provider, and all a test writes
-// is the master-key session it starts in the session shell, and that sign-in's
-// audit event.
+// The dashboard's pages in a real browser, against a built gateway (never next
+// dev or a mock gateway). The browser's own writes are refused or answered by
+// the test, so no test reaches a provider, and all a test writes is the
+// master-key session it starts in the session shell, and that sign-in's audit
+// event. So the tests a worker runs share its gateway.
 //
 // Each test runs in one of two shells:
-//   - The pages both shells share (Models, compiled editing, keys,
-//     observability, events, usage, the Playground) run in the shell the
-//     gateway serves. On the TypeScript gateway that is the session shell: a
-//     master-key session, exchanged from the test, that continues without an
-//     account, and a Playground that calls models with a pasted key it holds.
-//     The Python and Rust gateways serve the master-key shell.
+//   - Most run in the session shell, the one this gateway serves: a master-key
+//     session, exchanged from the test, that continues without an account, and
+//     a Playground that calls models with a key it holds.
 //   - The tests of the master-key shell itself (sign-in, re-entry, the key
-//     banner, sign-out, virtual keys) always run in it. On the TypeScript
-//     gateway it is forced by answering the sign-in discovery with the 404 the
-//     Python and Rust gateways give, and the TypeScript gateway stands in for
-//     them: it accepts the master key on /control and /observability but
-//     refuses it on /v1, so those tests answer every /v1 call the page makes.
-// On the TypeScript gateway a /v1 call a test leaves unanswered fails it,
-// naming the call, in either shell: no key either shell holds works there.
+//     banner, sign-out, virtual keys), which the Python and Rust gateways
+//     serve, force it by answering the sign-in discovery with the 404 those
+//     gateways give. This gateway stands in for them: it accepts the master key
+//     on /control and /observability but refuses it on /v1, so those tests
+//     answer every /v1 call the page makes.
 //
-// To run it, build (`pnpm build:gateway-dashboard && pnpm build:refs` from
-// typescript/), then `pnpm exec playwright test --project dashboard` here.
-// This file creates no account, so its cases run in parallel on several
-// workers, each against a fresh built gateway of its own (the `gateway`
-// fixture).
-// TOKEDEX_TEST_CHROMIUM names a Chromium or Chrome binary, optionally, and
-// TOKEDEX_TEST_SCREENSHOTS a directory for screenshots.
+// A /v1 call a test leaves unanswered fails it, naming the call, in either
+// shell: no key either shell holds works here.
+//
+// TOKEDEX_TEST_SCREENSHOTS names a directory for screenshots, optionally.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { test } from './node-test-context.mjs';
-import { chromium } from 'playwright';
-import { formatAccessToken } from '../dist/access-token-grammar.js';
-import { chooseTheme, detectUserManagement, masterKeySession, openAccount, signOut } from './user-management-harness.mjs';
+import { expect, readOnlyTest as test } from './node-test-context.mjs';
+import { settled } from './settled.mjs';
+import { formatAccessToken } from '../src/access-token-grammar.ts';
+import { chooseTheme, masterKeySession, openAccount, signOut } from './user-management-harness.mjs';
 
-// This worker's gateway (the `gateway` fixture), set as the worker starts.
-let base;
-const key = process.env.TOKEDEX_TEST_MASTER_KEY;
-if (!key)
-  throw new Error('Set TOKEDEX_TEST_MASTER_KEY to its disposable master key');
-let userManagement;
-// With user management on Observability opens on requests: the trace list is
-// its Sessions view, a trace's calls are its requests, and the drawer says so.
-let TRACE_LIST;
-let CALLS_WORD;
-let CALLS_TAB;
+// Observability opens on requests: the trace list is its Sessions view, a
+// trace's calls are its requests, and the drawer says so.
+const TRACE_LIST = '/observability/?view=sessions';
+const CALLS_WORD = 'Requests';
+const CALLS_TAB = 'Requests';
 const shots = process.env.TOKEDEX_TEST_SCREENSHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
-/** A test of the session shell, skipped on a gateway that serves the master-key shell. */
-const sessionShellTest = test.extend({
-  sessionShell: [
-    // eslint-disable-next-line no-empty-pattern -- Playwright fixtures take their dependencies destructured.
-    async ({}, use) => {
-      test.skip(!userManagement, 'the gateway serves the master-key shell');
-      await use();
-    },
-    { auto: true },
-  ],
-});
+
+// The worker's gateway and its browser.
+let base;
+let key;
 let browser;
-test.beforeAll(async ({ gateway }) => {
-  base = gateway.base;
-  userManagement = (await detectUserManagement(base)) !== null;
-  TRACE_LIST = userManagement ? '/observability/?view=sessions' : '/observability/';
-  CALLS_WORD = userManagement ? 'Requests' : 'LLM calls';
-  CALLS_TAB = userManagement ? 'Requests' : 'Spans';
-  browser = await chromium.launch({
-    executablePath: process.env.TOKEDEX_TEST_CHROMIUM,
-  });
-});
-test.afterAll(async () => {
-  await browser?.close();
+test.beforeEach(({ gateway, browser: launched }) => {
+  ({ base, masterKey: key } = gateway);
+  browser = launched;
 });
 
 /** Pages in the session shell; every other page is in the master-key shell. */
@@ -78,13 +48,13 @@ const sessionShellPages = new WeakSet();
 
 /**
  * A browser context whose writes, and any other origin, are refused. With
- * `masterKeyShell` on a gateway with user management, the sign-in discovery
- * answers 404, as a gateway without it does. On such a gateway a /v1 call the
- * test leaves unanswered fails the test: the gateway refuses the forced
- * shell's master key there, and never issued the session shell's held key.
+ * `masterKeyShell` the sign-in discovery answers 404, as a gateway without
+ * user management does. A /v1 call the test leaves unanswered fails the test:
+ * the gateway refuses the forced shell's master key there, and never issued
+ * the session shell's held key.
  */
 async function newContext(t, { masterKeyShell = false, deviceScaleFactor = 1, hasTouch = false } = {}) {
-  const context = await browser.newContext({ deviceScaleFactor, hasTouch });
+  const context = await browser.newContext({ reducedMotion: 'reduce', deviceScaleFactor, hasTouch });
   t.after(() => context.close());
   const unanswered = [];
   await context.route('**/*', (route) => {
@@ -96,11 +66,11 @@ async function newContext(t, { masterKeyShell = false, deviceScaleFactor = 1, ha
     ) {
       return route.abort('blockedbyclient');
     }
-    if (masterKeyShell && userManagement && url.pathname === '/auth/v1/config')
+    if (masterKeyShell && url.pathname === '/auth/v1/config')
       return route.fulfill({ status: 404, json: { error: { message: 'not found' } } });
     // The Playground reads the held key's budget; these keys disclose none.
-    if (userManagement && url.pathname === '/v1/limits') return route.fulfill({ json: { budgets: [] } });
-    if (userManagement && url.pathname.startsWith('/v1/')) unanswered.push(url.pathname);
+    if (url.pathname === '/v1/limits') return route.fulfill({ json: { budgets: [] } });
+    if (url.pathname.startsWith('/v1/')) unanswered.push(url.pathname);
     // Handed back, not continued, so a request Playwright already sent on when
     // its page route was removed is not handled twice (see `openPage` in
     // user-management-harness.mjs).
@@ -113,7 +83,7 @@ async function newContext(t, { masterKeyShell = false, deviceScaleFactor = 1, ha
 }
 
 async function session(t, fields = {}, { masterKeyShell = false, deviceScaleFactor = 1, hasTouch = false } = {}) {
-  const sessionShell = userManagement && !masterKeyShell;
+  const sessionShell = !masterKeyShell;
   const context = await newContext(t, { masterKeyShell, deviceScaleFactor, hasTouch });
   // The session shell signs in through its cookie; the master-key shell keeps the key in the tab.
   if (sessionShell) await masterKeySession(context, base, key);
@@ -213,9 +183,9 @@ function refusedBanner(page) {
 
 /** The dashboard is still mounted, and the master-key shell still holds its key. */
 async function assertSessionKept(page) {
-  assert.equal(await page.locator('.dashboard-content').count(), 1);
+  await expect(page.locator('.dashboard-content')).toHaveCount(1);
   if (!sessionShellPages.has(page))
-    assert.equal(await page.evaluate(() => sessionStorage.getItem('tokedex-master-key')), key);
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('tokedex-master-key'))).toBe(key);
 }
 
 // A well-formed inference key the gateway never issued: the session shell's
@@ -241,6 +211,7 @@ async function openPlayground(page, { reload = false } = {}) {
 
 async function managePlaygroundKeys(page) {
   const manage = page.getByRole('button', { name: 'Use a different key', exact: true });
+  await manage.or(page.getByLabel('Paste an API key')).filter({ visible: true }).first().waitFor();
   if (await manage.isVisible()) await manage.click();
 }
 
@@ -251,7 +222,7 @@ async function addPlaygroundKey(page, token) {
 }
 
 async function settlePlaygroundLayout(page) {
-  await page.evaluate(async () => {
+  await waitInPage(page, 'finish its animations', async () => {
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
     await Promise.all(document.getAnimations()
@@ -308,21 +279,21 @@ test('Playground highlights cURL while preserving copied bytes in both themes an
   const command = page.locator('#test-output');
   const original = await command.textContent();
   assert.equal(curlBody(original).messages.at(-1).content, prompt);
-  assert.equal(await command.locator('script').count(), 0, 'request text never becomes executable markup');
+  await expect(command.locator('script'), 'request text never becomes executable markup').toHaveCount(0);
   for (const viewport of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
     for (const theme of ['light', 'dark']) {
       await chooseTheme(page, theme === 'dark' ? 'Dark' : 'Light');
       const colors = await command.locator('.syntax-code .token').evaluateAll((tokens) => [...new Set(tokens.map((token) => getComputedStyle(token).color))]);
       assert.ok(colors.length > 1, `cURL has distinct syntax colors in ${theme}`);
-      assert.equal(await command.textContent(), original);
+      await expect.poll(() => command.textContent()).toBe(original);
       await page.getByRole('tabpanel', { name: 'cURL', exact: true }).getByRole('button', { name: 'Copy', exact: true }).click();
-      assert.equal(await page.evaluate(() => window.__copiedCommand), original, 'copying includes original quoting and whitespace');
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, `highlighting fits ${viewport.width}px`);
+      await expect.poll(() => page.evaluate(() => window.__copiedCommand), 'copying includes original quoting and whitespace').toBe(original);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `highlighting fits ${viewport.width}px`).toBe(true);
       if (shots) await page.screenshot({ path: `${shots}/playground-highlight-${viewport.width}-${theme}.png`, animations: 'disabled' });
     }
   }
-  assert.deepEqual(await page.evaluate(() => window.__cspViolations), [], 'highlighting requires no CSP exceptions');
+  await expect.poll(() => page.evaluate(() => window.__cspViolations), 'highlighting requires no CSP exceptions').toStrictEqual([]);
 });
 
 test('dropdown indicators align in the Playground across screen sizes and themes', async ({ t }) => {
@@ -340,19 +311,19 @@ test('dropdown indicators align in the Playground across screen sizes and themes
   }
   const reasoning = page.getByLabel('Reasoning', { exact: true });
   await reasoning.focus();
-  assert.equal(await reasoning.evaluate((element) => element === document.activeElement), true);
+  await expect(reasoning).toBeFocused();
   // Native popup key sequences differ across macOS and Linux. Select through
   // the browser's native control API, and verify its change reaches the draft.
   await reasoning.selectOption('low');
-  assert.equal(await reasoning.inputValue(), 'low');
+  await expect(reasoning).toHaveValue('low');
   assert.equal((await playgroundPreview(page)).reasoning_effort, 'low');
   const model = page.getByRole('combobox', { name: 'Model', exact: true });
   await model.focus();
   await page.keyboard.press('ArrowDown');
   await page.getByRole('listbox', { name: 'Configured models' }).waitFor();
   await page.keyboard.press('Enter');
-  assert.equal(await model.inputValue(), 'fixture-model', 'the combobox still picks a model with the keyboard');
-  assert.equal(await model.getAttribute('aria-expanded'), 'false');
+  await expect(model, 'the combobox still picks a model with the keyboard').toHaveValue('fixture-model');
+  await expect(model).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('Playground model picker keeps keyboard options visible and Enter never submits the form', async ({ t }) => {
@@ -367,17 +338,17 @@ test('Playground model picker keeps keyboard options visible and Enter never sub
   await openPlayground(page);
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
   const model = page.getByRole('combobox', { name: 'Model', exact: true });
-  assert.equal(await page.locator('#pg-example-status').innerText(), 'Simple chat', 'the default selected example is Simple chat');
+  await expect.poll(() => page.locator('#pg-example-status').innerText(), 'the default selected example is Simple chat').toBe('Simple chat');
   await model.click();
   await model.press('Enter');
-  assert.equal(await model.getAttribute('aria-expanded'), 'false');
+  await expect(model).toHaveAttribute('aria-expanded', 'false');
   assert.equal(sends, 0, 'Enter without a highlighted option closes the picker instead of sending');
   await model.click();
   for (let i = 0; i < 18; i++) await model.press('ArrowDown');
+  await expect(model).toHaveAttribute('aria-activedescendant', /./);
   const activeId = await model.getAttribute('aria-activedescendant');
-  assert.ok(activeId);
   const active = page.locator(`#${activeId}`);
-  assert.equal(await active.innerText(), models[17]);
+  await expect.poll(() => active.innerText()).toBe(models[17]);
   const visible = await active.evaluate((option) => {
     const row = option.getBoundingClientRect();
     const list = option.closest('[role=listbox]').getBoundingClientRect();
@@ -385,20 +356,20 @@ test('Playground model picker keeps keyboard options visible and Enter never sub
   });
   assert.equal(visible, true, 'the active descendant remains inside the scrollable list viewport');
   await model.press('Enter');
-  assert.equal(await model.inputValue(), models[17]);
-  assert.equal(await model.getAttribute('aria-expanded'), 'false');
+  await expect(model).toHaveValue(models[17]);
+  await expect(model).toHaveAttribute('aria-expanded', 'false');
   assert.equal(sends, 0, 'choosing an option does not submit');
   await model.click();
   await model.press('Escape');
-  assert.equal(await model.getAttribute('aria-expanded'), 'false');
+  await expect(model).toHaveAttribute('aria-expanded', 'false');
   await model.click();
   await model.press('Tab');
-  assert.equal(await model.getAttribute('aria-expanded'), 'false');
+  await expect(model).toHaveAttribute('aria-expanded', 'false');
   await model.fill('fixture-with-no-match');
   await page.getByText('No matching models — type a custom id.').waitFor();
   await model.press('Enter');
   assert.equal(sends, 0, 'an empty suggestion list cannot submit');
-  assert.equal(await model.inputValue(), 'fixture-with-no-match');
+  await expect(model).toHaveValue('fixture-with-no-match');
 });
 
 test('Playground examples are explicit actions with truthful status and preserved extra parameters', async ({ t }) => {
@@ -406,37 +377,37 @@ test('Playground examples are explicit actions with truthful status and preserve
   await page.route('**/v1/models', (route) => route.fulfill({ json: { data: [{ id: 'fixture-first' }, { id: 'fixture-second' }] } }));
   await openPlayground(page);
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
-  assert.equal(await page.locator('#pg-example-status').innerText(), 'Custom', 'unknown persisted examples do not imply a preset match');
+  await expect.poll(() => page.locator('#pg-example-status').innerText(), 'unknown persisted examples do not imply a preset match').toBe('Custom');
   await page.locator('#example-select').selectOption('streaming-chat');
-  assert.equal(await page.locator('#example-select').inputValue(), 'streaming-chat', 'the selected example remains visible after loading');
-  assert.equal(await page.locator('#pg-example-status').innerText(), 'Streaming chat');
-  assert.match(await page.locator('#pg-example-help').innerText(), /keeps the model and other parameters/i);
-  assert.equal(await page.locator('#pg-temperature').inputValue(), '0.37');
-  assert.equal(await page.locator('#pg-max-tokens').inputValue(), '123');
+  await expect(page.locator('#example-select'), 'the selected example remains visible after loading').toHaveValue('streaming-chat');
+  await expect.poll(() => page.locator('#pg-example-status').innerText()).toBe('Streaming chat');
+  await expect(page.locator('#pg-example-help')).toHaveText(/keeps the model and other parameters/i, { useInnerText: true });
+  await expect(page.locator('#pg-temperature')).toHaveValue('0.37');
+  await expect(page.locator('#pg-max-tokens')).toHaveValue('123');
   const before = await playgroundPreview(page);
   await page.locator('#test-model').click();
   await page.getByRole('option', { name: 'fixture-second', exact: true }).click();
-  assert.equal(await page.locator('#pg-example-status').innerText(), 'Streaming chat');
-  assert.equal(await page.locator('#test-stream').isChecked(), true);
+  await expect.poll(() => page.locator('#pg-example-status').innerText()).toBe('Streaming chat');
+  await expect(page.locator('#test-stream')).toBeChecked();
   assert.deepEqual(await playgroundPreview(page), { ...before, model: 'fixture-second' });
   const prompt = await page.locator('#test-prompt').inputValue();
   await page.locator('#test-prompt').fill('An edited fixture prompt');
-  assert.equal(await page.locator('#pg-example-status').innerText(), 'Custom · based on Streaming chat');
+  await expect.poll(() => page.locator('#pg-example-status').innerText()).toBe('Custom · based on Streaming chat');
   await page.locator('#test-prompt').fill(prompt);
-  assert.equal(await page.locator('#pg-example-status').innerText(), 'Streaming chat', 'status is derived from the current preset fields');
+  await expect.poll(() => page.locator('#pg-example-status').innerText(), 'status is derived from the current preset fields').toBe('Streaming chat');
   await page.locator('#pg-temperature').fill('0.42');
-  assert.equal(await page.locator('#pg-example-status').innerText(), 'Streaming chat', 'extra numeric parameters do not pretend the example fields changed');
+  await expect.poll(() => page.locator('#pg-example-status').innerText(), 'extra numeric parameters do not pretend the example fields changed').toBe('Streaming chat');
   await page.locator('#example-select').selectOption('simple-chat');
-  assert.equal(await page.locator('#pg-example-status').innerText(), 'Simple chat');
-  assert.equal(await page.locator('#pg-temperature').inputValue(), '0.42');
-  assert.equal(await page.locator('#pg-max-tokens').inputValue(), '123');
-  assert.equal(await page.locator('#pg-tags').inputValue(), 'fixture-tag');
-  assert.equal(await page.locator('#test-stream').isChecked(), false);
-  assert.equal(await page.locator('#test-model').inputValue(), 'fixture-second');
+  await expect.poll(() => page.locator('#pg-example-status').innerText()).toBe('Simple chat');
+  await expect(page.locator('#pg-temperature')).toHaveValue('0.42');
+  await expect(page.locator('#pg-max-tokens')).toHaveValue('123');
+  await expect(page.locator('#pg-tags')).toHaveValue('fixture-tag');
+  await expect(page.locator('#test-stream')).not.toBeChecked();
+  await expect(page.locator('#test-model')).toHaveValue('fixture-second');
   await openPlayground(page, { reload: true });
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
-  assert.equal(await page.locator('#pg-example-status').innerText(), 'Simple chat', 'the remembered loaded example survives a reload');
-  assert.equal(await page.locator('#pg-temperature').inputValue(), '0.42');
+  await expect.poll(() => page.locator('#pg-example-status').innerText(), 'the remembered loaded example survives a reload').toBe('Simple chat');
+  await expect(page.locator('#pg-temperature')).toHaveValue('0.42');
 });
 
 test('dropdown indicators keep text clearance in compact toolbars, table filters and forms', async ({ t }) => {
@@ -452,38 +423,36 @@ test('dropdown indicators keep text clearance in compact toolbars, table filters
     await page.getByRole('button', { name: '+ Add key', exact: true }).click();
     const drawer = page.getByRole('dialog', { name: 'Add provider key', exact: true });
     await assertDropdownAligned(drawer.getByRole('combobox', { name: 'Provider', exact: true }), `form, ${viewport.width}px`);
-    if (userManagement) {
-      await page.goto(new URL('/workspaces/?ws=org', base).href);
-      await assertDropdownAligned(page.getByRole('combobox', { name: 'Which workspaces', exact: true }), `table filter, ${viewport.width}px`);
-    }
+    await page.goto(new URL('/workspaces/?ws=org', base).href);
+    await assertDropdownAligned(page.getByRole('combobox', { name: 'Which workspaces', exact: true }), `table filter, ${viewport.width}px`);
   }
 });
 
-sessionShellTest('table search explains no matches and clearing it restores the list and focus', async ({ t }) => {
+test('table search explains no matches and clearing it restores the list and focus', async ({ t }) => {
   const page = await session(t);
   await page.goto(new URL('/pricing/', base).href);
   const table = page.getByRole('table', { name: 'Model prices' });
   const rows = table.locator('tbody tr');
   await rows.first().waitFor();
-  assert.equal(await table.locator('.mono').first().evaluate((element) => getComputedStyle(element).fontSize), '13px', 'table model identifiers retain the readable monospaced size');
+  await expect.poll(() => table.locator('.mono').first().evaluate((element) => getComputedStyle(element).fontSize), 'table model identifiers retain the readable monospaced size').toBe('13px');
   const count = await rows.count();
   const search = page.getByRole('searchbox', { name: 'Search Model prices' });
   const query = 'no-matching-model-for-search-test';
   await search.fill(query);
   await page.getByRole('heading', { name: 'No matching results' }).waitFor();
-  assert.equal(await rows.count(), 0);
-  assert.ok((await page.locator('.tbl-empty').innerText()).includes(`“${query}”`));
-  assert.equal(await table.getAttribute('aria-describedby'), await page.locator('.tbl-empty').getAttribute('id'));
-  assert.equal(await page.getByText('This gateway has no models yet.').count(), 0);
+  await expect(rows).toHaveCount(0);
+  await expect.poll(() => page.locator('.tbl-empty').innerText()).toContain(`“${query}”`);
+  await expect(async () => assert.equal(await table.getAttribute('aria-describedby'), await page.locator('.tbl-empty').getAttribute('id'))).toPass();
+  await expect(page.getByText('This gateway has no models yet.')).toHaveCount(0);
   await page.getByRole('button', { name: 'Clear search', exact: true }).click();
   await rows.first().waitFor();
-  assert.equal(await rows.count(), count);
-  assert.equal(await search.inputValue(), '');
-  assert.equal(await search.evaluate((element) => element === document.activeElement), true);
-  assert.equal(await page.getByRole('heading', { name: 'No matching results' }).count(), 0);
+  await expect(rows).toHaveCount(count);
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'No matching results' })).toHaveCount(0);
 });
 
-sessionShellTest('table search preserves loading and the actual empty list message', async ({ t }) => {
+test('table search preserves loading and the actual empty list message', async ({ t }) => {
   const page = await session(t);
   let release;
   const pending = new Promise((resolve) => { release = resolve; });
@@ -501,18 +470,18 @@ sessionShellTest('table search preserves loading and the actual empty list messa
   const table = page.getByRole('table', { name: 'Model prices' });
   await page.getByRole('searchbox', { name: 'Search Model prices' }).fill('anything');
   await page.locator('.tbl-empty').getByText('Loading…', { exact: true }).waitFor();
-  assert.equal(await table.getAttribute('aria-busy'), 'true');
-  assert.equal(await page.getByRole('button', { name: 'Clear search', exact: true }).count(), 0);
+  await expect(table).toHaveAttribute('aria-busy', 'true');
+  await expect(page.getByRole('button', { name: 'Clear search', exact: true })).toHaveCount(0);
   const before = await table.boundingBox();
   release();
   await page.getByText('This gateway has no models yet.', { exact: true }).waitFor();
-  assert.equal(await table.getAttribute('aria-busy'), 'false');
-  assert.equal((await table.boundingBox()).y, before.y, 'the pricing summary does not displace the table when it loads');
-  assert.equal(await page.getByRole('heading', { name: 'No matching results' }).count(), 0);
-  assert.equal(await page.getByRole('button', { name: 'Clear search', exact: true }).count(), 0);
+  await expect(table).toHaveAttribute('aria-busy', 'false');
+  await expect.poll(async () => (await table.boundingBox()).y, 'the pricing summary does not displace the table when it loads').toBe(before.y);
+  await expect(page.getByRole('heading', { name: 'No matching results' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Clear search', exact: true })).toHaveCount(0);
 });
 
-sessionShellTest('sidebar and tab navigation wait for the tables that depend on their first reads', async ({ t }) => {
+test('sidebar and tab navigation wait for the tables that depend on their first reads', async ({ t }) => {
   const page = await session(t);
   await page.goto(new URL('/settings/?ws=ws_default', base).href);
   await page.getByRole('button', { name: 'Workspace: Default', exact: true }).waitFor();
@@ -523,12 +492,12 @@ sessionShellTest('sidebar and tab navigation wait for the tables that depend on 
     const held = Promise.withResolvers();
     await page.route(matches, async (route) => {
       await held.promise;
-      await route.continue();
+      await route.fallback();
     }, { times: 1 });
     try {
       await Promise.all([page.waitForRequest((request) => matches(new URL(request.url()))), open()]);
-      assert.ok(await main.getByRole('status', { name: 'Loading', exact: true }).isVisible());
-      assert.equal(await table.count(), 0, 'the table waits for the read that determines its layout');
+      await expect(main.getByRole('status', { name: 'Loading', exact: true })).toBeVisible();
+      await expect(table, 'the table waits for the read that determines its layout').toHaveCount(0);
     } finally {
       held.resolve();
     }
@@ -557,15 +526,15 @@ test('direct dashboard routes remain gated until the submitted master key valida
   await routeEmptyInventory(page);
   await page.goto(new URL('/models/', base).href);
   await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
-  assert.equal(await page.locator('.dashboard-content').count(), 0);
+  await expect(page.locator('.dashboard-content')).toHaveCount(0);
   await page.getByLabel('Master key', { exact: true }).fill(key);
   await page.keyboard.press('Enter');
   await page.getByRole('heading', { name: 'Models & Routing', exact: true }).waitFor();
-  assert.equal(new URL(page.url()).pathname, '/models/');
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/models/');
   await signOut(page);
   await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
-  assert.equal(await page.locator('.dashboard-content').count(), 0);
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('tokedex-master-key')), null);
+  await expect(page.locator('.dashboard-content')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('tokedex-master-key'))).toBe(null);
 });
 
 for (const masterKeyShell of [false, true]) {
@@ -595,7 +564,7 @@ for (const masterKeyShell of [false, true]) {
       const footerBox = await footer.boundingBox();
       assert.ok(statusBox.x < avatarBox.x + avatarBox.width && statusBox.x + statusBox.width > avatarBox.x + avatarBox.width - 8, `${mode}: badge overlaps the avatar's right edge`);
       assert.ok(statusBox.y < avatarBox.y + avatarBox.height && statusBox.y + statusBox.height > avatarBox.y + avatarBox.height - 8, `${mode}: badge overlaps the avatar's bottom edge`);
-      assert.match(await account.getAttribute('title'), /Signed in/, `${mode}: account tooltip explains the badge`);
+      await expect(account, `${mode}: account tooltip explains the badge`).toHaveAttribute('title', /Signed in/);
       const name = await account.getAttribute('aria-label');
       const access = { 'Account: Master key': 'Full access' }[name];
       assert.ok(access !== undefined, `${mode}: the account is the master key's, not ${name}`);
@@ -609,23 +578,23 @@ for (const masterKeyShell of [false, true]) {
       }
       if (mode === 'expanded') assert.ok(footerBox.height <= 76, 'the expanded footer fits the readable two-line account row and vertical padding');
       assert.equal(Math.round(footerBox.y + footerBox.height), page.viewportSize().height, `${mode}: footer is anchored to the viewport bottom`);
-      assert.match(await status.ariaSnapshot(), /Signed in/, `${mode}: session state is accessible`);
-      assert.equal(await status.getAttribute('title'), 'Signed in');
+      await expect.poll(() => status.ariaSnapshot(), `${mode}: session state is accessible`).toMatch(/Signed in/);
+      await expect(status).toHaveAttribute('title', 'Signed in');
       const dotBox = await status.locator('.sb-status-dot').boundingBox();
       assert.ok(dotBox.width > 0 && dotBox.x >= footerBox.x && dotBox.x + dotBox.width <= footerBox.x + footerBox.width, `${mode}: status dot stays visible inside the footer`);
       const scroll = page.locator('.sb-scroll');
       await scroll.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-      assert.ok(await scroll.evaluate((element) => element.scrollTop > 0), `${mode}: the short navigation actually scrolls`);
-      assert.deepEqual(await status.boundingBox(), statusBox, `${mode}: scrolling navigation leaves status in place`);
-      assert.deepEqual(await footer.boundingBox(), footerBox, `${mode}: scrolling navigation leaves the footer in place`);
+      await expect.poll(() => scroll.evaluate((element) => element.scrollTop > 0), `${mode}: the short navigation actually scrolls`).toBeTruthy();
+      await expect.poll(() => status.boundingBox(), `${mode}: scrolling navigation leaves status in place`).toStrictEqual(statusBox);
+      await expect.poll(() => footer.boundingBox(), `${mode}: scrolling navigation leaves the footer in place`).toStrictEqual(footerBox);
       const help = page.getByRole('navigation', { name: 'Help', exact: true });
       const report = help.getByRole('link', { name: 'Open an issue on GitHub', exact: true });
       await report.scrollIntoViewIfNeeded();
-      assert.equal(await report.isVisible(), true, `${mode}: opening an issue stays reachable`);
-      assert.doesNotMatch(await help.textContent(), /@|email|copy address/i);
-      assert.equal(await report.getAttribute('target'), '_blank');
-      assert.equal(await report.getAttribute('rel'), 'noopener noreferrer');
-      assert.deepEqual(await footer.boundingBox(), footerBox, `${mode}: revealing Help leaves the footer in place`);
+      await expect(report, `${mode}: opening an issue stays reachable`).toBeVisible();
+      await expect(help).not.toHaveText(/@|email|copy address/i);
+      await expect(report).toHaveAttribute('target', '_blank');
+      await expect(report).toHaveAttribute('rel', 'noopener noreferrer');
+      await expect.poll(() => footer.boundingBox(), `${mode}: revealing Help leaves the footer in place`).toStrictEqual(footerBox);
       if (shots) await page.screenshot({ path: `${shots}/sidebar-help-${page.viewportSize().width}x400-${masterKeyShell ? 'master-key' : 'session'}.png`, animations: 'disabled' });
     }
   });
@@ -642,17 +611,17 @@ test('the legacy master-key shell keeps sign out in an accessible account disclo
   // The sidebar's width animates down to the collapsed 64px.
   await page.waitForFunction(() => document.querySelector('.sb').getBoundingClientRect().width <= 64);
   const status = page.getByRole('status', { name: 'Session status', exact: true });
-  assert.match(await status.ariaSnapshot(), /Signed in/, 'the compact status keeps its authentication state available to assistive technology');
-  assert.equal(await status.getAttribute('title'), 'Signed in');
+  await expect.poll(() => status.ariaSnapshot(), 'the compact status keeps its authentication state available to assistive technology').toMatch(/Signed in/);
+  await expect(status).toHaveAttribute('title', 'Signed in');
   const navigation = page.getByRole('navigation', { name: 'Main navigation' });
-  assert.deepEqual(await navigation.getByRole('group', { name: 'Configure', exact: true }).getByRole('link').allTextContents(), ['Providers', 'Models & Routing', 'Playground']);
-  assert.deepEqual(await navigation.getByRole('group', { name: 'Observe', exact: true }).getByRole('link').allTextContents(), ['Observability', 'Usage', 'Audit log']);
-  assert.deepEqual(await navigation.getByRole('group', { name: 'Access', exact: true }).getByRole('link').allTextContents(), ['Virtual keys']);
-  assert.equal(await navigation.getByRole('link', { name: 'Models & Routing', exact: true }).getAttribute('aria-current'), 'page');
+  await expect.poll(() => navigation.getByRole('group', { name: 'Configure', exact: true }).getByRole('link').allTextContents()).toEqual(['Providers', 'Models & Routing', 'Playground']);
+  await expect.poll(() => navigation.getByRole('group', { name: 'Observe', exact: true }).getByRole('link').allTextContents()).toEqual(['Observability', 'Usage', 'Audit log']);
+  await expect.poll(() => navigation.getByRole('group', { name: 'Access', exact: true }).getByRole('link').allTextContents()).toEqual(['Virtual keys']);
+  await expect(navigation.getByRole('link', { name: 'Models & Routing', exact: true })).toHaveAttribute('aria-current', 'page');
   const help = page.getByRole('navigation', { name: 'Help', exact: true });
-  assert.deepEqual(await help.getByRole('link').allTextContents(), ['Gateway documentation', 'Public documentation', 'Open an issue on GitHub']);
-  assert.equal(await help.getByRole('link', { name: 'Gateway documentation', exact: true }).isVisible(), true);
-  assert.equal(await help.getByRole('link', { name: 'Public documentation', exact: true }).isVisible(), true);
+  await expect.poll(() => help.getByRole('link').allTextContents()).toEqual(['Gateway documentation', 'Public documentation', 'Open an issue on GitHub']);
+  await expect(help.getByRole('link', { name: 'Gateway documentation', exact: true })).toBeVisible();
+  await expect(help.getByRole('link', { name: 'Public documentation', exact: true })).toBeVisible();
   const report = help.getByRole('link', { name: /^Open an issue on GitHub/ });
   const draft = new URL(await report.getAttribute('href'));
   assert.equal(draft.origin, 'https://github.com');
@@ -664,12 +633,12 @@ test('the legacy master-key shell keeps sign out in an accessible account disclo
   const account = page.getByRole('button', { name: 'Account: Master key', exact: true });
   const button = await account.boundingBox();
   assert.ok(button.x >= sidebar.x && button.x + button.width <= sidebar.x + sidebar.width, 'the account sits inside the sidebar');
-  assert.equal(await page.getByRole('button', { name: 'Sign out', exact: true }).isVisible(), false);
+  await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeHidden();
   const panel = await openAccount(page);
-  assert.equal(await panel.getByRole('link', { name: 'Your account', exact: true }).count(), 0, 'the legacy shell offers no account page');
+  await expect(panel.getByRole('link', { name: 'Your account', exact: true }), 'the legacy shell offers no account page').toHaveCount(0);
   const panelBox = await panel.boundingBox();
   assert.ok(panelBox.x >= 0 && panelBox.x + panelBox.width <= page.viewportSize().width, 'the disclosure fits the viewport beside the collapsed rail');
-  assert.equal(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth), true, 'the disclosure does not clip its actions');
+  await expect.poll(() => panel.evaluate((element) => element.scrollWidth <= element.clientWidth), 'the disclosure does not clip its actions').toBe(true);
   await signOut(page);
   await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
 });
@@ -679,7 +648,7 @@ test('login distinguishes a rejected key from a gateway failure and retains a st
   await page.route('**/control/status', (route) => route.fulfill({ status: 503 }));
   await page.goto(base);
   await page.getByRole('alert').filter({ hasText: 'could not be reached' }).waitFor();
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('tokedex-master-key')), key);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('tokedex-master-key'))).toBe(key);
   await page.unroute('**/control/status');
   await page.keyboard.press('Enter');
   await page.getByRole('heading', { name: 'Welcome to Tokedex', exact: true }).waitFor();
@@ -691,10 +660,10 @@ test('a rejected key clears the draft and keeps keyboard focus on the login fiel
   await page.getByLabel('Master key', { exact: true }).fill('wrong-master-key');
   await page.keyboard.press('Enter');
   await page.getByRole('alert').filter({ hasText: 'was rejected' }).waitFor();
-  assert.equal(await page.locator('.dashboard-content').count(), 0);
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('tokedex-master-key')), null);
-  assert.equal(await page.getByLabel('Master key', { exact: true }).inputValue(), '');
-  assert.equal(await page.evaluate(() => document.activeElement?.id), 'master-key-input');
+  await expect(page.locator('.dashboard-content')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('tokedex-master-key'))).toBe(null);
+  await expect(page.getByLabel('Master key', { exact: true })).toHaveValue('');
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('master-key-input');
 });
 
 
@@ -725,13 +694,15 @@ for (const obsolete of [
     await completeRequest(page, 1, {});
     await page.getByRole('heading', { name: 'Welcome to Tokedex', exact: true }).waitFor();
     await completeRequest(page, 0, {}, obsolete.status);
-    assert.equal(await page.evaluate(() => sessionStorage.getItem('tokedex-master-key')), key);
-    assert.equal(await page.locator('.dashboard-content').count(), 1);
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('tokedex-master-key'))).toBe(key);
+    await expect(page.locator('.dashboard-content')).toHaveCount(1);
   });
 }
 
 // Deliberately ignore abort in the transport: the component must reject late results.
 async function deferRequests(page, path, method = 'GET') {
+  // A read the page began before this would be answered, or begun again, beside the ones the test counts.
+  if (method === 'GET') await settled(page);
   await page.evaluate(
     ({ path, method }) => {
       const fetch = window.fetch.bind(window);
@@ -751,18 +722,79 @@ async function deferRequests(page, path, method = 'GET') {
   );
 }
 
+/**
+ * Runs a wait in the page, or fails saying what the page never did. The
+ * timer runs here because Playwright gives an evaluate no time limit, and a
+ * page whose own thread is stuck runs no timer.
+ */
+async function waitInPage(page, what, wait) {
+  let timer;
+  const limit = new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`The page did not ${what} within 30 seconds`)), 30_000);
+  });
+  try {
+    await Promise.race([page.evaluate(wait), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Resolves in the page once it is idle. Chromium may never call back on a page
+ * with nothing left to draw, so this asks for frames until it does.
+ */
+function idleInPage() {
+  return new Promise((resolve) => {
+    let waiting = true;
+    const frame = () => {
+      if (waiting) requestAnimationFrame(frame);
+    };
+    frame();
+    requestIdleCallback(() => {
+      waiting = false;
+      resolve();
+    });
+  });
+}
+
+/**
+ * Resolves once the page has handled what it already received. React draws a
+ * state change in a task of its own, and on a busy machine two animation frames
+ * can both pass before that task runs. An idle callback runs only when no such
+ * task is waiting.
+ */
+async function pageSettled(page) {
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  await waitInPage(page, 'go idle before drawing', idleInPage);
+  await waitInPage(page, 'draw a first frame', frame);
+  await waitInPage(page, 'draw a second frame', frame);
+  await waitInPage(page, 'go idle after drawing', idleInPage);
+}
+
 async function completeRequest(page, index, json, status = 200) {
   await page.evaluate(
-    async ({ index, json, status }) => {
-      window.pendingRequests[index].resolve(
-        new Response(JSON.stringify(json), { status }),
-      );
-      // Let promise continuations and React commits run before asserting no stale update.
-      await new Promise(requestAnimationFrame);
-      await new Promise(requestAnimationFrame);
+    ({ index, json, status }) => {
+      const response = new Response(JSON.stringify(json), { status });
+      // The browser reads a body outside the page's own thread, so an idle page may still be waiting for one.
+      const reads = (window.responseReads = []);
+      for (const method of ['json', 'text']) {
+        const read = response[method].bind(response);
+        response[method] = () => {
+          const result = read();
+          reads.push(result);
+          return result;
+        };
+      }
+      window.pendingRequests[index].resolve(response);
     },
     { index, json, status },
   );
+  // An obsolete request may never read its body, so wait only for the reads that started.
+  await waitInPage(page, 'go idle after the response', idleInPage);
+  await waitInPage(page, 'finish reading the response', async () => {
+    await Promise.allSettled(window.responseReads);
+  });
+  await pageSettled(page);
 }
 
 const READ_ONLY_GATEWAY = {
@@ -788,6 +820,7 @@ async function managementRoutes(page) {
 async function modelsTab(page, name) {
   const tab = page.getByRole('tab', { name, exact: true });
   // Without a Routing tab the models stand alone, with no tab to choose.
+  await tab.or(page.getByRole('region', { name: 'Models', exact: true })).first().waitFor();
   if (name === 'Models' && (await tab.count()) === 0) return;
   await tab.click();
 }
@@ -818,11 +851,7 @@ test('management inventory preserves errors without offering retired model CRUD'
   await routeInventory(page, (route) => route.fulfill(response));
   await page.goto(new URL('/models/', base).href);
   await page.getByRole('region', { name: 'Models', exact: true }).waitFor();
-  assert.equal(
-    await page.locator('.page-head .btn-primary').count(),
-    0,
-    'empty compiled inventory is still compiled, which never creates a Group',
-  );
+  await expect(page.locator('.page-head .btn-primary'), 'empty compiled inventory is still compiled, which never creates a Group').toHaveCount(0);
   response = {
     status: 503,
     json: { error: { message: 'inventory unavailable' } },
@@ -832,11 +861,11 @@ test('management inventory preserves errors without offering retired model CRUD'
     .getByRole('alert')
     .filter({ hasText: 'inventory unavailable' })
     .waitFor();
-  assert.equal(await page.locator('.page-head .btn-primary').count(), 0);
+  await expect(page.locator('.page-head .btn-primary')).toHaveCount(0);
   response = { status: 404, json: {} };
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await page.locator('#page-models').getByRole('alert').waitFor();
-  assert.equal(await page.getByRole('button', { name: '+ Add model', exact: true }).count(), 0);
+  await expect(page.getByRole('button', { name: '+ Add model', exact: true })).toHaveCount(0);
 
 });
 
@@ -868,8 +897,8 @@ test('a refused compiled Group toggle shows the control plane message', async ({
   await toggle.waitFor();
   await deferRequests(page, '/control/compiled/toggles', 'PATCH');
   await toggle.click();
-  assert.equal(await toggle.isChecked(), false, 'the checkbox reflects the pending edit immediately');
-  assert.equal(await page.evaluate(() => window.pendingRequests.length), 0);
+  await expect(toggle, 'the checkbox reflects the pending edit immediately').not.toBeChecked();
+  await expect.poll(() => page.evaluate(() => window.pendingRequests.length)).toBe(0);
   await details.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
@@ -960,7 +989,7 @@ async function interceptOptima(page) {
       context.waitForEvent('request', (candidate) => candidate.url() === intake),
       send.click(),
     ]);
-    assert.equal(await send.isDisabled(), true, 'one send per confirmation');
+    await expect(send, 'one send per confirmation').toBeDisabled();
     assert.deepEqual(requests, [new URL('/optima-transfer', base).href, intake]);
     assert.equal(request.method(), 'POST');
     assert.equal(request.headers().referer, undefined);
@@ -971,7 +1000,7 @@ async function interceptOptima(page) {
   };
 }
 
-sessionShellTest('Optima model selection waits for the workspace and clears when it changes', async ({ t }) => {
+test('Optima model selection waits for the workspace and clears when it changes', async ({ t }) => {
   const page = await session(t);
   await managementRoutes(page);
   await addressRoutes(page, ADDRESS_VIEW);
@@ -979,7 +1008,7 @@ sessionShellTest('Optima model selection waits for the workspace and clears when
   const workspaceList = (url) => url.pathname === '/control/v1/workspaces';
   await page.route(workspaceList, async (route) => {
     await held.promise;
-    await route.continue();
+    await route.fallback();
   });
   const model = page.getByRole('checkbox', { name: 'Select fixture-sol for comparison' });
   try {
@@ -987,7 +1016,7 @@ sessionShellTest('Optima model selection waits for the workspace and clears when
       page.waitForRequest((request) => workspaceList(new URL(request.url()))),
       page.goto(new URL('/models/?ws=ws_default', base).href),
     ]);
-    assert.equal(await model.isDisabled(), true, 'a selection cannot be lost to the initial workspace read');
+    await expect(model, 'a selection cannot be lost to the initial workspace read').toBeDisabled();
   } finally {
     held.resolve();
   }
@@ -997,9 +1026,9 @@ sessionShellTest('Optima model selection waits for the workspace and clears when
   await page.getByRole('menuitemradio', { name: /All workspaces/ }).click();
   await page.getByRole('button', { name: 'Workspace: All workspaces' }).waitFor();
   const compare = page.getByRole('button', { name: 'Compare in Optima', exact: true });
-  assert.equal(await compare.isDisabled(), true);
-  assert.equal(await model.isChecked(), false);
-  assert.equal(await model.isEnabled(), true);
+  await expect(compare).toBeDisabled();
+  await expect(model).not.toBeChecked();
+  await expect(model).toBeEnabled();
 });
 
 test('Optima model selection works without a workspace selector', async ({ t }) => {
@@ -1035,7 +1064,7 @@ test('Optima compares checked models across pages and filters without sending al
   await select('private-alias');
   await region.getByRole('button', { name: 'Compare in Optima (4)' }).click();
   const review = page.getByRole('dialog', { name: 'Compare models in Optima' });
-  assert.equal(await review.getByRole('listitem').count(), 3);
+  await expect(review.getByRole('listitem')).toHaveCount(3);
   await review.getByText(/Name stays private/).waitFor();
   await confirm({ source: 'models', models: [{ releaseSlug: 'fixture-first' }, { releaseSlug: 'fixture-last' }, { releaseSlug: null }] });
 });
@@ -1106,10 +1135,10 @@ test('Models checkbox batch stages several rows and saves once without replacing
   assert.equal(await checked(0, fixture.listed), false);
   assert.equal(await checked(1, fixture.enabled), false);
   assert.equal(await checked(2, fixture.listed), false);
-  assert.equal(await page.evaluate(() => window.pendingRequests.length), 0, 'checkbox changes do not start HTTP saves');
+  await expect.poll(() => page.evaluate(() => window.pendingRequests.length), 'checkbox changes do not start HTTP saves').toBe(0);
   await bar.getByText(/^3 rows changed\b/).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Refresh', exact: true }).isEnabled(), false);
-  assert.equal(await page.getByRole('button', { name: '+ Add model', exact: true, includeHidden: true }).isEnabled(), false);
+  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '+ Add model', exact: true, includeHidden: true })).toBeDisabled();
   const scrollBefore = await main.evaluate((element) => element.scrollTop);
   const release = fixture.pauseRefresh();
   try {
@@ -1122,7 +1151,7 @@ test('Models checkbox batch stages several rows and saves once without replacing
     assert.equal(changes[1].enabled, false);
     assert.equal(changes[2].listed, false);
     await bar.getByRole('button', { name: 'Saving…', exact: true }).waitFor();
-    assert.equal(await main.evaluate((element) => element.scrollTop), scrollBefore);
+    await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(scrollBefore);
     assert.equal(await fixture.inDetails(1, () => fixture.enabled(1).isEnabled()), false);
     // Opening a model's details scrolls its row into view; from there, saving must not move the page.
     const scrollSaving = await main.evaluate((element) => element.scrollTop);
@@ -1132,16 +1161,16 @@ test('Models checkbox batch stages several rows and saves once without replacing
     await completeRequest(page, 0, { updated: 3 });
     await refreshed;
     await bar.getByRole('button', { name: 'Refreshing…', exact: true }).waitFor();
-    assert.equal(await fixture.region.locator('table').evaluate((element) => element === window.reviewedTableBeforeSave), true);
-    assert.equal(await main.evaluate((element) => element.scrollTop), scrollSaving);
+    await expect.poll(() => fixture.region.locator('table').evaluate((element) => element === window.reviewedTableBeforeSave)).toBe(true);
+    await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(scrollSaving);
     release();
     await bar.waitFor({ state: 'hidden' });
-    assert.equal(await main.evaluate((element) => element.scrollTop), scrollSaving);
+    await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(scrollSaving);
     assert.equal(await fixture.inDetails(1, () => fixture.enabled(1).isEnabled()), true);
     assert.equal(await checked(1, fixture.enabled), false);
     assert.equal(await checked(0, fixture.listed), false);
     assert.equal(await checked(2, fixture.listed), false);
-    assert.equal(await page.evaluate(() => window.pendingRequests.length), 1);
+    await expect.poll(() => page.evaluate(() => window.pendingRequests.length)).toBe(1);
     if (shots) await page.screenshot({ path: `${shots}/batch-reviewed-saved.png`, animations: 'disabled' });
   } finally { release(); }
 });
@@ -1153,18 +1182,18 @@ test('Models checkbox batch undo and discard restore saved values without reques
   await deferRequests(page, '/control/compiled/toggles', 'PATCH');
   await fixture.inDetails(0, async () => {
     await fixture.enabled().click();
-    assert.equal(await fixture.enabled().isChecked(), false);
-    assert.equal(await fixture.listed().isChecked(), false);
-    assert.equal(await fixture.listed().isEnabled(), false);
+    await expect(fixture.enabled()).not.toBeChecked();
+    await expect(fixture.listed()).not.toBeChecked();
+    await expect(fixture.listed()).toBeDisabled();
     await fixture.enabled().click();
     await bar.waitFor({ state: 'hidden' });
-    assert.equal(await fixture.listed().isChecked(), true, 'undo restores original listing as well');
+    await expect(fixture.listed(), 'undo restores original listing as well').toBeChecked();
     await fixture.listed().click();
   });
   await bar.getByRole('button', { name: 'Discard changes', exact: true }).click();
   await bar.waitFor({ state: 'hidden' });
   assert.equal(await fixture.inDetails(0, () => fixture.listed().isChecked()), true);
-  assert.equal(await page.evaluate(() => window.pendingRequests.length), 0);
+  await expect.poll(() => page.evaluate(() => window.pendingRequests.length)).toBe(0);
 });
 
 test('Models checkbox batch retains rejected drafts and only refreshes after a successful save with failed reconciliation', async ({ t }) => {
@@ -1179,10 +1208,10 @@ test('Models checkbox batch retains rejected drafts and only refreshes after a s
   await page.waitForFunction(() => window.pendingRequests.length === 1);
   await completeRequest(page, 0, { error: { message: 'fixture batch has a stale checkbox' } }, 409);
   await bar.getByRole('alert').filter({ hasText: 'fixture batch has a stale checkbox' }).waitFor();
-  assert.equal(await main.evaluate((element) => element.scrollTop), scrollBefore, 'a refused save does not move the page');
+  await expect.poll(() => main.evaluate((element) => element.scrollTop), 'a refused save does not move the page').toBe(scrollBefore);
   await fixture.inDetails(0, async () => {
-    assert.equal(await fixture.listed().isChecked(), false, 'the rejected draft remains available for correction or discard');
-    assert.equal(await fixture.listed().isEnabled(), true);
+    await expect(fixture.listed(), 'the rejected draft remains available for correction or discard').not.toBeChecked();
+    await expect(fixture.listed()).toBeEnabled();
   });
   // Opening a model's details scrolls its row into view, so the page is measured again before the second save.
   const scrollRetry = await main.evaluate((element) => element.scrollTop);
@@ -1192,18 +1221,18 @@ test('Models checkbox batch retains rejected drafts and only refreshes after a s
   fixture.state.refreshStatus = 503;
   await completeRequest(page, 1, { updated: 1 });
   await bar.getByRole('alert').filter({ hasText: 'fixture inventory refresh unavailable' }).waitFor();
-  assert.equal(await main.evaluate((element) => element.scrollTop), scrollRetry, 'a saved batch whose refresh failed does not move the page');
-  assert.equal(await bar.getByRole('button', { name: 'Save changes', exact: true }).count(), 0);
-  assert.equal(await fixture.region.locator('table').evaluate((element) => element === window.reviewedTableBeforeSave), true);
+  await expect.poll(() => main.evaluate((element) => element.scrollTop), 'a saved batch whose refresh failed does not move the page').toBe(scrollRetry);
+  await expect(bar.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
+  await expect.poll(() => fixture.region.locator('table').evaluate((element) => element === window.reviewedTableBeforeSave)).toBe(true);
   assert.equal(await fixture.inDetails(0, () => fixture.enabled().isEnabled()), false);
   fixture.state.refreshStatus = 200;
   await bar.getByRole('button', { name: 'Refresh', exact: true }).click();
   await bar.waitFor({ state: 'hidden' });
   await fixture.inDetails(0, async () => {
-    assert.equal(await fixture.listed().isChecked(), false);
-    assert.equal(await fixture.listed().isEnabled(), true);
+    await expect(fixture.listed()).not.toBeChecked();
+    await expect(fixture.listed()).toBeEnabled();
   });
-  assert.equal(await page.evaluate(() => window.pendingRequests.length), 2, 'refresh does not resubmit the committed batch');
+  await expect.poll(() => page.evaluate(() => window.pendingRequests.length), 'refresh does not resubmit the committed batch').toBe(2);
 });
 
 test('Models checkbox batch protects sidebar navigation and ignores a late save after leaving', async ({ t }) => {
@@ -1215,7 +1244,7 @@ test('Models checkbox batch protects sidebar navigation and ignores a late save 
   const cancelledNavigation = page.getByRole('link', { name: 'Providers', exact: true }).click();
   await (await discardPrompt).dismiss();
   await cancelledNavigation;
-  assert.equal(new URL(page.url()).pathname, '/models/');
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/models/');
   assert.equal(await fixture.inDetails(0, () => fixture.listed().isChecked()), false);
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
@@ -1224,8 +1253,8 @@ test('Models checkbox batch protects sidebar navigation and ignores a late save 
   await page.getByRole('link', { name: 'Providers', exact: true }).click();
   await page.getByRole('heading', { name: 'Providers', exact: true }).waitFor();
   await completeRequest(page, 0, { updated: 1 });
-  assert.equal(new URL(page.url()).pathname, '/providers/');
-  assert.equal(await page.locator('#page-models').count(), 0);
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/providers/');
+  await expect(page.locator('#page-models')).toHaveCount(0);
   assert.equal(fixture.state.addressReads, readsBeforeLeaving);
 });
 
@@ -1238,10 +1267,10 @@ test('Reviewed Group retained rows disappear when a late permission refusal foll
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await unavailable;
   await page.waitForFunction(() => window.pendingRequests.length === 1);
-  assert.equal(await fixture.region.count(), 1, 'same-principal refresh can retain the mounted inventory while reads are pending');
+  await expect(fixture.region, 'same-principal refresh can retain the mounted inventory while reads are pending').toHaveCount(1);
   await completeRequest(page, 0, { error: { message: 'fixture Models permission refused' } }, 403);
   await page.getByRole('alert').filter({ hasText: 'fixture Models permission refused' }).waitFor();
-  assert.equal(await fixture.region.count(), 0, 'an authorization refusal clears the retained rows even if another request failed first');
+  await expect(fixture.region, 'an authorization refusal clears the retained rows even if another request failed first').toHaveCount(0);
 });
 
 test('Models balances columns on desktop, keeps public IDs readable at narrow widths, and exposes per-API route actions', async ({ t }) => {
@@ -1261,22 +1290,22 @@ test('Models balances columns on desktop, keeps public IDs readable at narrow wi
   await ids.getByRole('button', { name: modelIds[0], exact: true }).waitFor();
   // Waited for, not counted at once: the list can render again as the page settles.
   await ids.locator('tbody tr').nth(modelIds.length - 1).waitFor();
-  assert.equal(await ids.locator('tbody tr').count(), modelIds.length, 'one row per public ID despite multiple API formats');
+  await expect(ids.locator('tbody tr'), 'one row per public ID despite multiple API formats').toHaveCount(modelIds.length);
   const scroller = ids.getByRole('group', { name: 'Model table', exact: true });
   for (const width of [1440, 1100, 820, 640, 390]) {
     await page.setViewportSize({ width, height: 960 });
     await settlePlaygroundLayout(page);
-    if (width === 1440 && userManagement) {
+    if (width === 1440) {
       const access = ids.getByRole('columnheader', { name: 'Workspace access' });
       await access.waitFor();
       const widths = await ids.getByRole('columnheader').evaluateAll((headers) => headers.map((header) => header.getBoundingClientRect().width));
       assert.equal(widths.length, 5, 'All workspaces displays access alongside the four model columns');
       assert.ok(widths.slice(0, -1).every((width) => width > widths.at(-1)), 'workspace access takes less room than the model and setup columns');
-      assert.equal(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth), false, 'all five columns fit the desktop table');
+      await expect.poll(() => scroller.evaluate((element) => element.scrollWidth > element.clientWidth), 'all five columns fit the desktop table').toBe(false);
     }
     for (const theme of ['Light', 'Dark']) {
       await chooseTheme(page, theme);
-      assert.deepEqual(await ids.evaluate((region) => {
+      await expect.poll(() => ids.evaluate((region) => {
         const selectors = {
           cell: 'tbody td', header: 'th', modelName: '.models-name',
           label: '.field-label', input: '.input', action: '.btn',
@@ -1284,12 +1313,12 @@ test('Models balances columns on desktop, keeps public IDs readable at narrow wi
         };
         return Object.fromEntries(Object.entries(selectors).map(([name, selector]) =>
           [name, getComputedStyle(region.querySelector(selector)).fontSize]));
-      }), { cell: '14px', header: '13px', modelName: '14px', label: '14px', input: '14px', action: '13px', status: '12px', detail: '13px' }, `${width}px, ${theme}: model text uses the readable shared sizes`);
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px, ${theme}: larger text stays inside the page`);
+      }), `${width}px, ${theme}: model text uses the readable shared sizes`).toStrictEqual({ cell: '14px', header: '13px', modelName: '14px', label: '14px', input: '14px', action: '13px', status: '12px', detail: '13px' });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px, ${theme}: larger text stays inside the page`).toBeTruthy();
     }
-    assert.equal(await ids.getByRole('columnheader', { name: 'Setup status', exact: true }).isVisible(), true, 'Models remains a table');
+    await expect(ids.getByRole('columnheader', { name: 'Setup status', exact: true }), 'Models remains a table').toBeVisible();
     if (width <= 640) {
-      assert.ok(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth), 'the Models table has room to scroll');
+      await expect.poll(() => scroller.evaluate((element) => element.scrollWidth > element.clientWidth), 'the Models table has room to scroll').toBeTruthy();
       await scroller.press('ArrowRight');
       await page.waitForFunction((element) => element.scrollLeft > 0, await scroller.elementHandle());
       await scroller.evaluate((element) => { element.scrollLeft = 0; });
@@ -1298,7 +1327,7 @@ test('Models balances columns on desktop, keeps public IDs readable at narrow wi
       const geometry = await ids.getByRole('button', { name: id, exact: true }).evaluate((button) => ({ width: button.clientWidth, clipped: button.scrollWidth > button.clientWidth + 1 }));
       assert.ok(geometry.width > 0 && !geometry.clipped, `${width}px: ${id} stays readable`);
     }
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px: no page overflow`);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px: no page overflow`).toBeTruthy();
     if (shots) await page.screenshot({ path: `${shots}/models-public-ids-${width}.png`, animations: 'disabled' });
     const details = await modelDetails(page, modelIds[0]);
     for (const dialect of dialects) await details.getByRole('button', { name: `Change routing ${modelIds[0]} on ${dialect}`, exact: true }).waitFor();
@@ -1342,7 +1371,7 @@ test('a model\'s details list its providers, set In order on every API it serves
   await details.getByText('$1.00 in · $4.00 out per 1M tokens').first().waitFor();
   await details.getByText('A request goes to the first provider in the order below for its API format. The next provider takes it when one fails.', { exact: true }).waitFor();
   for (const api of ['Chat Completions', 'Messages']) {
-    await details.getByRole('region', { name: `${api} provider order`, exact: true }).getByText('Default: cheapest, then first-party, then A–Z', { exact: true }).waitFor();
+    await details.getByRole('region', { name: `${api} provider order`, exact: true }).getByText('Default: cheapest, then first-party, then A–Z. Providers retiring within 14 days go last.', { exact: true }).waitFor();
   }
   await details.getByText(/^A follow-up turn retries the same provider before moving to the next\./u).waitFor();
   await details.getByText('x-tokedex-provider: alpha', { exact: true }).waitFor();
@@ -1361,14 +1390,14 @@ test('a model\'s details list its providers, set In order on every API it serves
 
   await page.route('**/v1/models', (route) => route.fulfill({ json: { object: 'list', data: [CHAT, MESSAGES].map((dialect) => ({ id: model, client_dialect_id: dialect, provider_ids: ['alpha', 'beta'] })) } }));
   await page.getByRole('dialog', { name: 'Model details', exact: true }).getByRole('link', { name: 'Try it in the Playground', exact: true }).click();
-  await page.waitForURL(/\/playground\/\?.*provider=alpha/u);
+  await page.waitForURL((url) => url.pathname === '/playground/' && url.searchParams.get('provider') === 'alpha');
   // Every workspace is no place to call from: the same link, opened in one, drafts the pinned request there.
-  if (userManagement) await page.goto(page.url().replace('ws=all', 'ws=ws_default'));
+  await page.goto(page.url().replace('ws=all', 'ws=ws_default'));
   const provider = page.locator('#pg-provider');
   await page.waitForFunction(() => document.querySelector('#pg-provider')?.value === 'alpha');
   // The model's providers come from /v1/models once the Playground has read it.
   await provider.locator('option[value="beta"]').waitFor({ state: 'attached' });
-  assert.deepEqual(await provider.locator('option').allTextContents(), ['Any provider', 'alpha', 'beta']);
+  await expect.poll(() => provider.locator('option').allTextContents()).toEqual(['Any provider', 'alpha', 'beta']);
   await page.getByText('Sends x-tokedex-provider: alpha. Only alpha can answer.', { exact: true }).waitFor();
   await provider.selectOption('');
   await page.getByText(/^Any provider: the gateway picks one/u).waitFor();
@@ -1406,12 +1435,12 @@ test('a model\'s provider order shows per API with prices and who set it, and Re
   const details = await modelDetails(page, model);
   const chat = details.getByRole('region', { name: 'Chat Completions provider order', exact: true });
   await chat.getByText('Custom · set by an operator', { exact: true }).waitFor();
-  assert.deepEqual(await chat.locator('.models-provider-order-name').allTextContents(), [
+  await expect.poll(() => chat.locator('.models-provider-order-name').allTextContents()).toEqual([
     'Beta FixtureCatalogue list price: $3.00 in · $8.00 out per 1M tokens', 'Alpha FixtureCatalogue list price: $1.00 in · $8.00 out per 1M tokens',
   ]);
   const messages = details.getByRole('region', { name: 'Messages provider order', exact: true });
-  await messages.getByText('Default: cheapest, then first-party, then A–Z', { exact: true }).waitFor();
-  assert.deepEqual(await messages.locator('.models-provider-order-name').allTextContents(), [
+  await messages.getByText('Default: cheapest, then first-party, then A–Z. Providers retiring within 14 days go last.', { exact: true }).waitFor();
+  await expect.poll(() => messages.locator('.models-provider-order-name').allTextContents()).toEqual([
     'Alpha FixtureCatalogue list price: $2.00 in · $8.00 out per 1M tokens', 'Beta FixtureCatalogue list price: $4.00 in · $8.00 out per 1M tokens',
   ]);
   if (shots) await page.screenshot({ path: `${shots}/models-provider-order.png`, animations: 'disabled' });
@@ -1419,13 +1448,13 @@ test('a model\'s provider order shows per API with prices and who set it, and Re
   await details.getByRole('button', { name: 'Change provider routing', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Provider routing', exact: true });
   const save = editor.getByRole('button', { name: 'Save', exact: true });
-  assert.equal(await save.isDisabled(), true, 'nothing to save before a change');
+  await expect(save, 'nothing to save before a change').toBeDisabled();
   const chatOrder = editor.getByRole('group', { name: 'Chat Completions', exact: true });
   await chatOrder.getByText('Custom · set by an operator', { exact: true }).waitFor();
-  assert.equal(await editor.getByRole('button', { name: 'Reset Messages to default', exact: true }).isDisabled(), true, 'the default has nothing to reset');
+  await expect(editor.getByRole('button', { name: 'Reset Messages to default', exact: true }), 'the default has nothing to reset').toBeDisabled();
   await chatOrder.getByRole('button', { name: 'Reset Chat Completions to default', exact: true }).click();
-  await chatOrder.getByText('Default: cheapest, then first-party, then A–Z', { exact: true }).waitFor();
-  assert.deepEqual(await chatOrder.locator('.models-provider-order-name > span:first-child').allTextContents(), ['Alpha Fixture', 'Beta Fixture']);
+  await chatOrder.getByText('Default: cheapest, then first-party, then A–Z. Providers retiring within 14 days go last.', { exact: true }).waitFor();
+  await expect.poll(() => chatOrder.locator('.models-provider-order-name > span:first-child').allTextContents()).toEqual(['Alpha Fixture', 'Beta Fixture']);
   await save.click();
   await page.getByRole('dialog', { name: 'Model details', exact: true }).getByText('Provider routing saved.', { exact: true }).waitFor();
   assert.deepEqual(edits, [['/control/compiled/source-edits/fixture-ordered-chat', { routing: null }]], 'only the API whose order changed is sent, and the default saves as no order');
@@ -1516,17 +1545,17 @@ test('dragging a provider in a model\'s details reorders only that API, Save kee
   assert.deepEqual(await providerNames(chat), ['Beta Fixture', 'Alpha Fixture']);
   await chat.getByText('Custom · set by an operator', { exact: true }).waitFor();
   assert.deepEqual(await providerNames(messages), ['Alpha Fixture', 'Beta Fixture'], 'the other API keeps its order');
-  await messages.getByText('Default: cheapest, then first-party, then A–Z', { exact: true }).waitFor();
+  await messages.getByText('Default: cheapest, then first-party, then A–Z. Providers retiring within 14 days go last.', { exact: true }).waitFor();
   const unsaved = details.getByRole('group', { name: 'Unsaved provider order', exact: true });
   await unsaved.waitFor();
-  assert.equal(await details.getByRole('button', { name: 'Change provider routing', exact: true }).count(), 0, 'Save or Cancel first');
+  await expect(details.getByRole('button', { name: 'Change provider routing', exact: true }), 'Save or Cancel first').toHaveCount(0);
   assert.deepEqual(state.edits, [], 'nothing is sent before Save');
 
   await unsaved.getByRole('button', { name: 'Save', exact: true }).click();
   await details.getByText('Provider routing saved.', { exact: true }).waitFor();
   assert.deepEqual(state.edits, [[groupId('chat'), { routing: { providerOrder: ['beta', 'alpha'] } }]], 'one edit, for the API whose order changed');
   await details.getByRole('button', { name: 'Change provider routing', exact: true }).waitFor();
-  assert.equal(await unsaved.count(), 0);
+  await expect(unsaved).toHaveCount(0);
   await chat.getByText('Custom · set by an operator', { exact: true }).waitFor();
 
   await page.reload();
@@ -1547,10 +1576,10 @@ test('Cancel puts a provider order dragged in a model\'s details back as it was 
   await messages.getByText('Custom · set by an operator', { exact: true }).waitFor();
   assert.deepEqual(await providerNames(messages), ['Beta Fixture', 'Alpha Fixture']);
   await details.getByRole('group', { name: 'Unsaved provider order', exact: true }).getByRole('button', { name: 'Cancel', exact: true }).click();
-  await messages.getByText('Default: cheapest, then first-party, then A–Z', { exact: true }).waitFor();
+  await messages.getByText('Default: cheapest, then first-party, then A–Z. Providers retiring within 14 days go last.', { exact: true }).waitFor();
   assert.deepEqual(await providerNames(messages), ['Alpha Fixture', 'Beta Fixture']);
   await details.getByRole('button', { name: 'Change provider routing', exact: true }).waitFor();
-  assert.equal(await details.getByRole('group', { name: 'Unsaved provider order', exact: true }).count(), 0);
+  await expect(details.getByRole('group', { name: 'Unsaved provider order', exact: true })).toHaveCount(0);
   assert.deepEqual(state.edits, []);
 });
 
@@ -1567,12 +1596,12 @@ test('while a provider order dragged in a model\'s details saves, the model\'s o
   const changes = details.getByRole('button', { name: /^(Change routing|Rename) /u });
   const toggles = details.getByRole('checkbox');
   await changes.first().waitFor();
-  assert.ok(await toggles.count() > 0, 'the details offer access toggles to hold');
+  await expect(toggles, 'the details offer access toggles to hold').not.toHaveCount(0);
   await dragProvider(chat, 'Beta Fixture', 'Chat Completions', chat.getByRole('listitem').first());
   await details.getByRole('group', { name: 'Unsaved provider order', exact: true }).getByRole('button', { name: 'Save', exact: true }).click();
   await details.getByRole('button', { name: 'Saving…', exact: true }).waitFor();
   for (const control of [...await changes.all(), ...await toggles.all()]) {
-    assert.equal(await control.isDisabled(), true, `${await control.getAttribute('aria-label')} waits for the save`);
+    await expect(control, 'waits for the save').toBeDisabled();
   }
   release();
   await details.getByText('Provider routing saved.', { exact: true }).waitFor();
@@ -1598,7 +1627,7 @@ test('the provider routing editor drags a provider by its handle as well as movi
   await messages.getByRole('button', { name: 'Move Beta Fixture up on Messages', exact: true }).click();
   assert.deepEqual(await providerNames(messages), ['Beta Fixture', 'Alpha Fixture']);
   await dragProvider(messages, 'Beta Fixture', 'Messages', messages.getByRole('listitem').last());
-  await messages.getByText('Default: cheapest, then first-party, then A–Z', { exact: true }).waitFor();
+  await messages.getByText('Default: cheapest, then first-party, then A–Z. Providers retiring within 14 days go last.', { exact: true }).waitFor();
   assert.deepEqual(await providerNames(messages), ['Alpha Fixture', 'Beta Fixture']);
   await editor.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('dialog', { name: 'Model details', exact: true }).getByText('Provider routing saved.', { exact: true }).waitFor();
@@ -1635,14 +1664,14 @@ test('a provider moves from the keyboard on its handle in a model\'s details, ea
   await page.keyboard.press('Escape');
   await messages.getByText('Move cancelled. Alpha Fixture is back at position 1 of 2 on Messages.', { exact: true }).waitFor();
   assert.deepEqual(await providerNames(messages), ['Alpha Fixture', 'Beta Fixture']);
-  assert.equal(await details.isVisible(), true, 'Escape cancelled the move, not the details');
+  await expect(details, 'Escape cancelled the move, not the details').toBeVisible();
   // Tab to Save and press it: nothing here needed a mouse.
   const save = details.getByRole('group', { name: 'Unsaved provider order', exact: true }).getByRole('button', { name: 'Save', exact: true });
   for (let step = 0; step < 12 && (await focused()) !== 'Save'; step++) await page.keyboard.press('Tab');
   assert.equal(await focused(), 'Save');
   await page.keyboard.press('Enter');
   await details.getByText('Provider routing saved.', { exact: true }).waitFor();
-  assert.equal(await save.count(), 0);
+  await expect(save).toHaveCount(0);
   assert.deepEqual(state.edits, [[groupId('chat'), { routing: { providerOrder: ['beta', 'alpha'] } }]]);
 });
 
@@ -1663,9 +1692,9 @@ test('a gateway that keeps no address view shows a model\'s provider order with 
   const details = await modelDetails(page, model);
   const chat = orderOf(details, 'Chat Completions');
   assert.deepEqual(await providerNames(chat), ['Alpha Fixture', 'Beta Fixture']);
-  assert.equal(await details.getByRole('button', { name: /^Drag / }).count(), 0, 'no handle to drag');
-  assert.equal(await details.locator('[draggable="true"]').count(), 0);
-  assert.equal(await details.getByRole('button', { name: 'Change provider routing', exact: true }).count(), 0);
+  await expect(details.getByRole('button', { name: /^Drag / }), 'no handle to drag').toHaveCount(0);
+  await expect(details.locator('[draggable="true"]')).toHaveCount(0);
+  await expect(details.getByRole('button', { name: 'Change provider routing', exact: true })).toHaveCount(0);
 });
 
 test('a model\'s provider order offers to reset an API\'s order saved from when it had more providers, and keeps the other API\'s custom order', async ({ t }) => {
@@ -1707,7 +1736,7 @@ test('a model\'s provider order offers to reset an API\'s order saved from when 
   const customChat = async (details) => {
     const chat = details.getByRole('region', { name: 'Chat Completions provider order', exact: true });
     await chat.getByText('Custom · set by an operator', { exact: true }).waitFor();
-    assert.deepEqual(await chat.locator('.models-provider-order-name > span:first-child').allTextContents(), ['Beta Fixture', 'Alpha Fixture']);
+    await expect.poll(() => chat.locator('.models-provider-order-name > span:first-child').allTextContents()).toEqual(['Beta Fixture', 'Alpha Fixture']);
   };
   await page.goto(new URL('/models/?ws=all', base).href);
   let details = await modelDetails(page, model);
@@ -1720,7 +1749,7 @@ test('a model\'s provider order offers to reset an API\'s order saved from when 
   const messages = editor.getByRole('group', { name: 'Messages', exact: true });
   await messages.getByText(note, { exact: true }).waitFor();
   const save = editor.getByRole('button', { name: 'Save', exact: true });
-  assert.equal(await save.isDisabled(), true, 'nothing to save before a reset');
+  await expect(save, 'nothing to save before a reset').toBeDisabled();
   await messages.getByRole('button', { name: 'Reset Messages to default', exact: true }).click();
   await messages.getByText('The saved order is removed once you save.', { exact: true }).waitFor();
   await save.click();
@@ -1751,10 +1780,10 @@ test('a read-only gateway keeps each route\'s enable toggle in model details and
   const details = await modelDetails(page, 'fixture-sol');
   const routes = FIXTURE_SOURCES.filter((source) => source.publicModelId === 'fixture-sol');
   for (const { groupId } of routes) await details.getByRole('checkbox', { name: `Enable ${groupId}`, exact: true }).waitFor();
-  assert.equal(await details.getByRole('checkbox', { name: /^Enable / }).count(), routes.length);
-  assert.equal(await details.getByRole('checkbox', { name: /^List / }).count(), 0, 'no listing toggle without the address view');
-  assert.equal(await details.getByRole('button', { name: /Change routing|Rename/ }).count(), 0);
-  assert.equal(await page.getByRole('button', { name: '+ Add model', exact: true }).count(), 0);
+  await expect(details.getByRole('checkbox', { name: /^Enable / })).toHaveCount(routes.length);
+  await expect(details.getByRole('checkbox', { name: /^List / }), 'no listing toggle without the address view').toHaveCount(0);
+  await expect(details.getByRole('button', { name: /Change routing|Rename/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '+ Add model', exact: true })).toHaveCount(0);
 });
 
 
@@ -1765,7 +1794,7 @@ test('compiled address editing shows each id per client dialect and reviews a re
   await page.goto(new URL('/models/', base).href);
   const ids = page.getByRole('region', { name: 'Models', exact: true });
   await ids.getByRole('button', { name: 'fixture-haiku', exact: true }).waitFor();
-  assert.equal(await ids.locator('tbody tr').count(), 3, 'API formats share one public-model row');
+  await expect(ids.locator('tbody tr'), 'API formats share one public-model row').toHaveCount(3);
   await modelRouteAction(page, 'fixture-haiku', MESSAGES);
   const dialog = page.getByRole('dialog');
   await dialog.getByText('Requests for this model ID and API format go to the target you choose.', { exact: true }).waitFor();
@@ -1778,7 +1807,7 @@ test('compiled address editing shows each id per client dialect and reviews a re
   await deferRequests(page, '/control/compiled/addresses', 'PATCH');
   await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
-  assert.deepEqual(JSON.parse(await page.evaluate(() => window.pendingRequests[0].body)), { changes: [
+  await expect.poll(async () => JSON.parse(await page.evaluate(() => window.pendingRequests[0].body))).toStrictEqual({ changes: [
     { clientDialectId: MESSAGES, address: 'fixture-haiku', entry: { target: { sourceGroupId: 'sol-messages' }, replaces: 'haiku-messages' } },
   ] });
   await completeRequest(
@@ -1788,11 +1817,11 @@ test('compiled address editing shows each id per client dialect and reviews a re
     400,
   );
   await dialog.getByRole('alert').filter({ hasText: 'is held by reviewed Group "haiku-messages-v2"' }).waitFor();
-  assert.equal(await dialog.isVisible(), true, 'a refused edit keeps its review open');
+  await expect(dialog, 'a refused edit keeps its review open').toBeVisible();
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('dialog', { name: 'Model details', exact: true }).getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('button', { name: '+ Add model', exact: true }).click();
-  assert.equal(await page.getByRole('dialog').getByRole('button', { name: /^Connect your own server/ }).count(), 0, 'the chooser respects the gateway custom-model capability');
+  await expect(page.getByRole('dialog').getByRole('button', { name: /^Connect your own server/ }), 'the chooser respects the gateway custom-model capability').toHaveCount(0);
 });
 
 const CAPABILITIES = {
@@ -1818,8 +1847,10 @@ async function fullGatewayRoutes(page, capabilities = CAPABILITIES) {
   await routeCustomModelStatus(page, (route) => route.fulfill({ json: CUSTOM_STATUS }));
 }
 
-sessionShellTest('custom qualification opens in one click and keeps progress, results and unsupported guidance in place', async ({ t }) => {
+test('custom qualification opens in one click and keeps progress, results and unsupported guidance in place', async ({ t }) => {
   const page = await session(t, {}, { deviceScaleFactor: 2 });
+  // The drawer reads the run's status every second: the test moves the page's clock on to the next reads.
+  await page.clock.install();
   await page.setViewportSize({ width: 1440, height: 1080 });
   await managementRoutes(page);
   await fullGatewayRoutes(page);
@@ -1827,7 +1858,7 @@ sessionShellTest('custom qualification opens in one click and keeps progress, re
   const workspaceGate = new Promise((resolve) => { releaseWorkspaces = resolve; });
   await page.route(/\/control\/v1\/workspaces\?status=active$/, async (route) => {
     await workspaceGate;
-    await route.continue();
+    await route.fallback();
   });
   let model = { publicModelId: 'synthetic-endpoint', baseUrl: 'https://endpoint.example.test', upstreamModelId: 'synthetic-upstream', protocol: CHAT,
     credential: { provider: 'synthetic-east' }, price: { input: '2', output: '9' }, qualificationEstimateUsd: '0.032000000', revision: 'synthetic-revision', qualification: { status: 'pending' } };
@@ -1888,14 +1919,14 @@ sessionShellTest('custom qualification opens in one click and keeps progress, re
   await qualify.click();
   const drawer = page.getByRole('dialog', { name: 'Qualify custom model', exact: true });
   await drawer.getByText('Loading…', { exact: true }).waitFor();
-  assert.equal(await drawer.getByRole('button', { name: 'Approve and qualify', exact: true }).isDisabled(), true, 'loading workspaces cannot approve a run');
-  assert.equal(await drawer.getByText(/Expected declared-price cost/).count(), 0, 'approval waits until the charged workspaces are known');
+  await expect(drawer.getByRole('button', { name: 'Approve and qualify', exact: true }), 'loading workspaces cannot approve a run').toBeDisabled();
+  await expect(drawer.getByText(/Expected declared-price cost/), 'approval waits until the charged workspaces are known').toHaveCount(0);
   if (shots) await drawer.screenshot({ path: `${shots}/qualification-loading-workspaces.png` });
   model = { ...model, qualification: { status: 'testing', runId: 'run-while-loading' } };
   const cancelRunning = drawer.getByRole('button', { name: 'Cancel running qualification', exact: true });
   await cancelRunning.waitFor();
-  assert.equal(await cancelRunning.isEnabled(), true, 'workspace discovery never blocks cancelling an existing run');
-  assert.equal(await drawer.getByRole('button', { name: 'Approve and qualify', exact: true }).isDisabled(), true);
+  await expect(cancelRunning, 'workspace discovery never blocks cancelling an existing run').toBeEnabled();
+  await expect(drawer.getByRole('button', { name: 'Approve and qualify', exact: true })).toBeDisabled();
   if (shots) await drawer.screenshot({ path: `${shots}/qualification-testing-loading-workspaces.png` });
   await cancelRunning.click();
   await drawer.getByText('Loading…', { exact: true }).waitFor();
@@ -1905,13 +1936,13 @@ sessionShellTest('custom qualification opens in one click and keeps progress, re
   await drawer.getByText(/Expected declared-price cost: up to USD 0.032000000/).waitFor();
   assert.equal(sent.length, 0, 'opening Qualify never spends');
   const approve = drawer.getByRole('button', { name: 'Approve and qualify', exact: true });
-  assert.equal(await approve.isDisabled(), true);
-  assert.equal(await drawer.getByLabel('Workspace charged for this run').inputValue(), 'ws_default', 'the sole workspace is selected without interaction');
+  await expect(approve).toBeDisabled();
+  await expect(drawer.getByLabel('Workspace charged for this run'), 'the sole workspace is selected without interaction').toHaveValue('ws_default');
   await drawer.getByLabel('Custom cap in USD', { exact: true }).fill('0.04');
-  assert.equal(await approve.isDisabled(), true, 'a cap alone does not consent');
+  await expect(approve, 'a cap alone does not consent').toBeDisabled();
   await drawer.getByRole('checkbox').check();
   await drawer.getByLabel('Workspace charged for this run').selectOption('');
-  assert.equal(await approve.isDisabled(), true, 'consent and cap cannot approve without a charged workspace');
+  await expect(approve, 'consent and cap cannot approve without a charged workspace').toBeDisabled();
   await drawer.getByText(/Choose one workspace to charge for this run before approving/).waitFor();
   if (shots) await drawer.screenshot({ path: `${shots}/qualification-no-workspace.png` });
   await drawer.getByLabel('Workspace charged for this run').selectOption('ws_default');
@@ -1921,11 +1952,12 @@ sessionShellTest('custom qualification opens in one click and keeps progress, re
   await confirmation.waitFor();
   await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
   await drawer.getByText(/Qualification was not started/).waitFor();
-  assert.equal(await drawer.getByLabel('Custom cap in USD', { exact: true }).isDisabled(), false, 'confirmed pre-acceptance cancellation releases pending');
-  assert.equal(await drawer.getByLabel('Custom cap in USD', { exact: true }).inputValue(), '');
-  assert.equal(await drawer.getByRole('checkbox').isChecked(), false);
-  assert.equal(await approve.isDisabled(), true, 'a cancelled confirmation requires fresh cap and consent');
-  await page.waitForTimeout(1200);
+  await expect(drawer.getByLabel('Custom cap in USD', { exact: true }), 'confirmed pre-acceptance cancellation releases pending').toBeEnabled();
+  await expect(drawer.getByLabel('Custom cap in USD', { exact: true })).toHaveValue('');
+  await expect(drawer.getByRole('checkbox')).not.toBeChecked();
+  await expect(approve, 'a cancelled confirmation requires fresh cap and consent').toBeDisabled();
+  await page.clock.fastForward(5_000);
+  await settled(page);
   assert.equal(stepUpRefusals, 1, 'cancelling step-up never retries the qualification POST');
   assert.equal(sent.length, 0, 'step-up refusal never accepts a run');
   transport = 'normal';
@@ -1934,9 +1966,10 @@ sessionShellTest('custom qualification opens in one click and keeps progress, re
   if (shots) await drawer.screenshot({ path: `${shots}/qualification-consent.png` });
   await approve.click();
   await drawer.getByText(/Qualification: Starting/).waitFor();
-  await page.waitForTimeout(1200);
-  assert.equal(await drawer.getByRole('alert').count(), 0, 'a delayed POST and pending first status do not show failure');
-  assert.doesNotMatch(await drawer.innerText(), /Status unavailable|outcome unknown|couldn’t be completed/);
+  await page.clock.fastForward(5_000);
+  await pageSettled(page);
+  await expect(drawer.getByRole('alert'), 'a delayed POST and pending first status do not show failure').toHaveCount(0);
+  await expect(drawer).not.toHaveText(/Status unavailable|outcome unknown|couldn’t be completed/, { useInnerText: true });
   if (shots) await drawer.screenshot({ path: `${shots}/qualification-starting.png` });
   releaseStart();
   await page.waitForFunction(() => document.body.textContent.includes('Qualification: Testing'));
@@ -1968,9 +2001,9 @@ sessionShellTest('custom qualification opens in one click and keeps progress, re
     }) : undefined;
     finish(false);
     await drawer.getByText(/upstream_auth · history/).waitFor();
-    assert.equal(await drawer.getByLabel('Custom cap in USD', { exact: true }).isDisabled(), false, 'terminal passive evidence releases a hanging or dropped submission');
-    assert.equal(await drawer.getByText(/Failed to fetch|Run outcome unknown/).count(), 0, 'transport errors do not survive authoritative recovery');
-    assert.equal(await approve.isDisabled(), true, 'recovery clears old cap and consent');
+    await expect(drawer.getByLabel('Custom cap in USD', { exact: true }), 'terminal passive evidence releases a hanging or dropped submission').toBeEnabled();
+    await expect(drawer.getByText(/Failed to fetch|Run outcome unknown/), 'transport errors do not survive authoritative recovery').toHaveCount(0);
+    await expect(approve, 'recovery clears old cap and consent').toBeDisabled();
     assert.equal(sent.length, before, 'passive recovery never starts another run');
     if (mode === 'hanging') {
       const aborted = await obsoleteTransport;
@@ -1979,9 +2012,10 @@ sessionShellTest('custom qualification opens in one click and keeps progress, re
       await drawer.getByText(/cap_exceeded:/).waitFor();
       releasePost();
       // A further passive poll and the old successful POST must both preserve the newer failure.
-      await page.waitForTimeout(1200);
+      await page.clock.fastForward(5_000);
+      await settled(page);
       await drawer.getByText(/cap_exceeded:/).waitFor();
-      assert.equal(await drawer.getByText(/Passed. This exact revision is enabled/).count(), 0);
+      await expect(drawer.getByText(/Passed. This exact revision is enabled/)).toHaveCount(0);
     }
     if (shots) await drawer.screenshot({ path: `${shots}/qualification-${mode}-recovered.png` });
   }
@@ -1998,13 +2032,13 @@ sessionShellTest('custom qualification opens in one click and keeps progress, re
     authority = mode;
     finish(true);
     await drawer.getByText(mode === 'stale' ? 'Qualification: Requalification required' : /Cannot refresh qualification status/).waitFor();
-    assert.equal(await page.evaluate(() => window.falseEnabled), false, 'successful POST evidence never substitutes for authoritative serving status');
+    await expect.poll(() => page.evaluate(() => window.falseEnabled), 'successful POST evidence never substitutes for authoritative serving status').toBe(false);
     if (shots) await drawer.screenshot({ path: `${shots}/qualification-${mode}.png` });
   }
   authority = 'normal';
   unavailable = 'This gateway cannot safely account for qualification spending. Use a single-writer gateway with authoritative local accounting, or configure Postgres for configuration, access and spend together. An interactive administrator session is required.';
   await drawer.getByText(/Qualification unavailable: new runs are disabled. This gateway cannot safely account/).waitFor();
-  assert.equal(await approve.isDisabled(), true);
+  await expect(approve).toBeDisabled();
   assert.equal(sent.length, 6, 'polls never retry spending');
   if (shots) await drawer.screenshot({ path: `${shots}/qualification-unavailable.png` });
   unavailable = undefined;
@@ -2014,16 +2048,17 @@ sessionShellTest('custom qualification opens in one click and keeps progress, re
   await drawer.getByRole('checkbox').check();
   await approve.click();
   await drawer.getByText(/A missing accepted run is not evidence that retrying is safe/).waitFor();
-  await page.waitForTimeout(1200);
-  assert.equal(await drawer.count(), 1, JSON.stringify({ message: 'unknown acceptance must keep its drawer mounted', url: page.url(),
-    dialogs: await page.getByRole('dialog').allTextContents(), alerts: await page.getByRole('alert').allTextContents(), pageErrors }));
-  assert.equal(await drawer.getByRole('button', { name: 'Starting…', exact: true }).isDisabled(), true, 'an unchanged old status cannot settle a POST that may not have been accepted');
+  await page.clock.fastForward(5_000);
+  await settled(page);
+  assert.deepEqual(pageErrors, []);
+  await expect(drawer, 'unknown acceptance keeps its drawer mounted').toHaveCount(1);
+  await expect(drawer.getByRole('button', { name: 'Starting…', exact: true }), 'an unchanged old status cannot settle a POST that may not have been accepted').toBeDisabled();
   assert.equal(sent.length, 7, 'unknown acceptance never approves a retry');
   assert.deepEqual(sent.map((body) => body.capUsd), ['0.04', '0.05', '0.10', '0.10', '0.05', '0.05', '0.10'], 'every approved run stays within the product cap, including transport recovery and unknown acceptance');
   if (shots) await drawer.screenshot({ path: `${shots}/qualification-unknown-acceptance.png` });
 });
 
-sessionShellTest('calls served with no price are flagged in Alerts until a price covers them, and priced from Pricing in the days they were made', async ({ t }) => {
+test('calls served with no price are flagged in Alerts until a price covers them, and priced from Pricing in the days they were made', async ({ t }) => {
   const page = await session(t);
   const usage = (input, output, cached = 0) => ({ inputTokens: input, outputTokens: output, cachedInputTokens: cached, cacheCreationInputTokens: 0, reasoningOutputTokens: 0 });
   const unpriced = { object: 'list', retentionDays: 400, data: [
@@ -2053,21 +2088,21 @@ sessionShellTest('calls served with no price are flagged in Alerts until a price
   await page.goto(new URL('/alerts/', base).href);
   const notices = page.getByRole('region', { name: 'Models that need a price' });
   await notices.getByText('on acme has served 12 calls with no price since Nov 2, 2026', { exact: false }).waitFor();
-  assert.equal(await notices.getByText('team/alpha').count(), 0, 'a model a price covers needs none');
+  await expect(notices.getByText('team/alpha'), 'a model a price covers needs none').toHaveCount(0);
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: /1 model serving calls with no price/ }).waitFor();
 
   await notices.getByRole('link', { name: 'Set price', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Price for acme/beta-1' });
   await drawer.waitFor();
   const also = drawer.getByLabel('Also price the 12 earlier calls with no price');
-  assert.equal(await also.isChecked(), true, 'a price set from here charges the calls it was set for');
+  await expect(also, 'a price set from here charges the calls it was set for').toBeChecked();
   await drawer.getByLabel('Input ($ per 1M tokens)').fill('1');
   await drawer.getByLabel('Output ($ per 1M tokens)').fill('2');
   await drawer.getByText('about $5.00 at these rates', { exact: false }).waitFor();
   // A cache-read rate prices the cached input apart; one that is not a rate holds the save back.
   const cachedInput = drawer.getByLabel('Cache read ($ per 1M tokens)');
   await cachedInput.fill('ten cents');
-  assert.equal(await drawer.getByRole('button', { name: 'Save price', exact: true }).isDisabled(), true);
+  await expect(drawer.getByRole('button', { name: 'Save price', exact: true })).toBeDisabled();
   await cachedInput.fill('0.1');
   await drawer.getByText('about $4.10 at these rates', { exact: false }).waitFor();
   await drawer.getByLabel('Cache write ($ per 1M tokens)').fill('10');
@@ -2080,13 +2115,13 @@ sessionShellTest('calls served with no price are flagged in Alerts until a price
   assert.deepEqual(overrides, [{ provider: 'acme', model: 'acme/beta-1', price: { input: '1', output: '2', cachedInput: '0.1', cacheWrite: '10', cacheWriteLong: '100' }, applyToUnpriced: true }]);
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
   await page.waitForFunction(() => ![...document.querySelectorAll('nav a')].some((link) => /serving calls with no price/.test(link.getAttribute('title') ?? link.getAttribute('aria-label') ?? link.textContent ?? '')));
-  assert.equal(await nav.getByRole('link', { name: /serving calls with no price/ }).count(), 0, 'the badge drops a model once a price covers it, without waiting for its next read');
+  await expect(nav.getByRole('link', { name: /serving calls with no price/ }), 'the badge drops a model once a price covers it, without waiting for its next read').toHaveCount(0);
 
   const table = page.getByRole('table', { name: 'Calls with no price' });
   const covered = table.locator('tbody tr').filter({ hasText: 'team/alpha' });
   await covered.waitFor();
-  assert.equal(await table.locator('tbody tr').filter({ hasText: 'team/beta' }).count(), 0, 'a model whose calls were priced leaves the list');
-  assert.equal(await covered.getByText('alpha-1', { exact: true }).count(), 1, 'a gateway model name shows its provider model ID beneath');
+  await expect(table.locator('tbody tr').filter({ hasText: 'team/beta' }), 'a model whose calls were priced leaves the list').toHaveCount(0);
+  await expect(covered.getByText('alpha-1', { exact: true }), 'a gateway model name shows its provider model ID beneath').toHaveCount(1);
   await covered.getByRole('button', { name: 'Price these calls', exact: true }).click();
   const confirm = page.getByRole('alertdialog', { name: 'Price the earlier calls of team/alpha?' });
   await confirm.getByText('3 calls team/alpha served with no price are charged at the price that covers it now: $1.50, in the days they were made.', { exact: false }).waitFor();
@@ -2096,7 +2131,7 @@ sessionShellTest('calls served with no price are flagged in Alerts until a price
   assert.deepEqual(repriced.at(-1), { provider: 'acme', model: 'alpha-1' });
 });
 
-sessionShellTest('endpoint prices edit only their own custom declaration, never a sibling provider/model override', async ({ t }) => {
+test('endpoint prices edit only their own custom declaration, never a sibling provider/model override', async ({ t }) => {
   const page = await session(t);
   await managementRoutes(page);
   await fullGatewayRoutes(page);
@@ -2124,15 +2159,15 @@ sessionShellTest('endpoint prices edit only their own custom declaration, never 
   // The actions column appears once the reader's pricing permission is read, after the rows: count only then.
   await table.getByRole('button', { name: 'Set price', exact: true }).first().waitFor();
   const endpoints = table.locator('tbody tr').filter({ hasText: 'same-upstream' });
-  assert.equal(await endpoints.count(), 2);
-  assert.equal(await endpoints.getByRole('button', { name: /Set price|Mark as free|Use the default/ }).count(), 0);
-  assert.equal(await table.getByRole('button', { name: 'Set price', exact: true }).count(), 1, 'reviewed overrides keep their ordinary action');
+  await expect(endpoints).toHaveCount(2);
+  await expect(endpoints.getByRole('button', { name: /Set price|Mark as free|Use the default/ })).toHaveCount(0);
+  await expect(table.getByRole('button', { name: 'Set price', exact: true }), 'reviewed overrides keep their ordinary action').toHaveCount(1);
   await endpoints.first().getByRole('link', { name: 'Edit endpoint price', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Edit server model', exact: true });
   await drawer.waitFor();
-  assert.equal(await drawer.getByLabel('Public model ID').inputValue(), 'endpoint-first');
+  await expect(drawer.getByLabel('Public model ID')).toHaveValue('endpoint-first');
   await drawer.getByText(/a base URL is stored \(hidden\)/i).waitFor();
-  assert.equal(await drawer.getByLabel('Base URL').inputValue(), '', 'private URL is not reconstructed from its origin');
+  await expect(drawer.getByLabel('Base URL'), 'private URL is not reconstructed from its origin').toHaveValue('');
   await drawer.getByLabel('Base URL').fill('https://endpoint-0.example.test');
   await drawer.getByLabel('Output USD per million tokens', { exact: true }).fill('11');
   await deferRequests(page, '/control/compiled/custom-models/endpoint-first', 'PUT');
@@ -2155,7 +2190,7 @@ test('a full gateway lists custom models as unreviewed, with status, and refuses
   await served.getByText('Custom · not catalogue-reviewed', { exact: true }).waitFor();
   await served.getByText('https://models.example.com', { exact: true }).first().waitFor();
   await served.getByText('AA_OPERATOR_KEY_LOCAL (environment)', { exact: true }).waitFor();
-  assert.equal(await served.getByText('qwen-path', { exact: true }).count(), 0, 'details show the origin, not a private URL path');
+  await expect(served.getByText('qwen-path', { exact: true }), 'details show the origin, not a private URL path').toHaveCount(0);
   await served.getByRole('button', { name: 'Done', exact: true }).click();
   const clash = await modelDetails(page, 'clash');
   // The catalogue serves this id now: the drawer says so, and what to do.
@@ -2176,17 +2211,17 @@ test('a full gateway lists custom models as unreviewed, with status, and refuses
   const connect = dialog.getByRole('button', { name: 'Connect server', exact: true });
   const pricing = dialog.locator('select[name=priceMode]');
   await connect.click();
-  assert.equal(await pricing.evaluate((control) => control.validity.valueMissing), true);
-  assert.equal(await page.evaluate(() => window.pendingRequests.length), 0, 'the server needs an explicit pricing choice');
+  await expect.poll(() => pricing.evaluate((control) => control.validity.valueMissing)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.pendingRequests.length), 'the server needs an explicit pricing choice').toBe(0);
   await pricing.selectOption('free');
   await connect.click();
   await dialog.getByRole('alert').filter({ hasText: 'must start with AA_OPERATOR_KEY_' }).waitFor();
-  assert.equal(await page.evaluate(() => window.pendingRequests.length), 0, 'the name rule holds before any request');
+  await expect.poll(() => page.evaluate(() => window.pendingRequests.length), 'the name rule holds before any request').toBe(0);
 
   await dialog.getByLabel('Credential name').fill('AA_OPERATOR_KEY_MINE');
   await connect.click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
-  assert.deepEqual(JSON.parse(await page.evaluate(() => window.pendingRequests[0].body)), {
+  await expect.poll(async () => JSON.parse(await page.evaluate(() => window.pendingRequests[0].body))).toStrictEqual({
     publicModelId: 'my-model', baseUrl: 'http://10.0.0.5:8000', upstreamModelId: 'm', protocol: CHAT, price: { free: true }, credential: { environment: 'AA_OPERATOR_KEY_MINE' }, listed: true,
   });
   await completeRequest(page, 0, { error: {
@@ -2196,7 +2231,7 @@ test('a full gateway lists custom models as unreviewed, with status, and refuses
   await dialog.getByRole('alert').filter({ hasText: 'custom models refused: my-model: private address not allowed' }).waitFor();
 });
 
-sessionShellTest('Models hides custom endpoint creation when credential declarations are forbidden', async ({ t }) => {
+test('Models hides custom endpoint creation when credential declarations are forbidden', async ({ t }) => {
   const page = await session(t);
   await managementRoutes(page);
   await fullGatewayRoutes(page);
@@ -2208,7 +2243,7 @@ sessionShellTest('Models hides custom endpoint creation when credential declarat
   await page.getByRole('button', { name: '+ Add model', exact: true }).click();
   const chooser = page.getByRole('dialog', { name: 'Add model', exact: true });
   await chooser.getByRole('button', { name: /^Create a model alias/ }).waitFor();
-  assert.equal(await chooser.getByRole('button', { name: /^Connect your own server/ }).count(), 0);
+  await expect(chooser.getByRole('button', { name: /^Connect your own server/ })).toHaveCount(0);
   assert.equal(statusReads, 0, 'forbidden declarations do not trigger custom status reads');
 });
 
@@ -2222,21 +2257,21 @@ test('custom model deletion shows its impact before sending a request', async ({
   await details.getByRole('button', { name: 'Delete custom model', exact: true }).click();
   const confirmation = page.getByRole('alertdialog', { name: 'Delete custom model?', exact: true });
   await confirmation.getByText('will no longer be able to call this custom endpoint', { exact: false }).waitFor();
-  assert.equal(await page.evaluate(() => window.pendingRequests.length), 0);
+  await expect.poll(() => page.evaluate(() => window.pendingRequests.length)).toBe(0);
   await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
-  assert.equal(await page.evaluate(() => window.pendingRequests.length), 0);
+  await expect.poll(() => page.evaluate(() => window.pendingRequests.length)).toBe(0);
   await details.getByRole('button', { name: 'Delete custom model', exact: true }).click();
   await confirmation.getByRole('button', { name: 'Delete custom model', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
 });
 
-test('a provider model needs a price to be added and earlier declarations can still take a price later', async ({ t }) => {
+for (const automatic of [false, true]) test(automatic ? 'a provider model needs a price and can keep automatic API selection' : 'a provider model needs a price to be added and earlier declarations can still take a price later', async ({ t }) => {
   const page = await session(t);
   await managementRoutes(page);
   await fullGatewayRoutes(page);
   const providers = [
     { providerId: 'synthetic-chat', label: 'Synthetic Chat', protocols: [CHAT], workspaceDependent: false },
-    { providerId: 'synthetic-both', label: 'Synthetic Both', protocols: [CHAT, MESSAGES], workspaceDependent: false },
+    { providerId: 'synthetic-both', label: 'Synthetic Both', protocols: [CHAT, MESSAGES], defaultProtocol: MESSAGES, workspaceDependent: false },
     { providerId: 'synthetic-signed', label: 'Synthetic Signed', protocols: [], workspaceDependent: false,
       unavailableReason: "A custom model can't use Synthetic Signed yet: it needs per-account settings, such as a resource name or region." },
     { providerId: 'synthetic-unkeyed', label: 'Synthetic Unkeyed', protocols: [CHAT], workspaceDependent: false,
@@ -2264,22 +2299,21 @@ test('a provider model needs a price to be added and earlier declarations can st
   await page.getByRole('button', { name: '+ Add model', exact: true }).click();
   const chooser = page.getByRole('dialog', { name: 'Add model', exact: true });
   // A gateway without routers offers no router; the provider choice comes first either way.
-  assert.deepEqual((await chooser.getByRole('button').filter({ has: page.locator('strong') }).locator('strong').allInnerTexts()),
-    ['Add a model from a provider', 'Connect your own server', 'Create a model alias']);
+  await expect.poll(() => chooser.getByRole('button').filter({ has: page.locator('strong') }).locator('strong').allInnerTexts()).toEqual(['Add a model from a provider', 'Connect your own server', 'Create a model alias']);
   if (shots) await chooser.screenshot({ path: `${shots}/add-model-chooser.png`, animations: 'disabled' });
   await chooser.getByRole('button', { name: /^Add a model from a provider/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a model from a provider', exact: true });
   const picker = dialog.locator('select[name=provider]');
   await picker.locator('option').filter({ hasText: 'Synthetic Chat' }).waitFor({ state: 'attached' });
-  assert.equal(await picker.locator('option').filter({ hasText: 'Synthetic Signed' }).evaluate((option) => option.disabled), true);
-  assert.equal(await picker.locator('option').filter({ hasText: 'Synthetic Unkeyed' }).evaluate((option) => option.disabled), true);
+  await expect.poll(() => picker.locator('option').filter({ hasText: 'Synthetic Signed' }).evaluate((option) => option.disabled)).toBe(true);
+  await expect.poll(() => picker.locator('option').filter({ hasText: 'Synthetic Unkeyed' }).evaluate((option) => option.disabled)).toBe(true);
   await dialog.getByText('Why some providers are unavailable', { exact: true }).click();
   await dialog.getByText('it needs per-account settings, such as a resource name or region', { exact: false }).waitFor();
   await picker.selectOption('synthetic-both');
   await dialog.locator('select[name=protocol]').selectOption(MESSAGES);
-  assert.equal(await dialog.getByLabel('Maximum output tokens').count(), 0);
+  await expect(dialog.getByLabel('Maximum output tokens')).toHaveCount(0);
   await picker.selectOption('synthetic-chat');
-  assert.equal(await dialog.locator('select[name=protocol]').count(), 0, 'a provider with one API asks for none');
+  await expect(dialog.locator('select[name=protocol]'), 'a provider with one API asks for none').toHaveCount(0);
   await dialog.getByLabel('Provider model ID').fill('accounts/synthetic/models/next');
   await dialog.getByLabel('Gateway model ID').fill('team/next');
   await dialog.getByLabel('Images').check();
@@ -2287,12 +2321,11 @@ test('a provider model needs a price to be added and earlier declarations can st
   async function assertRequiredPricing(drawer, submit) {
     const pricing = drawer.locator('select[name=priceMode]');
     await pricing.waitFor({ state: 'visible' });
-    assert.equal(await pricing.inputValue(), '');
-    assert.deepEqual(await pricing.locator('option').evaluateAll((options) => options.map((option) => [option.textContent, option.disabled])),
-      [['Choose pricing', true], ['Input and output rates', false], ['Free', false]]);
+    await expect(pricing).toHaveValue('');
+    await expect.poll(() => pricing.locator('option').evaluateAll((options) => options.map((option) => [option.textContent, option.disabled]))).toStrictEqual([['Choose pricing', true], ['Input and output rates', false], ['Free', false]]);
     await submit.click();
-    assert.equal(await pricing.evaluate((control) => control.validity.valueMissing), true);
-    assert.equal(await page.evaluate(() => window.pendingRequests.length), 0);
+    await expect.poll(() => pricing.evaluate((control) => control.validity.valueMissing)).toBe(true);
+    await expect.poll(() => page.evaluate(() => window.pendingRequests.length)).toBe(0);
     return pricing;
   }
   await deferRequests(page, '/control/compiled/custom-models', 'POST');
@@ -2301,8 +2334,8 @@ test('a provider model needs a price to be added and earlier declarations can st
   await pricing.selectOption('rates');
   await dialog.getByLabel('Input USD per million tokens').fill('0.50');
   await add.click();
-  assert.equal(await dialog.getByLabel('Output USD per million tokens').evaluate((control) => control.validity.valueMissing), true);
-  assert.equal(await page.evaluate(() => window.pendingRequests.length), 0);
+  await expect.poll(() => dialog.getByLabel('Output USD per million tokens').evaluate((control) => control.validity.valueMissing)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.pendingRequests.length)).toBe(0);
   await dialog.getByLabel('Output USD per million tokens').fill('2.00');
   await add.click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
@@ -2316,7 +2349,7 @@ test('a provider model needs a price to be added and earlier declarations can st
   // Clients reach it on every API, the others translated to its own.
   await details.getByText('Any of the three. Calls on Responses and Messages are translated to Chat Completions, dropping what it cannot carry.', { exact: true }).waitFor();
   await details.getByText('USD 0.50 input / 2.00 output per million tokens', { exact: true }).waitFor();
-  assert.equal(await details.getByRole('button', { name: /Qualify/ }).count(), 0, 'a model from a provider serves without a test');
+  await expect(details.getByRole('button', { name: /Qualify/ }), 'a model from a provider serves without a test').toHaveCount(0);
   if (shots) await details.screenshot({ path: `${shots}/provider-model-details.png`, animations: 'disabled' });
   // Reload a declaration saved before registration required a price.
   const { price: _price, ...unpriced } = submitted;
@@ -2331,23 +2364,23 @@ test('a provider model needs a price to be added and earlier declarations can st
   await legacyDetails.getByRole('button', { name: 'Set price', exact: true }).click();
   const edit = page.getByRole('dialog', { name: 'Edit model from a provider', exact: true });
   await edit.locator('select[name=provider] option').filter({ hasText: 'Loading providers…' }).waitFor({ state: 'attached' });
-  assert.equal(await edit.locator('select[name=provider]').inputValue(), 'synthetic-chat');
-  assert.equal(await edit.getByRole('button', { name: 'Save changes', exact: true }).isDisabled(), true);
+  await expect(edit.locator('select[name=provider]')).toHaveValue('synthetic-chat');
+  await expect(edit.getByRole('button', { name: 'Save changes', exact: true })).toBeDisabled();
   release();
   await edit.locator('select[name=provider] option').filter({ hasText: 'Synthetic Both' }).waitFor({ state: 'attached' });
   await edit.getByText('A budget that covers some or all of its calls refuses calls with no price', { exact: false }).waitFor();
-  assert.equal(await edit.locator('select[name=priceMode]').inputValue(), '');
+  await expect(edit.locator('select[name=priceMode]')).toHaveValue('');
   await deferRequests(page, '/control/compiled/custom-models/team%2Fnext', 'PUT');
   await edit.getByRole('button', { name: 'Save changes', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
-  assert.deepEqual(JSON.parse(await page.evaluate(() => window.pendingRequests[0].body)), { revision: 'synthetic-legacy-revision', declaration: unpriced });
+  await expect.poll(async () => JSON.parse(await page.evaluate(() => window.pendingRequests[0].body))).toStrictEqual({ revision: 'synthetic-legacy-revision', declaration: unpriced });
   await completeRequest(page, 0, models[0]);
   const sharedDetails = page.getByRole('dialog', { name: 'Model details', exact: true });
   await sharedDetails.getByRole('button', { name: 'Set price', exact: true }).click();
   await edit.locator('select[name=priceMode]').selectOption('rates');
   await edit.getByLabel('Input USD per million tokens').fill('0.60');
   await edit.getByLabel('Output USD per million tokens').fill('2.50');
-  assert.equal(await edit.getByText('A budget that covers some or all of its calls refuses calls with no price', { exact: false }).count(), 0, 'a priced model meets no unpriced refusal');
+  await expect(edit.getByText('A budget that covers some or all of its calls refuses calls with no price', { exact: false }), 'a priced model meets no unpriced refusal').toHaveCount(0);
   await deferRequests(page, '/control/compiled/custom-models/team%2Fnext', 'PUT');
   await edit.getByRole('button', { name: 'Save changes', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
@@ -2359,19 +2392,21 @@ test('a provider model needs a price to be added and earlier declarations can st
   await sharedDetails.getByText('USD 0.60 input / 2.50 output per million tokens', { exact: true }).waitFor();
   await sharedDetails.getByRole('button', { name: 'Edit model', exact: true }).click();
   const pricedEdit = edit.locator('select[name=priceMode]');
-  assert.equal(await pricedEdit.inputValue(), 'rates');
-  assert.equal(await pricedEdit.locator('option[value=""]').evaluate((option) => option.disabled), true);
+  await expect(pricedEdit).toHaveValue('rates');
+  await expect.poll(() => pricedEdit.locator('option[value=""]').evaluate((option) => option.disabled)).toBe(true);
   await edit.getByRole('button', { name: 'Cancel', exact: true }).click();
   await sharedDetails.getByRole('button', { name: 'Add provider', exact: true }).click();
   const addProvider = page.getByRole('dialog', { name: 'Add a provider', exact: true });
   const second = addProvider.locator('select[name=provider]');
   await second.locator('option[value=synthetic-both]').waitFor({ state: 'attached' });
-  assert.equal(await second.locator('option[value=synthetic-chat]').evaluate((option) => option.disabled), true);
+  await expect.poll(() => second.locator('option[value=synthetic-chat]').evaluate((option) => option.disabled)).toBe(true);
   await second.selectOption('synthetic-both');
-  await addProvider.locator('select[name=protocol]').selectOption(MESSAGES);
-  assert.equal(await addProvider.getByLabel('Maximum output tokens').count(), 0);
+  const api = addProvider.locator('select[name=protocol]');
+  await expect(api).toHaveValue('');
+  if (!automatic) await api.selectOption(MESSAGES);
+  await expect(addProvider.getByLabel('Maximum output tokens')).toHaveCount(0);
   await addProvider.getByLabel('Provider model ID').fill('accounts/synthetic/models/backup');
-  assert.equal(await addProvider.getByLabel('Gateway model ID').inputValue(), 'team/next');
+  await expect(addProvider.getByLabel('Gateway model ID')).toHaveValue('team/next');
   await deferRequests(page, '/control/compiled/custom-models', 'POST');
   const addMember = addProvider.getByRole('button', { name: 'Add provider', exact: true });
   const memberPricing = await assertRequiredPricing(addProvider, addMember);
@@ -2379,10 +2414,13 @@ test('a provider model needs a price to be added and earlier declarations can st
   await addMember.click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
   const added = JSON.parse(await page.evaluate(() => window.pendingRequests[0].body));
-  assert.deepEqual(added, { publicModelId: 'team/next', provider: 'synthetic-both', upstreamModelId: 'accounts/synthetic/models/backup', protocol: MESSAGES, price: { free: true } });
-  models = [...models, { ...added, listed: true, baseUrl: 'https://backup.example.test', revision: 'synthetic-backup-revision' }];
+  assert.deepEqual(added, { publicModelId: 'team/next', provider: 'synthetic-both', upstreamModelId: 'accounts/synthetic/models/backup', ...(automatic ? {} : { protocol: MESSAGES }), price: { free: true } });
+  models = [...models, { ...added, ...(automatic ? { protocol: MESSAGES, implicitProtocol: true } : {}), listed: true, baseUrl: 'https://backup.example.test', revision: 'synthetic-backup-revision' }];
   await completeRequest(page, 0, models[1], 201);
   await sharedDetails.getByText('accounts/synthetic/models/backup', { exact: true }).waitFor();
+  await sharedDetails.getByRole('button', { name: 'Edit model', exact: true }).nth(1).click();
+  await expect(edit.locator('select[name=protocol]')).toHaveValue(automatic ? '' : MESSAGES);
+  await edit.getByRole('button', { name: 'Cancel', exact: true }).click();
   for (const api of ['Chat Completions', 'Responses', 'Messages']) {
     await sharedDetails.getByRole('region', { name: `${api} provider order`, exact: true }).waitFor();
   }
@@ -2424,8 +2462,8 @@ test('a server model saved with a provider key keeps that key and its exact addr
   await page.goto(new URL('/models/', base).href);
   await (await modelDetails(page, legacy.publicModelId)).getByRole('button', { name: 'Edit custom model', exact: true }).click();
   const edit = page.getByRole('dialog', { name: 'Edit server model', exact: true });
-  assert.equal(await edit.locator('select[name=credentialSource]').inputValue(), 'provider');
-  assert.equal(await edit.getByRole('textbox', { name: /^Base URL/ }).inputValue(), legacy.providerApiOrigin, 'the provider key answers only at its exact API address');
+  await expect(edit.locator('select[name=credentialSource]')).toHaveValue('provider');
+  await expect(edit.getByRole('textbox', { name: /^Base URL/ }), 'the provider key answers only at its exact API address').toHaveValue(legacy.providerApiOrigin);
   await edit.getByText(legacy.providerApiOrigin, { exact: true }).waitFor();
   await deferRequests(page, '/control/compiled/custom-models/team%2Flegacy', 'PUT');
   await edit.getByRole('button', { name: 'Save pending changes', exact: true }).click();
@@ -2442,8 +2480,7 @@ test('the add drawer offers the credential sources and name rule the gateway pub
   await page.goto(new URL('/models/', base).href);
   await addModel(page, 'Connect your own server');
   const dialog = page.getByRole('dialog');
-  const sources = await dialog.getByRole('combobox', { name: /Credential/ }).locator('option').allInnerTexts();
-  assert.deepEqual(sources, ['None: the server needs no key', 'Configured key pool', 'Catalogue provider key or pool', 'Environment variable']);
+  await expect.poll(() => dialog.getByRole('combobox', { name: /Credential/ }).locator('option').allInnerTexts()).toEqual(['None: the server needs no key', 'Configured key pool', 'Catalogue provider key or pool', 'Environment variable']);
   await dialog.getByLabel('Public model ID').fill('my-model');
   await dialog.getByLabel('Native protocol').selectOption(CHAT);
   await dialog.getByLabel('Base URL').fill('https://models.example.com');
@@ -2484,17 +2521,21 @@ test('the server model drawer selects a configured pool for its origin and proto
   await dialog.getByRole('combobox', { name: /^Credential/ }).selectOption('pool');
   const pool = dialog.getByRole('combobox', { name: /^Key pool/ });
   await pool.selectOption('synthetic-pool');
-  assert.deepEqual(await pool.locator('option').allTextContents(), ['Choose a pool', 'synthetic-pool']);
+  await expect.poll(() => pool.locator('option').allTextContents()).toEqual(['Choose a pool', 'synthetic-pool']);
   if (shots) {
     await pool.scrollIntoViewIfNeeded();
     await dialog.screenshot({ path: `${shots}/custom-server-key-pool.png`, animations: 'disabled' });
   }
+  await dialog.getByLabel('Session header').fill('x-upstream-session');
+  await dialog.getByLabel('Extra headers').fill('User-Agent: example-gateway/1.0');
   await deferRequests(page, '/control/compiled/custom-models', 'POST');
   await dialog.locator('select[name=priceMode]').selectOption('free');
   await dialog.getByRole('button', { name: 'Connect server', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
   const body = JSON.parse(await page.evaluate(() => window.pendingRequests[0].body));
   assert.deepEqual(body.credential, { pool: 'synthetic-pool' });
+  assert.equal(body.sessionHeader, 'x-upstream-session');
+  assert.deepEqual(body.headers, { 'user-agent': 'example-gateway/1.0' });
   assert.equal(body.baseUrl, baseUrl);
   assert.deepEqual(body.price, { free: true });
 });
@@ -2505,7 +2546,7 @@ test('the Home Models card describes the compiled catalogue on a gateway', async
   await routeInventory(page, (route) => route.fulfill({ json: { data: FIXTURE_SOURCES } }));
   await page.goto(new URL('/', base).href);
   await page.getByText('Choose which reviewed models clients can call').waitFor();
-  assert.equal(await page.getByText('Register the models clients can call').count(), 0);
+  await expect(page.getByText('Register the models clients can call')).toHaveCount(0);
 });
 
 
@@ -2650,6 +2691,7 @@ async function modelGroupGatewayRoutes(page, { view = MG_VIEW, capabilities = MG
 
 async function previewMembers(dialog) {
   const list = dialog.getByRole('list', { name: 'Router members' });
+  await list.or(dialog.locator('summary').filter({ hasText: /^\d+ models?$/ })).first().waitFor();
   if (!await list.isVisible()) await dialog.locator('summary').filter({ hasText: /^\d+ models?$/ }).click();
   await list.waitFor();
   return list;
@@ -2667,15 +2709,15 @@ test('router pick preview collapses members and updates the readable pick and pr
   for (const model of ['fixture-sol', 'fixture-haiku']) await dialog.getByRole('button', { name: `Add ${model}`, exact: true }).click();
   await dialog.getByRole('status').getByRole('heading', { name: 'Fixture Labs Sol', exact: true }).waitFor();
   const list = dialog.getByRole('list', { name: 'Router members' });
-  assert.equal(await list.isVisible(), false);
-  assert.equal(await dialog.getByText('catalogue:fixture-sol', { exact: true }).isVisible(), false);
+  await expect(list).toBeHidden();
+  await expect(dialog.getByText('catalogue:fixture-sol', { exact: true })).toBeHidden();
   await dialog.locator('summary').filter({ hasText: /^\d+ models?$/ }).focus();
   await page.keyboard.press('Enter');
   await list.waitFor();
   const sol = list.getByRole('listitem').filter({ hasText: 'Fixture Labs Sol' });
   for (const width of [390, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
-    assert.equal(await list.getByRole('listitem').evaluateAll((rows) => rows.every((row) => {
+    await expect.poll(() => list.getByRole('listitem').evaluateAll((rows) => rows.every((row) => {
       const box = row.getBoundingClientRect();
       const name = row.querySelector('.rt-preview-name');
       return getComputedStyle(row).flexWrap === 'nowrap' && getComputedStyle(name).textOverflow === 'ellipsis'
@@ -2683,15 +2725,15 @@ test('router pick preview collapses members and updates the readable pick and pr
           const childBox = child.getBoundingClientRect();
           return childBox.top >= box.top && childBox.bottom <= box.bottom;
         });
-    })), true, `member rows remain single-line at ${width}px`);
+    })), `member rows remain single-line at ${width}px`).toBe(true);
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   const ready = sol.getByRole('img', { name: 'Ready now', exact: true });
   await ready.focus();
-  assert.equal(await ready.evaluate((dot) => getComputedStyle(dot, '::after').content), '"Ready now"', 'keyboard focus exposes the reason');
+  await expect.poll(() => ready.evaluate((dot) => getComputedStyle(dot, '::after').content), 'keyboard focus exposes the reason').toBe('"Ready now"');
   await sol.getByRole('button', { name: 'Copy model id', exact: true }).click();
   await sol.getByRole('status').filter({ hasText: 'Copied' }).waitFor();
-  assert.equal(await page.evaluate(() => window.routerCopiedText), 'fixture-sol', 'copy the public id, never the catalogue identity');
+  await expect.poll(() => page.evaluate(() => window.routerCopiedText), 'copy the public id, never the catalogue identity').toBe('fixture-sol');
   await dialog.getByLabel('Providers for fixture-sol', { exact: true }).selectOption('selected');
   await dialog.getByRole('status').getByRole('heading', { name: 'Fixture Labs Haiku', exact: true }).waitFor();
   const ranks = await previewMembers(dialog);
@@ -2730,19 +2772,19 @@ test('saved generated router pick preview loads by identity without an editable 
   await row.getByRole('button', { name: 'Show pick preview', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Router pick preview', exact: true });
   await drawer.locator('summary').filter({ hasText: /^\d+ models?$/ }).waitFor();
-  assert.equal(await drawer.getByRole('list', { name: 'Router members' }).isVisible(), false);
-  assert.equal(await drawer.getByText('Draft, not saved', { exact: true }).count(), 0);
+  await expect(drawer.getByRole('list', { name: 'Router members' })).toBeHidden();
+  await expect(drawer.getByText('Draft, not saved', { exact: true })).toHaveCount(0);
   const panel = drawer.getByRole('region', { name: 'Highest Intelligence Index' });
   await panel.getByText('Require a cost of at most $1 per task.').waitFor();
-  assert.deepEqual(await panel.locator('tbody tr').first().locator('td').allInnerTexts(), ['Fixture Labs Sol\nhigh effort', '$0.29', '44.5', 'Ranked 1']);
-  assert.match(await panel.innerText(), /Fixture Labs Terra.*—.*—.*Excluded/s);
-  assert.doesNotMatch(await panel.innerText(), /catalogue:/);
+  await expect.poll(() => panel.locator('tbody tr').first().locator('td').allInnerTexts()).toEqual(['Fixture Labs Sol\nhigh effort', '$0.29', '44.5', 'Ranked 1']);
+  await expect(panel).toHaveText(/Fixture Labs Terra.*—.*—.*Excluded/s, { useInnerText: true });
+  await expect(panel).not.toHaveText(/catalogue:/, { useInnerText: true });
   await drawer.getByRole('button', { name: 'Messages', exact: true }).click();
-  assert.equal(await panel.locator('tbody tr').count(), 1);
-  assert.deepEqual(await panel.locator('tbody td').allInnerTexts(), ['Fixture Labs Sol', '$0.03', '30', 'Ranked 1']);
+  await expect(panel.locator('tbody tr')).toHaveCount(1);
+  await expect.poll(() => panel.locator('tbody td').allInnerTexts()).toEqual(['Fixture Labs Sol', '$0.03', '30', 'Ranked 1']);
   await panel.getByText('Low effort', { exact: true }).waitFor();
   await previewMembers(drawer);
-  assert.ok(await page.getByRole('table', { name: 'Built-in routers', exact: true }).evaluate((table) => table.getBoundingClientRect().width <= window.innerWidth));
+  await expect.poll(() => page.getByRole('table', { name: 'Built-in routers', exact: true }).evaluate((table) => table.getBoundingClientRect().width <= window.innerWidth)).toBeTruthy();
 });
 
 test('the router drawer waits for the address preview and blocks incompatible projections', async ({ t }) => {
@@ -2769,19 +2811,19 @@ test('the router drawer waits for the address preview and blocks incompatible pr
   for (const model of ['fixture-sol', 'fixture-terra']) await dialog.getByRole('button', { name: `Add ${model}`, exact: true }).click();
   try {
     await dialog.getByText('Checking this router…', { exact: true }).waitFor();
-    assert.equal(await create.isDisabled(), true);
+    await expect(create).toBeDisabled();
   } finally {
     finishPreview();
   }
   await dialog.getByRole('status').getByRole('heading', { name: 'Router can’t connect', exact: true }).waitFor();
-  assert.equal(await dialog.getByText(addressProblem, { exact: true }).isVisible(), true);
-  assert.equal(await create.isDisabled(), true);
+  await expect(dialog.getByText(addressProblem, { exact: true })).toBeVisible();
+  await expect(create).toBeDisabled();
   if (shots) await dialog.screenshot({ path: `${shots}/router-incompatible-projections.png`, animations: 'disabled' });
 
   await dialog.getByRole('button', { name: 'Remove fixture-terra', exact: true }).click();
   await dialog.getByRole('button', { name: 'Add fixture-haiku', exact: true }).click();
   await dialog.getByRole('status').getByRole('heading', { name: 'Fixture Labs Sol', exact: true }).waitFor();
-  assert.equal(await create.isEnabled(), true);
+  await expect(create).toBeEnabled();
 });
 
 test('Optima paste fills an ordered new router for review without saving', async ({ t }) => {
@@ -2803,29 +2845,26 @@ test('Optima paste fills an ordered new router for review without saving', async
   await field.fill(JSON.stringify({ ...config, models: ['fixture-sol', 'missing'] }));
   await apply.click();
   await dialog.getByText(/Unavailable here/).waitFor();
-  assert.equal(await dialog.getByRole('list', { name: 'Models in this router' }).count(), 0);
+  await expect(dialog.getByRole('list', { name: 'Models in this router' })).toHaveCount(0);
   const pasted = JSON.stringify(config, null, 2);
   await field.fill(pasted);
   await apply.click();
   const list = dialog.getByRole('list', { name: 'Models in this router' });
   await list.waitFor();
-  assert.deepEqual(await list.locator('.rt-mid').allTextContents(), config.models);
-  assert.equal(await dialog.getByRole('radio', { name: /In order/ }).isChecked(), true);
-  assert.equal(await dialog.getByText('Paste from Optima', { exact: true }).count(), 0);
-  assert.equal(await dialog.getByRole('button', { name: 'Create router' }).isDisabled(), true);
+  await expect.poll(() => list.locator('.rt-mid').allTextContents()).toEqual(config.models);
+  await expect(dialog.getByRole('radio', { name: /In order/ })).toBeChecked();
+  await expect(dialog.getByText('Paste from Optima', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Create router' })).toBeDisabled();
   for (const id of config.models) {
     await dialog.getByRole('button', { name: `Remove ${id}`, exact: true }).click();
   }
   await dialog.getByText('Paste from Optima', { exact: true }).click();
-  assert.equal(await field.inputValue(), pasted);
+  await expect(field).toHaveValue(pasted);
   assert.deepEqual(writes, []);
 });
 
-test('Optima compares the active router API’s pick and only its visible ready alternatives', async ({ t }) => {
-  const page = await session(t);
-  const confirm = await interceptOptima(page);
-  await managementRoutes(page);
-  await modelGroupGatewayRoutes(page);
+/** Opens a new router of two models on Models, each API's pick being one of them, and the drawer that sends the second API's to Optima. */
+async function reviewRouterInOptima(page) {
   await page.route('**/control/compiled/model-groups/preview', (route) => {
     const preview = routerPreview(route.request().postDataJSON());
     const members = preview.members.map((member, index) => ({ ...member, releaseSlug: `fixture-release-${index}`,
@@ -2845,8 +2884,35 @@ test('Optima compares the active router API’s pick and only its visible ready 
   await dialog.getByRole('group', { name: 'Preview API' }).getByRole('button').nth(1).click();
   await dialog.getByRole('button', { name: 'Compare in Optima (1)' }).click();
   const effort = page.getByRole('checkbox', { name: 'Use the router’s high reasoning effort' });
-  assert.equal(await effort.isChecked(), false);
+  await expect(effort).not.toBeChecked();
   await effort.check();
+  return effort;
+}
+
+test('Optima compares the active router API’s pick and only its visible ready alternatives', async ({ t }) => {
+  const page = await session(t);
+  const confirm = await interceptOptima(page);
+  await managementRoutes(page);
+  await modelGroupGatewayRoutes(page);
+  await reviewRouterInOptima(page);
+  await confirm({ source: 'router', models: [{ releaseSlug: 'fixture-release-1', effort: 'high' }] });
+});
+
+test('a review for Optima opened before the page knows its workspace stays open once it does, as it was filled in', async ({ t }) => {
+  const page = await session(t);
+  const confirm = await interceptOptima(page);
+  await managementRoutes(page);
+  await modelGroupGatewayRoutes(page);
+  const held = Promise.withResolvers();
+  await page.route((url) => url.pathname === '/control/v1/workspaces', async (route) => {
+    await held.promise;
+    await route.fallback();
+  });
+  const effort = await reviewRouterInOptima(page);
+  held.resolve();
+  await page.waitForURL((url) => url.searchParams.has('ws'));
+  await settled(page);
+  await expect(effort).toBeChecked();
   await confirm({ source: 'router', models: [{ releaseSlug: 'fixture-release-1', effort: 'high' }] });
 });
 
@@ -2862,7 +2928,7 @@ test('editing a disabled router keeps the drawer preview disabled', async ({ t }
   await page.getByRole('button', { name: 'Edit router team-fb', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('status').getByRole('heading', { name: 'Router disabled', exact: true }).waitFor();
-  assert.equal(await dialog.locator('.rt-preview-picked').count(), 0);
+  await expect(dialog.locator('.rt-preview-picked')).toHaveCount(0);
 });
 
 test('Models resets an API filter when refresh removes that API from the inventory', async ({ t }) => {
@@ -2872,7 +2938,7 @@ test('Models resets an API filter when refresh removes that API from the invento
   await page.goto(new URL('/models/', base).href);
   const models = page.getByRole('region', { name: 'Models', exact: true });
   await models.getByLabel('API format').selectOption(MESSAGES);
-  assert.equal(await models.locator('tbody tr').count(), 2);
+  await expect(models.locator('tbody tr')).toHaveCount(2);
   await addressRoutes(page, {
     ...ADDRESS_VIEW,
     sources: ADDRESS_VIEW.sources.filter((source) => source.clientDialectId === CHAT),
@@ -2880,8 +2946,8 @@ test('Models resets an API filter when refresh removes that API from the invento
   });
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await models.getByRole('button', { name: 'fixture-terra', exact: true }).waitFor();
-  assert.equal(await models.getByLabel('API format').inputValue(), '');
-  assert.equal(await models.locator('tbody tr').count(), 3);
+  await expect(models.getByLabel('API format')).toHaveValue('');
+  await expect(models.locator('tbody tr')).toHaveCount(3);
 });
 
 test('Models opens a Playground draft for the selected API while preserving preferences and sending no inference', async ({ t }) => {
@@ -2898,10 +2964,10 @@ test('Models opens a Playground draft for the selected API while preserving pref
   await page.locator('#test-model').waitFor();
   await page.waitForFunction(() => document.getElementById('test-model').value === 'fixture-sol' && document.getElementById('test-endpoint').value === 'messages');
   await page.getByText('This ID is not listed for this API.', { exact: false }).waitFor();
-  assert.equal(await page.locator('#test-model').inputValue(), 'fixture-sol', 'the model link is an explicit choice even when discovery omits it');
-  assert.equal(await page.locator('.pg-model-notice').count(), 0);
-  assert.equal(await page.locator('#test-prompt').inputValue(), 'Keep this draft prompt');
-  assert.equal(await page.locator('#pg-temperature').inputValue(), '0.37');
+  await expect(page.locator('#test-model'), 'the model link is an explicit choice even when discovery omits it').toHaveValue('fixture-sol');
+  await expect(page.locator('.pg-model-notice')).toHaveCount(0);
+  await expect(page.locator('#test-prompt')).toHaveValue('Keep this draft prompt');
+  await expect(page.locator('#pg-temperature')).toHaveValue('0.37');
   assert.equal(sends, 0, 'opening a model is not permission to submit a request');
 });
 
@@ -2914,11 +2980,11 @@ test('Playground keeps an explicit model link when discovery omits it on initial
   const model = 'fixture/unlisted-model';
   await page.goto(new URL(`/playground/?${new URLSearchParams({ model, endpoint: 'chat' })}`, base).href);
   await page.getByText('This ID is not listed for this API.', { exact: false }).waitFor();
-  assert.equal(await page.locator('#test-model').inputValue(), model);
-  assert.equal(await page.locator('#test-endpoint').inputValue(), 'chat');
-  assert.equal(await page.locator('#test-prompt').inputValue(), 'Keep the linked model draft');
-  assert.equal(await page.locator('.pg-model-notice').count(), 0, 'discovery does not replace a linked model with its preferred choice');
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true, 'the user must explicitly admit an unlisted model before sending');
+  await expect(page.locator('#test-model')).toHaveValue(model);
+  await expect(page.locator('#test-endpoint')).toHaveValue('chat');
+  await expect(page.locator('#test-prompt')).toHaveValue('Keep the linked model draft');
+  await expect(page.locator('.pg-model-notice'), 'discovery does not replace a linked model with its preferred choice').toHaveCount(0);
+  await expect(page.locator('#sendBtn'), 'the user must explicitly admit an unlisted model before sending').toBeDisabled();
   assert.equal(sends, 0);
 });
 
@@ -2933,29 +2999,29 @@ test('Models search and status/API filters preserve the list state after inspect
   const models = page.getByRole('region', { name: 'Models', exact: true });
   const search = models.getByLabel('Search models');
   await search.fill('fixture-haiku');
-  assert.equal(await models.locator('tbody tr').count(), 1);
+  await expect(models.locator('tbody tr')).toHaveCount(1);
   await models.getByRole('button', { name: 'fixture-haiku', exact: true }).click();
   const details = page.getByRole('dialog', { name: 'Model details', exact: true });
   const copy = details.getByRole('button', { name: 'Copy model ID', exact: true });
   await copy.waitFor();
-  assert.equal(await copy.evaluate((element) => element === document.activeElement), true);
-  assert.ok(await details.locator('.drawer-body').evaluate((element) => element.scrollTop < 5), 'model identity stays at the top when details open');
+  await expect(copy).toBeFocused();
+  await expect.poll(() => details.locator('.drawer-body').evaluate((element) => element.scrollTop < 5), 'model identity stays at the top when details open').toBeTruthy();
   // Its routes are turned off: with user management the Playground is offered only for what the selected workspace's keys can call.
-  assert.equal(await details.getByRole('link', { name: 'Open in Playground', exact: true }).count(), userManagement ? 0 : 2);
-  if (userManagement) await details.getByText(/^Hidden from the model list or turned off, so not offered in .+'s Playground\.$/).first().waitFor();
+  await expect(details.getByRole('link', { name: 'Open in Playground', exact: true })).toHaveCount(0);
+  await details.getByText(/^Hidden from the model list or turned off, so not offered in .+'s Playground\.$/).first().waitFor();
   await details.getByRole('button', { name: 'Done', exact: true }).click();
-  assert.equal(await search.inputValue(), 'fixture-haiku');
-  assert.equal(await models.locator('tbody tr').count(), 1);
+  await expect(search).toHaveValue('fixture-haiku');
+  await expect(models.locator('tbody tr')).toHaveCount(1);
   await search.fill('');
   await models.getByRole('button', { name: /^Disabled/ }).click();
-  assert.deepEqual(await models.locator('tbody .models-name').allInnerTexts(), ['fixture-haiku']);
+  await expect.poll(() => models.locator('tbody .models-name').allInnerTexts()).toEqual(['fixture-haiku']);
   await models.getByRole('button', { name: /^All models/ }).click();
   await models.getByLabel('API format').selectOption(MESSAGES);
-  assert.deepEqual(await models.locator('tbody .models-name').allInnerTexts(), ['fixture-haiku', 'fixture-sol']);
+  await expect.poll(() => models.locator('tbody .models-name').allInnerTexts()).toEqual(['fixture-haiku', 'fixture-sol']);
   await models.getByRole('button', { name: /^Needs attention/ }).click();
   await models.getByText('No matching models', { exact: true }).waitFor();
   await models.getByLabel('API format').selectOption('');
-  assert.deepEqual(await models.locator('tbody .models-name').allInnerTexts(), [MG_INVENTORY.model_groups.find((group) => group.modelGroupId === 'fast-group').publicModelId, 'fixture-terra'].sort());
+  await expect.poll(() => models.locator('tbody .models-name').allInnerTexts()).toEqual([MG_INVENTORY.model_groups.find((group) => group.modelGroupId === 'fast-group').publicModelId, 'fixture-terra'].sort());
 });
 
 for (const outcome of ['connected', 'connection refused', 'closed while saving']) {
@@ -2969,14 +3035,14 @@ for (const outcome of ['connected', 'connection refused', 'closed while saving']
     await addModel(page, 'Create a router');
     const drawer = page.getByRole('dialog', { name: 'New router', exact: true });
     await drawer.getByText('Enter a model ID.', { exact: true }).waitFor();
-    assert.equal(await drawer.getByRole('button', { name: 'Create router', exact: true }).isDisabled(), true);
+    await expect(drawer.getByRole('button', { name: 'Create router', exact: true })).toBeDisabled();
     await drawer.getByLabel('Model ID').fill(address);
     await drawer.getByText(`Internal ID, made for you: ${groupId}`, { exact: true }).waitFor();
-    assert.equal(await drawer.getByRole('radio', { name: /^In order/ }).isChecked(), true, 'In order is the default');
+    await expect(drawer.getByRole('radio', { name: /^In order/ }), 'In order is the default').toBeChecked();
     await drawer.getByRole('button', { name: 'Add fixture-sol', exact: true }).click();
     await drawer.getByText('Add one more model. With one, there is nothing to fall back to.').waitFor();
     await drawer.getByRole('button', { name: 'Add fixture-haiku', exact: true }).click();
-    assert.equal(await drawer.getByRole('button', { name: 'Add fixture-sol', exact: true }).count(), 0, 'a listed model leaves the picker');
+    await expect(drawer.getByRole('button', { name: 'Add fixture-sol', exact: true }), 'a listed model leaves the picker').toHaveCount(0);
     const works = drawer.locator('.rt-works');
     for (const label of ['Messages', 'Chat Completions']) await works.getByText(label, { exact: true }).waitFor();
     await drawer.getByText('Falls back on provider outages, rate limits and timeouts · up to 2 attempts', { exact: true }).waitFor();
@@ -2993,9 +3059,9 @@ for (const outcome of ['connected', 'connection refused', 'closed while saving']
       await page.locator('.drawer-backdrop').click({ position: { x: 5, y: 5 } });
       await drawer.getByRole('button', { name: 'Close drawer', exact: true }).click();
       await drawer.getByRole('button', { name: 'Saving…', exact: true }).waitFor();
-      assert.equal(await page.evaluate(() => window.pendingRequests[0].signal?.aborted), false, 'the save is still in flight, not aborted');
+      await expect.poll(() => page.evaluate(() => window.pendingRequests[0].signal?.aborted), 'the save is still in flight, not aborted').toBe(false);
     }
-    assert.deepEqual(JSON.parse(await page.evaluate(() => window.pendingRequests[0].body)), {
+    await expect.poll(async () => JSON.parse(await page.evaluate(() => window.pendingRequests[0].body))).toStrictEqual({
       strategy: { reviewed: ORDERED },
       members: [{ sourceGroupIds: { [CHAT]: 'sol-chat', [MESSAGES]: 'sol-messages' } }, { sourceGroupIds: { [CHAT]: 'haiku-chat', [MESSAGES]: 'haiku-messages' } }],
       maxRequestNativeAttempts: 2, fallbackEligibleFailureClasses: ['provider-unavailable', 'rate-limited', 'timeout'], enabled: true, listed: true,
@@ -3009,7 +3075,7 @@ for (const outcome of ['connected', 'connection refused', 'closed while saving']
     await page.waitForFunction(() => window.pendingRequests.length === 2);
     const changes = [MESSAGES, CHAT].map((clientDialectId) => ({ clientDialectId, address, entry: { target: { modelGroupId: groupId }, replaces: null } }));
     assert.deepEqual(sent, [{ changes }], 'the address change is dry-run first');
-    assert.deepEqual(JSON.parse(await page.evaluate(() => window.pendingRequests[1].body)), { changes });
+    await expect.poll(async () => JSON.parse(await page.evaluate(() => window.pendingRequests[1].body))).toStrictEqual({ changes });
     if (outcome === 'connection refused') {
       await completeRequest(page, 1, { error: { message: 'fixture connection refused' } }, 409);
       await drawer.getByRole('alert').filter({ hasText: `${groupId} is saved, but clients can’t call ${address} yet: fixture connection refused` }).waitFor();
@@ -3051,8 +3117,8 @@ test('router serving summaries keep multi-dialect diagnostics collapsed and keyb
   const groups = page.getByRole('region', { name: 'Routers', exact: true });
   const fast = groups.getByRole('row').filter({ has: page.getByText('aa/fast', { exact: true }) });
   await fast.getByText('0 of 3 routes serving', { exact: true }).waitFor();
-  assert.equal(await fast.getByText('provider credentials are unavailable', { exact: false }).first().isVisible(), false);
-  assert.ok((await fast.boundingBox()).height < 260, 'three dialects do not create a tall default row');
+  await expect(fast.getByText('provider credentials are unavailable', { exact: false }).first()).toBeHidden();
+  await expect.poll(async () => (await fast.boundingBox()).height < 260, 'three dialects do not create a tall default row').toBeTruthy();
   if (shots) await groups.screenshot({ path: `${shots}/models-serving-summary.png`, animations: 'disabled' });
   const disclosure = fast.locator('summary').filter({ hasText: 'Serving details' });
   await disclosure.focus();
@@ -3061,7 +3127,7 @@ test('router serving summaries keep multi-dialect diagnostics collapsed and keyb
   await fast.getByText('provider credentials are unavailable', { exact: false }).first().waitFor();
   if (shots) await fast.screenshot({ path: `${shots}/models-serving-details.png`, animations: 'disabled' });
   await page.keyboard.press('Enter');
-  assert.equal(await fast.locator('details').getAttribute('open'), null);
+  await expect(fast.locator('details')).not.toHaveAttribute('open');
   if (shots) {
     await chooseTheme(page, 'Dark');
     await groups.screenshot({ path: `${shots}/models-serving-summary-dark.png`, animations: 'disabled' });
@@ -3080,10 +3146,10 @@ test('Routers list your own and the built-in ones, with plain strategies, member
   await team.getByText('In order', { exact: true }).waitFor();
   await team.getByText('Up to 2 attempts', { exact: true }).waitFor();
   await team.getByText('Internal ID team', { exact: true }).waitFor();
-  assert.deepEqual(await team.locator('.rt-chain .tag').allInnerTexts(), ['fixture-sol', 'fixture-haiku']);
+  await expect.poll(() => team.locator('.rt-chain .tag').allInnerTexts()).toEqual(['fixture-sol', 'fixture-haiku']);
   await team.locator('.rt-chain').getByText('then', { exact: true }).waitFor();
   await team.getByText('serving', { exact: false }).first().waitFor();
-  assert.equal(await team.getByText('fixture-sol ready · fixture-haiku not ready', { exact: true }).isVisible(), false, 'candidate diagnostics start collapsed');
+  await expect(team.getByText('fixture-sol ready · fixture-haiku not ready', { exact: true }), 'candidate diagnostics start collapsed').toBeHidden();
   await team.locator('summary').filter({ hasText: 'Serving details' }).click();
   await team.getByText('fixture-sol ready · fixture-haiku not ready', { exact: true }).waitFor();
   const fast = builtIn.getByRole('row').filter({ has: page.getByText('aa/fast', { exact: true }) });
@@ -3092,7 +3158,7 @@ test('Routers list your own and the built-in ones, with plain strategies, member
   await fast.getByText('Not serving', { exact: true }).waitFor();
   await fast.locator('summary').filter({ hasText: 'Serving details' }).click();
   await fast.getByText('not serving (no-qualifying-member)', { exact: false }).waitFor();
-  assert.equal(await fast.getByRole('button', { name: /Edit|Delete/ }).count(), 0, 'a built-in router is not the operator\'s to edit');
+  await expect(fast.getByRole('button', { name: /Edit|Delete/ }), 'a built-in router is not the operator\'s to edit').toHaveCount(0);
   const spare = own.getByRole('row').filter({ has: page.getByText('spare', { exact: true }) });
   await spare.getByText(STALE).waitFor();
   await spare.getByText('No model ID yet: edit it to connect one').waitFor();
@@ -3105,10 +3171,10 @@ test('Routers list your own and the built-in ones, with plain strategies, member
   await deferRequests(page, '/control/compiled/toggles', 'PATCH');
   await fast.getByRole('switch', { name: 'List aa/fast in /v1/models', exact: true }).click();
   await fast.getByText('Hidden', { exact: true }).waitFor();
-  assert.equal(await page.evaluate(() => window.pendingRequests.length), 0);
+  await expect.poll(() => page.evaluate(() => window.pendingRequests.length)).toBe(0);
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
-  assert.deepEqual(JSON.parse(await page.evaluate(() => window.pendingRequests[0].body)), { changes: [{ kind: 'modelGroup', id: 'fast-group', listed: false, expected: { enabled: true, listed: true } }] });
+  await expect.poll(async () => JSON.parse(await page.evaluate(() => window.pendingRequests[0].body))).toStrictEqual({ changes: [{ kind: 'modelGroup', id: 'fast-group', listed: false, expected: { enabled: true, listed: true } }] });
 });
 
 test('Models checkbox batch combines reviewed Groups and both router origins in one save', async ({ t }) => {
@@ -3126,9 +3192,9 @@ test('Models checkbox batch combines reviewed Groups and both router origins in 
   await modelsTab(page, 'Routing');
   for (const name of labels) await page.getByRole('switch', { name, exact: true }).uncheck();
   await bar.getByText(/^3 rows changed\b/).waitFor();
-  assert.equal(await page.evaluate(() => window.pendingRequests.length), 0);
-  assert.equal(await page.getByRole('button', { name: 'Edit router team-fb', exact: true }).isEnabled(), false);
-  assert.equal(await page.getByRole('button', { name: 'Delete router team-fb', exact: true }).isEnabled(), false);
+  await expect.poll(() => page.evaluate(() => window.pendingRequests.length)).toBe(0);
+  await expect(page.getByRole('button', { name: 'Edit router team-fb', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Delete router team-fb', exact: true })).toBeDisabled();
   if (shots) await page.screenshot({ path: `${shots}/batch-modelgroups-pending.png`, animations: 'disabled' });
   await bar.getByRole('button', { name: 'Save changes', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
@@ -3146,9 +3212,9 @@ test('Models checkbox batch combines reviewed Groups and both router origins in 
   } });
   await completeRequest(page, 0, { updated: 3 });
   await bar.waitFor({ state: 'hidden' });
-  for (const name of labels) assert.equal(await page.getByRole('switch', { name, exact: true }).isChecked(), false);
+  for (const name of labels) await expect(page.getByRole('switch', { name, exact: true })).not.toBeChecked();
   const saved = await modelDetails(page, 'fixture-sol');
-  assert.equal(await saved.getByRole('checkbox', { name: sol, exact: true }).isChecked(), false);
+  await expect(saved.getByRole('checkbox', { name: sol, exact: true })).not.toBeChecked();
 });
 
 test('Models checkbox batch save bar stays reachable on narrow screens, after scrolling, and in dark theme', async ({ t }) => {
@@ -3165,14 +3231,14 @@ test('Models checkbox batch save bar stays reachable on narrow screens, after sc
       const bounds = await bar.boundingBox();
       assert.ok(bounds.x >= 64 && bounds.x + bounds.width <= width, `${width}px: save bar fits the content column`);
       assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 844, `${width}px: save bar stays within the viewport`);
-      assert.ok(await bar.getByRole('button', { name: 'Save changes', exact: true }).isVisible());
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await expect(bar.getByRole('button', { name: 'Save changes', exact: true })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     }
     if (shots) await page.screenshot({ path: `${shots}/batch-save-bar-${width}.png`, animations: 'disabled' });
   }
   await chooseTheme(page, 'Dark');
   if (shots) await page.screenshot({ path: `${shots}/batch-save-bar-dark.png`, animations: 'disabled' });
-  assert.equal(await page.evaluate(() => window.pendingRequests.length), 0);
+  await expect.poll(() => page.evaluate(() => window.pendingRequests.length)).toBe(0);
   await bar.getByRole('button', { name: 'Discard changes', exact: true }).click();
   await bar.waitFor({ state: 'hidden' });
 });
@@ -3190,18 +3256,18 @@ test('the router drawer saves its models in the order shown, resolves API format
   await dialog.getByLabel('Model ID').fill('team-fb');
   await dialog.getByText('Another model already uses this ID.').waitFor();
   await dialog.getByLabel('Model ID').fill('fallback');
-  assert.equal(await dialog.getByRole('button', { name: 'Add aa/fast', exact: true }).count(), 0, 'a router is never a member');
+  await expect(dialog.getByRole('button', { name: 'Add aa/fast', exact: true }), 'a router is never a member').toHaveCount(0);
   await dialog.getByLabel('Search models').fill('terra');
-  assert.deepEqual(await dialog.locator('.rt-pick').evaluateAll((picks) => picks.map((pick) => pick.getAttribute('aria-label'))), ['Add fixture-terra']);
+  await expect.poll(() => dialog.locator('.rt-pick').evaluateAll((picks) => picks.map((pick) => pick.getAttribute('aria-label')))).toStrictEqual(['Add fixture-terra']);
   await dialog.getByRole('button', { name: 'Add fixture-terra', exact: true }).click();
   await dialog.getByLabel('Search models').fill('');
   for (const model of ['fixture-sol', 'fixture-haiku']) await dialog.getByRole('button', { name: `Add ${model}`, exact: true }).click();
   await dialog.getByText('Messages is left out: fixture-terra doesn’t support it.').waitFor();
-  assert.deepEqual(await dialog.locator('.rt-works .tag').allInnerTexts(), ['Chat Completions']);
+  await expect.poll(() => dialog.locator('.rt-works .tag').allInnerTexts()).toEqual(['Chat Completions']);
   await dialog.getByRole('button', { name: 'Remove fixture-terra', exact: true }).click();
-  assert.deepEqual(await dialog.locator('.rt-works .tag').allInnerTexts(), ['Messages', 'Chat Completions']);
+  await expect.poll(() => dialog.locator('.rt-works .tag').allInnerTexts()).toEqual(['Messages', 'Chat Completions']);
   await dialog.getByRole('button', { name: 'Move fixture-haiku up', exact: true }).click();
-  assert.deepEqual(await dialog.locator('.rt-member .rt-mid').allInnerTexts(), ['fixture-haiku', 'fixture-sol']);
+  await expect.poll(() => dialog.locator('.rt-member .rt-mid').allInnerTexts()).toEqual(['fixture-haiku', 'fixture-sol']);
   await dialog.getByText('Each request stops at the first model that answers.', { exact: false }).waitFor();
   await dialog.getByRole('button', { name: 'Change', exact: true }).click();
   await dialog.getByRole('checkbox', { name: 'Timed out', exact: true }).uncheck();
@@ -3213,14 +3279,14 @@ test('the router drawer saves its models in the order shown, resolves API format
   await dialog.getByRole('radio', { name: /^Cheapest/ }).check();
   await (await previewMembers(dialog)).getByLabel('Blended USD/million tokens: $1/M', { exact: true }).waitFor();
   await dialog.getByRole('status').getByRole('heading', { name: 'Fixture Labs Haiku', exact: true }).waitFor();
-  assert.equal(await dialog.getByRole('radio', { name: /^Highest quality/ }).isEnabled(), true, 'a new router can rank by quality');
+  await expect(dialog.getByRole('radio', { name: /^Highest quality/ }), 'a new router can rank by quality').toBeEnabled();
   await dialog.getByRole('radio', { name: /^In order/ }).check();
   if (shots) await dialog.screenshot({ path: `${shots}/router-drawer.png`, animations: 'disabled' });
 
   await deferRequests(page, '/control/compiled/model-groups/fallback', 'PUT');
   await dialog.getByRole('button', { name: 'Create router', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
-  assert.deepEqual(JSON.parse(await page.evaluate(() => window.pendingRequests[0].body)), {
+  await expect.poll(async () => JSON.parse(await page.evaluate(() => window.pendingRequests[0].body))).toStrictEqual({
     strategy: { reviewed: ORDERED },
     members: [{ sourceGroupIds: { [CHAT]: 'haiku-chat', [MESSAGES]: 'haiku-messages' } }, { sourceGroupIds: { [CHAT]: 'sol-chat', [MESSAGES]: 'sol-messages' } }],
     maxRequestNativeAttempts: 2, fallbackEligibleFailureClasses: ['provider-unavailable', 'rate-limited'], enabled: true, listed: true,
@@ -3228,11 +3294,11 @@ test('the router drawer saves its models in the order shown, resolves API format
   const refusal = 'ModelGroup "fallback": member 1 names "haiku-chat" on openai.chat-completions, which is no reviewed Group on that client dialect';
   await completeRequest(page, 0, { error: { message: refusal, type: 'invalid_request_error' } }, 400);
   await dialog.getByRole('alert').filter({ hasText: refusal }).waitFor();
-  assert.equal(await dialog.isVisible(), true, 'a refused router keeps its drawer open');
+  await expect(dialog, 'a refused router keeps its drawer open').toBeVisible();
 
   for (const model of ['fixture-haiku', 'fixture-sol']) await dialog.getByRole('button', { name: `Remove ${model}`, exact: true }).click();
   await dialog.getByText('Add at least two models.', { exact: true }).waitFor();
-  assert.equal(await dialog.getByRole('button', { name: 'Create router', exact: true }).isDisabled(), true);
+  await expect(dialog.getByRole('button', { name: 'Create router', exact: true })).toBeDisabled();
 });
 
 test('a custom router opens with its saved body, and deleting it removes its model ID first', async ({ t }) => {
@@ -3243,11 +3309,11 @@ test('a custom router opens with its saved body, and deleting it removes its mod
   await modelsTab(page, 'Routing');
   await page.getByRole('button', { name: 'Edit router team-fb', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit team-fb', exact: true });
-  assert.equal(await dialog.getByLabel('Model ID').inputValue(), 'team-fb');
-  assert.equal(await dialog.getByLabel('Model ID').isDisabled(), true, 'clients already call it');
+  await expect(dialog.getByLabel('Model ID')).toHaveValue('team-fb');
+  await expect(dialog.getByLabel('Model ID'), 'clients already call it').toBeDisabled();
   await dialog.getByText('Internal ID: team', { exact: true }).waitFor();
-  assert.equal(await dialog.getByRole('radio', { name: /^In order/ }).isChecked(), true);
-  assert.deepEqual(await dialog.locator('.rt-member .rt-mid').allInnerTexts(), ['fixture-sol', 'fixture-haiku']);
+  await expect(dialog.getByRole('radio', { name: /^In order/ })).toBeChecked();
+  await expect.poll(() => dialog.locator('.rt-member .rt-mid').allInnerTexts()).toEqual(['fixture-sol', 'fixture-haiku']);
   await dialog.getByText('Falls back on rate limits · up to 2 attempts', { exact: true }).waitFor();
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
 
@@ -3258,8 +3324,7 @@ test('a custom router opens with its saved body, and deleting it removes its mod
   await confirm.getByText('Clients calling it get an error from then on.', { exact: false }).waitFor();
   await confirm.getByRole('button', { name: 'Delete router', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
-  assert.deepEqual(JSON.parse(await page.evaluate(() => window.pendingRequests[0].body)), { changes: [{ clientDialectId: CHAT, address: 'team-fb', entry: null }] },
-    'the gateway refuses to delete a router a model ID still names');
+  await expect.poll(async () => JSON.parse(await page.evaluate(() => window.pendingRequests[0].body)), 'the gateway refuses to delete a router a model ID still names').toStrictEqual({ changes: [{ clientDialectId: CHAT, address: 'team-fb', entry: null }] });
   await completeRequest(page, 0, { updated: 1 });
   await page.waitForFunction(() => window.pendingRequests.length === 2);
   const refusal = 'fixture refusal';
@@ -3274,19 +3339,18 @@ test('a public model id is pointed at a ModelGroup from the address table, with 
   await page.goto(new URL('/models/', base).href);
   const fast = await modelDetails(page, 'aa/fast');
   await fast.getByText('fast-group', { exact: true }).first().waitFor();
-  assert.equal(await fast.getByRole('button', { name: /Edit router/ }).count(), 0, 'built-in routers cannot be edited');
+  await expect(fast.getByRole('button', { name: /Edit router/ }), 'built-in routers cannot be edited').toHaveCount(0);
   await fast.getByRole('button', { name: 'Done', exact: true }).click();
   await modelRouteAction(page, 'fixture-haiku', CHAT);
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Routes to').selectOption('modelgroup:team');
-  assert.equal(await dialog.getByLabel('Routes to').locator('option', { hasText: 'Router fast-group' }).count(), 0,
-    'a built-in router is offered only at its own id');
+  await expect(dialog.getByLabel('Routes to').locator('option', { hasText: 'Router fast-group' }), 'a built-in router is offered only at its own id').toHaveCount(0);
   await dialog.getByRole('button', { name: 'Review', exact: true }).click();
   await dialog.getByText(`fixture-haiku on ${CHAT} stops reaching fixture-haiku and reaches router "team".`).waitFor();
   await deferRequests(page, '/control/compiled/addresses', 'PATCH');
   await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
-  assert.deepEqual(JSON.parse(await page.evaluate(() => window.pendingRequests[0].body)), { changes: [
+  await expect.poll(async () => JSON.parse(await page.evaluate(() => window.pendingRequests[0].body))).toStrictEqual({ changes: [
     { clientDialectId: CHAT, address: 'fixture-haiku', entry: { target: { modelGroupId: 'team' }, replaces: 'haiku-chat' } },
   ] });
 });
@@ -3306,7 +3370,7 @@ test('a router on a custom strategy can be edited, and says when its strategy is
   await page.getByRole('table', { name: 'Your routers', exact: true }).getByText('fixture-strategy', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Edit router team-fb', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit team-fb', exact: true });
-  assert.equal(await dialog.getByRole('radio', { name: /^Custom strategy/ }).isChecked(), true);
+  await expect(dialog.getByRole('radio', { name: /^Custom strategy/ })).toBeChecked();
   await dialog.getByText('fixture-strategy isn’t saved on this gateway any more. Pick another strategy.').waitFor();
   await dialog.getByText('Choose how it should pick a model.', { exact: true }).waitFor();
 });
@@ -3343,7 +3407,7 @@ test('a disabled router is shown as disabled, though its candidates are ready', 
   await team.getByText('Disabled', { exact: true }).waitFor();
   await team.locator('summary').filter({ hasText: 'Serving details' }).click();
   await team.getByText(`${CHAT}: disabled`, { exact: false }).waitFor();
-  assert.equal(await team.getByText(`${CHAT}: serving`, { exact: false }).count(), 0);
+  await expect(team.getByText(`${CHAT}: serving`, { exact: false })).toHaveCount(0);
 });
 
 const QUALITY = { modelGroupStrategyId: 'model-group.quality.v1', modelGroupStrategyVersion: '2.0.0' };
@@ -3372,11 +3436,10 @@ test('a new router ranks by quality at the variant picked for each model, and sa
   await dialog.getByText('For each model, pick the variant your requests run at.', { exact: false }).waitFor();
 
   await page.waitForFunction(() => document.querySelector('[aria-label="Variant to rank fixture-haiku at"]')?.value === 'fixture-default');
-  assert.deepEqual(await variantOf('fixture-sol').locator('option').allInnerTexts(),
-    ['Choose a variant', 'fixture-low · Intelligence Index 30', 'fixture-high · Intelligence Index 44.5'], 'a choice between efforts is the operator\'s');
+  await expect.poll(() => variantOf('fixture-sol').locator('option').allInnerTexts(), 'a choice between efforts is the operator\'s').toEqual(['Choose a variant', 'fixture-low · Intelligence Index 30', 'fixture-high · Intelligence Index 44.5']);
   await previewMembers(dialog);
   await dialog.getByText('Choose the variant to rank fixture-sol at.', { exact: true }).waitFor();
-  assert.equal(await dialog.getByRole('button', { name: 'Create router', exact: true }).isDisabled(), true);
+  await expect(dialog.getByRole('button', { name: 'Create router', exact: true })).toBeDisabled();
 
   await variantOf('fixture-sol').selectOption('fixture-low');
   await dialog.getByRole('status').getByRole('heading', { name: 'Fixture Labs Sol', exact: true }).waitFor();
@@ -3387,7 +3450,7 @@ test('a new router ranks by quality at the variant picked for each model, and sa
   await variantOf('fixture-sol').selectOption('fixture-high');
   await dialog.getByRole('status').getByRole('heading', { name: 'Fixture Labs Sol', exact: true }).waitFor();
   await (await previewMembers(dialog)).getByLabel('Intelligence Index: 44.5 index', { exact: true }).waitFor();
-  assert.equal(await dialog.getByText('is never picked', { exact: false }).count(), 0);
+  await expect(dialog.getByText('is never picked', { exact: false })).toHaveCount(0);
   if (shots) {
     // Tall enough to show the whole drawer, the strategy's answer and the models' variants together.
     await page.setViewportSize({ width: 1280, height: 1200 });
@@ -3397,7 +3460,7 @@ test('a new router ranks by quality at the variant picked for each model, and sa
   await deferRequests(page, '/control/compiled/model-groups/team-best', 'PUT');
   await dialog.getByRole('button', { name: 'Create router', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
-  assert.deepEqual(JSON.parse(await page.evaluate(() => window.pendingRequests[0].body)), {
+  await expect.poll(async () => JSON.parse(await page.evaluate(() => window.pendingRequests[0].body))).toStrictEqual({
     strategy: { reviewed: QUALITY },
     members: [
       { sourceGroupIds: { [CHAT]: 'haiku-chat', [MESSAGES]: 'haiku-messages' }, rankingVariantId: 'fixture-default' },
@@ -3429,7 +3492,7 @@ test('a router saved by quality keeps its variants through both toggles and an e
   await page.getByRole('switch', { name: 'List best in /v1/models', exact: true }).click();
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
-  assert.deepEqual(JSON.parse(await page.evaluate(() => window.pendingRequests[0].body)), { changes: [{ kind: 'modelGroup', id: 'best', listed: false, expected: { enabled: true, listed: true } }] });
+  await expect.poll(async () => JSON.parse(await page.evaluate(() => window.pendingRequests[0].body))).toStrictEqual({ changes: [{ kind: 'modelGroup', id: 'best', listed: false, expected: { enabled: true, listed: true } }] });
   // Flag-only batches leave every member and ranking variant owned by the saved definition.
   const refuse = (index) => completeRequest(page, index, { error: { message: 'held for the test', type: 'invalid_request_error' } }, 400);
   await refuse(0);
@@ -3437,16 +3500,16 @@ test('a router saved by quality keeps its variants through both toggles and an e
   await page.getByRole('switch', { name: 'Enable best', exact: true }).click();
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 2);
-  assert.deepEqual(JSON.parse(await page.evaluate(() => window.pendingRequests[1].body)), { changes: [{ kind: 'modelGroup', id: 'best', enabled: false, expected: { enabled: true, listed: true } }] });
+  await expect.poll(async () => JSON.parse(await page.evaluate(() => window.pendingRequests[1].body))).toStrictEqual({ changes: [{ kind: 'modelGroup', id: 'best', enabled: false, expected: { enabled: true, listed: true } }] });
   await refuse(1);
   await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
   await deferRequests(page, '/control/compiled/model-groups/best', 'PUT');
 
   await page.getByRole('button', { name: 'Edit router best', exact: true }).click();
-  assert.equal(await dialog.getByRole('radio', { name: /^Highest quality/ }).isChecked(), true);
-  assert.equal(await dialog.getByRole('radio', { name: /^In order/ }).isEnabled(), true, 'its strategy can change');
-  assert.equal(await dialog.getByLabel('Model ID').isEnabled(), true, 'a router without a model ID can be given one');
-  assert.equal(await dialog.getByLabel('Variant to rank fixture-sol at', { exact: true }).inputValue(), 'fixture-high');
+  await expect(dialog.getByRole('radio', { name: /^Highest quality/ })).toBeChecked();
+  await expect(dialog.getByRole('radio', { name: /^In order/ }), 'its strategy can change').toBeEnabled();
+  await expect(dialog.getByLabel('Model ID'), 'a router without a model ID can be given one').toBeEnabled();
+  await expect(dialog.getByLabel('Variant to rank fixture-sol at', { exact: true })).toHaveValue('fixture-high');
   await dialog.getByRole('status').getByRole('heading', { name: 'Fixture Labs Haiku', exact: true }).waitFor();
   const ranks = await previewMembers(dialog);
   await ranks.getByRole('listitem').filter({ hasText: 'Fixture Labs Sol' }).getByRole('img', { name: 'Readiness unknown', exact: true }).waitFor();
@@ -3463,7 +3526,7 @@ test('a router saved by quality keeps its variants through both toggles and an e
   await dialog.getByRole('button', { name: 'Move fixture-haiku up', exact: true }).click();
   await dialog.getByRole('button', { name: 'Save changes', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
-  assert.deepEqual(JSON.parse(await page.evaluate(() => window.pendingRequests[0].body)), { ...BEST_BODY, members: [BEST_BODY.members[1], BEST_BODY.members[0]] });
+  await expect.poll(async () => JSON.parse(await page.evaluate(() => window.pendingRequests[0].body))).toStrictEqual({ ...BEST_BODY, members: [BEST_BODY.members[1], BEST_BODY.members[0]] });
 });
 
 test('a router says who would answer on each API format when a model needs setup on one of them', async ({ t }) => {
@@ -3515,8 +3578,8 @@ test('an id a router holds is re-pointed on every client dialect it answers on, 
   const dialog = page.getByRole('dialog');
   await dialog.getByText(`aa/fast on ${MESSAGES}, ${CHAT}`, { exact: true }).waitFor();
   await dialog.getByText('This model ID uses the same router across API formats. To route to individual models, choose a target for each API format.').waitFor();
-  assert.equal(await dialog.getByLabel('Routes to', { exact: true }).count(), 0);
-  for (const clientDialectId of [MESSAGES, CHAT]) assert.equal(await dialog.getByLabel(`Routes to on ${clientDialectId}`).inputValue(), 'modelgroup:fast-group', clientDialectId);
+  await expect(dialog.getByLabel('Routes to', { exact: true })).toHaveCount(0);
+  for (const clientDialectId of [MESSAGES, CHAT]) await expect(dialog.getByLabel(`Routes to on ${clientDialectId}`), clientDialectId).toHaveValue('modelgroup:fast-group');
 
   await dialog.getByRole('button', { name: 'Review', exact: true }).click();
   await dialog.getByRole('alert').filter({ hasText: 'choose something this id does not already reach' }).waitFor();
@@ -3533,7 +3596,7 @@ test('an id a router holds is re-pointed on every client dialect it answers on, 
   await deferRequests(page, '/control/compiled/addresses', 'PATCH');
   await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
-  assert.deepEqual(JSON.parse(await page.evaluate(() => window.pendingRequests[0].body)), { changes });
+  await expect.poll(async () => JSON.parse(await page.evaluate(() => window.pendingRequests[0].body))).toStrictEqual({ changes });
 });
 
 test('a rename onto a released reviewed id names its holder, and one onto an id in use points to Change routing', async ({ t }) => {
@@ -3564,9 +3627,9 @@ test('a gateway without routers shows no Routing tab', async ({ t }) => {
   await modelGroupGatewayRoutes(page, { capabilities: { ...MG_CAPABILITIES, modelGroups: false } });
   await page.goto(new URL('/models/', base).href);
   await page.getByRole('region', { name: 'Models', exact: true }).waitFor();
-  assert.equal(await page.getByRole('tab', { name: 'Routing', exact: true }).count(), 0);
+  await expect(page.getByRole('tab', { name: 'Routing', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '+ Add model', exact: true }).click();
-  assert.equal(await page.getByRole('dialog').getByRole('button', { name: /^Create a router/ }).count(), 0);
+  await expect(page.getByRole('dialog').getByRole('button', { name: /^Create a router/ })).toHaveCount(0);
 });
 
 for (const dismissal of ['Escape', 'Close drawer', 'backdrop']) {
@@ -3596,10 +3659,7 @@ for (const dismissal of ['Escape', 'Close drawer', 'backdrop']) {
         .getByRole('button', { name: dismissal, exact: true })
         .click();
     await dialog.waitFor({ state: 'hidden' });
-    assert.equal(
-      await page.evaluate(() => window.pendingRequests[0].signal.aborted),
-      true,
-    );
+    await expect.poll(() => page.evaluate(() => window.pendingRequests[0].signal.aborted)).toBe(true);
     await add.click();
     await dialog
       .getByRole('button', { name: 'Create virtual key', exact: true })
@@ -3612,12 +3672,9 @@ for (const dismissal of ['Escape', 'Close drawer', 'backdrop']) {
       allowedModels: [],
     });
     await completeRequest(page, 0, minted('obsolete-fixture-token'), 201);
-    assert.equal(await dialog.isVisible(), true);
-    assert.equal(
-      await dialog.getByRole('button', { name: 'Saving…' }).isDisabled(),
-      true,
-    );
-    assert.equal(await page.locator('.reveal').count(), 0);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    await expect(page.locator('.reveal')).toHaveCount(0);
     await completeRequest(page, 1, { error: { message: 'mint failed' } }, 500);
     await dialog
       .getByRole('alert')
@@ -3629,11 +3686,8 @@ for (const dismissal of ['Escape', 'Close drawer', 'backdrop']) {
     await page.waitForFunction(() => window.pendingRequests.length === 3);
     await completeRequest(page, 2, minted('current-fixture-token'), 201);
     await dialog.waitFor({ state: 'hidden' });
-    assert.match(
-      await page.locator('.reveal').innerText(),
-      /current-fixture-token/,
-    );
-    assert.doesNotMatch(await page.locator('.reveal').innerText(), /obsolete/);
+    await expect(page.locator('.reveal')).toHaveText(/current-fixture-token/, { useInnerText: true });
+    await expect(page.locator('.reveal')).not.toHaveText(/obsolete/, { useInnerText: true });
   });
 }
 
@@ -3662,53 +3716,40 @@ test('the Providers table shows each credential green or muted, connected first,
   await secret(missing).getByText('Not configured', { exact: true }).waitFor();
   // Waited for, not counted at once: under load the row can render before its chip settles.
   await secret(missing).locator('.chip-err .status-dot.err').waitFor();
-  assert.equal(await secret(missing).locator('.chip-err .status-dot.err').count(), 1, 'not configured where nothing satisfies the binding');
-  assert.equal(await missing.getAttribute('class'), 'provider-row-unset', 'its row muted, not an error');
-  assert.deepEqual(
-    await table.locator('tbody td.mono').allTextContents(),
-    ['GOOGLE_AI_API_KEY', 'SHARED_SERVICE_KEY', 'SPARE_API_KEY', 'MY_OPENAI_KEY'],
-    'configured first, by the providers they feed, a key no provider claims last among them',
-  );
-  if (!userManagement) {
-    assert.deepEqual(await table.getByRole('columnheader').allTextContents(), ['Provider', 'Env-var name', 'Secret', 'Actions'], 'one table, with nothing of workspaces');
-  }
-  assert.equal(await missing.getByText('Fixture Open', { exact: true }).count(), 1);
+  await expect(secret(missing).locator('.chip-err .status-dot.err'), 'not configured where nothing satisfies the binding').toHaveCount(1);
+  await expect(missing, 'its row muted, not an error').toHaveAttribute('class', 'provider-row-unset');
+  await expect.poll(() => table.locator('tbody td.mono').allTextContents(), 'configured first, by the providers they feed, a key no provider claims last among them').toEqual(['GOOGLE_AI_API_KEY', 'SHARED_SERVICE_KEY', 'SPARE_API_KEY', 'MY_OPENAI_KEY']);
+  await expect(missing.getByText('Fixture Open', { exact: true })).toHaveCount(1);
   // Its key page is linked from the Add key drawer, not from the row.
-  assert.equal(await table.getByRole('link', { name: /Get key/ }).count(), 0, 'no Get key link in the table');
-  assert.equal(await missing.getByRole('button', { name: 'Add key for Fixture Open', exact: true }).count(), 1);
-  assert.equal(await missing.getByRole('button', { name: /^Manage access/ }).count(), 0, 'a provider\'s access is offered once, on the row whose key connects it');
-  assert.equal(await missing.getByRole('button').count(), 1);
+  await expect(table.getByRole('link', { name: /Get key/ }), 'no Get key link in the table').toHaveCount(0);
+  await expect(missing.getByRole('button', { name: 'Add key for Fixture Open', exact: true })).toHaveCount(1);
+  await expect(missing.getByRole('button', { name: /^Manage access/ }), 'a provider\'s access is offered once, on the row whose key connects it').toHaveCount(0);
+  await expect(missing.getByRole('button')).toHaveCount(1);
 
   const environment = rows.filter({ hasText: 'GOOGLE_AI_API_KEY' });
-  assert.equal(await secret(environment).getByText('From the environment', { exact: true }).count(), 1);
-  assert.equal(await secret(environment).locator('.chip-ok .status-dot.ok').count(), 1, 'a key from the environment is configured');
-  assert.equal(await environment.getByRole('button', { name: /^(Remove|Add key)/ }).count(), 0, 'nothing to add or remove: the environment supplies it');
-  assert.equal(await environment.getByText(/set in the environment/).count(), 0, 'the Secret chip says where it comes from');
+  await expect(secret(environment).getByText('From the environment', { exact: true })).toHaveCount(1);
+  await expect(secret(environment).locator('.chip-ok .status-dot.ok'), 'a key from the environment is configured').toHaveCount(1);
+  await expect(environment.getByRole('button', { name: /^(Remove|Add key)/ }), 'nothing to add or remove: the environment supplies it').toHaveCount(0);
+  await expect(environment.getByText(/set in the environment/), 'the Secret chip says where it comes from').toHaveCount(0);
 
   const shared = rows.filter({ hasText: 'SHARED_SERVICE_KEY' });
-  assert.equal(await secret(shared).getByText('Stored in the gateway', { exact: true }).count(), 1);
-  assert.equal(await shared.getByText('Fixture Open, Fixture Anth', { exact: true }).count(), 1);
-  assert.equal(await shared.getByRole('button', { name: 'Remove', exact: true }).count(), 1);
-  assert.equal(await shared.getByRole('button', { name: /^(Remove|Add key)/ }).count(), 1);
+  await expect(secret(shared).getByText('Stored in the gateway', { exact: true })).toHaveCount(1);
+  await expect(shared.getByText('Fixture Open, Fixture Anth', { exact: true })).toHaveCount(1);
+  await expect(shared.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(1);
+  await expect(shared.getByRole('button', { name: /^(Remove|Add key)/ })).toHaveCount(1);
 
   const spare = rows.filter({ hasText: 'SPARE_API_KEY' });
-  assert.equal(await spare.getByText('Unmapped', { exact: true }).count(), 1);
-  assert.equal(await spare.getByRole('button', { name: 'Remove', exact: true }).count(), 1);
+  await expect(spare.getByText('Unmapped', { exact: true })).toHaveCount(1);
+  await expect(spare.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(1);
 
   // A short subtitle, what the statuses mean, and the guide, in place of a paragraph about where secrets come from.
   const head = page.locator('#page-providers .page-head');
-  assert.equal(await head.locator('p').innerText(), `The API keys the gateway uses for each upstream provider.${userManagement ? ' Set once for the organization; each workspace can turn a provider off.' : ''}`);
-  if (userManagement) assert.match(await head.locator('.chip').innerText(), /^Shared by all workspaces( · showing .+)?$/);
-  else assert.equal(await head.locator('.chip').count(), 0, 'no workspaces to be shared by');
-  assert.equal(
-    await page.locator('#page-providers .provider-notice').innerText(),
-    userManagement
-      ? 'Connected providers are listed first. Not configured means no key yet; Turned off means a workspace has turned it off.'
-      : 'Connected providers are listed first. Not configured means no key yet.',
-  );
-  assert.equal(await page.locator('#page-providers .explainer').count(), 0);
+  await expect.poll(() => head.locator('p').innerText()).toBe('The API keys the gateway uses for each upstream provider. Set once for the organization; each workspace can turn a provider off.');
+  await expect(head.locator('.chip')).toHaveText(/^Shared by all workspaces( · showing .+)?$/, { useInnerText: true });
+  await expect.poll(() => page.locator('#page-providers .provider-notice').innerText()).toBe('Connected providers are listed first. Not configured means no key yet; Turned off means a workspace has turned it off.');
+  await expect(page.locator('#page-providers .explainer')).toHaveCount(0);
   await head.getByRole('link', { name: /^Providers guide/ }).waitFor();
-  for (const guide of [/^Providers & keys guide/, /^Custom middleware guide/]) assert.equal(await page.locator('#page-providers').getByRole('link', { name: guide }).count(), 0);
+  for (const guide of [/^Providers & keys guide/, /^Custom middleware guide/]) await expect(page.locator('#page-providers').getByRole('link', { name: guide })).toHaveCount(0);
 });
 
 test('a provider row\'s Add key opens the Add key drawer on that row\'s binding', async ({ t }) => {
@@ -3722,12 +3763,12 @@ test('a provider row\'s Add key opens the Add key drawer on that row\'s binding'
   const drawer = page.getByRole('dialog', { name: 'Add provider key', exact: true });
   // The page's own Add key starts at the first binding with no key.
   await page.getByRole('button', { name: '+ Add key', exact: true }).click();
-  assert.equal(await drawer.locator('select[name=binding]').inputValue(), 'MY_OPENAI_KEY');
+  await expect(drawer.locator('select[name=binding]')).toHaveValue('MY_OPENAI_KEY');
   await drawer.getByRole('button', { name: 'Cancel', exact: true }).click();
   await drawer.waitFor({ state: 'hidden' });
   await page.getByRole('table', { name: 'Providers', exact: true }).getByRole('button', { name: 'Add key for Fixture Goo', exact: true }).click();
-  assert.equal(await drawer.locator('select[name=binding]').inputValue(), 'GOOGLE_AI_API_KEY');
-  assert.equal(await drawer.locator('a[href="https://keys.example.test/goo"]').count(), 1, 'with the link to the provider\'s key page');
+  await expect(drawer.locator('select[name=binding]')).toHaveValue('GOOGLE_AI_API_KEY');
+  await expect(drawer.locator('a[href="https://keys.example.test/goo"]'), 'with the link to the provider\'s key page').toHaveCount(1);
 });
 
 test('provider-key creation waits for credential inventory and recovers after retry', async ({ t }) => {
@@ -3747,18 +3788,18 @@ test('provider-key creation waits for credential inventory and recovers after re
   await page.goto(new URL('/providers/', base).href);
   const add = page.getByRole('button', { name: '+ Add key', exact: true });
   await page.locator('#page-providers').getByRole('status', { name: 'Loading', exact: true }).waitFor();
-  assert.equal(await add.isDisabled(), true);
+  await expect(add).toBeDisabled();
   releaseInitialInventory();
   await page.getByRole('alert').filter({ hasText: 'credential inventory unavailable' }).waitFor();
-  assert.equal(await add.isDisabled(), true);
+  await expect(add).toBeDisabled();
   unavailable = false;
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await page.locator('#page-providers .tbl tbody tr').filter({ hasText: 'MY_OPENAI_KEY' }).waitFor();
-  assert.equal(await add.isDisabled(), false);
+  await expect(add).toBeEnabled();
   await add.click();
   const drawer = page.getByRole('dialog', { name: 'Add provider key', exact: true });
-  assert.equal(await drawer.getByRole('combobox', { name: 'Provider', exact: true }).inputValue(), 'MY_OPENAI_KEY');
-  assert.equal(await drawer.locator('input[name=name]').count(), 0);
+  await expect(drawer.getByRole('combobox', { name: 'Provider', exact: true })).toHaveValue('MY_OPENAI_KEY');
+  await expect(drawer.locator('input[name=name]')).toHaveCount(0);
 });
 
 test('provider configuration shows required fields and edits saved settings without revealing credentials', async ({ t }) => {
@@ -3790,10 +3831,10 @@ test('provider configuration shows required fields and edits saved settings with
   const add = page.getByRole('dialog', { name: 'Add provider key', exact: true });
   const method = add.getByRole('combobox', { name: 'Configuration method' });
   await method.selectOption('account');
-  assert.equal(await add.getByRole('textbox', { name: 'Service-account JSON' }).evaluate((input) => input.required), true);
+  await expect.poll(() => add.getByRole('textbox', { name: 'Service-account JSON' }).evaluate((input) => input.required)).toBe(true);
   await method.selectOption('key');
   const region = add.getByRole('textbox', { name: 'Region', exact: true });
-  assert.equal(await region.evaluate((input) => input.required), true);
+  await expect.poll(() => region.evaluate((input) => input.required)).toBe(true);
   await region.fill('us-west-2');
   await add.getByLabel('API key', { exact: true }).fill('fixture-form-secret');
   await add.getByRole('button', { name: 'Save key', exact: true }).click();
@@ -3801,12 +3842,12 @@ test('provider configuration shows required fields and edits saved settings with
   assert.deepEqual(writes, [{ configuration: { method: 'key', settings: { [setting]: 'us-west-2' }, credentials: { [binding]: 'fixture-form-secret' } } }]);
   const row = page.getByRole('row').filter({ hasText: setting });
   await row.getByText('us-west-2', { exact: true }).waitFor();
-  assert.equal(await row.getByText('Fixture Provider', { exact: true }).count(), 1);
+  await expect(row.getByText('Fixture Provider', { exact: true })).toHaveCount(1);
   await page.getByRole('button', { name: 'Edit key for Fixture Provider', exact: true }).click();
   const edit = page.getByRole('dialog', { name: 'Edit provider key', exact: true });
-  assert.equal(await edit.getByRole('textbox', { name: 'Region', exact: true }).inputValue(), 'us-west-2');
-  assert.equal(await edit.getByLabel('API key', { exact: true }).inputValue(), '');
-  assert.equal(await edit.getByLabel('API key', { exact: true }).evaluate((input) => input.required), false);
+  await expect(edit.getByRole('textbox', { name: 'Region', exact: true })).toHaveValue('us-west-2');
+  await expect(edit.getByLabel('API key', { exact: true })).toHaveValue('');
+  await expect.poll(() => edit.getByLabel('API key', { exact: true }).evaluate((input) => input.required)).toBe(false);
 });
 
 test('provider configuration sends a pasted service-account JSON without its final newline', async ({ t }) => {
@@ -3859,17 +3900,17 @@ for (const binding of [
     await row.waitFor();
     await page.getByRole('button', { name: '+ Add key', exact: true }).click();
     const drawer = page.getByRole('dialog', { name: 'Add provider key', exact: true });
-    assert.equal(await drawer.getByRole('combobox', { name: 'Provider', exact: true }).count(), 1);
+    await expect(drawer.getByRole('combobox', { name: 'Provider', exact: true })).toHaveCount(1);
     await drawer.locator('select[name=binding]').selectOption(binding.name);
-    assert.equal(await drawer.locator('select[name=binding]').inputValue(), binding.name);
-    assert.equal(await drawer.getByLabel('Env-var name', { exact: true }).count(), 0);
-    assert.equal(await drawer.getByLabel('API key', { exact: true }).getAttribute('type'), 'password');
+    await expect(drawer.locator('select[name=binding]')).toHaveValue(binding.name);
+    await expect(drawer.getByLabel('Env-var name', { exact: true })).toHaveCount(0);
+    await expect(drawer.getByLabel('API key', { exact: true })).toHaveAttribute('type', 'password');
     await drawer.getByLabel('API key', { exact: true }).fill('test-only-placeholder');
     await drawer.getByRole('button', { name: 'Save key', exact: true }).click();
     await drawer.waitFor({ state: 'hidden' });
     assert.deepEqual(writes, [{ method: 'PUT', body: { value: 'test-only-placeholder' } }]);
     await row.getByText('Stored in the gateway', { exact: true }).waitFor();
-    assert.equal(await page.getByText('test-only-placeholder', { exact: true }).count(), 0);
+    await expect(page.getByText('test-only-placeholder', { exact: true })).toHaveCount(0);
   });
 }
 
@@ -3885,23 +3926,23 @@ test('provider-key picker chooses a missing configured provider and makes custom
   await page.getByRole('button', { name: '+ Add key', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Add provider key', exact: true });
   const picker = drawer.locator('select[name=binding]');
-  assert.equal(await picker.inputValue(), 'MY_OPENAI_KEY');
-  assert.equal(await drawer.locator('a[href="https://keys.example.test/open"]').count(), 1);
-  assert.equal(await drawer.locator('a[href="https://keys.example.test/goo"]').count(), 0);
+  await expect(picker).toHaveValue('MY_OPENAI_KEY');
+  await expect(drawer.locator('a[href="https://keys.example.test/open"]')).toHaveCount(1);
+  await expect(drawer.locator('a[href="https://keys.example.test/goo"]')).toHaveCount(0);
   await drawer.getByLabel('API key', { exact: true }).fill('test-only-openai-placeholder');
   await picker.selectOption('GOOGLE_AI_API_KEY');
-  assert.equal(await drawer.getByLabel('API key', { exact: true }).inputValue(), '');
-  assert.equal(await drawer.locator('a[href="https://keys.example.test/open"]').count(), 0);
-  assert.equal(await drawer.locator('a[href="https://keys.example.test/goo"]').count(), 1);
+  await expect(drawer.getByLabel('API key', { exact: true })).toHaveValue('');
+  await expect(drawer.locator('a[href="https://keys.example.test/open"]')).toHaveCount(0);
+  await expect(drawer.locator('a[href="https://keys.example.test/goo"]')).toHaveCount(1);
   await drawer.getByLabel('API key', { exact: true }).fill('test-only-google-placeholder');
   await picker.selectOption('');
-  assert.equal(await drawer.getByLabel('API key', { exact: true }).inputValue(), '');
+  await expect(drawer.getByLabel('API key', { exact: true })).toHaveValue('');
   await drawer.locator('input[name=name]').fill('SPARE_API_KEY');
   await drawer.getByLabel('API key', { exact: true }).fill('test-only-custom-placeholder');
   await deferRequests(page, '/control/keys/SPARE_API_KEY', 'PUT');
   await drawer.getByRole('button', { name: 'Save key', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
-  assert.deepEqual(await page.evaluate(() => JSON.parse(window.pendingRequests[0].body)), { value: 'test-only-custom-placeholder' });
+  await expect.poll(() => page.evaluate(() => JSON.parse(window.pendingRequests[0].body))).toStrictEqual({ value: 'test-only-custom-placeholder' });
   await completeRequest(page, 0, { name: 'SPARE_API_KEY', set: true });
   await drawer.waitFor({ state: 'hidden' });
 });
@@ -3925,21 +3966,21 @@ test('provider-key replacement retains a failed draft and starts fresh after can
   await page.waitForFunction(() => window.pendingRequests.length === 1);
   await completeRequest(page, 0, { error: { message: 'credential save failed' } }, 503);
   await drawer.getByRole('alert').filter({ hasText: 'credential save failed' }).waitFor();
-  assert.equal(await drawer.getByLabel('API key', { exact: true }).inputValue(), 'test-only-failed-placeholder');
-  assert.equal(await drawer.getByRole('button', { name: 'Save key', exact: true }).isDisabled(), false);
+  await expect(drawer.getByLabel('API key', { exact: true })).toHaveValue('test-only-failed-placeholder');
+  await expect(drawer.getByRole('button', { name: 'Save key', exact: true })).toBeEnabled();
   await drawer.getByRole('button', { name: 'Cancel', exact: true }).click();
   await drawer.waitFor({ state: 'hidden' });
   await add.click();
   await drawer.locator('select[name=binding]').selectOption('MY_OPENAI_KEY');
-  assert.equal(await drawer.locator('select[name=binding]').inputValue(), 'MY_OPENAI_KEY');
-  assert.equal(await drawer.getByLabel('API key', { exact: true }).inputValue(), '');
-  assert.equal(await drawer.getByRole('alert').filter({ hasText: 'credential save failed' }).count(), 0);
+  await expect(drawer.locator('select[name=binding]')).toHaveValue('MY_OPENAI_KEY');
+  await expect(drawer.getByLabel('API key', { exact: true })).toHaveValue('');
+  await expect(drawer.getByRole('alert').filter({ hasText: 'credential save failed' })).toHaveCount(0);
   await drawer.getByLabel('API key', { exact: true }).fill('test-only-current-placeholder');
   await drawer.getByRole('button', { name: 'Save key', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 2);
   await completeRequest(page, 1, { name: 'MY_OPENAI_KEY', set: true });
   await drawer.waitFor({ state: 'hidden' });
-  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('tokedex-key-aliases'))), { MY_OPENAI_KEY: 'Production account' });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tokedex-key-aliases')))).toStrictEqual({ MY_OPENAI_KEY: 'Production account' });
 });
 
 test('an abandoned provider-key save cannot overwrite a newer browser alias', async ({ t }) => {
@@ -3966,12 +4007,9 @@ test('an abandoned provider-key save cannot overwrite a newer browser alias', as
   await completeRequest(page, 1, {});
   await dialog.waitFor({ state: 'hidden' });
   await completeRequest(page, 0, {});
-  assert.deepEqual(
-    await page.evaluate(() =>
+  await expect.poll(() => page.evaluate(() =>
       JSON.parse(localStorage.getItem('tokedex-key-aliases')),
-    ),
-    { FIXTURE_KEY: 'current alias' },
-  );
+    )).toStrictEqual({ FIXTURE_KEY: 'current alias' });
 });
 
 test('management row mutations keep their own errors and ignore completions from a previous credential', async ({ t }) => {
@@ -4002,7 +4040,7 @@ test('management row mutations keep their own errors and ignore completions from
   await error.waitFor();
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await remove.waitFor();
-  assert.equal(await error.isVisible(), true);
+  await expect(error).toBeVisible();
   await remove.click();
   await page.waitForFunction(() => window.pendingRequests.length === 2);
   await signOut(page);
@@ -4019,8 +4057,8 @@ test('management row mutations keep their own errors and ignore completions from
     { error: { message: 'obsolete removal' } },
     503,
   );
-  assert.equal(await remove.isDisabled(), true);
-  assert.equal(await page.locator('#page-vkeys').getByRole('alert').count(), 0);
+  await expect(remove).toBeDisabled();
+  await expect(page.locator('#page-vkeys').getByRole('alert')).toHaveCount(0);
   rows = [];
   await completeRequest(page, 2, {});
   await page.getByText('No virtual keys yet', { exact: true }).waitFor();
@@ -4044,10 +4082,7 @@ test('observability enable has its own pending/error/retry state, independent of
     button.click();
   });
   await page.waitForFunction(() => window.pendingRequests.length === 1);
-  assert.equal(
-    await page.getByRole('button', { name: 'Enabling…' }).isDisabled(),
-    true,
-  );
+  await expect(page.getByRole('button', { name: 'Enabling…' })).toBeDisabled();
   await completeRequest(page, 0, { error: { message: 'enable failed' } }, 503);
   const error = page.getByRole('alert').filter({ hasText: 'enable failed' });
   await error.waitFor();
@@ -4056,20 +4091,16 @@ test('observability enable has its own pending/error/retry state, independent of
     () =>
       !document.querySelector('.page-head')?.textContent.includes('Loading'),
   );
-  assert.equal(
-    await error.isVisible(),
-    true,
-    'list refresh cannot erase mutation failure',
-  );
+  await expect(error, 'list refresh cannot erase mutation failure').toBeVisible();
   await error.getByRole('button', { name: 'Retry', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 2);
-  assert.equal(await error.count(), 0);
+  await expect(error).toHaveCount(0);
   configEnabled = true;
   await completeRequest(page, 1, {});
   await page
     .getByText('Observability enabled — restart pending', { exact: true })
     .waitFor();
-  assert.equal(await enable.count(), 0);
+  await expect(enable).toHaveCount(0);
 });
 
 test('an obsolete enable response cannot change a newer operation after navigation', async ({ t }) => {
@@ -4096,14 +4127,8 @@ test('an obsolete enable response cannot change a newer operation after navigati
     { error: { message: 'obsolete enable failure' } },
     503,
   );
-  assert.equal(
-    await page.getByRole('button', { name: 'Enabling…' }).isDisabled(),
-    true,
-  );
-  assert.equal(
-    await page.locator('#page-observability').getByRole('alert').count(),
-    0,
-  );
+  await expect(page.getByRole('button', { name: 'Enabling…' })).toBeDisabled();
+  await expect(page.locator('#page-observability').getByRole('alert')).toHaveCount(0);
   await completeRequest(
     page,
     1,
@@ -4162,24 +4187,15 @@ test('event detail and timeline retry independently, retaining summary and rejec
     .getByRole('alert')
     .filter({ hasText: 'timeline failed' })
     .waitFor();
-  assert.equal(
-    await dialog.getByRole('status', { name: 'Loading', exact: true }).count(),
-    0,
-  );
+  await expect(dialog.getByRole('status', { name: 'Loading', exact: true })).toHaveCount(0);
   await dialog.getByRole('tab', { name: 'Summary', exact: true }).click();
-  assert.equal(await dialog.getByRole('alert').count(), 0);
-  assert.equal(
-    await dialog.getByText('fixture.event-1', { exact: true }).isVisible(),
-    true,
-  );
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(dialog.getByText('fixture.event-1', { exact: true })).toBeVisible();
   await dialog.getByRole('tab', { name: 'Timeline', exact: true }).click();
   await dialog.getByRole('button', { name: 'Retry', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 2);
   await dialog.getByRole('tab', { name: 'Summary', exact: true }).click();
-  assert.equal(
-    await page.evaluate(() => window.pendingRequests[1].signal.aborted),
-    true,
-  );
+  await expect.poll(() => page.evaluate(() => window.pendingRequests[1].signal.aborted)).toBe(true);
   await dialog.getByRole('tab', { name: 'Timeline', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 3);
   await completeRequest(page, 2, { data: [event(9), event(2)] });
@@ -4189,11 +4205,8 @@ test('event detail and timeline retry independently, retaining summary and rejec
     { error: { message: 'obsolete failure' } },
     503,
   );
-  assert.deepEqual(
-    await dialog.locator('tbody tr td:first-child').allTextContents(),
-    ['2', '9'],
-  );
-  assert.equal(await dialog.getByRole('alert').count(), 0);
+  await expect.poll(() => dialog.locator('tbody tr td:first-child').allTextContents()).toEqual(['2', '9']);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
   assert.equal(
     detailReads,
     2,
@@ -4201,11 +4214,7 @@ test('event detail and timeline retry independently, retaining summary and rejec
   );
   await dialog.getByRole('tab', { name: 'Summary', exact: true }).click();
   await dialog.getByRole('tab', { name: 'Timeline', exact: true }).click();
-  assert.equal(
-    await page.evaluate(() => window.pendingRequests.length),
-    3,
-    'successful timeline remains cached across tab switches',
-  );
+  await expect.poll(() => page.evaluate(() => window.pendingRequests.length), 'successful timeline remains cached across tab switches').toBe(3);
 });
 
 test('a control 401 keeps the page open while re-entry rejects, cancels, and accepts a candidate', async ({ t }) => {
@@ -4218,13 +4227,13 @@ test('a control 401 keeps the page open while re-entry rejects, cancels, and acc
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
   await completeRequest(page, 0, {}, 401);
-  assert.equal(await page.locator('.dashboard-content').count(), 1);
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('tokedex-master-key')), key);
+  await expect(page.locator('.dashboard-content')).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('tokedex-master-key'))).toBe(key);
   const banner = page.getByRole('alert').filter({ hasText: 'Master key rejected. Re-enter it.' });
   await banner.waitFor();
-  assert.equal(await page.locator('.sb-status-text').innerText(), 'Key rejected');
-  assert.equal(await page.locator('.sb-account-detail').innerText(), 'Key rejected', 'a failed session has visible text as well as a colored badge');
-  assert.equal(await page.locator('.sb-status-dot.warn').count(), 1);
+  await expect.poll(() => page.locator('.sb-status-text').innerText()).toBe('Key rejected');
+  await expect.poll(() => page.locator('.sb-account-detail').innerText(), 'a failed session has visible text as well as a colored badge').toBe('Key rejected');
+  await expect(page.locator('.sb-status-dot.warn')).toHaveCount(1);
   for (const theme of ['light', 'dark']) {
     await chooseTheme(page, theme === 'dark' ? 'Dark' : 'Light');
     const contrasts = await page.locator('.sb-account-detail').evaluate((element) => {
@@ -4256,16 +4265,16 @@ test('a control 401 keeps the page open while re-entry rejects, cancels, and acc
   const dialog = page.getByRole('dialog', { name: 'Re-enter master key', exact: true });
   await dialog.waitFor();
   const input = dialog.getByLabel('Master key', { exact: true });
-  assert.equal(await input.inputValue(), '');
+  await expect(input).toHaveValue('');
 
   await input.fill('wrong-master-key');
   await dialog.getByRole('button', { name: 'Update key', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 3);
   await completeRequest(page, 2, {}, 401);
   await dialog.getByRole('alert').filter({ hasText: 'was rejected' }).waitFor();
-  assert.equal(await input.inputValue(), '');
-  assert.equal(await page.locator('.dashboard-content').count(), 1);
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('tokedex-master-key')), key);
+  await expect(input).toHaveValue('');
+  await expect(page.locator('.dashboard-content')).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('tokedex-master-key'))).toBe(key);
 
   await input.fill('cancelled-candidate');
   await dialog.getByRole('button', { name: 'Update key', exact: true }).click();
@@ -4275,7 +4284,7 @@ test('a control 401 keeps the page open while re-entry rejects, cancels, and acc
   await page.waitForFunction(() => window.pendingRequests[3].signal.aborted);
   await completeRequest(page, 3, {});
   await banner.waitFor();
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('tokedex-master-key')), key);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('tokedex-master-key'))).toBe(key);
 
   await banner.getByRole('link', { name: 'Re-enter it.', exact: true }).click();
   await input.fill(key);
@@ -4283,13 +4292,13 @@ test('a control 401 keeps the page open while re-entry rejects, cancels, and acc
   await page.waitForFunction(() => window.pendingRequests.length === 5);
   await completeRequest(page, 4, {});
   await dialog.waitFor({ state: 'hidden' });
-  assert.equal(await banner.count(), 0);
-  assert.equal(await page.locator('.sb-status-text').innerText(), 'Signed in');
-  assert.equal(await page.locator('.sb-status-dot.ok').count(), 1);
+  await expect(banner).toHaveCount(0);
+  await expect.poll(() => page.locator('.sb-status-text').innerText()).toBe('Signed in');
+  await expect(page.locator('.sb-status-dot.ok')).toHaveCount(1);
   await completeRequest(page, 1, {}, 401);
-  assert.equal(await banner.count(), 0);
-  assert.equal(await page.locator('.dashboard-content').count(), 1);
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('tokedex-master-key')), key);
+  await expect(banner).toHaveCount(0);
+  await expect(page.locator('.dashboard-content')).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('tokedex-master-key'))).toBe(key);
 });
 
 test('successful re-entry preserves an open management draft', async ({ t }) => {
@@ -4316,9 +4325,9 @@ test('successful re-entry preserves an open management draft', async ({ t }) => 
   await page.waitForFunction(() => window.pendingRequests.length === 1);
   await completeRequest(page, 0, {});
   await reentry.waitFor({ state: 'hidden' });
-  assert.equal(await drawer.locator('input[name=name]').inputValue(), 'FIXTURE_KEY');
-  assert.equal(await drawer.locator('input[name=value]').inputValue(), 'test-only-placeholder');
-  assert.equal(await drawer.locator('input[name=alias]').inputValue(), 'keep this draft');
+  await expect(drawer.locator('input[name=name]')).toHaveValue('FIXTURE_KEY');
+  await expect(drawer.locator('input[name=value]')).toHaveValue('test-only-placeholder');
+  await expect(drawer.locator('input[name=alias]')).toHaveValue('keep this draft');
 });
 
 test('an upstream 502 stays inline and retains the authenticated Playground conversation', async ({ t }) => {
@@ -4346,9 +4355,9 @@ test('an upstream 502 stays inline and retains the authenticated Playground conv
     .locator('.pg-response-route [role=status]')
     .filter({ hasText: 'provider credential rejected' })
     .waitFor();
-  assert.equal(await refusedBanner(page).count(), 0);
+  await expect(refusedBanner(page)).toHaveCount(0);
   await assertSessionKept(page);
-  assert.match(await page.locator('.conversation-thread').innerText(), /first reply/);
+  await expect(page.locator('.conversation-thread')).toHaveText(/first reply/, { useInnerText: true });
 });
 
 test('an inference 401 shows the key banner and retains the authenticated Playground conversation', async ({ t }) => {
@@ -4359,13 +4368,13 @@ test('an inference 401 shows the key banner and retains the authenticated Playgr
   await page.waitForFunction(() => window.pendingRequests.length === 2);
   await completeRequest(page, 1, { error: { message: 'caller key rejected' } }, 401);
   await page.getByRole('alert').filter({ hasText: 'Master key rejected. Re-enter it.' }).waitFor();
-  assert.equal(await page.locator('.dashboard-content').count(), 1);
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('tokedex-master-key')), key);
-  assert.match(await page.locator('.conversation-thread').innerText(), /retained reply/);
+  await expect(page.locator('.dashboard-content')).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('tokedex-master-key'))).toBe(key);
+  await expect(page.locator('.conversation-thread')).toHaveText(/retained reply/, { useInnerText: true });
 });
 
 // A model call never rides the session, so its refusal is the held key's alone.
-sessionShellTest('an inference 401 replaces the held key, not the session, and keeps the Playground conversation', async ({ t }) => {
+test('an inference 401 replaces the held key, not the session, and keeps the Playground conversation', async ({ t }) => {
   const page = await session(t);
   await seedConversation(page);
   await page.locator('#test-prompt').fill('second prompt');
@@ -4374,9 +4383,9 @@ sessionShellTest('an inference 401 replaces the held key, not the session, and k
   await completeRequest(page, 1, { error: { message: 'caller key rejected' } }, 401);
   await page.waitForFunction(() => document.querySelector('#sendBtn')?.disabled === false);
   assert.equal(playgroundMints.get(page).length, 2, 'the refused session key was replaced');
-  assert.equal(await page.getByRole('alert').filter({ hasText: 'Your session expired.' }).count(), 0);
-  assert.equal(await page.locator('.dashboard-content').count(), 1);
-  assert.match(await page.locator('.conversation-thread').innerText(), /retained reply/);
+  await expect(page.getByRole('alert').filter({ hasText: 'Your session expired.' })).toHaveCount(0);
+  await expect(page.locator('.dashboard-content')).toHaveCount(1);
+  await expect(page.locator('.conversation-thread')).toHaveText(/retained reply/, { useInnerText: true });
 });
 
 async function seedConversation(page) {
@@ -4414,7 +4423,7 @@ for (const target of [
     await assertSessionKept(page);
     await page.getByRole('link', { name: 'Playground', exact: true }).click();
     await page.locator('.conversation-thread').waitFor();
-    assert.match(await page.locator('.conversation-thread').innerText(), /retained reply/);
+    await expect(page.locator('.conversation-thread')).toHaveText(/retained reply/, { useInnerText: true });
   });
 }
 
@@ -4493,41 +4502,27 @@ for (const target of [
     await page
       .getByText('so the Playground chose chat-only', { exact: false })
       .waitFor();
-    assert.equal(
-      await page.locator('#test-model').inputValue(),
-      'chat-only',
-      'a saved model this key cannot call is replaced, and the page says so',
-    );
-    assert.equal(await page.locator('#sendBtn').isEnabled(), true);
+    await expect(page.locator('#test-model'), 'a saved model this key cannot call is replaced, and the page says so').toHaveValue('chat-only');
+    await expect(page.locator('#sendBtn')).toBeEnabled();
     await page.locator('#test-model').click();
     // Native API/example options also have role=option; scope to the model list.
     const choices = page.locator('#test-model-listbox [role=option]');
-    assert.deepEqual(
-      await choices.allTextContents(),
-      ['chat-only', 'shared'],
-    );
+    await expect.poll(() => choices.allTextContents()).toEqual(['chat-only', 'shared']);
     await page
       .locator('#test-model-listbox')
       .getByText('chat-only', { exact: true })
       .click();
-    assert.equal(await page.locator('#sendBtn').isEnabled(), true);
-    assert.equal(await page.locator('.pg-model-notice').count(), 0, 'a pick clears the notice');
+    await expect(page.locator('#sendBtn')).toBeEnabled();
+    await expect(page.locator('.pg-model-notice'), 'a pick clears the notice').toHaveCount(0);
     await page.locator('#test-endpoint').selectOption('responses');
-    assert.equal(
-        await page.locator('#sendBtn').isDisabled(),
-        true,
-        'API switch invalidates incompatible selection',
-      );
+    await expect(page.locator('#sendBtn'), 'API switch invalidates incompatible selection').toBeDisabled();
     await page.locator('#test-model').click();
-    assert.deepEqual(
-      await choices.allTextContents(),
-      ['shared'],
-    );
+    await expect.poll(() => choices.allTextContents()).toEqual(['shared']);
     await page
       .locator('#test-model-listbox')
       .getByText('shared', { exact: true })
       .click();
-    assert.equal(await page.locator('#sendBtn').isEnabled(), true);
+    await expect(page.locator('#sendBtn')).toBeEnabled();
     data = data.filter((item) => item.id !== 'shared');
     await page
       .getByRole('button', { name: 'Refresh models', exact: true })
@@ -4535,21 +4530,13 @@ for (const target of [
     await page
       .getByText('This ID is not listed for this API.', { exact: false })
       .waitFor();
-    assert.equal(
-      await page.locator('#test-model').inputValue(),
-      'shared',
-      'never retarget a model the person picked',
-    );
-    assert.equal(await page.locator('#sendBtn').isDisabled(), true);
+    await expect(page.locator('#test-model'), 'never retarget a model the person picked').toHaveValue('shared');
+    await expect(page.locator('#sendBtn')).toBeDisabled();
     await openPlayground(page, { reload: true });
     await page
       .getByText('This ID is not listed for this API.', { exact: false })
       .waitFor();
-    assert.equal(
-      await page.locator('#sendBtn').isDisabled(),
-      true,
-      'stale saved choice remains flagged after reload',
-    );
+    await expect(page.locator('#sendBtn'), 'stale saved choice remains flagged after reload').toBeDisabled();
     await page.locator('#test-model').fill('unlisted');
     const direct = page.getByRole('checkbox', {
       name: /Use this ID directly/,
@@ -4585,18 +4572,10 @@ for (const target of [
     await page
       .getByText('Could not load public models:', { exact: false })
       .waitFor();
-    assert.equal(
-      await direct.isChecked(),
-      false,
-      'refresh invalidates direct-address confirmation',
-    );
-    assert.equal(await page.locator('#sendBtn').isDisabled(), true);
+    await expect(direct, 'refresh invalidates direct-address confirmation').not.toBeChecked();
+    await expect(page.locator('#sendBtn')).toBeDisabled();
     await page.locator('#test-model').click();
-    assert.deepEqual(
-      await choices.allTextContents(),
-      [],
-      'no stale or management-inventory fallback on discovery failure',
-    );
+    await expect.poll(() => choices.allTextContents(), 'no stale or management-inventory fallback on discovery failure').toEqual([]);
   });
 }
 
@@ -4611,35 +4590,77 @@ test('Playground keeps long model suffixes visible on hover, keyboard selection 
     await page.setViewportSize({ width, height: 800 });
     await input.fill('fixture/');
     await options.last().waitFor();
-    assert.deepEqual(await options.allTextContents(), ids);
-    assert.ok(await page.locator('#pg-model-status').evaluate((status) => {
+    await expect.poll(() => options.allTextContents()).toEqual(ids);
+    await expect.poll(() => page.locator('#pg-model-status').evaluate((status) => {
       const { left, right } = status.getBoundingClientRect();
       return status.scrollWidth <= status.clientWidth && ['button', 'label', 'input'].every((selector) => {
         const bounds = status.querySelector(selector)?.getBoundingClientRect();
         return bounds && bounds.width > 0 && bounds.left >= left && bounds.right <= right && bounds.right <= innerWidth;
       });
-    }), 'refresh and direct-address controls fit within the page');
+    }), 'refresh and direct-address controls fit within the page').toBeTruthy();
     const target = await options.last().boundingBox();
     await options.last().hover();
-    assert.equal(await page.locator('#pg-model-full[role=tooltip]').textContent(), ids[1]);
-    assert.deepEqual(await options.last().boundingBox(), target, 'hover keeps the same option under the pointer');
-    assert.ok(await options.evaluateAll((rows) => rows.length === 2 && rows.every((row) => row.scrollWidth <= row.clientWidth)));
-    assert.ok(await options.evaluateAll((rows) => rows.every((row) => {
+    await expect.poll(() => page.locator('#pg-model-full[role=tooltip]').textContent()).toBe(ids[1]);
+    await expect.poll(() => options.last().boundingBox(), 'hover keeps the same option under the pointer').toStrictEqual(target);
+    await expect.poll(() => options.evaluateAll((rows) => rows.length === 2 && rows.every((row) => row.scrollWidth <= row.clientWidth))).toBeTruthy();
+    await expect.poll(() => options.evaluateAll((rows) => rows.every((row) => {
       const { left, right, top, height } = row.getBoundingClientRect();
       return [left + 4, right - 4].every((x) => document.elementFromPoint(x, top + height / 2) === row);
-    })), 'both edges of each option are reachable beside the navigation rail');
+    })), 'both edges of each option are reachable beside the navigation rail').toBeTruthy();
     await input.press('ArrowDown');
-    assert.equal(await input.getAttribute('aria-activedescendant'), 'model-option-0');
-    assert.equal(await page.locator('#pg-model-full').textContent(), ids[0]);
-    assert.deepEqual(await options.last().boundingBox(), target, 'keyboard navigation keeps the list in place');
+    await expect(input).toHaveAttribute('aria-activedescendant', 'model-option-0');
+    await expect.poll(() => page.locator('#pg-model-full').textContent()).toBe(ids[0]);
+    await expect.poll(() => options.last().boundingBox(), 'keyboard navigation keeps the list in place').toStrictEqual(target);
     await input.press('ArrowDown');
     await input.press('Enter');
-    assert.equal(await input.inputValue(), ids[1]);
-    assert.equal(await page.locator('#pg-model-full').textContent(), ids[1]);
+    await expect(input).toHaveValue(ids[1]);
+    await expect.poll(() => page.locator('#pg-model-full').textContent()).toBe(ids[1]);
     await input.click();
     await options.first().tap();
-    assert.equal(await page.locator('#pg-model-full').textContent(), ids[0]);
+    await expect.poll(() => page.locator('#pg-model-full').textContent()).toBe(ids[0]);
   }
+});
+
+test('Playground keeps a model typed just as it chooses one from the list that arrived', async ({ t }) => {
+  const page = await session(t);
+  const ids = ['fixture/first', 'fixture/second'];
+  let arrive;
+  const arrived = new Promise((resolve) => { arrive = resolve; });
+  await page.route('**/v1/models', async (route) => {
+    await arrived;
+    await route.fulfill({ json: { data: ids.map((id) => ({ id })) } });
+  });
+  await openPlayground(page);
+  await page.getByText('Loading public models…').waitFor();
+  // The page saves the model it chooses. Selecting the field's text is the next thing it handles after that, as on a computer too busy to draw the choice first.
+  await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    const now = performance.now.bind(performance);
+    const next = new MessageChannel();
+    window.selected = new Promise((resolve) => {
+      next.port1.onmessage = () => {
+        const input = document.getElementById('test-model');
+        input.focus();
+        input.select();
+        resolve();
+      };
+    });
+    Storage.prototype.setItem = function (name, value) {
+      setItem.call(this, name, value);
+      if (name !== 'tokedex-playground') return;
+      Storage.prototype.setItem = setItem;
+      next.port2.postMessage(null);
+      // React stops between two pieces of work once it has held the page too long.
+      performance.now = () => now() + 1_000;
+    };
+  });
+  arrive();
+  await page.evaluate(() => window.selected);
+  const input = page.locator('#test-model');
+  await expect(input).toHaveValue(ids[0]);
+  await page.keyboard.insertText('fixture/');
+  await expect(input, 'what is typed replaces the selected text').toHaveValue('fixture/');
+  await expect(page.locator('#test-model-listbox [role=option]')).toHaveText(ids);
 });
 
 test('discovery transitions discard obsolete success and failure even when transport ignores abort', async ({ t }) => {
@@ -4682,36 +4703,29 @@ test('discovery transitions discard obsolete success and failure even when trans
       .querySelector('#pg-model-status')
       ?.textContent?.includes('Loading public models'),
   );
-  assert.match(await status.innerText(), /Loading public models/);
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true);
-  assert.deepEqual(await choices.allTextContents(), []);
+  await expect(status).toHaveText(/Loading public models/, { useInnerText: true });
+  await expect(page.locator('#sendBtn')).toBeDisabled();
+  await expect.poll(() => choices.allTextContents()).toEqual([]);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await page.waitForFunction(() => window.discoveries.length === 2);
-  assert.equal(
-    await page.evaluate(() => window.discoveries[0].signal.aborted),
-    true,
-  );
+  await expect.poll(() => page.evaluate(() => window.discoveries[0].signal.aborted)).toBe(true);
   await settle(1, true);
   await page
     .getByText('Could not load public models:', { exact: false })
     .waitFor();
   await settle(0, false, 'obsolete-model');
-  assert.match(await status.innerText(), /discovery failed/);
-  assert.deepEqual(await choices.allTextContents(), []);
+  await expect(status).toHaveText(/discovery failed/, { useInnerText: true });
+  await expect.poll(() => choices.allTextContents()).toEqual([]);
   const direct = page.getByRole('checkbox', {
     name: /Use this ID directly/,
   });
   await direct.check();
-  assert.equal(
-    await page.locator('#sendBtn').isEnabled(),
-    true,
-    'discovery failure still permits explicit direct addressing',
-  );
+  await expect(page.locator('#sendBtn'), 'discovery failure still permits explicit direct addressing').toBeEnabled();
   await refresh.click();
   await page.waitForFunction(() => window.discoveries.length === 3);
   await page.getByText('Loading public models…', { exact: false }).waitFor();
-  assert.doesNotMatch(await status.innerText(), /discovery failed/);
-  assert.equal(await direct.count(), 0);
+  await expect(status).not.toHaveText(/discovery failed/, { useInnerText: true });
+  await expect(direct).toHaveCount(0);
   await refresh.click();
   await page.waitForFunction(() => window.discoveries.length === 4);
   await settle(3, false);
@@ -4719,9 +4733,9 @@ test('discovery transitions discard obsolete success and failure even when trans
     .getByText('Choices reflect public discovery for this API.')
     .waitFor();
   await settle(2, true);
-  assert.deepEqual(await choices.allTextContents(), ['fixture-model']);
-  assert.doesNotMatch(await status.innerText(), /failed|Loading/);
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true);
+  await expect.poll(() => choices.allTextContents()).toEqual(['fixture-model']);
+  await expect(status).not.toHaveText(/failed|Loading/, { useInnerText: true });
+  await expect(page.locator('#sendBtn')).toBeEnabled();
 });
 
 for (const lateFailure of [false, true]) {
@@ -4764,33 +4778,27 @@ for (const lateFailure of [false, true]) {
     }
     await send.click();
     await page.waitForFunction(() => window.runs.length === 1);
-    assert.equal(await status.innerText(), 'Running…');
+    await expect.poll(() => status.innerText()).toBe('Running…');
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
-    assert.equal(await status.innerText(), 'Stopped');
-    assert.equal(await status.getAttribute('class'), 'msg ');
-    assert.equal(
-      await page.evaluate(() => window.runs[0].signal.aborted),
-      true,
-    );
+    await expect.poll(() => status.innerText()).toBe('Stopped');
+    await expect(status).toHaveAttribute('class', 'msg ');
+    await expect.poll(() => page.evaluate(() => window.runs[0].signal.aborted)).toBe(true);
     await send.click();
     await page.waitForFunction(() => window.runs.length === 2);
     await settle(0, lateFailure, 'obsolete reply');
-    assert.equal(await status.innerText(), 'Running…');
-    assert.equal(await send.isDisabled(), true);
-    assert.equal(await page.locator('#test-output').innerText(), '');
+    await expect.poll(() => status.innerText()).toBe('Running…');
+    await expect(send).toBeDisabled();
+    await expect.poll(() => page.locator('#test-output').innerText()).toBe('');
     await settle(1, true, 'current failure');
     await status.filter({ hasText: 'current failure' }).waitFor();
-    assert.match(await status.getAttribute('class'), /error/);
+    await expect(status).toHaveAttribute('class', /error/);
     await send.click();
     await page.waitForFunction(() => window.runs.length === 3);
-    assert.equal(await status.getAttribute('class'), 'msg ');
+    await expect(status).toHaveAttribute('class', 'msg ');
     await settle(2, false, 'current reply');
     await status.filter({ hasText: '200 OK' }).waitFor();
-    assert.equal(
-      await page.locator('#test-output').innerText(),
-      'current reply',
-    );
-    assert.equal(await send.isEnabled(), true);
+    await expect.poll(() => page.locator('#test-output').innerText()).toBe('current reply');
+    await expect(send).toBeEnabled();
   });
 }
 
@@ -4861,14 +4869,8 @@ test('leaving Playground aborts a pending JSON body without overwriting the shar
     window.pendingBody.close();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  assert.equal(
-    await page.locator('#test-output').innerText(),
-    'New session reply',
-  );
-  assert.equal(
-    await page.locator('.pg-response-route .msg').innerText(),
-    '200 OK',
-  );
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('New session reply');
+  await expect.poll(() => page.locator('.pg-response-route .msg').innerText()).toBe('200 OK');
 });
 
 for (const staleStatus of [200, 401]) test(`sign out aborts Playground work and a late ${staleStatus} cannot affect the new session`, async ({ t }) => {
@@ -4887,18 +4889,18 @@ for (const staleStatus of [200, 401]) test(`sign out aborts Playground work and 
   await completeRequest(page, 0, {
     choices: [{ message: { role: 'assistant', content: 'obsolete' } }],
   }, staleStatus);
-  assert.equal(await page.getByRole('alert').filter({ hasText: 'Master key rejected. Re-enter it.' }).count(), 0);
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('tokedex-master-key')), key);
-  assert.equal(await page.locator('#test-output').innerText(), '');
+  await expect(page.getByRole('alert').filter({ hasText: 'Master key rejected. Re-enter it.' })).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('tokedex-master-key'))).toBe(key);
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('');
   await page.locator('#sendBtn').click();
   await page.waitForFunction(() => window.pendingRequests.length === 2);
   const status = page.locator('.pg-response-route [role=status]');
-  assert.equal(await status.innerText(), 'Running…');
+  await expect.poll(() => status.innerText()).toBe('Running…');
   await completeRequest(page, 1, {
     choices: [{ message: { role: 'assistant', content: 'current' } }],
   });
   await status.filter({ hasText: '200 OK' }).waitFor();
-  assert.equal(await page.locator('#test-output').innerText(), 'current');
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('current');
 });
 
 for (const edit of ['unchanged', 'new draft', 'edit and restore', 'example']) {
@@ -4930,14 +4932,14 @@ for (const edit of ['unchanged', 'new draft', 'edit and restore', 'example']) {
     await completeRequest(page, 0, {
       choices: [{ message: { role: 'assistant', content: 'first reply' } }],
     });
-    assert.equal(await prompt.inputValue(), expectedPrompt);
+    await expect(prompt).toHaveValue(expectedPrompt);
     if (edit === 'unchanged') {
       await page.locator('.pg-response-route [role=status]').filter({ hasText: '200 OK' }).waitFor();
-      assert.match(await page.locator('.conversation-thread').innerText(), /first reply/);
+      await expect(page.locator('.conversation-thread')).toHaveText(/first reply/, { useInnerText: true });
     } else {
-      assert.equal(await page.evaluate(() => window.pendingRequests[0].signal.aborted), true);
+      await expect.poll(() => page.evaluate(() => window.pendingRequests[0].signal.aborted)).toBe(true);
       await assertPlaygroundCleared(page);
-      assert.equal(await page.locator('.conversation-thread .turn').count(), 0);
+      await expect(page.locator('.conversation-thread .turn')).toHaveCount(0);
     }
   });
 }
@@ -4952,8 +4954,8 @@ test('blank preview input survives editing and persisted reload for every API', 
     await page.locator('#test-endpoint').selectOption(endpoint);
     await page.locator('#test-model').fill('  \t ');
     await page.locator('#test-prompt').fill(' \n  ');
-    assert.equal(await page.locator('#test-model').inputValue(), '  \t ');
-    assert.equal(await page.locator('#test-prompt').inputValue(), ' \n  ');
+    await expect(page.locator('#test-model')).toHaveValue('  \t ');
+    await expect(page.locator('#test-prompt')).toHaveValue(' \n  ');
     await page.waitForFunction(() =>
       document.querySelector('.pg-preview-body')?.textContent.includes('MODEL'),
     );
@@ -4966,9 +4968,9 @@ test('blank preview input survives editing and persisted reload for every API', 
     await page.waitForFunction(() =>
       document.querySelector('.pg-preview-body')?.textContent.includes('MODEL'),
     );
-    assert.equal(await page.locator('#test-model').inputValue(), '  \t ');
-    assert.equal(await page.locator('#test-prompt').inputValue(), ' \n  ');
-    assert.equal(await page.locator('#test-endpoint').inputValue(), endpoint);
+    await expect(page.locator('#test-model')).toHaveValue('  \t ');
+    await expect(page.locator('#test-prompt')).toHaveValue(' \n  ');
+    await expect(page.locator('#test-endpoint')).toHaveValue(endpoint);
     await page.locator('#test-model').fill('edited-model');
     await page.locator('#test-prompt').fill('edited prompt');
     await page.waitForFunction(() =>
@@ -4976,10 +4978,7 @@ test('blank preview input survives editing and persisted reload for every API', 
         .querySelector('.pg-preview-body')
         ?.textContent.includes('edited-model'),
     );
-    assert.match(
-      await page.locator('.pg-preview-body').innerText(),
-      /edited prompt/,
-    );
+    await expect(page.locator('.pg-preview-body')).toHaveText(/edited prompt/, { useInnerText: true });
   }
 });
 
@@ -5054,28 +5053,28 @@ test('Playground active numeric ranges block Send and programmatic submit focuse
   ]) {
     if (id === 'pg-top-logprobs') await page.locator('#pg-logprobs').check();
     await page.locator(`#${id}`).fill(invalid);
-    assert.equal(await page.locator('#sendBtn').isDisabled(), true, `${id}=${invalid}`);
-    assert.equal(await page.locator(`#${id}`).getAttribute('aria-invalid'), 'true');
-    assert.ok((await page.locator(`#${id}`).getAttribute('aria-describedby')).split(' ').includes(`${id}-error`));
-    assert.ok((await page.locator(`#${id}-error`).innerText()).trim(), 'the invalid field explains its accepted values');
-    assert.equal(await page.locator('#pg-validation-summary').isVisible(), true);
+    await expect(page.locator('#sendBtn'), `${id}=${invalid}`).toBeDisabled();
+    await expect(page.locator(`#${id}`)).toHaveAttribute('aria-invalid', 'true');
+    await expect(async () => assert.ok((await page.locator(`#${id}`).getAttribute('aria-describedby')).split(' ').includes(`${id}-error`))).toPass();
+    await expect(async () => assert.ok((await page.locator(`#${id}-error`).innerText()).trim(), 'the invalid field explains its accepted values')).toPass();
+    await expect(page.locator('#pg-validation-summary')).toBeVisible();
     await page.locator('#test-call-form').evaluate((form) => form.requestSubmit());
     await page.waitForFunction((id) => document.activeElement?.id === id, id);
     assert.equal(sends, 0);
     await page.locator(`#${id}`).fill('');
-    assert.notEqual(await page.locator(`#${id}`).getAttribute('aria-invalid'), 'true');
-    assert.equal(await page.locator(`#${id}-error`).isVisible(), false);
+    await expect(page.locator(`#${id}`)).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator(`#${id}-error`)).toBeHidden();
   }
   await page.locator('#pg-temperature').fill('0.37');
   await page.locator('#pg-top-p').fill('0.73');
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true, 'continuous decimals do not have step mismatch');
+  await expect(page.locator('#sendBtn'), 'continuous decimals do not have step mismatch').toBeEnabled();
   await page.locator('#pg-seed').fill('1.5');
   await page.locator('#pg-top-logprobs').fill('21');
   await page.locator('#test-endpoint').selectOption('responses');
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true, 'Responses seed and logprobs are active and validate');
+  await expect(page.locator('#sendBtn'), 'Responses seed and logprobs are active and validate').toBeDisabled();
   await page.locator('#test-endpoint').selectOption('messages');
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true, 'unsupported Chat knobs do not invalidate Messages');
-  assert.equal(await page.locator('#pg-validation-summary').isVisible(), false);
+  await expect(page.locator('#sendBtn'), 'unsupported Chat knobs do not invalidate Messages').toBeEnabled();
+  await expect(page.locator('#pg-validation-summary')).toBeHidden();
 });
 
 for (const invalid of ['-', '1e', '1e999']) test(`keyboard numeric bad input ${JSON.stringify(invalid)} blocks Send and programmatic submission until corrected`, async ({ t }) => {
@@ -5089,22 +5088,22 @@ for (const invalid of ['-', '1e', '1e999']) test(`keyboard numeric bad input ${J
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
   const input = page.locator('#pg-max-tokens');
   await input.pressSequentially(invalid);
-  assert.deepEqual(await input.evaluate((input) => ({ value: input.value, badInput: input.validity.badInput })), { value: '', badInput: true });
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true);
-  assert.equal(await input.getAttribute('aria-invalid'), 'true');
-  assert.equal(await page.locator('#pg-max-tokens-error').isVisible(), true);
+  await expect.poll(() => input.evaluate((input) => ({ value: input.value, badInput: input.validity.badInput }))).toStrictEqual({ value: '', badInput: true });
+  await expect(page.locator('#sendBtn')).toBeDisabled();
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#pg-max-tokens-error')).toBeVisible();
   await page.locator('#test-prompt').focus();
   await page.locator('#test-call-form').evaluate((form) => form.requestSubmit());
   await page.waitForFunction(() => document.activeElement?.id === 'pg-max-tokens');
   assert.equal(requests.length, 0);
   await input.press('ControlOrMeta+A');
   await input.press('Backspace');
-  assert.equal(await input.evaluate((input) => input.validity.badInput), false);
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true, 'a genuinely blank optional input remains valid');
-  assert.notEqual(await input.getAttribute('aria-invalid'), 'true');
-  assert.equal(await page.locator('#pg-max-tokens-error').isVisible(), false);
+  await expect.poll(() => input.evaluate((input) => input.validity.badInput)).toBe(false);
+  await expect(page.locator('#sendBtn'), 'a genuinely blank optional input remains valid').toBeEnabled();
+  await expect(input).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#pg-max-tokens-error')).toBeHidden();
   await input.pressSequentially('7');
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true);
+  await expect(page.locator('#sendBtn')).toBeEnabled();
   await page.locator('#sendBtn').click();
   await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
   assert.equal(requests.length, 1);
@@ -5116,40 +5115,40 @@ for (const endpoint of ['chat', 'responses']) test(`Playground ${endpoint} depen
   await openPlayground(page);
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
   const top = page.locator('#pg-top-logprobs');
-  assert.equal(await top.isDisabled(), true);
-  assert.equal(await top.inputValue(), '21');
-  assert.equal(await page.locator('#pg-top-logprobs-reason').isVisible(), true);
-  assert.notEqual(await top.getAttribute('aria-invalid'), 'true');
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true);
+  await expect(top).toBeDisabled();
+  await expect(top).toHaveValue('21');
+  await expect(page.locator('#pg-top-logprobs-reason')).toBeVisible();
+  await expect(top).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#sendBtn')).toBeEnabled();
   assert.equal((await playgroundPreview(page)).top_logprobs, undefined);
   await page.locator('#pg-logprobs').check();
-  assert.equal(await top.isEnabled(), true);
-  assert.equal(await top.getAttribute('aria-invalid'), 'true');
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true);
+  await expect(top).toBeEnabled();
+  await expect(top).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#sendBtn')).toBeDisabled();
   await top.fill('7');
   assert.equal((await playgroundPreview(page)).top_logprobs, 7);
   await page.locator('#pg-logprobs').uncheck();
-  assert.equal(await top.isDisabled(), true);
-  assert.equal(await top.inputValue(), '7');
+  await expect(top).toBeDisabled();
+  await expect(top).toHaveValue('7');
   assert.equal((await playgroundPreview(page)).top_logprobs, undefined);
   await page.locator('#pg-logprobs').check();
   await page.locator('#test-endpoint').selectOption('messages');
-  assert.equal(await top.isDisabled(), true);
-  assert.equal(await top.inputValue(), '7');
+  await expect(top).toBeDisabled();
+  await expect(top).toHaveValue('7');
   assert.equal((await playgroundPreview(page)).top_logprobs, undefined);
-  assert.equal(await page.getByLabel('conversation', { exact: true }).isEnabled(), true);
-  assert.equal(await page.locator('#pg-conversation-reason').count(), 0);
+  await expect(page.getByLabel('conversation', { exact: true })).toBeEnabled();
+  await expect(page.locator('#pg-conversation-reason')).toHaveCount(0);
   await page.locator('#test-endpoint').selectOption(endpoint);
-  assert.equal(await page.locator('#pg-logprobs').isChecked(), true);
-  assert.equal(await top.inputValue(), '7');
+  await expect(page.locator('#pg-logprobs')).toBeChecked();
+  await expect(top).toHaveValue('7');
   assert.equal((await playgroundPreview(page)).top_logprobs, 7);
   if (endpoint === 'chat') {
     await page.locator('#pg-tool').check();
-    assert.equal(await page.locator('#test-stream').isDisabled(), true);
-    assert.equal(await page.locator('#test-stream').isChecked(), false);
+    await expect(page.locator('#test-stream')).toBeDisabled();
+    await expect(page.locator('#test-stream')).not.toBeChecked();
     assert.equal((await playgroundPreview(page)).stream, undefined);
     await page.locator('#pg-tool').uncheck();
-    assert.equal(await page.locator('#test-stream').isChecked(), true);
+    await expect(page.locator('#test-stream')).toBeChecked();
     assert.equal((await playgroundPreview(page)).stream, true);
   }
 });
@@ -5165,7 +5164,7 @@ for (const endpoint of ['chat', 'responses']) test(`${endpoint} accepts top logp
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
   for (const boundary of [0, 20]) {
     await page.locator('#pg-top-logprobs').fill(String(boundary));
-    assert.equal(await page.locator('#sendBtn').isEnabled(), true, `top_logprobs=${boundary} is valid`);
+    await expect(page.locator('#sendBtn'), `top_logprobs=${boundary} is valid`).toBeEnabled();
     const preview = await playgroundPreview(page);
     assert.equal(preview.top_logprobs, boundary);
     await page.locator('#sendBtn').click();
@@ -5200,7 +5199,7 @@ for (const endpoint of ['chat', 'responses', 'messages']) test(`${endpoint} stre
   await openPlayground(page);
   await page.locator('#sendBtn').click();
   await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
-  assert.equal(await page.locator('#test-output').innerText(), 'a'.repeat(240));
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('a'.repeat(240));
   await page.getByRole('tab', { name: 'Raw', exact: true }).click();
   const raw = JSON.parse(await page.locator('#test-output').innerText());
   assert.ok(Array.isArray(raw.events), 'Raw is an event history, not the extracted text');
@@ -5227,10 +5226,10 @@ test('Responses only labels an empty stream after EOF, not while awaiting its fi
   await page.getByRole('tab', { name: 'Raw', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('#test-output')?.textContent.includes('response.created'));
   await page.getByRole('tab', { name: 'Response', exact: true }).click();
-  assert.equal(await page.locator('#test-output').innerText(), '', 'in progress is not an empty completion');
+  await expect.poll(() => page.locator('#test-output').innerText(), 'in progress is not an empty completion').toBe('');
   await page.evaluate(() => window.fixtureStream.close());
   await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
-  assert.equal(await page.locator('#test-output').innerText(), 'No text or tool calls returned.');
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('No text or tool calls returned.');
 });
 
 for (const type of ['response.failed', 'error']) test(`Responses terminal ${type} displays the native error instead of successful empty output`, async ({ t }) => {
@@ -5244,12 +5243,12 @@ for (const type of ['response.failed', 'error']) test(`Responses terminal ${type
   await page.locator('#sendBtn').click();
   await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ state: 'hidden' });
   const status = page.locator('.pg-response-route .msg');
-  assert.equal(await status.innerText(), message);
-  assert.equal(await status.evaluate((element) => element.classList.contains('error')), true);
-  assert.doesNotMatch(await page.locator('#test-output').innerText(), /No text or tool calls returned/);
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true);
+  await expect.poll(() => status.innerText()).toBe(message);
+  await expect.poll(() => status.evaluate((element) => element.classList.contains('error'))).toBe(true);
+  await expect(page.locator('#test-output')).not.toHaveText(/No text or tool calls returned/, { useInnerText: true });
+  await expect(page.locator('#sendBtn')).toBeEnabled();
   await page.getByRole('tab', { name: 'Raw', exact: true }).click();
-  assert.deepEqual(JSON.parse(await page.locator('#test-output').innerText()).events.at(-1), event);
+  await expect(async () => assert.deepEqual(JSON.parse(await page.locator('#test-output').innerText()).events.at(-1), event)).toPass();
 });
 
 test('Responses New conversation clears settled native history and edited results without a reload', async ({ t }) => {
@@ -5265,20 +5264,20 @@ test('Responses New conversation clears settled native history and edited result
   const sendResults = page.getByRole('button', { name: 'Send tool results', exact: true });
   await sendResults.waitFor();
   await page.getByLabel('Result for get_weather').fill('{"old":"discard this result"}');
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true);
+  await expect(page.locator('#sendBtn')).toBeDisabled();
   const reset = page.getByRole('button', { name: 'New conversation', exact: true });
-  assert.equal(await reset.count(), 1, 'a pending Responses turn has an explicit escape without reloading');
+  await expect(reset, 'a pending Responses turn has an explicit escape without reloading').toHaveCount(1);
   await reset.click();
-  assert.equal(await sendResults.count(), 0);
-  assert.equal(await reset.count(), 0);
+  await expect(sendResults).toHaveCount(0);
+  await expect(reset).toHaveCount(0);
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true);
+  await expect(page.locator('#sendBtn')).toBeEnabled();
   await page.locator('#test-prompt').fill('Fresh request after reset');
   await page.locator('#sendBtn').click();
   await sendResults.waitFor();
   assert.equal(requests.length, 2);
   assert.equal(requests[1].input, 'Fresh request after reset', 'no old native output or tool results are replayed');
-  assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Oslo', 'old result edits are cleared even if the synthetic responder repeats its call id');
+  await expect(async () => assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Oslo', 'old result edits are cleared even if the synthetic responder repeats its call id')).toPass();
 });
 
 for (const failure of ['Stop', 'body error']) test(`Responses first-turn ${failure} discards provisional function calls and permits a fresh Send`, async ({ t }) => {
@@ -5307,9 +5306,9 @@ for (const failure of ['Stop', 'body error']) test(`Responses first-turn ${failu
   if (failure === 'Stop') await page.getByRole('button', { name: 'Stop', exact: true }).click();
   else await page.evaluate(() => window.partialResponsesBody.error(new Error('Synthetic first-turn body error')));
   await page.locator('.pg-response-route .msg').filter({ hasText: failure === 'Stop' ? 'Stopped' : 'Synthetic first-turn body error' }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Send tool results', exact: true }).count(), 0, 'an unfinished call is not a settled retry target');
-  assert.equal(await page.getByRole('button', { name: 'New conversation', exact: true }).count(), 0);
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true);
+  await expect(page.getByRole('button', { name: 'Send tool results', exact: true }), 'an unfinished call is not a settled retry target').toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'New conversation', exact: true })).toHaveCount(0);
+  await expect(page.locator('#sendBtn')).toBeEnabled();
   await page.locator('#test-prompt').fill('A fresh prompt');
   await page.locator('#sendBtn').click();
   await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
@@ -5318,11 +5317,11 @@ for (const failure of ['Stop', 'body error']) test(`Responses first-turn ${failu
     window.partialResponsesBody.close();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  assert.equal(await page.locator('#test-output').innerText(), 'Fresh answer');
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('Fresh answer');
   const requests = await page.evaluate(() => window.fixtureRequests);
   assert.equal(requests.length, 2);
   assert.equal(requests[1].input, 'A fresh prompt');
-  assert.equal(await page.getByRole('button', { name: 'Send tool results', exact: true }).count(), 0);
+  await expect(page.getByRole('button', { name: 'Send tool results', exact: true })).toHaveCount(0);
 });
 
 test('Responses streamed function-only output offers manual results and a genuinely empty completion is explicit', async ({ t }) => {
@@ -5344,13 +5343,13 @@ test('Responses streamed function-only output offers manual results and a genuin
   await page.locator('#sendBtn').click();
   const sendResults = page.getByRole('button', { name: 'Send tool results', exact: true });
   await sendResults.waitFor();
-  assert.match(await page.locator('#test-output').innerText(), /tool_call: get_weather[\s\S]*Oslo/);
-  assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Oslo');
+  await expect(page.locator('#test-output')).toHaveText(/tool_call: get_weather[\s\S]*Oslo/, { useInnerText: true });
+  await expect(async () => assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Oslo')).toPass();
   await page.getByLabel('Result for get_weather').fill('{"temp_c":5}');
   await sendResults.click();
   await page.waitForFunction(() => document.querySelector('#test-output')?.textContent === 'No text or tool calls returned.');
   assert.deepEqual(requests[1].input.slice(1), [call, { type: 'function_call_output', call_id: 'original-call', output: '{"temp_c":5}' }]);
-  assert.equal(await sendResults.count(), 0);
+  await expect(sendResults).toHaveCount(0);
 });
 
 for (const stream of [false, true]) test(`Messages tool-only output renders native calls (${stream ? 'streamed' : 'buffered'})`, async ({ t }) => {
@@ -5369,12 +5368,12 @@ for (const stream of [false, true]) test(`Messages tool-only output renders nati
   await page.locator('#sendBtn').click();
   await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ state: 'hidden' });
   await page.waitForFunction(() => document.querySelector('.pg-response-route .msg')?.textContent !== '');
-  assert.equal(await page.locator('.pg-response-route .msg').innerText(), 'Respond with tool results below');
-  assert.equal(await page.locator('#test-output').innerText(), 'tool_call: get_weather\n\n{\n  "location": "Oslo"\n}');
-  assert.equal(await page.locator('.tool-send-results').count(), 1, 'native Messages calls now support manual continuation');
-  assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Oslo');
+  await expect.poll(() => page.locator('.pg-response-route .msg').innerText()).toBe('Respond with tool results below');
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('tool_call: get_weather\n\n{\n  "location": "Oslo"\n}');
+  await expect(page.locator('.tool-send-results'), 'native Messages calls now support manual continuation').toHaveCount(1);
+  await expect(async () => assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Oslo')).toPass();
   await page.getByRole('tab', { name: 'Raw', exact: true }).click();
-  assert.match(await page.locator('#test-output').innerText(), /messages-call/);
+  await expect(page.locator('#test-output')).toHaveText(/messages-call/, { useInnerText: true });
 });
 
 test('frozen Responses settings are accessible, invalid deferred numbers cannot block replay, and edits apply to the next draft', async ({ t }) => {
@@ -5394,35 +5393,35 @@ test('frozen Responses settings are accessible, invalid deferred numbers cannot 
   await page.locator('#pg-logprobs').check();
   for (const [id, value] of [['pg-temperature', '5'], ['pg-top-p', '-1'], ['pg-max-tokens', '-1'], ['pg-seed', '0.5'], ['pg-top-logprobs', '30']]) {
     await page.locator(`#${id}`).fill(value);
-    assert.equal(await button.isEnabled(), true, `${id}: the frozen request never serializes this invalid draft number`);
-    assert.equal(await page.locator(`#${id}`).getAttribute('aria-invalid'), 'true');
-    assert.equal(await page.locator(`#${id}-error`).isVisible(), true);
+    await expect(button, `${id}: the frozen request never serializes this invalid draft number`).toBeEnabled();
+    await expect(page.locator(`#${id}`)).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator(`#${id}-error`)).toBeVisible();
   }
   await page.locator('#pg-temperature').fill('');
   await page.locator('#pg-temperature').pressSequentially('-');
-  assert.equal(await page.locator('#pg-temperature').evaluate((element) => element.validity.badInput), true);
-  assert.equal(await button.isEnabled(), true, 'native badInput also belongs to the deferred draft');
+  await expect.poll(() => page.locator('#pg-temperature').evaluate((element) => element.validity.badInput)).toBe(true);
+  await expect(button, 'native badInput also belongs to the deferred draft').toBeEnabled();
   const hint = page.locator('#pg-frozen-settings');
-  assert.match(await hint.innerText(), /original request.*settings/i);
-  assert.match(await hint.innerText(), /next.*request|new conversation/i);
-  assert.ok((await page.locator('#pg-temperature').getAttribute('aria-describedby')).includes(await hint.getAttribute('id')));
-  assert.ok((await page.locator('#pg-temperature').getAttribute('aria-describedby')).includes('pg-temperature-error'));
-  assert.match(await page.locator('#pg-validation-summary').innerText(), /next fresh request.*still send tool results/i);
+  await expect(hint).toHaveText(/original request.*settings/i, { useInnerText: true });
+  await expect(hint).toHaveText(/next.*request|new conversation/i, { useInnerText: true });
+  await expect(async () => assert.ok((await page.locator('#pg-temperature').getAttribute('aria-describedby')).includes(await hint.getAttribute('id')))).toPass();
+  await expect.poll(() => page.locator('#pg-temperature').getAttribute('aria-describedby')).toContain('pg-temperature-error');
+  await expect(page.locator('#pg-validation-summary')).toHaveText(/next fresh request.*still send tool results/i, { useInnerText: true });
   const preview = await playgroundPreview(page);
   await button.click();
   await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ state: 'hidden' });
   assert.deepEqual(requests[1], preview);
   assert.equal(requests[1].temperature, 0.2);
   assert.equal(requests[1].instructions, 'Original instructions');
-  assert.match(await page.locator('.pg-response-route .msg').innerText(), /original.*settings/i, 'a final answer remains explicitly tied to the original request');
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true, 'normal numeric validation resumes after the continuation');
-  assert.match(await page.locator('#pg-validation-summary').innerText(), /Fix the highlighted parameters/i);
+  await expect(page.locator('.pg-response-route .msg'), 'a final answer remains explicitly tied to the original request').toHaveText(/original.*settings/i, { useInnerText: true });
+  await expect(page.locator('#sendBtn'), 'normal numeric validation resumes after the continuation').toBeDisabled();
+  await expect(page.locator('#pg-validation-summary')).toHaveText(/Fix the highlighted parameters/i, { useInnerText: true });
   for (const id of ['pg-top-p', 'pg-max-tokens', 'pg-seed', 'pg-top-logprobs']) await page.locator(`#${id}`).fill('');
   await page.locator('#pg-temperature').fill('0.9');
   assert.equal((await playgroundPreview(page)).instructions, 'Next instructions');
   assert.equal((await playgroundPreview(page)).temperature, 0.9);
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true);
-  assert.equal(await page.locator('#pg-validation-summary').isVisible(), false);
+  await expect(page.locator('#sendBtn')).toBeEnabled();
+  await expect(page.locator('#pg-validation-summary')).toBeHidden();
 });
 
 test('fresh Responses provisional function calls never freeze byte-changing edits or accept a stale final 200', async ({ t }) => {
@@ -5442,18 +5441,17 @@ test('fresh Responses provisional function calls never freeze byte-changing edit
   await page.locator('#sendBtn').click();
   await page.getByLabel('Result for lookup').waitFor();
   await page.locator('#pg-temperature').fill('0.9');
-  assert.equal(await page.evaluate(() => window.provisionalSignal.aborted), true);
+  await expect.poll(() => page.evaluate(() => window.provisionalSignal.aborted)).toBe(true);
   await page.evaluate(async () => {
     window.provisionalBody.enqueue(new TextEncoder().encode('data: {"type":"response.completed","response":{"output":[{"type":"message","content":[{"type":"output_text","text":"Answer at temperature 0.2"}]}]}}\n\n'));
     window.provisionalBody.close();
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
   });
+  await pageSettled(page);
   await assertPlaygroundCleared(page);
   assert.equal((await playgroundPreview(page)).temperature, 0.9);
 });
 
-sessionShellTest('current inference refusal shows its gateway reason and Raw but cannot retain prior-owner state', async ({ t }) => {
+test('current inference refusal shows its gateway reason and Raw but cannot retain prior-owner state', async ({ t }) => {
   const page = await session(t);
   await seedConversation(page);
   await page.locator('#test-prompt').fill('Refuse this request');
@@ -5464,16 +5462,16 @@ sessionShellTest('current inference refusal shows its gateway reason and Raw but
   await page.route('**/control/v1/playground-keys', (route) => route.fulfill({ status: 503, json: { error: { message: 'Fixture mint unavailable' } } }));
   await completeRequest(page, 1, refusal, 401);
   await page.locator('.key-picker-summary').filter({ hasText: 'refused (expired or revoked)' }).waitFor();
-  assert.match(await page.locator('.pg-response-route .msg.error').innerText(), /Synthetic current key refusal/);
-  assert.equal(await page.locator('#test-output').innerText(), '', 'no previous answer masquerades as the refusal');
+  await expect(page.locator('.pg-response-route .msg.error')).toHaveText(/Synthetic current key refusal/, { useInnerText: true });
+  await expect.poll(() => page.locator('#test-output').innerText(), 'no previous answer masquerades as the refusal').toBe('');
   await page.getByRole('tab', { name: 'Raw', exact: true }).click();
-  assert.deepEqual(JSON.parse(await page.locator('#test-output').innerText()), refusal);
+  await expect(async () => assert.deepEqual(JSON.parse(await page.locator('#test-output').innerText()), refusal)).toPass();
   await page.locator('#test-call-form').evaluate((form) => form.requestSubmit());
-  assert.deepEqual(JSON.parse(await page.locator('#test-output').innerText()), refusal, 'a refused-key submit cannot erase the diagnostic');
+  await expect(async () => assert.deepEqual(JSON.parse(await page.locator('#test-output').innerText()), refusal, 'a refused-key submit cannot erase the diagnostic')).toPass();
   await addPlaygroundKey(page, formatAccessToken('ik', '2'.repeat(26), 'c'.repeat(43)));
   await page.getByRole('tab', { name: 'Response', exact: true }).click();
   await assertPlaygroundCleared(page);
-  assert.equal(await page.locator('.conversation-thread .turn').count(), 0);
+  await expect(page.locator('.conversation-thread .turn')).toHaveCount(0);
 });
 
 for (const sameKey of [false, true]) test(`Playground provider clears the previous owner after direct ${sameKey ? 'session' : 'key'} re-entry while away`, async ({ t }) => {
@@ -5491,7 +5489,7 @@ for (const sameKey of [false, true]) test(`Playground provider clears the previo
   await page.getByRole('link', { name: 'Playground', exact: true }).click();
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
   await assertPlaygroundCleared(page);
-  assert.equal(await page.locator('.conversation-thread .turn').count(), 0);
+  await expect(page.locator('.conversation-thread .turn')).toHaveCount(0);
 });
 
 for (const completion of ['missing', 'late']) test(`Responses incremental tool arguments render with ${completion} completed event and preserve edited results`, async ({ t }) => {
@@ -5526,9 +5524,9 @@ for (const completion of ['missing', 'late']) test(`Responses incremental tool a
   const button = page.getByRole('button', { name: 'Send tool results', exact: true });
   await button.waitFor();
   await page.waitForFunction(() => !document.querySelector('.tool-send-results')?.disabled);
-  assert.equal(await result.count(), 1, 'late snapshots do not duplicate the call');
-  assert.equal(await result.inputValue(), '{"edited":"while streaming"}');
-  assert.equal((await page.locator('#test-output').innerText()).match(/tool_call: get_weather/g)?.length, 1);
+  await expect(result, 'late snapshots do not duplicate the call').toHaveCount(1);
+  await expect(result).toHaveValue('{"edited":"while streaming"}');
+  await expect(async () => assert.equal((await page.locator('#test-output').innerText()).match(/tool_call: get_weather/g)?.length, 1)).toPass();
   await page.route('**/v1/responses', (route) => route.fulfill({ json: { output: [] } }));
   await page.evaluate(() => { window.fetch = async (input, init) => {
     window.followupRequest = JSON.parse(init.body);
@@ -5536,7 +5534,7 @@ for (const completion of ['missing', 'late']) test(`Responses incremental tool a
   }; });
   await button.click();
   await page.waitForFunction(() => window.followupRequest);
-  assert.deepEqual(await page.evaluate(() => window.followupRequest.input.slice(1)), [call, { type: 'function_call_output', call_id: 'native-call', output: '{"edited":"while streaming"}' }]);
+  await expect.poll(() => page.evaluate(() => window.followupRequest.input.slice(1))).toStrictEqual([call, { type: 'function_call_output', call_id: 'native-call', output: '{"edited":"while streaming"}' }]);
 });
 
 test('Responses auto-run consumes live edited results at late completion and independently defaults other calls', async ({ t }) => {
@@ -5569,13 +5567,13 @@ test('Responses auto-run consumes live edited results at late completion and ind
   const result = page.getByLabel('Result for get_weather_0');
   await result.waitFor();
   await result.fill('{"edited":true}');
-  assert.equal(await result.inputValue(), '{"edited":true}');
+  await expect(result).toHaveValue('{"edited":true}');
   await page.evaluate((output) => {
     window.fixtureStream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'response.completed', response: { output } })}\n\n`));
     window.fixtureStream.close();
   }, calls);
   await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
-  assert.equal(await page.locator('#test-output').innerText(), 'Live tool edits accepted');
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('Live tool edits accepted');
   const requests = await page.evaluate(() => window.fixtureRequests);
   assert.equal(requests.length, 2);
   assert.deepEqual(requests[1].input.slice(1), [
@@ -5599,11 +5597,11 @@ test('parallel manual tool defaults independently follow each call arguments in 
   const sendResults = page.getByRole('button', { name: 'Send tool results', exact: true });
   await sendResults.waitFor();
   for (const [i, location] of ['Oslo', 'Lima'].entries())
-    assert.equal(JSON.parse(await page.getByLabel(`Result for weather_${i}`).inputValue()).location, location);
+    await expect(async () => assert.equal(JSON.parse(await page.getByLabel(`Result for weather_${i}`).inputValue()).location, location)).toPass();
   const preview = await playgroundPreview(page);
   assert.deepEqual(preview.messages.slice(-2).map((turn) => JSON.parse(turn.content).location), ['Oslo', 'Lima']);
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
-  assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview);
+  await expect(async () => assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview)).toPass();
   await page.getByRole('tab', { name: 'Response', exact: true }).click();
   await page.getByLabel('Result for weather_0').fill('{"edited":true}');
   await sendResults.click();
@@ -5645,8 +5643,8 @@ for (const stream of [false, true]) test(`Responses auto-run replays full native
     assert.equal(options.previous_response_id, undefined);
     assert.equal(headers[round + 1]['x-tokedex-trajectory-id'], headers[0]['x-tokedex-trajectory-id']);
   }
-  assert.match(await page.locator('.auto-run-note').innerText(), /2 tool rounds/);
-  assert.equal(await page.getByRole('button', { name: 'Send tool results', exact: true }).count(), 0);
+  await expect(page.locator('.auto-run-note')).toHaveText(/2 tool rounds/, { useInnerText: true });
+  await expect(page.getByRole('button', { name: 'Send tool results', exact: true })).toHaveCount(0);
 });
 
 test('Responses auto-run stops at its round cap and offers a manual continuation with the full history', async ({ t }) => {
@@ -5663,7 +5661,7 @@ test('Responses auto-run stops at its round cap and offers a manual continuation
   await page.locator('#sendBtn').click();
   await page.locator('.auto-run-note').filter({ hasText: 'cap reached' }).waitFor();
   assert.equal(requests.length, 5, 'one initial turn plus four continuation rounds');
-  assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Place 5');
+  await expect(async () => assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Place 5')).toPass();
   await page.getByLabel('Result for get_weather').fill('manual cap result');
   await page.getByRole('button', { name: 'Send tool results', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('#test-output')?.textContent === 'Manually continued after cap');
@@ -5701,7 +5699,7 @@ test('Messages sends stream:true and renders SSE deltas before stream completion
   });
   await page.locator('#sendBtn').click();
   await page.waitForFunction(() => window.fixtureRequest);
-  assert.equal(await page.evaluate(() => window.fixtureRequest.stream), true);
+  await expect.poll(() => page.evaluate(() => window.fixtureRequest.stream)).toBe(true);
   async function delta(text) {
     await page.evaluate(
       (text) =>
@@ -5717,10 +5715,7 @@ test('Messages sends stream:true and renders SSE deltas before stream completion
   await page.waitForFunction(
     () => document.querySelector('#test-output')?.textContent === 'First',
   );
-  assert.equal(
-    await page.getByRole('button', { name: 'Stop', exact: true }).isVisible(),
-    true,
-  );
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await delta(' second');
   await page.waitForFunction(
     () =>
@@ -5741,11 +5736,8 @@ test('Messages sends stream:true and renders SSE deltas before stream completion
     () => document.querySelector('#test-output')?.textContent === 'Partial',
   );
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
-  assert.equal(await page.locator('#test-output').innerText(), 'Partial');
-  assert.equal(
-    await page.locator('.pg-response-route .msg').innerText(),
-    'Stopped',
-  );
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('Partial');
+  await expect.poll(() => page.locator('.pg-response-route .msg').innerText()).toBe('Stopped');
   await page.evaluate(() => {
     window.obsoleteStream = window.fixtureStream;
     window.fixtureRequest = null;
@@ -5761,18 +5753,15 @@ test('Messages sends stream:true and renders SSE deltas before stream completion
     window.obsoleteStream.close();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  assert.equal(await page.locator('#test-output').innerText(), '');
-  assert.equal(
-    await page.locator('.pg-response-route .msg').innerText(),
-    'Running…',
-  );
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('');
+  await expect.poll(() => page.locator('.pg-response-route .msg').innerText()).toBe('Running…');
   await delta('Replacement');
   await page.evaluate(() => window.fixtureStream.close());
   await page
     .locator('.pg-response-route .msg')
     .filter({ hasText: '200 OK' })
     .waitFor();
-  assert.equal(await page.locator('#test-output').innerText(), 'Replacement');
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('Replacement');
 });
 
 for (const auto of [true, false]) test(`stopping a Responses ${auto ? 'automatic' : 'manual'} continuation after created retains retryable tools and ignores late stopped events`, async ({ t }) => {
@@ -5815,12 +5804,12 @@ for (const auto of [true, false]) test(`stopping a Responses ${auto ? 'automatic
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   const status = page.locator('.pg-response-route .msg');
   await status.filter({ hasText: 'Stopped' }).waitFor();
-  assert.equal(await sendResults.count(), 1, 'Stop retains the last settled tool turn after provisional created metadata');
-  assert.equal(await sendResults.isEnabled(), true);
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true);
+  await expect(sendResults, 'Stop retains the last settled tool turn after provisional created metadata').toHaveCount(1);
+  await expect(sendResults).toBeEnabled();
+  await expect(page.locator('#sendBtn')).toBeDisabled();
+  if (auto) await expect.poll(async () => JSON.parse(await result.inputValue()).location).toBe('Oslo');
+  else await expect(result).toHaveValue('{"edited":"retain this exact result"}');
   const retainedResult = await result.inputValue();
-  if (auto) assert.equal(JSON.parse(retainedResult).location, 'Oslo');
-  else assert.equal(retainedResult, '{"edited":"retain this exact result"}');
   await sendResults.click();
   await status.filter({ hasText: '200 OK' }).waitFor();
   const requests = await page.evaluate(() => window.fixtureRequests);
@@ -5836,11 +5825,11 @@ for (const auto of [true, false]) test(`stopping a Responses ${auto ? 'automatic
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   await page.getByRole('tab', { name: 'Response', exact: true }).click();
-  assert.equal(await page.locator('#test-output').innerText(), 'Retried Responses answer');
-  assert.equal(await status.innerText(), '200 OK — original request settings; edits apply to the next request.');
-  assert.equal(await sendResults.count(), 0, 'a delayed aborted catch cannot resurrect the original or obsolete calls');
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true);
-  assert.equal(await page.evaluate(() => window.fixtureRequests.length), 3);
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('Retried Responses answer');
+  await expect.poll(() => status.innerText()).toBe('200 OK — original request settings; edits apply to the next request.');
+  await expect(sendResults, 'a delayed aborted catch cannot resurrect the original or obsolete calls').toHaveCount(0);
+  await expect(page.locator('#sendBtn')).toBeEnabled();
+  await expect.poll(() => page.evaluate(() => window.fixtureRequests.length)).toBe(3);
 });
 
 test('a manual Responses continuation body failure retains edited results and retries the exact native history', async ({ t }) => {
@@ -5881,10 +5870,10 @@ test('a manual Responses continuation body failure retains edited results and re
   await page.evaluate(() => window.failedResponsesBody.error(new Error('Synthetic continuation body failure')));
   const status = page.locator('.pg-response-route .msg');
   await status.filter({ hasText: 'Synthetic continuation body failure' }).waitFor();
-  assert.equal(await sendResults.count(), 1, 'a failed receive retains the last settled tool turn');
-  assert.equal(await sendResults.isEnabled(), true);
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true);
-  assert.equal(await result.inputValue(), edited);
+  await expect(sendResults, 'a failed receive retains the last settled tool turn').toHaveCount(1);
+  await expect(sendResults).toBeEnabled();
+  await expect(page.locator('#sendBtn')).toBeDisabled();
+  await expect(result).toHaveValue(edited);
   await sendResults.click();
   await status.filter({ hasText: '200 OK' }).waitFor();
   const requests = await page.evaluate(() => window.fixtureRequests);
@@ -5899,9 +5888,9 @@ test('a manual Responses continuation body failure retains edited results and re
     { type: 'function_call_output', call_id: 'original-call-id', output: edited },
   ]);
   await page.getByRole('tab', { name: 'Response', exact: true }).click();
-  assert.equal(await page.locator('#test-output').innerText(), 'Retried after body failure');
-  assert.equal(await sendResults.count(), 0);
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true);
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('Retried after body failure');
+  await expect(sendResults).toHaveCount(0);
+  await expect(page.locator('#sendBtn')).toBeEnabled();
 });
 
 test('stopping an auto-tool response preserves pending tools and cannot overwrite their retry', async ({ t }) => {
@@ -5963,13 +5952,13 @@ test('stopping an auto-tool response preserves pending tools and cannot overwrit
   await page.waitForFunction(() => window.toolBody);
   const status = page.locator('.pg-response-route .msg');
   await status.filter({ hasText: 'Auto-running tools — round 1' }).waitFor();
-  assert.equal(await page.getByLabel('Result for fixture_tool').count(), 1, 'the current round keeps its last settled tool action while awaiting the response');
+  await expect(page.getByLabel('Result for fixture_tool'), 'the current round keeps its last settled tool action while awaiting the response').toHaveCount(1);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
-  assert.equal(await status.innerText(), 'Stopped');
-  assert.equal(await page.locator('.auto-run-note').innerText(), '');
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true);
-  assert.equal(await page.locator('.tool-send-results').isEnabled(), true);
-  assert.equal(await page.locator('.pg-trace-link').count(), 0);
+  await expect.poll(() => status.innerText()).toBe('Stopped');
+  await expect.poll(() => page.locator('.auto-run-note').innerText()).toBe('');
+  await expect(page.locator('#sendBtn')).toBeDisabled();
+  await expect(page.locator('.tool-send-results')).toBeEnabled();
+  await expect(page.locator('.pg-trace-link')).toHaveCount(0);
   await page.locator('.tool-send-results').click();
   await status.filter({ hasText: '200 OK' }).waitFor();
   const requests = await page.evaluate(() => window.toolRequests);
@@ -5993,21 +5982,11 @@ test('stopping an auto-tool response preserves pending tools and cannot overwrit
     window.toolBody.close();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  assert.equal(
-    await page.locator('#test-output').innerText(),
-    'Retried tool reply',
-  );
-  assert.doesNotMatch(
-    await page.locator('#page-playground').innerText(),
-    /Obsolete/,
-  );
-  assert.equal(await status.innerText(), '200 OK');
-  assert.equal(
-    await page
-      .getByRole('button', { name: 'Send tool results', exact: true })
-      .count(),
-    0,
-  );
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('Retried tool reply');
+  await expect(page.locator('#page-playground')).not.toHaveText(/Obsolete/, { useInnerText: true });
+  await expect.poll(() => status.innerText()).toBe('200 OK');
+  await expect(page
+      .getByRole('button', { name: 'Send tool results', exact: true })).toHaveCount(0);
 });
 
 test('pending Chat tools are discarded when the conversation or API changes', async ({ t }) => {
@@ -6068,11 +6047,11 @@ test('pending Chat tools are discarded when the conversation or API changes', as
   await page
     .getByRole('button', { name: 'Send tool results', exact: true })
     .waitFor();
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true);
+  await expect(page.locator('#sendBtn')).toBeDisabled();
   await page
     .getByRole('checkbox', { name: 'conversation', exact: true })
     .uncheck();
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true);
+  await expect(page.locator('#sendBtn')).toBeEnabled();
   await page.locator('#test-prompt').fill('Independent chat prompt');
   await page.locator('#sendBtn').click();
   await page.waitForFunction(
@@ -6086,22 +6065,14 @@ test('pending Chat tools are discarded when the conversation or API changes', as
   await page
     .getByRole('checkbox', { name: 'conversation', exact: true })
     .check();
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true);
+  await expect(page.locator('#sendBtn')).toBeEnabled();
   for (const endpoint of ['responses', 'messages']) {
     await page.locator('#test-endpoint').selectOption(endpoint);
-    assert.equal(await page.locator('#sendBtn').isEnabled(), true);
-    assert.equal(
-      await page
-        .getByRole('button', { name: 'Send tool results', exact: true })
-        .count(),
-      0,
-    );
-    assert.equal(
-      await page
-        .getByRole('button', { name: 'New conversation', exact: true })
-        .count(),
-      0,
-    );
+    await expect(page.locator('#sendBtn')).toBeEnabled();
+    await expect(page
+        .getByRole('button', { name: 'Send tool results', exact: true })).toHaveCount(0);
+    await expect(page
+        .getByRole('button', { name: 'New conversation', exact: true })).toHaveCount(0);
     await page.locator('#test-prompt').fill(`${endpoint} prompt`);
     await page.locator('#sendBtn').click();
     await page.waitForFunction(
@@ -6113,8 +6084,8 @@ test('pending Chat tools are discarded when the conversation or API changes', as
       /call_fixture|fixture_tool/,
     );
     await page.locator('#test-endpoint').selectOption('chat');
-    assert.equal(await page.locator('#sendBtn').isEnabled(), true);
-    assert.doesNotMatch(await page.locator('#page-playground').innerText(), /fixture_tool/);
+    await expect(page.locator('#sendBtn')).toBeEnabled();
+    await expect(page.locator('#page-playground')).not.toHaveText(/fixture_tool/, { useInnerText: true });
   }
 });
 
@@ -6122,18 +6093,18 @@ test('Playground has no Optima handoff after a completed turn or a draft edit', 
   const page = await session(t);
   await seedConversation(page);
   const actions = page.getByRole('button', { name: /Optima/ });
-  assert.equal(await actions.count(), 0);
+  await expect(actions).toHaveCount(0);
   await page.locator('#test-prompt').fill('Another unsent question');
-  assert.equal(await actions.count(), 0);
+  await expect(actions).toHaveCount(0);
 });
 
 async function assertPlaygroundCleared(page) {
-  assert.equal(await page.locator('#test-output').innerText(), '');
-  assert.equal(await page.locator('.pg-trace-link').count(), 0);
-  assert.equal(await page.locator('.pg-response-route .msg').innerText(), '');
-  assert.equal(await page.locator('.tool-send-results').count(), 0);
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('');
+  await expect(page.locator('.pg-trace-link')).toHaveCount(0);
+  await expect.poll(() => page.locator('.pg-response-route .msg').innerText()).toBe('');
+  await expect(page.locator('.tool-send-results')).toHaveCount(0);
   await page.getByRole('tab', { name: 'Raw', exact: true }).click();
-  assert.equal(await page.locator('#test-output').innerText(), 'null');
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('null');
   await page.getByRole('tab', { name: 'Response', exact: true }).click();
 }
 
@@ -6152,7 +6123,7 @@ for (const change of ['prompt', 'model', 'system', 'parameter', 'API', 'example'
     if (change === 'new conversation') await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     await assertPlaygroundCleared(page);
     if (['API', 'example', 'conversation', 'new conversation'].includes(change))
-      assert.equal(await page.locator('.conversation-thread .turn').count(), 0);
+      await expect(page.locator('.conversation-thread .turn')).toHaveCount(0);
   });
 }
 
@@ -6183,23 +6154,23 @@ for (const state of ['completed', 'running', 'pending tools']) test(`Playground 
     select.value = '';
     select.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  assert.equal(await page.locator('#test-output').innerText(), before.text);
-  assert.deepEqual(JSON.parse(await page.locator('.pg-preview-body').innerText()), before.preview);
-  assert.deepEqual(await page.locator('.conversation-thread .turn').allTextContents(), before.turns);
-  assert.deepEqual(await page.locator('.pg-trace-link').allTextContents(), before.trace);
-  assert.equal(await page.locator('.pg-response-route .msg').innerText(), before.message);
-  assert.equal(await page.evaluate(() => localStorage.getItem('tokedex-playground')), before.preferences);
-  assert.equal(await page.evaluate(() => window.pendingRequests.length), state === 'completed' ? 1 : 2);
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe(before.text);
+  await expect(async () => assert.deepEqual(JSON.parse(await page.locator('.pg-preview-body').innerText()), before.preview)).toPass();
+  await expect.poll(() => page.locator('.conversation-thread .turn').allTextContents()).toEqual(before.turns);
+  await expect.poll(() => page.locator('.pg-trace-link').allTextContents()).toEqual(before.trace);
+  await expect.poll(() => page.locator('.pg-response-route .msg').innerText()).toBe(before.message);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('tokedex-playground'))).toBe(before.preferences);
+  await expect.poll(() => page.evaluate(() => window.pendingRequests.length)).toBe(state === 'completed' ? 1 : 2);
   if (state === 'running') {
-    assert.equal(await page.evaluate(() => window.pendingRequests[1].signal.aborted), false);
+    await expect.poll(() => page.evaluate(() => window.pendingRequests[1].signal.aborted)).toBe(false);
     await completeRequest(page, 1, { choices: [{ message: { role: 'assistant', content: 'Still the owning run' } }] });
-    assert.equal(await page.locator('#test-output').innerText(), 'Still the owning run');
+    await expect.poll(() => page.locator('#test-output').innerText()).toBe('Still the owning run');
   } else if (state === 'pending tools') {
-    assert.equal(await page.getByLabel('Result for fixture_tool').inputValue(), '{"edited":"keep this result"}');
-    assert.equal(await page.getByRole('button', { name: 'Send tool results', exact: true }).isEnabled(), true);
+    await expect(page.getByLabel('Result for fixture_tool')).toHaveValue('{"edited":"keep this result"}');
+    await expect(page.getByRole('button', { name: 'Send tool results', exact: true })).toBeEnabled();
   } else {
     await page.getByRole('tab', { name: 'Raw', exact: true }).click();
-    assert.equal(JSON.parse(await page.locator('#test-output').innerText()).choices[0].message.content, 'retained reply');
+    await expect(async () => assert.equal(JSON.parse(await page.locator('#test-output').innerText()).choices[0].message.content, 'retained reply')).toPass();
   }
 });
 
@@ -6220,17 +6191,17 @@ for (const staleStatus of [200, 401]) for (const change of ['prompt', 'API', 'ex
     if (change === 'example') await page.locator('#example-select').selectOption('simple-chat');
     if (change === 'parameter') await page.locator('#pg-temperature').fill('0.4');
     if (change === 'conversation') await page.getByLabel('conversation', { exact: true }).check();
-    assert.equal(await page.evaluate(() => window.pendingRequests[0].signal.aborted), true);
+    await expect.poll(() => page.evaluate(() => window.pendingRequests[0].signal.aborted)).toBe(true);
     await assertPlaygroundCleared(page);
     await page.locator('#sendBtn').click();
     await page.waitForFunction(() => window.pendingRequests.length === 2);
     await completeRequest(page, 0, staleStatus === 401 ? { error: { message: 'Obsolete key refusal' } } : { choices: [{ message: { role: 'assistant', content: 'Obsolete reply', tool_calls: [{ id: 'obsolete', type: 'function', function: { name: 'obsolete_tool', arguments: '{}' } }] } }] }, staleStatus);
-    assert.equal(await page.locator('#test-output').innerText(), '');
-    assert.equal(await page.locator('.pg-response-route .msg').innerText(), 'Running…');
-    assert.equal(await page.locator('.pg-trace-link').count(), 0);
-    assert.equal(await page.locator('.tool-send-results').count(), 0);
+    await expect.poll(() => page.locator('#test-output').innerText()).toBe('');
+    await expect.poll(() => page.locator('.pg-response-route .msg').innerText()).toBe('Running…');
+    await expect(page.locator('.pg-trace-link')).toHaveCount(0);
+    await expect(page.locator('.tool-send-results')).toHaveCount(0);
     await completeRequest(page, 1, { choices: [{ message: { role: 'assistant', content: 'Replacement reply' } }] });
-    assert.equal(await page.locator('#test-output').innerText(), 'Replacement reply');
+    await expect.poll(() => page.locator('#test-output').innerText()).toBe('Replacement reply');
   });
 }
 
@@ -6246,34 +6217,34 @@ test('Playground run ownership clears previous trace on start, failure and stop'
   // Submit without editing, so run-start itself must clear the old trace.
   await page.locator('#sendBtn').click();
   await page.waitForFunction(() => window.pendingRequests.length === 2);
-  assert.equal(await page.locator('.pg-trace-link').count(), 0);
-  assert.equal(await page.locator('#test-output').innerText(), '');
+  await expect(page.locator('.pg-trace-link')).toHaveCount(0);
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('');
   await completeRequest(page, 1, { error: { message: 'Fixture refusal' } }, 403);
-  assert.equal(await page.locator('.pg-trace-link').count(), 0);
-  assert.equal(await page.locator('.tool-send-results').count(), 0);
+  await expect(page.locator('.pg-trace-link')).toHaveCount(0);
+  await expect(page.locator('.tool-send-results')).toHaveCount(0);
   await page.locator('#sendBtn').click();
   await page.waitForFunction(() => window.pendingRequests.length === 3);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
-  assert.equal(await page.locator('.pg-trace-link').count(), 0);
-  assert.equal(await page.locator('#test-output').innerText(), '');
-  assert.equal(await page.locator('.pg-response-route .msg').innerText(), 'Stopped');
+  await expect(page.locator('.pg-trace-link')).toHaveCount(0);
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('');
+  await expect.poll(() => page.locator('.pg-response-route .msg').innerText()).toBe('Stopped');
 });
 
 test('Playground response tabs support roving keyboard selection and panel relationships', async ({ t }) => {
   const page = await session(t);
   await openPlayground(page);
   const tabs = page.locator('.pg-response [role=tab]');
-  assert.deepEqual(await tabs.evaluateAll((items) => items.map((item) => item.tabIndex)), [0, -1, -1]);
-  assert.equal(await page.getByRole('tablist', { name: 'Response views' }).count(), 1);
-  assert.equal(await tabs.evaluateAll((items) => items.every((item) => document.getElementById(item.getAttribute('aria-controls'))?.getAttribute('aria-labelledby') === item.id)), true);
+  await expect.poll(() => tabs.evaluateAll((items) => items.map((item) => item.tabIndex))).toStrictEqual([0, -1, -1]);
+  await expect(page.getByRole('tablist', { name: 'Response views' })).toHaveCount(1);
+  await expect.poll(() => tabs.evaluateAll((items) => items.every((item) => document.getElementById(item.getAttribute('aria-controls'))?.getAttribute('aria-labelledby') === item.id))).toBe(true);
   await tabs.nth(0).focus();
   for (const [key, index] of [['ArrowRight', 1], ['End', 2], ['ArrowRight', 0], ['ArrowLeft', 2], ['Home', 0]]) {
     await page.keyboard.press(key);
-    assert.equal(await tabs.nth(index).getAttribute('aria-selected'), 'true');
-    assert.equal(await tabs.nth(index).evaluate((item) => item === document.activeElement), true);
+    await expect(tabs.nth(index)).toHaveAttribute('aria-selected', 'true');
+    await expect(tabs.nth(index)).toBeFocused();
     const panel = page.getByRole('tabpanel');
-    assert.equal(await panel.getAttribute('id'), await tabs.nth(index).getAttribute('aria-controls'));
-    assert.equal(await panel.getAttribute('aria-labelledby'), await tabs.nth(index).getAttribute('id'));
+    await expect(async () => assert.equal(await panel.getAttribute('id'), await tabs.nth(index).getAttribute('aria-controls'))).toPass();
+    await expect(async () => assert.equal(await panel.getAttribute('aria-labelledby'), await tabs.nth(index).getAttribute('id'))).toPass();
   }
 });
 
@@ -6288,13 +6259,13 @@ test('sign-in discovery remains neutral until the auth configuration is known', 
   try {
     await page.goto(base);
     await page.getByRole('status').filter({ hasText: 'Checking sign-in' }).waitFor({ timeout: 3000 });
-    assert.equal(await page.getByLabel('Master key', { exact: true }).count(), 0);
-    assert.equal(await page.getByText('Recovery settings', { exact: false }).count(), 0);
+    await expect(page.getByLabel('Master key', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Recovery settings', { exact: false })).toHaveCount(0);
   } finally { release(); }
   await page.getByLabel('Master key', { exact: true }).waitFor();
 });
 
-sessionShellTest('Playground rejected keys cannot use direct ID admission while authorized unlisted IDs can', async ({ t }) => {
+test('Playground rejected keys cannot use direct ID admission while authorized unlisted IDs can', async ({ t }) => {
   const page = await session(t);
   await openPlayground(page);
   const pasted = formatAccessToken('ik', '2'.repeat(26), 'c'.repeat(43));
@@ -6303,20 +6274,20 @@ sessionShellTest('Playground rejected keys cannot use direct ID admission while 
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
   await page.locator('#test-model').fill('unlisted-fixture');
   await page.getByLabel(/Use this ID directly/).check();
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true);
+  await expect(page.locator('#sendBtn')).toBeEnabled();
   await page.route('**/v1/chat/completions', (route) => route.fulfill({ json: { choices: [{ message: { role: 'assistant', content: 'Authorized unlisted reply' } }] } }));
   await page.locator('#sendBtn').click();
   await page.waitForFunction(() => document.querySelector('#test-output')?.textContent === 'Authorized unlisted reply');
   await page.route('**/v1/chat/completions', (route) => route.fulfill({ status: 401, json: { error: { message: 'Fixture key rejected' } } }));
   await page.locator('#sendBtn').click();
   await page.locator('.key-picker-summary').filter({ hasText: 'refused (expired or revoked)' }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Use the playground key', exact: true }).isVisible(), true, 'the session key is one click back');
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true);
-  assert.equal(await page.locator('.pg-trace-link').count(), 0);
+  await expect(page.getByRole('button', { name: 'Use the playground key', exact: true }), 'the session key is one click back').toBeVisible();
+  await expect(page.locator('#sendBtn')).toBeDisabled();
+  await expect(page.locator('.pg-trace-link')).toHaveCount(0);
   assert.equal(playgroundMints.get(page).length, 1, 'a refused pasted key is not replaced behind the person');
 });
 
-sessionShellTest('Playground replaces a refused session key with a fresh one, once', async ({ t }) => {
+test('Playground replaces a refused session key with a fresh one, once', async ({ t }) => {
   const page = await session(t, { 'test-model': 'fixture-model' });
   const fresh = formatAccessToken('ik', '1'.repeat(26), 'b'.repeat(43));
   await page.route('**/control/v1/playground-keys', (route) => {
@@ -6344,7 +6315,7 @@ sessionShellTest('Playground replaces a refused session key with a fresh one, on
   assert.equal(playgroundMints.get(page).length, 2, 'focus mints nothing');
 });
 
-sessionShellTest('Playground compact key management preserves active work and keeps the session key one click away', async ({ t }) => {
+test('Playground compact key management preserves active work and keeps the session key one click away', async ({ t }) => {
   const page = await session(t, { 'test-model': 'fixture-model' });
   let discoveries = 0;
   await page.route('**/v1/models', (route) => {
@@ -6355,27 +6326,27 @@ sessionShellTest('Playground compact key management preserves active work and ke
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
   assert.equal(playgroundMints.get(page).length, 1, 'opening the Playground mints one key, with no clicks');
   const manage = page.getByRole('button', { name: 'Use a different key', exact: true });
-  assert.equal(await manage.getAttribute('aria-expanded'), 'false');
-  assert.equal(await page.locator('.key-picker-management').isVisible(), false);
+  await expect(manage).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.key-picker-management')).toBeHidden();
   const discoveryCount = discoveries;
   await deferRequests(page, '/v1/chat/completions', 'POST');
   await page.locator('#sendBtn').click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
   await manage.click();
   const close = page.getByRole('button', { name: 'Close', exact: true });
-  assert.equal(await close.getAttribute('aria-expanded'), 'true');
-  assert.equal(await page.getByLabel('Paste an API key').isVisible(), true);
+  await expect(close).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByLabel('Paste an API key')).toBeVisible();
   await close.click();
-  assert.equal(await page.locator('.key-picker-management').isVisible(), false);
-  assert.equal(await page.evaluate(() => window.pendingRequests[0].signal.aborted), false, 'disclosure retains the owner');
+  await expect(page.locator('.key-picker-management')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.pendingRequests[0].signal.aborted), 'disclosure retains the owner').toBe(false);
   assert.equal(discoveries, discoveryCount, 'presentation changes do not rediscover models');
   await completeRequest(page, 0, { choices: [{ message: { content: 'Key management retained this run' } }] });
-  assert.equal(await page.locator('#test-output').innerText(), 'Key management retained this run');
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('Key management retained this run');
   await addPlaygroundKey(page, formatAccessToken('ik', '2'.repeat(26), 'c'.repeat(43)));
   await page.locator('.key-picker-summary').filter({ hasText: 'pasted API key' }).waitFor();
   await managePlaygroundKeys(page);
   const held = page.getByRole('group', { name: 'Held keys' });
-  assert.equal(await held.getByRole('button', { name: /^Forget / }).count(), 1, 'only a pasted key can be forgotten');
+  await expect(held.getByRole('button', { name: /^Forget / }), 'only a pasted key can be forgotten').toHaveCount(1);
   await held.getByRole('button', { name: /^Forget tokedex_ik_2/ }).click();
   await page.locator('.key-picker-summary').filter({ hasText: "This session's playground key" }).waitFor();
   // Forgetting the pasted key selects the session key at once; Send waits for that key's models to be listed again.
@@ -6385,7 +6356,7 @@ sessionShellTest('Playground compact key management preserves active work and ke
   assert.equal(stored.includes('tokedex_ik_'), false, 'the compact presentation never persists held credentials');
 });
 
-sessionShellTest('Playground previews a pasted legacy API key with its complete public ID', async ({ t }) => {
+test('Playground previews a pasted legacy API key with its complete public ID', async ({ t }) => {
   const page = await session(t);
   await openPlayground(page);
   const keyId = '2'.repeat(26);
@@ -6393,7 +6364,7 @@ sessionShellTest('Playground previews a pasted legacy API key with its complete 
   await page.locator('.key-picker-summary').filter({ hasText: `tokedex_vk_${keyId}… · pasted API key` }).waitFor();
 });
 
-sessionShellTest('Playground expired keys cannot use direct ID admission or attach late results', async ({ t }) => {
+test('Playground expired keys cannot use direct ID admission or attach late results', async ({ t }) => {
   const page = await session(t);
   // The first key ends in four seconds, and the gateway refuses the next.
   await page.route('**/control/v1/playground-keys', (route) => {
@@ -6406,46 +6377,46 @@ sessionShellTest('Playground expired keys cannot use direct ID admission or atta
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
   await page.locator('#test-model').fill('unlisted-fixture');
   await page.getByLabel(/Use this ID directly/).check();
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true);
+  await expect(page.locator('#sendBtn')).toBeEnabled();
   await page.evaluate(() => { window.fixtureNativeFetch = window.fetch; });
   await deferRequests(page, '/v1/chat/completions', 'POST');
   await page.locator('#sendBtn').click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
   await page.getByRole('button', { name: 'Try again', exact: true }).waitFor({ timeout: 10_000 });
   assert.equal(playgroundMints.get(page).length, 2, 'the ended key was replaced once, and that failure waits for the person');
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true);
-  assert.equal(await page.evaluate(() => window.pendingRequests[0].signal.aborted), true);
+  await expect(page.locator('#sendBtn')).toBeDisabled();
+  await expect.poll(() => page.evaluate(() => window.pendingRequests[0].signal.aborted)).toBe(true);
   await completeRequest(page, 0, { choices: [{ message: { role: 'assistant', content: 'Expired key reply' } }] });
   await assertPlaygroundCleared(page);
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true, 'expiry still blocks direct ID admission after the run is idle');
+  await expect(page.locator('#sendBtn'), 'expiry still blocks direct ID admission after the run is idle').toBeDisabled();
   const calls = [];
   await page.route('**/v1/chat/completions', (route) => { calls.push(route.request().url()); return route.abort(); });
   // Restore the native fetch so the deferred transport cannot conceal a submission.
   await page.evaluate(() => { window.fetch = window.fixtureNativeFetch; });
   await page.locator('#test-call-form').evaluate((form) => form.requestSubmit());
-  await page.waitForTimeout(100);
+  await settled(page);
   assert.deepEqual(calls, [], 'submission checks expiry even without a button click');
 });
 
-sessionShellTest('Playground run ownership invalidates completed and pending results when the held key changes', async ({ t }) => {
+test('Playground run ownership invalidates completed and pending results when the held key changes', async ({ t }) => {
   const page = await session(t);
   await seedConversation(page);
   await addPlaygroundKey(page, formatAccessToken('ik', '2'.repeat(26), 'c'.repeat(43)));
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
   await assertPlaygroundCleared(page);
-  assert.equal(await page.locator('.conversation-thread .turn').count(), 0);
+  await expect(page.locator('.conversation-thread .turn')).toHaveCount(0);
   await page.locator('#test-prompt').fill('Same request, different key');
   await page.locator('#sendBtn').click();
   await page.waitForFunction(() => window.pendingRequests.length === 2);
   await page.getByRole('button', { name: 'Use the playground key', exact: true }).click();
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
-  assert.equal(await page.evaluate(() => window.pendingRequests[1].signal.aborted), true);
+  await expect.poll(() => page.evaluate(() => window.pendingRequests[1].signal.aborted)).toBe(true);
   await page.locator('#sendBtn').click();
   await page.waitForFunction(() => window.pendingRequests.length === 3);
   await completeRequest(page, 1, { choices: [{ message: { role: 'assistant', content: 'Other key reply' } }] });
-  assert.equal(await page.locator('#test-output').innerText(), '');
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('');
   await completeRequest(page, 2, { choices: [{ message: { role: 'assistant', content: 'Current key reply' } }] });
-  assert.equal(await page.locator('#test-output').innerText(), 'Current key reply');
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('Current key reply');
 });
 
 const pendingToolReply = {
@@ -6466,7 +6437,7 @@ for (const endpoint of ['chat', 'responses', 'messages']) for (const change of [
     await page.locator('.tool-send-results').waitFor();
     // Editing a pending result is not editing a new request: preserve its call ID.
     await page.getByLabel('Result for fixture_tool').fill('Edited tool result');
-    assert.equal(await page.locator('.tool-send-results').count(), 1);
+    await expect(page.locator('.tool-send-results')).toHaveCount(1);
     if (change === 'draft') await page.locator('#test-prompt').fill('A new request');
     if (change === 'new conversation') await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     if (change === 'API') await page.locator('#test-endpoint').selectOption(endpoint === 'chat' ? 'responses' : 'chat');
@@ -6480,21 +6451,21 @@ for (const endpoint of ['chat', 'responses', 'messages']) for (const change of [
       else assert.deepEqual(body.messages.at(-1), { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'call_owned', content: 'Edited tool result' }] });
       await completeRequest(page, 1, { error: { message: 'Tool continuation refused' } }, 403);
       await page.locator('.pg-response-route .msg').filter({ hasText: 'Tool continuation refused' }).waitFor();
-      assert.equal(await page.locator('.pg-trace-link').count(), 0);
-      assert.equal(await page.locator('.tool-send-results').isEnabled(), true);
-      assert.equal(await page.getByLabel('Result for fixture_tool').inputValue(), 'Edited tool result');
+      await expect(page.locator('.pg-trace-link')).toHaveCount(0);
+      await expect(page.locator('.tool-send-results')).toBeEnabled();
+      await expect(page.getByLabel('Result for fixture_tool')).toHaveValue('Edited tool result');
       await page.locator('.tool-send-results').click();
       await page.waitForFunction(() => window.pendingRequests.length === 3);
-      assert.deepEqual(await page.evaluate(() => JSON.parse(window.pendingRequests[2].body)), body);
+      await expect.poll(() => page.evaluate(() => JSON.parse(window.pendingRequests[2].body))).toStrictEqual(body);
       await completeRequest(page, 2, endpoint === 'chat' ? { choices: [{ message: { role: 'assistant', content: 'Retry finished' } }] }
         : endpoint === 'responses' ? { output: [{ type: 'message', content: [{ type: 'output_text', text: 'Retry finished' }] }] }
         : { content: [{ type: 'text', text: 'Retry finished' }] });
-      assert.equal(await page.locator('#test-output').innerText(), 'Retry finished');
+      await expect.poll(() => page.locator('#test-output').innerText()).toBe('Retry finished');
     } else await assertPlaygroundCleared(page);
-    assert.equal(await page.locator('.tool-send-results').count(), 0);
+    await expect(page.locator('.tool-send-results')).toHaveCount(0);
     if (change !== 'failure') {
-      assert.equal(await page.locator('.pg-trace-link').count(), 0);
-      assert.equal(await page.locator('.conversation-thread .turn').count(), 0);
+      await expect(page.locator('.pg-trace-link')).toHaveCount(0);
+      await expect(page.locator('.conversation-thread .turn')).toHaveCount(0);
     }
   });
 }
@@ -6509,17 +6480,17 @@ test('Playground run ownership rejects an obsolete auto-tool round after editing
   await completeRequest(page, 0, pendingToolReply);
   await page.waitForFunction(() => window.pendingRequests.length === 2);
   await page.locator('#test-prompt').fill('Replacement during tools');
-  assert.equal(await page.evaluate(() => window.pendingRequests[1].signal.aborted), true);
+  await expect.poll(() => page.evaluate(() => window.pendingRequests[1].signal.aborted)).toBe(true);
   await assertPlaygroundCleared(page);
   await page.locator('#sendBtn').click();
   await page.waitForFunction(() => window.pendingRequests.length === 3);
   await completeRequest(page, 1, pendingToolReply);
-  assert.equal(await page.evaluate(() => window.pendingRequests.length), 3, 'no obsolete follow-up round');
-  assert.equal(await page.locator('.tool-send-results').count(), 0);
-  assert.equal(await page.locator('.pg-trace-link').count(), 0);
-  assert.equal(await page.locator('.pg-response-route .msg').innerText(), 'Running…');
+  await expect.poll(() => page.evaluate(() => window.pendingRequests.length), 'no obsolete follow-up round').toBe(3);
+  await expect(page.locator('.tool-send-results')).toHaveCount(0);
+  await expect(page.locator('.pg-trace-link')).toHaveCount(0);
+  await expect.poll(() => page.locator('.pg-response-route .msg').innerText()).toBe('Running…');
   await completeRequest(page, 2, { choices: [{ message: { role: 'assistant', content: 'Replacement finished' } }] });
-  assert.equal(await page.locator('#test-output').innerText(), 'Replacement finished');
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('Replacement finished');
 });
 
 for (const continuation of [false, true]) test(`integrated Responses navigation restores only settled state (${continuation ? 'continuation' : 'first turn'}) and ignores obsolete completion`, async ({ t }) => {
@@ -6563,14 +6534,14 @@ for (const continuation of [false, true]) test(`integrated Responses navigation 
   await page.waitForFunction(() => window.navigationRequests.at(-1).signal.aborted);
   await page.getByRole('link', { name: 'Playground', exact: true }).click();
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
-  assert.equal(await page.getByLabel('Result for get_time').count(), 0, 'provisional calls never become retry targets');
+  await expect(page.getByLabel('Result for get_time'), 'provisional calls never become retry targets').toHaveCount(0);
   if (continuation) {
-    assert.equal(await page.getByLabel('Result for get_weather').inputValue(), edited);
-    assert.equal(await page.locator('.tool-call-row pre').innerText(), '{"location":"Oslo"}');
+    await expect(page.getByLabel('Result for get_weather')).toHaveValue(edited);
+    await expect.poll(() => page.locator('.tool-call-row pre').innerText()).toBe('{"location":"Oslo"}');
     await results.click();
   } else {
-    assert.equal(await results.count(), 0);
-    assert.equal(await page.locator('#sendBtn').isEnabled(), true);
+    await expect(results).toHaveCount(0);
+    await expect(page.locator('#sendBtn')).toBeEnabled();
     await page.locator('#sendBtn').click();
   }
   await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
@@ -6583,16 +6554,15 @@ for (const continuation of [false, true]) test(`integrated Responses navigation 
   await page.evaluate(async () => {
     window.navigationBody.enqueue(new TextEncoder().encode('data: {"type":"response.completed","response":{"output":[{"type":"function_call","id":"obsolete-item","call_id":"obsolete-call","name":"obsolete_tool","arguments":"{}"}]}}\n\n'));
     window.navigationBody.close();
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
   });
-  assert.equal(await page.locator('#test-output').innerText(), 'Current navigation answer');
-  assert.equal(await results.count(), 0);
-  assert.equal(await page.locator('.pg-response-route .msg').innerText(), continuation
+  await pageSettled(page);
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('Current navigation answer');
+  await expect(results).toHaveCount(0);
+  await expect.poll(() => page.locator('.pg-response-route .msg').innerText()).toBe(continuation
     ? '200 OK — original request settings; edits apply to the next request.' : '200 OK');
 });
 
-for (const endpoint of ['chat', 'responses']) sessionShellTest(`integrated key replacement stops the owning ${endpoint} auto-tool loop`, async ({ t }) => {
+for (const endpoint of ['chat', 'responses']) test(`integrated key replacement stops the owning ${endpoint} auto-tool loop`, async ({ t }) => {
     const page = await session(t, { 'test-endpoint': endpoint, 'test-model': 'fixture-model' });
     await openPlayground(page);
     await page.getByText('Choices reflect public discovery for this API.').waitFor();
@@ -6605,16 +6575,16 @@ for (const endpoint of ['chat', 'responses']) sessionShellTest(`integrated key r
     await page.waitForFunction(() => window.pendingRequests.length === 2);
     await addPlaygroundKey(page, formatAccessToken('ik', '3'.repeat(26), 'd'.repeat(43)));
     await page.getByText('Choices reflect public discovery for this API.').waitFor();
-    assert.equal(await page.evaluate(() => window.pendingRequests[1].signal.aborted), true);
+    await expect.poll(() => page.evaluate(() => window.pendingRequests[1].signal.aborted)).toBe(true);
     await completeRequest(page, 1, toolReply);
-    assert.equal(await page.evaluate(() => window.pendingRequests.length), 2, 'no old-key automatic round');
+    await expect.poll(() => page.evaluate(() => window.pendingRequests.length), 'no old-key automatic round').toBe(2);
     await assertPlaygroundCleared(page);
     await page.locator('#test-prompt').fill('Fresh key request');
     await page.locator('#sendBtn').click();
     await page.waitForFunction(() => window.pendingRequests.length === 3);
     const answer = endpoint === 'responses' ? { output: [{ type: 'message', content: [{ type: 'output_text', text: 'New key answer' }] }] } : { choices: [{ message: { role: 'assistant', content: 'New key answer' } }] };
     await completeRequest(page, 2, answer);
-    assert.equal(await page.locator('#test-output').innerText(), 'New key answer');
+    await expect.poll(() => page.locator('#test-output').innerText()).toBe('New key answer');
 });
 
 for (const endpoint of ['chat', 'responses']) test(`integrated ${endpoint} consumes manual result edits before a reused call id`, async ({ t }) => {
@@ -6632,7 +6602,7 @@ for (const endpoint of ['chat', 'responses']) test(`integrated ${endpoint} consu
   await result.fill('{"edited":"only the first call"}');
   await page.locator('.tool-send-results').click();
   await page.waitForFunction(() => document.querySelector('.pg-response-route .msg')?.textContent === 'Respond with tool results below' && document.querySelector('.tool-call-row pre')?.textContent.includes('Lima'));
-  assert.equal(JSON.parse(await result.inputValue()).location, 'Lima', 'a successfully consumed edit cannot refill a different call with the same id');
+  await expect(async () => assert.equal(JSON.parse(await result.inputValue()).location, 'Lima', 'a successfully consumed edit cannot refill a different call with the same id')).toPass();
   assert.equal(requests.length, 2);
   const submittedResult = endpoint === 'responses' ? requests[1].input.at(-1).output : requests[1].messages.at(-1).content;
   assert.equal(submittedResult, '{"edited":"only the first call"}');
@@ -6700,9 +6670,9 @@ for (const finish of ['manual', 'automatic', 'Stop', 'body error', 'navigation']
       await page.getByText('Choices reflect public discovery for this API.').waitFor();
     }
     await page.locator('.pg-response-route .msg').filter({ hasText: finish === 'body error' ? 'Synthetic reused-call body error' : 'Stopped' }).waitFor();
-    assert.equal(await page.locator('.tool-call-row pre').innerText(), '{"location":"Oslo"}');
-    assert.equal(await result.inputValue(), firstEdit, 'rollback restores the submitted Oslo edit, not either later form edit');
-    assert.equal(await page.locator('.pg-trace-link').count(), 0);
+    await expect.poll(() => page.locator('.tool-call-row pre').innerText()).toBe('{"location":"Oslo"}');
+    await expect(result, 'rollback restores the submitted Oslo edit, not either later form edit').toHaveValue(firstEdit);
+    await expect(page.locator('.pg-trace-link')).toHaveCount(0);
     await button.click();
   } else {
     await page.evaluate((output) => {
@@ -6729,11 +6699,10 @@ for (const finish of ['manual', 'automatic', 'Stop', 'body error', 'navigation']
   if (rollback && finish !== 'body error') await page.evaluate(async () => {
     window.reusedBodies[1].enqueue(new TextEncoder().encode('data: {"type":"response.completed","response":{"output":[{"type":"function_call","id":"obsolete-item","call_id":"reused-call","name":"obsolete_tool","arguments":"{}"}]}}\n\n'));
     window.reusedBodies[1].close();
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
   });
-  assert.equal(await page.locator('#test-output').innerText(), 'Current tool edits accepted');
-  assert.equal(await button.count(), 0, 'late obsolete events cannot restore either pending action');
+  await pageSettled(page);
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('Current tool edits accepted');
+  await expect(button, 'late obsolete events cannot restore either pending action').toHaveCount(0);
   assert.equal(initialResult.location, 'Lima', 'the incoming form initially generates its own Lima default even before it is edited');
   assert.equal(initialResult.edited, undefined);
 });
@@ -6763,12 +6732,12 @@ for (const equivalent of [false, true]) test(`ordinary Chat control edits preser
   const pendingPreview = await playgroundPreview(page);
   if (equivalent) {
     const wire = JSON.parse(await page.locator('.pg-preview-body').innerText());
-    assert.equal(await page.locator('#pg-top-logprobs').isDisabled(), true, 'an ignored parameter cannot be edited');
+    await expect(page.locator('#pg-top-logprobs'), 'an ignored parameter cannot be edited').toBeDisabled();
     for (const [id, value] of [['pg-temperature', '0.40'], ['pg-tags', ' playground ']]) {
       await page.locator(`#${id}`).fill(value);
-      assert.equal(await sendResults.count(), 1, `${id} changes no effective body or headers`);
-      assert.deepEqual(JSON.parse(await page.locator('.pg-preview-body').innerText()), wire);
-      assert.equal(await page.getByLabel('Result for get_weather').inputValue(), '{"edited":"pending result"}');
+      await expect(sendResults, `${id} changes no effective body or headers`).toHaveCount(1);
+      await expect(async () => assert.deepEqual(JSON.parse(await page.locator('.pg-preview-body').innerText()), wire)).toPass();
+      await expect(page.getByLabel('Result for get_weather')).toHaveValue('{"edited":"pending result"}');
     }
     await sendResults.click();
     await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
@@ -6776,16 +6745,16 @@ for (const equivalent of [false, true]) test(`ordinary Chat control edits preser
     return;
   }
   await page.locator('#pg-temperature').fill('0.7');
-  assert.deepEqual(await page.locator('.conversation-thread .turn-role').allTextContents(), ['user', 'assistant', 'tool', 'assistant'], 'only the unresolved user/tool-call exchange is removed');
-  assert.equal(await sendResults.count(), 0);
-  assert.equal(await page.locator('#test-prompt').inputValue(), 'Unresolved next exchange', 'an empty draft recovers the removed question');
-  assert.equal(await page.getByLabel('conversation', { exact: true }).isChecked(), true);
+  await expect.poll(() => page.locator('.conversation-thread .turn-role').allTextContents(), 'only the unresolved user/tool-call exchange is removed').toEqual(['user', 'assistant', 'tool', 'assistant']);
+  await expect(sendResults).toHaveCount(0);
+  await expect(page.locator('#test-prompt'), 'an empty draft recovers the removed question').toHaveValue('Unresolved next exchange');
+  await expect(page.getByLabel('conversation', { exact: true })).toBeChecked();
   await page.locator('#test-prompt').fill('Continue after the control edit');
   const preview = await playgroundPreview(page);
   assert.deepEqual(preview.messages, [...completed, { role: 'user', content: 'Continue after the control edit' }]);
   assert.equal(preview.temperature, 0.7);
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
-  assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview);
+  await expect(async () => assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview)).toPass();
   await page.getByRole('tab', { name: 'Response', exact: true }).click();
   await page.locator('#sendBtn').click();
   await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
@@ -6815,17 +6784,17 @@ test('pending Responses retains edited results and exact frozen wire across no-b
   const curl = await page.locator('#test-output').innerText();
   for (const id of ['pg-auto-run', 'pg-auto-run', 'test-stream', 'pg-trace']) {
     await page.locator(`#${id}`).click();
-    assert.equal(await sendResults.count(), 1, `${id} changes no frozen continuation bytes`);
-    assert.equal(await page.getByLabel('Result for get_weather').inputValue(), edit);
-    assert.deepEqual(JSON.parse(await page.locator('.pg-preview-body').innerText()), preview);
-    assert.equal(await page.locator('#test-output').innerText(), curl);
+    await expect(sendResults, `${id} changes no frozen continuation bytes`).toHaveCount(1);
+    await expect(page.getByLabel('Result for get_weather')).toHaveValue(edit);
+    await expect(async () => assert.deepEqual(JSON.parse(await page.locator('.pg-preview-body').innerText()), preview)).toPass();
+    await expect.poll(() => page.locator('#test-output').innerText()).toBe(curl);
   }
   for (const [id, value] of [['pg-temperature', '0.8'], ['pg-system', 'Frozen instructions stay original'], ['pg-project-id', 'another-project'], ['pg-tags', 'another-tag']]) {
     await page.locator(`#${id}`).fill(value);
-    assert.equal(await sendResults.count(), 1, `${id} changes no frozen continuation bytes`);
-    assert.equal(await page.getByLabel('Result for get_weather').inputValue(), edit);
-    assert.deepEqual(JSON.parse(await page.locator('.pg-preview-body').innerText()), preview);
-    assert.equal(await page.locator('#test-output').innerText(), curl);
+    await expect(sendResults, `${id} changes no frozen continuation bytes`).toHaveCount(1);
+    await expect(page.getByLabel('Result for get_weather')).toHaveValue(edit);
+    await expect(async () => assert.deepEqual(JSON.parse(await page.locator('.pg-preview-body').innerText()), preview)).toPass();
+    await expect.poll(() => page.locator('#test-output').innerText()).toBe(curl);
   }
   assert.deepEqual(curlBody(curl), preview.body);
   await sendResults.click();
@@ -6874,16 +6843,16 @@ for (const firstControl of ['pg-trace', 'test-stream']) for (const finish of ['S
   await sendResults.click();
   await page.getByRole('tab', { name: 'Raw', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('#test-output')?.textContent.includes('empty-continuation'));
-  assert.equal(await result.count(), 0, 'response.created has replaced provisional output, not the settled retry');
+  await expect(result, 'response.created has replaced provisional output, not the settled retry').toHaveCount(0);
   await page.locator(`#${firstControl}`).uncheck();
-  assert.equal(await page.evaluate(() => window.emptyRequests[1].signal.aborted), false, 'empty output does not unfreeze an active continuation');
+  await expect.poll(() => page.evaluate(() => window.emptyRequests[1].signal.aborted), 'empty output does not unfreeze an active continuation').toBe(false);
   await page.evaluate(() => window.emptyBody.enqueue(new TextEncoder().encode('data: {"type":"response.output_text.delta","delta":"Provisional text only"}\n\n')));
   await page.getByRole('tab', { name: 'Response', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('#test-output')?.textContent === 'Provisional text only');
   await page.locator(`#${firstControl === 'pg-trace' ? 'test-stream' : 'pg-trace'}`).uncheck();
-  assert.equal(await page.evaluate(() => window.emptyRequests[1].signal.aborted), false, 'text-only provisional frames do not unfreeze it either');
-  assert.deepEqual(JSON.parse(await page.locator('.pg-preview-body').innerText()), submitted, 'the active preview describes the original-settings request, not the deferred draft');
-  assert.equal(await page.getByRole('button', { name: 'Stop', exact: true }).count(), 1);
+  await expect.poll(() => page.evaluate(() => window.emptyRequests[1].signal.aborted), 'text-only provisional frames do not unfreeze it either').toBe(false);
+  await expect(async () => assert.deepEqual(JSON.parse(await page.locator('.pg-preview-body').innerText()), submitted, 'the active preview describes the original-settings request, not the deferred draft')).toPass();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(1);
   if (finish === 'Stop') await page.getByRole('button', { name: 'Stop', exact: true }).click();
   else if (finish === 'body error') await page.evaluate(() => window.emptyBody.error(new Error('Synthetic empty continuation error')));
   else if (finish === 'navigation') {
@@ -6898,11 +6867,11 @@ for (const firstControl of ['pg-trace', 'test-stream']) for (const finish of ['S
   await status.filter({ hasText: finish === 'completion' ? '200 OK' : finish === 'body error' ? 'Synthetic empty continuation error' : 'Stopped' }).waitFor();
   let next;
   if (finish !== 'completion') {
-    assert.equal(await result.inputValue(), edit);
+    await expect(result).toHaveValue(edit);
     next = JSON.parse(await page.locator('.pg-preview-body').innerText());
     assert.deepEqual(next, submitted, 'retry owns the settled opaque input and submitted edit despite the changed controls');
   } else {
-    assert.equal(await result.count(), 0);
+    await expect(result).toHaveCount(0);
     await page.locator('#test-prompt').fill('Next native prompt');
     next = JSON.parse(await page.locator('.pg-preview-body').innerText());
     assert.equal(next.body.stream, undefined, 'finished requests no longer freeze the next draft: unchecked Stream is omitted');
@@ -6912,7 +6881,7 @@ for (const firstControl of ['pg-trace', 'test-stream']) for (const finish of ['S
     assert.deepEqual(next.body.input.at(-1), { role: 'user', content: 'Next native prompt' });
   }
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
-  assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), next.body);
+  await expect(async () => assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), next.body)).toPass();
   await page.getByRole('tab', { name: 'Response', exact: true }).click();
   await (finish === 'completion' ? page.locator('#sendBtn') : sendResults).click();
   await status.filter({ hasText: '200 OK' }).waitFor();
@@ -6925,11 +6894,10 @@ for (const firstControl of ['pg-trace', 'test-stream']) for (const finish of ['S
   if (finish === 'Stop' || finish === 'navigation') await page.evaluate(async () => {
     window.emptyBody.enqueue(new TextEncoder().encode('data: {"type":"response.completed","response":{"output":[{"type":"function_call","id":"obsolete-item","call_id":"obsolete-call","name":"obsolete_tool","arguments":"{}"}]}}\n\n'));
     window.emptyBody.close();
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
   });
-  assert.equal(await page.locator('#test-output').innerText(), 'Current completion');
-  assert.equal(await sendResults.count(), 0);
+  await pageSettled(page);
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('Current completion');
+  await expect(sendResults).toHaveCount(0);
 });
 
 for (const control of ['pg-trace', 'test-stream']) for (const phase of ['created', 'text']) test(`Responses fresh first turn still invalidates ${control} changes during provisional ${phase} output`, async ({ t }) => {
@@ -6953,16 +6921,15 @@ for (const control of ['pg-trace', 'test-stream']) for (const phase of ['created
   await page.getByRole('tab', { name: 'Response', exact: true }).click();
   if (phase === 'text') await page.waitForFunction(() => document.querySelector('#test-output')?.textContent === 'Fresh partial text');
   await page.locator(`#${control}`).uncheck();
-  assert.equal(await page.evaluate(() => window.firstTurnSignal.aborted), true, 'a fresh request is not a frozen continuation');
+  await expect.poll(() => page.evaluate(() => window.firstTurnSignal.aborted), 'a fresh request is not a frozen continuation').toBe(true);
   await page.evaluate(async () => {
     window.firstTurnBody.enqueue(new TextEncoder().encode('data: {"type":"response.completed","response":{"output":[{"type":"message","content":[{"type":"output_text","text":"Obsolete first turn"}]}]}}\n\n'));
     window.firstTurnBody.close();
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
   });
+  await pageSettled(page);
   await assertPlaygroundCleared(page);
-  assert.equal(await page.getByRole('button', { name: 'Stop', exact: true }).count(), 0);
-  assert.equal(await page.locator('#sendBtn').isEnabled(), true);
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
+  await expect(page.locator('#sendBtn')).toBeEnabled();
 });
 
 for (const endpoint of ['chat', 'responses']) for (const stage of ['first', 'manual', 'automatic']) test(`${endpoint} Auto-run off during held ${stage} round finishes it without another automatic request`, async ({ t }) => {
@@ -7003,8 +6970,8 @@ for (const endpoint of ['chat', 'responses']) for (const stage of ['first', 'man
   const held = stage === 'first' ? 0 : 1;
   await page.waitForFunction((held) => window.autoRequests.length === held + 1, held);
   await page.locator('#pg-auto-run').uncheck();
-  assert.equal(await page.evaluate((held) => window.autoSignals[held].aborted, held), false, 'Auto-run is not cancellation');
-  assert.equal(await page.getByRole('button', { name: 'Stop', exact: true }).count(), 1, 'the current request remains running');
+  await expect.poll(() => page.evaluate((held) => window.autoSignals[held].aborted, held), 'Auto-run is not cancellation').toBe(false);
+  await expect(page.getByRole('button', { name: 'Stop', exact: true }), 'the current request remains running').toHaveCount(1);
   const call = { id: `call-${held + 1}`, type: 'function', function: { name: 'get_weather', arguments: '{"location":"Lima"}' }, extra_content: { fixture: 'current-round' } };
   const native = { type: 'function_call', id: `item-${held + 1}`, call_id: call.id, name: call.function.name, arguments: call.function.arguments, extra_content: call.extra_content };
   await page.evaluate(({ held, endpoint, call, native }) => {
@@ -7013,9 +6980,9 @@ for (const endpoint of ['chat', 'responses']) for (const stage of ['first', 'man
     window.autoBodies[held].close();
   }, { held, endpoint, call, native });
   await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ state: 'hidden' });
-  assert.equal(await page.evaluate(() => window.autoRequests.length), held + 1, 'no subsequent auto round starts');
-  assert.equal(await page.evaluate((held) => window.autoSignals[held].aborted, held), false);
-  assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Lima', 'the current round survives');
+  await expect.poll(() => page.evaluate(() => window.autoRequests.length), 'no subsequent auto round starts').toBe(held + 1);
+  await expect.poll(() => page.evaluate((held) => window.autoSignals[held].aborted, held)).toBe(false);
+  await expect(async () => assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Lima', 'the current round survives')).toPass();
   const edit = '{"edited":"manual Lima after Auto-run off"}';
   await page.getByLabel('Result for get_weather').fill(edit);
   const preview = await playgroundPreview(page);
@@ -7040,9 +7007,9 @@ test('Chat automatic tools retain the complete settled conversation after the fi
   await openPlayground(page);
   await page.locator('#sendBtn').click();
   await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
-  assert.equal(await page.getByLabel('conversation', { exact: true }).isChecked(), true);
-  assert.deepEqual(await page.locator('.conversation-thread .turn-role').allTextContents(), ['user', 'assistant', 'tool', 'assistant']);
-  assert.equal(await page.locator('.conversation-thread .turn-assistant').last().innerText(), 'Assistant\n\nAutomatic tools finished');
+  await expect(page.getByLabel('conversation', { exact: true })).toBeChecked();
+  await expect.poll(() => page.locator('.conversation-thread .turn-role').allTextContents()).toEqual(['user', 'assistant', 'tool', 'assistant']);
+  await expect.poll(() => page.locator('.conversation-thread .turn-assistant').last().innerText()).toBe('Assistant\n\nAutomatic tools finished');
   await page.locator('#test-prompt').fill('Continue the completed tool conversation');
   await page.locator('#sendBtn').click();
   await page.waitForFunction(() => document.querySelector('.pg-response-route .msg')?.textContent === '200 OK');
@@ -7063,21 +7030,21 @@ test('integrated Chat stores no System bubble and sends the latest System with i
   await page.locator('#pg-system').fill('Original instruction');
   await page.locator('#sendBtn').click();
   await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
-  assert.equal(await page.locator('.turn-system').count(), 0, 'System is a current request control, not a stored turn');
+  await expect(page.locator('.turn-system'), 'System is a current request control, not a stored turn').toHaveCount(0);
   await page.locator('#pg-system').fill('Latest instruction');
   await page.locator('#test-prompt').fill('Please use a tool');
   let preview = await playgroundPreview(page);
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
-  assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview);
+  await expect(async () => assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview)).toPass();
   await page.getByRole('tab', { name: 'Response', exact: true }).click();
   await page.locator('#sendBtn').click();
   await page.locator('.tool-send-results').waitFor();
   assert.deepEqual(requests[1], preview);
-  assert.equal(await page.locator('.turn-system').count(), 0);
+  await expect(page.locator('.turn-system')).toHaveCount(0);
   await page.getByLabel('Result for get_weather').fill('{"edited":"tool result"}');
   preview = await playgroundPreview(page);
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
-  assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview);
+  await expect(async () => assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview)).toPass();
   await page.getByRole('tab', { name: 'Response', exact: true }).click();
   await page.locator('.tool-send-results').click();
   await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
@@ -7088,7 +7055,7 @@ test('integrated Chat stores no System bubble and sends the latest System with i
   ]);
   assert.deepEqual(requests[2].messages.at(-2).tool_calls, [call]);
   assert.deepEqual(requests[2].messages.at(-1), { role: 'tool', tool_call_id: 'call-system', content: '{"edited":"tool result"}' });
-  assert.equal(await page.locator('.turn-system').count(), 0);
+  await expect(page.locator('.turn-system')).toHaveCount(0);
 });
 
 for (const edit of ['prompt', 'parameter']) test(`integrated structured schema survives a ${edit} edit and modified example label`, async ({ t }) => {
@@ -7097,15 +7064,15 @@ for (const edit of ['prompt', 'parameter']) test(`integrated structured schema s
   const schema = await page.locator('#pg-schema').inputValue();
   if (edit === 'prompt') await page.locator('#test-prompt').fill('An edited structured prompt');
   else await page.locator('#pg-temperature').fill('0.37');
-  assert.equal(await page.locator('#example-select').inputValue(), 'structured-output');
-  assert.equal(await page.locator('#example-select option:checked').innerText(), 'Structured output (modified)');
-  assert.equal(await page.locator('#pg-example-status').innerText(), edit === 'prompt' ? 'Custom · based on Structured output' : 'Structured output');
-  assert.equal(await page.locator('#pg-json').isChecked(), true);
-  assert.equal(await page.locator('#pg-schema').inputValue(), schema);
+  await expect(page.locator('#example-select')).toHaveValue('structured-output');
+  await expect.poll(() => page.locator('#example-select option:checked').innerText()).toBe('Structured output (modified)');
+  await expect.poll(() => page.locator('#pg-example-status').innerText()).toBe(edit === 'prompt' ? 'Custom · based on Structured output' : 'Structured output');
+  await expect(page.locator('#pg-json')).toBeChecked();
+  await expect(page.locator('#pg-schema')).toHaveValue(schema);
   const preview = await playgroundPreview(page);
   assert.deepEqual(preview.response_format.json_schema, JSON.parse(schema));
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
-  assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview);
+  await expect(async () => assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview)).toPass();
   await page.route('**/v1/chat/completions', (route) => {
     assert.deepEqual(route.request().postDataJSON(), preview);
     return route.fulfill({ json: { choices: [{ message: { content: '{"fixture":true}' } }] } });
@@ -7155,13 +7122,12 @@ test('empty dashboard tables describe themselves and keep their messages inside 
   await page.route('**/control/v1/events?*', (route) => route.fulfill({ json: { data: [] } }));
 
   for (const [path, title, refusals, tab] of [
-    // With user management on Observability opens on the requests.
-    ['/observability/', userManagement ? 'No requests yet' : 'No traces yet', 0],
+    ['/observability/', 'No requests yet', 0],
     ['/usage/', 'No usage yet', 0],
     ['/events/?resourceId=empty-layout-fixture', 'No events in this window', 0],
     ['/models/', 'No public model IDs', 0, 'Models'],
     ['/models/', 'No routers yet', 0, 'Routing'],
-    ...(userManagement ? [['/usage/', 'No provider calls yet', 7]] : []),
+    ['/usage/', 'No provider calls yet', 7],
   ]) {
     rejected = refusals;
     await page.goto(new URL(path, base).href);
@@ -7294,7 +7260,7 @@ test('view-specific download contracts retain grouping, stable CSV columns, form
   }
 });
 
-sessionShellTest('refused requests show their status, code, key and what to do, filter as errors, and explain an empty Usage page', async ({ t }) => {
+test('refused requests show their status, code, key and what to do, filter as errors, and explain an empty Usage page', async ({ t }) => {
   const page = await session(t);
   const zero = { inputTokens: 0, outputTokens: 0, nonCachedInputTokens: 0, cachedInputTokens: 0, cacheCreationInputTokens: 0, reasoningOutputTokens: 0, totalTokens: 0, costUsd: 0 };
   const refused = {
@@ -7375,46 +7341,46 @@ sessionShellTest('refused requests show their status, code, key and what to do, 
   const refusedRow = page.getByRole('row', { name: /refused 404 not_found/ });
   await refusedRow.waitFor();
   // Every span of the errored traces: from the mixed trace's start to the refused one's end.
-  // With user management the page reads the workspace chosen, the Default one.
-  assert.deepEqual(callQueries[0], { kind: 'gateway_request_outcome', since: mixed.startedAt, until: refused.endedAt, limit: '200', ...(userManagement ? { workspaceId: 'ws_default' } : {}) });
+  // The page reads the workspace chosen, the Default one.
+  assert.deepEqual(callQueries[0], { kind: 'gateway_request_outcome', since: mixed.startedAt, until: refused.endedAt, limit: '200', workspaceId: 'ws_default' });
   await page.getByRole('columnheader', { name: /Model alias/ }).waitFor();
   const llmCalls = (await page.getByRole('columnheader').allInnerTexts()).findIndex((name) => new RegExp(`^${CALLS_WORD}`, 'i').test(name));
-  assert.equal(await refusedRow.getByRole('cell').nth(llmCalls).innerText(), '0', 'a refused trace made no LLM call');
-  assert.equal(await page.getByRole('row', { name: /fixture-alias/ }).getByRole('cell').nth(llmCalls).innerText(), '2');
+  await expect.poll(() => refusedRow.getByRole('cell').nth(llmCalls).innerText(), 'a refused trace made no LLM call').toBe('0');
+  await expect.poll(() => page.getByRole('row', { name: /fixture-alias/ }).getByRole('cell').nth(llmCalls).innerText()).toBe('2');
   const mixedRow = page.getByRole('row', { name: /mixed-alias/ });
   await mixedRow.getByRole('cell').nth(llmCalls).getByText('2', { exact: true }).waitFor();
-  assert.equal(await mixedRow.getByText('refused', { exact: true }).count(), 0, 'a trace that made provider calls is not named as refused');
+  await expect(mixedRow.getByText('refused', { exact: true }), 'a trace that made provider calls is not named as refused').toHaveCount(0);
   const failed = page.locator('.stat-tile').filter({ hasText: /^Failed/ });
-  assert.equal(await failed.locator('.stat-value').innerText(), '2');
+  await expect.poll(() => failed.locator('.stat-value').innerText()).toBe('2');
 
   const errorsOnly = page.getByRole('button', { name: 'Errors only', exact: true });
   await errorsOnly.click();
-  await page.waitForURL(/status=error/);
+  await page.waitForURL((url) => url.searchParams.get('status') === 'error');
   await page.getByRole('row', { name: /fixture-alias/ }).waitFor({ state: 'detached' });
-  assert.equal(await errorsOnly.getAttribute('aria-pressed'), 'true');
+  await expect(errorsOnly).toHaveAttribute('aria-pressed', 'true');
   assert.equal(statuses.at(-1), 'error');
-  assert.equal(await page.getByRole('button', { name: /status: error/ }).count(), 0, 'the toggle stands for the status filter');
+  await expect(page.getByRole('button', { name: /status: error/ }), 'the toggle stands for the status filter').toHaveCount(0);
 
   await refusedRow.click();
   const drawer = page.getByRole('dialog', { name: 'Refused · 404 not_found' });
   await drawer.getByRole('heading', { name: 'Refused', exact: true }).waitFor();
   await drawer.locator('.kv').filter({ hasText: 'my-laptop' }).waitFor();
-  assert.match(await drawer.locator('.card').filter({ hasText: 'Refused' }).innerText(), /HTTP status\s+404\s+Code\s+not_found\s+API\s+chat_completions\s+Key\s+my-laptop/);
+  await expect(drawer.locator('.card').filter({ hasText: 'Refused' })).toHaveText(/HTTP status\s+404\s+Code\s+not_found\s+API\s+chat_completions\s+Key\s+my-laptop/, { useInnerText: true });
   // What to do: every cause a 404 stands for, the pages that fix them and the guide.
   const help = drawer.locator('.card').filter({ hasText: 'Refused' }).locator('.what-to-do');
   await help.getByText(/no route or resource at this path: for example a wrong URL path, or a model group that is not installed/).waitFor();
-  assert.equal(await help.getByRole('link', { name: 'Open Models', exact: true }).getAttribute('href'), '/models/');
-  assert.equal(await help.getByRole('link', { name: 'Open Providers', exact: true }).getAttribute('href'), '/providers/');
-  assert.equal(await help.getByRole('link', { name: /^Errors guide/ }).getAttribute('href'), '/docs/errors-and-limits/');
-  assert.equal(await drawer.getByRole('heading', { name: 'Models', exact: true }).count(), 0, 'no model table for a refusal');
-  assert.equal(await drawer.getByRole('heading', { name: 'Tools Used', exact: true }).count(), 0);
-  assert.equal(await drawer.getByRole('heading', { name: 'Tokens', exact: true }).count(), 0, 'no token breakdown for a refusal');
-  assert.equal(await drawer.locator('.stat-tile').filter({ hasText: new RegExp(`^${CALLS_WORD}`) }).locator('.stat-value').innerText(), '0');
+  await expect(help.getByRole('link', { name: 'Open Models', exact: true })).toHaveAttribute('href', '/models/');
+  await expect(help.getByRole('link', { name: 'Open Providers', exact: true })).toHaveAttribute('href', '/providers/');
+  await expect(help.getByRole('link', { name: /^Errors guide/ })).toHaveAttribute('href', '/docs/errors-and-limits/');
+  await expect(drawer.getByRole('heading', { name: 'Models', exact: true }), 'no model table for a refusal').toHaveCount(0);
+  await expect(drawer.getByRole('heading', { name: 'Tools Used', exact: true })).toHaveCount(0);
+  await expect(drawer.getByRole('heading', { name: 'Tokens', exact: true }), 'no token breakdown for a refusal').toHaveCount(0);
+  await expect.poll(() => drawer.locator('.stat-tile').filter({ hasText: new RegExp(`^${CALLS_WORD}`) }).locator('.stat-value').innerText()).toBe('0');
   // The drawer reads only the instants its refusals began at.
   assert.deepEqual(callQueries.at(-1), { kind: 'gateway_request_outcome', search: 'trace-refused', since: refused.startedAt, until: refused.startedAt, limit: '200' });
   await drawer.getByRole('tab', { name: CALLS_TAB, exact: true }).click();
   await drawer.locator('dd').getByText('Refused · 404 not_found', { exact: true }).waitFor();
-  assert.equal(await drawer.getByText(/Text not captured/).count(), 0, 'a refusal never asks for text capture');
+  await expect(drawer.getByText(/Text not captured/), 'a refusal never asks for text capture').toHaveCount(0);
   await drawer.locator('.what-to-do').getByRole('link', { name: 'Open Models', exact: true }).waitFor();
   await drawer.getByRole('tab', { name: 'Timeline', exact: true }).click();
   await drawer.locator('.timeline-label').filter({ hasText: 'Refused · 404 not_found' }).waitFor();
@@ -7425,15 +7391,15 @@ sessionShellTest('refused requests show their status, code, key and what to do, 
   const mixedDrawer = page.getByRole('dialog', { name: 'mixed-alias' });
   const budget = mixedDrawer.locator('.card').filter({ hasText: 'Refused' }).locator('.what-to-do');
   await budget.getByText(/A spending budget that applies to this key refused the request/).waitFor();
-  assert.equal(await budget.getByRole('link', { name: 'Open the key', exact: true }).getAttribute('href'), '/api-keys/?key=key-laptop');
+  await expect(budget.getByRole('link', { name: 'Open the key', exact: true })).toHaveAttribute('href', '/api-keys/?key=key-laptop');
   await mixedDrawer.getByRole('tab', { name: CALLS_TAB, exact: true }).click();
   await mixedDrawer.getByRole('button', { name: /fixture-rejected/ }).click();
   const providerHelp = mixedDrawer.locator('.obs-tabpane .what-to-do');
   await providerHelp.getByText(/The provider did not accept the credential the call was sent with/).waitFor();
-  assert.equal(await providerHelp.getByRole('link', { name: 'Open Providers', exact: true }).getAttribute('href'), '/providers/');
+  await expect(providerHelp.getByRole('link', { name: 'Open Providers', exact: true })).toHaveAttribute('href', '/providers/');
   await mixedDrawer.getByRole('button', { name: /fixture-served/ }).click();
   await mixedDrawer.locator('dd').getByText('fixture-served', { exact: true }).waitFor();
-  assert.equal(await mixedDrawer.locator('.what-to-do').count(), 0, 'a served call has nothing to do');
+  await expect(mixedDrawer.locator('.what-to-do'), 'a served call has nothing to do').toHaveCount(0);
   await mixedDrawer.getByRole('button', { name: 'Close drawer', exact: true }).click();
 
   await page.route('**/observability/v1/usage?*', (route) => {
@@ -7457,16 +7423,16 @@ sessionShellTest('refused requests show their status, code, key and what to do, 
   await page.getByRole('heading', { name: 'No provider calls yet', exact: true }).waitFor();
   await page.getByText('7 requests reached the gateway and were refused before any provider call.').waitFor();
   await page.getByRole('link', { name: 'See why in Observability', exact: true }).waitFor();
-  assert.equal(await page.locator('.stat-tile').filter({ hasText: /^Refused \(30 days\)/ }).locator('.stat-value').innerText(), '7');
+  await expect.poll(() => page.locator('.stat-tile').filter({ hasText: /^Refused \(30 days\)/ }).locator('.stat-value').innerText()).toBe('7');
   await page.locator('.groupby').getByRole('button', { name: 'Model alias', exact: true }).waitFor();
   await page.getByRole('columnheader', { name: /Model alias/ }).waitFor();
-  assert.equal(await page.getByText(/^Over time/).count(), 0, 'no chart of refusals alone');
+  await expect(page.getByText(/^Over time/), 'no chart of refusals alone').toHaveCount(0);
   await page.locator('.groupby').getByRole('button', { name: 'Tag', exact: true }).click();
   await page.locator('.stat-tile').filter({ hasText: /^Calls/ }).locator('.stat-value').getByText('3', { exact: true }).waitFor();
-  assert.equal(await page.getByRole('heading', { name: 'No provider calls yet', exact: true }).count(), 0, 'not while the window holds provider calls');
+  await expect(page.getByRole('heading', { name: 'No provider calls yet', exact: true }), 'not while the window holds provider calls').toHaveCount(0);
   await page.locator('.groupby').getByRole('button', { name: 'Model alias', exact: true }).click();
   await page.getByRole('link', { name: 'See why in Observability', exact: true }).click();
-  await page.waitForURL(/\/observability\/\?.*status=error/);
+  await page.waitForURL((url) => url.pathname === '/observability/' && url.searchParams.get('status') === 'error');
 });
 
 async function openOptimaTrace(page) {
@@ -7492,7 +7458,7 @@ async function openOptimaTrace(page) {
   const drawer = page.getByRole('dialog', { name: trace.title });
   await drawer.getByText(/Text not captured/).first().waitFor();
   const action = drawer.getByRole('button', { name: 'Create benchmark in Optima', exact: true });
-  assert.equal(await action.count(), 0);
+  await expect(action).toHaveCount(0);
   await drawer.getByRole('button', { name: /fixture-text/ }).click();
   await action.click();
   return page.getByRole('dialog', { name: 'Review task for Optima' });
@@ -7503,20 +7469,20 @@ test('Optima defaults to just one user message and resets extra fields on a chan
   const confirm = await interceptOptima(page);
   const review = await openOptimaTrace(page);
   const prompt = review.getByRole('textbox', { name: 'Prompt', exact: true });
-  assert.equal(await prompt.inputValue(), 'Second task');
+  await expect(prompt).toHaveValue('Second task');
   const model = review.getByLabel(/Include original model/);
   const system = review.getByLabel('Include system prompt');
   const answer = review.getByLabel('Use response as correct answer');
   for (const toggle of [model, system, answer]) {
-    assert.equal(await toggle.isChecked(), false);
+    await expect(toggle).not.toBeChecked();
     await toggle.check();
   }
   await review.getByLabel(/Include reasoning effort/).check();
   await review.getByLabel('User message').selectOption('0');
-  assert.equal(await prompt.inputValue(), 'First task');
-  assert.equal(await answer.count(), 0);
-  assert.equal(await system.isChecked(), false);
-  assert.equal(await model.isChecked(), false);
+  await expect(prompt).toHaveValue('First task');
+  await expect(answer).toHaveCount(0);
+  await expect(system).not.toBeChecked();
+  await expect(model).not.toBeChecked();
   await confirm({ source: 'observability', prompt: 'First task' });
 });
 
@@ -7528,24 +7494,24 @@ test('Optima sends only confirmed edits, the public model and optional effort, a
   await review.getByRole('textbox', { name: 'Prompt', exact: true }).fill('Approved question');
   await review.getByLabel('Include system prompt').check();
   const system = review.getByRole('textbox', { name: 'System prompt' });
-  assert.equal(await system.inputValue(), 'System prompt');
+  await expect(system).toHaveValue('System prompt');
   await system.fill('Approved instructions');
   const model = review.getByLabel(/Include original model.*fixture-public/);
   await model.check();
   const effort = review.getByLabel(/Include reasoning effort.*high/);
-  assert.equal(await effort.isChecked(), false);
+  await expect(effort).not.toBeChecked();
   await effort.check();
   await model.uncheck();
-  assert.equal(await effort.count(), 0);
+  await expect(effort).toHaveCount(0);
   await model.check();
-  assert.equal(await effort.isChecked(), false);
+  await expect(effort).not.toBeChecked();
   await effort.check();
   await review.getByLabel('Use response as correct answer').check();
-  assert.equal(await review.getByLabel('Answer criteria (optional)').count(), 0);
+  await expect(review.getByLabel('Answer criteria (optional)')).toHaveCount(0);
   const answer = review.getByRole('textbox', { name: /Correct answer/ });
-  assert.equal(await answer.inputValue(), 'Recorded answer');
+  await expect(answer).toHaveValue('Recorded answer');
   await answer.fill(' ');
-  assert.equal(await review.getByRole('button', { name: 'Send to Optima' }).isDisabled(), true);
+  await expect(review.getByRole('button', { name: 'Send to Optima' })).toBeDisabled();
   await answer.fill('Checked answer');
   await confirm({
     source: 'observability', prompt: 'Approved question', systemPrompt: 'Approved instructions',
@@ -7560,7 +7526,7 @@ test('Optima cancellation discards the edited task and a blocked popup can be re
   await review.getByLabel('Include system prompt').check();
   await review.getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Create benchmark in Optima', exact: true }).click();
-  assert.equal(await review.getByLabel('Include system prompt').isChecked(), false);
+  await expect(review.getByLabel('Include system prompt')).not.toBeChecked();
   await review.getByLabel('Answer criteria (optional)').fill('Keep it short');
   await page.evaluate(() => {
     const open = window.open;
@@ -7602,19 +7568,21 @@ test('the trace list and Usage count all of the input, cache included, name one 
   const row = page.getByRole('row', { name: /cached-alias/ });
   // Not 800, the input no cache read or wrote, beside a cached note larger than it.
   await row.getByRole('cell', { name: '18.5k (16.8k cached)', exact: true }).waitFor();
-  assert.equal(await tile('Input tokens').innerText(), '18.5k');
-  assert.match(await headStatus.innerText(), /^1 (trace|session) in (scope|this range)$/);
+  await expect.poll(() => tile('Input tokens').innerText()).toBe('18.5k');
+  await expect(headStatus).toHaveText(/^1 (trace|session) in (scope|this range)$/, { useInnerText: true });
   // Ended 50 seconds ago.
   await row.getByRole('cell', { name: 'just now', exact: true }).waitFor();
-  assert.match(await page.locator('.obs-banner').innerText(), /^Observability store degraded — 1 dropped event; (queue|backlog) 0 \/ 1000\./);
+  await expect(page.locator('.obs-banner')).toHaveText(/^Observability store degraded — 1 dropped event; (queue|backlog) 0 \/ 1000\./, { useInnerText: true });
 
   await page.goto(new URL('/usage/?groupBy=model', base).href);
   await page.getByRole('cell', { name: 'cached-alias', exact: true }).waitFor();
-  const headings = await page.getByRole('columnheader').allInnerTexts();
-  const cells = await page.getByRole('row', { name: /cached-alias/ }).getByRole('cell').allInnerTexts();
-  assert.equal(cells[headings.findIndex((heading) => /^Input tokens/i.test(heading))], '18500');
-  assert.equal(await tile('Input tokens').innerText(), '18.5k');
-  assert.match(await headStatus.innerText(), /^1 call in (scope|this range)$/);
+  await expect.poll(async () => {
+    const headings = await page.getByRole('columnheader').allInnerTexts();
+    const cells = await page.getByRole('row', { name: /cached-alias/ }).getByRole('cell').allInnerTexts();
+    return cells[headings.findIndex((heading) => /^Input tokens/i.test(heading))];
+  }).toBe('18500');
+  await expect.poll(() => tile('Input tokens').innerText()).toBe('18.5k');
+  await expect(headStatus).toHaveText(/^1 call in (scope|this range)$/, { useInnerText: true });
 });
 
 test('a trace drawer splits its tokens into cache read, cache write and fresh input, then output and reasoning', async ({ t }) => {
@@ -7671,10 +7639,10 @@ test('a trace drawer splits its tokens into cache read, cache write and fresh in
   assert.ok(Math.abs(segments[0].width - (free * 16_800) / 18_500) < 1.5, 'the cache read is its share of the input bar');
   assert.ok(Math.abs(segments[2].width - (free * 500) / 18_500) < 1.5, 'the fresh input is its share of the input bar');
   assert.equal(new Set(segments.map((segment) => segment.colour)).size, 6);
-  assert.equal(await card.locator('.token-bars').getAttribute('aria-hidden'), 'true', 'the table, not the bars, carries the counts');
-  assert.equal(await card.locator('thead th').first().evaluate((th) => getComputedStyle(th).borderBottomWidth), '1px', 'the headings keep their rule');
+  await expect(card.locator('.token-bars'), 'the table, not the bars, carries the counts').toHaveAttribute('aria-hidden', 'true');
+  await expect.poll(() => card.locator('thead th').first().evaluate((th) => getComputedStyle(th).borderBottomWidth), 'the headings keep their rule').toBe('1px');
   // No tile counts the input another way beside it.
-  assert.deepEqual(await drawer.locator('.stat-label').allInnerTexts(), [CALLS_WORD, 'Estimated cost', 'Response time', 'Tool calls']);
+  await expect.poll(() => drawer.locator('.stat-label').allInnerTexts()).toEqual([CALLS_WORD, 'Estimated cost', 'Response time', 'Tool calls']);
   if (shots) await drawer.screenshot({ path: `${shots}/trace-tokens-light.png`, animations: 'disabled' });
 
   // Each call has its own; a provider that does not report cache use says so, and its input is drawn whole.
@@ -7682,7 +7650,7 @@ test('a trace drawer splits its tokens into cache read, cache write and fresh in
   await drawer.getByRole('button', { name: /fixture-plain/ }).click();
   await card.getByText('Cache use was not reported.', { exact: true }).waitFor();
   assert.deepEqual(await rows(card), ['Input 300', 'Output 40']);
-  assert.deepEqual(await card.locator('.token-seg').evaluateAll((elements) => elements.map((element) => element.className)), ['token-seg tok-input', 'token-seg tok-response']);
+  await expect.poll(() => card.locator('.token-seg').evaluateAll((elements) => elements.map((element) => element.className))).toStrictEqual(['token-seg tok-input', 'token-seg tok-response']);
   if (shots) await card.screenshot({ path: `${shots}/trace-tokens-unreported.png`, animations: 'disabled' });
   await drawer.getByRole('button', { name: /fixture-cached/ }).click();
   await card.getByText('92% of the input was read from the cache, and 5% written to it.', { exact: true }).waitFor();
@@ -7694,9 +7662,9 @@ test('a trace drawer splits its tokens into cache read, cache write and fresh in
   await card.getByRole('cell', { name: '18,500', exact: true }).waitFor();
   await card.getByRole('heading', { name: 'Tokens', exact: true }).waitFor();
   for (const box of [card, card.locator('.tbl-scroll')])
-    assert.ok(await box.evaluate((element) => element.scrollWidth <= element.clientWidth), 'nothing in the card overflows it');
+    await expect.poll(() => box.evaluate((element) => element.scrollWidth <= element.clientWidth), 'nothing in the card overflows it').toBeTruthy();
   if (shots) await card.screenshot({ path: `${shots}/trace-tokens-390.png`, animations: 'disabled' });
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the page does not scroll sideways');
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the page does not scroll sideways').toBeTruthy();
   if (shots) {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.evaluate(() => localStorage.setItem('tokedex-theme', 'dark'));
@@ -7732,12 +7700,12 @@ test('a saved benchmark ranking shows the chosen variants by model identity and 
   const panel = page.getByRole('region', { name: 'Lowest cost per task' });
   await panel.getByText('Require an Intelligence Index of at least 40.').waitFor();
   const rows = panel.locator('tbody tr');
-  assert.deepEqual(await rows.first().locator('td').allInnerTexts(), ['Fixture Labs Sol\nhigh effort', '44.5', '$0.29', 'Ranked 1']);
-  assert.deepEqual(await rows.last().locator('td').allInnerTexts(), ['Fixture Labs Haiku\nNo reasoning', '25', '$0.01', 'Excluded']);
-  assert.equal(await panel.locator('.rt-card-head .chip').count(), 0);
-  assert.doesNotMatch(await panel.innerText(), /catalogue:/);
+  await expect.poll(() => rows.first().locator('td').allInnerTexts()).toEqual(['Fixture Labs Sol\nhigh effort', '44.5', '$0.29', 'Ranked 1']);
+  await expect.poll(() => rows.last().locator('td').allInnerTexts()).toEqual(['Fixture Labs Haiku\nNo reasoning', '25', '$0.01', 'Excluded']);
+  await expect(panel.locator('.rt-card-head .chip')).toHaveCount(0);
+  await expect(panel).not.toHaveText(/catalogue:/, { useInnerText: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.ok(await panel.evaluate((element) => element.getBoundingClientRect().right <= window.innerWidth));
+  await expect.poll(() => panel.evaluate((element) => element.getBoundingClientRect().right <= window.innerWidth)).toBeTruthy();
 });
 
 test('custom strategies an operator saved are explained in plain words, with how each ranked its router', async ({ t }) => {
@@ -7779,24 +7747,23 @@ test('custom strategies an operator saved are explained in plain words, with how
   await measured.getByText('Definition', { exact: true }).click();
   await measured.getByText('sha256:fixture', { exact: true }).waitFor();
   await measured.locator('pre').getByText(/maximumNativeAttempts/).waitFor();
-  assert.equal(await section.locator('input,textarea').count(), 0, 'the dashboard never changes a strategy');
+  await expect(section.locator('input,textarea'), 'the dashboard never changes a strategy').toHaveCount(0);
   if (shots) await section.screenshot({ path: `${shots}/routing-strategies.png`, animations: 'disabled' });
 
   await page.getByRole('button', { name: '+ New router', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'New router', exact: true });
   await dialog.getByRole('radio', { name: /^Custom strategy/ }).check();
-  assert.deepEqual(await dialog.getByLabel('Custom strategy to use').locator('option').allInnerTexts(), ['measured', 'priced'],
-    'every definition without errors, one that reads the Intelligence Index too');
+  await expect.poll(() => dialog.getByLabel('Custom strategy to use').locator('option').allInnerTexts(), 'every definition without errors, one that reads the Intelligence Index too').toEqual(['measured', 'priced']);
   await dialog.getByLabel('Model ID').fill('team/priced');
   for (const model of ['fixture-sol', 'fixture-haiku']) await dialog.getByRole('button', { name: `Add ${model}`, exact: true }).click();
   // measured reads the Intelligence Index, so each model is ranked at a variant; priced reads none.
   await dialog.getByLabel('Variant to rank fixture-sol at', { exact: true }).waitFor();
   await dialog.getByLabel('Custom strategy to use').selectOption('priced');
-  assert.equal(await dialog.getByLabel('Variant to rank fixture-sol at', { exact: true }).count(), 0);
+  await expect(dialog.getByLabel('Variant to rank fixture-sol at', { exact: true })).toHaveCount(0);
   await dialog.getByRole('status').getByRole('heading', { name: 'Fixture Labs Sol', exact: true }).waitFor();
   await dialog.getByText('Falls back on provider outages · up to 2 attempts', { exact: true }).waitFor();
   await dialog.getByRole('button', { name: 'Change', exact: true }).click();
-  assert.equal(await dialog.getByRole('checkbox', { name: 'Rate limited', exact: true }).count(), 0, 'only failures the strategy allows');
+  await expect(dialog.getByRole('checkbox', { name: 'Rate limited', exact: true }), 'only failures the strategy allows').toHaveCount(0);
   await deferRequests(page, '/control/compiled/model-groups/team-priced', 'PUT');
   await dialog.getByRole('button', { name: 'Create router', exact: true }).click();
   await page.waitForFunction(() => window.pendingRequests.length === 1);
@@ -7807,7 +7774,7 @@ test('custom strategies an operator saved are explained in plain words, with how
   assert.equal(body.maxRequestNativeAttempts, 2, 'capped by the definition');
 });
 
-for (const settleEarly of [false, true]) sessionShellTest(`Observability request-query edits compose while a prior navigation is held (${settleEarly ? 'promise settles before query commit' : 'promise waits for query commit'})`, async ({ t }) => {
+for (const settleEarly of [false, true]) test(`Observability request-query edits compose while a prior navigation is held (${settleEarly ? 'promise settles before query commit' : 'promise waits for query commit'})`, async ({ t }) => {
   const page = await session(t);
   const missing = '00000000-1111-4222-8333-444444444444';
   await page.route('**/observability/v1/status', (route) => route.fulfill({ json: { state: 'ok' } }));
@@ -7845,7 +7812,7 @@ for (const settleEarly of [false, true]) sessionShellTest(`Observability request
   await page.waitForURL((url) => url.searchParams.get('q') === 'new filter' && !url.searchParams.has('request'));
 });
 
-sessionShellTest('Observability text-search debounce preserves a request row opened before the filter commits', async ({ t }) => {
+test('Observability text-search debounce preserves a request row opened before the filter commits', async ({ t }) => {
   const page = await session(t);
   const requestId = '22222222-3333-4444-8555-666666666666';
   const traceId = 'trace-filter-selection';
@@ -7881,18 +7848,18 @@ sessionShellTest('Observability text-search debounce preserves a request row ope
   const drawer = page.getByRole('dialog', { name: 'Filter selection', exact: true });
   const requestsTab = drawer.getByRole('tab', { name: 'Requests', exact: true });
   await drawer.locator('.kv').getByText(requestId, { exact: true }).waitFor();
-  assert.equal(await requestsTab.getAttribute('aria-selected'), 'true');
-  assert.equal(new URL(page.url()).searchParams.get('q'), null, 'the row opens before the text filter commits');
+  await expect(requestsTab).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => new URL(page.url()).searchParams.get('q'), 'the row opens before the text filter commits').toBe(null);
   await page.clock.runFor(300);
   await page.waitForURL((url) => url.searchParams.get('q') === 'fixture-filter');
   const filtered = new URL(page.url());
   assert.equal(filtered.searchParams.get('trace'), traceId, 'debouncing keeps the open drawer');
   assert.equal(filtered.searchParams.get('request'), requestId, 'debouncing keeps the selected request');
-  assert.equal(await requestsTab.getAttribute('aria-selected'), 'true', 'the drawer stays on Requests after filtering');
+  await expect(requestsTab, 'the drawer stays on Requests after filtering').toHaveAttribute('aria-selected', 'true');
   await drawer.locator('.kv').getByText(requestId, { exact: true }).waitFor();
 });
 
-sessionShellTest('Observability ordinary text filtering replaces a selected request without repeating its lookup', async ({ t }) => {
+test('Observability ordinary text filtering replaces a selected request without repeating its lookup', async ({ t }) => {
   const page = await session(t);
   const missing = '11111111-2222-4333-8444-555555555555';
   const lookups = [];
@@ -7921,7 +7888,7 @@ sessionShellTest('Observability ordinary text filtering replaces a selected requ
   assert.deepEqual(lookups, [missing]);
 });
 
-sessionShellTest('Observability URL-query synchronization cannot overwrite typing at the first Sessions commit', async ({ t }) => {
+test('Observability URL-query synchronization cannot overwrite typing at the first Sessions commit', async ({ t }) => {
   const page = await session(t);
   const typed = '3f2a91c0-7b1e-4c2d-9a4f-0e8d6c5b4a39';
   await page.route('**/observability/v1/status', (route) => route.fulfill({ json: { state: 'ok' } }));
@@ -7938,11 +7905,13 @@ sessionShellTest('Observability URL-query synchronization cannot overwrite typin
   }, typed);
   await page.goto(new URL('/observability/?view=sessions&q=previous-filter', base).href);
   await page.waitForURL((url) => url.searchParams.get('q') === typed);
-  assert.equal(await page.getByRole('textbox', { name: 'Search sessions', exact: true }).inputValue(), typed);
+  await expect(page.getByRole('textbox', { name: 'Search sessions', exact: true })).toHaveValue(typed);
 });
 
-sessionShellTest('Observability lists requests, opens an id only on submission, says why one is not found, and hides amounts its reader may not see', async ({ t }) => {
+test('Observability lists requests, opens an id only on submission, says why one is not found, and hides amounts its reader may not see', async ({ t }) => {
   const page = await session(t);
+  // The search box waits before it filters: the test moves the page's clock past that.
+  await page.clock.install();
   const zero = { inputTokens: 0, outputTokens: 0, nonCachedInputTokens: 0, cachedInputTokens: 0, cacheCreationInputTokens: 0, reasoningOutputTokens: 0, totalTokens: 0 };
   const FOUND = '3f2a91c0-7b1e-4c2d-9a4f-0e8d6c5b4a39';
   const MISSING = '00000000-1111-4222-8333-444444444444';
@@ -7976,25 +7945,21 @@ sessionShellTest('Observability lists requests, opens an id only on submission, 
   await page.goto(new URL('/observability/', base).href);
   const row = page.getByRole('row', { name: /my-laptop/ }).first();
   await row.waitFor();
-  assert.match(await page.locator('.page-head [role="status"]').innerText(), /^2 requests in this range$/);
-  assert.equal(await page.getByRole('tab', { name: 'Requests', exact: true }).getAttribute('aria-selected'), 'true');
+  await expect(page.locator('.page-head [role="status"]')).toHaveText(/^2 requests in this range$/, { useInnerText: true });
+  await expect(page.getByRole('tab', { name: 'Requests', exact: true })).toHaveAttribute('aria-selected', 'true');
   const headings = await page.getByRole('columnheader').allInnerTexts();
   const cost = headings.findIndex((heading) => /^Cost/i.test(heading));
-  assert.equal(await row.getByRole('cell').nth(cost).innerText(), '—', 'a hidden amount is never $0.00');
+  await expect.poll(() => row.getByRole('cell').nth(cost).innerText(), 'a hidden amount is never $0.00').toBe('—');
   await page.getByRole('row', { name: /rate_limited/ }).waitFor();
-  assert.equal(await page.locator('.stat-tile').filter({ hasText: /^Estimated cost/ }).locator('.stat-value').innerText(), '—');
-  assert.equal(await page.locator('aside').getByRole('textbox').count(), 0, 'request lookup does not interrupt sidebar navigation');
+  await expect.poll(() => page.locator('.stat-tile').filter({ hasText: /^Estimated cost/ }).locator('.stat-value').innerText()).toBe('—');
+  await expect(page.locator('aside').getByRole('textbox'), 'request lookup does not interrupt sidebar navigation').toHaveCount(0);
   const finder = page.getByRole('textbox', { name: 'Search requests', exact: true });
   await page.getByText('You can also paste an SDK error message.', { exact: true }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Open request', exact: true }).count(), 0);
+  await expect(page.getByRole('button', { name: 'Open request', exact: true })).toHaveCount(0);
   if (shots) {
     await page.screenshot({ path: `${shots}/requests-view.png`, animations: 'disabled' });
     await chooseTheme(page, 'Dark');
     await page.locator('.app.theme-dark').waitFor();
-    await page.evaluate(async () => {
-      await new Promise(requestAnimationFrame);
-      await new Promise(requestAnimationFrame);
-    });
     await page.screenshot({ path: `${shots}/requests-view-dark.png`, animations: 'disabled' });
     await chooseTheme(page, 'Light');
     await page.locator('.app.theme-light').waitFor();
@@ -8010,33 +7975,33 @@ sessionShellTest('Observability lists requests, opens an id only on submission, 
   await finder.press('ControlOrMeta+A');
   await finder.press('ControlOrMeta+V');
   await page.getByRole('button', { name: 'Open request', exact: true }).waitFor();
-  await page.waitForTimeout(500); // Past the text-search debounce: an id must still await submission.
-  assert.equal(await finder.inputValue(), sdkError);
-  assert.equal(new URL(page.url()).searchParams.get('request'), null);
-  assert.equal(await page.getByRole('dialog', { name: 'fixture-alias' }).count(), 0);
+  // Past the text-search debounce: an id must still await submission.
+  await page.clock.fastForward(5_000);
+  await settled(page);
+  await expect(finder).toHaveValue(sdkError);
+  await expect.poll(() => new URL(page.url()).searchParams.get('request')).toBe(null);
+  await expect(page.getByRole('dialog', { name: 'fixture-alias' })).toHaveCount(0);
   assert.deepEqual(lookups, [], 'pasting a request id does not look it up');
   if (shots) await page.screenshot({ path: `${shots}/request-search-ready.png`, animations: 'disabled' });
   await finder.press('Enter');
-  await page.waitForURL(new RegExp(`trace=trace-of-${FOUND}.*request=${FOUND}|request=${FOUND}.*trace=trace-of-${FOUND}`));
+  await page.waitForURL((url) => url.searchParams.get('trace') === `trace-of-${FOUND}` && url.searchParams.get('request') === FOUND);
   const drawer = page.getByRole('dialog', { name: 'fixture-alias' });
   await drawer.getByRole('tab', { name: 'Requests', exact: true }).waitFor();
-  assert.equal(await drawer.getByRole('tab', { name: 'Requests', exact: true }).getAttribute('aria-selected'), 'true', 'the drawer opens on the request');
+  await expect(drawer.getByRole('tab', { name: 'Requests', exact: true }), 'the drawer opens on the request').toHaveAttribute('aria-selected', 'true');
   await drawer.locator('.kv').getByText(FOUND, { exact: true }).waitFor();
   await drawer.locator('.kv').getByRole('button', { name: /Copy id/ }).waitFor();
-  assert.equal(await drawer.locator('.obs-tabpane .stat-tile').filter({ hasText: /^Estimated cost/ }).locator('.stat-value').innerText(), '—');
+  await expect.poll(() => drawer.locator('.obs-tabpane .stat-tile').filter({ hasText: /^Estimated cost/ }).locator('.stat-value').innerText()).toBe('—');
   if (shots) await drawer.screenshot({ path: `${shots}/found-request.png`, animations: 'disabled' });
   await drawer.getByRole('button', { name: 'Close drawer', exact: true }).click();
   await page.waitForURL((url) => !url.searchParams.has('trace'));
-  await page.waitForTimeout(500); // A pending search debounce must not restore the old filter.
-  assert.equal(new URL(page.url()).searchParams.get('q'), null, 'opening a request clears the previous text filter');
-  assert.equal(new URL(page.url()).searchParams.get('request'), null);
-  assert.equal(await finder.inputValue(), '', 'the search input and URL reset together');
+  // A pending search debounce must not restore the old filter.
+  await page.clock.fastForward(5_000);
+  await settled(page);
+  await expect.poll(() => new URL(page.url()).searchParams.get('q'), 'opening a request clears the previous text filter').toBe(null);
+  await expect.poll(() => new URL(page.url()).searchParams.get('request')).toBe(null);
+  await expect(finder, 'the search input and URL reset together').toHaveValue('');
   if (shots) {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.evaluate(async () => {
-      await new Promise(requestAnimationFrame);
-      await new Promise(requestAnimationFrame);
-    });
     await page.screenshot({ path: `${shots}/requests-view-mobile.png`, animations: 'disabled' });
     await page.setViewportSize({ width: 1280, height: 720 });
   }
@@ -8044,16 +8009,13 @@ sessionShellTest('Observability lists requests, opens an id only on submission, 
   // A typed id also waits, and the visible action offers the same lookup as Enter.
   await finder.fill(MISSING);
   await page.getByRole('button', { name: 'Open request', exact: true }).waitFor();
-  await page.waitForTimeout(500);
-  assert.equal(await finder.inputValue(), MISSING);
-  assert.equal(new URL(page.url()).searchParams.get('request'), null);
+  await page.clock.fastForward(5_000);
+  await settled(page);
+  await expect(finder).toHaveValue(MISSING);
+  await expect.poll(() => new URL(page.url()).searchParams.get('request')).toBe(null);
   assert.deepEqual(lookups, [FOUND], 'typing a request id does not look it up');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(async () => {
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
-  });
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the request search fits a phone viewport');
+  await expect.poll(() => page.evaluate(() => window.innerWidth === 390 && document.documentElement.scrollWidth <= window.innerWidth), 'the request search fits a phone viewport').toBe(true);
   if (shots) await page.screenshot({ path: `${shots}/request-search-mobile.png`, animations: 'disabled' });
   await page.getByRole('button', { name: 'Open request', exact: true }).click();
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -8073,9 +8035,9 @@ sessionShellTest('Observability lists requests, opens an id only on submission, 
   await page.getByRole('button', { name: 'Dismiss', exact: true }).last().click();
   await finder.fill('not an id');
   await page.waitForURL((url) => url.searchParams.get('q') === 'not an id');
-  assert.equal(await page.getByRole('button', { name: 'Open request', exact: true }).count(), 0);
+  await expect(page.getByRole('button', { name: 'Open request', exact: true })).toHaveCount(0);
   await finder.press('Enter');
-  assert.equal(new URL(page.url()).searchParams.get('request'), null);
+  await expect.poll(() => new URL(page.url()).searchParams.get('request')).toBe(null);
   assert.equal(lookups.length, 3, 'ordinary text is not looked up as a request id');
 
   // In the Sessions view a pasted UUID is searched for: a coding client's session id is one too.
@@ -8091,10 +8053,9 @@ sessionShellTest('Observability lists requests, opens an id only on submission, 
     observer.observe(document.body, { subtree: true, childList: true, attributes: true });
   }, FOUND);
   await page.getByRole('tab', { name: 'Sessions', exact: true }).click();
-  await page.waitForURL(/view=sessions/);
-  await page.waitForURL(new RegExp(`q=${FOUND}`));
-  assert.equal(new URL(page.url()).searchParams.get('request'), null);
-  assert.equal(await page.getByRole('button', { name: 'Open request', exact: true }).count(), 0);
+  await page.waitForURL((url) => url.searchParams.get('view') === 'sessions' && url.searchParams.get('q') === FOUND);
+  await expect.poll(() => new URL(page.url()).searchParams.get('request')).toBe(null);
+  await expect(page.getByRole('button', { name: 'Open request', exact: true })).toHaveCount(0);
 
   // Shared request links still open directly, without submitting a search.
   await page.goto(new URL(`/observability/?request=${FOUND}`, base).href);
@@ -8163,7 +8124,7 @@ function conversationReply(endpoint, stream, tool, text, request) {
 async function assertConversationPreview(page) {
   const preview = await playgroundPreview(page);
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
-  assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview);
+  await expect(async () => assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview)).toPass();
   await page.getByRole('tab', { name: 'Response', exact: true }).click();
   return preview;
 }
@@ -8174,18 +8135,17 @@ test('Playground fresh-store model autofill keeps the default example unmodified
   if (shots) await page.setViewportSize({ width: 1280, height: 900 });
   await openPlayground(page);
   await page.waitForFunction(() => document.querySelector('#test-model')?.value === 'fixture-model');
-  assert.equal(await page.locator('#example-select').inputValue(), 'simple-chat');
-  assert.equal(await page.locator('#example-select option:checked').innerText(), 'Simple chat');
+  await expect(page.locator('#example-select')).toHaveValue('simple-chat');
+  await expect.poll(() => page.locator('#example-select option:checked').innerText()).toBe('Simple chat');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tokedex-playground')));
   assert.equal(saved['test-model'], 'fixture-model', 'automatic discovery still persists the chosen model');
   assert.equal(saved['example-modified'], false, 'automatic discovery is not a user edit');
   if (shots) {
-    assert.equal(await page.evaluate(() => devicePixelRatio), 2);
-    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBe(2);
     await page.screenshot({ path: `${shots}/playground-fresh-autofill.png`, fullPage: true, animations: 'disabled' });
   }
   await page.locator('#test-prompt').fill('An actual user edit');
-  assert.equal(await page.locator('#example-select option:checked').innerText(), 'Simple chat (modified)');
+  await expect.poll(() => page.locator('#example-select option:checked').innerText()).toBe('Simple chat (modified)');
 });
 
 for (const endpoint of Object.keys(conversationPaths)) for (const stream of endpoint === 'chat' ? [false] : [false, true]) {
@@ -8204,28 +8164,27 @@ for (const endpoint of Object.keys(conversationPaths)) for (const stream of endp
     await page.locator('#test-endpoint').selectOption(endpoint);
     await page.locator('#pg-auto-run').uncheck();
     if (endpoint !== 'chat') await page.locator('#test-stream').setChecked(stream);
-    assert.equal(await page.getByLabel('conversation', { exact: true }).isChecked(), false);
+    await expect(page.getByLabel('conversation', { exact: true })).not.toBeChecked();
     const prompt = await page.locator('#test-prompt').inputValue();
     await page.locator('#sendBtn').click();
     await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
-    assert.equal(await page.locator('#test-output').innerText(), 'Earlier standalone answer');
-    assert.equal(await page.getByLabel('conversation', { exact: true }).isChecked(), false);
+    await expect.poll(() => page.locator('#test-output').innerText()).toBe('Earlier standalone answer');
+    await expect(page.getByLabel('conversation', { exact: true })).not.toBeChecked();
     await page.locator('#sendBtn').click();
     await page.locator('.tool-send-results').waitFor();
-    assert.equal(await page.getByLabel('conversation', { exact: true }).isChecked(), true);
+    await expect(page.getByLabel('conversation', { exact: true })).toBeChecked();
     assert.equal(requests.length, 2, 'Auto-run off sends no continuation');
     assert.deepEqual(endpoint === 'responses' ? requests[1].input : requests[1].messages,
       endpoint === 'responses' ? prompt : [{ role: 'user', content: prompt }], 'the second Send is standalone too');
     await page.getByLabel('Result for get_weather').fill('Discarded tool edit');
     await page.locator('#test-prompt').fill('Replacement standalone prompt');
-    assert.equal(await page.locator('.tool-send-results').count(), 0);
-    assert.equal(await page.locator('.conversation-thread .turn').count(), 0, 'no earlier standalone turn becomes conversation history');
+    await expect(page.locator('.tool-send-results')).toHaveCount(0);
+    await expect(page.locator('.conversation-thread .turn'), 'no earlier standalone turn becomes conversation history').toHaveCount(0);
     const preview = await assertConversationPreview(page);
     assert.deepEqual(endpoint === 'responses' ? preview.input : preview.messages,
       endpoint === 'responses' ? 'Replacement standalone prompt' : [{ role: 'user', content: 'Replacement standalone prompt' }]);
     if (shots && endpoint === 'messages' && !stream) {
-      assert.equal(await page.evaluate(() => devicePixelRatio), 2);
-      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBe(2);
       await page.screenshot({ path: `${shots}/playground-standalone-draft-replacement.png`, fullPage: true, animations: 'disabled' });
     }
     await page.locator('#sendBtn').click();
@@ -8263,10 +8222,10 @@ for (const stage of ['follow-up', 'manual']) test(`Playground Messages SSE error
   const button = stage === 'manual' ? page.locator('.tool-send-results') : page.locator('#sendBtn');
   await button.click();
   await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ state: 'hidden' });
-  assert.equal(await page.locator('.pg-response-route .msg').innerText(), 'Synthetic Messages SSE failure', 'an HTTP 200 SSE error must not settle successfully');
-  assert.equal(await page.locator('.pg-response-route .msg.error').count(), 1);
-  assert.doesNotMatch(await page.locator('.conversation-thread').innerText(), /Failed partial answer|Failed private thought/);
-  if (stage === 'manual') assert.equal(await page.getByLabel('Result for get_weather').inputValue(), 'Settled manual result');
+  await expect.poll(() => page.locator('.pg-response-route .msg').innerText(), 'an HTTP 200 SSE error must not settle successfully').toBe('Synthetic Messages SSE failure');
+  await expect(page.locator('.pg-response-route .msg.error')).toHaveCount(1);
+  await expect(page.locator('.conversation-thread')).not.toHaveText(/Failed partial answer|Failed private thought/, { useInnerText: true });
+  if (stage === 'manual') await expect(page.getByLabel('Result for get_weather')).toHaveValue('Settled manual result');
   assert.deepEqual(await assertConversationPreview(page), expected, 'retry owns the last settled history and tool-result edits');
   await button.click();
   await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
@@ -8289,14 +8248,14 @@ for (const endpoint of Object.keys(conversationPaths)) for (const stream of [fal
       return route.fulfill(conversationReply(endpoint, body.stream === true, example === 'tool-calling' && !hasResult, undefined, body));
     });
     await openPlayground(page);
-    assert.equal(await page.locator('#app-root').count(), 1);
-    assert.deepEqual(await page.locator('#example-select option').evaluateAll((options) => options.map((option) => option.value).filter(Boolean)), conversationExamples);
+    await expect(page.locator('#app-root')).toHaveCount(1);
+    await expect.poll(() => page.locator('#example-select option').evaluateAll((options) => options.map((option) => option.value).filter(Boolean))).toStrictEqual(conversationExamples);
     await page.locator('#example-select').selectOption(example);
     await page.locator('#test-endpoint').selectOption(endpoint);
     await page.getByLabel('conversation', { exact: true }).check();
     if (stream && endpoint === 'chat' && example === 'tool-calling') {
-      assert.equal(await page.locator('#test-stream').isDisabled(), true);
-      assert.match(await page.locator('#test-stream-reason').innerText(), /buffered.*continued/);
+      await expect(page.locator('#test-stream')).toBeDisabled();
+      await expect(page.locator('#test-stream-reason')).toHaveText(/buffered.*continued/, { useInnerText: true });
     } else await page.locator('#test-stream').setChecked(stream);
     const prompt = await page.locator('#test-prompt').inputValue();
     const first = await assertConversationPreview(page);
@@ -8321,7 +8280,7 @@ for (const endpoint of Object.keys(conversationPaths)) for (const stream of [fal
     if (example === 'reasoning') assert.equal(endpoint === 'chat' ? first.reasoning_effort : endpoint === 'responses' ? first.reasoning.effort : first.output_config.effort, 'high');
     if (example === 'tool-calling') assert.equal(endpoint === 'chat' ? first.tools[0].function.name : first.tools[0].name, 'get_weather');
     assert.equal(requests.length, example === 'tool-calling' ? 2 : 1);
-    assert.equal(await page.locator('#test-output').innerText(), 'Native answer');
+    await expect.poll(() => page.locator('#test-output').innerText()).toBe('Native answer');
     t.diagnostic(`CELL ${endpoint} stream=${stream} ${example} initial PASS${stream && endpoint === 'chat' && example === 'tool-calling' ? ' (buffered: on-page reason verified)' : ''}`);
     if (example === 'tool-calling') {
       const replay = endpoint === 'responses' ? requests[1].input : requests[1].messages;
@@ -8340,8 +8299,8 @@ for (const endpoint of Object.keys(conversationPaths)) for (const stream of [fal
     }
     const previous = requests.at(-1);
     await page.locator('#test-prompt').fill('Follow up natively');
-    assert.equal(await page.locator('#example-select').inputValue(), example);
-    assert.match(await page.locator('#example-select option:checked').innerText(), /\(modified\)$/);
+    await expect(page.locator('#example-select')).toHaveValue(example);
+    await expect(page.locator('#example-select option:checked')).toHaveText(/\(modified\)$/, { useInnerText: true });
     const follow = await assertConversationPreview(page);
     await page.locator('#sendBtn').click();
     await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
@@ -8357,7 +8316,7 @@ for (const endpoint of Object.keys(conversationPaths)) for (const stream of [fal
         : { role: 'assistant', content: conversationOutput(endpoint, false) };
       assert.deepEqual(last.messages.filter((item) => item.role !== 'system'), [...prefix, assistant, { role: 'user', content: 'Follow up natively' }]);
     }
-    assert.equal(await page.locator('#test-output').innerText(), 'Native answer');
+    await expect.poll(() => page.locator('#test-output').innerText()).toBe('Native answer');
     t.diagnostic(`CELL ${endpoint} stream=${stream} ${example} follow-up PASS${stream && endpoint === 'chat' && example === 'tool-calling' ? ' (buffered: on-page reason verified)' : ''}`);
   });
 }
@@ -8371,11 +8330,11 @@ for (const endpoint of ['responses', 'messages']) for (const stream of [false, t
       return route.fulfill(conversationReply(endpoint, stream, requests.length === 1, undefined, requests.at(-1)));
     });
     await openPlayground(page);
-    assert.equal(await page.getByLabel('conversation', { exact: true }).isChecked(), false);
+    await expect(page.getByLabel('conversation', { exact: true })).not.toBeChecked();
     await page.locator('#sendBtn').click();
     await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
     assert.equal(requests.length, 2, 'initial native call and exactly one automatic tool continuation');
-    assert.equal(await page.getByLabel('conversation', { exact: true }).isChecked(), true, 'tool activation stays latched after the final native answer');
+    await expect(page.getByLabel('conversation', { exact: true }), 'tool activation stays latched after the final native answer').toBeChecked();
     await page.locator('#test-prompt').fill('Continue the automatic native conversation');
     const preview = await assertConversationPreview(page);
     const history = endpoint === 'responses'
@@ -8413,9 +8372,9 @@ for (const stream of [false, true]) for (const [kind, content] of Object.entries
     const prompt = await page.locator('#test-prompt').inputValue();
     await page.locator('#sendBtn').click();
     await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ state: 'hidden' });
-    assert.equal(await page.locator('.pg-response-route .msg').innerText(), '200 OK');
-    assert.equal(await page.locator('#test-output').innerText(), 'No text or tool calls returned.');
-    assert.doesNotMatch(await page.locator('.conversation-thread').innerText(), /Private reasoning|opaque-signature|opaque-redacted/);
+    await expect.poll(() => page.locator('.pg-response-route .msg').innerText()).toBe('200 OK');
+    await expect.poll(() => page.locator('#test-output').innerText()).toBe('No text or tool calls returned.');
+    await expect(page.locator('.conversation-thread')).not.toHaveText(/Private reasoning|opaque-signature|opaque-redacted/, { useInnerText: true });
     await page.locator('#test-prompt').fill('Follow the hidden-only turn');
     const preview = await assertConversationPreview(page);
     const expected = [{ role: 'user', content: prompt }, { role: 'assistant', content }, { role: 'user', content: 'Follow the hidden-only turn' }];
@@ -8451,7 +8410,7 @@ for (const stream of [false, true]) test(`Playground Messages citation replay st
   await page.getByLabel('conversation', { exact: true }).check();
   await page.locator('#sendBtn').click();
   await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
-  assert.equal(await page.locator('#test-output').innerText(), 'Uncited prefixCited answer', 'citation preservation does not expand citation rendering');
+  await expect.poll(() => page.locator('#test-output').innerText(), 'citation preservation does not expand citation rendering').toBe('Uncited prefixCited answer');
   await page.locator('#test-prompt').fill('Follow the cited answer');
   const preview = await assertConversationPreview(page);
   assert.deepEqual(preview.messages[1], { role: 'assistant', content });
@@ -8504,22 +8463,21 @@ for (const endpoint of ['responses', 'messages']) for (const stream of [false, t
       throw new Error(`${error.message}; actual status: ${await page.locator('.pg-response-route .msg').innerText()}`);
     });
     assert.deepEqual(await assertConversationPreview(page), expected, 'only the last settled turn owns retry history');
-    if (stage === 'manual') assert.equal(await page.getByLabel('Result for get_weather').inputValue(), 'Edited native result');
+    if (stage === 'manual') await expect(page.getByLabel('Result for get_weather')).toHaveValue('Edited native result');
     await button.click();
     await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
-    assert.deepEqual(await page.evaluate(() => window.nativeRequests), [expected, expected]);
+    await expect.poll(() => page.evaluate(() => window.nativeRequests)).toStrictEqual([expected, expected]);
     if (failure === 'Stop') {
       const late = conversationReply(endpoint, stream, true);
       await page.evaluate(async (body) => {
         window.nativeBody.enqueue(new TextEncoder().encode(body));
         window.nativeBody.close();
-        await new Promise(requestAnimationFrame);
-        await new Promise(requestAnimationFrame);
       }, late.body ?? JSON.stringify(late.json));
-      assert.equal(await page.evaluate(() => window.nativeSignal.aborted), true);
+      await pageSettled(page);
+      await expect.poll(() => page.evaluate(() => window.nativeSignal.aborted)).toBe(true);
     }
-    assert.equal(await page.locator('#test-output').innerText(), 'Native answer');
-    assert.equal(await page.locator('.tool-send-results').count(), 0);
+    await expect.poll(() => page.locator('#test-output').innerText()).toBe('Native answer');
+    await expect(page.locator('.tool-send-results')).toHaveCount(0);
   });
 }
 
@@ -8535,7 +8493,7 @@ for (const endpoint of ['responses', 'messages']) for (const stream of [false, t
     await page.locator('#sendBtn').click();
     await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ state: 'hidden' });
     assert.equal(requests.length, 5, 'initial request plus exactly four automatic follow-up rounds');
-    assert.equal(await page.locator('.auto-run-note').innerText(), '4 tool rounds — cap reached');
+    await expect.poll(() => page.locator('.auto-run-note').innerText()).toBe('4 tool rounds — cap reached');
     await page.locator('#pg-auto-run').uncheck();
     await page.getByLabel('Result for get_weather').fill('Previous output edit');
     const expected = await assertConversationPreview(page);
@@ -8543,7 +8501,7 @@ for (const endpoint of ['responses', 'messages']) for (const stream of [false, t
     await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ state: 'hidden' });
     assert.equal(requests.length, 6, 'manual mode runs only the requested continuation');
     assert.deepEqual(requests[5], expected);
-    assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Oslo', 'reused ids do not inherit preceding turn edits');
+    await expect(async () => assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Oslo', 'reused ids do not inherit preceding turn edits')).toPass();
   });
 }
 
@@ -8565,7 +8523,7 @@ for (const endpoint of ['responses', 'messages']) for (const stream of [false, t
     await page.locator('.tool-send-results').waitFor();
     await page.getByLabel('Result for get_weather').fill('Discarded unresolved result');
     await page.locator('#test-prompt').fill('Replacement prompt');
-    assert.equal(await page.locator('.tool-send-results').count(), 0);
+    await expect(page.locator('.tool-send-results')).toHaveCount(0);
     const preview = await assertConversationPreview(page);
     const prefix = endpoint === 'responses' ? [...(Array.isArray(requests[0].input) ? requests[0].input : [{ type: 'message', role: 'user', content: requests[0].input }]), ...conversationOutput(endpoint, false)]
       : [...requests[0].messages, { role: 'assistant', content: conversationOutput(endpoint, false) }];
@@ -8583,14 +8541,14 @@ for (const endpoint of ['responses', 'messages']) for (const stream of [false, t
     await page.locator('#sendBtn').click();
     await page.waitForFunction(() => window.pendingRequests.length === 1);
     await page.locator('#pg-auto-run').uncheck();
-    assert.equal(await page.evaluate(() => window.pendingRequests[0].signal.aborted), false);
+    await expect.poll(() => page.evaluate(() => window.pendingRequests[0].signal.aborted)).toBe(false);
     const reply = conversationReply(endpoint, stream, true);
     await page.evaluate(({ stream, body }) => window.pendingRequests[0].resolve(new Response(body, {
       headers: { 'content-type': stream ? 'text/event-stream' : 'application/json' },
     })), { stream, body: reply.body ?? JSON.stringify(reply.json) });
     await page.locator('.pg-response-route .msg').filter({ hasText: 'Respond with tool results below' }).waitFor();
-    assert.equal(await page.evaluate(() => window.pendingRequests.length), 1, 'the held round finishes but no automatic continuation starts');
-    assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Oslo');
+    await expect.poll(() => page.evaluate(() => window.pendingRequests.length), 'the held round finishes but no automatic continuation starts').toBe(1);
+    await expect(async () => assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Oslo')).toPass();
   });
 }
 
@@ -8622,15 +8580,14 @@ for (const endpoint of ['responses', 'messages']) test(`Playground native ${endp
   await page.locator('#sendBtn').click();
   await page.waitForFunction(() => document.querySelector('#test-output')?.textContent === 'Unsettled text');
   await page.locator('#test-prompt').fill('Replacement draft');
-  assert.equal(await page.evaluate(() => window.provisionalSignal.aborted), true);
+  await expect.poll(() => page.evaluate(() => window.provisionalSignal.aborted)).toBe(true);
   assert.deepEqual(await assertConversationPreview(page), expected);
   await page.evaluate(async () => {
     window.provisionalBody.close();
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
   });
+  await pageSettled(page);
   assert.deepEqual(await assertConversationPreview(page), expected);
-  assert.doesNotMatch(await page.locator('.conversation-thread').innerText(), /Obsolete draft|Unsettled text/);
+  await expect(page.locator('.conversation-thread')).not.toHaveText(/Obsolete draft|Unsettled text/, { useInnerText: true });
 });
 
 for (const finish of ['completion', 'Stop']) test(`Playground Messages provisional reused ids own only the incoming turn across ${finish}`, async ({ t }) => {
@@ -8659,19 +8616,19 @@ for (const finish of ['completion', 'Stop']) test(`Playground Messages provision
   await page.locator('.tool-send-results').click();
   await page.getByRole('tab', { name: 'Raw', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('#test-output')?.textContent.includes('thinking'));
-  assert.equal(await page.getByLabel('Result for get_weather').count(), 0, 'thinking-only incoming output cannot expose a preceding round form under the new generation');
+  await expect(page.getByLabel('Result for get_weather'), 'thinking-only incoming output cannot expose a preceding round form under the new generation').toHaveCount(0);
   const content = [...signedThinking, { type: 'tool_use', id: 'native-call', name: 'get_weather', input: { location: 'Lima' } }];
   await page.evaluate((content) => {
     const events = content.flatMap((content_block, index) => [{ type: 'content_block_start', index, content_block }, { type: 'content_block_stop', index }]);
     window.messagesIncoming.enqueue(new TextEncoder().encode(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('')));
   }, content);
   await page.getByLabel('Result for get_weather').waitFor();
-  assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Lima');
+  await expect(async () => assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Lima')).toPass();
   await page.getByLabel('Result for get_weather').fill('Incoming Lima edit');
   if (finish === 'Stop') await page.getByRole('button', { name: 'Stop', exact: true }).click();
   else await page.evaluate(() => window.messagesIncoming.close());
   await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ state: 'hidden' });
-  assert.equal(await page.getByLabel('Result for get_weather').inputValue(), finish === 'Stop' ? 'Submitted Oslo edit' : 'Incoming Lima edit');
+  await expect(page.getByLabel('Result for get_weather')).toHaveValue(finish === 'Stop' ? 'Submitted Oslo edit' : 'Incoming Lima edit');
   const expected = await assertConversationPreview(page);
   await page.locator('.tool-send-results').click();
   await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
@@ -8679,10 +8636,9 @@ for (const finish of ['completion', 'Stop']) test(`Playground Messages provision
   assert.equal(requests.at(-1).messages.at(-1).content[0].content, finish === 'Stop' ? 'Submitted Oslo edit' : 'Incoming Lima edit');
   if (finish === 'Stop') await page.evaluate(async () => {
     window.messagesIncoming.close();
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
   });
-  assert.equal(await page.locator('#test-output').innerText(), 'Native answer');
+  await pageSettled(page);
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe('Native answer');
 });
 
 for (const from of ['chat', 'responses', 'messages']) for (const to of ['chat', 'responses', 'messages'].filter((endpoint) => endpoint !== from)) {
@@ -8698,8 +8654,8 @@ for (const from of ['chat', 'responses', 'messages']) for (const to of ['chat', 
     await page.locator('#sendBtn').click();
     await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
     await page.locator('#test-endpoint').selectOption(to);
-    assert.match(await page.locator('#page-playground').innerText(), /Changing API starts a fresh conversation.*never converted/);
-    assert.equal(await page.locator('.conversation-thread .turn').count(), 0);
+    await expect(page.locator('#page-playground')).toHaveText(/Changing API starts a fresh conversation.*never converted/, { useInnerText: true });
+    await expect(page.locator('.conversation-thread .turn')).toHaveCount(0);
     await page.locator('#test-prompt').fill('Only the new API prompt');
     await page.locator('#sendBtn').click();
     await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
@@ -8716,11 +8672,11 @@ test('Playground result edits mark the selected example modified, but internal t
   await page.locator('#example-select').selectOption('tool-calling');
   await page.locator('#sendBtn').click();
   await page.locator('.tool-send-results').waitFor();
-  assert.equal(await page.locator('#example-select option:checked').innerText(), 'Tool calling');
+  await expect.poll(() => page.locator('#example-select option:checked').innerText()).toBe('Tool calling');
   await page.getByLabel('Result for get_weather').fill('Edited example tool result');
-  assert.equal(await page.locator('#example-select option:checked').innerText(), 'Tool calling (modified)');
+  await expect.poll(() => page.locator('#example-select option:checked').innerText()).toBe('Tool calling (modified)');
   await page.locator('#example-select').selectOption('tool-calling');
-  assert.equal(await page.locator('#example-select option:checked').innerText(), 'Tool calling');
+  await expect.poll(() => page.locator('#example-select option:checked').innerText()).toBe('Tool calling');
 });
 
 test('Playground example identity survives every editable field and navigation until explicitly reselected', async ({ t }) => {
@@ -8732,27 +8688,27 @@ test('Playground example identity survives every editable field and navigation u
   await openPlayground(page);
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
   await page.locator('#example-select').selectOption('simple-chat');
-  assert.equal(await page.locator('#example-select option:checked').innerText(), 'Simple chat');
+  await expect.poll(() => page.locator('#example-select option:checked').innerText()).toBe('Simple chat');
   for (const [id, value] of [['test-prompt', 'Edited prompt'], ['test-model', 'fixture-model'], ['pg-system', 'Edited system'],
     ['pg-temperature', '0.2'], ['pg-top-p', '0.8'], ['pg-max-tokens', '128'], ['pg-seed', '2'], ['pg-top-logprobs', '4'],
     ['pg-project-id', 'edited-project'], ['pg-project-name', 'Edited project'], ['pg-tags', 'edited'], ['pg-trajectory-id', 'edited-trajectory']]) {
     if (id === 'pg-top-logprobs') await page.locator('#pg-logprobs').check();
     await page.locator(`#${id}`).fill(value);
-    assert.equal(await page.locator('#example-select option:checked').innerText(), 'Simple chat (modified)', id);
+    await expect.poll(() => page.locator('#example-select option:checked').innerText(), id).toBe('Simple chat (modified)');
   }
   for (const id of ['test-stream', 'pg-json', 'pg-tool', 'pg-parallel', 'pg-logprobs', 'pg-trace', 'pg-capture-text', 'pg-new-trajectory', 'pg-auto-run']) {
     const control = page.locator(`#${id}`);
     await control.setChecked(!await control.isChecked());
-    assert.equal(await page.locator('#example-select').inputValue(), 'simple-chat', id);
+    await expect(page.locator('#example-select'), id).toHaveValue('simple-chat');
   }
   await page.locator('#pg-reasoning-effort').selectOption('low');
   await page.getByLabel('conversation', { exact: true }).check();
   await page.locator('#test-endpoint').selectOption('messages');
   await page.getByRole('link', { name: 'Models & Routing', exact: true }).click();
   await page.getByRole('link', { name: 'Playground', exact: true }).click();
-  assert.equal(await page.locator('#example-select option:checked').innerText(), 'Simple chat (modified)');
+  await expect.poll(() => page.locator('#example-select option:checked').innerText()).toBe('Simple chat (modified)');
   await page.locator('#example-select').selectOption('simple-chat');
-  assert.equal(await page.locator('#example-select option:checked').innerText(), 'Simple chat');
+  await expect.poll(() => page.locator('#example-select option:checked').innerText()).toBe('Simple chat');
 });
 
 function curlBody(curl) {
@@ -8767,20 +8723,20 @@ for (const endpoint of ['chat', 'responses', 'messages']) test(`malformed persis
   await page.locator('#page-playground').waitFor({ timeout: 5000 });
   await page.getByText('Stored structured-output schema is invalid JSON. Choose a structured-output example to replace it.').waitFor();
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
-  assert.equal(await page.locator('#pg-temperature').inputValue(), '0.37');
-  assert.equal(await page.locator('#pg-system').inputValue(), 'Retain this instruction');
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('tokedex-playground'))['pg-schema']), '{malformed', 'do not clear preferences on a parse failure');
+  await expect(page.locator('#pg-temperature')).toHaveValue('0.37');
+  await expect(page.locator('#pg-system')).toHaveValue('Retain this instruction');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tokedex-playground'))['pg-schema']), 'do not clear preferences on a parse failure').toBe('{malformed');
   const fallback = await playgroundPreview(page);
   assert.equal(fallback.temperature, 0.37);
   if (endpoint === 'messages') {
-    assert.equal(await page.locator('#pg-json').isDisabled(), true);
+    await expect(page.locator('#pg-json')).toBeDisabled();
     assert.equal(fallback.output_config, undefined);
   } else if (endpoint === 'responses') assert.deepEqual(fallback.text.format, { type: 'json_object' });
   else assert.deepEqual(fallback.response_format, { type: 'json_object' });
   await page.locator('#example-select').selectOption('structured-output');
   await page.locator('#test-endpoint').selectOption(endpoint);
-  assert.equal(await page.getByText('Stored structured-output schema is invalid JSON. Choose a structured-output example to replace it.').count(), 0);
-  assert.equal(await page.locator('#pg-json').isChecked(), true);
+  await expect(page.getByText('Stored structured-output schema is invalid JSON. Choose a structured-output example to replace it.')).toHaveCount(0);
+  await expect(page.locator('#pg-json')).toBeChecked();
   const schema = JSON.parse(await page.locator('#pg-schema').inputValue());
   const valid = await playgroundPreview(page);
   const wireSchema = endpoint === 'chat' ? valid.response_format.json_schema.schema : endpoint === 'responses' ? valid.text.format.schema : valid.output_config.format.schema;
@@ -8791,19 +8747,19 @@ for (const endpoint of ['chat', 'responses', 'messages']) test(`malformed persis
   });
   assert.deepEqual(await playgroundPreview(page), valid, 'the example label is not a hidden schema overlay');
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
-  assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), valid);
+  await expect(async () => assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), valid)).toPass();
 });
 
 test('Responses native seed and logprobs controls agree with preview curl and Send and enforce integer ranges', async ({ t }) => {
   const page = await fidelityPlayground(t);
   await page.locator('#test-endpoint').selectOption('responses');
-  assert.equal(await page.locator('#pg-seed').isEnabled(), true);
-  assert.equal(await page.locator('#pg-logprobs').isEnabled(), true);
+  await expect(page.locator('#pg-seed')).toBeEnabled();
+  await expect(page.locator('#pg-logprobs')).toBeEnabled();
   await page.locator('#pg-logprobs').check();
-  assert.equal(await page.locator('#pg-top-logprobs').isEnabled(), true);
+  await expect(page.locator('#pg-top-logprobs')).toBeEnabled();
   for (const [id, value] of [['pg-seed', '1.5'], ['pg-top-logprobs', '21'], ['pg-top-logprobs', '1.5']]) {
     await page.locator(`#${id}`).fill(value);
-    assert.equal(await page.locator('#sendBtn').isDisabled(), true);
+    await expect(page.locator('#sendBtn')).toBeDisabled();
     await page.locator('#test-call-form').evaluate((form) => form.requestSubmit());
     await page.waitForFunction((id) => document.activeElement?.id === id, id);
     await page.locator(`#${id}`).fill('');
@@ -8816,7 +8772,7 @@ test('Responses native seed and logprobs controls agree with preview curl and Se
   assert.deepEqual(preview.include, ['reasoning.encrypted_content', 'message.output_text.logprobs']);
   assert.equal(preview.logprobs, undefined, 'the Chat boolean is not a Responses field');
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
-  assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview);
+  await expect(async () => assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview)).toPass();
   let sent;
   await page.route('**/v1/responses', (route) => {
     sent = route.request().postDataJSON();
@@ -8836,12 +8792,12 @@ for (const endpoint of ['chat', 'responses', 'messages']) test(`task type is tru
   const page = await session(t, { 'test-endpoint': endpoint, 'pg-task-type': 'coding' });
   await openPlayground(page);
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
-  assert.equal(await page.locator('#pg-task-type').count(), 0, 'fixed task routing is information, not an unavailable choice');
+  await expect(page.locator('#pg-task-type'), 'fixed task routing is information, not an unavailable choice').toHaveCount(0);
   await page.locator('#pg-task-type-reason').filter({ hasText: 'Task type: general. All APIs use general task routing.' }).waitFor();
   const preview = await playgroundPreview(page);
   assert.equal(preview.task_type, undefined, 'a stale unsupported preference cannot reach the gateway');
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
-  assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview);
+  await expect(async () => assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview)).toPass();
   let sent;
   await page.route(`**/v1/${endpoint === 'chat' ? 'chat/completions' : endpoint}`, (route) => {
     sent = route.request().postDataJSON();
@@ -8859,12 +8815,12 @@ for (const endpoint of ['chat', 'responses', 'messages']) test(`parallel tools r
   await openPlayground(page);
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
   const parallel = page.locator('#pg-parallel');
-  assert.equal(await parallel.isDisabled(), true);
-  assert.equal(await parallel.isChecked(), false);
+  await expect(parallel).toBeDisabled();
+  await expect(parallel).not.toBeChecked();
   await page.locator('#pg-parallel-reason').filter({ hasText: 'Enable Tool call to configure parallel tools.' }).waitFor();
   await page.locator('#pg-tool').check();
-  assert.equal(await parallel.isEnabled(), true);
-  assert.equal(await parallel.isChecked(), true);
+  await expect(parallel).toBeEnabled();
+  await expect(parallel).toBeChecked();
   const withTools = await playgroundPreview(page);
   assert.equal(withTools.tools.length, 1);
   if (endpoint === 'messages') assert.deepEqual(withTools.tool_choice, { type: 'auto', disable_parallel_tool_use: false });
@@ -8873,7 +8829,7 @@ for (const endpoint of ['chat', 'responses', 'messages']) test(`parallel tools r
   const preview = await playgroundPreview(page);
   for (const key of ['tools', 'tool_choice', 'parallel_tool_calls']) assert.equal(preview[key], undefined);
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
-  assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview);
+  await expect(async () => assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview)).toPass();
   let sent;
   await page.route(`**/v1/${endpoint === 'chat' ? 'chat/completions' : endpoint}`, (route) => {
     sent = route.request().postDataJSON();
@@ -8918,8 +8874,8 @@ test('request fidelity: curl uses the gateway origin and the preview body', asyn
   const page = await fidelityPlayground(t);
   const preview = await playgroundPreview(page);
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
+  await expect(page.locator('#test-output')).toContainText(`'${new URL(base).origin}/v1/chat/completions'`);
   const curl = await page.locator('#test-output').innerText();
-  assert.ok(curl.includes(`'${new URL(base).origin}/v1/chat/completions'`));
   assert.deepEqual(curlBody(curl), preview);
 });
 
@@ -8943,16 +8899,16 @@ for (const mode of ['clipboard', 'fallback', 'failure']) test(`Playground cURL c
   await page.getByRole('button', { name: 'Copy', exact: true }).click();
   const feedback = page.locator('.pg-response-body .copy-status');
   await feedback.filter({ hasText: failure ? 'Couldn’t copy.' : 'Copied' }).waitFor();
-  assert.equal(await feedback.getAttribute('aria-live'), 'polite');
-  assert.deepEqual(await page.evaluate(() => window.playgroundCopyAttempts), [command]);
-  assert.equal(await page.evaluate(() => window.playgroundCopyFallbacks), mode === 'clipboard' ? 0 : 1);
-  assert.equal(await page.locator('textarea.sr-only').count(), 0, 'temporary clipboard text is removed');
-  assert.equal(await page.locator('#test-output').innerText(), command);
+  await expect(feedback).toHaveAttribute('aria-live', 'polite');
+  await expect.poll(() => page.evaluate(() => window.playgroundCopyAttempts)).toStrictEqual([command]);
+  await expect.poll(() => page.evaluate(() => window.playgroundCopyFallbacks)).toBe(mode === 'clipboard' ? 0 : 1);
+  await expect(page.locator('textarea.sr-only'), 'temporary clipboard text is removed').toHaveCount(0);
+  await expect.poll(() => page.locator('#test-output').innerText()).toBe(command);
   if (failure) {
     await page.getByRole('button', { name: 'Select command', exact: true }).click();
-    assert.equal(await page.evaluate(() => window.getSelection().toString()), command);
-    assert.equal(await page.locator('#test-output').evaluate((element) => element === document.activeElement), true);
-  } else assert.equal(await page.getByRole('button', { name: 'Select command', exact: true }).count(), 0);
+    await expect.poll(() => page.evaluate(() => window.getSelection().toString())).toBe(command);
+    await expect(page.locator('#test-output')).toBeFocused();
+  } else await expect(page.getByRole('button', { name: 'Select command', exact: true })).toHaveCount(0);
 });
 
 test('Playground responsive layout keeps controls and helper text readable in both themes', async ({ t }) => {
@@ -8977,11 +8933,11 @@ test('Playground responsive layout keeps controls and helper text readable in bo
         };
       });
       assert.deepEqual(geometry, { overflow: false, helperBelowLabel: true, fieldsInsideViewport: true }, `${viewport.width}px, ${theme}`);
-      assert.equal(await page.locator('#pg-task-type').count(), 0);
-      assert.equal(await page.locator('#pg-task-type-reason').isVisible(), true);
+      await expect(page.locator('#pg-task-type')).toHaveCount(0);
+      await expect(page.locator('#pg-task-type-reason')).toBeVisible();
       if (sessionShellPages.has(page)) {
-        assert.equal(await page.locator('.key-picker-management').isVisible(), false);
-        assert.equal(await page.getByRole('button', { name: 'Use a different key', exact: true }).isVisible(), true);
+        await expect(page.locator('.key-picker-management')).toBeHidden();
+        await expect(page.getByRole('button', { name: 'Use a different key', exact: true })).toBeVisible();
       }
     }
   }
@@ -8990,17 +8946,17 @@ test('Playground responsive layout keeps controls and helper text readable in bo
 test('request fidelity: examples initialize visible controls and Chat tools visibly buffer', async ({ t }) => {
   const page = await fidelityPlayground(t);
   await page.locator('#example-select').selectOption('tool-calling');
-  assert.equal(await page.locator('#pg-tool').isChecked(), true);
-  assert.equal(await page.locator('#test-stream').isChecked(), false);
-  assert.equal(await page.locator('#test-stream').isDisabled(), true);
+  await expect(page.locator('#pg-tool')).toBeChecked();
+  await expect(page.locator('#test-stream')).not.toBeChecked();
+  await expect(page.locator('#test-stream')).toBeDisabled();
   await page.getByText('Chat tool calls are buffered so complete tool turns can be continued.').waitFor();
   assert.equal((await playgroundPreview(page)).stream, undefined);
   await page.locator('#pg-tool').uncheck();
   assert.equal((await playgroundPreview(page)).tools, undefined);
-  assert.equal(await page.locator('#test-stream').isEnabled(), true);
+  await expect(page.locator('#test-stream')).toBeEnabled();
   await page.locator('#example-select').selectOption('structured-output');
-  assert.equal(await page.locator('#pg-json').isChecked(), true);
-  assert.equal(JSON.parse(await page.locator('#pg-schema').inputValue()).name, 'country');
+  await expect(page.locator('#pg-json')).toBeChecked();
+  await expect(async () => assert.equal(JSON.parse(await page.locator('#pg-schema').inputValue()).name, 'country')).toPass();
   await page.locator('#pg-json').uncheck();
   assert.equal((await playgroundPreview(page)).response_format, undefined);
 });
@@ -9012,12 +8968,12 @@ test('request fidelity: unavailable Messages knobs are disabled with explanation
   await page.locator('#pg-json').check();
   await page.locator('#test-endpoint').selectOption('messages');
   for (const id of ['pg-seed', 'pg-logprobs', 'pg-top-logprobs', 'pg-json']) {
-    assert.equal(await page.locator(`#${id}`).isDisabled(), true, id);
-    assert.ok(await page.locator(`#${id}-reason`).isVisible(), id);
+    await expect(page.locator(`#${id}`), id).toBeDisabled();
+    await expect(page.locator(`#${id}-reason`), id).toBeVisible();
   }
-  assert.equal(await page.locator('#pg-task-type-reason').isVisible(), true);
-  assert.equal(await page.locator('#pg-json').isChecked(), false);
-  assert.equal(await page.locator('#pg-logprobs').isChecked(), false);
+  await expect(page.locator('#pg-task-type-reason')).toBeVisible();
+  await expect(page.locator('#pg-json')).not.toBeChecked();
+  await expect(page.locator('#pg-logprobs')).not.toBeChecked();
   const preview = await playgroundPreview(page);
   for (const key of ['seed', 'logprobs', 'top_logprobs', 'task_type', 'response_format']) assert.equal(preview[key], undefined);
   let sent;
@@ -9053,7 +9009,7 @@ test('request fidelity: two edited pending tool results match preview curl and S
     { role: 'tool', tool_call_id: 'call_1', content: 'edited lookup result' },
   ]);
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
-  assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview);
+  await expect(async () => assert.deepEqual(curlBody(await page.locator('#test-output').innerText()), preview)).toPass();
   await page.getByRole('button', { name: 'Send tool results', exact: true }).click();
   await page.locator('.pg-response-route [role=status]').filter({ hasText: '200 OK' }).waitFor();
   assert.deepEqual(sent[1], preview);

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { sealArtifact } from './artifact-digests.js';
-import { validateCompiledProviderConfiguration } from './compiler.js';
+import { validateCompiledProviderConfiguration } from './compiler/validate.js';
 import { createUpstreamCapabilityAuthority } from './upstream-capabilities.js';
 
 import {
@@ -18,8 +18,7 @@ import {
 } from './catalogue-file.js';
 import { fixtureArtifact, productionArtifact, testArtifact } from './catalogue-file.fixtures.js';
 import { canonicalJson, type JsonValue } from './canonical-json.js';
-// The runtime boundary resolves its validator through the package's import map, so its proofs are counted in the built module.
-import { provenInFull } from '../dist/proof-cache.js';
+import { provenInFull } from './proof-cache.js';
 import { type CompiledProviderConfiguration } from './schemas.js';
 
 const fixture = (name: string): any => fixtureArtifact(name);

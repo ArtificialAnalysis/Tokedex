@@ -10,6 +10,7 @@ import tokedex.catalogue as catalogue
 from tokedex.catalogue import (
     canonical_json,
     content_digest,
+    deployment_operation,
     load_provider_facts,
     load_runtime,
     read_runtime,
@@ -96,14 +97,21 @@ def test_a_deployment_with_two_operations_is_refused() -> None:
         read_runtime(raw)
 
 
-def test_a_groups_one_wire_slice_serves_exactly_its_members_in_its_routing_order() -> None:
+def test_a_groups_wire_slices_serve_exactly_its_members_in_its_routing_order() -> None:
     raw = _packaged_json("runtime.v1.json")
     groups = raw["compiled"]["deploymentGroups"]
     assert groups
-    hydrated = read_runtime(raw)["compiled"]["deploymentGroups"]
+    compiled = read_runtime(raw)["compiled"]
+    dialects = {
+        row["deploymentId"]: deployment_operation(row)["providerDialectId"]
+        for row in compiled["deployments"]
+    }
+    hydrated = compiled["deploymentGroups"]
     for group, served in zip(groups, hydrated, strict=True):
-        assert len(group["operations"]) == 1
-        assert "deploymentIds" not in group["operations"][0]
+        assert all("deploymentIds" not in wire for wire in group["operations"])
+        assert [wire["providerDialectId"] for wire in served["operations"]] == list(
+            dict.fromkeys(dialects[key] for key in group["deploymentIds"])
+        )
         assert served["deploymentIds"] == group["deploymentIds"]
         assert len(set(served["deploymentIds"])) == len(served["deploymentIds"]) > 0
 
@@ -158,10 +166,12 @@ def test_group_members_and_slice_count_are_checked(hydrated: bool, fault: str) -
     message = "authority repeats or omits a Group member"
     if fault == "zero":
         group["operations"] = []
-        message = "has 0 wire slices; it is served from exactly one"
+        message = "compiled Group has no wire slice"
     elif fault == "two":
-        group["operations"].insert(0, {"deploymentIds": []})
-        message = "has 2 wire slices; it is served from exactly one"
+        group["operations"].append(copy.deepcopy(group["operations"][0]))
+        message = "has 2 wire slices for .*; each member is served from exactly one"
+        if hydrated:
+            message = "operation tuple is not derived from its members"
     elif fault == "reversed":
         group["operations"][0]["deploymentIds"] = ids[::-1]
         message = "wire slice without deploymentIds"

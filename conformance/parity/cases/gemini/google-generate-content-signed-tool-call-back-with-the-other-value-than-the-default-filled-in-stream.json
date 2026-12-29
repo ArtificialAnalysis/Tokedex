@@ -1,0 +1,147 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "gemini/google-generate-content-signed-tool-call-back-with-the-other-value-than-the-default-filled-in-stream",
+  "source": "embedded Gemini matches the gateway native binding > google.generate-content signed tool call back with the other value than the default filled in stream",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "generate_content.stream",
+      "body": {
+        "model": "fixture-gemini",
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "lookup",
+                "parametersJsonSchema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "all": {
+                      "type": "boolean",
+                      "default": false
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Look it up."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "operation": "generate_content.stream",
+      "body": {
+        "model": "fixture-gemini",
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "lookup",
+                "parametersJsonSchema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "all": {
+                      "type": "boolean",
+                      "default": false
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Look it up."
+              }
+            ]
+          },
+          {
+            "role": "model",
+            "parts": [
+              {
+                "functionCall": {
+                  "id": "call_fixture",
+                  "name": "lookup",
+                  "args": {
+                    "all": true,
+                    "key": "value"
+                  }
+                },
+                "thoughtSignature": "U0lHTkVE"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "functionResponse": {
+                  "id": "call_fixture",
+                  "name": "lookup",
+                  "response": {
+                    "output": "found"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "data: {\"responseId\":\"google_fixture\",\"modelVersion\":\"gemini-3.1-pro-preview\",\"candidates\":[{\"index\":0,\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"id\":\"call_fixture\",\"name\":\"lookup\",\"args\":{\"key\":\"value\"}},\"thoughtSignature\":\"U0lHTkVE\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":3,\"candidatesTokenCount\":2,\"totalTokenCount\":5}}\n\n"
+    },
+    {
+      "text": "data: {\"responseId\":\"google_fixture\",\"modelVersion\":\"gemini-3.1-pro-preview\",\"candidates\":[{\"index\":0,\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"lookup complete\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":3,\"candidatesTokenCount\":2,\"totalTokenCount\":5}}\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": false,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

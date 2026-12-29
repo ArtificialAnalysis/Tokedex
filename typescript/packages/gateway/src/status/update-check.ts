@@ -84,6 +84,8 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateChecke
     const response = await fetchImpl(url, {
       headers: { Accept: accept, 'User-Agent': 'tokedex-gateway' },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      // GitHub redirects a renamed repository, and the request carries no key.
+      redirect: 'follow',
     });
     if (!response.ok) throw new Error(`${new URL(url).host} answered ${response.status}`);
     return response.json() as Promise<unknown>;

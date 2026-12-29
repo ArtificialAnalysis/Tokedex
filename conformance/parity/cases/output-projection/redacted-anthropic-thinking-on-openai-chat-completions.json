@@ -53,9 +53,8 @@
     }
   ],
   "expect": {
-    "accepted": false,
-    "dispatches": 1,
-    "status": 422
+    "accepted": true,
+    "dispatches": 1
   },
   "generatedClocks": [
     "completed_at",

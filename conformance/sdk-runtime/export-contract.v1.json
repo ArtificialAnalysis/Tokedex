@@ -1385,11 +1385,11 @@
           "typescript": {
             "behavioralEvidence": [
               {
-                "path": "typescript/packages/engine/src/catalogue/compiled-responses-input.test.ts",
+                "path": "typescript/packages/engine/src/compiled-responses-input.test.ts",
                 "test": "requires an explicit custom protocol and refuses Messages settings on other protocols"
               },
               {
-                "path": "typescript/packages/engine/src/catalogue/compiled-responses-input.test.ts",
+                "path": "typescript/packages/engine/src/compiled-responses-input.test.ts",
                 "test": "serves each explicit native protocol with only its declared endpoint authority"
               }
             ]
@@ -1424,11 +1424,11 @@
           "typescript": {
             "behavioralEvidence": [
               {
-                "path": "typescript/packages/engine/src/catalogue/compiled-responses-input.test.ts",
+                "path": "typescript/packages/engine/src/compiled-responses-input.test.ts",
                 "test": "requires an installed Messages version and an explicit positive output ceiling"
               },
               {
-                "path": "typescript/packages/engine/src/catalogue/compiled-responses-input.test.ts",
+                "path": "typescript/packages/engine/src/compiled-responses-input.test.ts",
                 "test": "serves each explicit native protocol with only its declared endpoint authority"
               }
             ]
@@ -1463,7 +1463,7 @@
           "typescript": {
             "behavioralEvidence": [
               {
-                "path": "typescript/packages/engine/src/catalogue/compiled-responses-input.test.ts",
+                "path": "typescript/packages/engine/src/compiled-responses-input.test.ts",
                 "test": "native Responses disables upstream storage and refuses provider stored-turn controls"
               }
             ]
@@ -1578,6 +1578,33 @@
               {
                 "path": "rust/crates/tokedex/tests/provider_order.rs",
                 "test": "gateway_reads_a_gemini_calls_model_from_its_path_for_the_router_order"
+              }
+            ]
+          }
+        },
+        {
+          "id": "embedded-buffered-response-omissions",
+          "typescript": {
+            "behavioralEvidence": [
+              {
+                "path": "typescript/packages/sdk/src/provider-pin.test.ts",
+                "test": "reports buffered omissions separately from admission in an embedded Router"
+              }
+            ]
+          },
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_provider_pin.py",
+                "test": "test_embedded_buffered_omissions_are_separate_from_admission"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/provider_pin.rs",
+                "test": "embedded_buffered_omissions_are_separate_from_admission"
               }
             ]
           }
@@ -3354,7 +3381,8 @@
         "id",
         "model",
         "object",
-        "usage"
+        "usage",
+        "x-tokedex-fidelity-v1"
       ],
       "coverage": {
         "kind": "behavioral-contract",
@@ -3616,7 +3644,7 @@
       "surface": "sdk",
       "typescript": "ContinuationLeaseStore",
       "definition": {
-        "path": "typescript/packages/core/src/ir/types.ts",
+        "path": "typescript/packages/core/src/ir/continuation-types.ts",
         "name": "ContinuationLeaseStore",
         "declaredProperties": [
           "consume",
@@ -3692,7 +3720,7 @@
       "surface": "sdk",
       "typescript": "FidelityDecision",
       "definition": {
-        "path": "typescript/packages/core/src/ir/types.ts",
+        "path": "typescript/packages/core/src/ir/fidelity-types.ts",
         "name": "FidelityDecision",
         "declaredProperties": [
           "degradations",
@@ -3718,7 +3746,7 @@
       "surface": "sdk",
       "typescript": "FidelityDegradation",
       "definition": {
-        "path": "typescript/packages/core/src/ir/types.ts",
+        "path": "typescript/packages/core/src/ir/fidelity-types.ts",
         "name": "FidelityDegradation",
         "declaredProperties": [
           "action",
@@ -3754,7 +3782,7 @@
       "surface": "sdk",
       "typescript": "FidelityPolicy",
       "definition": {
-        "path": "typescript/packages/core/src/ir/types.ts",
+        "path": "typescript/packages/core/src/ir/fidelity-types.ts",
         "name": "FidelityPolicy",
         "kind": "type",
         "expression": "'strict' | 'best_effort'"
@@ -3769,7 +3797,7 @@
       "surface": "sdk",
       "typescript": "FidelityReasoningSettings",
       "definition": {
-        "path": "typescript/packages/core/src/ir/types.ts",
+        "path": "typescript/packages/core/src/ir/fidelity-types.ts",
         "name": "FidelityReasoningSettings",
         "declaredProperties": [
           "budgetTokens",
@@ -4629,7 +4657,7 @@
       "surface": "sdk",
       "typescript": "RouterModelProvider",
       "definition": {
-        "path": "typescript/packages/engine/src/catalogue/compiled-groups.ts",
+        "path": "typescript/packages/engine/src/admission/client-profiles.ts",
         "name": "CompiledModelProvider",
         "declaredProperties": [
           "client_dialect_ids",
@@ -4979,13 +5007,15 @@
         "path": "typescript/packages/sdk/src/router.ts",
         "name": "RouterNativeCallOptions",
         "declaredProperties": [
-          "headers"
+          "headers",
+          "onResponseProjectionReport"
         ]
       },
       "effectiveProperties": [
         "fidelity",
         "headers",
         "onFidelityDecision",
+        "onResponseProjectionReport",
         "onServed",
         "providerOrder",
         "providers",
@@ -5167,7 +5197,7 @@
         "path": "typescript/packages/core/src/run.ts",
         "name": "RunResult",
         "kind": "type",
-        "expression": "CompletedRunResult<TOutput> | MaxStepsRunResult"
+        "expression": "CompletedRunResult<TOutput> | MaxStepsRunResult | (RunResultFields & { readonly terminationReason: 'incomplete' })"
       },
       "effectiveProperties": [
         "finalResponse",
@@ -5188,6 +5218,7 @@
         "path": "typescript/packages/sdk/src/provider-pin.ts",
         "name": "Served",
         "declaredProperties": [
+          "apiSelection",
           "deployment",
           "provider",
           "strategy",
@@ -5195,6 +5226,7 @@
         ]
       },
       "effectiveProperties": [
+        "apiSelection",
         "deployment",
         "provider",
         "strategy",

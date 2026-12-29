@@ -3,6 +3,39 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "baseten",
   "responses": {
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast": {
+      "body": {
+        "content": [
+          {
+            "signature": "",
+            "thinking": "The user wants me to use exec_command with printf AA_MATRIX_TOOL_731, then finish.",
+            "type": "thinking"
+          },
+          {
+            "id": "toolu_a019fa754af145058bec78430dc1c54b",
+            "input": {
+              "cmd": "printf AA_MATRIX_TOOL_731"
+            },
+            "name": "exec_command",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_ffb28715ca9c6072",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "zai-org/GLM-5.4": {
       "body": {
         "content": [

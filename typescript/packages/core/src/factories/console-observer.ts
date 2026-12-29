@@ -1,6 +1,7 @@
 import type { LifecycleEvent, LifecycleObserver, RouterLifecycleEvent } from '../observers.js';
 import type { RouterErrorData } from '../errors.js';
-import type { CanonicalInput, InputItem } from '../ir/types.js';
+import type { CanonicalInput } from '../ir/request.js';
+import type { InputItem } from '../ir/items.js';
 
 // One-line-per-event console observer, so retry/failover activity is a
 // one-liner opt-in: `createRouter({ ..., observers: [consoleObserver()] })`.

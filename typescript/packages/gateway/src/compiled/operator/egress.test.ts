@@ -8,7 +8,7 @@ import { Agent, fetch as undiciFetch } from 'undici';
 
 import { validateOperatorBaseUrl } from './address-policy.js';
 import { createGuardedLookup, createOperatorFetch } from './egress.js';
-import { OPERATOR_HOP_HEADER, withInboundHops } from './hops.js';
+import { OPERATOR_HOP_HEADER, setInboundSession, withInboundHops } from './hops.js';
 import type { ServerResponse } from 'node:http';
 
 const PRIVATE_ON = { allowPrivateNetworkOrigins: true };
@@ -152,6 +152,34 @@ async function recordingServer(handler: (url: string, response: ServerResponse) 
   });
   return { server, port: await listen(server), seen };
 }
+
+test('every attempt of one request sends one session, and declared headers replace the client\'s', async () => {
+  const { server, port, seen } = await recordingServer((_url, response) => { response.end('{}'); });
+  const operator = createOperatorFetch({
+    origin: validateOperatorBaseUrl(`http://operator.test:${port}`, PRIVATE_ON), policy: PRIVATE_ON, resolve: scriptedResolver([['127.0.0.1']]).resolve,
+    headers: { 'user-agent': 'example-gateway/1.0' }, sessionHeader: 'x-upstream-session',
+  });
+  const attempt = async () => { await (await operator.fetch(`http://operator.test:${port}/v1/chat/completions`, { method: 'POST', body: '{}', headers: { 'user-agent': 'client' } })).text(); };
+  try {
+    let reads = 0;
+    for (const session of ['ses_named', undefined]) {
+      await withInboundHops(0, async () => {
+        setInboundSession(async () => { reads += 1; return session; });
+        await attempt();
+        await attempt();
+      });
+    }
+    const sessions = seen.map(({ headers }) => String(headers['x-upstream-session']));
+    assert.deepEqual(sessions.slice(0, 2), ['ses_named', 'ses_named']);
+    assert.match(sessions[2]!, /^ses_[0-9a-f]{32}$/u, 'a request with no known session still names one');
+    assert.equal(sessions[3], sessions[2], 'and keeps it for its next attempt');
+    assert.equal(reads, 2);
+    assert.ok(seen.every(({ headers }) => headers['user-agent'] === 'example-gateway/1.0'));
+  } finally {
+    await operator.close();
+    await close(server);
+  }
+});
 
 test('operator egress stays inside its base URL, marks its hop, and never follows a redirect', async () => {
   const { server, port, seen } = await recordingServer((url, response) => {

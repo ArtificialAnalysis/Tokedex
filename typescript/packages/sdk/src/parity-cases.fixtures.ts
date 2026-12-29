@@ -68,7 +68,8 @@ async function runCase(declared: ParityCase, golden: ParityGolden, mode: Mode): 
   let raw: Observation;
   try {
     const router = mode === 'embedded'
-      ? new Router({ authority: loadAuthority(kase.authority), credentials: kase.credentials, fetch: replayFetch(kase.upstream, upstream),
+      ? new Router({ now: () => kase.router?.nowMs ?? Date.UTC(2026, 0, 2),
+        authority: loadAuthority(kase.authority), credentials: kase.credentials, fetch: replayFetch(kase.upstream, upstream),
         ...(kase.router?.ownerKey === undefined ? {} : { continuation: { ownerKey: kase.router.ownerKey } }),
         ...(kase.router?.batch === undefined ? {} : { batch: kase.router.batch }),
         ...(kase.router?.customModels === undefined ? {} : { customModels: kase.router.customModels as never }),

@@ -1,9 +1,5 @@
 const ENDPOINT_COMPACTION_TEST_CONTEXT_WINDOW = 16_000;
 const ENDPOINT_COMPACTION_TEST_AUTO_COMPACT_TOKEN_LIMIT = 8_800;
-const ENDPOINT_COMPACTION_SEED_REPETITIONS = Object.freeze({
-  "claude-cli": Object.freeze([1_600]),
-  "copilot-cli": Object.freeze([900, 900]),
-});
 
 /**
  * Codex keeps every user message through a compaction, so its seed turn
@@ -92,17 +88,11 @@ function codexSeed(providers: readonly string[]): CodexSeed {
 }
 
 /** The induced window and automatic compaction limit a client's cells run with. */
-function compactionLimits(client: string) {
-  return client === "codex-cli"
-    ? {
-        autoCompactTokenLimit: CODEX_COMPACTION.autoCompactTokenLimit,
-        contextWindow: CODEX_COMPACTION.contextWindow,
-      }
-    : {
-        autoCompactTokenLimit:
-          ENDPOINT_COMPACTION_TEST_AUTO_COMPACT_TOKEN_LIMIT,
-        contextWindow: ENDPOINT_COMPACTION_TEST_CONTEXT_WINDOW,
-      };
+function compactionLimits() {
+  return {
+    autoCompactTokenLimit: ENDPOINT_COMPACTION_TEST_AUTO_COMPACT_TOKEN_LIMIT,
+    contextWindow: ENDPOINT_COMPACTION_TEST_CONTEXT_WINDOW,
+  };
 }
 
 export type { CodexSeed };
@@ -113,7 +103,6 @@ export {
   CODEX_STATED_SEED,
   CODEX_UNSTATED_SEED,
   codexSeed,
-  ENDPOINT_COMPACTION_SEED_REPETITIONS,
   ENDPOINT_COMPACTION_TEST_AUTO_COMPACT_TOKEN_LIMIT,
   ENDPOINT_COMPACTION_TEST_CONTEXT_WINDOW,
   compactionLimits,

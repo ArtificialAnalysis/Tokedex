@@ -1,6 +1,7 @@
 //! Stop sequences the engine cuts the answer at itself, never sending them.
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, VecDeque};
+use tokedex_core::schema_failure::is_schema_failure;
 
 /// A reasoning model's native stop also matches inside its reasoning on many Chat
 /// and Messages hosts, which then end the reply before any answer; some hosts
@@ -269,6 +270,19 @@ pub(crate) fn stopped_response(response: &Value, stops: &[String]) -> Option<Val
     };
     let mut kept = output[..index].to_vec();
     kept.push(completed_item(item, content));
+    if is_schema_failure(&response["termination"]) {
+        if output.iter().any(|item| {
+            matches!(
+                item["type"].as_str(),
+                Some("function_call" | "custom_tool_call")
+            )
+        }) {
+            return None;
+        }
+        let mut failed = response.clone();
+        failed["output"] = json!(kept);
+        return Some(failed);
+    }
     Some(stopped_output(response, kept, &found.sequence))
 }
 
@@ -466,6 +480,14 @@ impl StoppedStream {
                 return Vec::new();
             }
             let cut = self.cut.take().expect("stream cut");
+            if is_schema_failure(&event["response"]["termination"]) {
+                let mut event = event;
+                self.stopped = stopped_response(&event["response"], &self.stops);
+                if let Some(response) = &self.stopped {
+                    event["response"] = response.clone();
+                }
+                return vec![self.numbered(event)];
+            }
             let mut snapshot = cut.snapshot;
             if let Some(usage) = event["response"]
                 .get("usage")
@@ -529,7 +551,11 @@ impl StoppedStream {
                 && let Some(response) = stopped_response(&event["response"], &self.stops)
             {
                 let mut event = event;
-                event["type"] = json!("response.completed");
+                event["type"] = if response["status"] == "incomplete" {
+                    json!("response.incomplete")
+                } else {
+                    json!("response.completed")
+                };
                 event["response"] = response.clone();
                 self.stopped = Some(response);
                 self.whole = true;
@@ -1046,6 +1072,34 @@ mod tests {
             "{numbers:?}"
         );
         assert_eq!(stream.finish(&json!({})).as_ref(), Some(terminal));
+    }
+
+    #[test]
+    fn a_turn_that_failed_its_schema_never_becomes_a_finished_answer() {
+        let mut failed = response(json!([message("one END two")]), "incomplete");
+        failed["termination"] =
+            json!({"reason":"length","nativeReason":"schema_enforcement_failed"});
+        assert!(
+            !stopped_response(&failed, &stops(&["END"]))
+                .unwrap()
+                .to_string()
+                .contains("END")
+        );
+
+        let mut packets = text_stream(&["one END two"], &[]);
+        let last = packets.last_mut().unwrap();
+        last["type"] = json!("response.incomplete");
+        last["response"] = failed.clone();
+        let mut stream = StoppedStream::new(stops(&["END"]));
+        let events = run(&mut stream, packets);
+        assert_eq!(deltas(&events).concat(), "one ");
+        let terminal = events.last().unwrap();
+        assert_eq!(terminal["type"], "response.incomplete");
+        assert_eq!(terminal["response"]["termination"], failed["termination"]);
+        assert_eq!(
+            stream.finish(&failed).unwrap()["termination"],
+            failed["termination"]
+        );
     }
 
     #[test]

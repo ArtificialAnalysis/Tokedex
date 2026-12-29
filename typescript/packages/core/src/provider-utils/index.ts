@@ -18,7 +18,7 @@ export type { ChunkExtractor, AccumulatingToolCall } from './chunk-extractor.js'
 export { newStreamAccumulator, snapshotToChatResponse } from './stream-accumulator.js';
 export type { StreamAccumulator, AccumulatedState } from './stream-accumulator.js';
 
-export { parseProviderJsonResponse, readBoundedResponseBody, readBoundedResponseText } from './response-json.js';
+export { parseProviderJsonResponse, readNotFoundBody, readBoundedResponseBody, readBoundedResponseText } from './response-json.js';
 export type { BoundedResponseBody, BoundedResponseTextOptions } from './response-json.js';
 
 export { networkErrorSubkind, throwIfRequestEnded } from './network-error.js';
@@ -87,4 +87,17 @@ export type { RawProviderUsageSnapshot } from '../ir/usage.js';
 // The canonical types those helpers and the lane's methods take, so that a provider
 // depending only on `@tokedex/core` can name them. These are the types the SDK's `ir`
 // namespace already carries, so they add nothing new to what is promised.
-export type * from '../ir/types.js';
+export type * from '../ir/content.js';
+export type * from '../ir/continuation-types.js';
+export type * from '../ir/fidelity-types.js';
+export type * from '../ir/ingress.js';
+export type * from '../ir/items.js';
+export type * from '../ir/provider-contract.js';
+export type * from '../ir/replay-state.js';
+export type * from '../ir/request.js';
+export type * from '../ir/response.js';
+export type * from '../ir/stored-response.js';
+export type * from '../ir/stream-events.js';
+export type * from '../ir/tools.js';
+export type * from '../ir/values.js';
+export { notFoundTarget } from '../not-found.js';

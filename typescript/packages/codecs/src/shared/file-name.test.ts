@@ -10,10 +10,16 @@ import {
   type InputContentPart,
   type ProviderProfile,
 } from '@tokedex/core/ir';
-import { analyzeAnthropicRequest, ANTHROPIC_MESSAGES_PROFILE, encodeAnthropicRequest } from '../anthropic/canonical.js';
-import { analyzeGeminiRequest } from '../google/canonical.js';
-import { analyzeOpenAiChatRequest, encodeOpenAiChatRequest, OPENAI_CHAT_PROFILE } from '../openai-chat/provider-canonical.js';
-import { analyzeResponsesRequest, encodeResponsesRequest, OPENAI_RESPONSES_PROFILE } from '../responses/canonical.js';
+import { analyzeAnthropicRequest } from '../anthropic/provider/analyze-request.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from '../anthropic/provider/profile.js';
+import { encodeAnthropicRequest } from '../anthropic/provider/encode-request.js';
+import { analyzeGeminiRequest } from '../google/provider/analyze-request.js';
+import { analyzeOpenAiChatRequest } from '../openai-chat/provider/analyze-request.js';
+import { encodeOpenAiChatRequest } from '../openai-chat/provider/encode-request.js';
+import { OPENAI_CHAT_PROFILE } from '../openai-chat/provider/profile.js';
+import { analyzeResponsesRequest } from '../responses/provider/analyze-request.js';
+import { encodeResponsesRequest } from '../responses/provider/encode-request.js';
+import { OPENAI_RESPONSES_PROFILE } from '../responses/provider/profile.js';
 import { analyzeXaiResponsesRequest, encodeXaiResponsesRequest, XAI_RESPONSES_PROFILE } from '../responses/xai.js';
 
 // A name the target has no field for is dropped and disclosed, and the file

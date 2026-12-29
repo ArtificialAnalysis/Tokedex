@@ -1,0 +1,19 @@
+{
+  "name": "@tokedex/_sdk-runtime",
+  "private": true,
+  "description": "Links our packages for the SDK runtime checks.",
+  "devDependencies": {
+    "@tokedex/anthropic": "workspace:*",
+    "@tokedex/codecs": "workspace:*",
+    "@tokedex/core": "workspace:*",
+    "@tokedex/custom-models": "workspace:*",
+    "@tokedex/engine": "workspace:*",
+    "@tokedex/gateway": "workspace:*",
+    "@tokedex/google": "workspace:*",
+    "@tokedex/openai": "workspace:*",
+    "@tokedex/openai-compatible": "workspace:*",
+    "@tokedex/provider-configuration": "workspace:*",
+    "@tokedex/provider-runtime-assets": "workspace:*",
+    "tokedex": "workspace:*"
+  }
+}

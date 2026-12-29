@@ -145,3 +145,14 @@ test("native thinking and text parts survive recording and replay in order", () 
     body.choices,
   );
 });
+
+test("a mixed Chat stream keeps literal custom input separate from function arguments", () => {
+  const reply = structuredClone(COMPLETION);
+  const custom = { id: "patch-call", type: "custom", custom: { name: "patch", input: " \n+𐐷" } };
+  const choice = reply.choices[0]!;
+  const mixed = { ...reply, choices: [{ ...choice, message: {
+    ...choice.message, tool_calls: [...choice.message.tool_calls, custom],
+  } }] };
+  const stream = synthesizeStream("chat-completions", mixed);
+  assert.deepEqual(reassembleStream("chat-completions", stream), mixed);
+});

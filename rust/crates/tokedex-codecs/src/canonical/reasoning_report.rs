@@ -92,8 +92,18 @@ pub fn report_reasoning_changes(
         if let Some(effort) = prepared.pointer("/providerOptions/anthropic/outputConfig/effort") {
             controls["providerOptions"]["anthropic"]["outputConfig"]["effort"] = effort.clone();
         }
-        let rewrite = super::anthropic_thinking_for_policy(&controls, catalogue, policy)?;
-        settings(&rewrite.request)
+        let mut sent = super::anthropic_thinking_for_policy(&controls, catalogue, policy)?.request;
+        let reasoning = &sent["reasoning"];
+        if super::policy_messages_wire(catalogue, policy)
+            .is_some_and(|wire| wire["omittedReasoning"] == "adaptive")
+            && reasoning["mode"].is_null()
+            && reasoning["budgetTokens"].is_null()
+            && reasoning["effort"] != "none"
+            && reasoning["extensions"]["anthropic.messages"].is_null()
+        {
+            sent["reasoning"]["mode"] = json!("adaptive");
+        }
+        settings(&sent)
     } else {
         settings(prepared)
     };

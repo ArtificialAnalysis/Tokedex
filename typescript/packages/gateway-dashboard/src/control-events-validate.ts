@@ -1,4 +1,4 @@
-// OBS0 — runtime validator + privacy guard for control-plane events.
+// Runtime validator + privacy guard for control-plane events.
 //
 // Hand-written (no zod dependency added to gateway-dashboard, matching the
 // observability-serialize.ts precedent). Two jobs:

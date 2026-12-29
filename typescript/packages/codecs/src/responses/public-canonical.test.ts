@@ -19,28 +19,22 @@ import {
   type ModelStreamEvent,
   type ProviderIngressContext,
 } from '@tokedex/core/ir';
-import {
-  analyzeResponsesRequest,
-  assertCompiledResponsesCacheBreakpoints,
-  assertCompiledOpenAiResponsesCustomTools,
-  assertCompiledOpenAiResponsesNamespacedCustomTools,
-  decodeResponsesResponseObject,
-  encodeResponsesRequest,
-  OPENAI_RESPONSES_PROFILE,
-} from './canonical.js';
-import {
-  canonicalResponsesPublicEgressCodec,
-  canonicalResponsesPublicIngressCodec,
-  decodeCanonicalResponsesRequest,
-  encodeCanonicalResponsesEvent,
-  encodeCanonicalResponsesResponse,
-} from './public-canonical.js';
-import {
-  encodeOpenAiChatRequest,
-  OPENAI_CHAT_PROFILE,
-} from '../openai-chat/provider-canonical.js';
-import { decodeChatSdkRequest, encodeReplayableChatSdkResponse } from '../openai-chat/canonical.js';
-import { ANTHROPIC_MESSAGES_PROFILE, decodeAnthropicResponse } from '../anthropic/canonical.js';
+import { analyzeResponsesRequest } from './provider/analyze-request.js';
+import { assertCompiledResponsesCacheBreakpoints } from './provider/cache-breakpoints.js';
+import { assertCompiledOpenAiResponsesCustomTools, assertCompiledOpenAiResponsesNamespacedCustomTools } from './provider/custom-tools.js';
+import { decodeResponsesResponseObject } from './provider/decode-response.js';
+import { encodeResponsesRequest } from './provider/encode-request.js';
+import { OPENAI_RESPONSES_PROFILE } from './provider/profile.js';
+import { canonicalResponsesPublicEgressCodec, canonicalResponsesPublicIngressCodec } from './public/codecs.js';
+import { decodeCanonicalResponsesRequest } from './public/decode-request.js';
+import { encodeCanonicalResponsesEvent } from './public/encode-event.js';
+import { encodeCanonicalResponsesResponse } from './public/encode-response.js';
+import { encodeOpenAiChatRequest } from '../openai-chat/provider/encode-request.js';
+import { OPENAI_CHAT_PROFILE } from '../openai-chat/provider/profile.js';
+import { decodeChatSdkRequest } from '../openai-chat/sdk/decode-request.js';
+import { encodeReplayableChatSdkResponse } from '../openai-chat/sdk/encode-response.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from '../anthropic/provider/profile.js';
+import { decodeAnthropicResponse } from '../anthropic/provider/decode-response.js';
 
 const ingress: IngressRequestContext = {
   dialect: 'openai.responses',
@@ -150,6 +144,8 @@ describe('Responses request boundary fidelity', () => {
       const context = providerEgressContext(OPENAI_RESPONSES_PROFILE, 'https://provider.test/v1/responses', undefined, fidelityDecision(OPENAI_RESPONSES_PROFILE, fidelityReport([], policy), policy));
       const valid = { model: 'fixture', input: [{ type: 'compaction_trigger', payload: { trigger: 'auto' } }] } as const;
       assert.deepEqual(encodeResponsesRequest(valid, context).input, [{ type: 'compaction_trigger', trigger: 'auto' }]);
+      const raw = { ...valid, input: [{ ...valid.input[0], extensions: { 'openai.responses': { fixture_field: 1 } } }] };
+      assert.deepEqual(encodeResponsesRequest(raw, context).input, [{ type: 'compaction_trigger', trigger: 'auto', fixture_field: 1 }]);
       for (const type of ['item_reference', 'compaction_trigger']) assert.throws(
         () => encodeResponsesRequest({ model: 'fixture', input: [{ type: 'compaction_trigger', payload: { type, id: 'unadmitted' } }] }, context),
         (error: unknown) => error instanceof FidelityError && error.phase === 'request' && error.issues.some((issue) => issue.path === '$.input[0].payload.type'),
@@ -683,7 +679,7 @@ describe('canonical Responses public egress', () => {
       assert.match(String(carrier), /^tokedex\.unsigned-thinking\.v1:/u);
       const event: CanonicalStreamEvent = { type: 'response.output_item.done', responseId: 'resp_1', sequenceNumber: 1,
         outputIndex: 0, item: stateless().output[0]! };
-      const [frame] = encodeCanonicalResponsesEvent({ responseIndex: 0, inputIndex: 0, candidateIndex: 0, event } as ModelStreamEvent,
+      const [frame] = encodeCanonicalResponsesEvent({ responseIndex: 0, inputIndex: 0, candidateIndex: 0, event },
         { ...ingress, transport: 'sse' }, options);
       assert.deepEqual(frame?.['item'], item);
       for (const echo of [item, { summary: [{ type: 'summary_text', text: '' }] },
@@ -728,7 +724,7 @@ describe('canonical Responses public egress', () => {
         item: stateless().output[0]!,
       } as CanonicalStreamEvent;
       const [frame] = encodeCanonicalResponsesEvent(
-        { responseIndex: 0, inputIndex: 0, candidateIndex: 0, event } as ModelStreamEvent,
+        { responseIndex: 0, inputIndex: 0, candidateIndex: 0, event },
         { ...ingress, transport: 'sse' },
         { encryptedReasoningRequested: true },
       );
@@ -864,7 +860,7 @@ describe('canonical Responses public egress', () => {
           undefined,
           fidelityDecision(OPENAI_RESPONSES_PROFILE, fidelityReport([], policy)),
         );
-        assert.throws(() => encodeResponsesRequest({ model: 'gpt-5.6-luna', input: [item as never] }, context), (error: unknown) => {
+        assert.throws(() => encodeResponsesRequest({ model: 'gpt-5.6-luna', input: [item] }, context), (error: unknown) => {
           assert.ok(error instanceof FidelityError);
           assert.equal(error.issues[0]?.code, 'provider.fidelity.openai.foreign_reasoning_state');
           return true;
@@ -1367,8 +1363,8 @@ describe('canonical Responses public streaming egress', () => {
     }).request;
     const declaration = (request.input as readonly InputItem[])[1] as Extract<InputItem, { type: 'additional_tools' }>;
     assert.equal(declaration.id, 'codex_tools_1');
-    assert.doesNotThrow(() => assertCompiledOpenAiResponsesNamespacedCustomTools(request as never, true));
-    const wire = encodeResponsesRequest(request as never, openAiEgressContext())['input'] as readonly Record<string, unknown>[];
+    assert.doesNotThrow(() => assertCompiledOpenAiResponsesNamespacedCustomTools(request, true));
+    const wire = encodeResponsesRequest(request, openAiEgressContext())['input'] as readonly Record<string, unknown>[];
     assert.equal(wire[1]!['id'], 'codex_tools_1');
   });
 
@@ -1497,6 +1493,16 @@ describe('canonical Responses public streaming egress', () => {
       () => assertCompiledOpenAiResponsesCustomTools(request, false, false),
       (error: unknown) => error instanceof FidelityError && error.issues[0]?.path === '$.tools',
     );
+  });
+
+  it('holds an earlier custom call to one rule in `instructions` and in `input`', () => {
+    const call = { type: 'custom_tool_call', assistantMessageId: 'msg_1', callId: 'call_1', callIdSource: 'provider', name: 'shell', input: 'date' } as const;
+    const extended = { ...call, extensions: { 'openai.responses': { future: true } } } as const;
+    for (const [place, request] of [['input', (item: InputItem) => ({ model: 'fixture', input: [item] })], ['instructions', (item: InputItem) => ({ model: 'fixture', input: 'hello', instructions: [item] })]] as const) {
+      assert.doesNotThrow(() => assertCompiledOpenAiResponsesCustomTools(request(call), true));
+      assert.throws(() => assertCompiledOpenAiResponsesCustomTools(request(extended), true), (error: unknown) => error instanceof FidelityError && error.issues[0]?.path === `$.${place}[0].extensions`);
+      assert.throws(() => assertCompiledOpenAiResponsesCustomTools(request(call), false), (error: unknown) => error instanceof FidelityError && error.issues[0]?.path === '$.tools');
+    }
   });
 
   it('refuses a custom output file name that Responses cannot send beside a URL', () => {

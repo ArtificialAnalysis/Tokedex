@@ -12,6 +12,11 @@ from jsonschema import Draft202012Validator, ValidationError
 
 from tokedex.codecs.hosted_search import refuse_hosted_search
 from tokedex.codecs.openai_chat.decode_request import GENERATION_CONTROLS
+from tokedex.codecs.shared.inert_fields import (
+    asked_chat_body,
+    asked_messages_body,
+    asked_responses_body,
+)
 from tokedex.core._internal.json import array_value, is_array, is_object
 from tokedex.core._ir_validation import path_of
 
@@ -96,23 +101,40 @@ def provider_body(value: dict[str, Any]) -> dict[str, Any]:
 
 
 def admit_native_request(name: str, value: dict[str, Any]) -> dict[str, Any]:
-    """Consume router metadata and validate present, protocol-owned input fields."""
+    """Consume router metadata and validate present, protocol-owned input fields.
+
+    A Chat or Responses body comes back without the fields that ask for nothing. A Messages
+    body keeps them for a Messages provider.
+    """
     value = provider_body(value)
+    if name == "ChatCompletionRequest":
+        value = asked_chat_body(value)
+    elif name == "ResponseRequest":
+        value = asked_responses_body(value)
+    asked = asked_messages_body(value) if name == "MessageRequest" else value
     if name in ("ChatCompletionRequest", "MessageRequest"):
         # Keep nested search, unsupported declarations and history fail-closed.
-        residual = dict(value)
+        residual = dict(asked)
         if name == "ChatCompletionRequest" and residual.get("web_search_options") == {}:
             residual.pop("web_search_options")
-        if name == "MessageRequest" and isinstance(value.get("tools"), list):
+        if name == "MessageRequest" and isinstance(asked.get("tools"), list):
             residual["tools"] = [
                 t
-                for t in value["tools"]
+                for t in asked["tools"]
                 if not (
                     is_object(t)
                     and t.get("name") == "web_search"
                     and t.get("type")
                     in ("web_search_20250305", "web_search_20260209", "web_search_20260318")
-                    and set(t) <= {"type", "name", "max_uses", "allowed_domains", "blocked_domains"}
+                    and set(t)
+                    <= {
+                        "type",
+                        "name",
+                        "max_uses",
+                        "allowed_domains",
+                        "blocked_domains",
+                        "cache_control",
+                    }
                 )
             ]
         if name == "MessageRequest":
@@ -128,10 +150,10 @@ def admit_native_request(name: str, value: dict[str, Any]) -> dict[str, Any]:
                     for b in array_value(m.get("content"))
                 )
                 else m
-                for m in array_value(value.get("messages"))
+                for m in array_value(asked.get("messages"))
             ]
         refuse_hosted_search(residual)
-    error: ValidationError | None = next(_request_validator(name).iter_errors(value), None)
+    error: ValidationError | None = next(_request_validator(name).iter_errors(asked), None)
     if error is not None:
         raise ValueError(
             f"{path_of(error.absolute_path)}: violates native {error.validator} constraint"

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from tokedex.core.ir import (
@@ -167,3 +169,117 @@ def test_redacted_thinking_omission_is_best_effort_only_and_reported() -> None:
     assert streamed.report is not None
     strict = ResponseProjection(FidelityDecision(policy="strict"), {"anthropic-redacted-thinking"})
     assert strict.event(event) is event
+
+
+def _reply(*items: dict[str, Any]) -> CanonicalResponse:
+    return CanonicalResponse.model_validate(
+        {
+            "id": "fixture-response",
+            "object": "response",
+            "status": "completed",
+            "provider": "fixture",
+            "model": "fixture",
+            "createdAt": 1,
+            "output": [{"assistantMessageId": "fixture-turn", **item} for item in items],
+        }
+    )
+
+
+def _text(identity: str) -> dict[str, Any]:
+    return {
+        "id": identity,
+        "type": "message",
+        "role": "assistant",
+        "status": "completed",
+        "content": [{"type": "output_text", "text": identity, "annotations": []}],
+    }
+
+
+def _thought(identity: str, **state: Any) -> dict[str, Any]:
+    content = [{"type": "reasoning_text", "text": identity}]
+    return {"id": identity, "type": "reasoning", "content": content, "summary": [], **state}
+
+
+def _call(identity: str) -> dict[str, Any]:
+    return {
+        "id": identity,
+        "type": "function_call",
+        "callId": identity,
+        "callIdSource": "provider",
+        "name": "lookup",
+        "arguments": "{}",
+    }
+
+
+def _ids(response: CanonicalResponse) -> list[str]:
+    return [str(item.get("id")) for item in response.output]
+
+
+_ORDER = "provider.degradation.chat.block_order_changed"
+_SIGNATURE = "provider.degradation.anthropic.thinking_signature_omitted"
+_SIGNED = {"providerState": [{"type": "anthropic.thinking", "signature": "synthetic-signature"}]}
+
+
+@pytest.mark.parametrize(
+    ("items", "expected", "codes"),
+    [
+        ([_call("call"), _text("text")], ["text", "call"], [_ORDER]),
+        ([_text("a"), _call("call"), _text("b")], ["a", "b", "call"], [_ORDER]),
+        (
+            [_thought("t"), _call("one"), _thought("u"), _call("two")],
+            ["t", "u", "one", "two"],
+            [_ORDER],
+        ),
+        (
+            [_text("text"), _thought("late", **_SIGNED), _call("call")],
+            ["late", "text", "call"],
+            [_SIGNATURE, _ORDER],
+        ),
+    ],
+)
+def test_block_order_changes_only_for_a_buffered_best_effort_reply(
+    items: list[dict[str, Any]], expected: list[str], codes: list[str]
+) -> None:
+    omissions = {"chat-block-order", "anthropic-thinking-signature"}
+    native = _reply(*items)
+    original = _ids(native)
+    lenient = ResponseProjection(FidelityDecision(policy="best_effort"), omissions)
+    assert _ids(lenient.response(native)) == expected
+    assert _ids(native) == original
+    assert lenient.report is not None
+    assert [loss.code for loss in lenient.report.degradations] == codes
+    strict = ResponseProjection(FidelityDecision(policy="strict"), omissions)
+    assert _ids(strict.response(native)) == original
+    streamed = ResponseProjection(FidelityDecision(policy="best_effort"), omissions)
+    event = CanonicalStreamEvent.model_validate(
+        {
+            "type": "response.completed",
+            "sequenceNumber": 1,
+            "responseId": native.id,
+            "response": native.model_dump(by_alias=True, exclude_unset=True),
+        }
+    )
+    view = streamed.event(event)
+    assert view is not None and view.response is not None
+    assert _ids(view.response) == original
+
+
+@pytest.mark.parametrize(
+    "items",
+    [
+        [_thought("t"), _text("a"), _text("b"), _call("c")],
+        [_text("text"), _thought("late", encryptedContent="synthetic-ciphertext")],
+        [
+            _text("text"),
+            _thought(
+                "late",
+                providerState=[{"type": "minimax.thinking", "signature": "synthetic-signature"}],
+            ),
+        ],
+    ],
+)
+def test_block_order_leaves_ordered_replies_and_state_in_place(items: list[dict[str, Any]]) -> None:
+    native = _reply(*items)
+    projection = ResponseProjection(FidelityDecision(policy="best_effort"), {"chat-block-order"})
+    assert _ids(projection.response(native)) == _ids(native)
+    assert projection.report is None

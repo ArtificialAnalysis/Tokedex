@@ -7,8 +7,8 @@
 //!   alternating `user` and `assistant` messages of typed content blocks. The
 //!   model id rides the path, so the body has none.
 //! - v1 carries text, inline images, function tools and reasoning. Best effort
-//!   drops a prompt-cache hint or breakpoint, an Anthropic beta, request
-//!   metadata and a context-management edit, and moves a later instruction into
+//!   drops a prompt-cache hint or breakpoint, an Anthropic beta, a message
+//!   name, request metadata and a context-management edit, and moves a later instruction into
 //!   the user turn beside it; each is reported. The rest is refused under every
 //!   fidelity policy.
 //! - Reasoning comes back as `reasoningContent` blocks, signed text or opaque
@@ -19,6 +19,11 @@
 //! - A named tool choice and a tool result's `status` are per-model reviewed
 //!   wire facts ([`ConverseWire`]); without them a request that needs either
 //!   is refused.
+use crate::message_name::Omits;
+use crate::request_fields::unsent_field_issues;
+use crate::request_issues::names_caller;
+use crate::shared::unknown_event::carries_content;
+use crate::shared::unknown_members::{CONVERSE, UnknownMembers};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use tokedex_core::errors::{FidelityError, FidelityPhase, RouterError};
@@ -30,10 +35,17 @@ use tokedex_core::ir::{
 
 pub const BEDROCK_CONVERSE: &str = "bedrock.converse";
 pub const PROVIDER: &str = "amazon-bedrock";
+const TARGET: &str = "Converse";
+const STRICT_TOOLS_OMITTED: (&str, &str) = (
+    "provider.degradation.bedrock.strict_tool_schema_omitted",
+    "Converse strict tool schemas are not carried in v1, so a call may not match the schema.",
+);
+const UNKNOWN_FIELD_OMITTED: &str = "provider.degradation.bedrock.unknown_field_omitted";
 pub const PROMPT_CACHE_HINT_OMITTED: &str =
     "provider.degradation.bedrock.prompt_cache_hint_omitted";
 pub const PUBLIC_BETA_OMITTED: &str = "provider.degradation.bedrock.public_beta_omitted";
 pub const CACHE_CONTROL_OMITTED: &str = "provider.degradation.bedrock.cache_control_omitted";
+pub const MESSAGE_NAME_OMITTED: &str = "provider.degradation.bedrock.message_name_omitted";
 pub const REQUEST_METADATA_OMITTED: &str = "provider.degradation.bedrock.request_metadata_omitted";
 pub const CONTEXT_MANAGEMENT_NOOP: &str = "provider.degradation.bedrock.context_management_noop";
 pub const INSTRUCTION_HOISTED: &str =
@@ -43,6 +55,9 @@ const DEGRADED: &[&str] = &[
     PROMPT_CACHE_HINT_OMITTED,
     PUBLIC_BETA_OMITTED,
     CACHE_CONTROL_OMITTED,
+    MESSAGE_NAME_OMITTED,
+    STRICT_TOOLS_OMITTED.0,
+    UNKNOWN_FIELD_OMITTED,
     REQUEST_METADATA_OMITTED,
     CONTEXT_MANAGEMENT_NOOP,
     INSTRUCTION_HOISTED,
@@ -106,7 +121,9 @@ pub fn profile() -> Value {
             "source": CACHE_CONTROL_FEATURE,
             "target": "provider_default",
             "reason": "Converse has no carrier for a caller-placed prompt-cache breakpoint, so every breakpoint is dropped and the provider caches as it would without one."
-        }, {
+        }, crate::message_name::degradation(MESSAGE_NAME_OMITTED, TARGET),
+            crate::strict_schema::degradation(STRICT_TOOLS_OMITTED),
+            crate::unknown_fields::degradation(UNKNOWN_FIELD_OMITTED, TARGET), {
             "code": REQUEST_METADATA_OMITTED,
             "when": {"all": [REQUEST_METADATA_FEATURE]},
             "path": "$.metadata",
@@ -214,8 +231,10 @@ fn reason_for(key: &str) -> Option<&'static str> {
 
 fn neutral(key: &str, value: &Value) -> bool {
     match key {
+        "serviceTier" => value == "auto",
         "store" => *value == Value::Bool(false),
         "truncation" => value == "disabled",
+        "logprobs" => value["enabled"] == false,
         _ => false,
     }
 }
@@ -395,8 +414,11 @@ fn reasoning_block(item: &Value, path: &str, issues: &mut Issues) -> Option<Valu
 }
 
 fn tool_result(item: &Value, path: &str, issues: &mut Issues, wire: ConverseWire) -> Value {
-    for field in ["name", "namespace", "caller"] {
-        if present(item, field) {
+    for (field, uncarried) in [
+        ("namespace", present(item, "namespace")),
+        ("caller", names_caller(item)),
+    ] {
+        if uncarried {
             issues.add(
                 &format!("{path}.{field}"),
                 &format!("tool result {field}"),
@@ -425,10 +447,7 @@ fn tool_result(item: &Value, path: &str, issues: &mut Issues, wire: ConverseWire
 }
 
 fn tool_use(item: &Value, path: &str, issues: &mut Issues) -> Option<Value> {
-    if ["namespace", "caller", "providerState"]
-        .iter()
-        .any(|field| present(item, field))
-    {
+    if names_caller(item) || present(item, "namespace") || present(item, "providerState") {
         issues.add(
             path,
             "function call metadata or replay state",
@@ -581,21 +600,41 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
             );
         }
     }
-    // Codex labels its requests with `client_metadata`, which asks the model nothing.
-    if request["extensions"].as_object().is_some_and(|extensions| {
-        extensions.iter().any(|(dialect, fields)| {
-            dialect != "openai.responses"
-                || fields
-                    .as_object()
-                    .is_some_and(|fields| fields.keys().any(|field| field != "client_metadata"))
+    issues
+        .0
+        .extend(unsent_field_issues(request, BEDROCK_CONVERSE));
+    let foreign = |node: &Value| {
+        node["extensions"].as_object().is_some_and(|extensions| {
+            extensions.keys().any(|dialect| {
+                dialect != "openai.responses" && dialect != crate::unknown_fields::LISTED
+            })
         })
-    }) {
+    };
+    if foreign(request) {
         issues.add(
             "$.extensions",
             "request extensions",
             "Converse has no carrier for wire extensions.",
         );
     }
+    issues
+        .0
+        .extend(crate::unknown_fields::setting_issues(request, TARGET));
+    if let Some(unknown) = crate::unknown_fields::conversation_issue(
+        request,
+        UNKNOWN_FIELD_OMITTED,
+        TARGET,
+        BEDROCK_CONVERSE,
+    ) {
+        features.insert(crate::unknown_fields::FEATURE);
+        issues.0.push(unknown);
+    }
+    issues.0.extend(crate::item_status::omitted_notes(
+        request,
+        "bedrock",
+        TARGET,
+        |_| true,
+    ));
     let anthropic = &request["providerOptions"]["anthropic"];
     // Anthropic betas alone are dropped, below.
     let betas_only = anthropic
@@ -669,6 +708,15 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
             CACHE_CONTROL_OMITTED,
         );
     }
+    if let Some(names) =
+        crate::message_name::issue(request, MESSAGE_NAME_OMITTED, TARGET, Omits::All)
+    {
+        features.insert(crate::message_name::FEATURE);
+        issues.0.push(names);
+    }
+    issues
+        .0
+        .extend(crate::message_name::implied_note(request, "bedrock"));
     if set(request, "metadata") {
         features.insert(REQUEST_METADATA_FEATURE);
         issues.coded(
@@ -695,8 +743,9 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
             REASONING_CONTROL_CODE,
         );
     }
-    // Converse always returns its reasoning signatures, so asking for
-    // encrypted reasoning asks for nothing more.
+    issues.0.extend(crate::strict_schema::signed_reasoning_note(
+        request, "bedrock", TARGET,
+    ));
     if arr(&request["include"])
         .iter()
         .any(|entry| entry != "reasoning.encrypted_content")
@@ -732,49 +781,18 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
         hoisted: false,
     };
     let mut tool_history = false;
-    match &request["instructions"] {
-        Value::String(text) => builder.system.push(json!({"text": text})),
-        Value::Array(items) => {
-            for (index, item) in items.iter().enumerate() {
-                let at = format!("$.instructions[{index}]");
-                let role = item["role"].as_str().unwrap_or("");
-                if kind(item) == "message" && role != "assistant" && role != "user" {
-                    if present(item, "name") {
-                        builder.issues.add(
-                            &format!("{at}.name"),
-                            "message name",
-                            "Converse messages carry no name.",
-                        );
-                    }
-                    builder.system_text(&item["content"], &at);
-                } else {
-                    builder.issues.add(
-                        &at,
-                        &format!("{} instruction item", kind(item)),
-                        "Converse instructions are system text.",
-                    );
-                }
-            }
-        }
-        _ => {}
+    if let Value::String(text) = &request["instructions"] {
+        builder.system.push(json!({"text": text}));
     }
-    let input = match &request["input"] {
-        Value::String(text) => vec![json!({"type": "message", "role": "user", "content": text})],
-        Value::Array(items) => items.clone(),
-        _ => Vec::new(),
-    };
-    for (index, item) in input.iter().enumerate() {
-        let at = format!("$.input[{index}]");
+    let question = request["input"]
+        .as_str()
+        .map(|text| json!({"type": "message", "role": "user", "content": text}));
+    let history = crate::pathed_items::pathed_items(request)
+        .chain(question.iter().map(|item| (item, "$.input".to_owned())));
+    for (item, at) in history {
         let turn = item["assistantMessageId"].as_str();
         match kind(item) {
             "message" => {
-                if present(item, "name") {
-                    builder.issues.add(
-                        &format!("{at}.name"),
-                        "message name",
-                        "Converse messages carry no name.",
-                    );
-                }
                 let role = item["role"].as_str().unwrap_or("");
                 if role == "system" || role == "developer" {
                     builder.system_text(&item["content"], &at);
@@ -946,26 +964,7 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
             );
             continue;
         }
-        if tool["strict"] == true {
-            issues.add(
-                &format!("{at}.strict"),
-                "strict tool schema",
-                "Converse strict tool schemas are not carried in v1.",
-            );
-        }
-        for field in ["outputSchema", "allowedCallers", "deferLoading"] {
-            if set(tool, field) {
-                issues.add(
-                    &format!("{at}.{field}"),
-                    &format!("tool {field}"),
-                    "Converse tool specs carry a name, description and input schema only.",
-                );
-            }
-        }
-        if tool["extensions"]
-            .as_object()
-            .is_some_and(|extensions| !extensions.is_empty())
-        {
+        if crate::strict_schema::extends_tool(tool) && foreign(tool) {
             issues.add(
                 &format!("{at}.extensions"),
                 "tool extensions",
@@ -999,6 +998,14 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
         }
         functions.push(json!({"toolSpec": spec}));
     }
+    if let Some(strict) = crate::strict_schema::omitted_issue(request, STRICT_TOOLS_OMITTED) {
+        features.insert(crate::strict_schema::FEATURE);
+        issues.0.push(strict);
+    }
+    issues.0.extend(crate::strict_schema::helper_note(
+        request,
+        STRICT_TOOLS_OMITTED,
+    ));
     let choice = &request["toolChoice"];
     if choice == "none" {
         features.insert("tool_choice.none");
@@ -1088,10 +1095,11 @@ pub fn encode(request: &Value, wire: ConverseWire) -> Result<Value, RouterError>
         .0
         .into_iter()
         .filter(|issue| {
-            !issue
-                .code
-                .as_deref()
-                .is_some_and(|code| DEGRADED.contains(&code))
+            issue.fidelity == Fidelity::Unsupported
+                && !issue
+                    .code
+                    .as_deref()
+                    .is_some_and(|code| DEGRADED.contains(&code))
         })
         .collect();
     if !refused.is_empty() {
@@ -1165,8 +1173,12 @@ fn count(raw: &Value, path: &str, required: bool) -> Result<Option<u64>, RouterE
 }
 
 // Converse counts cache reads and writes apart from `inputTokens`, and its
-// `totalTokens` includes both; normalization checks that total.
-fn usage(value: &Value, path: &str) -> Result<Value, RouterError> {
+// `totalTokens` includes both; normalization checks that total. `None` says
+// that Converse reported no usage.
+fn usage(value: &Value, path: &str) -> Result<Option<Value>, RouterError> {
+    if value.is_null() {
+        return Ok(None);
+    }
     let raw = object(value, path)?;
     let field = |key: &str| raw.get(key).unwrap_or(&Value::Null);
     let snapshot = RawProviderUsageSnapshot {
@@ -1187,7 +1199,9 @@ fn usage(value: &Value, path: &str) -> Result<Value, RouterError> {
     };
     let usage = normalize_provider_usage(&snapshot, &profile())
         .map_err(|_| malformed(format!("{path}: inconsistent usage")))?;
-    serde_json::to_value(usage).map_err(|_| malformed(format!("{path}: invalid usage")))
+    serde_json::to_value(usage)
+        .map(Some)
+        .map_err(|_| malformed(format!("{path}: invalid usage")))
 }
 
 // A client tool use may name its type, and AWS's Claude models do; only
@@ -1347,7 +1361,7 @@ pub fn decode_response(raw: &Value, model: &str) -> Result<Value, RouterError> {
         item["status"] = json!("completed");
         items.push(item);
     }
-    Ok(json!({
+    let mut response = json!({
         "object": "response",
         "id": create_canonical_id("response"),
         "provider": PROVIDER,
@@ -1355,9 +1369,15 @@ pub fn decode_response(raw: &Value, model: &str) -> Result<Value, RouterError> {
         "createdAt": now(),
         "status": status(&termination),
         "output": items,
-        "usage": usage,
         "termination": termination,
-    }))
+    });
+    if let Some(usage) = usage {
+        response["usage"] = usage;
+    }
+    let mut unknown = UnknownMembers::default();
+    unknown.note(raw, &CONVERSE);
+    unknown.extend(&mut response);
+    Ok(response)
 }
 
 // ── Stream ──────────────────────────────────────────────────────────────
@@ -1425,6 +1445,10 @@ pub struct ConverseStream {
     started: bool,
     termination: Option<Value>,
     final_usage: Option<Value>,
+    saw_metadata: bool,
+    unknown: UnknownMembers,
+    /// Events nobody has named that came before messageStart.
+    early: Vec<(String, Value)>,
 }
 
 impl ConverseStream {
@@ -1443,6 +1467,9 @@ impl ConverseStream {
             started: false,
             termination: None,
             final_usage: None,
+            saw_metadata: false,
+            unknown: UnknownMembers::default(),
+            early: Vec::new(),
         }
     }
 
@@ -1451,6 +1478,11 @@ impl ConverseStream {
         value["responseId"] = json!(self.response_id);
         self.sequence += 1;
         value
+    }
+
+    fn unknown_event(&mut self, kind: &str, payload: &Value) -> Result<Value, RouterError> {
+        object(payload, "$")?;
+        Ok(self.event(json!({"type": "opaque", "dialect": BEDROCK_CONVERSE, "nativeType": kind, "data": payload})))
     }
 
     fn base_response(&self, status: &str) -> Value {
@@ -1721,14 +1753,23 @@ impl ConverseStream {
         Ok(())
     }
 
-    /// Decodes one ConverseStream event. An event name Converse may add later
-    /// is skipped.
+    /// Decodes one ConverseStream event. One nobody has named is passed on as
+    /// `opaque`, unless its name says that it carries content.
     pub fn decode(&mut self, event_type: &str, payload: &Value) -> Result<Vec<Value>, RouterError> {
         if !KNOWN_EVENTS.contains(&event_type) {
+            if carries_content(BEDROCK_CONVERSE, event_type) {
+                return Err(malformed(format!(
+                    "$: unsupported Converse content event \"{event_type}\""
+                )));
+            }
+            if self.started {
+                return Ok(vec![self.unknown_event(event_type, payload)?]);
+            }
+            self.early.push((event_type.into(), payload.clone()));
             return Ok(Vec::new());
         }
         let event = object(payload, "$")?;
-        if self.final_usage.is_some() {
+        if self.saw_metadata {
             return Err(malformed(format!("$: {event_type} after metadata")));
         }
         if event_type != "messageStart" && !self.started {
@@ -1737,6 +1778,7 @@ impl ConverseStream {
         if self.termination.is_some() && event_type != "metadata" {
             return Err(malformed(format!("$: {event_type} after messageStop")));
         }
+        self.unknown.note(payload, &CONVERSE);
         let mut out = Vec::new();
         match event_type {
             "messageStart" => {
@@ -1750,6 +1792,9 @@ impl ConverseStream {
                 let response = self.base_response("in_progress");
                 let event = self.event(json!({"type": "response.created", "response": response}));
                 out.push(event);
+                for (kind, payload) in std::mem::take(&mut self.early) {
+                    out.push(self.unknown_event(&kind, &payload)?);
+                }
             }
             "contentBlockStart" => {
                 let index = block_index(event, "$")?;
@@ -1812,10 +1857,8 @@ impl ConverseStream {
                         "$.metrics.latencyMs: expected a non-negative integer".into(),
                     ));
                 }
-                self.final_usage = Some(usage(
-                    event.get("usage").unwrap_or(&Value::Null),
-                    "$.usage",
-                )?);
+                self.final_usage = usage(event.get("usage").unwrap_or(&Value::Null), "$.usage")?;
+                self.saw_metadata = true;
             }
         }
         Ok(out)
@@ -1833,16 +1876,19 @@ impl ConverseStream {
         let Some(termination) = self.termination.clone() else {
             return Err(malformed("Converse stream ended before messageStop".into()));
         };
-        let Some(usage) = self.final_usage.clone() else {
+        if !self.saw_metadata {
             return Err(malformed(
                 "Converse stream ended before its metadata".into(),
             ));
-        };
+        }
         let status = status(&termination);
         let mut response = self.base_response(status);
         response["completedAt"] = json!(now());
-        response["usage"] = usage;
+        if let Some(usage) = self.final_usage.clone() {
+            response["usage"] = usage;
+        }
         response["termination"] = termination;
+        self.unknown.extend(&mut response);
         let kind = match status {
             "failed" => "response.failed",
             "incomplete" => "response.incomplete",
@@ -1925,7 +1971,7 @@ fn payload_json(
 
 /// One ConverseStream frame as its event type and JSON payload, or the
 /// classified error an exception or protocol error frame reports. An event
-/// type Converse may add later is returned for the decoder to skip.
+/// type Converse may add later is returned for the decoder to pass on.
 pub fn stream_event(
     message: &tokedex_core::provider_utils::aws_event_stream::AwsEventStreamMessage,
     provider: &str,

@@ -1,6 +1,8 @@
 use async_trait::async_trait;
 use serde_json::{Value, json};
-use std::path::PathBuf;
+#[path = "parity/fixtures.rs"]
+mod fixtures;
+use fixtures::{corpus, expand};
 use std::sync::{Arc, Mutex};
 use tokedex::{
     BatchCallOptions, BatchClientError, BatchItem, BatchOperation, BatchSubmission, Error,
@@ -183,6 +185,7 @@ async fn gateway_on_served_hears_the_named_provider_and_not_a_refusal() {
             upstream_model: "beta-model".into(),
             deployment: Some("beta-deployment".into()),
             strategy: Some("routing.ordered.v1".into()),
+            api_selection: None,
         }]
     );
     let refused = gateway(mock(|_| {
@@ -261,31 +264,8 @@ async fn gateway_batch_create_sends_its_pin_and_reads_do_not() {
     assert_eq!(sent, [Some("beta"), Some("alpha"), None]);
 }
 
-fn corpus(path: &str) -> Value {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../conformance/parity");
-    serde_json::from_str(&std::fs::read_to_string(root.join(path)).unwrap()).unwrap()
-}
-
-fn expand(node: &Value, shared: &Value) -> Value {
-    match node {
-        Value::Object(members) if members.len() == 1 && members.contains_key("$shared") => {
-            expand(&shared[members["$shared"].as_str().unwrap()], shared)
-        }
-        Value::Object(members) => Value::Object(
-            members
-                .iter()
-                .map(|(key, value)| (key.clone(), expand(value, shared)))
-                .collect(),
-        ),
-        Value::Array(items) => {
-            Value::Array(items.iter().map(|item| expand(item, shared)).collect())
-        }
-        other => other.clone(),
-    }
-}
-
 /// An embedded Router for one parity case, answering with its recorded upstream exchanges.
-fn embedded(case_id: &str) -> (Router, Value, Vec<String>, Value) {
+fn replay_case(case_id: &str) -> (Router, Value, Value) {
     let case = corpus(&format!("cases/{case_id}.json"));
     let golden = corpus(&format!("goldens/{case_id}.json"));
     let packed = corpus("authorities.v1.json");
@@ -313,7 +293,11 @@ fn embedded(case_id: &str) -> (Router, Value, Vec<String>, Value) {
         .transport(http)
         .build()
         .unwrap();
-    let step = &case["steps"][0];
+    (router, case["steps"][0].clone(), golden)
+}
+
+fn embedded(case_id: &str) -> (Router, Value, Vec<String>, Value) {
+    let (router, step, golden) = replay_case(case_id);
     let providers = step["providers"]
         .as_array()
         .unwrap()
@@ -435,6 +419,63 @@ async fn embedded_batch_creation_inherits_the_router_provider_list_unless_explic
             .iter()
             .all(|request| request.provider == "anthropic")
     );
+}
+
+#[tokio::test]
+async fn embedded_buffered_omissions_are_separate_from_admission() {
+    for api in ["openai-chat-completions", "anthropic-messages"] {
+        let (router, step, _) = replay_case(&format!("projection-report/{api}-buffered"));
+        let steps = Arc::new(Mutex::new(Vec::<String>::new()));
+        let admission = steps.clone();
+        let projection = steps.clone();
+        let options = RequestOptions {
+            on_fidelity_decision: Some(Arc::new(move |_| {
+                admission.lock().unwrap().push("admission".into())
+            })),
+            on_response_projection_report: Some(Arc::new(move |r| {
+                projection
+                    .lock()
+                    .unwrap()
+                    .extend(r.degradations.into_iter().map(|d| d.code));
+            })),
+            ..Default::default()
+        };
+        let router = router.with_options(options);
+        if api == "anthropic-messages" {
+            router
+                .messages()
+                .create(step["body"].clone())
+                .await
+                .unwrap();
+        } else {
+            router
+                .chat()
+                .completions()
+                .create(step["body"].clone())
+                .await
+                .unwrap();
+        }
+        assert_eq!(
+            steps.lock().unwrap().as_slice(),
+            [
+                "admission",
+                "provider.degradation.response.encrypted_reasoning_omitted"
+            ]
+        );
+    }
+    let http = mock(|_| panic!("a local observer reached the gateway"));
+    let router = gateway(http.clone()).with_options(RequestOptions {
+        on_response_projection_report: Some(Arc::new(|_| panic!("unexpected callback"))),
+        ..Default::default()
+    });
+    let error = router
+        .chat()
+        .completions()
+        .create(chat())
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("response omissions"), "{error}");
+    assert!(http.requests.lock().unwrap().is_empty());
 }
 
 #[tokio::test]

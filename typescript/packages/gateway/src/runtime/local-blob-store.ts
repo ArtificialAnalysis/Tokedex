@@ -5,7 +5,7 @@
 
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { assertBlobKey, type BlobMetadata, type BlobStore, type StoredBlob } from '@tokedex/ports';
 
 const DIR_MODE = 0o700;

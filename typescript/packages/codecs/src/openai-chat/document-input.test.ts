@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import type { CanonicalResponseRequest, InputContentPart, ProviderProfile } from '@tokedex/core/ir';
-import { analyzeOpenAiChatRequest, OPENAI_CHAT_PROFILE } from './provider-canonical.js';
+import { analyzeOpenAiChatRequest } from './provider/analyze-request.js';
+import { OPENAI_CHAT_PROFILE } from './provider/profile.js';
 
 // A host's reviewed file authority says whether it reads documents as Chat
 // file parts, which then need no image input.
@@ -27,7 +28,7 @@ describe('OpenAI Chat document input conventions', () => {
 
   it('refuses a document that asks for citations under strict, which no Chat host returns, and best effort sends it without them', () => {
     const cited: CanonicalResponseRequest = { model: 'host-model', input: [{ type: 'message', role: 'user', content: [
-      { ...PDF, extensions: { 'anthropic.messages': { citations: { enabled: true } } } } as InputContentPart,
+      { ...PDF, extensions: { 'anthropic.messages': { citations: { enabled: true } } } },
       { type: 'input_text', text: 'Quote it.' },
     ] }] };
     const refused = analyzeOpenAiChatRequest(cited, TEXT_ONLY, 'strict', { documentInput: 'native' });

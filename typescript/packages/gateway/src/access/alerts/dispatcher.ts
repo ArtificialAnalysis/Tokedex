@@ -441,7 +441,7 @@ export function createSpendAlertDispatcher(options: SpendAlertDispatcherOptions)
 
   /** The outcome, and the channel it was judged against when there was one to read. */
   async function attempt(row: ClaimedSpendAlertDelivery, claimedAt: number): Promise<{ readonly outcome: SpendAlertDeliveryOutcome; readonly channel?: AlertChannel }> {
-    const { delivery, alert } = row;
+    const { delivery } = row;
     if (closed) return release(0);
     let channel: AlertChannel | null | undefined;
     try {

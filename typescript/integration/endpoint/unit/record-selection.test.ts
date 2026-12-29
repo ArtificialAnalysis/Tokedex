@@ -1,4 +1,3 @@
-import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 import { chmod, copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -25,7 +24,9 @@ const slugs = catalogue.deploymentGroups
   .filter(
     (group) =>
       group.clientDialectId === "openai.responses" &&
-      singleWireOperation(group).providerDialectId === group.clientDialectId &&
+      group.operations.every(
+        (slice) => slice.providerDialectId === group.clientDialectId,
+      ) &&
       group.enabled &&
       group.addressable !== false &&
       group.discovery.listed &&
@@ -212,7 +213,7 @@ test("maintained selection creation and approved runner require exact enabled li
   // The compiled file correctly forbids listed disabled/hidden Groups. At the
   // runner's in-memory boundary, isolate each refusal from the other flags.
   for (const state of ["private", "disabled", "nonaddressable"]) {
-    const authority = structuredClone(scope.authority!);
+    const authority = structuredClone(scope.authority);
     const group = authority.deploymentGroups.find(
       (group) => group.publicModelId === "synthetic-record-public",
     )!;
@@ -344,7 +345,7 @@ test("a capture-only recorder refuses relative and shared output roots", async (
     ] as const) {
       const result = spawnSync(
         process.execPath,
-        [cli, "--dry-run", "--capture-only", option, path],
+        ["--import", "tsx", cli, "--dry-run", "--capture-only", option, path],
         { env: {}, encoding: "utf8" },
       );
       assert.notEqual(result.status, 0);
@@ -373,6 +374,8 @@ test("maintained CLI rejects unknown, duplicate and out-of-list cells without cr
       const run = spawnSync(
         process.execPath,
         [
+          "--import",
+          "tsx",
           cli,
           "--cells",
           file,
@@ -390,6 +393,8 @@ test("maintained CLI rejects unknown, duplicate and out-of-list cells without cr
     const denied = spawnSync(
       process.execPath,
       [
+        "--import",
+        "tsx",
         cli,
         "--cells",
         file,
@@ -410,7 +415,7 @@ test("maintained CLI rejects unknown, duplicate and out-of-list cells without cr
     await writeFile(file, legacy.cells[0].id + "\n");
     const guardOnly = spawnSync(
       process.execPath,
-      [cli, "--cells", file, "--target", "gateway-compiled"],
+      ["--import", "tsx", cli, "--cells", file, "--target", "gateway-compiled"],
       { env: {}, encoding: "utf8" },
     );
     assert.notEqual(guardOnly.status, 0);
@@ -420,6 +425,8 @@ test("maintained CLI rejects unknown, duplicate and out-of-list cells without cr
     const preview = spawnSync(
       process.execPath,
       [
+        "--import",
+        "tsx",
         cli,
         "--cells",
         file,

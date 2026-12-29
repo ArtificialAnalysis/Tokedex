@@ -124,7 +124,6 @@ test("named index recording collects exactly its approved real-client cells thro
             MEMBER_BINDINGS_ENV,
             REQUEST_BUDGETS_ENV,
             RECORD_SELECTION_ENV,
-            "AA_ROUTER_INTEGRATION_MATRIX_CONTRACT",
           ].map((key) => [key, child[key]]),
         ),
         ...(process.env.NODE_OPTIONS
@@ -157,7 +156,7 @@ test("named native recording requires reduced evidence without changing replay",
     for (const recording of [true, false]) {
       if (recording) process.env[INDEX_GROUPS_RECORD_ENV] = "1";
       else delete process.env[INDEX_GROUPS_RECORD_ENV];
-      for (const client of ["codex-cli", "stirrup-agent"]) {
+      for (const client of ["stirrup-agent"]) {
         const cell: MatrixCell = {
           id: `agent-tool-turn::${client}::responses::fixture/recording::strict`,
           scenario: "agent-tool-turn",

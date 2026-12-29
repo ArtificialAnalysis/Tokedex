@@ -224,8 +224,7 @@ test('private relay streams fetch-decoded gzip incrementally without waiting for
 
 // The launcher parts run their cells at once (artifact-cell-test.ts):
 // each cell's gateway must own its port and its state directory.
-test('two built Node gateways started at once get distinct ports and state directories', async () => {
-  const signal = AbortSignal.timeout(30_000);
+test('two built Node gateways started at once get distinct ports and state directories', async ({ signal }) => {
   const started = await Promise.allSettled([0, 1].map(() => startBuiltNodeGatewayV2({ preload: () => '', signal })));
   const gateways = started.flatMap((outcome) => outcome.status === 'fulfilled' ? [outcome.value] : []);
   try {

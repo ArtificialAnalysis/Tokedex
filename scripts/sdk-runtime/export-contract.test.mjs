@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'vitest';
 import ts from '../../typescript/node_modules/typescript/lib/typescript.js';
-import * as sdk from '../../typescript/packages/sdk/dist/index.js';
+import * as sdk from 'tokedex';
 
 // Native proof may replace these reviewed deferrals. A new deferred variant is
 // a gate change, never an automatic escape from cross-language evidence.

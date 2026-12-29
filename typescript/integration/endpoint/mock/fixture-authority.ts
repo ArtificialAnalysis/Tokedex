@@ -147,10 +147,10 @@ function repairDiagnostic(diagnostic: string, root: string) {
       ? "add scenario keys for this capability to scenarioKeys in mock/recording-cover-policy.ts"
       : diagnostic.startsWith("stale assignment") ||
           diagnostic.startsWith("missing assigned witness")
-        ? "Run node mock/propose-recording-cover.ts --write and review the baseline diff"
+        ? "Run node --import tsx mock/propose-recording-cover.ts --write and review the baseline diff"
         : diagnostic.startsWith("missing ")
-          ? "Record the missing scenario keys shown above with node mock/run-mockgen.ts --scope <scope containing those scenario keys>, then generate fixtures"
-          : `Run node mock/generate-fixtures.ts --prune${root === FIXTURES_ROOT ? "" : ` --fixtures ${JSON.stringify(root)}`}`;
+          ? "Record the missing scenario keys shown above with node --import tsx mock/run-mockgen.ts --scope <scope containing those scenario keys>, then generate fixtures"
+          : `Run node --import tsx mock/generate-fixtures.ts --prune${root === FIXTURES_ROOT ? "" : ` --fixtures ${JSON.stringify(root)}`}`;
   return `${diagnostic}\n${hint}`;
 }
 

@@ -90,6 +90,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "kimi-chat-completions--kimi-k3.1-pro--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"kimi:openai-chat\"}",
           "x-tokedex-model": "kimi-k3.1-pro",
           "x-tokedex-provider": "kimi",
           "x-tokedex-strategy": "routing.ordered.v1"
@@ -230,5 +231,5 @@
       }
     }
   },
-  "caseDigest": "0c90347174d3e7b436937a08f38a872a8e9b6f69b63edaa440b645135fcae259"
+  "caseDigest": "bb6e497b0b0e15f31d1575bc434b36de28b1525ef7e067b28d30a97987d563a3"
 }

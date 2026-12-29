@@ -2,7 +2,6 @@
 // an operator document and its catalogue, seeded with one sealed provider
 // credential, in a throwaway directory removed when the case ends.
 import assert from 'node:assert/strict';
-import { onTestFinished } from 'vitest';
 import type { TestContext } from 'vitest';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -49,7 +48,7 @@ export async function installedRouterMemberEdit(t: TestContext) {
   const f = await fixture(t, installed);
   const before = (await f.store.read())!;
   const routers = new Set(installed.detachedRouters!.map(({ modelGroupId }) => modelGroupId));
-  const plan = (state: typeof before) => installed.resolve!(state).composition.admittedPlan!;
+  const plan = (state: typeof before) => installed.resolve(state).composition.admittedPlan!;
   const routerRows = (admitted: ReturnType<typeof plan>) => admitted.modelGroups.filter(({ modelGroupId }) => routers.has(modelGroupId));
   const hasSource = ({ models }: ReturnType<typeof routerRows>[number], id: string) => {
     const memberOnly = memberOnlyGroupId(id);

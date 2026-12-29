@@ -114,6 +114,51 @@
       "request_parameters": {},
       "status": 200
     },
+    "Kimi-K3.1-Pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 163586,
+            "message": {
+              "content": "Understood—project codename: violet-731.",
+              "reasoning_content": "I need respond to user: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" Respond brief acknowledgement. No need other. Could say \"Understood—project codename: violet-731.\" Skin. Ensure not claim identity. Respond concise.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a396226d60adf57f",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 84,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "Kimi-K3.1-Pro",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen3.8-27B": {
       "body": {
         "choices": [

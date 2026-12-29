@@ -12,6 +12,7 @@ pub mod errors;
 pub mod finish_reason;
 pub mod ir;
 pub mod messages;
+pub mod schema_failure;
 pub mod types;
 
 // Pure utilities

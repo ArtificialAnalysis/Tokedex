@@ -61,6 +61,7 @@ export function describeSharedGateway(cases: SharedGatewayCases): void {
     let httpFailure: number | undefined;
     let failCall = 1;
     let runCalls = 0;
+    const upstreamSessions: unknown[] = [];
     const diagnosticLogs: QualificationLogEntry[] = [];
     const ordinaryLogs: unknown[] = [];
     let loggingThrows = false;
@@ -71,9 +72,10 @@ export function describeSharedGateway(cases: SharedGatewayCases): void {
     const upstream = createServer((incoming, response) => {
       let text = '';
       incoming.on('data', (chunk: Buffer) => { text += chunk.toString('utf8'); });
-      incoming.on('end', async () => {
+      incoming.on('end', () => void (async () => {
         calls++;
         runCalls++;
+        upstreamSessions.push(incoming.headers['x-upstream-session']);
         await afterReply?.();
         if (httpFailure !== undefined && runCalls === failCall) {
           response.writeHead(httpFailure, { 'content-type': 'application/json', 'x-request-id': 'provider-id-secret-sentinel' });
@@ -125,7 +127,7 @@ export function describeSharedGateway(cases: SharedGatewayCases): void {
         }
         if (mode === 'hold') { response.flushHeaders(); releaseHeld = finishStream; onHold?.(); return; }
         finishStream();
-      });
+      })());
     });
     upstream.listen(0, '127.0.0.1');
     await once(upstream, 'listening');
@@ -198,6 +200,7 @@ export function describeSharedGateway(cases: SharedGatewayCases): void {
     root.use('/auth/*', plane.auth.gate);
     root.route('/auth', plane.auth.app);
     let headers = await signIn({ plane }, null, undefined, 'http://localhost');
+    const controlHeaders = () => headers;
     const post = (path: string, body: unknown, extra: RequestInit = {}) => root.request(`http://localhost/control${path}`, { method: 'POST', headers, body: JSON.stringify(body), ...extra });
     const read = () => editor.list(controller.state())[0]!;
     const start = (patch: Record<string, unknown> = {}, extra: RequestInit = {}) => post(`/compiled/custom-models/${read().publicModelId}/qualification`, { revision: read().revision,
@@ -241,13 +244,14 @@ export function describeSharedGateway(cases: SharedGatewayCases): void {
       const disconnectObserved = new Promise<void>((resolve) => { disconnected = resolve; });
       let completed!: (response: Response) => void;
       const completion = new Promise<Response>((resolve) => { completed = resolve; });
-      const listener = createServer(getRequestListener(async (request) => {
+      const serve = getRequestListener(async (request) => {
         const qualificationPost = request.method === 'POST' && request.url.endsWith('/qualification');
         if (qualificationPost) request.signal.addEventListener('abort', disconnected, { once: true });
         const response = await root.fetch(request);
         if (qualificationPost) completed(response);
         return response;
-      }));
+      });
+      const listener = createServer((request, response) => { void serve(request, response); });
       listener.listen(0, '127.0.0.1');
       await once(listener, 'listening');
       const gatewayPort = (listener.address() as AddressInfo).port;
@@ -557,6 +561,35 @@ export function describeSharedGateway(cases: SharedGatewayCases): void {
         assert.equal([...runtime.service.model().records.values()].filter((record) => record.name === 'Custom model qualification').at(-1)!.status, 'revoked');
         await remove();
       }
+    });
+    qualification('a qualification run keeps one session, and an edit to the headers needs a new run', async () => {
+      mode = 'normal';
+      const declaration = { publicModelId: 'production-native-candidate', upstreamModelId: 'invented-upstream', protocol: 'openai.chat-completions', baseUrl: `http://vllm.test:${port}`,
+        price: { input: '2', output: '9' }, sessionHeader: 'x-upstream-session' };
+      const saved = await post('/compiled/custom-models', declaration);
+      assert.equal(saved.status, 201, await saved.clone().text());
+      try {
+        const sessions: unknown[] = [];
+        for (const headers of [undefined, { 'x-team': 'research' }]) {
+          if (headers !== undefined) {
+            const edited = await root.request(`http://localhost/control/compiled/custom-models/${read().publicModelId}`, { method: 'PUT', headers: controlHeaders(),
+              body: JSON.stringify({ revision: read().revision, declaration: { ...declaration, headers } }) });
+            assert.equal(edited.status, 200, await edited.clone().text());
+            assert.equal(read().qualification?.status, 'pending');
+            assert.deepEqual(read().headers, headers);
+          }
+          const before = upstreamSessions.length;
+          const run = await start();
+          assert.equal(run.status, 200, await run.clone().text());
+          assert.equal(read().qualification?.status, 'enabled');
+          const sent = upstreamSessions.slice(before);
+          assert.equal(sent.length, 4);
+          assert.equal(new Set(sent).size, 1, 'the four checks share one session');
+          assert.match(String(sent[0]), /^ses_[0-9a-f]{32}$/);
+          sessions.push(sent[0]);
+        }
+        assert.notEqual(sessions[0], sessions[1], 'another run is another session');
+      } finally { await remove(); }
     });
     qualification('human device start returns its exact accepted run before completion and cancels only that run', async () => {
       await seedIdentity(harness.store);

@@ -95,28 +95,25 @@ def test_throws_on_unsupported_role() -> None:
 # ── multimodal user content ──────────────────────────────────────────────────
 
 
-def test_drops_unrecognized_detail() -> None:
-    decoded = decode_request(
-        {
-            "model": "m",
-            "messages": [
-                _user(
-                    [
-                        {
-                            "type": "image_url",
-                            "image_url": {"url": "https://x/y.png", "detail": "ultra"},
-                        }
-                    ]
-                )
-            ],
-        }
-    )
-    msg = decoded.request.messages[0]
+def _image(detail: object) -> dict[str, object]:
+    part = {"type": "image_url", "image_url": {"url": "https://x/y.png", "detail": detail}}
+    return {"model": "m", "messages": [_user([part])]}
+
+
+def test_keeps_original_detail() -> None:
+    msg = decode_request(_image("original")).request.messages[0]
     assert isinstance(msg, UserMessage) and isinstance(msg.content, list)
     assert msg.content[0].model_dump(by_alias=True, exclude_none=True) == {
         "type": "image",
         "source": {"type": "url", "url": "https://x/y.png"},
+        "detail": "original",
     }
+
+
+@pytest.mark.parametrize("detail", ["ultra", "ORIGINAL", 3])
+def test_refuses_an_unrecognized_detail(detail: object) -> None:
+    with pytest.raises(WireParseError, match="image_url.detail must be one of"):
+        decode_request(_image(detail))
 
 
 def test_throws_on_bad_image_url_and_unknown_part_type() -> None:
@@ -422,3 +419,241 @@ def test_collects_non_canonical_knobs_and_excludes_canonical() -> None:
     assert pp["user"] == "u-42"
     assert "temperature" not in pp  # canonical key not swept into the lane
     assert "model" not in pp
+
+
+# ── message fields the flat request has no place for ─────────────────────────
+
+LOOKUP_CALL: dict[str, Any] = {
+    "id": "call_1",
+    "type": "function",
+    "function": {"name": "lookup", "arguments": "{}"},
+}
+HOUR_MARK = {"type": "ephemeral", "ttl": "1h"}
+HOUR = {"type": "prompt_cache_breakpoint", "ttl": "1h"}
+
+
+def _items(*messages: dict[str, Any]) -> list[dict[str, Any]]:
+    return chat_completions_request({"model": "m", "messages": list(messages)})["input"]
+
+
+def test_keeps_the_name_of_every_message_a_tool_call_with_no_text_included() -> None:
+    items = _items(
+        {"role": "system", "name": "lead", "content": "Be brief."},
+        {"role": "user", "name": "ana", "content": "Look it up."},
+        {
+            "role": "assistant",
+            "name": "helper",
+            "content": None,
+            "reasoning_content": "Use the tool.",
+            "tool_calls": [LOOKUP_CALL],
+        },
+        {"role": "tool", "tool_call_id": "call_1", "content": "done"},
+        {"role": "assistant", "name": "helper", "content": "Found it."},
+        {"role": "user", "content": "Thanks."},
+    )
+    assert [
+        (item["role"], item.get("name")) if item["type"] == "message" else item["type"]
+        for item in items
+    ] == [
+        ("system", "lead"),
+        ("user", "ana"),
+        "reasoning",
+        ("assistant", "helper"),
+        "function_call",
+        "function_call_output",
+        ("assistant", "helper"),
+        ("user", None),
+    ]
+    # The name belongs to the turn that makes the call.
+    assert items[2]["assistantMessageId"] == items[3]["assistantMessageId"]
+    assert items[3]["assistantMessageId"] == items[4]["assistantMessageId"]
+
+
+@pytest.mark.parametrize("role", ["system", "developer", "user"])
+def test_keeps_a_cache_mark_on_the_text_block_that_carries_it(role: str) -> None:
+    marked = {
+        "role": role,
+        "content": [
+            {"type": "text", "text": "Stable. "},
+            {"type": "text", "text": "Also stable.", "cache_control": HOUR_MARK},
+        ],
+    }
+    (item, *_) = _items(marked, _user("Hi"))
+    assert item["content"] == [
+        {"type": "input_text", "text": "Stable. "},
+        {"type": "input_text", "text": "Also stable.", "promptCacheBreakpoint": HOUR},
+    ]
+
+
+def test_keeps_a_cache_mark_on_a_tool_results_text() -> None:
+    items = _items(
+        _user("Look it up."),
+        {"role": "assistant", "content": None, "tool_calls": [LOOKUP_CALL]},
+        _tool([{"type": "text", "text": "done", "cache_control": {"type": "ephemeral"}}]),
+    )
+    assert items[-1]["output"] == [
+        {
+            "type": "input_text",
+            "text": "done",
+            "promptCacheBreakpoint": {"type": "prompt_cache_breakpoint"},
+        }
+    ]
+
+
+def test_unmarked_instruction_parts_stay_one_string() -> None:
+    parts = [{"type": "text", "text": "Be "}, {"type": "text", "text": "brief."}]
+    assert _items({"role": "system", "content": parts}, _user("Hi"))[0]["content"] == "Be brief."
+
+
+@pytest.mark.parametrize("role", ["system", "developer"])
+@pytest.mark.parametrize(
+    "part",
+    [
+        {"type": "image_url", "image_url": {"url": "https://fixture.invalid/a.png"}},
+        {"text": "no type"},
+        {"type": "text"},
+    ],
+)
+def test_refuses_an_instruction_part_that_is_not_text(role: str, part: dict[str, Any]) -> None:
+    body = {
+        "model": "m",
+        "messages": [
+            {"role": role, "content": [{"type": "text", "text": "Be brief."}, part]},
+            _user("Hi"),
+        ],
+    }
+    with pytest.raises(WireParseError, match="takes only text content parts"):
+        decode_request(body)
+
+
+@pytest.mark.parametrize(
+    "mark",
+    [
+        {"type": "persistent"},
+        {"type": "ephemeral", "ttl": 60},
+        {"type": "ephemeral", "scope": "global"},
+        "ephemeral",
+    ],
+)
+def test_refuses_a_cache_mark_it_cannot_read(mark: object) -> None:
+    with pytest.raises((ValueError, TypeError)):
+        _items(_user([{"type": "text", "text": "Hi", "cache_control": mark}]))
+
+
+def test_refuses_a_name_that_is_not_text() -> None:
+    with pytest.raises(ValueError, match=r"\$\.messages\[0\]"):
+        _items({**_user("Hi"), "name": 4})
+
+
+def test_keeps_the_name_of_a_tool_result_and_of_an_assistant_that_said_nothing() -> None:
+    items = _items(
+        {"role": "assistant", "content": None, "tool_calls": [LOOKUP_CALL]},
+        {**_tool("done"), "name": "lookup"},
+        {"role": "assistant", "name": "helper", "content": ""},
+        _user("Go on."),
+    )
+    assert [(item["type"], item.get("name")) for item in items] == [
+        ("function_call", "lookup"),
+        ("function_call_output", "lookup"),
+        ("message", "helper"),
+        ("message", None),
+    ]
+    assert items[2]["content"] == []
+    assert items[2]["assistantMessageId"]
+
+
+def test_puts_a_messages_cache_mark_after_its_last_part_tool_call_or_text() -> None:
+    def text(kind: str, value: str, **mark: Any) -> dict[str, Any]:
+        return {
+            "type": kind,
+            "text": value,
+            **({"annotations": []} if kind == "output_text" else {}),
+            **mark,
+        }
+
+    items = _items(
+        {"role": "system", "content": "Be brief.", "cache_control": HOUR_MARK},
+        {
+            **_user([{"type": "text", "text": "Look "}, {"type": "text", "text": "it up."}]),
+            "cache_control": HOUR_MARK,
+        },
+        {
+            "role": "assistant",
+            "content": [
+                {"type": "text", "text": "One ", "cache_control": HOUR_MARK},
+                {"type": "text", "text": "moment."},
+            ],
+            "tool_calls": [LOOKUP_CALL],
+            "cache_control": HOUR_MARK,
+        },
+        {**_tool("done"), "cache_control": HOUR_MARK},
+        {"role": "assistant", "content": "Found it.", "cache_control": HOUR_MARK},
+        _user("Thanks."),
+    )
+    marked = {"promptCacheBreakpoint": HOUR}
+    assert [
+        item["content"]
+        if item["type"] == "message"
+        else (item["type"], item.get("promptCacheBreakpoint"))
+        for item in items
+    ] == [
+        [text("input_text", "Be brief.", **marked)],
+        [text("input_text", "Look "), text("input_text", "it up.", **marked)],
+        [text("output_text", "One ", **marked), text("output_text", "moment.")],
+        ("function_call", HOUR),
+        ("function_call_output", HOUR),
+        [text("output_text", "Found it.", **marked)],
+        "Thanks.",
+    ]
+
+
+def test_keeps_a_cache_mark_on_the_tool_or_on_the_function_inside_it() -> None:
+    tools: list[dict[str, Any]] = [
+        {
+            "type": "function",
+            "function": {"name": "one", "parameters": {}},
+            "cache_control": HOUR_MARK,
+        },
+        {
+            "type": "function",
+            "function": {"name": "two", "parameters": {}, "cache_control": HOUR_MARK},
+        },
+        {"type": "custom", "custom": {"name": "three"}, "cache_control": {"type": "ephemeral"}},
+        {"type": "function", "function": {"name": "four", "parameters": {}}},
+    ]
+    request = chat_completions_request({"model": "m", "messages": [_user("Hi")], "tools": tools})
+    assert [(tool["name"], tool.get("promptCacheBreakpoint")) for tool in request["tools"]] == [
+        ("one", HOUR),
+        ("two", HOUR),
+        ("three", {"type": "prompt_cache_breakpoint"}),
+        ("four", None),
+    ]
+
+
+SHORT_TEXT = {"type": "text", "text": "Hi", "cache_control": {"type": "ephemeral", "ttl": "5m"}}
+
+
+@pytest.mark.parametrize(
+    ("message", "reason"),
+    [
+        ({**_user([]), "cache_control": HOUR_MARK}, "no content to follow"),
+        (
+            {"role": "assistant", "content": None, "cache_control": HOUR_MARK},
+            "no text or tool call to follow",
+        ),
+        (
+            {"role": "assistant", "content": [{**SHORT_TEXT, "text": ""}]},
+            "no text to follow",
+        ),
+        ({**_user([SHORT_TEXT]), "cache_control": HOUR_MARK}, "different ttl"),
+        (
+            {"role": "assistant", "content": [SHORT_TEXT], "cache_control": HOUR_MARK},
+            "different ttl",
+        ),
+    ],
+)
+def test_refuses_a_cache_mark_with_nothing_to_follow_or_two_that_disagree(
+    message: dict[str, Any], reason: str
+) -> None:
+    with pytest.raises(ValueError, match=reason):
+        _items(message, _user("Go on."))

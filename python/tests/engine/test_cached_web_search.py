@@ -59,7 +59,6 @@ def test_search_history_alone_cannot_cross_an_unsupported_dialect(policy: Fideli
             operation,
             {FULL},
             policy,
-            defaulted=False,
         )
 
 
@@ -173,7 +172,7 @@ async def test_hosted_search_must_not_be_hidden_inside_tool_lookup(capability: s
 
 
 def _required(request: Json, capability: str = CACHED) -> set[str]:
-    required, _ = required_tool_capabilities(
+    required = required_tool_capabilities(
         request,
         load_provider_facts()["toolFamilies"],
         native_responses=True,
@@ -196,7 +195,7 @@ def test_native_search_keeps_cached_access_on_the_wire_and_in_history() -> None:
     group = {"operations": [operation], "clientDialectId": RESPONSES}
     for capability in (CACHED, FULL):
         request, losses = project_request(
-            canonical, deployment, group, operation, {capability}, "strict", defaulted=False
+            canonical, deployment, group, operation, {capability}, "strict"
         )
         assert not losses
         assert _required(request, capability) == {capability, "tools.function-roundtrip"}
@@ -264,10 +263,8 @@ def test_cache_only_member_cannot_project_live_or_preview_search(
     deployment = {"operation": operation, "upstreamModelId": "fixture"}
     group = {"operations": [operation], "clientDialectId": RESPONSES}
     with pytest.raises(FidelityError):
-        project_request(request, deployment, group, operation, {CACHED}, policy, defaulted=False)
-    projected, losses = project_request(
-        request, deployment, group, operation, {FULL}, policy, defaulted=False
-    )
+        project_request(request, deployment, group, operation, {CACHED}, policy)
+    projected, losses = project_request(request, deployment, group, operation, {FULL}, policy)
     assert projected["tools"] == request["tools"]
     assert not losses
 
@@ -290,13 +287,9 @@ def test_declared_search_survives_with_its_choice_or_fails_before_dispatch(
     for caps in [set[str](), {CACHED}, {FULL}, {FULL, "tools.hosted-tool-choice"}]:
         if not caps or (choice == "none" and "tools.hosted-tool-choice" not in caps):
             with pytest.raises(FidelityError, match="Choose a compatible model"):
-                project_request(
-                    request, deployment, group, operation, caps, policy, defaulted=False
-                )
+                project_request(request, deployment, group, operation, caps, policy)
         else:
-            projected, losses = project_request(
-                request, deployment, group, operation, caps, policy, defaulted=False
-            )
+            projected, losses = project_request(request, deployment, group, operation, caps, policy)
             assert not losses
             wire = encode_request(projected, deployment, load_provider_facts())
             assert wire["tools"] == [SEARCH]

@@ -228,6 +228,29 @@ pub fn without_echoed_argument_defaults(
     parsed.to_string()
 }
 
+/// Whether the client sent back the call the provider signed.
+///
+/// A client that writes a call from its own tool schema fills in that schema's defaults, which
+/// changes nothing about the call: the signed arguments are what goes back.
+pub fn echoes_tool_call(item: &Value, name: &str, recorded: &str, tools: &Value) -> bool {
+    let Some(echoed) = item["arguments"].as_str().filter(|_| item["name"] == name) else {
+        return false;
+    };
+    if same_tool_arguments(echoed, recorded) {
+        return true;
+    }
+    let defaults = tools
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|tool| tool["type"] == "function" && tool["name"] == name)
+        .and_then(|tool| declared_tool_argument_defaults(&tool["parameters"]));
+    same_tool_arguments(
+        &without_echoed_argument_defaults(echoed, recorded, defaults.as_ref()),
+        recorded,
+    )
+}
+
 #[derive(Default)]
 pub struct CanonicalStreamAccumulator {
     response: Option<Value>,

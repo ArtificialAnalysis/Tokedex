@@ -1,4 +1,4 @@
-import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { nativeFixture } from './fixtures.mjs';
 
@@ -279,7 +279,8 @@ export function nativeScalarCases({ cells, authority }) {
     ['null limit uses legacy limit', { max_completion_tokens: null, max_tokens: 8.5 }, true],
     ['invalid preferred limit shadows legacy limit', { max_completion_tokens: 'invalid', max_tokens: 3 }, true],
     ['ignore mistyped controls', { top_p: false, seed: '8', logprobs: 1, top_logprobs: '1', parallel_tool_calls: null, max_tokens: '99' }, true],
-    ...['frequency_penalty', 'presence_penalty', 'unknown_fixture'].map((key) => [`unsupported null ${key}`, { [key]: null }, false]),
+    ...['frequency_penalty', 'presence_penalty'].map((key) => [`null ${key}`, { [key]: null }, true]),
+    ['unsupported null unknown_fixture', { unknown_fixture: null }, false],
   ];
   const chat = cases.map(([label, fields, accepted]) => ({
     name: `Chat scalar ${label}`, operation: 'native.chat.completions.create', cell,
@@ -384,12 +385,12 @@ export function nativePresenceCases({ cells }) {
     const nested = responses ? [
       ['message status and extension', { input: [{ type: 'message', role: 'user', content: 'hi', status: 'completed', fixture_extra: 1 }] }, true],
       ['empty reasoning and foreign text option', { reasoning: {}, text: { fixture_extra: true } }, true],
-      ['null effort', { reasoning: { effort: null } }, false],
+      ['null effort', { reasoning: { effort: null } }, true],
     ] : messages ? [
       ['nullable optional controls', { top_k: null, service_tier: null, cache_control: null, container: null }, true],
       ['service tier', { service_tier: 'standard_only' }, true],
     ] : [
-      ['null stop', { stop: null }, false], ['null response format', { response_format: null }, false],
+      ['null stop', { stop: null }, true], ['null response format', { response_format: null }, false],
       ['unsupported extended effort', { reasoning_effort: 'minimal' }, false],
       ['native message extensions', { messages: [{ role: 'user', content: [{ type: 'text', text: 'hi', fixture_extra: true }], fixture_extra: true }] }, true],
       ['null function description', { tools: [{ type: 'function', function: { name: 'lookup', description: null } }] }, true],

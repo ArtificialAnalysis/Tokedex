@@ -388,10 +388,6 @@ describe('control-plane API: keys and virtual-keys', () => {
   });
 
   it('sets a key (PUT) as a SEALED ENVELOPE — never a raw value — persisting + applying', async () => {
-    // This assertion used to read
-    // `controller.state().keys['ANTHROPIC_API_KEY'] === 'sk-ant'`, i.e. it
-    // asserted the defect: the raw provider key sitting in the persisted state
-    // while the boot banner advertised a KEK file.
     const { app, controller, persisted, custody } = harness();
     const res = await app.request('/keys/ANTHROPIC_API_KEY', authed('PUT', { value: 'sk-ant' }));
     assert.equal(res.status, 200);
@@ -559,13 +555,11 @@ describe('control-plane API: key resolution at request time', () => {
   });
 
   it('a REPLACEMENT whose persistence fails must not leave the rejected credential resolvable', async () => {
-    // THE REVIEWER'S REPRODUCTION. Custody used to install the new plaintext into
-    // the resolved cache inside `seal()` — i.e. BEFORE `commit` had persisted
-    // anything. When the durable write then failed, disk and the controller kept
-    // the OLD envelope while the cache held the REJECTED value, and the next
-    // unrelated mutation rebuilt the data plane from the old persisted state
-    // while resolving the new cached plaintext. A credential that was never
-    // committed goes live, presented to a real upstream.
+    // When the durable write fails, disk and the controller keep the OLD envelope.
+    // Had `seal()` already cached the REJECTED value, the next unrelated mutation
+    // would rebuild the data plane from the old persisted state while resolving
+    // the new plaintext: a credential that was never committed goes live, presented
+    // to a real upstream.
     const upstream = recordingFetch();
     let failPersist = false;
     const { standalone, persisted } = harness(

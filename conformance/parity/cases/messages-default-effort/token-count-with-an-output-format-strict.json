@@ -45,36 +45,13 @@
       "fidelity": "strict"
     }
   ],
-  "upstream": [
-    {
-      "json": {
-        "input_tokens": 17
-      }
-    }
-  ],
+  "upstream": [],
   "expect": {
-    "accepted": true,
-    "dispatches": 1,
-    "upstreamBody": {
-      "output_config": {
-        "format": {
-          "type": "json_schema",
-          "schema": {
-            "type": "object",
-            "properties": {
-              "ready": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "ready"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "effort": "max"
-      }
-    }
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "issuePath": "$.output_config.format.schema",
+    "messageIncludes": "Choose a provider that enforces JSON schemas or remove the schema."
   },
   "generatedClocks": [
     "completed_at",

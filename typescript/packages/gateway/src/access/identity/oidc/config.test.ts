@@ -172,7 +172,7 @@ describe('the domain rules', () => {
         { ...GOOGLE, id: 'both', hostedDomain: 'northwind.example', allowedEmailDomains: ['northwind.test'] },
       ],
     }, 'providers.yaml', CONTEXT);
-    const token = (email: string, hd: unknown, verified = true): IDToken => ({ iss: GOOGLE.issuer, sub: email, aud: GOOGLE.clientId, iat: 0, exp: 0, email, email_verified: verified, ...(hd === undefined ? {} : { hd }) }) as IDToken;
+    const token = (email: string, hd: unknown, verified = true): IDToken => ({ iss: GOOGLE.issuer, sub: email, aud: GOOGLE.clientId, iat: 0, exp: 0, email, email_verified: verified, ...(hd === undefined ? {} : { hd }) });
     // Whether each provider admits the token: neither rule, hostedDomain alone, allowedEmailDomains alone, both.
     const table: readonly (readonly [string, IDToken, readonly boolean[]])[] = [
       ['the organisation\'s hd, an address off the list', token('ann@subsidiary.test', 'Northwind.Example'), [false, true, false, false]],
@@ -193,7 +193,7 @@ describe('the domain rules', () => {
 
   it('sets aside an email claim the gateway does not accept, with why and never the address', () => {
     const [okta] = parseProviders({ providers: [OKTA] }, 'providers.yaml', CONTEXT);
-    const token = (email: unknown): IDToken => ({ iss: OKTA.issuer, sub: 'odd-1', aud: OKTA.clientId, iat: 0, exp: 0, email_verified: true, ...(email === undefined ? {} : { email }) }) as IDToken;
+    const token = (email: unknown): IDToken => ({ iss: OKTA.issuer, sub: 'odd-1', aud: OKTA.clientId, iat: 0, exp: 0, email_verified: true, ...(email === undefined ? {} : { email }) });
     for (const [email, why] of [['dev@localhost', /not an email address/], [`${'x'.repeat(250)}@northwind.test`, /at most 254/], [42, /must be a string/]] as const) {
       const view = normalizeClaims(okta!, token(email));
       assert.equal(view.claims.email, null, String(email));

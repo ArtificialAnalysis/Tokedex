@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import * as z from 'zod';
 
-import { strictPatchJsonSchema, zodToStrictJsonSchema } from './json-schema.js';
+import { acceptsClosedSchema, strictPatchJsonSchema, zodToStrictJsonSchema } from './json-schema.js';
 
 // Type predicate: narrows `unknown` to `Record<string, unknown>` so
 // index reads (`obj["type"]`) type-check. Blessed TS narrowing —
@@ -15,6 +15,23 @@ function asObject(v: unknown): Record<string, unknown> {
   assert.ok(isObject(v), `expected an object, got ${typeof v}`);
   return v;
 }
+
+it('checks optional fields throughout a closed schema without changing the caller input', () => {
+  const nested = { type: 'object', properties: { detail: { type: 'string' } }, additionalProperties: false };
+  const schema = {
+    type: 'object', properties: { notes: { type: 'array', items: nested } }, required: ['notes'], additionalProperties: false,
+  };
+  const original = structuredClone(schema);
+  assert.equal(acceptsClosedSchema(schema, 'required'), false);
+  assert.equal(acceptsClosedSchema(schema, 'optional'), true);
+  assert.deepEqual(schema, original);
+  assert.equal(acceptsClosedSchema({ ...schema, $defs: { x: { ...nested, additionalProperties: true } } }, 'optional'), false);
+  assert.equal(acceptsClosedSchema({ ...schema, required: ['unknown'] }, 'optional'), false);
+  assert.equal(acceptsClosedSchema({ ...schema, required: ['notes', 'notes'] }, 'optional'), false);
+  const dated = { type: 'object', properties: { at: { type: 'string', format: 'date' } }, required: ['at'], additionalProperties: false };
+  assert.equal(acceptsClosedSchema(dated, 'required'), true);
+  assert.equal(acceptsClosedSchema(dated, 'required', { refuses: ['date'] }), false);
+});
 
 describe('zodToStrictJsonSchema', () => {
 

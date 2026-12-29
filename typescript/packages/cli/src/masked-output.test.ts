@@ -56,7 +56,7 @@ interface Result { code: number; stdout: string; stderr: string }
 async function gateway(routes: Record<string, unknown> = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'cli-masked-output-'));
   const requests: { method: string; path: string; body: unknown }[] = [];
-  const server = createServer(async (req, res) => {
+  const server = createServer((req, res) => void (async () => {
     const chunks: Buffer[] = []; for await (const chunk of req) chunks.push(Buffer.from(chunk));
     const text = Buffer.concat(chunks).toString('utf8');
     const request = { method: req.method ?? '', path: req.url ?? '', body: text ? JSON.parse(text) as unknown : null };
@@ -65,7 +65,7 @@ async function gateway(routes: Record<string, unknown> = {}) {
     const found = Object.hasOwn(routes, route);
     res.writeHead(found ? 200 : 404, { 'content-type': 'application/json' });
     res.end(JSON.stringify(found ? routes[route] : { error: 'missing' }));
-  });
+  })());
   await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   const address = server.address(); assert.ok(address && typeof address !== 'string');
   const origin = `http://127.0.0.1:${address.port}`;

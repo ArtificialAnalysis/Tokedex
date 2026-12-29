@@ -223,7 +223,7 @@ export function createExternalGatewayExecutorPortsV2(
       active = true;
       let forwarded = 0;
       const relayCapability = randomBytes(32).toString("base64url");
-      const server = createServer(async (incoming, outgoing) => {
+      const server = createServer((incoming, outgoing) => void (async () => {
         try {
           const relayPath = input.relay?.path ?? "/post-sdk-final-fetch";
           if (
@@ -317,7 +317,7 @@ export function createExternalGatewayExecutorPortsV2(
           if (!outgoing.headersSent) outgoing.statusCode = 502;
           outgoing.end('{"error":"offline post-SDK proxy rejected request"}');
         }
-      });
+      })());
       try {
         const bindHost = input.relay?.bindHost ?? "127.0.0.1";
         const advertisedHost = input.relay?.advertisedHost ?? "127.0.0.1";

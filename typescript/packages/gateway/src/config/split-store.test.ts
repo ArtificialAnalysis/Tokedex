@@ -37,6 +37,23 @@ test('a replica resolves each copy of a publication it reads to the one admissio
   assert.equal(f.installed.resolve(first), f.installed.resolve(second), 'neither copy is compiled and admitted again');
 });
 
+test('a start decodes the stored catalogue once, and every state shares its immutable documents', async (t) => {
+  const f = await fixture(t);
+  const stored = (await f.raw.read()).catalogue!;
+  onTestFinished(() => { vi.restoreAllMocks(); });
+  const parse = vi.spyOn(JSON, 'parse');
+  const restarted = createSplitConfigStore(f.raw, f.env, f.installed);
+  const started = (await restarted.readAtStartup())!;
+  const read = (await restarted.read())!;
+  assert.equal(parse.mock.calls.filter(([text]) => text === stored).length, 1);
+  for (const key of ['catalogueAuthoring', 'compiledAuthoring'] as const) {
+    assert.equal(read[key], started[key], `${key} is shared, not cloned`);
+    assert.throws(() => Object.assign(started[key]!, { schemaVersion: 'altered' }), TypeError);
+  }
+  assert.deepEqual(read, started);
+  assert.notEqual(read.adminConfiguration, started.adminConfiguration, 'each reader owns the rest of its state');
+});
+
 test('operator key rotation preserves catalogue bytes and compiled revision', async (t) => {
   const f = await fixture(t);
   const before = (await f.store.read())!;
@@ -67,7 +84,7 @@ test('a crash at the replacement that publishes an approving operator save leave
   const installed = builtInRouterTestAuthority();
   const f = await fixture(t, installed);
   const before = (await f.store.read())!;
-  const plan = (state: StoreState) => installed.resolve!(state).composition.admittedPlan!;
+  const plan = (state: StoreState) => installed.resolve(state).composition.admittedPlan!;
   const member = installed.memberRoots!.members.find((id) => id.endsWith('-messages'))!;
   const edit = prepareAdminAliasEdit(before, installed, { sourceEdits: { [member]: { enabled: false } }, addresses: {} });
   const approvedDetachedPlan = detachedRouterPlanDigest(plan(edit).detachedRouterReview!);
@@ -85,7 +102,7 @@ test('a crash at the replacement that publishes an approving operator save leave
       if (crash && target === f.path) throw new Error('synthetic crash at the operator replacement');
     }
     return rename(from, to);
-  }) as typeof fs.renameSync;
+  });
   syncBuiltinESMExports();
   onTestFinished(() => { fs.renameSync = rename; syncBuiltinESMExports(); });
 
@@ -268,7 +285,7 @@ test('the control router refreshes and retries a stale split-store writer', asyn
   const { testCredentialCustody } = await import('../control-plane/credential-custody.fixtures.js');
   const controller = createTestCompiledController(old, { baseEnv: f.env, installed: f.installed });
   let refreshes = 0;
-  const app = createControlPlaneApp({ controller, env: f.env, masterKeyVerifier: old.config.server.masterKeyVerifier!,
+  const app = createControlPlaneApp({ controller, env: f.env, masterKeyVerifier: old.config.server.masterKeyVerifier,
     custody: testCredentialCustody(), persist: (state, options) => a.write(state, options),
     refresh: async () => { refreshes += 1; controller.apply((await a.read())!); },
   });
@@ -286,7 +303,7 @@ test('the control router refreshes and retries a stale split-store writer', asyn
 
 
 
-test('a combined store without a catalogue fails the operator schema and leaves both documents untouched', async (t) => {
+test('a combined store without a catalogue fails the operator schema and leaves both documents untouched', async () => {
   const dir = await mkdtemp('/tmp/catalogue-combined-refusal-');
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const raw = createFileDocumentPairStore(join(dir, 'config.json'));
@@ -549,7 +566,14 @@ test('an in-place mutation of a read result cannot bypass publication validation
   const before = (await f.store.read())!;
   const pristine = structuredClone(before);
   const pair = await f.raw.read();
-  (before.compiledAuthoring!.catalogue as Record<string, unknown>)['contentDigest'] = `sha256:${'0'.repeat(64)}`;
+  // The closure a read hands out is shared and immutable; one altered in a copy is refused.
+  const alter = (state: typeof before) => { (state.compiledAuthoring!.catalogue as Record<string, unknown>)['contentDigest'] = `sha256:${'0'.repeat(64)}`; };
+  assert.throws(() => alter(before), TypeError);
+  const altered = structuredClone(before);
+  alter(altered);
+  await assert.rejects(f.store.write(nextStoreState(before, altered)), /digest/);
+  // The rest of a state is the reader's own copy.
+  Object.assign(before.adminConfiguration!.publication, { bindingDigest: `sha256:${'0'.repeat(64)}` });
   await assert.rejects(f.store.write(nextStoreState(before, before)), /digest/);
   assert.deepEqual(await f.raw.read(), pair);
   assert.deepEqual(await f.store.read(), pristine);

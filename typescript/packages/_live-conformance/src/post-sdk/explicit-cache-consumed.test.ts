@@ -4,7 +4,7 @@ import { test } from 'vitest';
 import { createRouter, respond, streamResponse } from '@tokedex/core';
 import type { CanonicalResponse, CanonicalResponseRequest } from '@tokedex/core/ir';
 import { compileCatalogueAdapterBindings, createCompiledRoute } from '@tokedex/engine';
-import { testStaticAuthentication } from '../../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testStaticAuthentication } from '../../../engine/src/compiled-authentication.fixtures.js';
 
 import { testArtifact, testCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
 import { testCatalogueRegistries } from '../../../provider-runtime-assets/src/trusted-registries.fixtures.js';
@@ -13,7 +13,7 @@ test('consumed core preserves explicit cache and all_turns reasoning through buf
   assert.match(import.meta.resolve('@tokedex/core'), /\/core\/dist\/index\.js$/u);
   const registries = testCatalogueRegistries(testCatalogue());
   const bindings = compileCatalogueAdapterBindings(
-    testArtifact('compiled.v1.json') as never,
+    testArtifact('compiled.v1.json'),
     registries.adapters,
     { validate: validateCompiledProviderConfiguration },
     registries.behaviors,
@@ -23,7 +23,7 @@ test('consumed core preserves explicit cache and all_turns reasoning through buf
       .every((id) => operation.effectiveBehaviorBindings.some((entry) => entry.behaviorContractId === id)))
     .map((operation) => ({ binding, operation })));
   assert.ok(selected[0], 'the test catalogue needs an explicit-cache Responses operation with reasoning context');
-  const { binding, operation } = selected[0]!;
+  const { binding, operation } = selected[0];
   const model = binding.deployment.upstreamModelId;
   let credentials = 0;
   let fetches = 0;

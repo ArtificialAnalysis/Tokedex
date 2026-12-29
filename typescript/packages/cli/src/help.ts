@@ -1,5 +1,5 @@
 import { commandSchema, publicChildren } from './schema.js';
-import type { CommandNode, InputSpec, OptionSpec } from './schema.js';
+import type { CommandNode, InputSpec, OptionSpec } from './schema/types.js';
 import { commandName } from './command-name.js';
 
 function inputLabel(spec: InputSpec): string {

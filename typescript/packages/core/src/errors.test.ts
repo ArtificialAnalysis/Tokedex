@@ -102,9 +102,9 @@ describe('extractRouterErrorData', () => {
 
   it('preserves every closed kind and subkind while keeping opaque fields opaque', () => {
     const data = [
-      ...['Authentication', 'PermissionDenied', 'RateLimit', 'ContextWindowExceeded', 'BadRequest', 'ServerError', 'ServiceUnavailable', 'ContentRisk', 'SafetyBlocked'].map((subkind) => ({ kind: 'Provider', subkind, provider: 'p', model: 'm', message: 'x', raw: { circular: null as unknown } })),
-      ...['Timeout', 'Abort', 'ConnectionRefused', 'DnsFailure', 'Other'].map((subkind) => ({ kind: 'Network', subkind, provider: 'p', model: 'm', message: 'x', cause: { circular: null as unknown } })),
-      ...['ProviderAuthorBug', 'InvalidConfig', 'UnsupportedRequest', 'Other'].map((subkind) => ({ kind: 'Configuration', subkind, message: 'x', cause: { circular: null as unknown } })),
+      ...['Authentication', 'PermissionDenied', 'RateLimit', 'ContextWindowExceeded', 'BadRequest', 'ServerError', 'ServiceUnavailable', 'ContentRisk', 'SafetyBlocked'].map((subkind) => ({ kind: 'Provider', subkind, provider: 'p', model: 'm', message: 'x', raw: { circular: null } })),
+      ...['Timeout', 'Abort', 'ConnectionRefused', 'DnsFailure', 'Other'].map((subkind) => ({ kind: 'Network', subkind, provider: 'p', model: 'm', message: 'x', cause: { circular: null } })),
+      ...['ProviderAuthorBug', 'InvalidConfig', 'UnsupportedRequest', 'Other'].map((subkind) => ({ kind: 'Configuration', subkind, message: 'x', cause: { circular: null } })),
       ...['ToolNotFound', 'NoExecuteCallback', 'ArgValidationFailed', 'ExecuteFailed', 'Other'].map((subkind) => ({ kind: 'ToolExecution', subkind, toolName: 'tool', toolCallId: 'call', message: 'x' })),
       ...['InvalidJson', 'SchemaValidationFailed'].map((subkind) => ({ kind: 'StructuredOutput', subkind, message: 'x' })),
       { kind: 'DocumentInput', subkind: 'InvalidDocument', reason: 'unreachable', message: 'x', cause: { circular: null as unknown } },

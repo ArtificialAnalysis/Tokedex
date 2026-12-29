@@ -13,7 +13,6 @@
 // `/v1` answers only the `inference` arm.
 
 import type { LimitsSnapshot } from '../limits/snapshot.js';
-import type { AuthResult } from './authenticate.js';
 
 /** The real default workspace, also used by declarative legacy keys. */
 export const DEFAULT_WORKSPACE_ID = 'ws_default';
@@ -349,6 +348,10 @@ export interface InferenceKeyAuth {
   readonly limitSubject: LimitSubject;
   readonly attribution: KeyAttribution;
 }
+
+export type AuthResult =
+  | { readonly kind: 'master' }
+  | { readonly kind: 'virtual'; readonly keyId: string; readonly allowedModels?: ReadonlyArray<string> };
 
 export type AccessAuthResult = AuthResult | InferenceKeyAuth;
 

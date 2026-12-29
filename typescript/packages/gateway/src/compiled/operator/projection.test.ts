@@ -36,7 +36,7 @@ test('the operator projection is the gateway Chat contract, asserted under the o
   assert.equal(registry.get('projection.gateway.anthropic-messages.v2', '2.0.0'), undefined, 'no other reviewed projection is reachable');
   assert.doesNotThrow(() => projection.assertProjection({ tenantId: 'operator', group, projection: group.projectionContract }));
   assert.throws(() => projection.assertProjection({ tenantId: 'production', group, projection: group.projectionContract }), /operator tenant only/u);
-  const bestEffort = { ...group, operations: [{ ...singleWireOperation(group), fidelityAdmission: { ...singleWireOperation(group).fidelityAdmission, requestModes: ['strict', 'best_effort'] } }] } as typeof group;
+  const bestEffort: typeof group = { ...group, operations: [{ ...singleWireOperation(group), fidelityAdmission: { ...singleWireOperation(group).fidelityAdmission, requestModes: ['strict', 'best_effort'] } }] };
   assert.throws(() => projection.assertProjection({ tenantId: 'operator', group: bestEffort, projection: group.projectionContract }), /strict, same-dialect/u);
   const degraded = { ...group, operations: [{ ...singleWireOperation(group), fidelityAdmission: { ...singleWireOperation(group).fidelityAdmission, degradationDecisions: [{} as never] } }] } as typeof group;
   assert.throws(() => projection.assertProjection({ tenantId: 'operator', group: degraded, projection: group.projectionContract }), /strict, same-dialect/u);
@@ -55,7 +55,7 @@ test('the operator binding holds only its own admitted model, under the operator
       ['another provider', 'operator', { ...deployment, providerId: 'openai' }],
       ['an unknown deployment', 'operator', { ...deployment, deploymentId: 'operator-unknown' }],
     ] as const) {
-      assert.throws(() => implementation.assertBinding({ tenantId, deployment: candidate as typeof deployment }), /outside this operator binding/u, label);
+      assert.throws(() => implementation.assertBinding({ tenantId, deployment: candidate }), /outside this operator binding/u, label);
     }
     assert.equal(registry.get('openai.direct'), undefined);
   } finally {

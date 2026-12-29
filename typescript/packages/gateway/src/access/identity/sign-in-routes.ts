@@ -253,7 +253,7 @@ export function registerSignInRoutes(app: Hono, ctx: IdentityContext, request: S
     onlyFields(body, ['token']);
     const invite = await verifiedPendingInvite(body['token']);
     // Past its secret, an invite whose inviter can no longer grant it is gone.
-    if (invite.inviter.kind !== 'master' && !inviterMayStillIssue(service.model(), invite, 'usr_pending' as UserId, ctx.now())) {
+    if (invite.inviter.kind !== 'master' && !inviterMayStillIssue(service.model(), invite, 'usr_pending', ctx.now())) {
       throw new AccessApiError('invite_revoked', 'whoever sent this invite can no longer grant it');
     }
     const settings = ctx.settings();
@@ -294,7 +294,7 @@ export function registerSignInRoutes(app: Hono, ctx: IdentityContext, request: S
     }
     const password = assertPasswordAcceptable(body['password'], { minLength: settings.minPasswordLength, email, displayName });
     const hashed = await ctx.hasher.hash(password);
-    const userId = `usr_${invite.id.slice('inv_'.length)}` as UserId;
+    const userId: UserId = `usr_${invite.id.slice('inv_'.length)}`;
     const accepted = await service.mutate({ kind: 'system' }, {
       action: 'invite.accept',
       resource: { type: 'invite', id: invite.id },

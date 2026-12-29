@@ -48,6 +48,8 @@ def route() -> tuple[str, str]:
     authority = load_runtime()["compiled"]
     deployments = {d["deploymentId"]: d for d in authority["deployments"]}
     for group in authority["deploymentGroups"]:
+        if len(group["operations"]) != 1:
+            continue
         operation = single_wire_operation(group)
         if (
             group["enabled"]

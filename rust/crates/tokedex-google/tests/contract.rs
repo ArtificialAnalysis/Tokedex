@@ -15,10 +15,12 @@ use std::sync::Arc;
 use futures::StreamExt;
 use tokedex_core::chat::{ChatCallOptions, chat};
 use tokedex_core::finish_reason::FinishReason;
+use tokedex_core::ir::FidelityPolicy;
 use tokedex_core::provider::Provider;
 use tokedex_core::router::{Route, RouterConfig, TokedexRouter, create_router};
 use tokedex_core::stream::{StreamCallOptions, stream};
-use tokedex_core::types::ChatDelta;
+use tokedex_core::tools::ToolDef;
+use tokedex_core::types::{ChatDelta, ChatRequest};
 use tokedex_google::{GoogleOptions, google};
 use tokedex_test_suite::fixtures::{ContractFixtures, ProviderFactory};
 use tokedex_test_suite::helpers::assert_json_subset;
@@ -113,6 +115,52 @@ async fn end_to_end_chat_prompt_through_router() {
     );
     let body: serde_json::Value = serde_json::from_slice(&requests[0].body).unwrap();
     assert_eq!(body, base.native_request_subset, "exact wire body");
+}
+
+/// The tool helper marks a tool whose schema fits a strict mode. No caller asked for one, so a
+/// provider without it still serves the tool under strict fidelity.
+#[tokio::test]
+async fn a_strict_compatible_tool_is_served_under_strict_fidelity() {
+    let base = vectors::load_base("google");
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(base.native_response.clone()))
+        .mount(&server)
+        .await;
+    let router = router_for(&server, "gemini-2.0-flash");
+    let schema =
+        serde_json::json!({"type": "object", "properties": {}, "additionalProperties": false});
+    let mut lookup = ToolDef::passthrough("lookup", "Look it up.", schema);
+    lookup.strict_compatible = Some(true);
+    let mut request: ChatRequest = serde_json::from_value(serde_json::json!({
+        "model": "gemini-2.0-flash",
+        "messages": [{"role": "user", "content": "Hi"}],
+    }))
+    .unwrap();
+    request.tools = Some(vec![lookup]);
+
+    for fidelity in [FidelityPolicy::Strict, FidelityPolicy::BestEffort] {
+        let options = ChatCallOptions {
+            fidelity: Some(fidelity),
+            ..Default::default()
+        };
+        let response = chat(&router, request.clone(), options)
+            .await
+            .expect("the tool is served");
+        let decision = response.fidelity.expect("a fidelity decision");
+        assert!(decision.degradations.is_empty());
+        assert!(decision.issues.iter().flatten().any(|issue| {
+            issue.path == "$.strictTools"
+                && issue.code.as_deref() == Some("request.legacy_chat_shape")
+        }));
+    }
+    let requests = server.received_requests().await.unwrap();
+    for request in &requests {
+        let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+        let declared = &body["tools"][0]["functionDeclarations"][0];
+        assert_eq!(declared["name"], "lookup");
+        assert!(declared.get("strict").is_none());
+    }
 }
 
 #[tokio::test]

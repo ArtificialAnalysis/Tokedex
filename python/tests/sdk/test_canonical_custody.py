@@ -127,7 +127,7 @@ async def test_reviewed_public_factory_requires_compiled_owner_adapter_for_cache
             "promptCache": {"key": "public-cache-key"},
         }
         with pytest.raises(FidelityError):
-            await respond(router, request)
+            await respond(router, request, ResponseCallOptions(fidelity="strict"))
         assert not sent
         result = await respond(
             router,

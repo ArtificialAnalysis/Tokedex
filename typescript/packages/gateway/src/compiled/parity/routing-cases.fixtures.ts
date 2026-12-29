@@ -4,18 +4,19 @@
 // model-group-differential.test.mjs. Each case's `checkGateway` holds the
 // reference to the attempt sequence the scenario states; the SDK drivers then
 // reproduce its upstream requests and outcome.
-/* eslint-disable @typescript-eslint/no-explicit-any -- authorities and cases are plain JSON */
 import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 
 import { OPENAI_COMPATIBLE_HOSTS } from '@tokedex/openai-compatible';
 import { compileProviderConfiguration, sealArtifact, type CompiledGroupOperation } from '@tokedex/provider-configuration';
 
-import { fixtureCredentials, installedCatalogue, retainAuthorityClosure, type Authority } from './authority.fixtures.js';
+import { seededData } from '../../config/seeded-store.fixtures.js';
+import { fixtureCredentials, installedCatalogue, retainAuthorityClosure, withDeployments } from './authority.fixtures.js';
 import { FIXTURE_PROVIDER_KEY } from './corpus.fixtures.js';
 import type { DifferentialFamily } from './differential-cases.fixtures.js';
+import { addSignedThinking } from './echo-cases.fixtures.js';
 import type { ReferenceRun } from './gateway.fixtures.js';
-import { pickSpanningResponsesGroup } from './selection.js';
+import { onOneWire, pickSpanningResponsesGroup } from './selection.js';
 import { nativeFixture, nativeToolFixture } from './upstream.fixtures.js';
 
 const chat = 'openai.chat-completions';
@@ -65,16 +66,15 @@ interface RoutingCases {
   readonly countTokens: ReturnType<DifferentialFamily['build']>;
 }
 
-let built: RoutingCases | undefined;
-
 /** Compile the invented aliases and ModelGroups once; both families draw on them. */
-function routingCases(): RoutingCases {
-  if (built !== undefined) return built;
+async function routingCases(): Promise<RoutingCases> {
   const source = installedCatalogue();
-  const { compiled, registries, modelMetadata } = source;
+  const { registries, modelMetadata } = source;
+  const compiled = onOneWire(source.compiled);
   const deployments = new Map<string, any>(compiled.deployments.map((row: any) => [row.deploymentId, row]));
   const hosts = (group: any): any[] => group.deploymentIds.map((id: string) => deployments.get(id));
-  const available = compiled.deploymentGroups.filter((g: any) => g.enabled && g.addressable !== false && hosts(g).every((d) => d.enabled && !Object.keys(d.slots ?? {}).length));
+  const usable = (g: any): boolean => g.enabled && g.addressable !== false && hosts(g).every((d) => d.enabled && !Object.keys(d.slots ?? {}).length);
+  const available = compiled.deploymentGroups.filter(usable);
   function select(dialect: string, predicate: (group: any, hosted: any[]) => boolean): any {
     const group = available.find((g: any) => g.clientDialectId === dialect && predicate(g, hosts(g)));
     assert.ok(group, `missing installed binding for ${dialect} ${predicate}`);
@@ -244,11 +244,16 @@ function routingCases(): RoutingCases {
   const errorStream = (data: any): any => ({ text: `event: error\ndata: ${JSON.stringify({ type: 'error', ...data })}\n\n` });
   const anthropicError = (type: string, message: string): any => errorStream({ error: { type, message } });
   const anthropicHttp = (status: number, type: string, message: string): any => ({ status, json: { type: 'error', error: { type, message } } });
-  const messagesHosted = select(messages, (g, ds) => singleWireOperation<CompiledGroupOperation>(g).providerDialectId === messages && g.routing.whenUnavailableGroupId === undefined
-    && new Set(ds.map((d) => d.providerId)).size >= 2);
+  // A Group with two Messages providers. It can also have members on another wire, which its aliases list last so no case reaches them.
+  const messagesGroups = onOneWire(source.compiled, messages).deploymentGroups.filter((g: any) => g.clientDialectId === messages
+    && singleWireOperation<CompiledGroupOperation>(g).providerDialectId === messages);
+  const messagesHosted = messagesGroups.find((g: any) => usable(g)
+    && g.routing.whenUnavailableGroupId === undefined && new Set(hosts(g).map((d) => d.providerId)).size >= 2);
+  assert.ok(messagesHosted, 'no installed Group has two Messages providers');
+  const messagesFirst = [...new Set([...messagesHosted.deploymentIds, ...source.compiled.deploymentGroups.find((g: any) => g.groupId === messagesHosted.groupId).deploymentIds])];
   const streamOf = (model: string): any => ({ operation: 'messages.stream', input: { model, messages: [{ role: 'user', content: 'Ready?' }], max_tokens: 64 } });
-  const errorWalk = alias(messagesHosted, 'stream-error-walk', { maxTotalNativeAttempts: 2 });
-  const errorAlone = alias(messagesHosted, 'stream-error-alone', { maxTotalNativeAttempts: 1 });
+  const errorWalk = alias(messagesHosted, 'stream-error-walk', { maxTotalNativeAttempts: 2 }, messagesFirst);
+  const errorAlone = alias(messagesHosted, 'stream-error-alone', { maxTotalNativeAttempts: 1 }, messagesFirst);
   scenario('a stream that is only a provider error event moves to the next member', {
     ...streamOf(errorWalk.publicModelId), fixtures: [anthropicError('overloaded_error', 'Overloaded'), success(messagesHosted, 1, true)],
   }, true, hosts(messagesHosted).slice(0, 2));
@@ -258,6 +263,375 @@ function routingCases(): RoutingCases {
   scenario('a member\'s HTTP 402 billing error moves to the next member', {
     ...streamOf(errorWalk.publicModelId), fixtures: [anthropicHttp(402, 'billing_error', 'Your credit balance is too low'), success(messagesHosted, 1, true)],
   }, true, hosts(messagesHosted).slice(0, 2));
+  for (const [delivery, operation, stream] of [['create', 'messages.create', false], ['stream', 'messages.stream', true]] as const) {
+    scenario(`a member that does not serve the model moves to the next member on ${delivery}`, {
+      ...streamOf(errorWalk.publicModelId), operation, fixtures: [anthropicHttp(404, 'not_found_error', 'Model not available.'), success(messagesHosted, 1, stream)],
+    }, true, hosts(messagesHosted).slice(0, 2));
+    const sentModel = hosts(messagesHosted)[0].upstreamModelId;
+    const missing = (model: string) => ({ code: 'model_not_found', message: `Model not found: ${model}` });
+    scenario(`a labelled 404 naming the dispatched model moves on at ${delivery}`, {
+      ...streamOf(errorWalk.publicModelId), operation, fixtures: [{ status: 404, json: { error: missing(sentModel) } }, success(messagesHosted, 1, stream)],
+    }, true, hosts(messagesHosted).slice(0, 2));
+    scenario(`a Messages container ID ends the call on a missing model on ${delivery}`, {
+      operation, input: { ...streamOf(errorWalk.publicModelId).input, container: 'cntr_fixture' },
+      fixtures: [anthropicHttp(404, 'not_found_error', `model: ${sentModel}`)],
+    }, false, hosts(messagesHosted).slice(0, 1), (run) => {
+      assert.equal(refusedWith(run), 400, outcomeText(run));
+    }, { errorStatus: 400, providerSubkind: 'BadRequest' });
+    const properties = Object.fromEntries(['prompt', 'batch', 'file_id', 'conversation'].map((name) => [name, { type: 'string' }]));
+    scenario(`a missing model moves on with resource names in a function schema on ${delivery}`, {
+      operation, input: { ...streamOf(errorWalk.publicModelId).input, tools: [{ name: 'run', input_schema: { type: 'object', properties } }] },
+      fixtures: [{ status: 404, json: { error: missing(sentModel) } }, success(messagesHosted, 1, stream)],
+    }, true, hosts(messagesHosted).slice(0, 2));
+    scenario(`a labelled 404 with the full missing endpoint message moves on at ${delivery}`, {
+      ...streamOf(errorWalk.publicModelId), operation, fixtures: [{ status: 404, json: {
+        error_code: 'ENDPOINT_NOT_FOUND', message: 'The given endpoint does not exist, please retry after checking the specified model and version deployment exists.',
+      } }, success(messagesHosted, 1, stream)],
+    }, true, hosts(messagesHosted).slice(0, 2));
+    for (const [reason, error] of [
+      ['a different parameter', { param: 'file', message: 'Resource missing' }],
+      ['a structured model', { model: 'other' }],
+    ] as const) {
+      scenario(`a labelled 404 for ${reason} ends the call on ${delivery}`, {
+        ...streamOf(errorWalk.publicModelId), operation, fixtures: [{ status: 404, json: { error } }],
+      }, false, hosts(messagesHosted).slice(0, 1), (run) => assert.equal(refusedWith(run), 400, outcomeText(run)), { errorStatus: 400, providerSubkind: 'BadRequest' });
+    }
+    for (const [reason, error] of [
+      ['another model', missing('another-model')],
+      ['a longer model id', missing(`${sentModel}-extended`)],
+      ['a quoted model', { message: 'The model `other` does not exist' }],
+      ['a different bare model id', { message: 'No matching target server found for model other/model-2' }],
+      ['a different model path', { message: 'models/model-2 is not found' }],
+    ] as const) {
+      scenario(`a labelled 404 mentioning ${reason} in text moves on at ${delivery}`, {
+        ...streamOf(errorWalk.publicModelId), operation, fixtures: [{ status: 404, json: { error } }, success(messagesHosted, 1, stream)],
+      }, true, hosts(messagesHosted).slice(0, 2));
+    }
+    scenario(`a 404 naming another model in provider metadata moves on at ${delivery}`, {
+      ...streamOf(errorWalk.publicModelId), operation, fixtures: [{ status: 404, json: {
+        code: 404, reason: 'MODEL_NOT_FOUND', message: 'model not found', metadata: { reason: 'model: other/model-2 not found' },
+      } }, success(messagesHosted, 1, stream)],
+    }, true, hosts(messagesHosted).slice(0, 2));
+    const first = hosts(messagesHosted)[0];
+    scenario(`a provider pin keeps a bare 404 on the first member on ${delivery}`, {
+      ...streamOf(errorWalk.publicModelId), operation, providers: [first.providerId], nativeHeaders: { 'x-tokedex-provider': first.providerId },
+      fixtures: [{ status: 404, text: '' }],
+    }, false, [first], (run) => assert.equal(refusedWith(run), 400, outcomeText(run)), { errorStatus: 400, providerSubkind: 'BadRequest' });
+    for (const [reason, body] of [
+      ['prose after a colon', { json: { message: 'Model not found: The requested model does not exist.' } }],
+      ['the requested Google URL', { text: `The requested URL /v1beta/models/${sentModel}:generateContent was not found on this server.` }],
+      ['an empty body', { text: '' }],
+      ['plain text', { text: 'No matching route found. It is likely because the model specified in your request is not configured in the Gateway.' }],
+      ['an unmatched route', { json: { message: 'no Route matched with those values', request_id: 'fixture' } }],
+      ['a missing resource', { json: { code: '', type: 'invalid_request_error', message: 'The requested resource was not found' } }],
+      ['an unnamed endpoint', { json: { error: { error_code: 'ENDPOINT_NOT_FOUND' } } }],
+      ['a vague message', { json: { error: { code: 'model_not_found', message: 'Resource missing' } } }],
+      ['a detail field', { json: { detail: "This resource isn't available. Check the ID and try again." } }],
+      ['a missing file without a file reference', anthropicHttp(404, 'not_found_error', 'File `file_fixture` not found.')],
+      ['missing cache metadata without a cache reference', { json: { error: { status: 'NOT_FOUND', message: 'Not found: cached content metadata for 1.' } } }],
+    ] as const) {
+      scenario(`a 404 with ${reason} moves on at ${delivery}`, {
+        ...streamOf(errorWalk.publicModelId), operation, fixtures: [{ status: 404, ...body }, success(messagesHosted, 1, stream)],
+      }, true, hosts(messagesHosted).slice(0, 2));
+    }
+  }
+
+  // One Group served on two wires: its first member on the Messages API, its second on Chat Completions.
+  const dialectOf = (d: any): string => d.operations[0].providerDialectId;
+  // The cases need a Messages member that signs its thinking, and two Chat members so one can fail over to the other.
+  const signsThinking = (d: any): boolean => dialectOf(d) === messages && d.operations[0].effectiveBehaviorBindings.some((binding: any) => /signed-reasoning-state/u.test(binding.behaviorContractId));
+  const twoWires = source.compiled.deploymentGroups.find((g: any) => g.clientDialectId === messages && g.operations.length > 1 && usable(g)
+    && hosts(g).some(signsThinking) && hosts(g).filter((d) => dialectOf(d) === chat).length >= 2);
+  assert.ok(twoWires, 'a Messages Group with a member that signs thinking and two Chat members');
+  const wireMembers = [hosts(twoWires).find(signsThinking), hosts(twoWires).find((d) => dialectOf(d) === chat)];
+  const wires = alias(twoWires, 'two-wires', { maxTotalNativeAttempts: 2 }, [...new Set([...wireMembers.map((d) => d.deploymentId), ...twoWires.deploymentIds])]);
+  const chatFirst = alias(twoWires, 'chat-wire-first', { maxTotalNativeAttempts: 2 }, [...new Set([...[...wireMembers].reverse().map((d) => d.deploymentId), ...twoWires.deploymentIds])]);
+  const onWire = (i: number, stream: boolean): any => nativeFixture({ dialect: dialectOf(wireMembers[i]), upstreamModelId: wireMembers[i].upstreamModelId }, stream);
+  const paths = (run: ReferenceRun): string[] => run.upstream.map(({ url }) => new URL(url).pathname.split('/').at(-1)!);
+  const bothWires = (run: ReferenceRun): void => assert.deepEqual(paths(run), ['messages', 'completions']);
+  const reportOf = (run: ReferenceRun): string => JSON.stringify((run.golden.exchanges[0]!.response as any).headers ?? {});
+  const FOREIGN = 'foreign_reasoning_state_dropped';
+  const SIGNED = 'fixture-minimax-signature';
+  const signedTurn = (model: string): any[] => [
+    { role: 'user', content: 'Ready?' },
+    { role: 'assistant', content: [{ type: 'thinking', thinking: 'A plan.', signature: `tokedex.minimax-thinking.v1:${JSON.stringify(SIGNED)}` }, { type: 'text', text: `Yes, on ${model}.` }] },
+    { role: 'user', content: 'Go on.' },
+  ];
+  scenario('a stream whose overloaded error event comes before any output moves to a member on another wire', {
+    ...streamOf(wires.publicModelId), fixtures: [anthropicError('overloaded_error', 'Overloaded'), onWire(1, true)],
+  }, true, wireMembers, bothWires);
+  const [started] = onWire(0, true).text.split('event: content_block_stop');
+  scenario('a stream that fails after its first output never moves to a member on another wire', {
+    ...streamOf(wires.publicModelId), fixtures: [{ text: `${started}${anthropicError('overloaded_error', 'Overloaded').text}` }],
+  }, false, wireMembers.slice(0, 1), (run) => assert.equal(refusedWith(run), 200, outcomeText(run)));
+  for (const [delivery, stream] of [['create', false], ['stream', true]] as const) {
+    const call = { ...streamOf(wires.publicModelId), operation: `messages.${delivery}` };
+    const slow = anthropicHttp(429, 'rate_limit_error', 'Slow down');
+    scenario(`a rate-limited member moves to a member on another wire on ${delivery}`, { ...call, fixtures: [slow, onWire(1, stream)] }, true, wireMembers, bothWires);
+    const back = { ...streamOf(chatFirst.publicModelId), operation: `messages.${delivery}` };
+    scenario(`a rate-limited member on another wire moves to a member on the client's own on ${delivery}`, { ...back, fixtures: [anthropicHttp(429, 'rate_limit_error', 'Slow down'), onWire(0, stream)] }, true, [...wireMembers].reverse(),
+      (run) => assert.deepEqual(paths(run), ['completions', 'messages']));
+    const signed = { ...call, input: { ...call.input, messages: signedTurn(wires.publicModelId) } };
+    const on = (i: number, fidelity: string): any => ({ ...signed, fidelity, providers: [wireMembers[i].providerId],
+      nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity, 'x-tokedex-provider': wireMembers[i].providerId } });
+    scenario(`signed thinking returns to the wire that signed it on ${delivery}`, { ...on(0, 'strict'), fixtures: [onWire(0, stream)] }, true, wireMembers.slice(0, 1), (run) => {
+      assert.ok(JSON.stringify(run.upstream[0]!.body).includes(SIGNED));
+    });
+    scenario(`another wire never gets signed thinking, and its loss is reported on ${delivery}`, { ...on(1, 'best_effort'), fixtures: [onWire(1, stream)] }, true, wireMembers.slice(1), (run) => {
+      assert.ok(!JSON.stringify(run.upstream[0]!.body).includes(SIGNED));
+      assert.ok(reportOf(run).includes(FOREIGN), reportOf(run));
+    });
+    scenario(`strict refuses signed thinking on another wire on ${delivery}`, { ...on(1, 'strict'), fixtures: [] }, false, []);
+    const foreignTurn = signedTurn(wires.publicModelId).map((turn) => turn.role === 'assistant' ? { ...turn, content: [{ ...turn.content[0], signature: 'fixture-foreign-signature' }, turn.content[1]] } : turn);
+    scenario(`strict refuses another provider's signed thinking on a wire that signs its own on ${delivery}`, { ...on(0, 'strict'), input: { ...call.input, messages: foreignTurn }, fixtures: [] }, false, [], (run) => {
+      assert.match(outcomeText(run), /reasoning state from another provider/u);
+    });
+    scenario(`a rate-limited member keeps a request whose signed thinking another wire would drop on ${delivery}`, { ...signed, fidelity: 'best_effort', nativeHeaders: { 'x-tokedex-fidelity-policy': 'best_effort' },
+      // A follow-up turn tries its provider three times.
+      fixtures: Array.from({ length: 3 }, () => ({ ...slow, headers: { 'retry-after': '0' } })) }, false, Array.from({ length: 3 }, () => wireMembers[0]), (run) => {
+      assert.equal(refusedWith(run), 429, outcomeText(run));
+    });
+  }
+
+  // The same model for Chat and Responses callers. Its first member signs thinking on the Messages API, which Chat can't carry.
+  const sameModel = (dialect: string): any => {
+    const group = source.compiled.deploymentGroups.find((g: any) => g.enabled && g.clientDialectId === dialect && g.publicModelId === twoWires.publicModelId);
+    assert.deepEqual(group?.operations.length, 2, `a ${dialect} Group for the same model`);
+    return group;
+  };
+  const [signer, chatHost] = wireMembers;
+  const nextChatHost = hosts(twoWires).find((d) => dialectOf(d) === chat && d !== chatHost);
+  const order = (first: readonly any[]): string[] => [...new Set([...first.map((d) => d.deploymentId), ...twoWires.deploymentIds])];
+  const signerFirst = alias(sameModel(chat), 'chat-signer-first', { maxTotalNativeAttempts: 2 }, order([signer, chatHost]));
+  const signerSecond = alias(sameModel(chat), 'chat-signer-second', { maxTotalNativeAttempts: 2 }, order([chatHost, signer, nextChatHost]));
+  const responsesSigner = alias(sameModel(responses), 'responses-signer-first', { maxTotalNativeAttempts: 2 }, order([signer, chatHost]));
+  const signedAnswer = (stream: boolean): any => { const fixture = onWire(0, stream); addSignedThinking(fixture, stream, SIGNED); return fixture; };
+  const pinnedTo = (d: any, fidelity: string): any => ({ fidelity, providers: [d.providerId], nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity, 'x-tokedex-provider': d.providerId } });
+  const unpinned = (fidelity: string): any => ({ fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } });
+  const THOUGHT = 'I checked.';
+  const ECHO_OMITTED = 'provider.degradation.chat.reasoning_echo_omitted';
+  const SIGNATURE_OMITTED = 'provider.degradation.anthropic.thinking_signature_omitted';
+  const sentThought = (run: ReferenceRun): boolean[] => run.upstream.map(({ body }) => JSON.stringify(body).includes(THOUGHT));
+  const answerOf = (run: ReferenceRun): string => JSON.stringify([run.golden.exchanges, run.results]);
+  for (const [delivery, stream] of [['create', false], ['stream', true]] as const) {
+    const ask = (model: string, history = false): any => ({ operation: `chat.completions.${delivery}`, input: { model, messages: history
+      ? [{ role: 'user', content: 'Ready?' }, { role: 'assistant', content: 'Yes.', reasoning_content: THOUGHT }, { role: 'user', content: 'Go on.' }]
+      : [{ role: 'user', content: 'Ready?' }] } });
+    for (const fidelity of ['strict', 'best_effort']) {
+      scenario(`a Chat caller reads thinking from a member that signs it and is told the signature is left out at ${fidelity} on ${delivery}`, {
+        ...ask(signerFirst.publicModelId), ...pinnedTo(signer, fidelity), fixtures: [signedAnswer(stream)],
+      }, true, [signer], (run) => {
+        assert.ok(answerOf(run).includes('Visible thought.'));
+        assert.ok(answerOf(run).includes(SIGNATURE_OMITTED));
+        assert.ok(!JSON.stringify(run.results).includes(SIGNED));
+      });
+      scenario(`echoed reasoning_content goes to a member that takes it back, ahead of one that can't, at ${fidelity} on ${delivery}`, {
+        ...ask(signerFirst.publicModelId, true), ...unpinned(fidelity), fixtures: [onWire(1, stream)],
+      }, true, [chatHost], (run) => assert.deepEqual(sentThought(run), [true]));
+    }
+    scenario(`strict refuses echoed reasoning_content on a member that can't take it back on ${delivery}`, {
+      ...ask(signerFirst.publicModelId, true), ...pinnedTo(signer, 'strict'), fixtures: [],
+    }, false, [], (run) => {
+      assert.equal(refusedWith(run), 422, outcomeText(run));
+      assert.ok(outcomeText(run).includes(`None of the requested providers (${signer.providerId}) can serve this request.`), outcomeText(run));
+    }, { errorStatus: 422 });
+    scenario(`best effort leaves echoed reasoning_content out on a member that can't take it back, and reports it on ${delivery}`, {
+      ...ask(signerFirst.publicModelId, true), ...pinnedTo(signer, 'best_effort'), fixtures: [onWire(0, stream)],
+    }, true, [signer], (run) => {
+      assert.deepEqual(sentThought(run), [false]);
+      assert.ok(reportOf(run).includes(ECHO_OMITTED), reportOf(run));
+    });
+    scenario(`strict passes over a member that can't take echoed reasoning_content back on failover on ${delivery}`, {
+      ...ask(signerSecond.publicModelId, true), ...unpinned('strict'),
+      fixtures: [...Array.from({ length: 3 }, () => ({ ...unavailable, headers: { 'retry-after': '0' } })), nativeFixture({ dialect: chat, upstreamModelId: nextChatHost.upstreamModelId }, stream)],
+    }, true, [chatHost, chatHost, chatHost, nextChatHost], (run) => assert.deepEqual(sentThought(run), [true, true, true, true]));
+    const include = ['reasoning.encrypted_content'];
+    scenario(`a Responses caller gets signed thinking from the member that signs it on ${delivery}`, {
+      operation: `responses.${delivery}`, input: { model: responsesSigner.publicModelId, input: 'Ready?', store: false, include }, ...pinnedTo(signer, 'strict'), fixtures: [signedAnswer(stream)],
+    }, true, [signer], (run) => {
+      assert.ok(answerOf(run).includes('Visible thought.'));
+      assert.ok(answerOf(run).includes(`tokedex.minimax-thinking.v1:${SIGNED}`));
+    });
+    scenario(`signed thinking a Responses caller sends back returns to the member that signed it on ${delivery}`, {
+      operation: `responses.${delivery}`, ...pinnedTo(signer, 'strict'), fixtures: [onWire(0, stream)],
+      input: { model: responsesSigner.publicModelId, store: false, include, input: [
+        { role: 'user', content: 'Ready?' },
+        { type: 'reasoning', id: 'rs_fixture', summary: [], content: [{ type: 'reasoning_text', text: THOUGHT }], encrypted_content: `tokedex.minimax-thinking.v1:${SIGNED}` },
+        { type: 'message', role: 'assistant', content: 'Yes.' }, { role: 'user', content: 'Go on.' },
+      ] },
+    }, true, [signer], (run) => {
+      const [sent] = run.upstream.map(({ body }) => JSON.stringify(body));
+      assert.ok(sent!.includes(SIGNED) && sent!.includes(THOUGHT), sent);
+    });
+  }
+
+  // What only some of the model's members take: an image, an effort level and a forced tool choice.
+  const IMAGE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const imageReaders = hosts(twoWires).filter((d) => d.operations[0].effectiveBehaviorBindings.some((binding: any) => binding.behaviorContractId === 'behavior.chat.image-input.v1'));
+  const responsesSecond = alias(sameModel(responses), 'responses-signer-second', { maxTotalNativeAttempts: 2 }, order([chatHost, signer]));
+  const imageCalls: Record<string, (delivery: string) => any> = {
+    Chat: (delivery) => ({ operation: `chat.completions.${delivery}`, input: { model: signerSecond.publicModelId, messages: [{ role: 'user', content: [{ type: 'text', text: 'What is this?' }, { type: 'image_url', image_url: { url: IMAGE } }] }] } }),
+    Responses: (delivery) => ({ operation: `responses.${delivery}`, input: { model: responsesSecond.publicModelId, store: false, input: [{ role: 'user', content: [{ type: 'input_text', text: 'What is this?' }, { type: 'input_image', image_url: IMAGE, detail: 'auto' }] }] } }),
+    Messages: (delivery) => ({ operation: `messages.${delivery}`, input: { model: chatFirst.publicModelId, max_tokens: 64, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: IMAGE.split(',')[1] } }, { type: 'text', text: 'What is this?' }] }] } }),
+  };
+  for (const [api, call] of Object.entries(imageCalls)) {
+    for (const [delivery, stream] of [['create', false], ['stream', true]] as const) for (const fidelity of ['strict', 'best_effort']) {
+      scenario(`a ${api} caller's image goes to the member on another wire that reads images at ${fidelity} on ${delivery}`, {
+        ...call(delivery), ...unpinned(fidelity), fixtures: [onWire(0, stream)],
+      }, true, [signer], (run) => assert.ok(JSON.stringify(run.upstream[0]!.body).includes(IMAGE.split(',')[1]!)));
+    }
+    scenario(`a ${api} caller's image pinned to a member that reads none is refused, naming the ones that do`, {
+      ...call('create'), ...pinnedTo(chatHost, 'best_effort'), fixtures: [],
+    }, false, [], (run) => {
+      assert.equal(refusedWith(run), 422, outcomeText(run));
+      assert.deepEqual(recommends(run), imageReaders.map((d) => d.providerId).sort(), outcomeText(run));
+    }, { errorStatus: 422 });
+  }
+
+  const levels = (d: any): string[] => d.operations.flatMap((op: any) => op.effectiveBehaviorBindings).flatMap((binding: any) => binding.parameterBindings)
+    .filter((p: any) => p.parameterId === 'reasoning.effort')
+    .flatMap((p: any) => source.compiled.parameterDomainDefinitions.find((row: any) => row.parameterDomainId === p.parameterDomainId).domain.values ?? []);
+  assert.deepEqual(levels(signer), ['none'], 'the signing member turns thinking off but takes no level');
+  const maxHosts = hosts(twoWires).filter((d) => levels(d).includes('max'));
+  assert.ok(maxHosts.length > 0, 'another member takes effort max');
+  const EFFORT_OMITTED = 'provider.degradation.anthropic.reasoning_effort_omitted';
+  const effortCalls: Record<string, (effort: string) => any> = {
+    Chat: (effort) => chatCall(signerFirst.publicModelId, { reasoning_effort: effort }),
+    Responses: (effort) => respond(responsesSigner.publicModelId, { reasoning: { effort } }),
+    Messages: (effort) => ({ operation: 'messages.create', input: { model: wires.publicModelId, max_tokens: 64, output_config: { effort }, messages: [{ role: 'user', content: 'Hello' }] } }),
+  };
+  for (const fidelity of ['strict', 'best_effort']) {
+    for (const [api, call] of Object.entries(effortCalls)) {
+      // At best effort only a Chat caller's level rules a member out: the others are served without it, and told so.
+      if (api !== 'Chat' && fidelity === 'best_effort') continue;
+      scenario(`a ${api} caller's effort max goes to a member that takes it, ahead of one that ignores levels, at ${fidelity}`, {
+        ...call('max'), ...unpinned(fidelity), fixtures: [nativeFixture({ dialect: chat, upstreamModelId: maxHosts[0].upstreamModelId }, false)],
+      }, true, maxHosts.slice(0, 1), (run) => assert.equal((run.upstream[0]!.body as any).reasoning_effort, 'max'));
+    }
+    scenario(`effort none turns thinking off on a member that ignores levels at ${fidelity}`, {
+      ...effortCalls['Chat']!('none'), ...pinnedTo(signer, fidelity), fixtures: [onWire(0, false)],
+    }, true, [signer], (run) => assert.deepEqual((run.upstream[0]!.body as any).thinking, { type: 'disabled' }));
+  }
+  for (const [api, call] of Object.entries(effortCalls)) for (const effort of ['low', 'max']) {
+    for (const fidelity of api === 'Chat' ? ['strict', 'best_effort'] : ['strict']) {
+      scenario(`a ${api} caller's effort ${effort} pinned to a member that ignores levels is refused at ${fidelity}, naming the members that take it`, {
+        ...call(effort), ...pinnedTo(signer, fidelity), fixtures: [],
+      }, false, [], (run) => {
+        assert.equal(refusedWith(run), 422, outcomeText(run));
+        assert.ok(maxHosts.every((d) => (recommends(run) as string[]).includes(d.providerId)) && !(recommends(run) as string[]).includes(signer.providerId), outcomeText(run));
+      }, { errorStatus: 422 });
+    }
+    if (api === 'Responses') scenario(`best effort leaves out a ${api} caller's effort ${effort} pinned to a member that ignores levels, and reports it`, {
+      ...call(effort), ...pinnedTo(signer, 'best_effort'), fixtures: [onWire(0, false)],
+    }, true, [signer], (run) => {
+      assert.ok(!JSON.stringify(run.upstream[0]!.body).includes('"effort"'), JSON.stringify(run.upstream[0]!.body));
+      assert.ok(reportOf(run).includes(EFFORT_OMITTED), reportOf(run));
+    });
+    if (api === 'Messages') for (const [state, thinking] of [['on', {}], ['off', { thinking: { type: 'disabled' } }]] as const) {
+      const asked = call(effort);
+      scenario(`best effort sends a Messages caller's effort ${effort} with thinking ${state} unchanged to a member that ignores levels, and reports it`, {
+        ...asked, input: { ...asked.input, ...thinking }, ...pinnedTo(signer, 'best_effort'), fixtures: [onWire(0, false)],
+      }, true, [signer], (run) => {
+        assert.deepEqual((run.upstream[0]!.body as any).output_config, { effort });
+        assert.ok(reportOf(run).includes('provider.degradation.reasoning.effort_unhonoured'), reportOf(run));
+      });
+    }
+  }
+
+  // A member on another API reports the same loss under its own code, and loses hints this one's API carries.
+  const [levelless] = hosts(twoWires).filter((d) => dialectOf(d) === chat && levels(d).length === 0);
+  assert.ok(levelless, 'a Chat Completions member takes no effort level');
+  const moving = Object.fromEntries([messages, responses].map((dialect) => [dialect,
+    alias(sameModel(dialect), `levelless-second-${dialect === messages ? 'messages' : 'responses'}`, { maxTotalNativeAttempts: 2 }, order([signer, levelless]))]));
+  const adaptive = { thinking: { type: 'adaptive' } };
+  const cached = { metadata: { user_id: 'fixture-user' }, messages: [{ role: 'user', content: [{ type: 'text', text: 'Hello', cache_control: { type: 'ephemeral' } }] }] };
+  for (const [delivery, stream] of [['create', false], ['stream', true]] as const) {
+    const ask = (fields: any): any => ({ operation: `messages.${delivery}`, input: { model: moving[messages]!.publicModelId, max_tokens: 64, messages: [{ role: 'user', content: 'Hello' }], ...fields } });
+    for (const [asked, call, lost] of [
+      ["Responses caller's effort max", { ...respond(moving[responses]!.publicModelId, { reasoning: { effort: 'max' } }), operation: `responses.${delivery}` }, ['reasoning_effort_omitted']],
+      ["Messages caller's effort max", ask({ output_config: { effort: 'max' } }), ['reasoning_effort_omitted']],
+      ["Messages caller's adaptive thinking and effort max", ask({ ...adaptive, output_config: { effort: 'max' } }), ['reasoning_control_omitted', 'reasoning_effort_omitted']],
+      ["Messages caller's adaptive thinking, cache mark and metadata", ask({ ...adaptive, ...cached }), ['cache_control_omitted', 'reasoning_control_omitted', 'request_metadata_omitted']],
+    ] as const) {
+      scenario(`a 429 on ${delivery} moves a ${asked} to another wire`, {
+        ...call, ...unpinned('best_effort'), fixtures: [anthropicHttp(429, 'rate_limit_error', 'Slow down'), nativeFixture({ dialect: chat, upstreamModelId: levelless.upstreamModelId }, stream)],
+      }, true, [signer, levelless], (run) => {
+        for (const loss of lost) assert.ok(reportOf(run).includes(`provider.degradation.openai.${loss}`), reportOf(run));
+        assert.ok(!reportOf(run).includes('effort_unhonoured'), reportOf(run));
+      });
+    }
+  }
+
+  const keyRefused = alias(sameModel(chat), 'cache-key-refused-second', { maxTotalNativeAttempts: 2 }, order([signer, levelless, chatHost]));
+  scenario('a 429 passes over a member that refuses the prompt cache key', {
+    ...chatCall(keyRefused.publicModelId, { prompt_cache_key: 'fixture-key' }), ...unpinned('best_effort'), fixtures: [anthropicHttp(429, 'rate_limit_error', 'Slow down'), onWire(1, false)],
+  }, true, [signer, chatHost]);
+  const budgeted = { thinking: { type: 'enabled', budget_tokens: 1024 } };
+  const budgetCall = (fields: any): any => ({ operation: 'messages.create', input: { model: moving[messages]!.publicModelId, max_tokens: 2048, messages: [{ role: 'user', content: 'Hello' }], ...budgeted, ...fields } });
+  const BUDGET_IGNORED = 'provider.degradation.reasoning.thinking_budget_unhonoured';
+  scenario('best effort sends a thinking budget pinned to a member that ignores budgets, and reports it', {
+    ...budgetCall({}), ...pinnedTo(signer, 'best_effort'), fixtures: [onWire(0, false)],
+  }, true, [signer], (run) => {
+    assert.deepEqual((run.upstream[0]!.body as any).thinking, budgeted.thinking);
+    assert.ok(reportOf(run).includes(BUDGET_IGNORED), reportOf(run));
+  });
+  scenario('strict refuses a thinking budget pinned to a member that ignores budgets', {
+    ...budgetCall({}), ...pinnedTo(signer, 'strict'), fixtures: [],
+  }, false, [], (run) => assert.equal(refusedWith(run), 422, outcomeText(run)), { errorStatus: 422 });
+  const [budgetless] = imageReaders.filter((d) => dialectOf(d) === chat);
+  scenario('a 429 moves a thinking budget from a member that drops it to one that ignores it', {
+    ...budgetCall({ messages: imageCalls['Messages']!('create').input.messages }), ...unpinned('best_effort'), fixtures: [anthropicHttp(429, 'rate_limit_error', 'Slow down'), onWire(0, false)],
+  }, true, [budgetless, signer], (run) => assert.ok(reportOf(run).includes(BUDGET_IGNORED), reportOf(run)));
+
+  const forcedCall = { ...chatCall(signerFirst.publicModelId, { tools: [lookup], tool_choice: 'required' }) };
+  for (const refusing of [signer, chatHost]) {
+    scenario(`a forced tool choice pinned to ${refusing.providerId} names no provider that ignores it`, { ...forcedCall, ...pinnedTo(refusing, 'best_effort'), fixtures: [] }, false, [], (run) => {
+      assert.equal(refusedWith(run), 422, outcomeText(run));
+      assert.ok(!(recommends(run) as string[] | undefined ?? []).includes(signer.providerId), outcomeText(run));
+    }, { errorStatus: 422 });
+  }
+
+  const DETAIL_OMITTED = 'provider.degradation.anthropic.image_detail_omitted';
+  const [detailHost] = imageReaders.filter((d) => dialectOf(d) === chat);
+  assert.ok(detailHost, 'a Chat Completions member reads images');
+  const detailCall = (api: string, detail: string, delivery: string): any => api === 'Chat'
+    ? { operation: `chat.completions.${delivery}`, input: { model: signerFirst.publicModelId, messages: [{ role: 'user', content: [{ type: 'text', text: 'What is this?' }, { type: 'image_url', image_url: { url: IMAGE, detail } }] }] } }
+    : { operation: `responses.${delivery}`, input: { model: responsesSigner.publicModelId, store: false, input: [{ role: 'user', content: [{ type: 'input_text', text: 'What is this?' }, { type: 'input_image', image_url: IMAGE, detail }] }] } };
+  const sentDetail = (run: ReferenceRun): boolean[] => run.upstream.map(({ body }) => JSON.stringify(body).includes('"detail"'));
+  for (const api of ['Chat', 'Responses']) for (const [detail, delivery] of [['low', 'create'], ['high', 'create'], ['high', 'stream']] as const) {
+    const call = detailCall(api, detail, delivery);
+    const stream = delivery === 'stream';
+    for (const fidelity of ['strict', 'best_effort']) {
+      scenario(`a ${api} image at ${detail} detail goes to a member whose API takes it at ${fidelity} on ${delivery}`, {
+        ...call, ...unpinned(fidelity), fixtures: [nativeFixture({ dialect: chat, upstreamModelId: detailHost.upstreamModelId }, stream)],
+      }, true, [detailHost], (run) => assert.deepEqual(sentDetail(run), [true]));
+    }
+    scenario(`strict refuses a ${api} image at ${detail} detail pinned to a member that takes none on ${delivery}`, {
+      ...call, ...pinnedTo(signer, 'strict'), fixtures: [],
+    }, false, [], (run) => {
+      assert.equal(refusedWith(run), 422, outcomeText(run));
+      assert.match(outcomeText(run), /low or high detail/u);
+    }, { errorStatus: 422 });
+    scenario(`best effort sends a pinned ${api} image without its ${detail} detail and reports it on ${delivery}`, {
+      ...call, ...pinnedTo(signer, 'best_effort'), fixtures: [onWire(0, stream)],
+    }, true, [signer], (run) => {
+      assert.deepEqual(sentDetail(run), [false]);
+      assert.ok(reportOf(run).includes(DETAIL_OMITTED), reportOf(run));
+    });
+    if (detail === 'high' && delivery === 'create') continue;
+    const limited = anthropicHttp(429, 'rate_limit_error', 'Slow down');
+    scenario(`a 429 on ${delivery} moves a ${api} image at ${detail} detail to a member that takes none`, {
+      ...call, ...unpinned('best_effort'), fixtures: [limited, onWire(0, stream)],
+    }, true, [detailHost, signer], (run) => {
+      assert.deepEqual(sentDetail(run), [true, false]);
+      assert.ok(reportOf(run).includes(DETAIL_OMITTED), reportOf(run));
+    });
+    if (stream) continue;
+    scenario(`strict answers a 429 rather than drop a ${api} image's ${detail} detail`, {
+      ...call, ...unpinned('strict'), fixtures: [limited],
+    }, false, [detailHost], (run) => assert.equal(refusedWith(run), 429, outcomeText(run)), { errorStatus: 429, providerSubkind: 'RateLimit' });
+  }
+
   const lone = (name: string, fixture: any, status: number, providerSubkind: string): void => scenario(name, {
     ...streamOf(errorAlone.publicModelId), fixtures: [fixture],
   }, false, hosts(messagesHosted).slice(0, 1), (run) => assert.equal(refusedWith(run), status, outcomeText(run)), { errorStatus: status, providerSubkind });
@@ -271,14 +645,13 @@ function routingCases(): RoutingCases {
   lone('a lone member\'s HTTP 504 timeout error', anthropicHttp(504, 'timeout_error', 'Request timed out'), 503, 'ServerError');
   // A member that serves the model only buffered binds no streaming contract: a stream passes over it to a
   // member that streams, as the walk cases above do, and a stream pinned to it is refused before dispatch.
-  const streamsOn = (g: any, d: any): boolean => d.operations.find((op: any) => op.operationId === singleWireOperation<CompiledGroupOperation>(g).operationId)
-    ?.effectiveBehaviorBindings.some((binding: any) => /\.streaming\.v\d+$/u.test(binding.behaviorContractId)) === true;
+  const streams = (d: any): boolean => d.operations[0].effectiveBehaviorBindings.some((binding: any) => /\.streaming\.v\d+$/u.test(binding.behaviorContractId));
   // Nothing is dispatched, so a sibling that needs a tenant slot doesn't rule the Group out as it does in `available`.
-  const partlyBuffered = compiled.deploymentGroups.find((g: any) => g.enabled && g.addressable !== false && g.clientDialectId === messages
-    && singleWireOperation<CompiledGroupOperation>(g).providerDialectId === messages && hosts(g).some((d) => streamsOn(g, d)) && hosts(g).some((d) => !streamsOn(g, d)));
+  const partlyBuffered = messagesGroups.find((g: any) => g.enabled && g.addressable !== false
+    && hosts(g).some(streams) && hosts(g).some((d) => !streams(d)));
   assert.ok(partlyBuffered, 'a Messages Group with a member that streams and one that serves the model only buffered');
   retained.add(partlyBuffered.groupId);
-  const bufferedOnly = hosts(partlyBuffered).find((d) => !streamsOn(partlyBuffered, d));
+  const bufferedOnly = hosts(partlyBuffered).find((d) => !streams(d));
   scenario('a stream pinned to a member that serves the model only buffered is refused before dispatch', {
     ...streamOf(partlyBuffered.publicModelId), providers: [bufferedOnly.providerId], nativeHeaders: { 'x-tokedex-provider': bufferedOnly.providerId }, fixtures: [],
   }, false, []);
@@ -412,7 +785,10 @@ function routingCases(): RoutingCases {
   // attempt described the grammar to the model, and the caller got a custom call back.
   const described = (members: readonly any[]) => (run: ReferenceRun): void => {
     assert.deepEqual(run.logs.flatMap((entry) => entry.modelGroupAdmissions ?? []),
-      members.map((g) => (g === grammarless ? { groupId: g.groupId, admitted: false, code: 'fidelity_unsupported' } : { groupId: g.groupId, admitted: true })));
+      members.map((g) => g === grammarless ? { groupId: g.groupId, admitted: false, code: 'fidelity_unsupported' } : {
+        groupId: g.groupId, admitted: true,
+        members: [{ deploymentId: hosts(g)[0].deploymentId, degradations: ['provider.degradation.openai.custom_tool_as_string_function'] }],
+      }));
     translated(run);
     for (const { body } of run.upstream) assert.match(JSON.stringify((body as any).tools[0].function.parameters), /grammar/u);
   };
@@ -521,19 +897,26 @@ function routingCases(): RoutingCases {
     fixtures: [] }, false, [], (run) => assert.match(outcomeText(run), /too large|413/iu));
 
   const conventions = new Map<string, any>(OPENAI_COMPATIBLE_HOSTS.map((host: any) => [host.providerId, host]));
-  const named = select(chat, (g, ds) => ds.length === 1 && conventions.get(ds[0].providerId)?.namedToolChoiceAsRequired && g.capabilities.includes('tools.named-function-choice'));
+  // Only the member translating named choice needs a credential. Its siblings may need tenant slots.
+  const namedMember = (g: any) => hosts(g).findIndex((d) => d.enabled && !Object.keys(d.slots ?? {}).length
+    && conventions.get(d.providerId)?.namedToolChoiceAsRequired && honouring(g, d, 'tools.named-function-choice') === 'exact');
+  const named = compiled.deploymentGroups.find((g: any) => g.enabled && g.addressable !== false && g.clientDialectId === chat
+    && g.capabilities.includes('tools.named-function-choice') && namedMember(g) >= 0);
+  assert.ok(named, 'missing Chat member translating named tool choice to required');
+  const namedIndex = namedMember(named);
+  const namedHost = hosts(named)[namedIndex];
   retained.add(named.groupId);
   scenario('named tool is the only required upstream declaration', { ...chatCall(named.publicModelId, { tools, tool_choice: { type: 'function', function: { name: 'beta' } } }),
-    fixtures: [success(named)] }, true, hosts(named), ({ upstream }) => {
+    fixtures: [success(named, namedIndex)] }, true, [namedHost], ({ upstream }) => {
     const body = upstream[0]!.body as any;
     assert.equal(body.tool_choice, 'required');
     assert.deepEqual(body.tools.map((tool: any) => tool.function.name), ['beta']);
-  });
+  }, { credentials: { [namedHost.credentialResolverRef.reference]: FIXTURE_PROVIDER_KEY } });
   const cache = select(responses, (g, ds) => singleWireOperation<any>(g).providerDialectId === chat && ds.length === 1 && conventions.get(ds[0].providerId)?.promptCacheKeyHeader === 'x-session-affinity');
   retained.add(cache.groupId);
   scenario('Responses cache key is dispatched in the reviewed Chat header', { ...respond(cache.publicModelId, { prompt_cache_key: 'fixture-client-key' }), fixtures: [success(cache)] },
     true, hosts(cache), ({ upstream }) => {
-      assert.ok(new Headers(upstream[0]!.headers as Record<string, string>).has(conventions.get(hosts(cache)[0].providerId).promptCacheKeyHeader));
+      assert.ok(new Headers(upstream[0]!.headers).has(conventions.get(hosts(cache)[0].providerId).promptCacheKeyHeader));
       assert.equal(Object.hasOwn(upstream[0]!.body as object, 'prompt_cache_key'), false);
     });
   // Two Responses hosts that refuse each other's encrypted reasoning hold separate
@@ -565,16 +948,17 @@ function routingCases(): RoutingCases {
   const count = select(messages, (g, ds) => ds.length === 1 && singleWireOperation<any>(g).providerDialectId === google);
   retained.add(count.groupId);
 
-  const authority: Authority = retainAuthorityClosure(compileProviderConfiguration({ catalogue: source.catalogue, tenantConfiguration: sealArtifact('tenant-configuration.v1', {
-    ...tenant, modelGroups, modelGroupStrategies: strategies,
-  }) as never, adapterRegistry: registries.adapter, behaviorContractRegistry: registries.behaviorContract,
-  projectionContractRegistry: registries.projectionContract, routingStrategyRegistry: registries.routingStrategy,
-  modelGroupStrategyRegistry: registries.modelGroupStrategy, modelMetadata } as never), [...retained]);
+  const authority: any = await seededData('routing', () =>
+    retainAuthorityClosure(compileProviderConfiguration({ catalogue: source.catalogue, tenantConfiguration: sealArtifact('tenant-configuration.v1', {
+        ...tenant, modelGroups, modelGroupStrategies: strategies,
+      }) as never, adapterRegistry: registries.adapter, behaviorContractRegistry: registries.behaviorContract,
+      projectionContractRegistry: registries.projectionContract, routingStrategyRegistry: registries.routingStrategy,
+      modelGroupStrategyRegistry: registries.modelGroupStrategy, modelMetadata }), [...retained]));
   const wire = structuredClone(unseal(authority));
   const target = wire.deployments.find((d: any) => d.deploymentId === count.deploymentIds[0]);
   target.wireModelId = 'tenant/fixture';
   delete target.nativeBatch;
-  built = {
+  return {
     routing: { authority, cases },
     countTokens: {
       authority: sealArtifact('compiled-provider-configuration.v1', wire),
@@ -589,14 +973,13 @@ function routingCases(): RoutingCases {
       }],
     },
   };
-  return built;
 }
 
 const POLICY_DIALECT = 'anthropic.messages';
 const RECEIPTS = { batch: { receiptSecret: 'obvious-fixture-receipt' } };
 
 /** Every public address an authority lists: discovery answers them verbatim. */
-function publicIds(authority: Authority): string[] {
+function publicIds(authority: any): string[] {
   return [...new Set([...authority.deploymentGroups, ...(authority.modelGroups ?? [])].map((row: any) => row.publicModelId).filter(Boolean))].sort();
 }
 
@@ -606,18 +989,15 @@ interface PolicyCases {
   readonly order: ReturnType<DifferentialFamily['build']>;
 }
 
-let policyBuilt: PolicyCases | undefined;
-
 // Invent operator policy and public addresses; keep the installed deployment
 // bindings and the independently published measurements the SDKs read.
-function policyCases(): PolicyCases {
-  if (policyBuilt !== undefined) return policyBuilt;
+async function policyCases(): Promise<PolicyCases> {
   const source = installedCatalogue();
   const { compiled, registries, modelMetadata } = source;
   const deployments = new Map<string, any>(compiled.deployments.map((row: any) => [row.deploymentId, row]));
   const metrics = new Map<string, any>(modelMetadata.models.map((row: any) => [row.modelId, row.variants]));
   const prices = new Map<string, any>(modelMetadata.endpoints.map((row: any) => [row.endpointId, row.prices]));
-  const groups = compiled.deploymentGroups.filter((group: any) => group.enabled && group.addressable !== false && group.clientDialectId === POLICY_DIALECT);
+  const groups = onOneWire(compiled).deploymentGroups.filter((group: any) => group.enabled && group.addressable !== false && group.clientDialectId === POLICY_DIALECT);
   const hosts = (group: any): any[] => group.deploymentIds.map((id: string) => deployments.get(id)).filter((row: any) => row.enabled);
   const member = (group: any, extra: any = {}): any => ({ modelId: group.canonicalModelId,
     deploymentGroups: [{ clientDialectId: group.clientDialectId, groupId: group.groupId }], ...extra });
@@ -790,11 +1170,12 @@ function policyCases(): PolicyCases {
       fixtures: [down, { status: 429, json: { error: { message: 'fixture rate limit' } } }], refusal: /rate.limit/iu });
   }
   cases.push({ model: fallbackModel, scenario: 'the same failure returns to the next sibling', expected: [a, b, permitted, c], fixtures: [down, down, down, success(c, multi)] });
-  const authority: Authority = retainAuthorityClosure(compileProviderConfiguration({ catalogue: source.catalogue, tenantConfiguration: sealArtifact('tenant-configuration.v1', {
-    ...tenant, deploymentGroups: [...tenant.deploymentGroups, ...helperGroups], modelGroups, modelGroupStrategies: strategies,
-  }) as never, adapterRegistry: registries.adapter, behaviorContractRegistry: registries.behaviorContract,
-  projectionContractRegistry: registries.projectionContract, routingStrategyRegistry: registries.routingStrategy,
-  modelGroupStrategyRegistry: registries.modelGroupStrategy, modelMetadata } as never), [multi.groupId, fallbackIds[0]!, 'fixture-pinnable', 'fixture-ordered']);
+  const authority: any = await seededData('routing-policy', () =>
+    retainAuthorityClosure(compileProviderConfiguration({ catalogue: source.catalogue, tenantConfiguration: sealArtifact('tenant-configuration.v1', {
+        ...tenant, deploymentGroups: [...tenant.deploymentGroups, ...helperGroups], modelGroups, modelGroupStrategies: strategies,
+      }) as never, adapterRegistry: registries.adapter, behaviorContractRegistry: registries.behaviorContract,
+      projectionContractRegistry: registries.projectionContract, routingStrategyRegistry: registries.routingStrategy,
+      modelGroupStrategyRegistry: registries.modelGroupStrategy, modelMetadata }), [multi.groupId, fallbackIds[0]!, 'fixture-pinnable', 'fixture-ordered']));
 
   // A request's own provider pin, as curl sends it in x-tokedex-provider and
   // the SDKs as their providers option: both name the same providers.
@@ -890,6 +1271,28 @@ function policyCases(): PolicyCases {
   // Retry-After: 0 replaces the backoff, so these retries do not wait; one case waits out the strategy's backoff.
   const busy = (status: number, retryAfter: string | undefined = '0'): any => ({ status, ...(retryAfter === undefined ? {} : { headers: { 'retry-after': retryAfter } }),
     json: { error: { message: status === 429 ? 'fixture rate limit' : 'fixture unavailable' } } });
+  const third = orderedHosts[2];
+  const retirement = Date.UTC(2027, 0, 16);
+  const day = 86_400_000;
+  const retiring = withDeployments(authority, orderedHosts.map((host: any, index: number) => ({
+    ...host, deprecatedAt: index === 0 ? '2027-01-16' : '2027-02-16',
+  })));
+  const dated = (scenario: string, nowMs: number, expected: any[], options: { operation?: string; pin?: string[]; order?: string[] } = {}) => ({
+    ...orderCase({ scenario, expected, fixtures: [...expected.slice(1).map(() => busy(429)), answer(expected.at(-1), options.operation === 'messages.stream')], ...options }),
+    router: { nowMs },
+  });
+  const retirementCutoff = retirement - 14 * day;
+  const retirementCases = [
+    dated('keeps price order 15 days before retirement', retirement - 15 * day, [first, second]),
+    dated('keeps price order until the last millisecond before the cutoff', retirementCutoff - 1, [first]),
+    dated('tries two other hosts exactly 14 days before retirement', retirementCutoff, [second, third]),
+    dated('streams on another host 13 days before retirement', retirement - 13 * day, [second], { operation: 'messages.stream' }),
+    dated('still prefers other hosts after retirement', retirement + day, [second]),
+    dated('keeps the explicit caller order', retirementCutoff, [first, third], { order: [first.providerId, third.providerId] }),
+    dated('demotes only the unnamed hosts after a partial order', retirementCutoff, [third, second], { order: [third.providerId] }),
+    dated('demotes among the providers allowed by a filter', retirementCutoff, [third, first], { pin: [first.providerId, third.providerId] }),
+    dated('keeps the order when every host is retiring', Date.UTC(2027, 1, 2), [first, second]),
+  ];
   const orderCases = [
     // A first turn makes one attempt per provider, in the caller's order.
     orderCase({ scenario: "in the caller's order serves its first named provider", order: [c.providerId, a.providerId], expected: [c], fixtures: [answer(c)] }),
@@ -928,11 +1331,14 @@ function policyCases(): PolicyCases {
   // A deployment without its native Batch transport: submission refuses, and discovery shows Batch supported but unavailable.
   const fields = structuredClone(unseal(authority));
   delete fields.deployments.find((host: any) => host.deploymentId === next.host.deploymentId).nativeBatchTransport;
-  const withoutTransport: Authority = sealArtifact('compiled-provider-configuration.v1', fields);
+  const withoutTransport: any = sealArtifact('compiled-provider-configuration.v1', fields);
   const listing = (result: any): any => result.find((row: any) => row.id === batch && row.client_dialect_id === POLICY_DIALECT)?.native_batch;
-  policyBuilt = {
+  return {
     policy: { authority, cases: [...[...cases, ...batchCases].map(policyCase), ...pinCases] },
-    order: { authority, cases: orderCases },
+    order: { authority: retiring, cases: [
+      ...orderCases.map((entry) => ({ ...entry, router: { ...entry.router, nowMs: retirement - 15 * day } })),
+      ...retirementCases,
+    ] },
     transport: {
       authority: withoutTransport,
       cases: [
@@ -947,12 +1353,11 @@ function policyCases(): PolicyCases {
       ],
     },
   };
-  return policyBuilt;
 }
 
 /** The routing authority with one defect; every SDK must refuse to serve it, before any request. */
-function defective(defect: 'zero native-attempt ceiling' | 'duplicate Group identity'): ReturnType<DifferentialFamily['build']> {
-  const fields = structuredClone(unseal(routingCases().routing.authority));
+function defective(authority: any, defect: 'zero native-attempt ceiling' | 'duplicate Group identity'): ReturnType<DifferentialFamily['build']> {
+  const fields = structuredClone(unseal(authority));
   if (defect === 'zero native-attempt ceiling') fields.deploymentGroups[0].totalNativeAttemptCeiling = 0;
   else fields.deploymentGroups.push(fields.deploymentGroups[0]);
   return {
@@ -961,12 +1366,16 @@ function defective(defect: 'zero native-attempt ceiling' | 'duplicate Group iden
   };
 }
 
-export const ROUTING_FAMILIES: readonly DifferentialFamily[] = [
-  { family: 'routing', modes: ['embedded', 'gateway-client'], test: 'embedded catalogue routing agrees with the TypeScript public SDK', build: () => routingCases().routing },
-  { family: 'routing-count-tokens', modes: ['embedded', 'gateway-client'], test: 'embedded catalogue routing agrees with the TypeScript public SDK', build: () => routingCases().countTokens },
-  { family: 'routing-zero-attempt-ceiling', modes: ['embedded'], test: 'embedded catalogue routing agrees with the TypeScript public SDK', build: () => defective('zero native-attempt ceiling') },
-  { family: 'routing-duplicate-group', modes: ['embedded'], test: 'embedded catalogue routing agrees with the TypeScript public SDK', build: () => defective('duplicate Group identity') },
-  { family: 'model-groups', modes: ['embedded', 'gateway-client'], test: 'operator ModelGroups apply provider limits, task metrics and evidence-bound fallback in both SDK modes', build: () => policyCases().policy },
-  { family: 'provider-order', modes: ['embedded', 'gateway-client'], test: "callers order a model's providers, and follow-up turns retry in place, in both SDK modes", build: () => policyCases().order },
-  { family: 'model-groups-batch-transport', modes: ['embedded', 'gateway-client'], test: 'operator ModelGroups apply provider limits, task metrics and evidence-bound fallback in both SDK modes', build: () => policyCases().transport },
-];
+/** Share only the compiled authorities. Every worker builds its assertions against the installed inputs. */
+export async function routingFamilies(): Promise<readonly DifferentialFamily[]> {
+  const [{ routing, countTokens }, { policy, order, transport }] = await Promise.all([routingCases(), policyCases()]);
+  return [
+    { family: 'routing', modes: ['embedded', 'gateway-client'], test: 'embedded catalogue routing agrees with the TypeScript public SDK', build: () => routing },
+    { family: 'routing-count-tokens', modes: ['embedded', 'gateway-client'], test: 'embedded catalogue routing agrees with the TypeScript public SDK', build: () => countTokens },
+    { family: 'routing-zero-attempt-ceiling', modes: ['embedded'], test: 'embedded catalogue routing agrees with the TypeScript public SDK', build: () => defective(routing.authority, 'zero native-attempt ceiling') },
+    { family: 'routing-duplicate-group', modes: ['embedded'], test: 'embedded catalogue routing agrees with the TypeScript public SDK', build: () => defective(routing.authority, 'duplicate Group identity') },
+    { family: 'model-groups', modes: ['embedded', 'gateway-client'], test: 'operator ModelGroups apply provider limits, task metrics and evidence-bound fallback in both SDK modes', build: () => policy },
+    { family: 'provider-order', modes: ['embedded', 'gateway-client'], test: "callers order a model's providers, and follow-up turns retry in place, in both SDK modes", build: () => order },
+    { family: 'model-groups-batch-transport', modes: ['embedded', 'gateway-client'], test: 'operator ModelGroups apply provider limits, task metrics and evidence-bound fallback in both SDK modes', build: () => transport },
+  ];
+}

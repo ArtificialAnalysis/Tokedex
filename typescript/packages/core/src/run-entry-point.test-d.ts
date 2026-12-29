@@ -1,5 +1,4 @@
-// Type-only locks for the public run entry point. This project is pre-release, so
-// the old helper is deliberately absent rather than retained as an alias.
+// Type-only locks for the public run entry point.
 
 import * as core from './index.js';
 import type { TokedexRouter, RunResult } from './index.js';

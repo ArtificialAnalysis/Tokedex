@@ -1,8 +1,8 @@
-import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
-import { getCompiledProviderConfiguration } from '../../typescript/packages/provider-runtime-assets/dist/compiled-runtime-authority.js';
-import { sealArtifact } from '../../typescript/packages/provider-configuration/dist/index.js';
-import { CanonicalResponseRequestSchema } from '../../typescript/packages/core/dist/ir/index.js';
+import { getCompiledProviderConfiguration } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
+import { sealArtifact } from '@tokedex/provider-configuration';
+import { CanonicalResponseRequestSchema } from '@tokedex/core/ir';
 import { singletonQualificationAuthority } from './authority.mjs';
 import { reasoningInventory } from './reasoning-matrix.mjs';
 
@@ -22,8 +22,8 @@ export function reasoningSupplement() {
   // catalogue order onto an xAI model whose probe proved only streaming and
   // history, and the controls below ask it for a capability it does not have.
   const selected = installed.deploymentGroups.find(group => group.enabled && group.addressable !== false
-    && group.clientDialectId === 'openai.responses' && singleWireOperation(group).providerDialectId === 'openai.responses'
-    && singleWireOperation(group).continuationDomainId === 'xai.responses.conversation' && group.deploymentIds.length === 1
+    && group.clientDialectId === 'openai.responses' && group.deploymentIds.length === 1
+    && singleWireOperation(group).providerDialectId === 'openai.responses' && singleWireOperation(group).continuationDomainId === 'xai.responses.conversation'
     && group.capabilities.includes('conversation.history') && group.capabilities.includes('continuation.provider-state'));
   assert.ok(selected, 'installed native xAI Responses continuation authority');
   const group = structuredClone(selected);

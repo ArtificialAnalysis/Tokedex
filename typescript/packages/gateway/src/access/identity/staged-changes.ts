@@ -46,7 +46,7 @@ import type { AccessModel } from '../snapshot-builder.js';
 import { documentOf, findWorkspace } from '../workspaces/document.js';
 import { bindingView, canonicalBindings } from '../workspaces/model.js';
 import { reviewJson } from '../workspaces/review.js';
-import type { BindingsChange, WorkspaceRoutes } from '../workspaces/routes.js';
+import type { BindingsChange, WorkspaceRoutes } from '../workspaces/route-context.js';
 import { parseStageBody, parseStoredEdit, resolveBatch, storedEdit, type StagedEdit } from '../workspaces/staged-bindings.js';
 import { displayUserCode, newUserCode, normalizeUserCode } from './cli-sign-in.js';
 import type { IdentityContext } from './context.js';
@@ -544,7 +544,7 @@ export function createStagedChanges(identity: IdentityContext, options: StagedCh
       const found = await find(principal.userId, c.req.param('stagedId'), service.model(), principal);
       if (found === undefined || found.body.stagedBy.keyId !== principal.via.keyId) throw absent();
       const errorCode = found.kind === 'outcome' ? found.body.errorCode : undefined;
-      return send(c, { object: 'staged_change' as const, id: found.body.id, state: found.body.state as StagedChangeState, ...(errorCode === undefined ? {} : { errorCode }) });
+      return send(c, { object: 'staged_change' as const, id: found.body.id, state: found.body.state, ...(errorCode === undefined ? {} : { errorCode }) });
     });
 
     // Cancel, by the token that staged it, or deny, by its person's session. Neither needs the code.

@@ -56,8 +56,14 @@
           "reasoning_tokens": 0
         },
         "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "openai:responses"
       }
     }
   },
-  "caseDigest": "18a8ee39a17c3a297c2b90bb7b93fd15f9f2804180de7fa5654f81e255c71037"
+  "caseDigest": "18a480893baabc2eac78caabf0c4f993a8f0556674b87857d21b6faf0f72fe16"
 }

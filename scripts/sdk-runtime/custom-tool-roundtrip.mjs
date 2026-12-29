@@ -4,10 +4,11 @@
 // suite (custom-tool-roundtrip.test.mjs) replays recorded answers through it;
 // without them it calls the provider.
 import assert from 'node:assert/strict';
-import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
+import { randomUUID } from 'node:crypto';
+import { memberSlice } from '@tokedex/provider-configuration/group-operations';
 import { callTarget, retainAuthorityClosure } from './authority.mjs';
 import { openGateway } from './gateway-consumer.mjs';
-import { assertRetriedInPlace, followUpAttempts, outputLimit, replyOutcome } from './live-cell.mjs';
+import { assertPromptSent, assertRetriedInPlace, followUpAttempts, outputLimit, replyOutcome } from './live-cell.mjs';
 import { providerSignal } from './live-provider-errors.mjs';
 import { assertLiveDispatch, dispatchesOf, nativeFrames } from './live-support.mjs';
 import { consume } from './parity.mjs';
@@ -29,22 +30,24 @@ export function customToolCells(compiled, clientDialect) {
   const groups = compiled.deploymentGroups.filter((group) => group.enabled && group.clientDialectId === clientDialect)
     .sort((left, right) => Number(right.discovery.listed) - Number(left.discovery.listed));
   for (const group of groups) {
-    const slice = singleWireOperation(group);
     for (const deploymentId of group.deploymentIds) {
       const deployment = deployments.get(deploymentId);
-      const operation = deployment.operations.find(({ operationId }) => operationId === slice.operationId);
+      const operation = deployment.operations.find(({ operationId }) => operationId === memberSlice(group, deployment).operationId);
       const contract = operation.effectiveBehaviorBindings.find(({ behaviorContractId }) => custom.has(behaviorContractId))?.behaviorContractId;
       const approved = operation.fidelityAdmission.degradationDecisions.some((decision) => decision.clientDialectId === clientDialect && decision.when.semanticFeatureId === 'operational.custom-tool');
       if (!deployment.enabled || cells.has(deploymentId) || contract === undefined || (contract !== NATIVE_CONTRACT && !approved)) continue;
-      cells.set(deploymentId, { deploymentId, ...callTarget(deployment, operation), clientDialect, contract, native: contract === NATIVE_CONTRACT, limits: deployment.limits,
+      cells.set(deploymentId, { deploymentId, ...callTarget(deployment, operation), clientDialect, contract, native: contract === NATIVE_CONTRACT, ...(renumbers(operation) ? { renumbersCalls: true } : {}), limits: deployment.limits,
         groupId: group.groupId, alias: group.publicModelId });
     }
   }
   return [...cells.values()];
 }
 
+/** Whether the router gives a host's replayed calls the ids Kimi's template expects, instead of the ones it sent. */
+const renumbers = (operation) => operation.effectiveBehaviorBindings.some(({ behaviorContractId }) => behaviorContractId === 'behavior.chat.kimi-tool-call-ids.v1');
+
 /** What makes two cells the same code path: the wire, the round trip and the transport. */
-export const customToolWire = (cell) => [cell.dialect, cell.contract, cell.nativeTransport === undefined ? 'direct' : cell.providerId].join(' ');
+export const customToolWire = (cell) => [cell.dialect, cell.contract, cell.nativeTransport === undefined ? 'direct' : cell.providerId, ...(cell.renumbersCalls ? ['renumbered'] : [])].join(' ');
 
 const textOf = (content) => typeof content === 'string' ? content : content.map((part) => part.text ?? part.document?.data?.output ?? part.document?.data ?? '').join('');
 const json = (value) => typeof value === 'string' ? JSON.parse(value) : value;
@@ -212,35 +215,47 @@ const translated = (body) => {
   catch (error) { throw error instanceof CustomToolFailure ? error : new CustomToolFailure('translation', error.message); }
 };
 
-/** One router or gateway for the whole conversation: the TypeScript SDK and the gateway hold Gemini's signed calls between turns. */
+/** Keep one continuation owner across both calls, including consumers that open a Router per command. */
 async function openSurface(surface, configuration, { environment, slot }) {
   if (surface === 'gateway') return openGateway(configuration);
   if (surface === 'typescript') return { consume: createConsumer({ ...configuration, calls: [] }), close: async () => {} };
-  return { consume: (command) => consume(surface, command, environment, { slot }), close: async () => {} };
+  const ownerKey = randomUUID();
+  let resume = false;
+  return {
+    consume: (command) => {
+      const continuation = { ownerKey, resume };
+      resume = true;
+      return consume(surface, { ...command, continuation }, environment, { slot });
+    },
+    close: async () => {},
+  };
 }
 
 /**
  * Run the round trip on one surface. `answers`, offline, gives the provider's
  * recorded answer to each turn. `forced` names the tool as the one to call; a
- * deployment that needs a stated tool choice always gets one. Returns what the
+ * deployment that needs a stated tool choice always gets one. No turn starts
+ * once `signal` aborts, and the gateway's current one stops. Returns what the
  * caller read.
  */
-export async function runCustomTool({ surface, cell, authority, credentials, answers, timeoutMs = 120_000, transport, environment, slot, ...run }) {
+export async function runCustomTool({ surface, cell, authority, credentials, answers, timeoutMs = 120_000, transport, environment, slot, signal, ...run }) {
   const command = { authority: retainAuthorityClosure(authority, [cell.groupId]), credentials, providers: [cell.providerId], captureNativeResponse: true, timeoutMs,
     ...(transport === undefined ? {} : { transport }), ...(answers === undefined ? { live: true } : {}) };
   const opened = await openSurface(surface, command, { environment, slot });
   try {
-    return await roundTrip({ ...run, surface, cell, authority, credentials, send: (index, calls, headers) => opened.consume({ ...command, ...headers, calls,
-      ...(surface === 'gateway' ? { signal: AbortSignal.timeout(timeoutMs) } : {}), ...(answers === undefined ? {} : { fixtures: answers[index] }) }) });
+    return await roundTrip({ ...run, signal, surface, cell, authority, credentials, send: (index, calls, headers) => opened.consume({ ...command, ...headers, calls,
+      ...(surface === 'gateway' ? { signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : [])]) } : {}), ...(answers === undefined ? {} : { fixtures: answers[index] }) }) });
   } finally { await opened.close(); }
 }
 
-async function roundTrip({ surface, cell, authority, credentials, streamed, text, receipt, send, maxOutputTokens = 8192, forced = false, onExchange = () => {} }) {
+async function roundTrip({ surface, cell, authority, credentials, streamed, text, receipt, send, maxOutputTokens = 8192, forced = false, signal, onExchange = () => {} }) {
   const wire = WIRES[cell.dialect];
   const client = CLIENTS[cell.clientDialect];
   const fidelity = cell.native ? 'strict' : 'best_effort';
-  const history = [{ role: 'user', content: `Call ${TOOL_NAME} exactly once. Its input must be exactly this text, with nothing added:\n${text}` }];
-  const turn = async (index, toolChoice) => {
+  const prompt = `Call ${TOOL_NAME} exactly once. Its input must be exactly this text, with nothing added:\n${text}`;
+  const history = [{ role: 'user', content: prompt }];
+  const turn = async (index, toolChoice, verify = () => {}) => {
+    signal?.throwIfAborted();
     const call = { operation: `${client.operation}.${streamed ? 'stream' : 'create'}`,
       input: { model: cell.alias, ...client.body(history, outputLimit(cell, maxOutputTokens), streamed), tools: [client.tool], ...(toolChoice === undefined ? {} : { tool_choice: toolChoice }) } };
     const output = surface === 'gateway' ? await send(index, [call], { nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } })
@@ -250,6 +265,24 @@ async function roundTrip({ surface, cell, authority, credentials, streamed, text
     const status = request?.nativeResponse?.status ?? request?.status;
     const sent = () => wire.calls(nativeFrames(request.nativeResponse, streamed), streamed);
     onExchange({ turn: index, request, dispatches, output });
+    // Before any refusal counts as the provider's, each request must be the one this cell means to send.
+    try {
+      assertLiveDispatch(cell, output.requests ?? [], index === 0 ? 1 : followUpAttempts(authority, { ...cell, pin: cell }), streamed, credentials);
+      assertRetriedInPlace(dispatches);
+      for (const { body } of dispatches) {
+        assertPromptSent(body, prompt);
+        const declared = wire.tools(body);
+        assert.equal(declared.length, 1);
+        assert.equal(declared[0].name, TOOL_NAME);
+        if (cell.native) assert.equal(declared[0].custom, true, 'a native custom tool must reach the provider as one');
+        else {
+          assert.deepEqual(Object.keys(declared[0].schema.properties), ['input']);
+          assert.match(declared[0].schema.properties.input.type, /^string$/iu);
+          assert.deepEqual(declared[0].schema.required, ['input']);
+        }
+        verify(body);
+      }
+    } catch (error) { throw new CustomToolFailure('translation', error.message, { dispatchMiss: true }); }
     if (!output.ok) {
       const answered = status >= 200 && status < 300;
       const raised = output.error?.providerError ?? output.error;
@@ -263,24 +296,13 @@ async function roundTrip({ surface, cell, authority, credentials, streamed, text
         { status, error: output.error, request });
     }
     return translated(() => {
-      assertLiveDispatch(cell, output.requests, index === 0 ? 1 : followUpAttempts(authority, { ...cell, pin: cell }), streamed, credentials);
-      assertRetriedInPlace(dispatches);
       assert.ok(request !== undefined, 'a turn must reach the provider');
       const served = surface === 'gateway' ? output.servedDeployment : output.served.at(-1)?.deployment;
       assert.equal(served, cell.deploymentId, 'the pinned deployment must serve the turn');
       const report = surface === 'gateway' ? output.fidelityReport : output.decisions.at(-1);
       const codes = (report?.degradations ?? []).map(({ code }) => code);
       assert.equal(codes.some((code) => TRANSLATION_CODE.test(code)), !cell.native, 'only a translated custom tool is disclosed as one');
-      const declared = wire.tools(request.body);
-      assert.equal(declared.length, 1);
-      assert.equal(declared[0].name, TOOL_NAME);
-      if (cell.native) assert.equal(declared[0].custom, true, 'a native custom tool must reach the provider as one');
-      else {
-        assert.deepEqual(Object.keys(declared[0].schema.properties), ['input']);
-        assert.match(declared[0].schema.properties.input.type, /^string$/iu);
-        assert.deepEqual(declared[0].schema.required, ['input']);
-      }
-      return { body: request.body, sent, result: output.result[0], codes };
+      return { sent, result: output.result[0], codes };
     });
   };
 
@@ -298,7 +320,7 @@ async function roundTrip({ surface, cell, authority, credentials, streamed, text
     assert.equal(call.name, TOOL_NAME);
     assert.equal(call.input, provider.input, 'the caller must read the input the provider sent');
     assert.ok(typeof call.id === 'string' && call.id !== '');
-    // The TypeScript SDK and the gateway keep Gemini's calls and hand out ids of
+    // The SDKs and the gateway keep Gemini's calls and hand out ids of
     // their own; the next turn proves those reach Gemini as the ids it sent.
     if (provider.id !== undefined && !(cell.dialect === 'google.generate-content' && call.id.startsWith('tokedex_public_tool_'))) {
       assert.equal(call.id, provider.id, 'the caller must read the call id the provider sent');
@@ -306,14 +328,15 @@ async function roundTrip({ surface, cell, authority, credentials, streamed, text
     return { ...reading, call };
   });
   history.push(...read.history, client.answer(read.call.id, `Stored. Receipt code: ${receipt}. Reply with the receipt code only.`));
-  const second = await turn(1, cell.requiresExplicitToolChoice ? 'none' : undefined);
-  return translated(() => {
-    const { calls, results } = wire.replayed(second.body);
+  const second = await turn(1, cell.requiresExplicitToolChoice ? 'none' : undefined, (body) => {
+    const { calls, results } = wire.replayed(body);
     // Where the provider sent no call id, the SDK's own may come back on the pair.
-    assert.deepEqual(calls, [{ ...provider, id: provider.id ?? calls[0]?.id }], 'the call must return to the provider as it sent it');
+    assert.deepEqual(calls, [{ ...provider, id: cell.renumbersCalls ? `functions.${TOOL_NAME}:0` : provider.id ?? calls[0]?.id }], 'the call must return to the provider as it sent it');
     assert.equal(results.length, 1);
     assert.equal(results[0].id, calls[0].id, 'the result must answer that call');
     assert.ok(results[0].output.includes(receipt), 'the result must reach the provider');
+  });
+  return translated(() => {
     const reply = replyOutcome(cell.clientDialect, streamed, second.result);
     assert.equal(reply.terminals, 1, 'the reply must finish once');
     return { exactInput: provider.input === text, reply: reply.text, receiptRead: reply.text.includes(receipt), codes: second.codes };

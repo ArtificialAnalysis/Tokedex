@@ -8,6 +8,11 @@ Cross-language checks that drive the TypeScript, Python and Rust SDKs through on
 
 `consumer-runner.mjs` is the shared transport. Offline it refuses any request it has no recording for; live, it calls the real provider. `TOKEDEX_SDK_PYTHON`, `TOKEDEX_SDK_RUST_CONSUMER` and `TOKEDEX_ENGINE_RUST_CONSUMER` point at other builds.
 
+## Code Review Rules
+
+- Follow a changed case through each selected consumer to the actual public entry point. Flag accidental substitution of the internal engine for the SDK, gateway forwarding for embedded execution or a stale build for current source. Check comparisons retain provider requests, stream failures, usage and follow-up state.
+- Try an unmatched recording and a missing consumer. Offline runs must make no external calls, and missing or mismatched evidence must never become a pass.
+
 ## Running the Tests
 
 The Vitest project `sdk-runtime` (every `*.test.mjs` here) sits outside the workspace run and needs all three SDKs built:
@@ -16,7 +21,7 @@ The Vitest project `sdk-runtime` (every `*.test.mjs` here) sits outside the work
 pnpm -C typescript build:refs
 (cd python && uv sync --locked --all-extras)
 (cd rust && cargo build --locked -p tokedex -p tokedex-engine --example sdk_consumer --example engine_consumer)
-cd typescript && pnpm exec vitest run --config ../scripts/sdk-runtime/vitest.config.mts [file]
+cd typescript && pnpm exec vitest run --config "$PWD/../scripts/sdk-runtime/vitest.config.mts" <file>
 ```
 
 After the catalogue changes, rebuild the Python and Rust consumers (`uv sync --locked --all-extras --reinstall-package tokedex` and the `cargo build` above): a stale build fails with an adapter registry link mismatch.
@@ -38,6 +43,8 @@ Follow the [coding agent policy](../../AGENTS.md#coding-agent-compatibility). Te
 
 - `TOKEDEX_LIVE_CELLS=<file>` runs only the cells it lists, a JSON array of `{ "id": <cell id> }`; a cell's id is its test title. Rerun failed cells this way, not a whole surface.
 - Compare what the SDK or gateway sent and returned with the provider exchange for the same call. Warn when evidence identifies a provider failure or model choice that prevented verification. A warning earns no verified pass. Fail on an integration defect, missing evidence or an ambiguous rejection.
+- A schema or thinking budget cell never fails on one reply. `runLiveCell` asks again up to `FACT_REPEATS` times after a reply that disagrees with the reviewed fact, and fails the cell only when the repeats disagree with the fact too. Mixed replies and a schema reply cut off at the output limit are warnings.
+- Once every cell has run, `live-passes.mjs` retries the cells that `isProviderOutage` says a provider outage failed: one attempt each, within `OUTAGE_RETRY`. When its time is up, the pass aborts the `signal` each retry got, which cancels its call and refuses any later one, so pass that signal to every call a cell makes. Never widen it to a wrong answer, a refusal or a failure inside Tokedex, and never let a retry that didn't pass clear a failure. Vitest's own `retry` stays 0.
 - The consumers report a provider error's own text as `upstreamMessage`, because the Rust SDK's `message` is a fixed summary. Classify on both, so the three SDKs are judged alike.
 
 Paid runs are started only by the maintainers; provider keys being present does not authorize one. `CONTRIBUTING.md`, under **Live provider tests**, describes what the suite checks.

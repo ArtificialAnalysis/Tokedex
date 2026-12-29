@@ -15,7 +15,6 @@ import {
   serializeEnvelope,
   DEK_BYTES,
   NONCE_BYTES,
-  type Envelope,
 } from './envelope.js';
 import {
   DataKeyNotAuthenticError,

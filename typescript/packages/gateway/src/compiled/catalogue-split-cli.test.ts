@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -11,11 +10,7 @@ import { initialStoreState } from '../config/store-state.js';
 import { initializeAdminState } from './admin-lifecycle.js';
 import { createInstalledCompiledGatewayAuthority } from './installed-authority.js';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
-import { runLocal } from './built-cli.fixtures.js';
-
-const entry = new URL('../../dist/cli.js', import.meta.url).pathname;
-// Recovery rebuilds and validates a shipped catalogue before the server binds.
-const RECOVERY_STARTUP_TIMEOUT_MS = 60_000;
+import { BUILT_CLI_ENTRY, runLocal, startUntil } from './built-cli.fixtures.js';
 
 /** The committed control journal rows for catalogue rebuilds, oldest first. */
 async function rebuildAudit(stateDir: string): Promise<Array<Record<string, any>>> {
@@ -38,7 +33,7 @@ async function adoptedPlan(cataloguePath: string, installed: ReturnType<typeof c
   return { digest, routers: installed.detachedRouters!.map(({ modelGroupId }) => modelGroupId) };
 }
 
-test('local reads refuse damaged catalogues while startup recovers once and status retains the record', async (t) => {
+test('local reads refuse damaged catalogues while startup recovers once and status retains the record', async () => {
   const dir = await mkdtemp('/tmp/catalogue-notice-cli-');
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const stateDir = join(dir, '.tokedex');
@@ -63,20 +58,10 @@ test('local reads refuse damaged catalogues while startup recovers once and stat
   const preload = join(dir, 'no-egress.mjs');
   await writeFile(preload, "globalThis.fetch = () => { throw new Error('unexpected provider egress'); };\n");
   const boot = async () => {
-    const child = spawn(process.execPath, [entry], { env: { ...env, NODE_OPTIONS: `--import=${preload}` }, stdio: ['ignore', 'pipe', 'pipe'] });
-    let output = '';
-    child.stdout.on('data', (bytes) => { output += String(bytes); });
-    child.stderr.on('data', (bytes) => { output += String(bytes); });
-    try {
-      const deadline = Date.now() + RECOVERY_STARTUP_TIMEOUT_MS;
-      while (!/http:\/\/127\.0\.0\.1:\d+/.test(output) && Date.now() < deadline && child.exitCode === null) {
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
-      assert.match(output, /http:\/\/127\.0\.0\.1:\d+/, output);
-      return { stderr: output };
-    } finally {
-      if (child.exitCode === null) { const stopped = once(child, 'exit'); child.kill('SIGTERM'); await stopped; }
-    }
+    const { child, output } = await startUntil([BUILT_CLI_ENTRY], { env: { ...env, NODE_OPTIONS: `--import=${preload}` } }, /http:\/\/127\.0\.0\.1:\d+/);
+    const stderr = output();
+    if (child.exitCode === null) { const stopped = once(child, 'exit'); child.kill('SIGTERM'); await stopped; }
+    return { stderr };
   };
   await writeFile(pair.catalogueLocation, '{ first unreadable catalogue');
   await assert.rejects(command('catalogue.status'), /unreadable catalogue/);
@@ -111,7 +96,7 @@ test('local reads refuse damaged catalogues while startup recovers once and stat
   assert.equal(await readFile(path, 'utf8'), operator);
 });
 
-test('local catalogue commands require backed-up rebuild for opaque authority and restart after deletion without changing operator bytes', async (t) => {
+test('local catalogue commands require backed-up rebuild for opaque authority and restart after deletion without changing operator bytes', async () => {
   const dir = await mkdtemp('/tmp/catalogue-split-cli-');
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const stateDir = join(dir, '.tokedex');
@@ -167,17 +152,8 @@ test('local catalogue commands require backed-up rebuild for opaque authority an
   await rm(cataloguePath);
   const preload = join(dir, 'no-egress.mjs');
   await writeFile(preload, "globalThis.fetch = () => { throw new Error('unexpected provider egress'); };\n");
-  const child = spawn(process.execPath, [entry], { env: { ...env, NODE_OPTIONS: `--import=${preload}` }, stdio: ['ignore', 'pipe', 'pipe'] });
-  let output = '';
-  child.stdout.on('data', (bytes) => { output += String(bytes); });
-  child.stderr.on('data', (bytes) => { output += String(bytes); });
+  const { child, match: [url] } = await startUntil([BUILT_CLI_ENTRY], { env: { ...env, NODE_OPTIONS: `--import=${preload}` } }, /http:\/\/127\.0\.0\.1:\d+/);
   try {
-    const deadline = Date.now() + RECOVERY_STARTUP_TIMEOUT_MS;
-    while (!/http:\/\/127\.0\.0\.1:\d+/.test(output) && Date.now() < deadline && child.exitCode === null) {
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-    const url = output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
-    assert.ok(url, output);
     // The master key does not reach `/v1`; it reads the served catalogue from the control plane.
     assert.equal((await fetch(`${url}/control/v1/catalogue/groups`, { headers: { authorization: `Bearer ${master}` } })).status, 200);
     assert.equal(await readFile(path, 'utf8'), operator);

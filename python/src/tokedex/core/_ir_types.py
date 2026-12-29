@@ -182,6 +182,7 @@ class _OutputText(TypedDict):
         _FileCitation | _UrlCitation | _ContainerFileCitation | _FilePath | _ProviderCitation
     ]
     logprobs: NotRequired[list[_TokenLogprob]]
+    promptCacheBreakpoint: NotRequired[_PromptCacheBreakpoint]
 
 
 class _Refusal(TypedDict):
@@ -345,6 +346,7 @@ class _InputFunctionCall(TypedDict):
     argumentsMalformed: NotRequired[bool]
     namespace: NotRequired[str]
     caller: NotRequired[dict[str, Any]]
+    promptCacheBreakpoint: NotRequired[_PromptCacheBreakpoint]
 
 
 class _InputFunctionCallOutput(TypedDict):
@@ -361,6 +363,7 @@ class _InputFunctionCallOutput(TypedDict):
     name: NotRequired[str]
     namespace: NotRequired[str]
     caller: NotRequired[dict[str, Any]]
+    createdBy: NotRequired[str]
     promptCacheBreakpoint: NotRequired[_PromptCacheBreakpoint]
 
 
@@ -379,6 +382,7 @@ class _InputCustomToolCall(TypedDict):
     input: str
     namespace: NotRequired[str]
     caller: NotRequired[dict[str, Any]]
+    promptCacheBreakpoint: NotRequired[_PromptCacheBreakpoint]
 
 
 class _InputCustomToolCallOutput(TypedDict):
@@ -391,7 +395,10 @@ class _InputCustomToolCallOutput(TypedDict):
     type: Literal["custom_tool_call_output"]
     callId: str
     output: str | list[_InputText | _InputImage | _InputFile | _InputAudio | _InputVideo]
+    name: NotRequired[str]
     caller: NotRequired[dict[str, Any]]
+    createdBy: NotRequired[str]
+    promptCacheBreakpoint: NotRequired[_PromptCacheBreakpoint]
 
 
 class _InputFileSearchCall(TypedDict):
@@ -491,6 +498,7 @@ class _InputComputerCallOutput(TypedDict):
     callId: str
     output: _InputComputerCallOutputOutput
     acknowledgedSafetyChecks: NotRequired[list[dict[str, Any]]]
+    createdBy: NotRequired[str]
 
 
 class _InputCodeInterpreterCall(TypedDict):
@@ -728,7 +736,7 @@ class _InputShellCallOutput(TypedDict):
     type: Literal["shell_call_output"]
     callId: str
     output: list[dict[str, Any]]
-    maxOutputLength: float
+    maxOutputLength: float | None
     caller: NotRequired[dict[str, Any]]
     createdBy: NotRequired[str]
 
@@ -830,6 +838,7 @@ class _Custom(TypedDict):
     name: str
     description: NotRequired[str | None]
     format: NotRequired[dict[str, Any] | None]
+    promptCacheBreakpoint: NotRequired[_PromptCacheBreakpoint]
 
 
 class _InputToolSearchOutputToolsItem(TypedDict):
@@ -1062,6 +1071,7 @@ class _InputCompaction(TypedDict):
     assistantMessageId: str
     type: Literal["compaction"]
     encryptedContent: str
+    createdBy: NotRequired[str]
 
 
 class _InputContextCompaction(TypedDict):
@@ -1164,6 +1174,7 @@ class _OutputFunctionCall(TypedDict):
     argumentsMalformed: NotRequired[bool]
     namespace: NotRequired[str]
     caller: NotRequired[dict[str, Any]]
+    promptCacheBreakpoint: NotRequired[_PromptCacheBreakpoint]
 
 
 class _OutputFunctionCallOutput(TypedDict):
@@ -1180,6 +1191,7 @@ class _OutputFunctionCallOutput(TypedDict):
     name: NotRequired[str]
     namespace: NotRequired[str]
     caller: NotRequired[dict[str, Any]]
+    createdBy: NotRequired[str]
     promptCacheBreakpoint: NotRequired[_PromptCacheBreakpoint]
 
 
@@ -1198,6 +1210,7 @@ class _OutputCustomToolCall(TypedDict):
     input: str
     namespace: NotRequired[str]
     caller: NotRequired[dict[str, Any]]
+    promptCacheBreakpoint: NotRequired[_PromptCacheBreakpoint]
 
 
 class _OutputCustomToolCallOutput(TypedDict):
@@ -1210,7 +1223,10 @@ class _OutputCustomToolCallOutput(TypedDict):
     type: Literal["custom_tool_call_output"]
     callId: str
     output: str | list[_InputText | _InputImage | _InputFile | _InputAudio | _InputVideo]
+    name: NotRequired[str]
     caller: NotRequired[dict[str, Any]]
+    createdBy: NotRequired[str]
+    promptCacheBreakpoint: NotRequired[_PromptCacheBreakpoint]
 
 
 class _OutputFileSearchCall(TypedDict):
@@ -1304,6 +1320,7 @@ class _OutputComputerCallOutput(TypedDict):
     callId: str
     output: _InputComputerCallOutputOutput
     acknowledgedSafetyChecks: NotRequired[list[dict[str, Any]]]
+    createdBy: NotRequired[str]
 
 
 class _OutputCodeInterpreterCall(TypedDict):
@@ -1541,7 +1558,7 @@ class _OutputShellCallOutput(TypedDict):
     type: Literal["shell_call_output"]
     callId: str
     output: list[dict[str, Any]]
-    maxOutputLength: float
+    maxOutputLength: float | None
     caller: NotRequired[dict[str, Any]]
     createdBy: NotRequired[str]
 
@@ -1758,6 +1775,7 @@ class _OutputCompaction(TypedDict):
     assistantMessageId: str
     type: Literal["compaction"]
     encryptedContent: str
+    createdBy: NotRequired[str]
 
 
 class _OutputContextCompaction(TypedDict):

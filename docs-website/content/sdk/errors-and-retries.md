@@ -91,6 +91,7 @@ In TypeScript, a missing provider key raises an error with `kind: 'NotFound'` th
 ## Retries and provider fallback
 
 - A model can be served by several providers or provider accounts. When an attempt fails with a rate limit, a provider server error, a rejected provider key or a network failure, the Router moves to the next one that serves the model, up to the attempts the model allows.
+- Before any output reaches you, a provider's HTTP 404 triggers fallback even if the body is empty or gives no model ID. The call ends if the request uses a private model or a provider resource such as a stored response, file or container. It also ends if the 404 response names a different model in `model` or `model_id`, or a parameter other than `model` in `param`. A structured route or path error, malformed JSON or an unreadable body also ends the call. On a server URL you supply, fallback requires a structured model-not-found signal. Message text alone never decides fallback. If you use a custom provider, check its base URL when you see a 404 in the attempt log.
 - A refusal, a [fidelity error](/sdk/translation) and a cancellation end the call at once.
 - When no attempt succeeds, you get the error of the failure, such as [[RateLimitError|RateLimitError|RouterError::Provider]].
 - Through a gateway, the gateway does this on its side; see [Run through a gateway](/sdk/gateway).

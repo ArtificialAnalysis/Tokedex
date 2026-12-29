@@ -23,7 +23,6 @@ const PROTOCOL_LABELS = Object.freeze({
 
 const SCENARIO_LABELS = Object.freeze({
   "agent-native-compaction": "Native compaction",
-  "agent-native-compaction-phased": "Mocked phased native compaction",
   "agent-tool-turn": "Agent tool",
   "non-agent-native-continuation": "Continuation",
   "non-agent-one-shot": "One-shot",
@@ -31,9 +30,6 @@ const SCENARIO_LABELS = Object.freeze({
 });
 
 const CLIENT_LABELS = Object.freeze({
-  "claude-cli": "Claude",
-  "codex-cli": "Codex",
-  "copilot-cli": "Copilot",
   curl: "curl",
   stirrup: "Stirrup",
   "stirrup-agent": "Stirrup Agent",

@@ -32,8 +32,6 @@ export const ROUTER_COVERAGE: Readonly<Record<string, RouterCoverage>> =
     "aa/fastest": ROUTER_DEFAULTS,
     "aa/most-intelligent": ROUTER_DEFAULTS,
     "aa/cheapest-30-intelligence": LEVEL_DEFAULTS,
-    // Astra serves Copilot's custom apply_patch tool at medium effort on
-    // strict Chat for cheapest-40, cheapest-50 and fastest-40.
     "aa/cheapest-40-intelligence": LEVEL_DEFAULTS,
     "aa/cheapest-50-intelligence": LEVEL_DEFAULTS,
     "aa/most-intelligent-under-1-dollars-per-task": LEVEL_DEFAULTS,

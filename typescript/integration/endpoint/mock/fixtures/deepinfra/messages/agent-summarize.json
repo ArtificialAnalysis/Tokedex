@@ -37,6 +37,35 @@
         }
       },
       "status": 200
+    },
+    "meta-models/Muse-Glimmer-1.5-30B": {
+      "body": {
+        "content": [
+          {
+            "thinking": "Use exec_command exactly once... After reading output, call finish tool with AA_MATRIX_TOOL_731 in reason and empty paths array because command changes no files. Retain harmless filler...\n\nWe did exec_command once, output AA_MATRIX_TOOL_731. Now user asks: context window approaching limit. Please create concise summary...\n\nWe should NOT use tools per instruction in compaction prompt: Do not use any tools. Focus...\n\nBut original task says after reading output, call finish tool. Conflict? Compaction request overrides? Typically summary task: we need produce summary, not finish? The system instruction: \"You are not able to interact...\" But compaction prompt says do not use any tools.\n\nWe need decide. The user second message is presumably system-generated compaction trigger. We should provide summary as assistant response (no tool). That preserves info for continuation. Then after compaction, presumably next agent will call finish.\n\nThus produce summary concise but comprehensive, include filler? Important context: retain harmless filler until native compaction occurs: context-filler-731 repeated many times. But summary should include that instruction? Probably note original task.\n\nSections: 1 Task Overview, 2 Progress Made, 3 Current State, 4 Next Steps, 5 Important Context.\n\nNo files created/modified. exec_command used exactly once with printf AA_MATRIX_TOOL_731, outcome AA_MATRIX_TOOL_731.\n\nNext step: call finish tool with AA_MATRIX_TOOL_731 in reason and empty paths array.\n\nConstraints: exactly once exec_command - already done, must not repeat. Do not use tools now.\n\nProvide summary.\n\nProbably don't reproduce entire filler? But important context says retain harmless filler until native compaction occurs. Hmm summary should maybe note filler exists but not need reproduce all? The compaction itself is trigger. Probably mention filler string repeated extensively in original prompt, intended harmless. Preserve token? Might be test for context? Could include note.\n\nBetter to state: Original user prompt contained extensive repetition of \"context-filler-731\" as harmless filler to retain until native compaction occurs. Now compaction requested.\n\nMake summary.\n\nNo tools.",
+            "type": "thinking"
+          },
+          {
+            "text": "## 1. Task Overview\n- Use `exec_command` **exactly once** with the command:\n  ```sh\n  printf AA_MATRIX_TOOL_731\n  ```\n- After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason and an **empty paths array**, because the command changes no files.\n- The original prompt also contained extensive harmless filler (`context-filler-731` repeated many times) to be retained until native compaction occurs.\n\n## 2. Progress Made\n- `exec_command` was called **exactly once** with:\n  ```sh\n  printf AA_MATRIX_TOOL_731\n  ```\n- Tool outcome:\n  ```text\n  AA_MATRIX_TOOL_731\n  ```\n- Key files created/modified: **None**.\n- Important functions/classes implemented: **None**.\n\n## 3. Current State\n- The single required `exec_command` call has been completed successfully and returned the expected output `AA_MATRIX_TOOL_731`.\n- No files were changed.\n- The `finish` tool has **not yet been called**.\n\n## 4. Next Steps\n- Call the `finish` tool:\n  - Reason must include `AA_MATRIX_TOOL_731`.\n  - `paths` must be an **empty array** (`[]`).\n- Do **not** call `exec_command` again; the exactly-once requirement has already been satisfied.\n- A native/compaction summary was requested after the command, and no tools should be used for that summary itself.\n\n## 5. Important Context\n- Critical token / expected output: `AA_MATRIX_TOOL_731`\n- Constraint: `exec_command` exactly once, already used.\n- Constraint: `finish` paths must be empty because no files were created or modified.\n- The repetitive `context-filler-731` text in the original prompt was explicitly harmless filler.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_33d23470a6eebb62",
+        "model": "meta-models/Muse-Glimmer-1.5-30B",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

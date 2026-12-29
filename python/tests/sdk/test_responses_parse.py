@@ -3,12 +3,12 @@
 import asyncio
 import json
 from datetime import date
-from types import SimpleNamespace
 from typing import Annotated, Any
 
 import httpx2
 import pytest
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from tests.conftest import CallClock
 
 from tokedex import AsyncRouter, Router, RouterCustomModel
 from tokedex.core import CancelToken
@@ -272,14 +272,12 @@ def test_parse_accepts_closed_nested_models_and_refuses_unconstrained_records() 
     "stop", ["cancel-in-validation", "budget-across-hooks", "expired-in-schema"]
 )
 async def test_parse_preserves_operation_controls_through_user_hooks(
-    gateway: bool, stop: str, monkeypatch: pytest.MonkeyPatch
+    gateway: bool, stop: str, call_clock: CallClock
 ) -> None:
-    clock = [0.0]
     token = CancelToken()
-    monkeypatch.setattr("tokedex.engine.runtime.time", SimpleNamespace(monotonic=lambda: clock[0]))
 
     def prepare(_schema: dict[str, Any]) -> None:
-        clock[0] += 1.1 if stop == "expired-in-schema" else 0.6
+        call_clock.advance(1.1 if stop == "expired-in-schema" else 0.6)
 
     class TimedAnswer(BaseModel):
         model_config = ConfigDict(json_schema_extra=prepare)
@@ -291,7 +289,7 @@ async def test_parse_preserves_operation_controls_through_user_hooks(
             if stop == "cancel-in-validation":
                 token.abort()
             else:
-                clock[0] += 0.6
+                call_clock.advance(0.6)
             return value
 
     paths: list[str] = []

@@ -13,10 +13,13 @@ import {
 import { normalizeToolCallSignature } from "../shared/tool-call-signature.js";
 import { anthropicErrorTypeOf } from "./error-types.js";
 import { publicCitation, publicSearchBlocks } from './web-search.js';
-import { ANTHROPIC_NATIVE_TERMINATION_REASONS, anthropicStopReason } from './terminal-reason.js';
+import { canLeaveCallOpen } from './schema-failure.js';
+import { ANTHROPIC_NATIVE_TERMINATION_REASONS, anthropicStopReason, stopDetails } from './terminal-reason.js';
 import { openAiReasoningSignature, publicRedactedThinkingData, publicThinkingSignature } from './thinking-origin.js';
 import { reasoningOrigin } from '../shared/reasoning-origin.js';
-import { toWire } from '../shared/wire.js';
+import { namesCaller } from '../shared/tool-caller.js';
+import { endedUnexplained } from '../shared/termination.js';
+import { leaveOutEvent } from '../shared/unknown-event.js';
 
 /**
  * Request-local public egress for the Anthropic Messages streaming protocol.
@@ -96,7 +99,7 @@ function stopReason(
 } {
   const termination = event.response.termination;
   const native = termination?.nativeReason;
-  if (native !== undefined && native !== null && ANTHROPIC_NATIVE_TERMINATION_REASONS.get(native) !== termination?.reason) {
+  if (native !== undefined && native !== null && (ANTHROPIC_NATIVE_TERMINATION_REASONS.get(native) ?? 'unknown') !== termination?.reason) {
     return unsupported(`incoherent native terminal reason ${native}`);
   }
   const extensions = event.response.extensions?.["anthropic.messages"];
@@ -113,9 +116,9 @@ function stopReason(
   }
   if (native !== undefined && native !== null) {
     if (native === "stop_sequence") return unsupported("Anthropic stop_sequence without sequence");
-    return { stop_reason: native, stop_sequence: null, ...(native === 'refusal' && termination?.details !== undefined ? { stop_details: toWire(termination.details) as Record<string, unknown> } : {}) };
+    return { stop_reason: native, stop_sequence: null, ...stopDetails(termination) };
   }
-  return anthropicStopReason(termination?.reason);
+  return anthropicStopReason(event.response);
 }
 
 /**
@@ -178,13 +181,14 @@ export function createAnthropicPublicEventProjector(
   // thinking block on a `signature: ""` placeholder would hand the client a
   // signed state its origin family cannot bind on the next request.
   const pendingThinking = new Set<string>();
+  const origins = new Map<string, ReturnType<typeof reasoningOrigin>>();
   // Redacted reasoning is a whole block: it may come with the item, in a late
   // item-level replay-state event, or only on the done item, but always on a
   // reasoning item that has shown no text, summary or signature yet.
   const openRedacted = (key: string, state: AnthropicRedactedThinkingReplayState | BedrockRedactedReasoningReplayState): readonly PublicStreamRecord[] => {
     if (!pendingThinking.delete(key)) unsupported('redacted reasoning beside thinking content');
     const block = open(key, 'redacted_thinking');
-    block.redactedData = publicRedactedThinkingData(state);
+    block.redactedData = publicRedactedThinkingData(state, origins.get(key));
     return [frame('content_block_start', {
       index: block.index,
       content_block: { type: 'redacted_thinking', data: block.redactedData },
@@ -246,6 +250,7 @@ export function createAnthropicPublicEventProjector(
       if (event.responseId !== responseId) unsupported('multiple response identities');
 
       if (event.type === 'response.queued' || event.type === 'response.in_progress') return [];
+      if (event.type === 'opaque') return leaveOutEvent(event);
       if (event.type === 'response.hosted_tool.progress' && event.family === 'web_search_call') {
         if (searches.get(event.itemId) !== event.outputIndex) unsupported('unpaired search progress');
         return [];
@@ -262,11 +267,12 @@ export function createAnthropicPublicEventProjector(
         if (event.item.type === 'reasoning') {
           const state = event.item.providerState?.[0];
           pendingThinking.add(itemKey(event.item.id));
+          origins.set(itemKey(event.item.id), reasoningOrigin(event.item));
           if (state?.type === 'anthropic.redacted_thinking' || state?.type === 'bedrock.redacted_reasoning') return openRedacted(itemKey(event.item.id), state);
           return [];
         }
         if (event.item.type === 'function_call') {
-          if (event.item.namespace !== undefined || event.item.caller !== undefined) unsupported('function-call metadata outside Anthropic tool_use');
+          if (event.item.namespace !== undefined || namesCaller(event.item)) unsupported('function-call metadata outside Anthropic tool_use');
           const block = open(itemKey(event.item.id), 'tool_use');
           const signature = normalizeToolCallSignature(event.item.providerState?.[0]?.type === 'google.thought_signature'
             ? event.item.providerState[0].signature
@@ -325,7 +331,7 @@ export function createAnthropicPublicEventProjector(
             if (pendingThinking.has(key)) return [...openRedacted(key, doneState), ...close(key)];
             const block = active(key);
             if (block.kind !== 'redacted_thinking') unsupported('redacted reasoning beside thinking content');
-            if (block.redactedData !== publicRedactedThinkingData(doneState)) unsupported('a done item whose redacted reasoning differs from its block');
+            if (block.redactedData !== publicRedactedThinkingData(doneState, origins.get(key))) unsupported('a done item whose redacted reasoning differs from its block');
             return close(key);
           }
           return pendingThinking.delete(key) ? [] : close(key);
@@ -448,7 +454,7 @@ export function createAnthropicPublicEventProjector(
         const block = active(itemKey(event.itemId), 'thinking');
         if (block.signatureSent === true) unsupported('a repeated Anthropic thinking signature');
         block.signatureSent = true;
-        return [...opened, frame('content_block_delta', { index: block.index, delta: { type: 'signature_delta', signature: publicThinkingSignature(event.state) } })];
+        return [...opened, frame('content_block_delta', { index: block.index, delta: { type: 'signature_delta', signature: publicThinkingSignature(event.state, origins.get(itemKey(event.itemId))) } })];
       }
       if (event.type === 'error') {
         terminal = true;
@@ -467,15 +473,16 @@ export function createAnthropicPublicEventProjector(
         })];
       }
       if (event.type === 'response.completed' || event.type === 'response.incomplete') {
-        if (blocks.size !== 0) unsupported('a terminal response with unclosed Anthropic content blocks');
+        // An interrupted call reaches the caller as Anthropic sent it: open, with no content_block_stop.
+        const interruptedCall = blocks.size === 1 && [...blocks.values()][0]!.kind === 'tool_use' && canLeaveCallOpen(event.response.termination?.nativeReason);
+        if (blocks.size !== 0 && !interruptedCall) unsupported('a terminal response with unclosed Anthropic content blocks');
         if (searches.size !== 0) unsupported('an unfinished web search');
         terminal = true;
         const reason = event.response.termination?.reason;
         if (
           reason === 'error' ||
           reason === 'cancelled' ||
-          reason === 'unknown' ||
-          (event.type === 'response.incomplete' && reason === undefined)
+          (event.type === 'response.incomplete' && endedUnexplained(event.response))
         ) {
           const report = meta.responseProjectionReport?.();
           return [frame('error', {

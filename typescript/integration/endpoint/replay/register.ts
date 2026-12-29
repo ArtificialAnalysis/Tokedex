@@ -1,7 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { enforceClientPinsForRun } from "../clients/pins.ts";
 import { orderedCells, type CellOrder } from "../config/cell-order.ts";
 import { REQUEST_BUDGETS_ENV } from "../config/request-budgets.ts";
 import { DIRECT_GROUP_DELAY_SCENARIO } from "../matrix/direct-group-cells.ts";
@@ -197,11 +196,6 @@ async function registerReplay(
   const bindingCells = { standIn: 0, unbound: 0 };
 
   bindings.beforeAll(async () => {
-    // The fixtures were recorded with the pinned clients; with
-    // AA_ROUTER_INTEGRATION_ENFORCE_CLIENT_PINS=1 any other version fails here.
-    await enforceClientPinsForRun([...new Set(scopes.flatMap(pinnedClients))], {
-      environment: process.env,
-    });
     // A scope may lower its cells' request budgets; the run reads them here.
     if (Object.keys(first.requestBudgets).length > 0) {
       process.env[REQUEST_BUDGETS_ENV] = JSON.stringify(first.requestBudgets);
@@ -358,18 +352,6 @@ async function inTurn<T>(tasks: readonly (() => Promise<T>)[]) {
     }
   }
   return settled;
-}
-
-/** The clients a scope's cells drive, whose pins a replay checks first. */
-function pinnedClients(scope: Scope) {
-  return scope.cells
-    .filter(
-      (cell) =>
-        cell.static_limitation === undefined &&
-        !scope.families.get(cell.id)?.has("expected_target_limitation") &&
-        replayPin(scope, cell.id) === undefined,
-    )
-    .map((cell) => cell.client);
 }
 
 /**

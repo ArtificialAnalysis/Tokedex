@@ -1,7 +1,5 @@
-import { createFileDocumentPairStore } from '../config/file-document-pair.js';
-import { createStoreDocumentCodec } from '../config/store-document.js';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { describe, it } from 'vitest';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,8 +11,6 @@ import { createCompiledGatewayController } from './controller.js';
 import { createCompiledGatewayDepsFromStore } from './from-store.js';
 import { createAdminGroupManager } from './admin-groups.js';
 import { initializeAdminState, resolveAdminState } from './admin-lifecycle.js';
-import { nextStoreState } from '../config/store-state.js';
-import { unchangedStoreStateGuard } from '../config/store.js';
 import type { CompiledProviderConfiguration } from '@tokedex/provider-configuration';
 import { defaultTestAuthority, resealedTestAuthority } from './installed-authority.fixtures.js';
 import type { InstalledCompiledGatewayAuthority } from './installed-authority.js';

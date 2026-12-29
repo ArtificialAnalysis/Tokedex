@@ -89,18 +89,8 @@ function refusalRow(
 
 test("an agent tool cell expects the first member's missing function tool refusal when no member can serve its tools", async () => {
   const { scope, cells, served } = await agentToolScope();
-  for (const { cell, route, tools } of cells) {
-    const copilotToolsRefused =
-      cell.client === "copilot-cli" &&
-      cell.protocol === "chat-completions" &&
-      cell.scenario === "agent-tool-turn" &&
-      !route.deployments[0]!.capabilities.includes(TOOLS) &&
-      route.deployments.every(
-        (member) =>
-          !member.capabilities.includes("tools.custom-roundtrip") &&
-          !member.degradationIds.includes("custom-tool-as-string-function"),
-      );
-    const refused = !tools || copilotToolsRefused;
+  for (const { cell, tools } of cells) {
+    const refused = !tools;
     assert.equal(
       roundtripRules([cell], scope).length,
       refused ? 1 : 0,
@@ -158,9 +148,6 @@ test("the run judges a registered tool-less cell's admission refusal as its expe
       baseUrl: "https://example.invalid",
       contextWindow: 4096,
       requestHeaders: {},
-      codexBin: "codex",
-      claudeBin: "claude",
-      copilotBin: "copilot",
       stirrupPython: "python",
       temporaryRoot: root,
     },

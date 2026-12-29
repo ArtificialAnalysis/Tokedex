@@ -104,6 +104,7 @@ async def test_an_uninstalled_auth_kind_is_not_ready_and_refused_before_any_read
             request_betas=[],
             cache_headers={},
             preservation=None,
+            lease_ttl=60,
         )
         with pytest.raises(GatewayError) as refused:
             await engine._headers(attempt, {})
@@ -174,6 +175,7 @@ async def test_oauth_deployment_uses_exchanged_header_and_reviewed_native_path(
             request_betas=[],
             cache_headers={},
             preservation=None,
+            lease_ttl=60,
         )
         headers = await engine._headers(attempt, {})
         assert reads == ["OPENAI_WORKLOAD_IDENTITY", reference]
@@ -264,6 +266,7 @@ async def test_static_operation_never_uses_multiline_oauth_material(
             request_betas=[],
             cache_headers={},
             preservation=None,
+            lease_ttl=60,
         )
         accounts: AccountCache = (
             {deployment["deploymentId"]: (material, "fixture-digest")} if cached else {}
@@ -316,6 +319,7 @@ async def test_static_operation_never_sends_a_json_credential(
             request_betas=[],
             cache_headers={},
             preservation=None,
+            lease_ttl=60,
         )
         with pytest.raises(GatewayError, match="did not return a valid string") as caught:
             await engine._headers(attempt, {})

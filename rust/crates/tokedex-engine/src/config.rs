@@ -91,8 +91,8 @@ pub struct CustomModel {
     /// Inputs beyond text a provider-hosted model accepts.
     pub inputs: Vec<CustomInput>,
     /// The endpoint's native protocol. Unset, a model on a server speaks Chat
-    /// Completions, and one on a provider speaks the provider's only API; a provider
-    /// with several needs one set.
+    /// Completions. On a provider the router prefers Messages with an output
+    /// limit, then Responses, then Chat Completions.
     pub protocol: Option<CustomProtocol>,
     /// The model name to send upstream. Defaults to `model`.
     pub upstream_model: Option<String>,
@@ -117,9 +117,8 @@ impl CustomModel {
     }
 
     /// A model `provider` serves as `upstream_model` that the catalogue does not list.
-    /// It is called on the provider's only API; for a provider with several,
-    /// [`with_protocol`](Self::with_protocol) names one. On a Messages API it needs
-    /// `with_protocol(CustomProtocol::Messages { .. })` for its output maximum.
+    /// Use [`with_protocol`](Self::with_protocol) to override automatic API selection.
+    /// Explicit Messages supplies an output ceiling and a default for calls without a limit.
     pub fn on_provider(
         model: impl Into<String>,
         provider: impl Into<String>,

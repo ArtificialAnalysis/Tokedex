@@ -12,7 +12,7 @@ export type QuickStartSmokeOptions = Readonly<{
 // The operator's compiled inventory, which the control plane serves to the master key.
 const INVENTORY_PATH = '/control/v1/catalogue/groups';
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
 
 /** Every check, in order. Resolves to the line the former smoke script printed on success. */
 export async function quickStartSmoke(options: QuickStartSmokeOptions): Promise<string> {
@@ -209,7 +209,7 @@ async function mintInferenceKey(gatewayUrl: string, authorization: Readonly<Reco
   const body = await responseJson('/control/v1/inference-keys', response);
   assert(response.status === 201 && typeof body?.['token'] === 'string' && body['token'] !== '',
     `minting an inference key returned HTTP ${response.status}: ${JSON.stringify(body).slice(0, 500)}`);
-  return body['token'] as string;
+  return body['token'];
 }
 
 async function text(label: string, url: string, init: RequestInit = {}): Promise<string> {

@@ -43,7 +43,7 @@ async fn typed_history_retains_call_state_and_configured_tools_with_native_compa
     let input = json!([
         {"type":"reasoning","id":"router-reasoning","idSource":"router","assistantMessageId":"am_reason","status":"completed","content":[],"summary":[{"type":"summary_text","text":"Reasoned."}]},
         {"type":"function_call","id":"fc_provider","idSource":"provider","assistantMessageId":"am_function","status":"completed","callId":"call_function","callIdSource":"provider","name":"lookup","arguments":"{}"},
-        {"type":"function_call_output","callId":"call_function","status":"completed","name":"ignore_without_namespace","output":"found"},
+        {"type":"function_call_output","callId":"call_function","status":"completed","name":"lookup","output":"found"},
         {"type":"custom_tool_call","id":"cc_provider","idSource":"provider","assistantMessageId":"am_custom","status":"completed","callId":"call_custom","callIdSource":"provider","name":"patch","input":"edit"},
         {"type":"custom_tool_call_output","callId":"call_custom","status":"completed","output":"edited"},
         {"type":"additional_tools","role":"developer","tools":[namespace.clone()]},
@@ -86,7 +86,7 @@ async fn typed_history_retains_call_state_and_configured_tools_with_native_compa
     );
     assert_eq!(
         input[9],
-        json!({"type":"compaction_trigger","context_window_tokens":42})
+        json!({"type":"compaction_trigger","contextWindowTokens":42})
     );
     assert!(!input.to_string().contains("assistant_message_id"));
     assert!(!input.to_string().contains("id_source"));
@@ -103,7 +103,7 @@ async fn compaction_payload_cannot_replace_its_admitted_item_type() {
 async fn document_context_and_cited_replay_are_disclosed_and_citation_requests_need_best_effort() {
     let transport = Arc::new(Recorded(Mutex::new(vec![])));
     let provider = provider(transport.clone());
-    let mut value = json!({"model":"invented","input":[
+    let mut value = json!({"model":"invented","fidelity":"strict","input":[
         {"type":"message","role":"assistant","id":"message_fixture","assistantMessageId":"am_fixture","content":[{"type":"output_text","text":"Cited answer.","annotations":[{"type":"provider_citation","dialect":"anthropic.messages","citation":{"type":"char_location","cited_text":"answer"}}]}]},
         {"type":"message","role":"user","content":[{"type":"input_file","source":{"type":"base64","mediaType":"application/pdf","data":"JVBERi0x"},"extensions":{"anthropic.messages":{"context":"Fixture context.","citations":{"enabled":true}}}}]}
     ]});

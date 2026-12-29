@@ -9,6 +9,7 @@ from typing import Any, TypeVar
 
 from tokedex.codecs.canonical import CHAT, MESSAGES, RESPONSES
 from tokedex.core._internal.json import array_value, is_object, object_value
+from tokedex.core._internal.schema_failure import names_schema_failure
 from tokedex.core._internal.streams import closing_stream
 from tokedex.core.ir import (
     CanonicalResponse,
@@ -189,6 +190,7 @@ def _completed_item(item: Json, content: Any) -> Json:
 
 def _stopped_response_value(response: Json, stops: Sequence[str]) -> Json | None:
     """The response cut at its first stop sequence; later items never happened."""
+    # Cutting a turn that must be discarded would present it as a finished answer.
     if response.get("status") not in {"completed", "incomplete"}:
         return None
     output: list[Json] = array_value(response.get("output"))
@@ -221,6 +223,10 @@ def _stopped_response_value(response: Json, stops: Sequence[str]) -> Json | None
         parts: list[Json] = array_value(item["content"])
         cut = _cut_text_part(parts[part_index], offset)
         kept = _completed_item(item, [*parts[:part_index], cut])
+    if names_schema_failure(response.get("termination")):
+        if any(part["type"] in {"function_call", "custom_tool_call"} for part in output):
+            return None
+        return {**response, "output": [*output[:item_index], kept]}
     return _stopped_output(response, [*output[:item_index], kept], match.sequence)
 
 
@@ -415,7 +421,7 @@ class _StopCutter:
             if kind != "response.failed" and not self.segments:
                 response = _stopped_response_value(event["response"], self.stops)
                 if response is not None:
-                    cut = {**event, "type": "response.completed", "response": response}
+                    cut = {**event, "type": "response." + response["status"], "response": response}
                     events.append((self.numbered(cut), True))
                     return _Step(events, finished=True)
             events.append((self.numbered(event), True))
@@ -569,6 +575,7 @@ class _Candidate:
     completed: Callable[[Any], Json] | None = None
     packet: Any = None
     done: bool = False
+    hidden_call: bool = False
 
 
 async def _stopped(
@@ -592,10 +599,25 @@ async def _stopped(
                 continue
             if candidate.completed is not None:
                 # The provider bills what it goes on generating, so the rest is read unsent.
+                if event["type"] == "response.output_item.added":
+                    candidate.hidden_call |= event["item"]["type"] in {
+                        "function_call",
+                        "custom_tool_call",
+                    }
                 if event["type"] in _TERMINAL:
-                    usage = (event.get("response") or Json()).get("usage")
+                    response = event.get("response") or Json()
                     candidate.done = True
-                    yield wrap(candidate.packet, candidate.completed(usage), False)
+                    if names_schema_failure(response.get("termination")):
+                        if candidate.hidden_call:
+                            response["termination"]["details"] = {"hiddenToolCall": True}
+                        event = {
+                            **event,
+                            "response": _stopped_response_value(response, stops) or response,
+                        }
+                        yield wrap(packet, candidate.cutter.numbered(event), True)
+                    else:
+                        completed = candidate.completed(response.get("usage"))
+                        yield wrap(candidate.packet, completed, False)
                 continue
             step = candidate.cutter.feed(event)
             for value, own in step.events:

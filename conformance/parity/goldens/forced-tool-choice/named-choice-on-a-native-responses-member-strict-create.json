@@ -10,10 +10,10 @@
           "content-type": "application/json",
           "authorization": "Bearer $api-key",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-provider": "openai"
+          "x-tokedex-provider": "azure"
         },
         "body": {
-          "model": "openai/gpt-5.5",
+          "model": "x-ai/grok-4.20",
           "input": "Call lookup.",
           "store": false,
           "max_output_tokens": 64,
@@ -44,17 +44,17 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-responses--gpt-5.5--default",
+          "x-tokedex-deployment": "azure-responses--grok-4-20-reasoning--default",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "gpt-5.5",
-          "x-tokedex-provider": "openai",
+          "x-tokedex-model": "grok-4-20-reasoning",
+          "x-tokedex-provider": "azure",
           "x-tokedex-strategy": "routing.ordered.v1"
         },
         "body": {
           "id": "$identity-0",
           "object": "response",
           "created_at": 1,
-          "model": "openai/gpt-5.5",
+          "model": "x-ai/grok-4.20",
           "status": "completed",
           "output": [
             {
@@ -85,9 +85,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.openai.com/v1/responses",
+      "url": "https://fixture-tenant.services.ai.azure.com/openai/v1/responses",
       "body": {
-        "model": "gpt-5.5",
+        "model": "grok-4-20-reasoning",
         "input": "Call lookup.",
         "tools": [
           {
@@ -128,7 +128,7 @@
     "result": {
       "created_at": 1,
       "id": "$identity-0",
-      "model": "openai/gpt-5.5",
+      "model": "x-ai/grok-4.20",
       "object": "response",
       "output": [
         {
@@ -155,5 +155,5 @@
       }
     }
   },
-  "caseDigest": "9cd1f15629f0673458806acf9df6572fda911136eb3158dc31732bc09c4c2fa0"
+  "caseDigest": "7ab1adfdf7c610457b8b4a4b3557c48973c0b0198e2f6e2e0c6915d33436406b"
 }

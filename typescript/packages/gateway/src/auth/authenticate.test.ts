@@ -126,15 +126,9 @@ describe('no path reads a minted token back (D1 "shown exactly once")', () => {
       // SPLIT WITH THE PRODUCTION SPLITTER, never by hand. The secret half is
       // base64url, whose alphabet INCLUDES `_` — which is why `parseToken` takes
       // the remainder after the first two separators rather than splitting on the
-      // last one (`virtual-key-token.ts` says so at the mint site). This assertion
-      // used to recompute the split as `token.slice(token.lastIndexOf('_') + 1)`,
-      // i.e. the opposite rule, and was wrong twice over: 48% of minted tokens
-      // contain a `_` in the secret, so it checked only the TAIL after that
-      // underscore instead of the 43-character secret — and ~1% of runs that tail
-      // was one or two characters, which of course appears in `invalid API key
-      // {"kind":"Unauthorized",…}`, failing the suite for no reason. Measured over
-      // 20k mints: 1.03% spurious failures before, 0 after. A test that
-      // reimplements a parsing rule is a test that can disagree with it.
+      // last one (`virtual-key-token.ts` says so at the mint site). Splitting on
+      // the last one here would check only the tail of about half of all secrets,
+      // and a one-character tail can appear in the error message by chance.
       const { secret } = parseToken(token) ?? { secret: '' };
       assert.notEqual(secret, '', 'the minted token must parse — otherwise the next assertion is vacuous');
       assert.equal(rendered.includes(secret), false, 'auth error (secret half)');

@@ -1,8 +1,8 @@
-import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { afterAll, test } from 'vitest';
-import { validateCatalogueFile } from '../../typescript/packages/provider-configuration/dist/catalogue-file.js';
+import { validateCatalogueFile } from '@tokedex/provider-configuration/catalogue-file';
 import { cataloguePath, fixtureCredentials, retainAuthorityClosure } from './authority.mjs';
 import { nativeFixture, responseText } from './fixtures.mjs';
 import { consumeGateway } from './gateway-consumer.mjs';
@@ -11,7 +11,7 @@ import { closeConsumers, consume } from './parity.mjs';
 
 const { compiled } = validateCatalogueFile(JSON.parse(await readFile(cataloguePath, 'utf8')));
 const group = compiled.deploymentGroups.find((candidate) => {
-  const operation = singleWireOperation(candidate);
+  const [operation] = candidate.operations;
   return candidate.enabled && candidate.discovery.listed && candidate.clientDialectId === 'openai.responses'
     && candidate.deploymentIds.length === 1
     && operation.providerDialectId === 'google.generate-content' && !operation.authProfile?.tokenEndpoint

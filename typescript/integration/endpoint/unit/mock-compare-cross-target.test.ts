@@ -268,7 +268,7 @@ test("compiled cross-target route parity rejects foreign and differing data-rank
   }
 });
 
-test("ordinary and phased mocked matrix contracts require deliberate identity intersection", async () => {
+test("recording and replay compare the same client coordinates", async () => {
   const root = await mkdtemp(join(tmpdir(), "mock-matrix-contract-"));
   try {
     const ordinary = await resolveScope("all", {
@@ -292,9 +292,10 @@ test("ordinary and phased mocked matrix contracts require deliberate identity in
     );
     await stampRunKind(record, "record", scopeStamp(ordinary), "worker");
     await stampRunKind(replay, "mocked", scopeStamp(mocked), "worker");
-    const incompatible = await runComparator(record, replay);
-    assert.equal(incompatible.code, 2, incompatible.output);
-    assert.match(incompatible.output, /different matrix contracts/u);
+    const compared = await runComparator(record, replay);
+    assert.deepEqual(ordinary.cellIds, mocked.cellIds);
+    assert.equal(compared.code, 1, compared.output);
+    assert.match(compared.output, /NOT_QUALIFIED=/u);
     const intersected = await runComparator("--intersect", record, replay);
     assert.equal(intersected.code, 1, intersected.output);
     assert.match(
@@ -316,14 +317,6 @@ test("ordinary and phased mocked matrix contracts require deliberate identity in
     assert.deepEqual(
       parity.cells.map((cell: { cell_id: string }) => cell.cell_id).sort(),
       sharedIds,
-    );
-    assert.ok(
-      parity.cells.every(
-        (cell: { cell_id: string }) =>
-          !cell.cell_id.includes("compaction-phased::") &&
-          cell.cell_id !==
-            "agent-native-compaction::copilot-cli::chat-completions::google/gemini-3.8-flash::strict",
-      ),
     );
   } finally {
     await rm(root, { force: true, recursive: true });
@@ -381,11 +374,11 @@ test("cross-target parity allows matching current coverage debt only", async () 
     );
 
     const notKnown = await compare(
-      rows([...debtIds, clean!]),
-      rows([...debtIds, clean!]),
+      rows([...debtIds, clean]),
+      rows([...debtIds, clean]),
     );
     assert.equal(notKnown.code, 1, notKnown.output);
-    assert.match(notKnown.output, listed("MATCH_RED", clean!));
+    assert.match(notKnown.output, listed("MATCH_RED", clean));
 
     const oneSided = await compare(rows(debtIds), rows(debtIds.slice(1)));
     assert.equal(oneSided.code, 1, oneSided.output);

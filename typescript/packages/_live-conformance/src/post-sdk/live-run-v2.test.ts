@@ -159,7 +159,7 @@ test("post-SDK live authority consumes only its closed non-secret vocabulary", (
 
 test("post-SDK live authority rejects incomplete, loose, and escaping preflight values before gateway composition", () => {
   const directory = "/tmp/tokedex-post-sdk-evidence";
-  const v2Destination = `destination.post-sdk.${contentDigest("post-sdk-live-evidence-destination.v2", { directory } as never).slice("sha256:".length)}`;
+  const v2Destination = `destination.post-sdk.${contentDigest("post-sdk-live-evidence-destination.v2", { directory }).slice("sha256:".length)}`;
   for (const patch of [
     { AA_ROUTER_POST_SDK_LIVE_RUN: "1" },
     { AA_ROUTER_POST_SDK_LIVE_RUN: "post-sdk.combined-43.v2" },

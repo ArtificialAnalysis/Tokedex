@@ -1,27 +1,75 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { EnvSource } from '@tokedex/engine';
+import { onTestFinished } from 'vitest';
 import { adminCommandTarget, runCatalogueCommand } from './admin-command.js';
 import { adminOperations, type AdminInput } from '../admin-cli/operations.js';
 import type { AdminInstalledAuthority } from './admin-lifecycle.js';
 
 export const BUILT_CLI_ENTRY = new URL('../../dist/cli.js', import.meta.url).pathname;
 
-// One start of the built CLI takes 0.3 to 0.5 s on an idle machine. On a
-// heavily oversubscribed one, nine starts took 30 s, about 3.3 s each on
-// average, and one start under a load average near 40 took over 15 s. The
-// child limit is about nine times that average and also bounds the wait for a
-// started server to listen. A test's limit covers its starts at that average
-// three times over: 10 s per start. It is below the child limit, so under load
-// a test can time out before any one child does; either way it fails.
-export const BUILT_CLI_CHILD_TIMEOUT_MS = 30_000;
-
 const run = promisify(execFile);
+
+interface ChildOptions { readonly cwd?: string; readonly env: NodeJS.ProcessEnv }
+
+/**
+ * Ends a process with the test that started it. A gateway start has no time
+ * limit of its own: it reads the whole installed catalogue, so it takes as long
+ * as the catalogue's size and the machine's load make it. One that hangs fails
+ * its test at the suite's hang ceiling (vitest.shared.ts), and what it had
+ * printed by then is logged here.
+ */
+export function endWithTest(child: ChildProcess, output: () => string = () => ''): void {
+  onTestFinished(async ({ task }) => {
+    if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
+    if (task.result?.state === 'fail') console.error(`still running when its test failed: ${child.spawnargs.join(' ')}\n${output()}`);
+    const exited = once(child, 'exit');
+    child.kill('SIGKILL');
+    await exited;
+  });
+}
+
+function spawnForTest(file: string, args: readonly string[], options: ChildOptions) {
+  const child = spawn(file, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] });
+  const printed = { stdout: '', stderr: '', both: '' };
+  for (const stream of ['stdout', 'stderr'] as const) {
+    child[stream].on('data', (chunk: Buffer) => { printed[stream] += chunk.toString('utf8'); printed.both += chunk.toString('utf8'); });
+  }
+  endWithTest(child, () => printed.both);
+  return { child, printed };
+}
+
+/** Runs a process to its exit, whatever its code, with nothing on stdin. */
+export function runToExit(file: string, args: readonly string[], options: ChildOptions): Promise<{ code: number | null; stdout: string; stderr: string }> {
+  return new Promise((resolve, reject) => {
+    const { child, printed } = spawnForTest(file, args, options);
+    child.once('error', reject);
+    child.once('close', (code) => { resolve({ code, stdout: printed.stdout, stderr: printed.stderr }); });
+  });
+}
+
+/** Starts a gateway and resolves once it prints `ready`, with the match; rejects if it exits first. */
+export function startUntil(args: readonly string[], options: ChildOptions, ready: RegExp): Promise<{ child: ChildProcess; match: RegExpExecArray; output: () => string }> {
+  return new Promise((resolve, reject) => {
+    const { child, printed } = spawnForTest(process.execPath, args, options);
+    const check = () => {
+      const match = ready.exec(printed.both);
+      if (match !== null) resolve({ child, match, output: () => printed.both });
+    };
+    child.stdout.on('data', check);
+    child.stderr.on('data', check);
+    child.once('error', reject);
+    child.once('close', () => { reject(new Error(`the gateway exited before it printed ${String(ready)}:\n${printed.both}`)); });
+  });
+}
 
 /** Starts the built CLI as its own process. Use only where a real process is what the test is about. */
 export function runBuiltCli(args: readonly string[], env: Record<string, string>) {
-  return run(process.execPath, [BUILT_CLI_ENTRY, ...args], { env, timeout: BUILT_CLI_CHILD_TIMEOUT_MS });
+  const running = run(process.execPath, [BUILT_CLI_ENTRY, ...args], { env });
+  endWithTest(running.child);
+  return running;
 }
 
 /**

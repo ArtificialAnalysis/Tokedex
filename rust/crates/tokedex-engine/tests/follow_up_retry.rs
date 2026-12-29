@@ -249,6 +249,7 @@ struct Fixture {
     upstream: Arc<Upstream>,
     waits: Arc<Mutex<Vec<u64>>>,
     backoffs: Arc<Mutex<Vec<Option<u64>>>>,
+    failed: Arc<Mutex<Vec<Option<String>>>>,
 }
 
 impl Fixture {
@@ -277,6 +278,8 @@ impl Fixture {
         let recorded = waits.clone();
         let backoffs = Arc::new(Mutex::new(Vec::new()));
         let heard = backoffs.clone();
+        let failed = Arc::new(Mutex::new(Vec::new()));
+        let failures = failed.clone();
         let engine = CompiledEngine::new(EngineOptions {
             authority: Some(authority),
             credentials: Some(credentials),
@@ -288,10 +291,16 @@ impl Fixture {
                 })
             })),
             observer: Some(Arc::new(move |event: &LifecycleEvent| {
-                if let LifecycleEvent::Canonical { event, .. } = event
-                    && event.stage == LifecycleStage::RetryAttempt
-                {
-                    heard.lock().unwrap().push(event.backoff_ms);
+                if let LifecycleEvent::Canonical { event, .. } = event {
+                    match event.stage {
+                        LifecycleStage::RetryAttempt => {
+                            heard.lock().unwrap().push(event.backoff_ms);
+                        }
+                        LifecycleStage::Error => {
+                            failures.lock().unwrap().push(event.deployment_id.clone());
+                        }
+                        _ => {}
+                    }
                 }
             })),
             ..Default::default()
@@ -302,6 +311,7 @@ impl Fixture {
             upstream,
             waits,
             backoffs,
+            failed,
         }
     }
 
@@ -446,6 +456,132 @@ async fn a_credential_or_account_refusal_moves_a_follow_up_turn_to_the_next_prov
         fixture.respond(follow_up(ORDERED)).await.unwrap();
         assert_eq!(fixture.calls(), ["deepinfra", "baseten"], "status {status}");
         assert!(fixture.waits().is_empty());
+    }
+}
+
+/// An error body, given the model the provider was sent.
+type Body = fn(&str) -> Value;
+
+/// The first provider answers every call with this status and body.
+fn first_provider_answers(status: u16, body: Body) -> Fixture {
+    Fixture::new(move |request, _| {
+        if request.provider == "deepinfra" {
+            let model = request.body["model"].as_str().unwrap();
+            HttpResponse::bytes(status, body(model).to_string())
+        } else {
+            completion(request)
+        }
+    })
+}
+
+#[tokio::test]
+async fn a_model_the_provider_does_not_serve_moves_to_the_next_provider_at_once() {
+    let bodies: [Body; 18] = [
+        |_| json!({"message":"no Route matched with those values","request_id":"fixture"}),
+        |_| json!({"error_code":"ENDPOINT_NOT_FOUND"}),
+        |model| json!({"error":{"message":"x".repeat(4096),"model_id":model}}),
+        |_| json!({"error":{"type":"not_found_error","message":"File `file_fixture` not found."}}),
+        |_| json!({"error":{"type":"not_found_error","message":"Invalid URL (POST /v1/messages)"}}),
+        |_| json!({"error":{"status":"NOT_FOUND","message":"Not found: cached content metadata for 1."}}),
+        |_| json!({"error":"please check the model you provided"}),
+        |_| json!({}),
+        |model| json!({"error":{"code":"model_not_found","message":format!("Model not found: {model}")}}),
+        |_| json!({"error":{"type":"error","code":"NOT_FOUND","param":"model","message":"Model not found, inaccessible, and/or not deployed"}}),
+        |_| json!({"code":404,"reason":"MODEL_NOT_FOUND","message":"model not found"}),
+        |_| json!({"type":"error","error":{"type":"not_found_error","message":"Model not available."}}),
+        |model| json!({"type":"error","error":{"type":"not_found_error","message":format!("model: {model}")}}),
+        |model| json!({"error":{"type":"not_found_error","message":format!("The model `{model}` does not exist")}}),
+        |model| json!({"error":{"type":"resource_not_found_error","message":format!("Not found the model {model} or Permission denied")}}),
+        |model| json!({"error":{"code":"not-found","message":format!("The model {model} does not exist or your team")}}),
+        |model| json!({"error":{"code":404,"status":"NOT_FOUND","message":format!("models/{model} is not found for API version v1beta")}}),
+        |model| {
+            let (publisher, name) = model.split_once('/').unwrap_or(("fixture", model));
+            json!([{"error":{"code":404,"status":"NOT_FOUND","message":format!("Publisher model `projects/fixture/locations/global/publishers/{publisher}/models/{name}` was not found")}}])
+        },
+    ];
+    for body in bodies {
+        for stream in [false, true] {
+            let fixture = first_provider_answers(404, body);
+            if stream {
+                fixture.stream(follow_up(ORDERED)).await.unwrap();
+            } else {
+                fixture.respond(follow_up(ORDERED)).await.unwrap();
+            }
+            let case = body("MODEL");
+            assert_eq!(fixture.calls(), ["deepinfra", "baseten"], "{stream} {case}");
+            assert!(fixture.waits().is_empty());
+            let failed = fixture.failed.lock().unwrap();
+            assert!(
+                matches!(failed.as_slice(), [Some(id)] if id.starts_with("deepinfra")),
+                "the failed attempt stays in the trace: {failed:?}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn unreadable_404_stops_before_the_second_provider() {
+    let failed = Fixture::new(|_, _| HttpResponse {
+        status: 404,
+        headers: Default::default(),
+        body: Box::pin(futures::stream::once(async {
+            Err(tokedex_core::transport::network_error(
+                "fixture",
+                "fixture",
+                "read failed",
+            ))
+        })),
+    });
+    assert!(failed.respond(follow_up(ORDERED)).await.is_err());
+    assert_eq!(failed.calls(), ["deepinfra"]);
+    for text in [
+        r#"{"error":"#.to_owned(),
+        r#"{"error":"missing","model_id":"other"}"#.to_owned(),
+        json!({"error":"missing","padding":"é".repeat(32768)}).to_string(),
+    ] {
+        let fixture = Fixture::new(move |_, _| HttpResponse::bytes(404, text.clone()));
+        assert!(fixture.respond(follow_up(ORDERED)).await.is_err());
+        assert_eq!(fixture.calls(), ["deepinfra"]);
+    }
+}
+
+#[tokio::test]
+async fn another_model_or_parameter_or_status_ends_the_call() {
+    let answers: [(u16, Body); 7] = [
+        (404, |_| json!({"error":{"code":"route_not_found"}})),
+        (404, |_| json!({"path":"/wrong"})),
+        (
+            404,
+            |_| json!({"error":{"message":"x".repeat(4096),"model_id":"other"}}),
+        ),
+        (
+            404,
+            |_| json!({"error":{"param":"file","message":"x".repeat(4096)}}),
+        ),
+        (
+            404,
+            |_| json!({"error":{"type":"not_found_error","model_id":"another-model"}}),
+        ),
+        (
+            404,
+            |_| json!({"error":{"code":"previous_response_not_found","param":"previous_response_id"}}),
+        ),
+        (
+            400,
+            |_| json!({"error":{"code":"model_not_found","message":"fixture"}}),
+        ),
+    ];
+    for (status, body) in answers {
+        for stream in [false, true] {
+            let fixture = first_provider_answers(status, body);
+            let result = if stream {
+                fixture.stream(follow_up(ORDERED)).await
+            } else {
+                fixture.respond(follow_up(ORDERED)).await
+            };
+            assert!(result.is_err());
+            assert_eq!(fixture.calls(), ["deepinfra"], "{stream} {}", body("MODEL"));
+        }
     }
 }
 

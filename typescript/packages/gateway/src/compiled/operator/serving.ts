@@ -17,7 +17,7 @@ import {
 } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { getInstalledRuntime } from '@tokedex/provider-runtime-assets/installed-runtime';
 import type { DialectBinding } from '@tokedex/engine';
-import { compileOperatorAuthority, createOperatorProjectionRegistry, OPERATOR_TENANT_ID, operatorCredentialPorts, providerHostedClientDialects, type OperatorAuthority } from '@tokedex/custom-models';
+import { apiSelectionReason, withoutMessagesLimit, compileOperatorAuthority, createOperatorProjectionRegistry, OPERATOR_TENANT_ID, operatorCredentialPorts, providerHostedClientDialects, type OperatorAuthority } from '@tokedex/custom-models';
 import { createOperatorAdapterRegistry, type OperatorAdapterOptions } from './composition.js';
 import { createOperatorCredentialResolver, type OperatorCredentialResolverOptions } from './credentials.js';
 import { admitOperatorAddresses, type AdmittedOperatorModel, type OperatorModelProblem } from './declarations.js';
@@ -32,6 +32,7 @@ export interface OperatorModelStatus {
 }
 
 export interface OperatorServing {
+  readonly withoutLimit?: { readonly engine: CompiledEngine; readonly compiled: unknown; readonly reasons: ReadonlyMap<string, string> };
   /** Absent when no operator model is serving. */
   readonly engine?: CompiledEngine;
   readonly authority?: OperatorAuthority<AdmittedOperatorModel>;
@@ -116,6 +117,7 @@ export function createOperatorServing(input: OperatorServingInput): OperatorServ
     const authority = compileOperatorAuthority(compilable, registries, bindings, routing);
     adapters = createOperatorAdapterRegistry(authority, input.egress);
     const slots = input.providerSlots?.(authority);
+    const continuationStore = input.continuationStore ?? createInMemoryContinuationLeaseStore(input.now === undefined ? {} : { now: input.now });
     const engine = createEngine({
       mode: 'compiled',
       compiled: {
@@ -132,7 +134,7 @@ export function createOperatorServing(input: OperatorServingInput): OperatorServ
           ...operatorCredentialPorts(authority, createOperatorCredentialResolver(input.credentials), input.providerAuthentication?.(authority)),
           ...(slots === undefined ? {} : { slotResolver: slots }),
           // Live pool continuations use an operator-tenant namespace in the host store.
-          continuationStore: input.continuationStore ?? createInMemoryContinuationLeaseStore(input.now === undefined ? {} : { now: input.now }),
+          continuationStore,
           ...(input.health === undefined ? {} : { health: input.health }),
           ...(input.now === undefined ? {} : { now: input.now }),
           // The gateway hands over capture hooks only when it audits, as for reviewed serving.
@@ -141,7 +143,22 @@ export function createOperatorServing(input: OperatorServingInput): OperatorServ
       },
     });
     const registry = adapters;
-    return { engine, authority, models: status(disabled), disabled, close: () => registry.close() };
+    // Compile both choices against the same credentials and admission rules.
+    // A refused request must never be retried on a different provider API.
+    const reasons = new Map<string, string>();
+    const alternate = compilable.map((model) => {
+      const template = withoutMessagesLimit(model.declaration);
+      if (template === undefined) return model;
+      const declaration = { ...model.declaration, protocol: template.protocol, baseUrl: template.deployment.providerApiOrigin };
+      const entry = [...authority.deployments.values()].find((candidate) => candidate.model === model)!;
+      reasons.set(entry.deploymentId, apiSelectionReason(template.protocol));
+      return { ...model, declaration };
+    });
+    const other = reasons.size === 0 ? undefined : createOperatorServing({ ...input, continuationStore, models: alternate, reviewedAddresses: [] });
+    const withoutLimit = other?.engine === undefined || other.authority === undefined ? undefined
+      : { engine: other.engine, compiled: other.authority.compiled, reasons };
+    return { engine, authority, ...(withoutLimit === undefined ? {} : { withoutLimit }),
+      models: status(disabled), disabled, close: async () => { await Promise.all([registry.close(), other?.close()]); } };
   } catch {
     void adapters?.close();
     const failed: OperatorModelProblem[] = [

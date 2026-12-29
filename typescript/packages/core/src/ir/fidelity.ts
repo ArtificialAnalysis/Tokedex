@@ -6,13 +6,10 @@ import type {
   FidelityPolicy,
   FidelityDegradation,
   FidelityDecision,
-  ProviderConstraintPredicate,
-  FunctionTool,
-  ProviderProfile,
-  ProviderRequestFeature,
-  CanonicalResponseRequest,
-  FidelityDegradationAction,
-} from './types.js';
+} from './fidelity-types.js';
+import type { ProviderConstraintPredicate, ProviderProfile, ProviderRequestFeature } from './provider-contract.js';
+import type { FunctionTool } from './tools.js';
+import type { CanonicalResponseRequest } from './request.js';
 
 /** A function tool whose input schema is checked against a provider profile. */
 export interface FunctionInputSchemaTarget {
@@ -139,6 +136,8 @@ function degradationPredicateMatches(
 const FORWARD_UNHONOURED_CONTROLS: ReadonlyMap<string, string> = new Map([
   ['provider.degradation.tools.parallel_false_unhonoured', '$.parallelToolCalls'],
   ['provider.degradation.output.stop_sequences_unhonoured', '$.stop'],
+  ['provider.degradation.reasoning.thinking_budget_unhonoured', '$.reasoning.budgetTokens'],
+  ['provider.degradation.reasoning.effort_unhonoured', '$.reasoning.effort'],
 ]);
 
 /** Validate profile-owned best-effort allowances and reject mandatory carriers. */
@@ -208,6 +207,12 @@ export function evaluateProviderDegradations(
     }));
 }
 
+/** The degradation with the paths `found` relates to, where its rule says to name them. */
+export function withNamedPaths(profile: ProviderProfile, degradation: FidelityDegradation, found: { readonly relatedPaths?: readonly string[] }): FidelityDegradation {
+  const names = profile.degradations?.some((rule) => rule.code === degradation.code && rule.namesRelatedPaths === true) === true;
+  return names && found.relatedPaths !== undefined ? { ...degradation, relatedPaths: found.relatedPaths } : degradation;
+}
+
 /** Convert matching unsupported issues into an explicit best-effort decision. */
 export function applyProviderDegradations(
   profile: ProviderProfile,
@@ -217,9 +222,12 @@ export function applyProviderDegradations(
 ): FidelityReport {
   const degradations = evaluateProviderDegradations(profile, features, policy);
   if (policy === 'strict' || degradations.length === 0) return fidelityReport(issues, policy);
-  const approved = degradations.filter((degradation) => issues.some((issue) => issue.fidelity === 'unsupported'
-    && issue.code === degradation.code
-    && (issue.path === degradation.path || degradation.relatedPaths?.includes(issue.path) === true)));
+  const approved = degradations.flatMap((degradation): readonly FidelityDegradation[] => {
+    const issue = issues.find((candidate) => candidate.fidelity === 'unsupported'
+      && candidate.code === degradation.code
+      && (candidate.path === degradation.path || degradation.relatedPaths?.includes(candidate.path) === true));
+    return issue === undefined ? [] : [withNamedPaths(profile, degradation, issue)];
+  });
   const approvedByCode = new Map<string, FidelityDegradation>(approved.map((entry) => [entry.code, entry] as const));
   const remaining = issues.filter((issue) => {
     const degradation = approvedByCode.get(issue.code ?? '');

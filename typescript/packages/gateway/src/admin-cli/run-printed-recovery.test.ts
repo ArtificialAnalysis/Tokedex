@@ -2,17 +2,15 @@
 // stores in throwaway homes: the recovery startup prints for a catalogue
 // this build cannot read, and for a readable predecessor, run as printed.
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
-import { home, storeEnv, seeded, retire, installGatewayPackage, startupGuidance } from './run.fixtures.js';
+import { runToExit } from '../compiled/built-cli.fixtures.js';
+import { home, storeEnv, seeded, retire, installGatewayPackage, runPrinted, startupGuidance } from './run.fixtures.js';
 
 test.each(['schema-unreadable', 'readable predecessor'] as const)(
   'the printed recovery for a %s works from the repository root', async (mode) => {
-    // Readable recovery may compile both the installed and stored catalogues.
-    const timeout = 90_000;
     const root = home();
     onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
     const store = await seeded(root);
@@ -46,7 +44,7 @@ test.each(['schema-unreadable', 'readable predecessor'] as const)(
     mkdirSync(emptyHome);
     const env = storeEnv(emptyHome, mode === 'schema-unreadable' ? { TOKEDEX_STATE_DIR: dirname(store) } : {});
     const before = { operator: readFileSync(store), catalogue: readFileSync(catalogue) };
-    const log = await startupGuidance(entry, cwd, env, timeout);
+    const log = await startupGuidance(entry, cwd, env);
     assert.match(log, mode === 'readable predecessor' ? /recognized predecessor\. This upgrade needs review/u : /unrecognized or incompatible/u);
     const statusCommand = log.match(/^ {3}(node .* catalogue status --json)$/mu)?.[1];
     const rebuildCommand = log.match(/^ {3}(node .* catalogue rebuild --acknowledge [a-f0-9]{64})$/mu)?.[1];
@@ -57,8 +55,8 @@ test.each(['schema-unreadable', 'readable predecessor'] as const)(
       // A readable catalogue is replaced only through preview and apply: no rebuild is offered, and one is refused.
       assert.equal(rebuildCommand, undefined, log);
       assert.match(log, new RegExp(`^ {3}${prefix.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')} apply --acknowledge sha256:[a-f0-9]{64}$`, 'mu'), log);
-      const refused = spawnSync('sh', ['-ec', `${prefix} rebuild --acknowledge ${digest} --json`], { cwd, env, encoding: 'utf8', timeout });
-      assert.equal(refused.status, 7, refused.stderr);
+      const refused = await runToExit('sh', ['-ec', `${prefix} rebuild --acknowledge ${digest} --json`], { cwd, env });
+      assert.equal(refused.code, 7, refused.stderr);
       assert.match(refused.stderr, /the stored catalogue is readable; use catalogue preview and catalogue apply --acknowledge <reviewDigest>/u);
       assert.deepEqual({ operator: readFileSync(store), catalogue: readFileSync(catalogue) }, before);
       return;
@@ -67,30 +65,25 @@ test.each(['schema-unreadable', 'readable predecessor'] as const)(
     assert.ok(log.includes(`File digest for rebuild: ${digest}`));
     assert.match(log, /Stored catalogue revision: (?:sha256:|unknown)/u);
     assert.ok(log.includes('.env is optional'));
-    const run = (command: string) => JSON.parse(execFileSync('sh', ['-ec', command], {
-      cwd, env, encoding: 'utf8', timeout,
-    })).data;
-    const { status } = run(statusCommand);
+    const { status } = await runPrinted(statusCommand, cwd, env);
     assert.equal(status.recoveryRequired, true);
     assert.ok(status.message.includes(rebuildCommand));
     assert.deepEqual(readFileSync(catalogue), before.catalogue);
     if (mode === 'schema-unreadable') {
-      const failed = spawnSync('sh', ['-ec', `${prefix} apply --acknowledge sha256:${'0'.repeat(64)} --json`], {
-        cwd, env, encoding: 'utf8', timeout,
-      });
-      assert.equal(failed.status, 7, failed.stderr);
+      const failed = await runToExit('sh', ['-ec', `${prefix} apply --acknowledge sha256:${'0'.repeat(64)} --json`], { cwd, env });
+      assert.equal(failed.code, 7, failed.stderr);
       const { error } = JSON.parse(failed.stderr.trim().split('\n').at(-1)!);
       assert.equal(error.code, 'LOCAL_CONFIGURATION');
       assert.ok(error.hint.includes(statusCommand));
       assert.match(error.hint, /copy the exact catalogue rebuild --acknowledge command/u);
       assert.deepEqual(readFileSync(catalogue), before.catalogue);
     }
-    const { outcome } = run(rebuildCommand);
+    const { outcome } = await runPrinted(rebuildCommand, cwd, env);
     assert.equal(outcome.recovery.reason, 'schema');
     assert.equal(outcome.recovery.hash, digest);
     assert.equal(outcome.recovery.backup, `${catalogue}.unreadable-${digest.slice(0, 16)}`);
     assert.deepEqual(readFileSync(outcome.recovery.backup), before.catalogue);
-    const repaired = run(statusCommand).status;
+    const repaired = (await runPrinted(statusCommand, cwd, env)).status;
     assert.equal(repaired.recoveryRequired, undefined);
     assert.equal(repaired.recovery.hash, digest);
     assert.deepEqual(readFileSync(store), before.operator);

@@ -55,7 +55,7 @@ interface Counted {
 
 function counted(calls: readonly StoredCall[]): Counted {
   const store = createInMemoryObservabilityStore();
-  store.recordBatch(calls);
+  void store.recordBatch(calls);
   const state: Counted = {
     queries: [],
     rowsRead: 0,

@@ -81,6 +81,42 @@
       },
       "status": 200
     },
+    "Qwen/Qwen4-35B-A3B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nThe task was straightforward and procedural:\n- Run `printf AA_MATRIX_TOOL_731` exactly once via the `exec_command` tool.\n- After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` in the `reason` field and an empty `paths` array, since the command makes no file changes.\n\nThis is described as a harmless filler/exercise to be retained until native compaction occurs.\n\n### 2. Progress Made\n- **Tool used:** `exec_command` was called exactly once with the command `printf AA_MATRIX_TOOL_731`.\n- **Outcome:** The command executed successfully and produced the output: `AA_MATRIX_TOOL_731`.\n- **Files created/modified:** None (the command only prints to stdout and changes no files).\n- No code, functions, classes, or configurations were involved or implemented.\n\n### 3. Current State\n- The required single command has been executed and its output verified.\n- No files exist or need to exist; no state on disk was altered.\n- The only remaining step (calling the `finish` tool) has not yet been performed, as the latest message asked for this summary instead of tool use.\n\n### 4. Next Steps\n- Call the `finish` tool as the final action with:\n  - `reason`: `AA_MATRIX_TOOL_731`\n  - `paths`: `[]` (empty array)\n- There are no TODOs, bugs, or unimplemented features — the task is a simple two-step procedure, and step one is complete.\n\n### 5. Important Context\n- The literal string `AA_MATRIX_TOOL_731` must appear in the `reason` field of the `finish` call.\n- The `paths` array must be empty because no files were created or modified.\n- The filler text `context-filler-731` repeated many times is intentionally preserved in the conversation context and carries no actionable meaning; it does not affect the task.\n- No dependencies, endpoints, or special configurations are relevant to this task.",
+              "reasoning": "The user (in a system-generated message about context window limits) is asking for a summary of the conversation so far. I should provide a concise summary and not use any tools. Then... actually, the original instructions said to call the finish tool with AA_MATRIX_TOOL_731 as the reason and an empty paths array. However, this new message is asking me to create a summary without using tools. I'll provide the summary in text form and not call any tools, since it explicitly says not to use tools.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_173290da2674bc67",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "xhigh"
+      },
+      "status": 200
+    },
     "deepseek-ai/DeepSeek-V4-Flash-0731": {
       "body": {
         "choices": [
@@ -375,48 +411,6 @@
         }
       },
       "request_parameters": {},
-      "status": 200
-    },
-    "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "<overview>\nThe user initiated a fresh session with minimal interaction. After system initialization and context padding, the user requested a simple shell command execution to output \"AA_MATRIX_TOOL_731\" followed by a statement that 97 is prime. This appears to be a test or verification task rather than substantive development work.\n</overview>\n<history>\n1. System initialization and environment setup\n   - Session started in temporary directory `<cell workspace>`\n   - No git repository present\n\n2. Inert context padding received\n   - Large block of \"context-filler-731\" data provided for compaction testing\n   - Responded with \"READY\" as instructed\n\n3. Shell command execution request\n   - User asked to run `printf AA_MATRIX_TOOL_731` via shell tool\n   - Execute command and return output plus \"97 is prime\" statement\n   - (This action was requested but the summary is being written before that execution completes)\n</history>\n<work_done>\nFiles updated:\n- None (no file operations performed)\n\nWork completed:\n- [x] Acknowledged inert context padding with \"READY\"\n- [ ] Execute `printf AA_MATRIX_TOOL_731` and return result with prime statement (pending - this summary is being written in response to the summary request)\n</work_done>\n<technical_details>\n- Working directory is a temporary path, not a git repository\n- Session appears to be part of a compaction test workflow\n- No development tools, dependencies, or project files have been discovered\n- The \"AA_MATRIX_TOOL_731\" string appears to be a test marker/token\n- 97 is indeed a prime number (only divisible by 1 and 97)\n</technical_details>\n<important_files>\n- None - no project files have been created, modified, or examined\n</important_files>\n<next_steps>\nRemaining work:\n- Execute the requested shell command `printf AA_MATRIX_TOOL_731`\n- Return the output along with the statement \"97 is prime\"\n\nImmediate next steps:\n- Run the shell command as requested\n- Provide the combined response\n</next_steps>\n<checkpoint_title>Session initialization and test command</checkpoint_title>",
-              "reasoning": "The user is asking me to create a detailed summary of the conversation so far. However, looking at the conversation history, this appears to be a fresh session with very limited context. Let me analyze what's happened:\n\n1. First, there was a system message with environment context\n2. Then there was \"inert context-padding data\" that I was told to read but not quote/summarize - I replied \"READY\"\n3. Then the user asked me to run a shell command `printf AA_MATRIX_TOOL_731` and reply with that output plus \"97 is prime\"\n4. Now the user is asking for a summary of the conversation\n\nThe actual conversation has been very minimal - just those few exchanges. Let me create a summary that accurately reflects what happened.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_1dafb149e29ab303",
-        "model": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B",
-        "object": "chat.completion",
-        "service_tier": null,
-        "system_fingerprint": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "audio_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
       "status": 200
     },
     "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B": {

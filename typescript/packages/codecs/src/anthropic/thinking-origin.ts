@@ -5,6 +5,29 @@ import { parseReasoningOrigin, type ReasoningOrigin } from '../shared/reasoning-
 
 export type MessagesThinkingOrigin = 'anthropic' | 'minimax';
 type ThinkingState = AnthropicThinkingReplayState | MiniMaxThinkingReplayState | BedrockReasoningReplayState;
+const MESSAGES_RESERVED = 'tokedex.messages-thinking.';
+const MESSAGES_PREFIX = 'tokedex.messages-thinking.v1:';
+
+// The inner value is opaque provider data, never a second router envelope.
+export function messagesThinkingCarrier(value: string, field: 'signature' | 'data') {
+  if (!value.startsWith(MESSAGES_RESERVED)) return undefined;
+  if (value.startsWith(MESSAGES_PREFIX)) {
+    try {
+      const { provider, continuationDomain, model, kind, bytes, ...rest } = JSON.parse(value.slice(MESSAGES_PREFIX.length));
+      const origin = parseReasoningOrigin({ provider, continuationDomain, model });
+      if (origin && Object.keys(rest).length === 0 && typeof bytes === 'string' && bytes !== ''
+        && (field === 'data' ? kind === 'anthropic.redacted_thinking' : kind === 'anthropic.thinking' || kind === 'minimax.thinking')) {
+        return { origin, kind: kind as 'anthropic.thinking' | 'minimax.thinking' | 'anthropic.redacted_thinking', bytes };
+      }
+    } catch { /* Reject an incomplete router envelope. */ }
+  }
+  throw new WireParseError('invalid Messages thinking origin envelope');
+}
+
+function label({ provider, continuationDomain, model }: ReasoningOrigin, kind: string, bytes: string): string {
+  return MESSAGES_PREFIX + JSON.stringify({ provider, continuationDomain, model, kind, bytes });
+}
+
 const PREFIX = 'tokedex.minimax-thinking.v1:';
 const RESERVED = 'tokedex.minimax-thinking.';
 const ANTHROPIC_PREFIX = 'tokedex.anthropic-thinking.v1:';
@@ -21,8 +44,8 @@ const BEDROCK_REDACTED_RESERVED = 'tokedex.bedrock-redacted-reasoning.';
 // carrier (or like this escape) ride in this envelope, decoded one layer.
 const ANTHROPIC_REDACTED_PREFIX = 'tokedex.anthropic-redacted-thinking.v1:';
 const ANTHROPIC_REDACTED_RESERVED = 'tokedex.anthropic-redacted-thinking.';
-const REDACTED_NAMESPACES = [BEDROCK_REDACTED_RESERVED, ANTHROPIC_REDACTED_RESERVED];
-const RESERVED_NAMESPACES = [RESERVED, ANTHROPIC_RESERVED, OPENAI_RESERVED, BEDROCK_RESERVED];
+const REDACTED_NAMESPACES = [MESSAGES_RESERVED, BEDROCK_REDACTED_RESERVED, ANTHROPIC_REDACTED_RESERVED];
+const RESERVED_NAMESPACES = [MESSAGES_RESERVED, RESERVED, ANTHROPIC_RESERVED, OPENAI_RESERVED, BEDROCK_RESERVED];
 
 /** Encrypted Responses reasoning a Messages client holds in a thinking block's signature. */
 export interface OpenAiReasoningCarrier {
@@ -34,7 +57,8 @@ export interface OpenAiReasoningCarrier {
 const reserved = (signature: string): boolean => RESERVED_NAMESPACES.some((namespace) => signature.startsWith(namespace));
 
 /** Public Messages has no reasoning IDs; the opaque signature carries origin. */
-export function publicThinkingSignature(state: ThinkingState): string {
+export function publicThinkingSignature(state: ThinkingState, origin?: ReasoningOrigin): string {
+  if (origin && state.type !== 'bedrock.reasoning' && state.signature) return label(origin, state.type, state.signature);
   if (state.type === 'minimax.thinking') return `${PREFIX}${JSON.stringify(state.signature)}`;
   if (state.type === 'bedrock.reasoning') return `${BEDROCK_PREFIX}${JSON.stringify(state.signature)}`;
   // Native signatures are opaque: even bytes resembling a router carrier
@@ -69,6 +93,8 @@ export function publicOpenAiReasoningCarrier(signature: string): { readonly carr
 
 export function publicThinkingState(signature: string): ThinkingState | undefined {
   if (signature === '') return undefined;
+  const carried = messagesThinkingCarrier(signature, 'signature');
+  if (carried && carried.kind !== 'anthropic.redacted_thinking') return { type: carried.kind, signature: carried.bytes };
   if (!signature.startsWith(RESERVED) && !signature.startsWith(ANTHROPIC_RESERVED) && !signature.startsWith(BEDROCK_RESERVED)) return { type: 'anthropic.thinking', signature };
   const type = signature.startsWith(PREFIX) ? 'minimax.thinking'
     : signature.startsWith(ANTHROPIC_PREFIX) ? 'anthropic.thinking'
@@ -85,7 +111,8 @@ export function publicThinkingState(signature: string): ThinkingState | undefine
 }
 
 /** Public Messages redacted_thinking data: Anthropic's bytes as they are, Bedrock's in their envelope. */
-export function publicRedactedThinkingData(state: AnthropicRedactedThinkingReplayState | BedrockRedactedReasoningReplayState): string {
+export function publicRedactedThinkingData(state: AnthropicRedactedThinkingReplayState | BedrockRedactedReasoningReplayState, origin?: ReasoningOrigin): string {
+  if (origin && state.type === 'anthropic.redacted_thinking') return label(origin, state.type, state.data);
   if (state.type === 'bedrock.redacted_reasoning') return `${BEDROCK_REDACTED_PREFIX}${state.data}`;
   return REDACTED_NAMESPACES.some((namespace) => state.data.startsWith(namespace)) ? `${ANTHROPIC_REDACTED_PREFIX}${JSON.stringify(state.data)}` : state.data;
 }
@@ -95,6 +122,8 @@ const INVALID_REDACTED = 'redacted_thinking.data: invalid Messages redacted thin
 
 /** The replay state a public redacted_thinking block's data carries. */
 export function publicRedactedThinkingState(data: string): AnthropicRedactedThinkingReplayState | BedrockRedactedReasoningReplayState {
+  const carried = messagesThinkingCarrier(data, 'data');
+  if (carried) return { type: 'anthropic.redacted_thinking', data: carried.bytes };
   if (!REDACTED_NAMESPACES.some((namespace) => data.startsWith(namespace))) return { type: 'anthropic.redacted_thinking', data };
   if (data.startsWith(BEDROCK_REDACTED_PREFIX)) {
     const inner = data.slice(BEDROCK_REDACTED_PREFIX.length);

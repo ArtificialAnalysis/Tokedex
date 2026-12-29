@@ -334,11 +334,9 @@ async fn compiled_messages_flat_chat_preserves_raw_signature_and_authoritative_r
                     })
                     .chat_create(foreign.clone())
                     .await;
-                // The member's omission is not default-eligible, so a request
-                // naming no mode keeps the item as strict does, as a Group without
-                // the omission would: the Group refuses the capability it lacks, or
-                // the codec the state it cannot carry.
-                if policy != Some("best_effort") || !may_drop {
+                // Strict keeps the signed item. Both forms of best effort may
+                // discard it only where this member has a reviewed decision.
+                if policy == Some("strict") || !may_drop {
                     match result.unwrap_err() {
                         Error::Router(error) => {
                             let RouterError::FidelityError(error) = *error else {

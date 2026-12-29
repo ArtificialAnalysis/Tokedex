@@ -3,7 +3,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import { contentDigest, type JsonValue } from '@tokedex/provider-configuration';
+import { contentDigest } from '@tokedex/provider-configuration';
 import { runConformance } from './controller.js';
 import {
   createEvidenceReport,
@@ -27,7 +27,7 @@ function resealReport(report: EvidenceReport, overrides: Readonly<Record<string,
   const changed = { ...body, ...overrides };
   return {
     ...changed,
-    contentDigest: contentDigest('live-conformance-evidence.v1', changed as unknown as JsonValue),
+    contentDigest: contentDigest('live-conformance-evidence.v1', changed),
   };
 }
 

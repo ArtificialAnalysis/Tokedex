@@ -652,7 +652,7 @@ describe('canonical failover predicate', () => {
     assert.equal(events.length, 1);
     assert.equal(events[0]?.event.type, 'invocation.completed');
     const completion = lifecycle.find((event) => (event as { stage?: string }).stage === 'completion') as { result?: ModelInvocationResult } | undefined;
-    assert.deepEqual(completion?.result, (events[0]?.event as Extract<ModelStreamEvent['event'], { type: 'invocation.completed' }>).result);
+    assert.deepEqual(completion?.result, (events[0]?.event).result);
   });
 
   it('permits independent candidate terminals but rejects an invocation terminal after a candidate lifecycle', async () => {
@@ -689,7 +689,6 @@ describe('canonical failover predicate', () => {
 
   it('keeps provider-invalid buffered and pre-yield stream results terminal by default', async () => {
     const first = { count: 0 };
-    const second = { count: 0 };
     const routes = [
       { provider: invalidResponseFailing('a', first), model: 'ma' },
       { provider: succeeding('b'), model: 'mb' },
@@ -810,8 +809,8 @@ describe('canonical failover predicate', () => {
     );
   });
 
-  // Hosts frame the yielded error as the public terminal and rely on the
-  // throw that follows only for accounting; neither may happen twice.
+  // Observers read the yielded event, and hosts frame the throw that follows
+  // as the client's one error; neither may happen twice.
   it('yields a committed in-band error once, then throws it as the one terminal failure without fallback', async () => {
     const value = response('ma');
     const first = streaming('a', [
@@ -871,6 +870,70 @@ describe('canonical failover predicate', () => {
         return true;
       },
     );
+  });
+
+  it('classifies a provider error event after output as it does one before it', async () => {
+    const value = response('ma');
+    const provider = streaming('a', [
+      { responseIndex: 0, inputIndex: 0, candidateIndex: 0, event: { type: 'response.created', sequenceNumber: 0, responseId: value.id, response: { ...value, status: 'in_progress', completedAt: null } } },
+      { responseIndex: 0, inputIndex: 0, candidateIndex: 0, event: { type: 'error', sequenceNumber: 1, responseId: value.id, error: { code: 'rate_limit_error', message: 'provider response failed' } } },
+    ]);
+    await assert.rejects(
+      (async () => {
+        for await (const _event of streamResponse(createRouter({ routes: [{ provider, model: 'ma' }] }), REQUEST, { classifyStreamFailure: (error) => ({ subkind: 'RateLimit', statusCode: 429, providerType: error.code }) })) {
+          // The first event commits the stream.
+        }
+      })(),
+      (error: unknown) => {
+        assert.ok(error instanceof ProviderError);
+        assert.deepEqual([error.data.subkind, error.data.statusCode, error.data.providerType, error.data.providerCode], ['RateLimit', 429, 'rate_limit_error', 'rate_limit_error']);
+        return true;
+      },
+    );
+  });
+
+  describe('a response the provider calls failed', () => {
+    const failed: CanonicalResponse = { ...response('ma'), status: 'failed', termination: { reason: 'error' }, error: { code: 'server_error', message: 'upstream failure' } };
+    const provider = (): ProviderClient => ({
+      ...streaming('a', [{ responseIndex: 0, inputIndex: 0, candidateIndex: 0, event: { type: 'response.failed', sequenceNumber: 0, responseId: failed.id, response: failed } }]),
+      invoke: async () => result(failed),
+    });
+    const both = () => createRouter({ routes: [{ provider: provider(), model: 'ma' }, { provider: succeeding('b'), model: 'mb' }] });
+    const types = async (router: ReturnType<typeof createRouter>, options: ResponseStreamOptions) => {
+      const seen: string[] = [];
+      for await (const event of streamResponse(router, REQUEST, options)) seen.push(event.event.type);
+      return seen;
+    };
+
+    it('is the result of a call whose caller can read one', async () => {
+      assert.equal((await respond(both(), REQUEST)).responses[0]?.status, 'failed');
+      assert.deepEqual(await types(both(), {}), ['response.failed']);
+    });
+
+    it('keeps a buffered answer the provider wrote before it failed, unless it names an error', async () => {
+      const options = { failedResponseIsFailure: true };
+      const { error: _error, ...unnamed } = failed;
+      const text: CanonicalResponse['output'] = [{ type: 'message', id: 'msg_1', assistantMessageId: 'msg_1', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'yes', annotations: [] }] }];
+      for (const [output, served] of [[text, 'ma'], [[], 'mb']] as const) {
+        const partial: ProviderClient = { ...provider(), invoke: async () => result({ ...unnamed, output }) };
+        const router = createRouter({ routes: [{ provider: partial, model: 'ma' }, { provider: succeeding('b'), model: 'mb' }] });
+        assert.equal((await respond(router, REQUEST, options)).responses[0]?.model, served);
+      }
+    });
+
+    it("is the provider's error where the caller can't, so the next route serves", async () => {
+      const options = { failedResponseIsFailure: true };
+      assert.equal((await respond(both(), REQUEST, options)).responses[0]?.model, 'mb');
+      assert.deepEqual(await types(both(), options), ['response.completed']);
+      const alone = createRouter({ routes: [{ provider: provider(), model: 'ma' }], retries: { maxAttempts: 1 } });
+      for (const call of [respond(alone, REQUEST, options), types(alone, options)]) {
+        await assert.rejects(call, (error: unknown) => {
+          assert.ok(error instanceof ProviderError);
+          assert.deepEqual([error.data.subkind, error.data.provider, error.data.providerCode, error.data.message], ['ServerError', 'a', 'server_error', 'upstream failure']);
+          return true;
+        });
+      }
+    });
   });
 
   it("classifies a pre-commit stream error by the wire of the member that attempted it", async () => {
@@ -974,7 +1037,7 @@ describe('canonical failover predicate', () => {
               type: status === 'completed' ? 'response.completed' : status === 'failed' ? 'response.failed' : 'response.incomplete',
               sequenceNumber: 0, responseId: value.id, response: value,
             },
-          } as ModelStreamEvent;
+          };
         },
       });
       const router = createRouter({ routes: [{ provider, model: 'ma' }] });

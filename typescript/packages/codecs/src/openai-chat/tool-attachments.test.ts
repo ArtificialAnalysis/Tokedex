@@ -10,7 +10,10 @@ import {
   type InputItem,
   type ProviderProfile,
 } from '@tokedex/core/ir';
-import { analyzeOpenAiChatRequest, encodeOpenAiChatRequest, OPENAI_CHAT_PROFILE, type OpenAiChatHostConventions } from './provider-canonical.js';
+import { analyzeOpenAiChatRequest } from './provider/analyze-request.js';
+import { encodeOpenAiChatRequest } from './provider/encode-request.js';
+import { OPENAI_CHAT_PROFILE } from './provider/profile.js';
+import type { OpenAiChatHostConventions } from './provider/host-conventions.js';
 
 // Chat-wire upstreams take text tool messages and no text-file part, so the
 // encoder reshapes both without losing content, and discloses each reshaping

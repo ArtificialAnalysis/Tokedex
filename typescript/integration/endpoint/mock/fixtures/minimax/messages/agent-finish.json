@@ -3,6 +3,55 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "minimax",
   "responses": {
+    "MiniMax-M3+thinking": {
+      "body": {
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": ""
+        },
+        "content": [
+          {
+            "signature": "MOCKENC:66dea82f13a873c10",
+            "thinking": "The command output is \"AA_MATRIX_TOOL_731\". Now I call finish with the reason containing AA_MATRIX_TOOL_731 and empty paths array.",
+            "type": "thinking"
+          },
+          {
+            "text": "The command executed successfully and output `AA_MATRIX_TOOL_731`. No files were created or modified. Now I'll call the finish tool.",
+            "type": "text"
+          },
+          {
+            "id": "call_function_ehowulrg5irs_1",
+            "input": {
+              "paths": [],
+              "reason": "Executed `printf AA_MATRIX_TOOL_731` exactly once via exec_command; output was AA_MATRIX_TOOL_731. The command only printed text and changed no files, so paths is empty."
+            },
+            "name": "finish",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_66dea82f13a873c1",
+        "model": "MiniMax-M3",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 37
+          },
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    },
     "MiniMax-M4": {
       "body": {
         "base_resp": {

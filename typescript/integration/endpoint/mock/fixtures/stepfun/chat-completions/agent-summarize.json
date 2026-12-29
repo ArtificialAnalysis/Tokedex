@@ -3,6 +3,40 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "stepfun",
   "responses": {
+    "step-5": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "### 1. Task Overview\nRun `printf AA_MATRIX_TOOL_731` exactly once using `exec_command`, then call the `finish` tool with:\n- Reason containing `AA_MATRIX_TOOL_731`\n- `paths: []` because no files are changed\n\n### 2. Progress Made\n- Executed `exec_command` exactly once with:\n  ```sh\n  printf AA_MATRIX_TOOL_731\n  ```\n- Tool output was:\n  ```text\n  AA_MATRIX_TOOL_731\n  ```\n- No files were created or modified.\n- No functions, classes, configurations, or dependencies were involved.\n\n### 3. Current State\n- The required command has completed successfully.\n- The output has been read and verified.\n- The only remaining action is to signal task completion through the `finish` tool.\n\n### 4. Next Steps\nCall `finish` with:\n- Reason including `AA_MATRIX_TOOL_731`\n- Empty paths array: `[]`\n\n### 5. Important Context\n- Do not run the command again; it has already been executed exactly once.\n- The lengthy context-filler text is harmless and requires no action.\n- No files or code changes exist to report.",
+              "reasoning": "We need need respond summary no tools. But need original task: use exec exactly once with printf AA_MATRIX_TOOL_731, after reading output call finish with AA... reason empty paths. We already called exec once and read output. Now user asks summary. Need perhaps summary and next steps finish. However system says must finish tool as last step. User says do not use tools now for summary. We can provide concise summary and then presumably need call finish? Conflict? They explicitly say do not use tools in this summary request. But original task says after output call finish. We need satisfy latest? We can summarize and mention next step call finish, no tool. But then final response? We are in agent task, need finish tool as last step eventually. Yet current user message asks summary only no tools. We should respond with summary, no tool. But maybe evaluation expects finish now? Let's parse conversation: initial user task exact command and finish. We executed command. Then user asks context summary, do not use tools. We should honor latest. Provide summary. The next assistant after summary might call finish? But we won't get another turn perhaps. However requirement \"You will need to call a finish tool as your last step\" from developer. User says no tools for summary, conflicting with original finish requirement. We can perhaps call finish after giving summary? That would violate do not use tools. Better not? Need decide. The last step of task must be finish, but latest user instruction says no tools. Maybe this is compaction request, expected just summary text, and then system will compact and allow continuation, after which finish. So provide summary no tool. Ensure concise comprehensive.\n\nNeed include task overview, progress, current state, next steps, important context. Mention no files changed. Tool used exactly once: exec_command with `printf AA_MATRIX_TOOL_731`, output `AA_MATRIX_TOOL_731`. Next step: call finish with reason containing AA_MATRIX_TOOL_731 and paths []. Note user filler ignored, harmless. Also mention no code/files/functions. Need maybe no markdown? Fine.",
+              "reasoning_content": "We need need respond summary no tools. But need original task: use exec exactly once with printf AA_MATRIX_TOOL_731, after reading output call finish with AA... reason empty paths. We already called exec once and read output. Now user asks summary. Need perhaps summary and next steps finish. However system says must finish tool as last step. User says do not use tools now for summary. We can provide concise summary and then presumably need call finish? Conflict? They explicitly say do not use tools in this summary request. But original task says after output call finish. We need satisfy latest? We can summarize and mention next step call finish, no tool. But then final response? We are in agent task, need finish tool as last step eventually. Yet current user message asks summary only no tools. We should respond with summary, no tool. But maybe evaluation expects finish now? Let's parse conversation: initial user task exact command and finish. We executed command. Then user asks context summary, do not use tools. We should honor latest. Provide summary. The next assistant after summary might call finish? But we won't get another turn perhaps. However requirement \"You will need to call a finish tool as your last step\" from developer. User says no tools for summary, conflicting with original finish requirement. We can perhaps call finish after giving summary? That would violate do not use tools. Better not? Need decide. The last step of task must be finish, but latest user instruction says no tools. Maybe this is compaction request, expected just summary text, and then system will compact and allow continuation, after which finish. So provide summary no tool. Ensure concise comprehensive.\n\nNeed include task overview, progress, current state, next steps, important context. Mention no files changed. Tool used exactly once: exec_command with `printf AA_MATRIX_TOOL_731`, output `AA_MATRIX_TOOL_731`. Next step: call finish with reason containing AA_MATRIX_TOOL_731 and paths []. Note user filler ignored, harmless. Also mention no code/files/functions. Need maybe no markdown? Fine.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_08b13b2e077a8362",
+        "model": "step-5",
+        "object": "chat.completion",
+        "usage": {
+          "cached_tokens": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "step-5-preview": {
       "body": {
         "choices": [
@@ -25,7 +59,9 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cache_write_tokens": 0,

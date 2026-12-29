@@ -7,6 +7,9 @@ license.workspace = true
 repository.workspace = true
 description = "LM Studio and Ollama presets for Tokedex."
 
+[lints]
+workspace = true
+
 [dependencies]
 tokedex-core = { workspace = true }
 tokedex-openai-compatible = { workspace = true }

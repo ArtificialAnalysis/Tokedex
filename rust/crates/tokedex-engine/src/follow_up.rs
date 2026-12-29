@@ -157,13 +157,14 @@ pub fn follow_up_retry_wait(
         return None;
     }
     let policy = policy?;
-    let credential = failure.credential_fault
-        || matches!(failure.status_code, Some(401 | 402 | 403 | 412))
+    // Another try gets the same refusal.
+    let refused = failure.credential_fault
+        || matches!(failure.status_code, Some(401 | 402 | 403 | 404 | 412))
         || matches!(
             failure.subkind,
             Some(ProviderErrorSubkind::Authentication | ProviderErrorSubkind::PermissionDenied)
         );
-    if credential
+    if refused
         || failure.signed_state_rejected
         || !failure
             .class

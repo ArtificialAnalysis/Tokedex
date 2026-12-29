@@ -13,7 +13,6 @@ import {
   type ProviderClient,
   type RouterLifecycleEvent,
 } from '../index.js';
-import type { ProviderCapability } from '../provider-utils/capabilities.js';
 
 // ── helpers ──────────────────────────────────────────────────────────
 
@@ -32,9 +31,6 @@ function chatProvider(
     },
   };
 }
-
-const STREAM_CAP: ReadonlySet<ProviderCapability> = new Set<ProviderCapability>(['streaming']);
-
 
 function helloResponse(model = 'm1', text = 'hello'): ChatResponse {
   return {

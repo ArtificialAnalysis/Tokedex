@@ -11,15 +11,15 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { createInstalledCompiledGatewayAuthority } from '../../typescript/packages/gateway/dist/compiled/installed-authority.js';
-import { createCompiledGatewayDepsFromStore } from '../../typescript/packages/gateway/dist/compiled/from-store.js';
-import { startCompiledNodeGateway } from '../../typescript/packages/gateway/dist/compiled/node.js';
-import { computeMasterKeyVerifier } from '../../typescript/packages/gateway/dist/auth/master-key.js';
-import { sealArtifact } from '../../typescript/packages/provider-configuration/dist/index.js';
+import { createInstalledCompiledGatewayAuthority } from '../../typescript/packages/gateway/src/compiled/installed-authority.ts';
+import { createCompiledGatewayDepsFromStore } from '../../typescript/packages/gateway/src/compiled/from-store.ts';
+import { startCompiledNodeGateway } from '../../typescript/packages/gateway/src/compiled/node.ts';
+import { computeMasterKeyVerifier } from '../../typescript/packages/gateway/src/auth/master-key.ts';
+import { sealArtifact } from '@tokedex/provider-configuration';
 import { qualificationAuthority, retainAuthorityClosure, singletonQualificationAuthority, fixtureCredentials } from './authority.mjs';
 import { nativeFixture } from './fixtures.mjs';
 import { closeConsumers, consume } from './parity.mjs';
-import { Router } from '../../typescript/packages/sdk/dist/index.js';
+import { Router } from 'tokedex';
 import { pythonConsumerPath, rustConsumerPath } from './provenance.mjs';
 
 async function batchFixture(providerId, dialect) {

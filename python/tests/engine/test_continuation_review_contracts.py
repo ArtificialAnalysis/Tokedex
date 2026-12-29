@@ -225,7 +225,8 @@ async def test_incomplete_stored_turn_can_resume(native_responses: bool, streami
                 for group in compiled["deploymentGroups"]
                 if group["enabled"]
                 and group["clientDialectId"] == "openai.responses"
-                and single_wire_operation(group)["providerDialectId"] == "openai.responses"
+                and [wire["providerDialectId"] for wire in group["operations"]]
+                == ["openai.responses"]
                 and group["continuationPolicyId"] == "preserve-provider-state"
             )
             model: str = selected["publicModelId"]

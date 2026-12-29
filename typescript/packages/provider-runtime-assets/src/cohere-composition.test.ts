@@ -3,24 +3,21 @@ import { createUpstreamCapabilityAuthority, CatalogueArtifactSchema, projectUpst
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createInMemoryContinuationLeaseStore, type CanonicalResponseRequest, type ModelStreamEvent } from '@tokedex/core/ir';
-import { createEngine, createHealthTracker, compileCatalogueAdapterBindings, createCompiledRoute, type CompiledEngine, type CompiledEnginePorts } from '@tokedex/engine';
+import { createEngine, type CompiledEngine } from '@tokedex/engine';
 import { contentDigest, sealArtifact } from '@tokedex/provider-configuration/artifact-digests';
-import { testStaticAuthentication } from '../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testStaticAuthentication } from '../../engine/src/compiled-authentication.fixtures.js';
 
 import { AdapterRegistrySnapshotSchema, type AdapterManifest, type AdapterRegistrySnapshot } from '@tokedex/provider-configuration/schemas';
 import {
-  getAdapterRegistrySnapshot,
   getBehaviorContractRegistrySnapshot,
   getProjectionContractRegistrySnapshot,
   getRoutingStrategyRegistrySnapshot,
 } from './compiled-authority.js';
-const ADAPTER_REGISTRY_SNAPSHOT = getAdapterRegistrySnapshot();
 const BEHAVIOR_CONTRACT_REGISTRY_SNAPSHOT = getBehaviorContractRegistrySnapshot();
 const PROJECTION_CONTRACT_REGISTRY_SNAPSHOT = getProjectionContractRegistrySnapshot();
 const ROUTING_STRATEGY_REGISTRY_SNAPSHOT = getRoutingStrategyRegistrySnapshot();
-import { installTrustedAdapters, resolveAuthProfile } from './trusted-adapters.js';
+import { installTrustedAdapters } from './trusted-adapters.js';
 import {
-  createTrustedDirectAdapterRegistry,
   createTrustedGatewayProjectionRegistry,
   createTrustedGatewayRoutingStrategyRegistry,
 } from './trusted-composition.js';
@@ -67,7 +64,7 @@ function manifest(implementationId = 'cohere.direct'): AdapterManifest {
       continuationDomainIds: ['cohere.chat.conversation'], continuationPolicyIds: ['canonical-history'], behaviorCeiling: BEHAVIORS,
       degradationRules: RESPONSES_DROPS, reportCarriers: [{ clientDialectId: 'openai.responses', reportCarrierId: 'fidelity-report-header', contractVersion: 'degradation-report.v1' }],
     }],
-  } as AdapterManifest;
+  };
 }
 
 function adapterRegistry(implementationId?: string): AdapterRegistrySnapshot {

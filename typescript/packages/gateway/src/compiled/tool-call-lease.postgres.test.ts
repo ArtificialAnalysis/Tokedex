@@ -14,7 +14,7 @@ import {
 } from '@tokedex/adapter-postgres';
 import { createRedisClient, createRedisContinuationLeaseStore } from '@tokedex/adapter-redis';
 import { createInMemoryContinuationLeaseStore, type ContinuationLeaseStore } from '@tokedex/core/ir';
-import { testStaticAuthentication } from '../../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testStaticAuthentication } from '../../../engine/src/compiled-authentication.fixtures.js';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { mintVirtualKey } from '../auth/virtual-key-verifier.js';
 import type { RequestLogEntry } from '../logging/logger.js';
@@ -54,7 +54,7 @@ const upstream: typeof fetch = async (_input, init) => {
 for (const key of ['master', 'virtual'] as const) {
   for (const stream of [false, true]) {
     test(`a ${stream ? 'streamed' : 'buffered'} Chat tool call reply on Postgres continuation stores succeeds (${key} key)`,
-      async (t) => {
+      async () => {
         const schema = `tool_lease_${randomBytes(6).toString('hex')}`;
         const database = createPostgresDatabase({ url: url!, schema, poolMax: 2 });
         onTestFinished(async () => {
@@ -115,7 +115,7 @@ const BACKENDS = [
 for (const backend of BACKENDS) {
   for (const stream of [true, false]) {
     test(`a ${stream ? 'streamed' : 'buffered'} Messages turn after 71 history tool calls looks them all up without failing on ${backend.name} continuation stores`,
-      async (t) => {
+      async () => {
         let continuationStore: ContinuationLeaseStore;
         if (backend.name === 'postgres') {
           const schema = `tool_lease_${randomBytes(6).toString('hex')}`;
@@ -238,7 +238,7 @@ for (const backend of BACKENDS.filter((value) => value.name !== 'in-memory')) {
   for (const reply of OVERSIZED_REPLIES) {
     for (const stream of [false, true]) {
       test(`a ${stream ? 'streamed' : 'buffered'} Messages reply with ${reply.name} is refused as continuation_too_large on ${backend.name} continuation stores`,
-        async (t) => {
+        async () => {
           let continuationStore: ContinuationLeaseStore;
           if (backend.name === 'postgres') {
             const schema = `tool_lease_${randomBytes(6).toString('hex')}`;

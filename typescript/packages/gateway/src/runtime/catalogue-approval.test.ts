@@ -423,7 +423,7 @@ test('only a confirmed older gateway gives a local browser static recovery instr
   const run = await stopped();
   const error = new CatalogueOutOfSync({ location: '/private/store', installedRevision: 'private-installed', storedRevision: 'private-stored',
     ownership: undefined, recovery: 'review', upgradedBy: { backup: 'private-backup', storedCatalogueHash: 'private-hash' } });
-  const backends = { ...run.backends(), close: async () => {} } as unknown as Backends;
+  const backends = { ...run.backends(), close: async () => {} };
   const { listener, restart } = await serveCatalogueRecovery({ port: 0, host: '127.0.0.1', error, backends, env: run.env,
     masterKeyVerifier: MASTER_VERIFIER, openCoordinator: () => assert.fail('no approval'), warn: () => {} });
   onTestFinished(() => listener.close());
@@ -469,7 +469,7 @@ test('recovery stays health-only when signing in would migrate the access store'
   const warnings: string[] = [];
   let coordinators = 0;
   const backends = { ...run.backends(), accessMigrationPending: async () => 'the access store is not current', close: async () => {} } as unknown as Backends;
-  const { listener, restart } = await serveCatalogueRecovery({ port: 0, error: run.refusal as CatalogueOutOfSync, masterKeyVerifier: MASTER_VERIFIER, backends, env: run.env,
+  const { listener, restart } = await serveCatalogueRecovery({ port: 0, error: run.refusal, masterKeyVerifier: MASTER_VERIFIER, backends, env: run.env,
     host: '127.0.0.1', openCoordinator: () => { coordinators += 1; return run.coordinator(); }, warn: (line) => warnings.push(line) });
   assert.equal(restart, undefined);
   assert.equal(coordinators, 0, 'no sign-in was composed');

@@ -249,7 +249,7 @@ async def test_stream_error_body_cancellation_releases_without_upstream_progress
                 pytest.fail("an error response cannot emit a delta")
 
         task = asyncio.create_task(consume())
-        await asyncio.wait_for(body.read_started.wait(), 2)
+        await asyncio.wait_for(body.read_started.wait(), HANG_LIMIT_SECONDS)
         if hard:
             task.cancel()
             with pytest.raises(asyncio.CancelledError):
@@ -290,7 +290,7 @@ async def test_buffered_error_body_controls_remain_typed_and_closed(
             buffered(provider_for(family, client), family, RequestContext(cancel=token))
         )
         if cancel:
-            await asyncio.wait_for(body.read_started.wait(), 2)
+            await asyncio.wait_for(body.read_started.wait(), HANG_LIMIT_SECONDS)
             token.abort()
         with pytest.raises(NetworkError) as caught:
             await asyncio.wait_for(task, HANG_LIMIT_SECONDS)
@@ -356,7 +356,7 @@ async def test_compiled_stream_preserves_transport_failure_and_single_dispatch(
 
             task = asyncio.create_task(consume())
             if cancel:
-                await asyncio.wait_for(body.read_started.wait(), 2)
+                await asyncio.wait_for(body.read_started.wait(), HANG_LIMIT_SECONDS)
                 token.abort()
             with pytest.raises(NetworkError) as caught:
                 await asyncio.wait_for(task, HANG_LIMIT_SECONDS)

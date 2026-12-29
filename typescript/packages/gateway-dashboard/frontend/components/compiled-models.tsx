@@ -7,10 +7,11 @@ import {
 } from 'react';
 import { useRouter } from 'next/router';
 import * as client from '../../src/client.js';
+import { replaceQuery } from './address.js';
 import { CacheRateFields, cacheRateFieldName } from './cache-rate-fields.js';
 import { DisabledEntries } from './disabled-entries.js';
 import { useGateway } from './gateway.js';
-import { Drawer, Empty, ErrorMessage, Field, Tabs } from './common.js';
+import { Drawer, ErrorMessage, Field, Tabs } from './common.js';
 import { FormDrawer, useSubmission } from './model-form.js';
 import { CustomQualificationDrawer, qualificationStatusLabel } from './custom-qualification.js';
 import { ProviderModelDrawer } from './provider-model-drawer.js';
@@ -18,7 +19,6 @@ import { buildModelsInventory, modelsTabs } from './models-inventory.js';
 import { ModelsBrowser, ModelDetails, providerContext } from './models-browser.js';
 import { dormantProviderOrders, modelProviderRouting, providerOrderReset, saveProviderOrders } from './model-providers.js';
 import { ProviderRoutingDrawer } from './model-provider-sections.js';
-import { NativeBatchCapabilities } from './native-batch-capabilities.js';
 import { useUserManagement } from './user-management/features.js';
 import { useModelsAvailability } from './user-management/model-access.js';
 import { runChange } from './user-management/step-up.js';
@@ -117,8 +117,7 @@ export function CompiledModels({
     const model = candidates.length === 1 ? candidates[0] : candidates.find((candidate) => candidate.provider === editProvider);
     if (model?.revision === undefined) setSelectedId(editCustom);
     else setDrawer({ kind: model.provider === undefined ? 'custom-model' : 'provider-model', model });
-    const { editCustom: _editCustom, editProvider: _editProvider, ...query } = router.query;
-    void router.replace({ pathname: router.pathname, query }, undefined, { shallow: true });
+    void replaceQuery({ editCustom: '', editProvider: '' });
   }, [editCustom, editProvider, manageCustom, customModels]);
   const browser = <>
     {availability !== null && <ErrorMessage error={availability.error} retry={availability.reload} />}
@@ -559,6 +558,8 @@ function CustomModelDrawer({
                 upstreamModelId: value('upstreamModelId'),
                 protocol,
                 ...(protocol === 'anthropic.messages' ? { messages: { apiVersion: messagesApiVersion, maxOutputTokens: value('maxOutputTokens') } } : {}),
+                headers: value('headers'),
+                sessionHeader: value('sessionHeader'),
                 credentialSource:
                   source === 'environment' || source === 'custody' || source === 'provider' || source === 'pool'
                     ? source
@@ -602,8 +603,8 @@ function CustomModelDrawer({
       <Field label="Upstream model id" hint="The model id your server expects.">
         <input className="input mono" name="upstreamModelId" defaultValue={existing?.upstreamModelId} required />
       </Field>
-      <Field label="Credential" hint={protocol === 'anthropic.messages' ? 'Protocol default: x-api-key. Custom headers and auth schemes are not supported.' : 'Protocol default: bearer authorization. Custom headers and auth schemes are not supported.'}>
-        <select className="input" name="credentialSource" value={credentialSource} onChange={(event) => setCredentialSource(event.target.value as typeof credentialSource)}>
+      <Field label="Credential" hint={protocol === 'anthropic.messages' ? 'Sent as x-api-key. Other auth schemes are not supported.' : 'Sent as bearer authorization. Other auth schemes are not supported.'}>
+        <select className="input" name="credentialSource" value={credentialSource} onChange={(event) => setCredentialSource(event.target.value)}>
           <option value="">None: the server needs no key</option>
           <option value="pool">Configured key pool</option>
           <option value="provider">Catalogue provider key or pool</option>
@@ -641,6 +642,12 @@ function CustomModelDrawer({
       >
         <input className="input mono" name="credentialName" defaultValue={existing?.credential?.name} />
       </Field>}
+      <Field label="Session header" hint="Optional. For a server that needs a stable ID per conversation, the header to send it in, such as x-opencode-session.">
+        <input className="input mono" name="sessionHeader" defaultValue={existing?.sessionHeader} />
+      </Field>
+      <Field label="Extra headers" hint="Optional. One Name: value per line, sent with every request. Administrators can read them, so do not enter a key.">
+        <textarea className="input mono" name="headers" rows={3} placeholder="User-Agent: my-gateway/1.0" defaultValue={Object.entries(existing?.headers ?? {}).map(([name, header]) => `${name}: ${header}`).join('\n')} />
+      </Field>
       <Field label={adding ? 'Price' : 'Endpoint pricing'} hint={adding ? 'Choose rates or mark this model free.' : 'Pricing applies to this endpoint. Set a price before qualification.'}>
         <select className="input" name="priceMode" value={priceMode} required={adding} onChange={(event) => setPriceMode(event.target.value)}>
           <option value="" disabled={adding}>{adding ? 'Choose pricing' : 'Not set — save pending only'}</option>

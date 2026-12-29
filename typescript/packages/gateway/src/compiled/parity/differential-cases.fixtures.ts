@@ -2,7 +2,6 @@
 // authority its Groups need. A `checkGateway` closure
 // states what the reference itself must show; the SDK drivers then match the
 // golden it wrote.
-/* eslint-disable @typescript-eslint/no-explicit-any -- authorities and cases are plain JSON */
 import type { CompiledGroupOperation } from '@tokedex/provider-configuration';
 import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
@@ -13,11 +12,12 @@ import { promptCacheAffinity } from '@tokedex/core/provider-utils';
 import { openAiCompatibleHost } from '@tokedex/openai-compatible';
 import { resolveAuthProfile } from '@tokedex/provider-runtime-assets/trusted-composition';
 
-import { fixtureCredentials, installedCatalogue, retainAuthorityClosure, servingAlone, withGroups, type Authority, type NativeData } from './authority.fixtures.js';
+import { fixtureCredentials, installedCatalogue, retainAuthorityClosure, servingAlone, withDeployments, withGroups, type NativeData } from './authority.fixtures.js';
 import { qualificationAuthority } from './catalogue.fixtures.js';
 import { FIXTURE_PROVIDER_KEY } from './corpus.fixtures.js';
 import type { ReferenceRun } from './gateway.fixtures.js';
 import { PARITY_OWNER_KEY } from './gateway.fixtures.js';
+import { onOneWire } from './selection.js';
 import { nativeFixture, nativeRequest, nativeToolFixture } from './upstream.fixtures.js';
 
 /** A family with its own authority and cases; `checkGateway` closures run on the reference only. */
@@ -25,11 +25,11 @@ export interface DifferentialFamily {
   readonly family: string;
   readonly test: string;
   readonly modes: readonly ('embedded' | 'gateway-client')[];
-  readonly build: (data: NativeData) => { readonly authority: Authority; readonly credentials?: Record<string, string>; readonly cases: readonly any[] };
+  readonly build: (data: NativeData) => { readonly authority: any; readonly credentials?: Record<string, string>; readonly cases: readonly any[] };
 }
 
-const installed = (): any => installedCatalogue().compiled;
-const deploymentsOf = (authority: Authority): Map<string, any> => new Map(authority.deployments.map((row: any) => [row.deploymentId, row]));
+const installed = (mixedWire?: string): any => onOneWire(installedCatalogue().compiled, mixedWire);
+const deploymentsOf = (authority: any): Map<string, any> => new Map(authority.deployments.map((row: any) => [row.deploymentId, row]));
 
 export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
   {
@@ -207,7 +207,7 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
     family: 'forced-tool-choice', modes: ['embedded', 'gateway-client'],
     test: 'a forced tool choice reaches a member only as its reviewed authority allows, and is refused before any provider call otherwise',
     build: () => {
-      const source = installed();
+      const source = installed('anthropic.messages');
       const deployments = deploymentsOf(source);
       const { registries } = installedCatalogue();
       const contracts = new Map<string, any>(registries.behaviorContract.behaviorContracts.map((row: any) => [row.behaviorContractId, row]));
@@ -260,6 +260,16 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       const ignoredChoice = ignoring('toolChoice');
       const ignoredParallel = ignoring('parallelToolUse');
       const ignoredStop = ignoring('stopSequences');
+      const ignoredBudget = ignoring('thinkingBudget');
+      const schemaLoss = (row: any, id: string) => {
+        const honoring = bindsControl(operationOf(row, id)?.effectiveBehaviorBindings ?? [], 'output.json-schema')
+          .flatMap((binding: any) => binding.parameterBindings).filter((parameter: any) => parameter.parameterId === 'control.honoring');
+        return honoring.length > 0 && honoring.every((parameter: any) => !domains.get(parameter.parameterDomainId)?.domain.values.includes('EXACT'));
+      };
+      const ignoredSchemaGroup = groups.find((row: any) => row.clientDialectId === messages && singleWireOperation<CompiledGroupOperation>(row).providerDialectId === messages
+        && row.deploymentIds.some((id: string) => schemaLoss(row, id)));
+      assert.ok(ignoredSchemaGroup, 'a Messages Group with a member whose host ignores a JSON schema');
+      const ignoredSchema = { group: ignoredSchemaGroup, member: deployments.get(ignoredSchemaGroup.deploymentIds.find((id: string) => schemaLoss(ignoredSchemaGroup, id))) };
       const lookup = { name: 'lookup', parameters: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] } };
       const chatChoice = { named: { type: 'function', function: { name: 'lookup' } }, required: 'required' };
       const responsesChoice = { named: { type: 'function', name: 'lookup' }, required: 'required' };
@@ -307,6 +317,8 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
         { name: 'disabled parallel tool use', ...ignoredParallel, path: '$.parallelToolCalls', cut: false,
           fields: { tools: [{ name: 'lookup', input_schema: lookup.parameters }], tool_choice: { type: 'auto', disable_parallel_tool_use: true } } },
         { name: 'stop sequences', ...ignoredStop, path: '$.stop', cut: true, fields: { stop_sequences: ['END'] } },
+        { name: 'a manual thinking budget', ...ignoredBudget, path: '$.reasoning.budgetTokens', cut: false,
+          fields: { max_tokens: 2048, thinking: { type: 'enabled', budget_tokens: 1024 } } },
       ];
       for (const { name, group, member, path, cut, fields } of wireControls) for (const fidelity of ['strict', 'best_effort']) {
         const cell = cellOf(group, member);
@@ -314,8 +326,84 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
           input: { model: group.publicModelId, messages: [{ role: 'user', content: 'Call lookup.' }], max_tokens: 64, ...fields }, ...policy(fidelity, member),
           ...(fidelity === 'strict' && !cut ? refused(path) : { accepted: true, fixtures: [nativeFixture(cell, false)] }) });
       }
-      const groupIds = [...new Set([unverified.group, lossy.group, exact.group, native.group, ignoredChoice.group, ignoredParallel.group, ignoredStop.group].map((group: any) => group.groupId))];
-      return { authority: retainAuthorityClosure(source, groupIds), cases };
+      for (const fidelity of ['strict', 'best_effort']) {
+        const { group, member } = ignoredSchema;
+        const cell = cellOf(group, member);
+        const format = { type: 'json_schema', schema: { type: 'object', properties: { city: { type: 'string' } }, required: ['city'], additionalProperties: false } };
+        cases.push({ name: `a JSON schema a Messages host ignores ${fidelity}`, cell, operation: 'messages.create',
+          input: { model: group.publicModelId, messages: [{ role: 'user', content: 'Name a city.' }], max_tokens: 64, output_config: { format } }, ...policy(fidelity, member),
+          ...(fidelity === 'strict' ? refusedOn(ignoredSchema, '$.output_config.format.schema') : { accepted: true, fixtures: [nativeFixture(cell, false)] }) });
+      }
+      // A host that bounds thinking by its own field gets the budget there too, from a Messages caller and a translated one.
+      const budgetFields = [messages, responses].map((dialect) => {
+        const reads = (id: string) => deployments.get(id)?.native?.messagesWire?.thinkingBudgetField !== undefined;
+        const group = groups.find((row: any) => row.clientDialectId === dialect && row.deploymentIds.some(reads));
+        assert.ok(group, `a ${dialect} Group with a member that reads a thinking budget from its own field`);
+        return { dialect, group, member: deployments.get(group.deploymentIds.find(reads)) };
+      });
+      for (const { dialect, group, member } of budgetFields) {
+        const cell = cellOf(group, member);
+        cases.push({ name: `a thinking budget in the field its host reads from ${dialect === messages ? 'Messages' : 'Responses'} strict`, cell,
+          operation: dialect === messages ? 'messages.create' : 'responses.create',
+          input: dialect === messages
+            ? { model: group.publicModelId, messages: [{ role: 'user', content: 'Ready?' }], max_tokens: 2048, thinking: { type: 'enabled', budget_tokens: 1024 } }
+            : { model: group.publicModelId, input: 'Ready?', store: false, max_output_tokens: 2048, reasoning: { mode: 'manual', budget_tokens: 1024 } },
+          ...policy('strict', member), accepted: true, fixtures: [nativeFixture(cell, false)],
+          upstreamBody: { thinking: { type: 'enabled', budget_tokens: 1024 }, extra_params: { thinking_token_budget: 1024 } } });
+      }
+      // Unpinned, best effort serves a schema from the member that honours it, not the one ordered ahead of it that ignores it.
+      const exactSchema = (row: any, id: string) => bindsControl(operationOf(row, id)?.effectiveBehaviorBindings ?? [], 'output.json-schema')
+        .flatMap((binding: any) => binding.parameterBindings).some((parameter: any) => parameter.parameterId === 'control.honoring'
+          && domains.get(parameter.parameterDomainId)?.domain.values.join() === 'EXACT');
+      const ordered = groups.find((row: any) => row.clientDialectId === messages && singleWireOperation<CompiledGroupOperation>(row).providerDialectId === messages
+        && schemaLoss(row, row.deploymentIds[0]) && row.deploymentIds.some((id: string) => exactSchema(row, id)));
+      assert.ok(ordered, 'a Messages Group whose first member ignores a JSON schema and a later member honours it');
+      const firstExact = deployments.get(ordered.deploymentIds.find((id: string) => exactSchema(ordered, id)));
+      const orderedCell = cellOf(ordered, firstExact);
+      const cityFormat = { type: 'json_schema', schema: { type: 'object', properties: { city: { type: 'string' } }, required: ['city'], additionalProperties: false } };
+      cases.push({ name: 'a JSON schema on a Group whose first member ignores it best effort', router: { nowMs: Date.UTC(2027, 0, 2) }, cell: orderedCell, operation: 'messages.create',
+        input: { model: ordered.publicModelId, messages: [{ role: 'user', content: 'Name a city.' }], max_tokens: 64, output_config: { format: cityFormat } },
+        ...policy('best_effort'), accepted: true, fixtures: [nativeFixture(orderedCell, false)],
+        checkGateway: ({ upstream, golden }: ReferenceRun) => {
+          assert.equal(upstream.length, 1);
+          assert.ok(upstream[0]!.url.startsWith(firstExact.providerApiOrigin), 'the first member that honours the schema serves');
+          assert.ok(!JSON.stringify(golden.exchanges).includes('json_schema_unhonoured'), 'the honouring member serves with no disclosure');
+        } });
+      // With both controls stated and only two hosts keyed, the one that honours more of them serves, though the other is ordered ahead of it.
+      const honoured = (row: any, id: string) => [exactSchema(row, id), deployments.get(id).native?.messagesWire?.thinkingBudget === undefined];
+      const outranked = [
+        ['a host that honours only the schema ahead of one that honours neither', [false, false], [true, false]],
+        ['a host that honours both ahead of one that honours only the schema', [true, false], [true, true]],
+      ].map(([name, less, more]) => {
+        const pairIn = (row: any) => {
+          const first = row.deploymentIds.findIndex((id: string) => String(honoured(row, id)) === String(less));
+          const later = row.deploymentIds.findIndex((id: string, index: number) => index > first && String(honoured(row, id)) === String(more));
+          return first < 0 || later < 0 ? undefined : [deployments.get(row.deploymentIds[first]), deployments.get(row.deploymentIds[later])];
+        };
+        const group = groups.find((row: any) => row.clientDialectId === messages && row.deploymentIds.every((id: string) => deployments.get(id).native?.messagesWire?.thinkingBlock === 'accepted') && pairIn(row));
+        assert.ok(group, `a Messages Group with ${name}`);
+        return { name, group, pair: pairIn(group)!, keepsBudget: String(more) === 'true,true' };
+      });
+      for (const { name, group, pair, keepsBudget } of outranked) {
+        const [first, better] = pair;
+        const cell = cellOf(group, better);
+        cases.push({ name: `a JSON schema and a thinking budget reach ${name} best effort`, cell, operation: 'messages.create',
+          input: { model: group.publicModelId, messages: [{ role: 'user', content: 'Name a city.' }], max_tokens: 2048,
+            thinking: { type: 'enabled', budget_tokens: 1024 }, output_config: { format: cityFormat } },
+          ...policy('best_effort'), credentials: fixtureCredentials({ ...source, deployments: [first, better] }, FIXTURE_PROVIDER_KEY),
+          accepted: true, calls: 1, fixtures: [nativeFixture(cell, false)],
+          checkGateway: ({ upstream, golden }: ReferenceRun) => {
+            assert.ok(upstream[0]!.url.startsWith(better.providerApiOrigin), 'the host that honours more of the stated controls serves');
+            const answered = JSON.stringify(golden.exchanges);
+            assert.ok(!answered.includes('json_schema_unhonoured'), 'the schema is kept');
+            assert.equal(answered.includes('thinking_budget_unhonoured'), !keepsBudget, 'only a lost budget is reported');
+          } });
+      }
+      const groupIds = [...new Set([unverified.group, lossy.group, exact.group, native.group, ignoredChoice.group, ignoredParallel.group, ignoredStop.group, ignoredBudget.group, ignoredSchema.group, ordered, ...[...budgetFields, ...outranked].map(({ group }) => group)].map((group: any) => group.groupId))];
+      // Every exact member is retiring, so the first still wins only if schema fidelity outranks retirement.
+      const retiring = ordered.deploymentIds.filter((id: string) => exactSchema(ordered, id))
+        .map((id: string) => ({ ...deployments.get(id), deprecatedAt: '2027-01-16' }));
+      return { authority: withDeployments(retainAuthorityClosure(source, groupIds), retiring), cases };
     },
   },
   {
@@ -367,7 +455,7 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
   },
   {
     family: 'gemini-cache', modes: ['embedded', 'gateway-client'],
-    test: 'Gemini prompt cache policy distinguishes explicit null retention from omission',
+    test: 'Gemini serves a null prompt cache retention and refuses or reports a real one',
     build: () => {
       const source = installed();
       const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
@@ -378,12 +466,12 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       const cell = { dialect: singleWireOperation<any>(group).providerDialectId, upstreamModelId: authority.deployments[0].upstreamModelId };
       return {
         authority,
-        cases: ['strict', 'best_effort'].map((fidelity) => ({
-          name: fidelity, cell, operation: 'responses.create',
-          input: { model: group.publicModelId, input: 'Hello', store: false, prompt_cache_retention: null },
+        cases: ['strict', 'best_effort'].flatMap((fidelity) => [null, '24h'].map((retention) => ({
+          name: `${fidelity} retention ${retention}`, cell, operation: 'responses.create',
+          input: { model: group.publicModelId, input: 'Hello', store: false, prompt_cache_retention: retention },
           fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity }, fixtures: [nativeFixture(cell, false)],
-          accepted: fidelity === 'best_effort', ...(fidelity === 'strict' ? { errorStatus: 422, issuePath: '$.promptCache' } : {}),
-        })),
+          ...(fidelity === 'strict' && retention !== null ? { accepted: false, errorStatus: 422, issuePath: '$.promptCache' } : { accepted: true }),
+        }))),
       };
     },
   },
@@ -481,6 +569,72 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
             upstreamBody: { tool_choice: { type: 'function', function: { name: 'lookup' } } } },
           { ...named(other, 'the member that does not'), fixtures: [], accepted: false, calls: 0 },
         ],
+      };
+    },
+  },
+  {
+    // An embedded SDK refuses the stripped operation before routing.
+    family: 'member-custom-tool-approval', modes: ['gateway-client'],
+    test: 'a custom tool sent as a function reaches only a member approved to send it so',
+    build: () => {
+      const source = installed('anthropic.messages');
+      const deployments = deploymentsOf(source);
+      const approves = (member: any, group: any): boolean => member.operations.some((operation: any) => operation.operationId === singleWireOperation<CompiledGroupOperation>(group).operationId
+        && operation.fidelityAdmission.degradationDecisions.some((decision: any) => decision.clientDialectId === group.clientDialectId && decision.when.semanticFeatureId === 'operational.custom-tool'));
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false && row.clientDialectId === 'openai.chat-completions'
+        && singleWireOperation<CompiledGroupOperation>(row).providerDialectId === 'anthropic.messages' && row.capabilities.includes('tools.custom-roundtrip')
+        && row.deploymentIds.length > 1 && new Set(row.deploymentIds.map((id: string) => deployments.get(id).providerId)).size === row.deploymentIds.length
+        && row.deploymentIds.every((id: string) => approves(deployments.get(id), row)));
+      assert.ok(group, 'a Chat Group on Messages whose members, on separate providers, all send custom tools as functions under approval');
+      const [unapproved, approved] = group.deploymentIds.map((id: string) => deployments.get(id));
+      const stripped = { ...unapproved, operations: unapproved.operations.map((operation: any) => ({ ...operation, fidelityAdmission: { ...operation.fidelityAdmission,
+        degradationDecisions: operation.fidelityAdmission.degradationDecisions.filter((decision: any) => decision.when.semanticFeatureId !== 'operational.custom-tool') } })) };
+      const authority = retainAuthorityClosure(withDeployments(source, [stripped]), [group.groupId]);
+      const call = (member: any, name: string) => ({
+        name, cell: { dialect: 'anthropic.messages', upstreamModelId: member.upstreamModelId }, operation: 'chat.completions.create',
+        input: { model: group.publicModelId, messages: [{ role: 'user', content: 'Call lookup.' }], tools: [{ type: 'custom', custom: { name: 'lookup' } }] },
+        fidelity: 'best_effort', providers: [member.providerId], nativeHeaders: { 'x-tokedex-provider': member.providerId, 'x-tokedex-fidelity-policy': 'best_effort' },
+      });
+      const sent = call(approved, 'the member approved to send it as a function');
+      return {
+        authority, credentials: fixtureCredentials(authority, 'obvious-custom-approval-fixture'),
+        cases: [
+          { ...sent, fixtures: [nativeToolFixture(sent.cell, false, JSON.stringify({ input: 'text' }))], accepted: true, calls: 1 },
+          { ...call(unapproved, 'a member without that approval'), fixtures: [], accepted: false, calls: 0 },
+        ],
+      };
+    },
+  },
+  {
+    family: 'custom-tool-follow-up', modes: ['embedded', 'gateway-client'],
+    test: 'a follow-up turn carries custom tool history to a member that sends it as a function',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const groups = ([['Messages', 'anthropic.messages.conversation'], ['Google', 'google.generate-content'], ['xAI', 'xai.responses.conversation'], ['Cohere', 'cohere.chat']] as const).map(([wire, domain]) => {
+        const group = source.deploymentGroups.find((row: any) => {
+          const operation = singleWireOperation<CompiledGroupOperation>(row);
+          return row.enabled && row.addressable !== false && row.clientDialectId === 'openai.responses' && row.deploymentIds.length === 1
+            && [operation.continuationDomainId, operation.providerDialectId].includes(domain) && row.capabilities.includes('tools.custom-roundtrip')
+            && operation.fidelityAdmission.degradationDecisions.some((decision: any) => decision.clientDialectId === row.clientDialectId && decision.when.semanticFeatureId === 'operational.custom-tool');
+        });
+        assert.ok(group, `a Responses Group on ${wire} with one member that sends custom tools as functions`);
+        return { wire, group, member: deployments.get(group.deploymentIds[0]) };
+      });
+      const authority = retainAuthorityClosure(source, groups.map(({ group }) => group.groupId));
+      const input = [{ role: 'user', content: 'Call lookup.' }, { type: 'custom_tool_call', id: 'ctc_fixture', call_id: 'call_fixture', name: 'lookup', input: 'text' },
+        { type: 'custom_tool_call_output', call_id: 'call_fixture', output: 'found' }, { role: 'user', content: 'Call it again.' }];
+      return {
+        authority, credentials: fixtureCredentials(authority, 'obvious-custom-follow-up-fixture'),
+        cases: groups.flatMap(({ wire, group, member }) => [...(wire === 'Cohere' ? [] : ['declared', 'no longer declared']), ...(wire === 'Cohere' || wire === 'Google' ? ['in instructions'] : [])].flatMap((tool) => (['best_effort', 'strict'] as const).map((fidelity) => {
+          const cell = { dialect: singleWireOperation<CompiledGroupOperation>(group).providerDialectId, upstreamModelId: member.upstreamModelId };
+          const accepted = fidelity === 'best_effort';
+          return {
+            name: `${wire}: ${tool === 'in instructions' ? 'history' : 'tool'} ${tool} ${fidelity}`, cell, operation: 'responses.create', fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity },
+            input: { model: group.publicModelId, ...(tool === 'in instructions' ? { input: input.slice(3), instructions: input.slice(1, 3) } : { input }), ...(tool === 'declared' ? { tools: [{ type: 'custom', name: 'lookup' }] } : {}) },
+            accepted, calls: accepted ? 1 : 0, fixtures: accepted ? [nativeFixture(cell, false)] : [],
+          };
+        }))),
       };
     },
   },
@@ -651,7 +805,7 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       return {
         authority: retainAuthorityClosure(withGroups(source, [isolated]), [isolated.groupId]),
         cases: variants.map(({ streamed = false, fidelity = 'strict', retention, key = '会話 fixture', maxTokens }) => {
-          const accepted = fidelity === 'best_effort' || (!retention && (!header || key !== null));
+          const accepted = fidelity === 'best_effort' || !retention;
           return {
             name: `${streamed ? 'stream' : 'create'} ${fidelity}${retention ? ` retention ${retention}` : ''} key ${key === null ? 'null' : 'set'}${maxTokens ? ` max ${maxTokens}` : ''}`,
             cell, operation: `responses.${streamed ? 'stream' : 'create'}`, fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity },
@@ -706,11 +860,11 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
         return servingAlone(source, group, anthropicMember(group).deploymentId);
       };
       const preserved = direct(messages, (wire) => wire?.midConversationSystem === 'accepted',
-        (group) => singleWireOperation<any>(group).fidelityAdmission.defaultMode === 'strict');
+        (group) => singleWireOperation<any>(group).fidelityAdmission.requestModes.includes('strict'));
       const manual = direct(messages, (wire) => wire?.midConversationSystem === 'absent' && wire.adaptiveThinking === 'absent'
         && wire.thinkingBlock === 'accepted' && wire.outputEffort === 'absent', permitsHoist);
       const translated = direct('openai.responses', (wire) => wire?.midConversationSystem === 'accepted', permitsHoist);
-      const refused = direct('openai.chat-completions', (wire) => wire?.midConversationSystem === 'accepted', (group) => !permitsHoist(group));
+      const chat = direct('openai.chat-completions', (wire) => wire?.midConversationSystem === 'accepted', permitsHoist);
       const rows: [string, any, string, Record<string, unknown>, boolean][] = [
         ['effective strict policy preserves plain Messages', preserved, 'strict', { messages: history.slice(0, 1) }, true],
         ['native instruction stays in history', preserved, 'strict', { messages: history }, true],
@@ -721,10 +875,11 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
         ['Responses places a later instruction next to the user turn', translated, 'best_effort', { input: history }, true],
         ['Responses keeps the stable user cache marker before a folded instruction', translated, 'best_effort',
           { input: [history[0], history[2], history[1], history[3]] }, true],
-        ['Chat refuses an unreviewed instruction rewrite', refused, 'best_effort', { messages: history }, false],
+        ['Chat refuses a strict rewrite', chat, 'strict', { messages: history }, false],
+        ['Chat places a later instruction next to the user turn', chat, 'best_effort', { messages: history }, true],
       ];
       return {
-        authority: retainAuthorityClosure(withGroups(source, [preserved, manual, translated, refused]), [...new Set([preserved, manual, translated, refused].map((group: any) => group.groupId))]),
+        authority: retainAuthorityClosure(withGroups(source, [preserved, manual, translated, chat]), [...new Set([preserved, manual, translated, chat].map((group: any) => group.groupId))]),
         cases: rows.map(([name, group, fidelity, body, accepted]) => {
           const client = group.clientDialectId;
           const resource = client === messages ? 'messages' : client === 'openai.responses' ? 'responses' : 'chat.completions';
@@ -737,6 +892,33 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
             fixtures: accepted ? [nativeFixture({ dialect: messages, upstreamModelId: deployment.upstreamModelId }, false)] : [],
           };
         }),
+      };
+    },
+  },
+  {
+    // The catalogue approves this rewrite wherever a provider needs it, so the case takes the approval out of one
+    // deployment. The embedded Rust SDK refuses a deployment that differs from its own before it reads the request.
+    family: 'unreviewed-instruction-rewrite', modes: ['embedded', 'gateway-client'],
+    test: 'a deployment not approved to move a later instruction refuses it before any dispatch',
+    build: () => {
+      const source = installed();
+      const client = 'openai.chat-completions';
+      const isHoist = (rule: any) => rule.clientDialectId === client && rule.resultContract.reportCode === 'provider.degradation.anthropic.non_leading_instruction_hoisted';
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false && row.clientDialectId === client && row.deploymentIds.length === 1
+        && singleWireOperation<any>(row).providerDialectId === 'anthropic.messages' && singleWireOperation<any>(row).fidelityAdmission.degradationDecisions.some(isHoist));
+      assert.ok(group, 'a Chat Group on one Messages deployment approved to move a later instruction');
+      const strip = (row: any) => ({ ...row, operations: row.operations.map((operation: any) => ({ ...operation, fidelityAdmission: { ...operation.fidelityAdmission,
+        degradationDecisions: operation.fidelityAdmission.degradationDecisions.filter((rule: any) => !isHoist(rule)) } })) });
+      return {
+        authority: retainAuthorityClosure(withGroups(withDeployments(source, [strip(deploymentsOf(source).get(group.deploymentIds[0]))]), [strip(group)]), [group.groupId]),
+        cases: [{
+          name: 'Chat refuses an unreviewed instruction rewrite', cell: { dialect: 'anthropic.messages' }, operation: 'chat.completions.create',
+          fidelity: 'best_effort', nativeHeaders: { 'x-tokedex-fidelity-policy': 'best_effort' }, accepted: false, calls: 0, fixtures: [],
+          input: { model: group.publicModelId, max_completion_tokens: 8192, messages: [
+            { role: 'user', content: 'First' }, { role: 'assistant', content: 'Acknowledged' },
+            { role: 'system', content: 'Keep it brief.' }, { role: 'user', content: 'Continue' },
+          ] },
+        }],
       };
     },
   },
@@ -913,7 +1095,7 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
     family: 'messages-default-effort', modes: ['embedded', 'gateway-client'],
     test: 'a same-protocol Messages Group whose default effort differs from its host default sends it in a plain request, in strict too',
     build: () => {
-      const source = installed();
+      const source = installed('anthropic.messages');
       const deployments = deploymentsOf(source);
       const messages = 'anthropic.messages';
       const hostDefault = (row: any, id: string) => deployments.get(id)?.operations
@@ -931,6 +1113,11 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       const input = { model: preserved.publicModelId, messages: [{ role: 'user', content: 'Ready?' }], max_tokens: 4096 };
       // An output format is not a reasoning control: the default effort joins it.
       const format = { type: 'json_schema', schema: { type: 'object', properties: { ready: { type: 'boolean' } }, required: ['ready'], additionalProperties: false } };
+      const honoursFormat = member.operations.some((operation: any) => operation.effectiveBehaviorBindings.some((binding: any) => binding.behaviorContractId === 'chat.output.json-schema'
+        && binding.parameterBindings.some((parameter: any) => parameter.parameterDomainId === 'domain.control.honoring.exact.v1')));
+      const formatted = (fidelity: string | undefined, served: Record<string, unknown>, withFormat = true) => (withFormat && fidelity === 'strict' && !honoursFormat
+        ? { accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: '$.output_config.format.schema',
+          messagePath: 'Choose a provider that enforces JSON schemas or remove the schema.' } : served);
       return {
         authority: retainAuthorityClosure(withGroups(source, [preserved]), [preserved.groupId]),
         cases: [
@@ -942,8 +1129,8 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
           ...[undefined, 'strict', 'best_effort'].map((fidelity) => ({
             name: `output format ${fidelity ?? 'with no policy'}`, cell, operation: 'messages.create',
             input: { ...input, output_config: { format } }, ...policy(fidelity),
-            accepted: true, fixtures: [nativeFixture(cell, false)],
-            upstreamBody: { output_config: { format, effort: preserved.defaultReasoningEffort } },
+            ...formatted(fidelity, { accepted: true, fixtures: [nativeFixture(cell, false)],
+              upstreamBody: { output_config: { format, effort: preserved.defaultReasoningEffort } } }),
           })),
           // An empty output_config names no effort either.
           ...[undefined, 'strict', 'best_effort'].map((fidelity) => ({
@@ -957,8 +1144,8 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
             name: `token count${config.format === undefined ? '' : ' with an output format'} ${fidelity ?? 'with no policy'}`, cell,
             operation: 'native.messages.count_tokens',
             input: { model: preserved.publicModelId, messages: input.messages, ...(config.format === undefined ? {} : { output_config: config }) }, ...policy(fidelity),
-            accepted: true, fixtures: [{ json: { input_tokens: 17 } }],
-            upstreamBody: { output_config: { ...config, effort: preserved.defaultReasoningEffort } },
+            ...formatted(fidelity, { accepted: true, fixtures: [{ json: { input_tokens: 17 } }],
+              upstreamBody: { output_config: { ...config, effort: preserved.defaultReasoningEffort } } }, config.format !== undefined),
           })),
         ],
       };
@@ -968,7 +1155,7 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
     family: 'messages-refused-budget-pair', modes: ['embedded', 'gateway-client'],
     test: 'a Messages host that refuses a thinking budget beside an effort gets adaptive thinking at the effort at best effort, and strict refuses the pair',
     build: () => {
-      const source = installed();
+      const source = installed('anthropic.messages');
       const deployments = deploymentsOf(source);
       const messages = 'anthropic.messages';
       const refusesPair = (id: string) => deployments.get(id)?.native?.messagesWire?.budgetWithEffort === 'refused';

@@ -217,7 +217,7 @@ describe('sqlite spend alert store', () => {
         for (const unreadOnly of [false, true]) {
           for (const prefilter of [undefined, [{ targetKinds: ['workspace', 'each'], budgetWorkspaceIds: ['ws_1'] }, { keyOwnerUserIds: ['usr_1'] }]] as const) {
             const bounds = { scan: 10, ...(cursor ? { afterCreatedAt: 1, afterId: 'alr_1' } : {}), ...(unreadOnly ? { unreadSince: 1 } : {}) };
-            const { sql, parameters } = listAlertsSql({ cursor, unreadOnly, ...(prefilter === undefined ? {} : { prefilter: prefilter as never }) });
+            const { sql, parameters } = listAlertsSql({ cursor, unreadOnly, ...(prefilter === undefined ? {} : { prefilter }) });
             const steps = plan(sql, { ...parameters, ...bounds, reader: 'usr_1', limit: 10 });
             const label = `${JSON.stringify({ cursor, unreadOnly, prefilter })}: ${steps.join(' | ')}`;
             // The recent rows drive it, each alert found by its key; never the prefilter's indexes, and nothing sorted.

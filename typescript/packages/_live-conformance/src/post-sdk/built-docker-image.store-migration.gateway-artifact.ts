@@ -26,7 +26,7 @@ test('built Docker gateway migrates v6 observability stores without losing rows 
     failure: error => dockerCellFailureV2(error, undefined, { gateway: container }),
     run: async () => {
       await chmod(qa, 0o755);
-      const { openObservabilityStore } = await import(new URL('../../../gateway/dist/observability/store/sqlite-store.js', import.meta.url).href);
+      const { openObservabilityStore } = await import('../../../gateway/src/observability/store/sqlite-store.js');
       const store = await openObservabilityStore({ path: ':memory:' });
       const schema = store.db.prepare("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END, name").all();
       store.close();

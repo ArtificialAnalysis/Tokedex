@@ -5,7 +5,7 @@
 // access plane, so every report is held to the gate's own decision.
 
 import type { Context } from 'hono';
-import type { AttributionDirectoryView, AttributionEntityRef } from '@tokedex/gateway-dashboard/observability';
+import type { AttributionDirectoryView, AttributionEntityRef } from '@tokedex/ports/observability-dto';
 import type { ReadMoney } from '../observability/read-api/attributed.js';
 import type { ObservabilityReadAccess } from '../observability/read-api/router.js';
 import {

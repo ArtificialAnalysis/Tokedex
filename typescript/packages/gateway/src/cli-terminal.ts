@@ -50,7 +50,6 @@ function paint(style: TerminalStyle, text: string, ...paints: Paint[]): string {
 
 // Model names, error messages and upstream text are written by callers and
 // providers. JSON escaped their control characters; a terminal would obey them.
-// eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/gu;
 function printable(text: string): string {
   return text.replace(CONTROL, ' ');

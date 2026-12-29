@@ -29,6 +29,8 @@ import {
   type ProviderTenant,
 } from './types.js';
 
+export { serializeDirectProviderAPIs } from './compiler.js';
+
 function isDirectProviderId(value: string): value is DirectProviderId {
   return DIRECT_PROVIDER_IDS.some((id) => id === value);
 }

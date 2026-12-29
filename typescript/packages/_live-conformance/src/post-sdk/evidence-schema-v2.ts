@@ -171,7 +171,7 @@ function assertRows(evidence: FinalEvidenceV2Serialized, expected?: FinalEvidenc
   const providerNumbers = new Map<string, number>();
   for (const reservation of reservations.values()) {
     const row = reservation.row; const providerNumber = (providerNumbers.get(row.providerId) ?? 0) + 1;
-    if (row.providerCallNumber !== providerNumber || row.callId !== deriveCallId({ budgetId: evidence.identity.budgetId, caseId: row.caseId, providerId: row.providerId, callNumber: row.callNumber!, globalCallNumber: row.globalCallNumber!, providerCallNumber: row.providerCallNumber! })) throw new Error('reservation numbering or identity is not deterministic');
+    if (row.providerCallNumber !== providerNumber || row.callId !== deriveCallId({ budgetId: evidence.identity.budgetId, caseId: row.caseId, providerId: row.providerId, callNumber: row.callNumber!, globalCallNumber: row.globalCallNumber!, providerCallNumber: row.providerCallNumber })) throw new Error('reservation numbering or identity is not deterministic');
     providerNumbers.set(row.providerId, providerNumber);
   }
 }

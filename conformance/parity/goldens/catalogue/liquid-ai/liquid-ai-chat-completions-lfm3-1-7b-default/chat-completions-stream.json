@@ -28,6 +28,7 @@
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "liquid-ai-chat-completions--lfm3-1.7b--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"liquid-ai:openai-chat\"}",
           "x-tokedex-model": "lfm3-1.7b",
           "x-tokedex-provider": "liquid-ai",
           "x-tokedex-strategy": "routing.single.v1"

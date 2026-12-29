@@ -26,7 +26,7 @@ from tokedex import run_tools, stream_tools
 from tokedex.catalogue import content_digest, load_runtime, single_wire_operation
 from tokedex.codecs.canonical import decode_response
 from tokedex.core.errors import NetworkError, ProviderError
-from tokedex.core.ir import FidelityError, output_text
+from tokedex.core.ir import FidelityError, FidelityPolicy, output_text
 from tokedex.core.provider import CancelToken
 from tokedex.core.tools import ToolDef
 from tokedex.core.types import ChatRequest
@@ -1407,13 +1407,7 @@ async def test_model_group_filters_reviewed_variant_facts_before_ranking(authori
     assert selected == ["fixture-beta"]
 
 
-async def test_model_group_answers_with_a_keyed_candidates_refusal_not_an_unavailable_model(
-    authority: Json, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # Alpha cannot read images and beta can; only alpha has keys.
-    groups = authority["deploymentGroups"][:2]
-    for group, identity in zip(groups, ("fixture-text-only", "fixture-reader"), strict=True):
-        group["canonicalModelId"] = identity
+def _image_router(authority: Json, groups: list[Json]) -> None:
     alpha = next(d for d in authority["deployments"] if d["deploymentId"] == "fixture-alpha")
     for operation in alpha["operations"]:
         operation["effectiveBehaviorBindings"] = [
@@ -1439,7 +1433,45 @@ async def test_model_group_answers_with_a_keyed_candidates_refusal_not_an_unavai
             "fallbackEligibleFailureClasses": ["provider-unavailable"],
         }
     ]
-    request = {
+
+
+async def test_every_sibling_refuses_so_the_ready_one_explains_why(
+    authority: Json, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    group = next(g for g in authority["deploymentGroups"] if g["groupId"] == "fixture-fallback")
+    # The unavailable first member cannot read images. The ready one can,
+    # but has a smaller output ceiling.
+    _image_router(authority, [group])
+    beta = next(d for d in authority["deployments"] if d["deploymentId"] == "fixture-beta")
+    beta["limits"]["maxOutputTokens"] = 10
+
+    def only_beta(member: Json) -> bool:
+        return member["deploymentId"] == "fixture-beta"
+
+    image = {"type": "input_image", "source": {"type": "url", "url": "https://example.invalid/i"}}
+    async with ManagedEngine(credentials={"OPENAI_API_KEY": "fixture"}) as engine:
+        monkeypatch.setattr(engine, "deployment_ready", only_beta)
+        for model in ("fixture-fallback", "fixture-keyed"):
+            with pytest.raises(FidelityError) as refused:
+                await engine.create(
+                    {
+                        "model": model,
+                        "input": [{"type": "message", "role": "user", "content": [image]}],
+                        "maxOutputTokens": 11,
+                    }
+                )
+            assert [issue.path for issue in refused.value.issues] == ["$.maxOutputTokens"]
+
+
+async def test_model_group_answers_with_a_keyed_candidates_refusal_not_an_unavailable_model(
+    authority: Json, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Alpha cannot read images and beta can; only alpha has keys.
+    groups = authority["deploymentGroups"][:2]
+    for group, identity in zip(groups, ("fixture-text-only", "fixture-reader"), strict=True):
+        group["canonicalModelId"] = identity
+    _image_router(authority, groups)
+    request: Json = {
         "model": "fixture-keyed",
         "input": [
             {
@@ -1474,6 +1506,14 @@ async def test_model_group_answers_with_a_keyed_candidates_refusal_not_an_unavai
             await engine.create(request)
         assert not (isinstance(refused.value, GatewayError) and refused.value.kind == "NotFound")
         assert "image" in str(refused.value)
+        request["input"][0]["content"][0] = {
+            "type": "input_file",
+            "source": {"type": "file_id", "fileId": "file-private"},
+        }
+        with pytest.raises(FidelityError) as file_refusal:
+            await engine.create(request)
+        assert any("file reference" in issue.feature for issue in file_refusal.value.issues)
+        assert "file-private" not in str(file_refusal.value)
         # With no keyed candidate the model is unavailable.
         monkeypatch.setattr(engine, "deployment_ready", none)
         with pytest.raises(GatewayError) as unavailable:
@@ -2005,7 +2045,7 @@ async def test_responses_custom_carrier_follows_the_member_approval_on_both_turn
     member = authority["deployments"][0]
     group["clientDialectId"] = "openai.responses"
     group["operations"] = [on_responses(single_wire_operation(group))]
-    member["operations"].append(on_responses(member["operations"][0]))
+    member["operations"] = [on_responses(member["operations"][0])]
     if provider_state:
         group["continuationPolicyId"] = "preserve-provider-state"
         member["operations"][-1]["continuationPolicyId"] = "preserve-provider-state"
@@ -2040,6 +2080,7 @@ async def test_responses_custom_carrier_follows_the_member_approval_on_both_turn
                 "object": "response",
                 "status": "completed",
                 "output": [native] if len(sent) == 1 else [],
+                "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2},
             },
         )
 
@@ -2132,12 +2173,19 @@ async def test_custom_carrier_requires_a_permitted_translation(authority: Json, 
         async with ManagedEngine(
             credentials={"OPENAI_API_KEY": "fixture"}, http_client=client
         ) as engine:
+            request = {"model": "fixture-alpha", "input": "save", "tools": [tool]}
+            if case == "implicit":
+                implicit = await engine.create(request, CallOptions())
+                explicit = await engine.create(request, CallOptions(fidelity="best_effort"))
+                assert getattr(implicit, "_fidelity") == getattr(explicit, "_fidelity")
+                assert len(sent) == 2
+                assert all(
+                    json.loads(call.content)["tools"][0]["type"] == "function" for call in sent
+                )
+                return
             options = CallOptions(fidelity="strict" if case == "strict" else "best_effort")
             with pytest.raises(FidelityError) as error:
-                await engine.create(
-                    {"model": "fixture-alpha", "input": "save", "tools": [tool]},
-                    CallOptions() if case == "implicit" else options,
-                )
+                await engine.create(request, options)
     assert any(issue.path.startswith("$.tools") for issue in error.value.issues)
     assert not sent
 
@@ -2342,6 +2390,81 @@ async def test_compiled_observer_reports_canonical_stages_without_auth_and_survi
     assert seen[1]["request"]["model"] == "fixture-alpha"
     assert seen[-1]["result"]["responses"][0]["output"]
     assert "fixture-secret-auth" not in json.dumps(seen)
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize(
+    ("same_origin", "role", "replay_field"),
+    [(True, "system", "reasoning"), (False, "developer", "reasoning_content")],
+)
+async def test_chat_instruction_and_replay_conventions_follow_the_serving_origin(
+    authority: Json, stream: bool, same_origin: bool, role: str, replay_field: str
+) -> None:
+    deployment = authority["deployments"][0]
+    credential = deployment["credentialResolverRef"]["reference"]
+    origin = deployment["providerApiOrigin"] if same_origin else "https://other.invalid"
+    sent: list[Json] = []
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        if not stream:
+            return completion_response(request)
+        choice = {"index": 0, "delta": {"content": "ready"}, "finish_reason": "stop"}
+        event = json.dumps({"id": "native-fixture", "choices": [choice]})
+        return httpx2.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            text=f"data: {event}\n\ndata: [DONE]\n\n",
+        )
+
+    async with (
+        httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client,
+        ManagedEngine(credentials={credential: "fixture"}, http_client=client) as engine,
+    ):
+        # A provider can serve Chat on a second API with its own conventions.
+        engine.facts["openAiCompatibleHosts"].append(
+            {
+                "providerId": deployment["providerId"],
+                "origin": origin,
+                "instructionsRole": "system",
+                "reasoningReplayField": "reasoning",
+            }
+        )
+        request: Json = {
+            "model": "fixture-alpha",
+            "instructions": "Be brief.",
+            "input": [
+                {"type": "message", "role": "user", "content": "Hi"},
+                {
+                    "type": "reasoning",
+                    "assistantMessageId": "a",
+                    "content": [{"type": "reasoning_text", "text": "thought"}],
+                    "summary": [],
+                },
+                {
+                    "type": "function_call",
+                    "assistantMessageId": "a",
+                    "callId": "call_1",
+                    "callIdSource": "provider",
+                    "name": "lookup",
+                    "arguments": "{}",
+                },
+                {"type": "function_call_output", "callId": "call_1", "output": "found"},
+            ],
+        }
+        if stream:
+            events = [event async for event in engine.stream(request)]
+            response = events[-1].response
+            assert response is not None
+        else:
+            response = await engine.create(request)
+        assert output_text(response) == "ready"
+    [body] = sent
+    assert body["messages"][0] == {"role": role, "content": "Be brief."}
+    replay = body["messages"][2]
+    assert replay[replay_field] == "thought"
+    assert {"reasoning", "reasoning_content"}.intersection(replay) == {replay_field}
+    assert replay["tool_calls"][0]["id"] == body["messages"][3]["tool_call_id"] == "call_1"
 
 
 async def test_reviewed_tenant_slots_and_native_model_path_are_bound_before_dispatch(
@@ -2996,3 +3119,115 @@ async def test_sdk_run_early_return_closes_native_body_immediately(authority: Js
                 break
         await cast(AsyncGenerator[Any, None], stream).aclose()
         assert closed.is_set()
+
+
+async def test_member_without_streaming_refuses_delivery_before_local_effort(
+    authority: Json,
+) -> None:
+    operation = authority["deployments"][0]["operations"][0]
+    operation["effectiveBehaviorBindings"] = [
+        binding
+        for binding in operation["effectiveBehaviorBindings"]
+        if binding["behaviorContractId"] != "behavior.openai.chat-completions.streaming.v1"
+    ]
+    request: Json = {
+        "model": "fixture-alpha",
+        "input": "hello",
+        "stream": True,
+        "reasoning": {"effort": "medium"},
+    }
+
+    def unexpected(_: httpx2.Request) -> httpx2.Response:
+        pytest.fail("incompatible request was dispatched")
+
+    async with (
+        httpx2.AsyncClient(transport=httpx2.MockTransport(unexpected)) as client,
+        ManagedEngine(credentials={"OPENAI_API_KEY": "fixture"}, http_client=client) as engine,
+    ):
+        with pytest.raises(FidelityError) as error:
+            await drain(engine.stream(request))
+        assert error.value.issues[0].path == "$.stream"
+
+
+@pytest.mark.parametrize("policy", ["strict", "best_effort"])
+@pytest.mark.parametrize("control", ["disabled", "redacted"])
+async def test_stream_refusal_comes_from_the_ready_member_before_reasoning(
+    authority: Json, monkeypatch: pytest.MonkeyPatch, control: str, policy: FidelityPolicy
+) -> None:
+    # Alpha cannot fit the output. Beta fits it but cannot stream. Neither
+    # can preserve the reasoning request, even with buffered delivery.
+    alpha, beta = authority["deployments"][:2]
+    alpha["limits"]["maxOutputTokens"] = 10
+    for operation in beta["operations"]:
+        operation["effectiveBehaviorBindings"] = [
+            binding
+            for binding in operation["effectiveBehaviorBindings"]
+            if binding["behaviorContractId"] != "behavior.openai.chat-completions.streaming.v1"
+        ]
+    request: Json = {"model": "fixture-fallback", "input": "hello", "maxOutputTokens": 11}
+    if control == "disabled":
+        request["reasoning"] = {"effort": "none"}
+    else:
+        request["input"] = [
+            {
+                "type": "reasoning",
+                "id": "rs_history",
+                "assistantMessageId": "assistant",
+                "content": [],
+                "summary": [],
+                "providerState": [{"type": "anthropic.redacted_thinking", "data": "fixture"}],
+            },
+            {"type": "message", "role": "user", "content": "hello"},
+        ]
+
+    def unexpected(_: httpx2.Request) -> httpx2.Response:
+        pytest.fail("incompatible request was dispatched")
+
+    def only_beta(member: Json) -> bool:
+        return member["deploymentId"] == beta["deploymentId"]
+
+    async with (
+        httpx2.AsyncClient(transport=httpx2.MockTransport(unexpected)) as client,
+        ManagedEngine(credentials={"OPENAI_API_KEY": "fixture"}, http_client=client) as engine,
+    ):
+        monkeypatch.setattr(engine, "deployment_ready", only_beta)
+        options = CallOptions(fidelity=policy)
+        with pytest.raises(FidelityError) as error:
+            await drain(engine.stream(request, options))
+        assert [issue.path for issue in error.value.issues] == ["$.stream"]
+        with pytest.raises((FidelityError, GatewayError), match="reasoning"):
+            await engine.create(request, options)
+
+
+@pytest.mark.parametrize("policy", ["strict", "best_effort"])
+@pytest.mark.parametrize("requires_choice", [True, False])
+async def test_chat_without_a_custom_carrier_identifies_the_declaration(
+    authority: Json, policy: FidelityPolicy, requires_choice: bool
+) -> None:
+    operation = authority["deployments"][0]["operations"][0]
+    operation["fidelityAdmission"]["degradationDecisions"] = []
+    operation["requiresExplicitToolChoice"] = requires_choice
+    request: Json = {
+        "model": "fixture-alpha",
+        "input": "Edit the file.",
+        "tools": [
+            {"type": "function", "name": "lookup", "parameters": {"type": "object"}},
+            {"type": "custom", "name": "patch"},
+        ],
+    }
+
+    def unexpected(_: httpx2.Request) -> httpx2.Response:
+        pytest.fail("unsupported tool reached the host")
+
+    async with (
+        httpx2.AsyncClient(transport=httpx2.MockTransport(unexpected)) as client,
+        ManagedEngine(credentials={"OPENAI_API_KEY": "fixture"}, http_client=client) as engine,
+    ):
+        with pytest.raises(FidelityError) as caught:
+            await engine.create(request, CallOptions(fidelity=policy))
+    (issue,) = caught.value.issues
+    if requires_choice:
+        assert issue.path == "$.toolChoice"
+    else:
+        assert issue.path == "$.tools[1]"
+        assert "custom" in issue.feature

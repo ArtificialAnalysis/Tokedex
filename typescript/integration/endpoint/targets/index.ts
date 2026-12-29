@@ -14,19 +14,11 @@ import { assertTargetKind } from "./capabilities.ts";
  * Each public driver is imported when its kind is requested. Worker launch
  * composition belongs to the app endpoint entry, not this dispatcher.
  */
-type CompiledTarget = Awaited<ReturnType<typeof startCompiledClientTargetType>>;
 import type { Target, TargetOptions } from "./types.ts";
-import type { startCompiledClientTarget as startCompiledClientTargetType } from "./compiled-client.ts";
-
-function startTarget(
-  kind: "compiled-client",
-  options?: TargetOptions,
-): Promise<CompiledTarget>;
-function startTarget(kind: string, options?: TargetOptions): Promise<Target>;
 async function startTarget(
   kind: string,
   options: TargetOptions = {},
-): Promise<Target | CompiledTarget> {
+): Promise<Target> {
   switch (assertTargetKind(kind)) {
     case "worker":
     case "worker-compiled":
@@ -41,11 +33,6 @@ async function startTarget(
       const { startCompiledGatewayTarget } =
         await import("./gateway-compiled.ts");
       return startCompiledGatewayTarget(options);
-    }
-    case "compiled-client": {
-      const { startCompiledClientTarget } =
-        await import("./compiled-client.ts");
-      return startCompiledClientTarget(options);
     }
     default:
       throw new Error(`unreachable target kind ${kind}`);

@@ -30,7 +30,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { ControlAuditAction, ControlChangedField, ControlEventResource, ControlEventSource, ControlStagedChange } from '@tokedex/gateway-dashboard/control-events';
-import { GatewayError, type EnvSource } from '@tokedex/engine';
+import type { EnvSource } from '@tokedex/engine';
 import {
   AccessRecordConflictError,
   AccessStoreUnavailableError,
@@ -1098,12 +1098,12 @@ export function createAccessService(options: AccessServiceOptions): AccessServic
         { prepare, persist, activate },
       );
     }
-    const done = staged as StagedTx<R> | undefined;
+    const done = staged;
     if (done === undefined) throw new Error('an access mutation completed without a plan');
     for (const effect of done.effects) {
       void Promise.resolve().then(effect).catch((error: unknown) => warn(`[tokedex] an access mutation's follow-up failed: ${describeError(error)}`));
     }
-    const change = landed as AccessCommitChange | undefined;
+    const change = landed;
     if (change !== undefined) {
       for (const listener of commitListeners) {
         void Promise.resolve().then(() => listener(change)).catch((error: unknown) => warn(`[tokedex] a follower of access commits failed: ${describeError(error)}`));

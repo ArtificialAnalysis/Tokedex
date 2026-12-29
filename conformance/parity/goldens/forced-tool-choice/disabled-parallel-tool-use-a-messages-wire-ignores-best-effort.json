@@ -10,7 +10,7 @@
           "content-type": "application/json",
           "authorization": "Bearer $api-key",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-provider": "makora"
+          "x-tokedex-provider": "alibaba"
         },
         "body": {
           "model": "qwen/qwen4-35b-a3b",
@@ -47,11 +47,11 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "makora-messages--Qwen/Qwen4-35B-A3B--default",
+          "x-tokedex-deployment": "alibaba-messages--qwen4-35b-a3b--default",
           "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.tools.parallel_false_unhonoured\",\"path\":\"$.parallelToolCalls\",\"feature\":\"disabled parallel tool use\",\"action\":\"forward_unhonoured\",\"source\":\"tools.parallel_false_ignored\",\"target\":\"unchanged\",\"reason\":\"The model takes this control on the wire but does not honour it, so it is sent unchanged without its guarantee.\",\"providerProfileId\":\"anthropic:messages\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
-          "x-tokedex-model": "Qwen/Qwen4-35B-A3B",
-          "x-tokedex-provider": "makora",
+          "x-tokedex-model": "qwen4-35b-a3b",
+          "x-tokedex-provider": "alibaba",
           "x-tokedex-strategy": "routing.ordered.v1"
         },
         "body": {
@@ -78,9 +78,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://inference.makora.com/v1/messages",
+      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
       "body": {
-        "model": "Qwen/Qwen4-35B-A3B",
+        "model": "qwen4-35b-a3b",
         "messages": [
           {
             "role": "user",
@@ -143,5 +143,5 @@
       }
     }
   },
-  "caseDigest": "03382ebdf8ccc5591c55c158cb3a526ea6bf1f1d42d56dc7e20c631acddae20d"
+  "caseDigest": "cb3efdb43bd13d044495bf823ec50bb1af503ae118e544c060b03c59e7f833c1"
 }

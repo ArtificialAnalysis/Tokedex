@@ -987,6 +987,39 @@ fn anthropic_manual_alias_uses_reviewed_tiers_and_adaptive_requires_disclosure()
 }
 
 #[test]
+fn adaptive_thinking_above_the_budget_ladder_must_keep_the_output_effort() {
+    let mut policy = NativePolicy {
+        messages_wire: Some(json!({
+            "thinkingBlock": "accepted", "adaptiveThinking": "absent", "outputEffort": "accepted"
+        })),
+        ..policy("anthropic.messages")
+    };
+    for effort in ["xhigh", "max"] {
+        let mut request = json!({
+            "model": "fixture-model", "input": "ordinary", "fidelity": "strict",
+            "maxOutputTokens": 4096, "reasoning": {"mode": "adaptive", "effort": effort}
+        });
+        assert!(encode_request(&request, &policy).is_err());
+        request["fidelity"] = json!("best_effort");
+        for (limit, budget) in [(4096, 1024), (6000, 4096), (32768, 16384)] {
+            request["maxOutputTokens"] = json!(limit);
+            let body = encode_request(&request, &policy).unwrap();
+            assert_eq!(body["output_config"]["effort"], effort);
+            assert_eq!(
+                body["thinking"],
+                json!({"type":"enabled","budget_tokens":budget})
+            );
+        }
+        request["maxOutputTokens"] = json!(1024);
+        assert!(encode_request(&request, &policy).is_err());
+        request["maxOutputTokens"] = json!(4096);
+        policy.messages_wire.as_mut().unwrap()["outputEffort"] = json!("absent");
+        assert!(encode_request(&request, &policy).is_err());
+        policy.messages_wire.as_mut().unwrap()["outputEffort"] = json!("accepted");
+    }
+}
+
+#[test]
 fn a_budget_beside_an_effort_goes_out_as_adaptive_thinking_where_the_host_refuses_the_pair() {
     use tokedex_core::ir::CanonicalResponseRequest;
     let takes_pair = json!({"midConversationSystem":"accepted","thinkingBlock":"accepted","adaptiveThinking":"accepted","outputEffort":"accepted","disabledThinking":"accepted"});
@@ -1076,8 +1109,9 @@ fn a_budget_beside_an_effort_goes_out_as_adaptive_thinking_where_the_host_refuse
 fn an_anthropic_output_config_without_an_encoded_effort_is_still_refused() {
     let policy = policy("anthropic.messages");
     for config in [
-        json!({"format":{"type":"json_schema","schema":{"type":"object"}}}),
+        json!({"format":{"type":"json_schema","schema":{"type":"object"}},"effort":"high"}),
         json!({"effort":"high"}),
+        json!("high"),
     ] {
         let request = json!({"model":"invented","input":"hi","maxOutputTokens":64,
             "providerOptions":{"anthropic":{"outputConfig":config}}});
@@ -1603,10 +1637,6 @@ fn mistral_refuses_unknown_malformed_built_in_tool_and_signed_chunks() {
         (json!([{"type":"text"}]), ".text: expected string"),
         (json!([{"type":"text","text":7}]), ".text: expected string"),
         (
-            json!([{"type":"text","text":"ok","extra":true}]),
-            ".extra: not a field of this Mistral chunk",
-        ),
-        (
             json!([{"type":"thinking","thinking":"flat"}]),
             ".thinking: expected a chunk list",
         ),
@@ -1617,10 +1647,6 @@ fn mistral_refuses_unknown_malformed_built_in_tool_and_signed_chunks() {
         (
             json!([{"type":"thinking","thinking":[],"closed":"yes"}]),
             ".closed: expected a boolean",
-        ),
-        (
-            json!([{"type":"thinking","thinking":[],"extra":1}]),
-            ".extra: not a field",
         ),
         (
             json!([think(&["ok"]), {"type":"thinking","thinking":[{"type":"reference","reference_ids":[1]}]}]),
@@ -1635,10 +1661,6 @@ fn mistral_refuses_unknown_malformed_built_in_tool_and_signed_chunks() {
             "unsupported Mistral thinking chunk \"image_url\"",
         ),
         (
-            json!([{"type":"thinking","thinking":[{"type":"text","text":"a","extra":1}]}]),
-            ".extra: not a field",
-        ),
-        (
             json!([{"type":"thinking","thinking":[{"type":"text","text":"t"}],"signature":"sig-abc"}, text("a")]),
             "[0].signature: a signed Mistral thinking chunk cannot be replayed",
         ),
@@ -1647,6 +1669,28 @@ fn mistral_refuses_unknown_malformed_built_in_tool_and_signed_chunks() {
         assert!(buffered.contains(pattern), "{buffered} lacks {pattern}");
         let stream = streamed(&[json!({"content":content})], "stop").unwrap_err();
         assert!(stream.contains(pattern), "{stream} lacks {pattern}");
+    }
+}
+
+#[test]
+fn mistral_notes_a_chunk_member_nobody_has_named() {
+    for (chunk, path) in [
+        (json!({"type":"text","text":"ok","extra":true}), "extra"),
+        (json!({"type":"thinking","thinking":[],"extra":1}), "extra"),
+        (
+            json!({"type":"thinking","thinking":[{"type":"text","text":"a","extra":1}]}),
+            "thinking[*].extra",
+        ),
+    ] {
+        for response in [
+            completion(json!({"content":[chunk]}), &mistral(), "stop").unwrap(),
+            streamed(&[json!({"content":[chunk]})], "stop").unwrap(),
+        ] {
+            assert_eq!(
+                response["extensions"]["tokedex.answer"],
+                json!({"unknown_members":[format!("$.choices[*].message.content[*].{path}")]})
+            );
+        }
     }
 }
 
@@ -1983,16 +2027,8 @@ fn mistral_refuses_what_its_request_schema_has_no_field_for() {
             "$.providerOptions.other.mistral.store_hint: request field store_hint",
         ),
         (
-            json!({"input":[{"type":"message","role":"user","name":"ana","content":"Hi"}]}),
-            "$.input[0].name: message name",
-        ),
-        (
             json!({"input":[{"type":"message","role":"assistant","assistantMessageId":"a1","content":[{"type":"refusal","refusal":"No."}]}]}),
             "$.input[0].content: assistant refusal",
-        ),
-        (
-            json!({"input":[{"type":"message","role":"assistant","assistantMessageId":"a1","name":"bot","content":"ok"}]}),
-            "$.input[0].name: assistant message name",
         ),
         (
             json!({"input":[{"type":"function_call","assistantMessageId":"a1","callId":"call_1","callIdSource":"provider","name":"lookup","arguments":"{}","providerState":[{"type":"google.thought_signature","signature":"c2ln","encoding":"base64"}]}]}),
@@ -2664,24 +2700,38 @@ fn google_provider_parts_and_usage_obey_the_native_gateway_contract() {
         ])
     );
     for invalid in [
-        json!({"extra":1}),
         json!({"promptTokensDetails":"invalid"}),
         json!({"serviceTier":""}),
         json!({"totalTokenCount":1,"thoughtsTokenCount":2}),
-        Value::Null,
+        json!("invalid"),
+        json!([]),
     ] {
         packet["usageMetadata"] = invalid;
         assert!(decode_response(&packet, &policy, "fixture").is_err());
     }
+    // Counts nobody has named are left out, and no counts at all are unknown.
+    for uncounted in [json!({"extra":1}), Value::Null] {
+        packet["usageMetadata"] = uncounted;
+        let response = decode_response(&packet, &policy, "fixture").unwrap();
+        assert!(response.get("usage").is_none_or(Value::is_null));
+        assert!(!response.to_string().contains("extra"));
+    }
     packet["usageMetadata"] = json!({});
     for invalid in [
-        json!({"text":"ok","unexpected":true}),
+        json!({"unexpected":true}),
         json!({"functionCall":{"id":"","name":"lookup"}}),
         json!({"text":"ok","functionCall":{"name":"lookup"}}),
     ] {
         packet["candidates"][0]["content"]["parts"][1] = invalid;
         assert!(decode_response(&packet, &policy, "fixture").is_err());
     }
+    // A member nobody has named beside text that is served is noted.
+    packet["candidates"][0]["content"]["parts"][1] = json!({"text":"ok","unexpected":true});
+    let response = decode_response(&packet, &policy, "fixture").unwrap();
+    assert_eq!(
+        response["extensions"]["tokedex.answer"],
+        json!({"unknown_members":["$.candidates[*].content.parts[*].unexpected"]})
+    );
 }
 
 #[test]
@@ -2729,6 +2779,17 @@ fn gemini_models_reviewed_as_refusing_penalties_or_logprobs_are_refused_before_d
                 vec![]
             },
             "{model}"
+        );
+        // A penalty of zero asks for nothing, so the request goes without it.
+        let none = json!({"model":model,"input":"hi","presencePenalty":0,"frequencyPenalty":0.0});
+        assert!(refused_paths(none.clone()).is_empty());
+        let google = NativePolicy {
+            model: model.into(),
+            ..policy("google.generate-content")
+        };
+        assert_eq!(
+            encode_request(&none, &google).unwrap(),
+            encode_request(&json!({"model":model,"input":"hi"}), &google).unwrap()
         );
         assert_eq!(
             refused_paths(
@@ -2963,4 +3024,126 @@ fn reasoning_disclosures_use_closed_values_and_the_effective_group_controls() {
     )
     .unwrap();
     assert!(dropped.reason.ends_with("Effective provider default."));
+}
+
+#[test]
+fn responses_provider_fields_do_not_enter_tool_history() {
+    let private = json!({"turn_id":"provider-only"});
+    let raw = json!({"id":"native","model":"upstream","status":"completed","created_at":1,"output":[
+        {"type":"message","id":"message","role":"assistant","phase":"commentary","content":[{"type":"output_text","text":"reading","annotations":[]}],"metadata":private,"internal_chat_message_metadata_passthrough":private},
+        {"type":"function_call","name":"read","id":"item","call_id":"call","arguments":"{}","metadata":private,"internal_chat_message_metadata_passthrough":private}
+    ]});
+    let result = decode_response(&raw, &policy("openai.responses"), "upstream").unwrap();
+    assert_eq!(result["output"][0]["phase"], "commentary");
+    assert_eq!(result["output"][1]["callId"], "call");
+    assert!(!result["output"].to_string().contains("provider-only"));
+}
+
+#[test]
+fn responses_provider_fields_on_custom_input_keep_the_item_identity() {
+    let mut decoder = NativeStreamDecoder::new(policy("openai.responses"), "upstream".into());
+    decoder.push(&json!({"type":"response.created","response":{"id":"native","created_at":1,"model":"upstream","status":"in_progress","output":[]}})).unwrap();
+    for (kind, field, key) in [("delta", "delta", "delta"), ("done", "input", "value")] {
+        let raw = json!({"type":format!("response.custom_tool_call_input.{kind}"),"item_id":"item","call_id":"call","output_index":0,field:"a\nb"});
+        let events = decoder.push(&raw).unwrap();
+        let event = events.last().unwrap();
+        assert_eq!(event["itemId"], "item");
+        assert_eq!(event[key], "a\nb");
+        assert!(event.get("callId").is_none());
+        CanonicalStreamEvent::from_value(event.clone()).unwrap();
+    }
+}
+
+#[test]
+fn responses_provider_fields_null_optional_identity_and_explicit_completion() {
+    let mut raw = json!({"id":"native","model":"upstream","created_at":1,"status":"completed","output":[],"user":null,"previous_response_id":null,"incomplete_details":null});
+    let decode =
+        |value: &Value| decode_response(value, &policy("openai.responses"), "upstream").unwrap();
+    let record = decode(&raw);
+    assert!(record.get("user").is_none());
+    assert!(record.get("previousResponseId").is_none());
+    assert_eq!(record.get("incompleteDetails"), Some(&Value::Null));
+    raw["previous_response_id"] = json!("prior");
+    raw["user"] = json!("user-fixture");
+    let record = decode(&raw);
+    assert_eq!(record["previousResponseId"], "prior");
+    assert_eq!(record["user"], "user-fixture");
+}
+
+#[test]
+fn reject_unencodable_state_and_formats_before_fidelity_admission() {
+    use tokedex_codecs::canonical::analyze_native_request;
+    use tokedex_core::ir::{CanonicalResponseRequest, Fidelity};
+    for policy in ["strict", "best_effort"] {
+        let compact = CanonicalResponseRequest::from_value(json!({
+            "model":"invented", "input":[{"type":"compaction","assistantMessageId":"assistant","encryptedContent":"opaque"}],
+            "fidelity":policy,
+        }))
+        .unwrap();
+        for (provider, dialect) in [
+            ("openai", "openai.chat-completions"),
+            ("anthropic", "anthropic.messages"),
+            ("google", "google.generate-content"),
+        ] {
+            let report = analyze_native_request(provider, dialect, &compact).unwrap();
+            assert_eq!(report.fidelity, Fidelity::Unsupported, "{dialect} {policy}");
+            assert!(report.issues.iter().any(|issue|issue.path=="$.input[0]" && issue.feature.contains("compaction")));
+        }
+        let object=CanonicalResponseRequest::from_value(json!({
+            "model":"invented","input":"fixture","fidelity":policy,"text":{"format":{"type":"json_object"}},
+        })).unwrap();
+        let report = analyze_native_request("anthropic", "anthropic.messages", &object).unwrap();
+        assert_eq!(report.fidelity, Fidelity::Unsupported);
+        assert!(
+            report
+                .issues
+                .iter()
+                .any(|issue| issue.path == "$.text.format")
+        );
+    }
+}
+
+#[test]
+fn xai_owns_its_document_calls_and_leaves_caller_tools_addressable() {
+    let mut p = policy("openai.responses");
+    p.provider = "xai".into();
+    let raw = json!({"id":"native","status":"completed","output":[
+        {"type":"custom_tool_call","id":"ctc_pdf","call_id":"page","name":"pdf_browse","input":"1","status":"completed"},
+        {"type":"reasoning","id":"tco_pdf","summary":[],"content":[{"type":"reasoning_text","text":"page text"}]},
+        {"type":"reasoning","id":"tco_other","summary":[]},
+        {"type":"function_call","name":"read","id":"item","call_id":"call","arguments":"{}"}
+    ]});
+    let response = decode_response(&raw, &p, "public").unwrap();
+    assert_eq!(response["output"].as_array().unwrap().len(), 2);
+    assert_eq!(response["output"][0]["id"], "rs_xai_tco_other");
+    assert_eq!(response["output"][1]["callId"], "call");
+    assert_eq!(
+        response["extensions"],
+        json!({"xai.responses":{"serverSideToolCalls":[{"id":"ctc_pdf","callId":"page","name":"pdf_browse","input":"1","status":"completed","output":"page text"}]}})
+    );
+    let mut decoder = NativeStreamDecoder::new(p, "public".into());
+    for (index, item) in raw["output"].as_array().unwrap().iter().enumerate() {
+        for kind in ["response.output_item.added", "response.output_item.done"] {
+            let events = decoder
+                .push(&json!({"type":kind,"item":item,"output_index":index}))
+                .unwrap();
+            if index < 2 {
+                assert!(events.is_empty());
+            } else {
+                assert_eq!(events[0]["outputIndex"], index - 2);
+            }
+        }
+    }
+    assert!(decoder.push(&json!({"type":"response.custom_tool_call_input.done","item_id":"ctc_pdf","output_index":0,"input":"1"})).unwrap().is_empty());
+    let terminal = decoder
+        .push(&json!({"type":"response.completed","response":raw}))
+        .unwrap();
+    assert_eq!(
+        terminal[0]["response"]["output"][0]["id"],
+        "rs_xai_tco_other"
+    );
+    assert_eq!(
+        terminal[0]["response"]["extensions"],
+        response["extensions"]
+    );
 }

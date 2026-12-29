@@ -1,0 +1,92 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "switched-provider/reasoning-claude-signed-moves-to-azure-strict-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "azure",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "openai/gpt-5.5",
+          "store": false,
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          ],
+          "input": [
+            {
+              "role": "user",
+              "content": "Look it up."
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_first",
+              "summary": [
+                {
+                  "type": "summary_text",
+                  "text": "A first thought."
+                }
+              ],
+              "encrypted_content": "tokedex.anthropic-thinking.v1:U0lHTkVEQllUSEVGSVJTVA=="
+            },
+            {
+              "type": "function_call",
+              "call_id": "call_first",
+              "name": "lookup",
+              "arguments": "{\"key\":\"a\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_first",
+              "output": "found"
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "the conversation history carries signed reasoning this model cannot take, such as thinking another model produced; remove those reasoning blocks from the history",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "the conversation history carries signed reasoning this model cannot take, such as thinking another model produced; remove those reasoning blocks from the history",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "3b99869882dc1a198ddcf5373cb0f807cc1ae3a4002c8893c0c28851ce03c9a7"
+}

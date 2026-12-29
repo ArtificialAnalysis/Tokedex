@@ -7,6 +7,9 @@ license.workspace = true
 repository.workspace = true
 description = "Anthropic Messages provider for Tokedex."
 
+[lints]
+workspace = true
+
 [dependencies]
 tokedex-core = { workspace = true, features = ["provider-http"] }
 tokedex-codecs = { workspace = true }

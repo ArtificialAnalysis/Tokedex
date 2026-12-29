@@ -1,8 +1,8 @@
 import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FALLBACK_DASHBOARD_HTML } from '../dist/fallback.js';
-import { DOCUMENTATION_MANIFEST } from '../dist/documentation.js';
+import { FALLBACK_DASHBOARD_HTML } from '../src/fallback.ts';
+import { DOCUMENTATION_MANIFEST } from '../src/documentation.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const source = join(root, 'frontend', 'out');

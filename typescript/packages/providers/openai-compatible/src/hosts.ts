@@ -107,7 +107,7 @@ export interface OpenAiCompatibleHost {
   /**
    * The host's complete Chat request property list; its schemas refuse any
    * other field. It also refuses an inline PDF, non-text system content,
-   * message names, assistant refusals and names, and tool-call `providerState`.
+   * assistant refusals and tool-call `providerState`, and is sent no message name.
    */
   readonly requestFields?: readonly string[];
 }
@@ -710,21 +710,24 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     slots: Object.freeze({ resource: Object.freeze({ kind: 'host-label', pattern: '^[a-z0-9][a-z0-9-]{1,62}$' }) }),
     slotResolverRefs: Object.freeze({ resource: Object.freeze({ kind: 'environment', reference: 'AZURE_RESOURCE_NAME' }) }),
   }),
-  // https://docs.databricks.com/aws/en/generative-ai/external-models/external-models-tutorial: Model Serving's
-  // unified OpenAI-compatible API, with base_url https://<workspace-name>.cloud.databricks.com/serving-endpoints and
-  // the serving endpoint's name as the model. That page is marked legacy and shows an external-model endpoint; the
-  // endpoint recording on the hosted endpoint is this route's evidence. AWS workspaces only: the slot is the
-  // workspace's instance name (its own host label), so the host stays under cloud.databricks.com.
-  // Its foundation models list their public pay-per-token endpoint names at
-  // https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models.
+  // https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models: the AI gateway's
+  // OpenAI-compatible Chat API at https://<workspace-name>.cloud.databricks.com/ai-gateway/mlflow/v1, on the
+  // host, token and model names of the Messages row. It takes a Unity Catalog model service's name
+  // (`system.ai.<model>`). The older /serving-endpoints route took serving endpoint names; the gateway refused
+  // one with a 403 on 2026-12-28 ("is no longer available. Use Unity Catalog model services."). AWS workspaces
+  // only: the slot is the workspace's instance name (its own host label), so the host stays under
+  // cloud.databricks.com.
   Object.freeze({
     providerId: 'databricks',
     displayName: 'Databricks',
     catalogueAdmission: true,
     origin: 'https://{instance}.cloud.databricks.com',
-    pathPrefix: '/serving-endpoints',
+    pathPrefix: '/ai-gateway/mlflow/v1',
     credential: 'DATABRICKS_API_KEY',
     reasoningReplayField: 'reasoning_content',
+    // On 2026-12-28 a `required` choice with thinking on returned text and no call (200); effort `none` made
+    // the call. A named choice was honoured with thinking on, so it is sent as asked.
+    requiredToolChoiceRequiresReasoningOff: true,
     slots: Object.freeze({ instance: Object.freeze({ kind: 'host-label', pattern: '^[a-z0-9][a-z0-9-]{1,62}$' }) }),
     slotResolverRefs: Object.freeze({ instance: Object.freeze({ kind: 'environment', reference: 'DATABRICKS_WORKSPACE' }) }),
   }),

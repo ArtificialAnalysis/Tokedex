@@ -1,4 +1,4 @@
-import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
+import { memberSlice, singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { getCompiledProviderConfiguration } from "@tokedex/provider-runtime-assets/compiled-runtime-authority";
@@ -46,13 +46,14 @@ test("offline public text/stream inventory covers every reviewed public Group de
   assert.deepEqual(first, second);
   const expected = COMPILED_PROVIDER_CONFIGURATION.deploymentGroups
     .filter((group) => group.enabled && group.discovery.listed
-      && REVIEWED_CLIENT_DIALECTS.includes(group.clientDialectId)
-      && SUPPORTED_PROVIDER_DIALECTS.includes(singleWireOperation(group).providerDialectId))
+      && REVIEWED_CLIENT_DIALECTS.includes(group.clientDialectId))
     .flatMap((group) => endpointMembers(group).flatMap((deploymentId, _, members) => {
+      const slice = memberSlice(group, COMPILED_PROVIDER_CONFIGURATION.deployments.find((entry) => entry.deploymentId === deploymentId)!);
+      if (!SUPPORTED_PROVIDER_DIALECTS.includes(slice.providerDialectId)) return [];
       const id = keepsGroupId(deploymentId, members) ? group.groupId : `${group.groupId}.${deploymentId}`;
       return [
         `${id}.buffered`,
-        ...singleWireOperation(group).effectiveBehaviorBindings.some((binding) => capabilityByBehavior.get(binding.behaviorContractId) === "streaming.lifecycle")
+        ...slice.effectiveBehaviorBindings.some((binding) => capabilityByBehavior.get(binding.behaviorContractId) === "streaming.lifecycle")
           ? [`${id}.streamed`]
           : [],
       ];
@@ -74,19 +75,24 @@ test("offline public text/stream inventory covers every reviewed public Group de
   }
   for (const groupId of new Set(first.map((cell) => cell.groupId))) {
     const group = COMPILED_PROVIDER_CONFIGURATION.deploymentGroups.find((entry) => entry.groupId === groupId)!;
-    const admitsStreaming = singleWireOperation(group).effectiveBehaviorBindings.some((binding) => capabilityByBehavior.get(binding.behaviorContractId) === "streaming.lifecycle");
     for (const deploymentId of endpointMembers(group)) {
+      const slice = memberSlice(group, COMPILED_PROVIDER_CONFIGURATION.deployments.find((entry) => entry.deploymentId === deploymentId)!);
+      if (!SUPPORTED_PROVIDER_DIALECTS.includes(slice.providerDialectId)) continue;
+      const admitsStreaming = slice.effectiveBehaviorBindings.some((binding) => capabilityByBehavior.get(binding.behaviorContractId) === "streaming.lifecycle");
       assert.deepEqual(first.filter((cell) => cell.deploymentId === deploymentId && cell.groupId === groupId).map((cell) => cell.stream), admitsStreaming ? [false, true] : [false]);
     }
   }
 });
 
 test("a Group on a provider dialect the suite has no fixtures for is skipped by both inventories and named with its reason", () => {
-  const groupId = inventory()[0]!.groupId;
+  const [{ groupId, deploymentId }] = inventory() as [ReturnType<typeof inventory>[number]];
+  const served = COMPILED_PROVIDER_CONFIGURATION.deployments.find((entry) => entry.deploymentId === deploymentId)!;
+  const privateMember = { ...served, deploymentId: "fixture-private", operations: served.operations.map((operation) => ({ ...operation, providerDialectId: "fixture.private-wire" })) };
   const compiled = {
     ...COMPILED_PROVIDER_CONFIGURATION,
+    deployments: [...COMPILED_PROVIDER_CONFIGURATION.deployments, privateMember],
     deploymentGroups: COMPILED_PROVIDER_CONFIGURATION.deploymentGroups.map((group) => (
-      group.groupId === groupId ? { ...group, operations: [{ ...singleWireOperation(group), providerDialectId: "fixture.private-wire" }] } : group
+      group.groupId === groupId ? { ...group, deploymentIds: [privateMember.deploymentId], operations: [{ ...singleWireOperation(group), providerDialectId: "fixture.private-wire" }] } : group
     )),
   };
   assert.deepEqual(createPostSdkOfflinePublicTextStreamInventoryV2(compiled), inventory().filter((cell) => cell.groupId !== groupId));

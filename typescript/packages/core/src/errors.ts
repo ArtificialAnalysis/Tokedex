@@ -1,7 +1,11 @@
 // Errors flow as data internally; classes materialize only at the chat()
 // boundary so user-land `instanceof` still works.
 
-import type { CanonicalNode, CanonicalResponse, FidelityDecision, JsonObject, ModelInvocationResult, ModelStreamEvent, ResponseError, WireExtensions } from './ir/types.js';
+import type { CanonicalNode, JsonObject } from './ir/values.js';
+import type { CanonicalResponse, ModelInvocationResult, ResponseError } from './ir/response.js';
+import type { FidelityDecision } from './ir/fidelity-types.js';
+import type { ModelStreamEvent } from './ir/stream-events.js';
+import { notFoundTarget } from './not-found.js';
 import { fidelityDecisionSchema } from './ir/schemas.js';
 
 /**
@@ -109,6 +113,8 @@ export interface ProviderErrorData {
 
 /** An upstream HTTP error response, scrubbed of credentials and bounded in length. */
 export interface UpstreamErrorBody {
+  /** The full, bounded 404 classification before clipping the diagnostic preview. */
+  readonly notFound?: 'model' | 'unspecified' | 'other';
   /** The upstream HTTP status. */
   readonly status: number;
   /** The response body text, scrubbed, at most `UPSTREAM_ERROR_BODY_MAX_CHARS`. */
@@ -360,10 +366,13 @@ function optionalUpstream(object: object): UpstreamErrorBody | typeof ABSENT | t
   const body = ownString(value, 'body');
   const message = optionalString(value, 'message');
   const truncated = ownValue(value, 'truncated');
+  const notFound = ownValue(value, 'notFound');
+  if (notFound !== ABSENT && notFound !== 'model' && notFound !== 'other' && notFound !== 'unspecified') return INVALID;
   if (status === INVALID || body === INVALID || message === INVALID || (truncated !== ABSENT && truncated !== true)) return INVALID;
   return Object.freeze({
     status, body, ...optionalValue('message', message), ...optionalValue('truncated', truncated),
-  }) as UpstreamErrorBody;
+    ...optionalValue('notFound', notFound),
+  });
 }
 
 function optionalAdmittedFidelity(object: object): FidelityDecision | typeof ABSENT {
@@ -479,7 +488,7 @@ function captureRouterErrorData(value: unknown, ancestors: WeakSet<object>): Rou
     if (kind === 'AllRoutesFailed' && subkind === ABSENT) {
       const attempts = captureAttempts(ownValue(value, 'attempts'), ancestors);
       if (attempts === undefined) return undefined;
-      return Object.freeze({ kind, attempts, message }) as AllRoutesFailedErrorData;
+      return Object.freeze({ kind, attempts, message });
     }
 
     if (kind === 'ToolExecution' && inSubkinds(subkind, TOOL_EXECUTION_ERROR_SUBKINDS)) {
@@ -725,13 +734,11 @@ export function materializeRouterError(data: RouterErrorData): RouterError {
  * The client-facing message for ANY error that reaches a client-facing surface.
  *
  * WHY THIS LIVES IN CORE. This is the single source of truth for "what may a
- * caller be told about a failure". It started as `clientSafeRouterMessage` in
- * the gateway's HTTP envelope, but the STREAM surfaces need the identical rule:
- * the per-dialect SSE self-framers in `@tokedex/codecs` publish a terminal
- * error frame post-first-byte, and they cannot import the gateway. Duplicating
- * the rule is how this bug survived its first fix — the Python port kept a
- * second copy at its stream seam, so the HTTP-seam fix silently did not reach
- * it. One function, imported everywhere, is the fix for that class of drift.
+ * caller be told about a failure". The gateway's HTTP envelope and the STREAM
+ * surfaces need the identical rule: the per-dialect SSE self-framers in
+ * `@tokedex/codecs` publish a terminal error frame post-first-byte, and they
+ * cannot import the gateway. A fix to one copy of the rule would silently miss
+ * another, so every surface imports this function.
  *
  * WHAT IT DROPS. For a `Provider` error, `data.message` is the UPSTREAM's
  * freeform prose, lifted from the provider's HTTP error body, and real providers
@@ -756,8 +763,7 @@ export function materializeRouterError(data: RouterErrorData): RouterError {
  *      Anthropic upstream can return HTTP 200, commit the stream, and only then
  *      send an `event: error` quoting the credential it rejected; the chunk
  *      extractor and provider client preserve that text verbatim. This is the
- *      severe one, and it is why the bound "auth failures are always
- *      pre-first-byte" was wrong.
+ *      severe one: auth failures are not always pre-first-byte.
  *
  * Both are why the non-Router arm below refuses to publish arbitrary exception
  * text either.
@@ -774,10 +780,8 @@ export function materializeRouterError(data: RouterErrorData): RouterError {
  * env-var BINDINGS and never values, and they are what tells an operator what to
  * fix. A `Provider` error may also carry `clientSafeDetail`, a phrase the
  * provider client authored under the narrow contract documented on that field;
- * it is appended verbatim. Dropping ALL prose was over-broad — it erased our own
- * classification along with the upstream's, so a caller could no longer tell a
- * malformed SSE frame from any other ServerError. The field restores that
- * distinction without reopening the untrusted-prose channel.
+ * it is appended verbatim. Without it a caller could not tell a malformed SSE
+ * frame from any other ServerError, and it carries no untrusted prose.
  *
  * OPT-IN UPSTREAM MESSAGE. An embedder that serves its own operator (the
  * self-host gateway, by default) may pass `{ upstreamMessage: true }` to append
@@ -968,7 +972,7 @@ function scrubbedResponseError(error: ResponseError, secrets: ReadonlyArray<stri
 // fields are dynamic JSON, scrubbed keys and values alike.
 function scrubbedExtensions(node: CanonicalNode, secrets: ReadonlyArray<string | undefined>): Pick<CanonicalNode, 'extensions'> {
   if (node.extensions === undefined) return {};
-  return { extensions: Object.fromEntries(Object.entries(node.extensions).map(([dialect, fields]) => [dialect, scrubbedJsonObject(fields, secrets)])) as WireExtensions };
+  return { extensions: Object.fromEntries(Object.entries(node.extensions).map(([dialect, fields]) => [dialect, scrubbedJsonObject(fields, secrets)])) };
 }
 
 // Dynamic JSON scrubbed of every secret. A secret that survives outside a
@@ -1037,6 +1041,7 @@ export function upstreamErrorBody(
   status: number,
   text: string,
   secrets: ReadonlyArray<string | undefined> = [],
+  model?: string,
 ): UpstreamErrorBody {
   const scrub = scrubberFor(secrets);
   const raw = scrub(text);
@@ -1058,6 +1063,7 @@ export function upstreamErrorBody(
   return Object.freeze({
     status,
     body: body.text,
+    ...(status === 404 && model !== undefined ? { notFound: notFoundTarget(text, model) } : {}),
     ...(message !== undefined && message.text !== '' ? { message: message.text } : {}),
     ...(truncated ? { truncated: true as const } : {}),
   });

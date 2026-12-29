@@ -1,4 +1,4 @@
-// OBS0 — control-plane event contract (envelope + strict data variants).
+// Control-plane event contract (envelope + strict data variants).
 //
 // This is a SEPARATE plane from the observability read DTOs: control events are
 // the audit/operational journal of privileged control-plane actions
@@ -6,7 +6,7 @@
 // control event is encoded as a trace, and no `data` variant can carry
 // prompt/response/tool text (see the strict allowlists below).
 //
-// Home rationale (same as observability-dto.ts): these types are PRODUCED by the
+// Home rationale: these types are PRODUCED by the
 // gateway server (the mutation coordinator / event journal) and CONSUMED by the
 // browser dashboard's Events tab and by `tokedexctl` over HTTP.
 // `@tokedex/gateway-dashboard` is already a `workspace:*` dependency of the
@@ -14,10 +14,8 @@
 // shared home — no new dependency edge. Type-only, so it is erased by tsc and
 // safe to `import type` from the served client.
 //
-// CONFORMANCE / OWNERSHIP RULING: the source roadmap frames Rust as the first
-// producer. Per product-owner ruling this is inverted: **TypeScript is the
-// conformance canon and implements first; Rust and Python consume this contract
-// and its vectors.** The envelope itself is language-neutral either way.
+// CONFORMANCE: TypeScript is the canon and implements first; Rust and Python
+// consume this contract and its vectors.
 //
 // EVOLUTION: `schemaVersion` versions the envelope/journal semantics;
 // `eventVersion` versions one `eventType`'s `data` payload. Within a version,
@@ -41,19 +39,17 @@ export type ControlEventSeverity = 'info' | 'warning' | 'error' | 'critical';
 export type ControlEventSource = 'control_http' | 'control_cli' | 'wizard' | 'reconciler' | 'runtime' | 'journal' | 'exporter';
 
 // The EXACT audit-action enum for the current TS standalone control API. Each maps
-// 1:1 to a shipped `/control/*` route (+ retained CLI verb). Reserved names for
-// not-yet-typed operations (`config.replace`,
-// `routing_profile.apply`, `deployment.activate`, `deployment.deactivate`,
-// `deployment.delete`) are documented in the OBS0 doc but deliberately NOT part
-// of this union until the operation exists.
+// 1:1 to a shipped `/control/*` route (+ retained CLI verb). Names reserved for
+// operations that do not exist yet (`config.replace`, `routing_profile.apply`,
+// `deployment.activate`, `deployment.deactivate`, `deployment.delete`) stay out
+// of this union until the operation does.
 //
 // `observability.enable` / `observability.disable` mirror `provider.enable` /
 // `provider.disable`: they audit the one-click server-settings toggle
 // (`PUT /control/observability`) that persists `server.observability.enabled`.
 //
-// `master_key.rotate` is the CLI-only `master-key rotate` verb — it
-// left the reserved list when the operation shipped. It has NO HTTP route by
-// design: rotating requires possession of the store, which is the property that
+// `master_key.rotate` is the CLI-only `master-key rotate` verb. It has NO HTTP
+// route by design: rotating requires possession of the store, which is the property that
 // makes a lost master key recoverable locally and not remotely.
 export type ControlAuditAction =
   | 'provider.create'

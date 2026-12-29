@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'vitest';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
+import { startUntil } from './built-cli.fixtures.js';
 import { ROOT_ENV, TEST_VERIFIER_ROOT } from '../test-env.fixtures.js';
 import { VERIFIER_ROOT_DIR_ENV, VERIFIER_ROOT_ENV } from '../auth/verifier-root.js';
 
@@ -54,20 +55,9 @@ describe('shipped CLI: --config with a compiled file', () => {
       ].join('\n'));
       const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home, [VERIFIER_ROOT_ENV]: TEST_VERIFIER_ROOT, OPENAI_API_KEY: 'compiled-config-cli-placeholder' };
       for (const name of ['TOKEDEX_DATABASE_URL', 'TOKEDEX_REDIS_URL', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_AI_API_KEY']) delete env[name];
-      const child = spawn(process.execPath, ['--import', 'tsx', CLI_ENTRY, '--config', configPath], { env, stdio: ['ignore', 'pipe', 'pipe'] });
-      let output = '';
-      child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString('utf8')));
-      child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString('utf8')));
+      const { child, match: [, port] } = await startUntil(['--import', 'tsx', CLI_ENTRY, '--config', configPath], { env },
+        /listening on http:\/\/\S+:(\d+) \(reviewed catalogue, declarative config, read-only\)/);
       try {
-        const port = await new Promise<number>((resolve, reject) => {
-          const deadline = setTimeout(() => reject(new Error(`the CLI did not listen:\n${output}`)), 60_000);
-          const check = () => {
-            const match = /listening on http:\/\/\S+:(\d+) \(reviewed catalogue, declarative config, read-only\)/.exec(output);
-            if (match !== null) { clearTimeout(deadline); resolve(Number(match[1])); }
-          };
-          child.stdout.on('data', check);
-          child.on('exit', () => { clearTimeout(deadline); reject(new Error(`the CLI exited before listening:\n${output}`)); });
-        });
         const base = `http://127.0.0.1:${port}`;
         const headers = { authorization: `Bearer ${MASTER}` };
         const models = (await (await fetch(`${base}/v1/models`, { headers })).json()) as { data: Array<{ id: string }> };

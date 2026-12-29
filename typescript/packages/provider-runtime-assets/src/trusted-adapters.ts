@@ -60,7 +60,7 @@ const BEDROCK_RUNTIME_CHAT_PROFILE: AuthProfileDefinition = BEDROCK_RUNTIME_CHAT
 // The profile a Responses host row declares, by its id; a bearer row declares none.
 function responsesHostProfile(authProfileId: string): AuthProfileDefinition | undefined {
   for (const host of RESPONSES_HOSTS) {
-    if (host.authProfiles !== undefined && Object.hasOwn(host.authProfiles, authProfileId)) return host.authProfiles[authProfileId] as AuthProfileDefinition;
+    if (host.authProfiles !== undefined && Object.hasOwn(host.authProfiles, authProfileId)) return host.authProfiles[authProfileId];
   }
   return undefined;
 }
@@ -394,7 +394,7 @@ function bedrockConverseFactory(input: CompiledProviderFactoryInput): ProviderCl
   const protocol = providerDialect(input);
   if (protocol !== 'bedrock.converse') throw new CompiledBindingError(`Bedrock Converse implementation cannot execute ${protocol}`);
   // The client owns the Converse paths; a deployment may only restate the reviewed ones.
-  if (canonicalJson((input.deployment.nativeTransport ?? null) as JsonValue) !== canonicalJson(BEDROCK_CONVERSE_HOST.nativeTransport as unknown as JsonValue)) {
+  if (canonicalJson((input.deployment.nativeTransport ?? null) as JsonValue) !== canonicalJson(BEDROCK_CONVERSE_HOST.nativeTransport)) {
     throw new CompiledBindingError(`Bedrock Converse deployment ${input.deployment.deploymentId} has an unreviewed transport`);
   }
   const read = readConverseWire(input.deployment.native);

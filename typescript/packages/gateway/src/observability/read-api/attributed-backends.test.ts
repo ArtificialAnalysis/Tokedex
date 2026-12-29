@@ -191,7 +191,7 @@ describe('attributed reports: the reference answers', () => {
 
   beforeAll(async () => {
     const store = createInMemoryObservabilityStore();
-    store.recordBatch(CALLS);
+    await store.recordBatch(CALLS);
     reference = appOver({ write: store, read: store, close: async () => undefined });
   });
 
@@ -244,7 +244,7 @@ for (const backend of BACKENDS) {
       await store.write.recordBatch(CALLS);
       app = appOver(store);
       const memory = createInMemoryObservabilityStore();
-      memory.recordBatch(CALLS);
+      await memory.recordBatch(CALLS);
       reference = appOver({ write: memory, read: memory, close: async () => undefined });
     });
 

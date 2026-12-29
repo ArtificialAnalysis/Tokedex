@@ -373,12 +373,9 @@ describe('stream() — failover semantics', () => {
   });
 
   it('runs a mutating onPreSubmit hook exactly once per route iteration over a 2-route stream failover', async () => {
-    // Regression mirroring the chat-path test for run-call.ts: the stream
-    // runner used to seed the failover iteration from `preparedRequest`
-    // (the post-hook request), so a hook that prepends a system message
-    // would re-prepend on top of its own output every failover. Failover
-    // iterations must restart from `initialRequest` so onPreSubmit applies
-    // exactly once per route.
+    // A failover must restart from `initialRequest`: seeded from
+    // `preparedRequest` (the post-hook request), a prepending hook would prepend
+    // on top of its own output.
     const seenByA: ChatRequest[] = [];
     const seenByB: ChatRequest[] = [];
     const a = streamingProvider((req) => {
@@ -752,12 +749,6 @@ describe('stream() — accumulator + onCompletion / onResponse', () => {
     assert.deepEqual(tc?.arguments, { city: 'Paris' });
   });
 });
-
-// The runtime "user-supplied request.model is overlaid" test that lived
-// here was deleted in #57's F1 — `StreamCallInput` now structurally
-// forbids `model`, so the test no longer compiles. The type-level
-// assertion in `model-authoritative.test-d.ts` enforces the policy at
-// the boundary.
 
 describe('stream() — accumulator runs POST-onChunk (F2)', () => {
   it('synthesizes onCompletion/onResponse from the post-hook delta stream, not raw upstream', async () => {

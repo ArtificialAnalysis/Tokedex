@@ -21,10 +21,8 @@ import {
   workspaceWords,
   workspacesRequests,
   type FirstKeyDefaults,
-  type WorkspaceDisclosure,
   type WorkspaceFlags,
   type WorkspaceView,
-  type WorkspaceWords,
 } from '../../../../src/user-management/workspaces.js';
 import { MeterFill } from '../budget-meter.js';
 import { useRequiredUserManagement } from '../features.js';
@@ -109,30 +107,36 @@ export function WorkspaceScopeProvider({ children }: { children: ReactNode }) {
     rememberWorkspace(id);
     setRemembered(id);
   }, [id, listed]);
-  // Whether a navigation the reader started (a link, `select`) is on its way.
-  // Naming the workspace in the page being left would cancel it: the router
-  // drops a route still loading when another change starts. Once it lands,
-  // the effect below names the workspace on the new page.
-  const [leaving, setLeaving] = useState(false);
+  // The address change under way: the reader followed a link, or opened a
+  // drawer, a tab or a filter the page keeps in its query. Naming the workspace
+  // then would undo that: the router drops a route still loading when another
+  // change starts, and `router.query` lacks a query it has yet to apply. Once
+  // the change lands, the effect below names the workspace beside it.
+  //
+  // It is held as the object the router gives every event of one change. A
+  // change starts before the one it replaces is reported cancelled; were that
+  // report taken for its end, naming the workspace would cancel it in turn, and
+  // the page would do so for ever.
+  const [changing, setChanging] = useState<object | null>(null);
   useEffect(() => {
-    const start = (_url: string, { shallow }: { shallow: boolean }) => {
-      if (!shallow) setLeaving(true);
-    };
-    const end = () => setLeaving(false);
+    const start = (_url: string, change: object) => setChanging(change);
+    const end = (change: object) => setChanging((current) => (current === change ? null : current));
+    const complete = (_url: string, change: object) => end(change);
+    const cancelled = (_error: unknown, _url: string, change: object) => end(change);
     router.events.on('routeChangeStart', start);
-    router.events.on('routeChangeComplete', end);
-    router.events.on('routeChangeError', end);
+    router.events.on('routeChangeComplete', complete);
+    router.events.on('routeChangeError', cancelled);
     return () => {
       router.events.off('routeChangeStart', start);
-      router.events.off('routeChangeComplete', end);
-      router.events.off('routeChangeError', end);
+      router.events.off('routeChangeComplete', complete);
+      router.events.off('routeChangeError', cancelled);
     };
   }, [router.events]);
   // The address names the workspace shown, whichever way it was chosen.
   useEffect(() => {
-    if (id === null || query === id || leaving) return;
+    if (id === null || query === id || changing !== null) return;
     void router.replace({ pathname: router.pathname, query: { ...router.query, [SCOPE_PARAM]: id } }, undefined, { shallow: true });
-  }, [id, query, router, leaving]);
+  }, [id, query, router, changing]);
 
   const select = useCallback(
     (next: string, pathname?: string) => {

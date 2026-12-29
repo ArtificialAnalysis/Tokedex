@@ -25,12 +25,7 @@ test("retained public workflows require their frozen native recording coordinate
   );
   const publicModel = "google/gemini-3.5-flash-lite";
   const nativeModel = "gemini-3.5-flash-lite";
-  const keys = [
-    "agent-post-tool",
-    "agent-tool",
-    "transcript-replay-turn1",
-    "transcript-replay-turn2",
-  ];
+  const keys = ["transcript-replay-turn1", "transcript-replay-turn2"];
   const required = recordingCoverPolicy(source, data, []).required;
   for (const key of keys) {
     const native = ["google", "generate-content", key, nativeModel];

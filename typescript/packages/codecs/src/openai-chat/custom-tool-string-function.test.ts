@@ -3,7 +3,10 @@ import { test } from 'vitest';
 
 import type { CanonicalResponseRequest, OutputItem, ProviderIngressContext } from '@tokedex/core/ir';
 
-import { analyzeOpenAiChatRequest, createOpenAiChatStreamDecoder, decodeOpenAiChatResponse, OPENAI_CHAT_PROFILE } from './provider-canonical.js';
+import { analyzeOpenAiChatRequest } from './provider/analyze-request.js';
+import { createOpenAiChatStreamDecoder } from './provider/stream-decoder.js';
+import { decodeOpenAiChatResponse } from './provider/decode-response.js';
+import { OPENAI_CHAT_PROFILE } from './provider/profile.js';
 
 const REQUEST: CanonicalResponseRequest = {
   model: 'host-model',

@@ -1,4 +1,4 @@
-import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
+import { memberSlice } from "@tokedex/provider-configuration/group-operations";
 import { PROVIDER_WIRES } from "@tokedex/llm-replay";
 import { EndpointIntegrationError } from "../errors.ts";
 import { COMPILED_NATIVE_WIRES } from "../mock/providers.ts";
@@ -6,7 +6,7 @@ import {
   CHAT_CONTROL_REQUIREMENTS,
   evaluateMemberBehavior,
   pairedBehaviorBindings,
-} from "../../../packages/engine/dist/catalogue/request-behavior.js";
+} from "../../../packages/engine/src/contracts/request-behavior.ts";
 import type {
   BehaviorContractDefinition,
   ParameterDomainDefinition,
@@ -63,8 +63,9 @@ export type CompiledAuthorityDeployment = {
     maxNativeAttempts?: number;
     maxOutputTokens?: number;
   };
-  operations?: {
+  operations: {
     operationId: string;
+    providerDialectId: string;
     effectiveBehaviorBindings: BehaviorBinding[];
     requiresExplicitToolChoice?: true;
     fidelityAdmission?: { degradationDecisions?: ControlDegradation[] };
@@ -329,30 +330,11 @@ function replayUnreadyLine(
     : `replay leaves ${named.length} member(s) unready, replaying their Groups through the other members: ${named.join(", ")}`;
 }
 
-/** A group's enabled deployments, each with the group's provider dialect. */
+/** A group's enabled deployments, each with the facts of the slice that serves it. */
 function groupDeployments(
   authority: CompiledAuthorityDocument,
   group: CompiledAuthorityGroup,
 ): CompiledRouteDeployment[] {
-  const decisions =
-    singleWireOperation(group).fidelityAdmission?.degradationDecisions ?? [];
-  const groupFacts = {
-    groupId: group.groupId,
-    providerDialectId: singleWireOperation(group).providerDialectId,
-    degradationIds: decisions.map((decision) => decision.degradationId),
-    approximatedPaths: [
-      ...new Set(
-        decisions.flatMap((decision) =>
-          decision.action !== "approximate" ||
-          decision.when?.canonicalPath === undefined
-            ? []
-            : [decision.when.canonicalPath],
-        ),
-      ),
-    ],
-    fidelityRequestModes:
-      singleWireOperation(group).fidelityAdmission?.requestModes ?? [],
-  };
   return group.deploymentIds.flatMap((deploymentId) => {
     const deployment = authority.deployments.find(
       (candidate) => candidate.deploymentId === deploymentId,
@@ -362,17 +344,33 @@ function groupDeployments(
         `compiled group ${group.groupId} names missing deployment ${deploymentId}`,
       );
     }
+    const slice = memberSlice(group, deployment);
+    const decisions = slice.fidelityAdmission?.degradationDecisions ?? [];
+    const groupFacts = {
+      groupId: group.groupId,
+      providerDialectId: slice.providerDialectId,
+      degradationIds: decisions.map((decision) => decision.degradationId),
+      approximatedPaths: [
+        ...new Set(
+          decisions.flatMap((decision) =>
+            decision.action !== "approximate" ||
+            decision.when?.canonicalPath === undefined
+              ? []
+              : [decision.when.canonicalPath],
+          ),
+        ),
+      ],
+      fidelityRequestModes: slice.fidelityAdmission?.requestModes ?? [],
+    };
     const operation = deployment.operations?.find(
-      (candidate) =>
-        candidate.operationId === singleWireOperation(group).operationId,
+      (candidate) => candidate.operationId === slice.operationId,
     );
     if (operation === undefined) {
       throw new EndpointIntegrationError(
-        `compiled group ${group.groupId} deployment ${deploymentId} is missing operation ${singleWireOperation(group).operationId}`,
+        `compiled group ${group.groupId} deployment ${deploymentId} is missing operation ${slice.operationId}`,
       );
     }
-    const publicBindings =
-      singleWireOperation(group).effectiveBehaviorBindings ?? [];
+    const publicBindings = slice.effectiveBehaviorBindings ?? [];
     const memberBindings = operation.effectiveBehaviorBindings.filter(
       (binding) =>
         publicBindings.some(
@@ -464,7 +462,7 @@ function largestWindow(deployments: readonly CompiledRouteDeployment[]) {
     (deployment) => deployment.limits?.contextWindowTokens,
   );
   return windows.every((window) => typeof window === "number")
-    ? Math.max(...(windows as number[]))
+    ? Math.max(...windows)
     : undefined;
 }
 
@@ -511,9 +509,9 @@ export function admitsReasoningToolControls(
   if (group === undefined) return false;
   const policy = admittedEntryFidelityPolicy(deployment, requested);
   if (policy === undefined) return false;
+  const slice = memberSlice(group, deployment);
   const operation = deployment.operations?.find(
-    (operation) =>
-      operation.operationId === singleWireOperation(group).operationId,
+    (operation) => operation.operationId === slice.operationId,
   );
   if (operation === undefined) return false;
   const definitions = new Map(
@@ -534,7 +532,7 @@ export function admitsReasoningToolControls(
         control.requested({ toolChoice } as CanonicalResponseRequest),
     ),
   );
-  const ceiling = singleWireOperation(group).effectiveBehaviorBindings ?? [];
+  const ceiling = slice.effectiveBehaviorBindings ?? [];
   const results = evaluateMemberBehavior(
     [
       { capabilityId: "tools.function-roundtrip", parameters: [] },
@@ -560,7 +558,7 @@ export function admitsReasoningToolControls(
       "control.honoring": "EXACT",
       ...(effort === undefined ? {} : { "reasoning.effort": effort }),
     },
-    singleWireOperation(group).operationId ?? "",
+    slice.operationId ?? "",
   );
   return (
     results.length > 0 &&
@@ -573,12 +571,10 @@ export function admitsReasoningToolControls(
       );
       if (control === undefined) return false;
       return (
-        singleWireOperation(
-          group,
-        ).fidelityAdmission?.degradationDecisions?.some(
+        slice.fidelityAdmission?.degradationDecisions?.some(
           (decision) =>
             matchesControlDegradation(decision, control) &&
-            singleWireOperation(group).reviewedDegradationApprovals?.some(
+            slice.reviewedDegradationApprovals?.some(
               (retained) =>
                 JSON.stringify(retained) === JSON.stringify(decision),
             ) &&
@@ -774,6 +770,15 @@ export function reasoningToolSelection(
   raw: CompiledRoute,
   fidelity: string,
 ) {
+  // The Chat control rules can't judge a member on another API, which the engine may still pick.
+  if (
+    raw.deployments.some(
+      (deployment) =>
+        deployment.providerDialectId !== "openai.chat-completions" &&
+        deployment.capabilities.includes("tools.function-roundtrip"),
+    )
+  )
+    return undefined;
   const initial = reasoningToolRoute(authority, raw, fidelity);
   if (initial === undefined) return undefined;
   const observed = reasoningToolObservationPolicy(initial);

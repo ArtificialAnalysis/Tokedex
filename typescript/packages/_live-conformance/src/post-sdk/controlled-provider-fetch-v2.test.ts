@@ -22,7 +22,7 @@ import { createControlledProviderExecutionPortsV2, type ProviderExecutionV2 } fr
 import { POST_SDK_GATEWAY_CELLS_V2, POST_SDK_RICH_SCENARIOS_V2 } from './cohort-v2.js';
 import { createPostSdkCurrentConfigManifestV2 } from './manifest-v2.js';
 import { createPostSdkRichScenarioManifestV2 } from './rich-scenarios-v2.js';
-import { consumePrerequisitePermitV2, createNativeTransportPortV2, createPreparedExecutorPortV2, createPrerequisitePortV2 } from './ports-v2.js';
+import { createNativeTransportPortV2, createPreparedExecutorPortV2, createPrerequisitePortV2 } from './ports-v2.js';
 import { createFinalEvidenceV2, createRunControllerV2 } from './run-controller-v2.js';
 
 // Share only immutable inputs; every fixture still constructs fresh authorization and budget state.

@@ -4,6 +4,8 @@
 // Two hermeticity guards live here. Both exist because a test that quietly
 // touches the real world fails in a way that looks like something else.
 
+import type { Dispatcher } from 'undici';
+
 import {
   POISON_VERIFIER_ROOT_DIR,
   TEST_VERIFIER_ROOT,
@@ -101,7 +103,7 @@ function isLocal(url: string): boolean {
 function urlOf(input: RequestInfo | URL): string {
   if (typeof input === 'string') return input;
   if (input instanceof URL) return input.href;
-  return (input as Request).url ?? '';
+  return input.url ?? '';
 }
 
 export class TestNetworkEgressError extends Error {
@@ -117,10 +119,24 @@ export class TestNetworkEgressError extends Error {
   }
 }
 
+/** Checks every hop: `fetch` follows redirects itself, so the first URL is not the only one dispatched. */
+function localOnly(chosen: Dispatcher | undefined): Dispatcher {
+  const dispatch: Dispatcher['dispatch'] = (options, handler) => {
+    // Only the origin picks the host: a path such as `//localhost/` would resolve to another one.
+    const origin = String(options.origin);
+    if (!isLocal(origin)) throw new TestNetworkEgressError(`${origin}${options.path}`);
+    // Read at dispatch: Node sets its default dispatcher when `fetch` first loads.
+    const inner = chosen ?? (Reflect.get(globalThis, Symbol.for('undici.globalDispatcher.1')) as Dispatcher);
+    return inner.dispatch(options, handler);
+  };
+  return { dispatch } as Dispatcher;
+}
+
 // Ordinary tests have no ambient escape hatch. The separately authorized paid
 // entrypoint is exact and does not import this test setup module.
 globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   const url = urlOf(input);
   if (!isLocal(url)) throw new TestNetworkEgressError(url);
-  return realFetch(input as RequestInfo, init);
-}) as typeof fetch;
+  const { dispatcher } = (init ?? {}) as { readonly dispatcher?: Dispatcher };
+  return realFetch(input, { ...init, dispatcher: localOnly(dispatcher) } as RequestInit);
+});

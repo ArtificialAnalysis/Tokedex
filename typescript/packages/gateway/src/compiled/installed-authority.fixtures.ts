@@ -53,7 +53,7 @@ export function resealedTestAuthority(edit: (tenant: UnsealedTenant) => Unsealed
   const sources = testCatalogueInstalledSources();
   const { revision: _revision, contentDigest: _digest, ...tenant } = sources.authoring.tenantConfiguration as TenantConfiguration;
   const tenantConfiguration = sealArtifact('tenant-configuration.v1', edit(tenant));
-  return testAuthorityOver({ ...sources.authoring, tenantConfiguration } as CompiledGatewayAuthoring);
+  return testAuthorityOver({ ...sources.authoring, tenantConfiguration });
 }
 
 /**

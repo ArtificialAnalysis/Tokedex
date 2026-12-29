@@ -10,7 +10,7 @@ import { compactInstalledAuthority } from './admin-authoring.fixtures.js';
 import { createAdminAddressManager } from './admin-addresses.js';
 import { createAdminGroupManager } from './admin-groups.js';
 import { initializeAdminState, resolveAdminState } from './admin-lifecycle.js';
-import type { AdminModelGroup } from './admin-configuration.js';
+import type { AdminModelGroup } from './admin-intent.js';
 import { createCompiledGatewayController } from './controller.js';
 import { createCompiledGatewayDepsFromStore } from './from-store.js';
 import { compileStoredAuthoring } from './authoring.js';
@@ -97,7 +97,7 @@ function harness(legacy = false, staleOperator = false) {
 
 
 
-test('a stale expected flag or invalid target rejects the whole batch without admission or writes', async (t) => {
+test('a stale expected flag or invalid target rejects the whole batch without admission or writes', async () => {
   const h = harness(); onTestFinished(h.close);
   const before = structuredClone(h.state());
   for (const [second, status] of [
@@ -113,7 +113,7 @@ test('a stale expected flag or invalid target rejects the whole batch without ad
   assert.deepEqual(h.audited, []);
 });
 
-test('malformed, duplicate, empty and oversized batches are rejected before mutation', async (t) => {
+test('malformed, duplicate, empty and oversized batches are rejected before mutation', async () => {
   const h = harness(); onTestFinished(h.close);
   const valid = change('group', PRIMARY, { listed: false });
   for (const body of [
@@ -126,7 +126,7 @@ test('malformed, duplicate, empty and oversized batches are rejected before muta
   assert.deepEqual(h.counts, { admissions: 0, prepares: 0, persists: 0, activations: 0, refreshes: 0 });
 });
 
-test('a stale operator ModelGroup compares effective flags and refuses an unsupported enable', async (t) => {
+test('a stale operator ModelGroup compares effective flags and refuses an unsupported enable', async () => {
   const h = harness(false, true); onTestFinished(h.close);
   const before = structuredClone(h.state());
   const response = await h.request({ changes: [{ kind: 'modelGroup', id: OPERATOR, enabled: true, expected: { enabled: false, listed: false } }] });
@@ -136,7 +136,7 @@ test('a stale operator ModelGroup compares effective flags and refuses an unsupp
   assert.equal(h.counts.persists, 0);
 });
 
-test('a lost CAS retries against current bodies and preserves unrelated operator edits', async (t) => {
+test('a lost CAS retries against current bodies and preserves unrelated operator edits', async () => {
   const h = harness(); onTestFinished(h.close);
   const original = h.state().adminConfiguration!.aliases.modelGroups![OPERATOR]!;
   const newer = createAdminAddressManager(installed).putModelGroup(h.state(), OPERATOR, { ...original, members: [...original.members].reverse() });
@@ -148,7 +148,7 @@ test('a lost CAS retries against current bodies and preserves unrelated operator
   assert.equal(h.counts.activations, 1);
 });
 
-test('a lost CAS with changed target flags fails atomically and persistence failures never activate', async (t) => {
+test('a lost CAS with changed target flags fails atomically and persistence failures never activate', async () => {
   const stale = harness(); onTestFinished(stale.close);
   stale.race(createAdminAddressManager(installed).editSource(stale.state(), PRIMARY, { listed: false }));
   assert.equal((await stale.request({ changes: [change('group', PRIMARY, { listed: false }), change('modelGroup', OPERATOR, { listed: false })] })).status, 409);
@@ -165,7 +165,7 @@ test('a lost CAS with changed target flags fails atomically and persistence fail
   assert.equal(failed.counts.activations, 0);
 });
 
-test('a gateway without address administration batches inventory Groups in one compilation and transaction', async (t) => {
+test('a gateway without address administration batches inventory Groups in one compilation and transaction', async () => {
   const h = harness(true); onTestFinished(h.close);
   assert.equal((await h.request({ changes: [change('group', PRIMARY, { listed: false }), change('group', OTHER, { listed: false })] })).status, 200);
   assert.deepEqual(h.counts, { admissions: 1, prepares: 1, persists: 1, activations: 1, refreshes: 1 });

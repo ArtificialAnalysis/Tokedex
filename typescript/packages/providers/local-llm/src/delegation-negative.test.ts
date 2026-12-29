@@ -6,50 +6,15 @@ import { lmStudio, ollama } from './index.js';
 
 // The delegation negative, pinned by BEHAVIOUR rather than by wiring.
 //
-// The layer-2 coverage table records these presets as `N/A — covered
-// transitively`, on the strength of reading that `ollama()` and `lmStudio()`
-// hand their `apiKey` to `openAiCompatible` and define no error builders of
-// their own. Both halves are true today. Only the FIRST was checked — the
-// existing `lm-studio-ollama.test.ts` asserts that an `Authorization` header
-// appears when `apiKey` is set, which is the pass-through and not the scrub.
-// QA's ledger calls that HALF PINNED. This file is the other half.
+// `ollama()` and `lmStudio()` hand their `apiKey` to `openAiCompatible` and
+// define no error builders of their own. A test of that wiring would stay green
+// if a refactor added an error builder that does not scrub. So drive the preset
+// at an upstream that rejects while QUOTING the credential, and require the
+// credential to be absent from the resulting error.
 //
-// WHY NOT ASSERT THE WIRING. "`ollama` passes `apiKey` into `openAiCompatible`"
-// is a claim about how the code is spelled. A refactor can satisfy that
-// assertion and still add an unscrubbed error builder — or drop the delegation
-// entirely while some other line keeps the field assignment alive. The coverage
-// table would go on saying N/A, which is worse than an unpinned claim because it
-// reads as verified.
-//
-// SO ASSERT THE BEHAVIOUR: drive the preset at an upstream that rejects while
-// QUOTING the credential, and require the credential to be absent from the
-// resulting error. That fails the moment anyone introduces an error path that
-// does not scrub, however the delegation is spelled — and it keeps passing
-// through any refactor that preserves the property, which is the only thing the
-// table is actually claiming.
-//
-// MUTATION-PROVEN, and the comparison is the point. Removing the delegate's
-// single scrub call — `redactSecret(…, apiKey)` at the `message:` field of
-// `httpError` in `openai-compatible.ts` — while leaving every line of the
-// delegation wiring byte-identical:
-//
-//   this file                    2 pass → 0 pass, 2 FAIL, credential visible
-//   lm-studio-ollama.test.ts     9 pass → 9 pass (unchanged)
-//
-// That second row is the half-pin QA's ledger describes, measured rather than
-// argued: the Authorization pass-through assertions cannot observe the scrub at
-// all. A wiring test would have stayed green through exactly the change this
-// file exists to catch.
-//
-// ⚠️ IF YOU RE-RUN THAT MUTATION, REBUILD BEFORE BELIEVING THE RESULT.
-// `@tokedex/local-llm` imports `@tokedex/openai-compatible` through its
-// package `exports`, which resolve to `dist/`, NOT `src/`. Editing the
-// delegate's SOURCE and re-running these tests leaves them GREEN, because the
-// mutation is not in the artifact under execution — the first attempt at this
-// proof did exactly that and read as "the test does not discriminate". Run
-// `pnpm build:refs` after mutating, and confirm the marker is in
-// `openai-compatible/dist/openai-compatible.js` before trusting either outcome.
-// Proving an edit landed on disk is NOT proving it landed in what ran.
+// To check this test by breaking the delegate's scrub, run `pnpm build:refs`
+// after the edit: `@tokedex/openai-compatible` resolves to `dist/`, so an edit
+// to its source alone leaves these tests green.
 
 const API_KEY = 'local-proxy-token-SENTINEL-9931';
 // GUARD SHAPE 2 — a bystander planted at a REDACTION site, asserted to SURVIVE.
@@ -68,8 +33,7 @@ const API_KEY = 'local-proxy-token-SENTINEL-9931';
 // It is also the assertion that catches a test pointed at the wrong object.
 // A PRESENCE check fails loudly when you are inspecting something other than the
 // provider's rejection; the credential-ABSENCE check passes silently there,
-// because the key is not in an unrelated TypeError either. Python hit precisely
-// that on this task.
+// because the key is not in an unrelated TypeError either.
 const BYSTANDER = 'request-id-abc123';
 
 const request: ChatRequest = {

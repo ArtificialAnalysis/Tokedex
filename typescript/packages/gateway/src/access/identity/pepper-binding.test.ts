@@ -441,7 +441,7 @@ describe('the password pepper the access store binds', () => {
     assert.equal(outcomes.filter((outcome) => outcome.status === 'fulfilled').length, 1, 'exactly one boots');
     const refused = outcomes.find((outcome) => outcome.status === 'rejected');
     assert.ok(refused?.reason instanceof GatewayError && /binds password pepper version 1 to a different key/.test(refused.reason.message) && /3 stored passwords are hashed under it/.test(refused.reason.message), String(refused?.reason));
-    assert.equal(await recorded(upgraded, 1), checkOf(outcomes[0]!.status === 'fulfilled' ? C : D), 'the winner\'s value stands');
+    assert.equal(await recorded(upgraded, 1), checkOf(outcomes[0].status === 'fulfilled' ? C : D), 'the winner\'s value stands');
   });
 
   it('refuses a boot that judged the store before another replica began the first password, and leaves the pinned value as it is', async () => {
@@ -613,8 +613,8 @@ describe('the password pepper the access store binds', () => {
     const pinning = await committed(raced, C);
     const replacing = await binding(raced, D);
     const [pinned, replaced] = await Promise.allSettled([pinning.pin(), replacing.commit()]);
-    assert.notEqual(pinned!.status, replaced!.status, 'exactly one of them lands');
-    assert.deepEqual(await body(raced), pinned!.status === 'fulfilled' ? { check: checkOf(C), pinned: true } : { check: checkOf(D) });
+    assert.notEqual(pinned.status, replaced.status, 'exactly one of them lands');
+    assert.deepEqual(await body(raced), pinned.status === 'fulfilled' ? { check: checkOf(C), pinned: true } : { check: checkOf(D) });
 
     // A hash pins every version this replica holds, so the replicas holding
     // a version it does not hash under keep it too.

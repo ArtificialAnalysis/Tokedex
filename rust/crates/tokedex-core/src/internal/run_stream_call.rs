@@ -648,7 +648,7 @@ fn run_stream_call_with_deadline(
                         SinkProjectionCtx { route: &route, request_model: &request_model },
                     ).await;
 
-                    if yielded || deadline.expired() || err.is_fidelity_admission_veto() || matches!(err,RouterError::DocumentInput(_)|RouterError::Provider{invalid_response:true,..}|RouterError::Network{subkind:crate::errors::NetworkErrorSubkind::Abort,..}) {
+                    if yielded || deadline.expired() || err.is_fidelity_admission_veto() || crate::schema_failure::is_error(&err) || matches!(err,RouterError::DocumentInput(_)|RouterError::Provider{invalid_response:true,..}|RouterError::Network{subkind:crate::errors::NetworkErrorSubkind::Abort,..}) {
                         // Post-yield error → propagate to the consumer (no failover).
                         Err(err.into_fidelity_admission_error())?;
                     } else {

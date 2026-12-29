@@ -2,16 +2,15 @@
 // stores in throwaway homes: authoring and master-key rotation.
 // run-masking.test.ts covers the masking of what they print.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { verifyMasterKey } from '../auth/master-key.js';
-import { BUILT_CLI_CHILD_TIMEOUT_MS, BUILT_CLI_ENTRY } from '../compiled/built-cli.fixtures.js';
+import { BUILT_CLI_ENTRY, runToExit } from '../compiled/built-cli.fixtures.js';
 import { ROOT, OLD_KEY, NEW_KEY, home, storeEnv, seeded, gateway, errorCode } from './run.fixtures.js';
 
 // Seeding and three cold subprocesses compile the installed catalogue under CI load.
-test('model groups are authored from a body file and listed through public projections', async (t) => {
+test('model groups are authored from a body file and listed through public projections', async () => {
   const root = home();
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
   const store = await seeded(root);
@@ -32,7 +31,7 @@ test('model groups are authored from a body file and listed through public proje
   assert.equal(readFileSync(store, 'utf8'), before, 'editing a detached built-in did not publish');
 });
 
-test('master-key rotate takes TOKEDEX_MASTER_KEY without a terminal and never reports it', async (t) => {
+test('master-key rotate takes TOKEDEX_MASTER_KEY without a terminal and never reports it', async () => {
   const root = home();
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
   const store = await seeded(root);
@@ -76,18 +75,16 @@ test('master-key rotate takes TOKEDEX_MASTER_KEY without a terminal and never re
 function onTerminal(argv: readonly string[], env: NodeJS.ProcessEnv) {
   const shell = argv.map((arg) => `'${arg.replaceAll("'", "'\\''")}'`).join(' ');
   const args = process.platform === 'darwin' ? ['-q', '/dev/null', ...argv] : ['-qec', shell, '/dev/null'];
-  const result = spawnSync('/usr/bin/script', args, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: BUILT_CLI_CHILD_TIMEOUT_MS });
-  if (result.error !== undefined) throw new Error(`the terminal run did not finish: ${result.error.message}\n${result.stdout}${result.stderr}`);
-  return result;
+  return runToExit('/usr/bin/script', args, { env });
 }
 
-test.skipIf(!existsSync('/usr/bin/script'))('on a terminal, master-key rotate refuses JSON before generating or showing a key', async (t) => {
+test.skipIf(!existsSync('/usr/bin/script'))('on a terminal, master-key rotate refuses JSON before generating or showing a key', async () => {
   const root = home();
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
   const store = await seeded(root);
   const before = readFileSync(store, 'utf8');
-  const result = onTerminal([process.execPath, BUILT_CLI_ENTRY, 'master-key', 'rotate', '--json'], storeEnv(root));
-  assert.equal(result.status, 2, `${result.stdout}${result.stderr}`);
+  const result = await onTerminal([process.execPath, BUILT_CLI_ENTRY, 'master-key', 'rotate', '--json'], storeEnv(root));
+  assert.equal(result.code, 2, `${result.stdout}${result.stderr}`);
   assert.match(result.stdout, /MASTER_KEY_JSON_REFUSED/u, `${result.stdout}${result.stderr}`);
   assert.doesNotMatch(result.stdout, /record this|Re-enter the master key/u);
   assert.equal(readFileSync(store, 'utf8'), before);

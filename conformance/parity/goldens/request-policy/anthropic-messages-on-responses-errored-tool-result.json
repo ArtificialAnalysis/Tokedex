@@ -51,6 +51,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "openai-responses--chat-latest--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"lossless_transform\",\"issues\":[{\"code\":\"provider.openai.tool_error_flag_inlined\",\"path\":\"$.input[2].isError\",\"feature\":\"tool-result error flag\",\"fidelity\":\"lossless_transform\",\"reason\":\"Responses tool results have no error flag, so one failed tool result is sent with \\\"Error: \\\" before the result.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"openai:responses\"}",
           "x-tokedex-model": "chat-latest",
           "x-tokedex-provider": "openai",
           "x-tokedex-strategy": "routing.single.v1"
@@ -97,7 +98,7 @@
           {
             "type": "function_call_output",
             "call_id": "call_fixture",
-            "output": "error"
+            "output": "Error: error"
           }
         ],
         "store": false,

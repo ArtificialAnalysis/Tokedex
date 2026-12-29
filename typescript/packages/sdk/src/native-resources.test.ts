@@ -30,7 +30,7 @@ test('native resources preserve gateway wire field names and model identity', as
   assert.equal(completion.model, 'fixture-native');
   assert.equal(completion.choices[0]?.message.content, 'fixture reply');
   assert.equal(chat.sent[0]?.body['max_completion_tokens'], 64);
-  assert.ok(!('maxOutputTokens' in chat.sent[0]!.body));
+  assert.ok(!('maxOutputTokens' in chat.sent[0].body));
 
   const responses = subject('openai.responses');
   const response = await responses.router.responses.create({ model: 'fixture-native', input: 'hello', max_output_tokens: 64, store: false });

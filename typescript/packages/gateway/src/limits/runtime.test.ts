@@ -10,7 +10,7 @@ const authority: AccessAuthority = {
 };
 
 describe('limits runtime polling configuration', () => {
-  it('rejects timer overflow before opening the spend store', async (t) => {
+  it('rejects timer overflow before opening the spend store', async () => {
     const spend = createInMemorySpendStore();
     // node:test restored a case's `t.mock` replacements when the case ended.
     onTestFinished(() => { vi.restoreAllMocks(); });
@@ -25,7 +25,7 @@ describe('limits runtime polling configuration', () => {
     assert.equal(reads.mock.calls.length, 0);
   });
 
-  it('schedules default and boundary intervals without constraining the staleness window', async (t) => {
+  it('schedules default and boundary intervals without constraining the staleness window', async () => {
     // node:test restored a case's `t.mock` replacements when the case ended.
     onTestFinished(() => { vi.restoreAllMocks(); });
     const timers = vi.spyOn(globalThis, 'setInterval');

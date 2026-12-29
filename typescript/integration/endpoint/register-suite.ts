@@ -7,7 +7,7 @@ import {
 import { cellOrderFrom, orderedCells } from "./config/cell-order.ts";
 import { reportOnlyCellsFrom } from "./config/report-only.ts";
 import { APPROVED_PARITY_EXCEPTION } from "./report/classify.ts";
-import { buildMatrix, matrixContractFrom } from "./matrix/cells.ts";
+import { buildMatrix } from "./matrix/cells.ts";
 import { readCatalogue } from "./config/catalogue.ts";
 import { buildContinuationLossCells } from "./matrix/continuation-loss-cells.ts";
 import { buildFaultCells } from "./matrix/fault-cells.ts";
@@ -24,10 +24,6 @@ import {
   buildFableRecordCells,
   FABLE_RECORD_ENV,
 } from "./matrix/fable-record-cells.ts";
-import {
-  buildProviderPinCells,
-  PROVIDER_PIN_ENV,
-} from "./matrix/provider-pin-cells.ts";
 import {
   indexGroupsRecordPlan,
   INDEX_GROUPS_RECORD_ENV,
@@ -64,7 +60,6 @@ export async function registerEndpointIntegrationSuite(
         (process.env[INDEX_GROUPS_RECORD_ENV] === "1"
           ? indexGroupsRecordPlan(readCatalogue(undefined, "routes")).cells
           : await buildMatrix({
-              contract: matrixContractFrom(process.env),
               slugs: selection?.slugs,
             })),
       selection,
@@ -198,23 +193,6 @@ export async function registerEndpointIntegrationSuite(
       test(cell.id, async ({ skip }) => {
         if (process.env[DIRECT_RECORD_ENV] !== "1") {
           skip("refreshed direct Groups run only in their record scope");
-          return;
-        }
-        const result = await run.execute(cell);
-        assert.equal(
-          result.row.green,
-          true,
-          `${result.row.classification}: ${result.row.reason}`,
-        );
-      });
-    }
-  });
-
-  describe.sequential("provider pin scenarios", () => {
-    for (const cell of buildProviderPinCells()) {
-      test(cell.id, async ({ skip }) => {
-        if (process.env[PROVIDER_PIN_ENV] !== "1") {
-          skip("provider-pinned cells run only in their own scope");
           return;
         }
         const result = await run.execute(cell);

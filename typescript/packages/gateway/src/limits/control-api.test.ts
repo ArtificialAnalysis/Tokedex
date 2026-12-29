@@ -1100,6 +1100,9 @@ describe('control API: spend', () => {
       ]);
 
       const settlements = await call(harness, 'GET', `/control/v1/spend/settlements?scopeKind=key&scopeId=${keyId}`, MASTER);
+      for (const limit of ['1.5', '0', '-1', 'many']) {
+        assert.equal((await call(harness, 'GET', `/control/v1/spend/settlements?scopeKind=key&scopeId=${keyId}&limit=${limit}`, MASTER)).status, 400, `limit=${limit}`);
+      }
       const [entry] = settlements.body['data'] as Body[];
       assert.deepEqual([entry?.['pricing'], entry?.['priceSource'], (entry?.['cost'] as Body)['amount'], entry?.['provider'], entry?.['model']], ['priced', 'override', '2.000000', priceKey().provider, priceKey().model]);
     } finally {

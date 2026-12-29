@@ -1,7 +1,8 @@
 import { GatewayError } from '@tokedex/engine';
 import { type StrategyTreeEvaluation, type StrategyTreeMember, compileOperatorModelGroupStrategy, parseStrategyTree, parseStrategyTreeValue, STRATEGY_TREE_LIMITS, STRATEGY_TREE_FIELDS, STRATEGY_TREE_COMPARISONS, STRATEGY_TREE_SORT_FIELDS, STRATEGY_TREE_SORT_DIRECTIONS, STRATEGY_TREE_FACTS, STRATEGY_TREE_MAXIMUM_NATIVE_ATTEMPTS, type StrategyFact, type StrategyTree, type StrategyTreeError } from '@tokedex/provider-configuration';
 import type { StoreState } from '../config/store-state.js';
-import { narrowAdminStrategyId, narrowAdminModelGroupId, type AdminIntent } from './admin-configuration.js';
+import { narrowAdminStrategyId, narrowAdminModelGroupId } from './admin-configuration.js';
+import type { AdminIntent } from './admin-intent.js';
 import { assertAdminStateInitialized, prepareAdminAliasEdit, type AdminInstalledAuthority } from './admin-lifecycle.js';
 import { operatorModelGroupContext, previewOperatorModelGroup } from './admin-model-groups.js';
 import { AdminStrategyValidationError } from './admin-intent-errors.js';

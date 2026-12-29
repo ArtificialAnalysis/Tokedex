@@ -1,0 +1,53 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "togetherai",
+  "responses": {
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast+thinking": {
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "signature": "",
+            "thinking": "The user wants a summary. Note: I have one more step to call finish. But the instruction says do not use any tools for this summary response. So I should just give the summary text. But I still need to call finish as my last step. Hmm — the summary request is a system-injected message. My reply should be the summary. Then presumably next turn I call finish.\n\nLet me write the summary.",
+            "type": "thinking"
+          },
+          {
+            "text": "## Conversation Summary\n\n**1. Task Overview**\nThe user gave a three-part instruction:\n- Call `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` included in the `reason` string and an **empty `paths` array** (the command changes no files).\n- Retain a large block of harmless filler text (`context-filler-731` repeated many times) in context \"until native compaction occurs.\"\n\n**2. Progress Made**\n- The single required `exec_command` call was made with `cmd = \"printf AA_MATRIX_TOOL_731\"`.\n- Tool output returned: `AA_MATRIX_TOOL_731` (exact match, no trailing newline).\n- No files were created, read, or modified at any point. No other tools have been used.\n\n**3. Current State**\n- Step 1 of the task (the one permitted `exec_command` call) is **complete**. No further `exec_command` calls are allowed or needed.\n- The only remaining action is the `finish` tool call.\n\n**4. Next Steps**\n- Call the `finish` tool as the final step with:\n  - `reason`: a short explanation that includes the literal string `AA_MATRIX_TOOL_731` (e.g., \"Ran `printf AA_MATRIX_TOOL_731` once; output was `AA_MATRIX_TOOL_731`; no files were changed.\")\n  - `paths`: `[]` (empty array — **required**, do not list any directory or file)\n\n**5. Important Context**\n- **Do not** invoke `exec_command` again — the task explicitly limits it to exactly one use, and it has already been used.\n- The finish tool's `paths` field must be empty because the command has no side effects on the filesystem.\n- Only tools available: `exec_command` (must be `printf AA_MATRIX_TOOL_731` only) and `finish`. The `finish` call requires a separate turn and is the terminal action.\n- The `context-filler-731` filler text and the compaction summary request are not part of the deliverable and require no action.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_d6ee952bae6c954f",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "not_available",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 86
+          },
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

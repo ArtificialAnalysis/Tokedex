@@ -82,7 +82,7 @@ async def test_responses_native_control_and_history_carriers_preserve_user_json(
     assert body["context_management"] == [{"type": "compaction", "compactThreshold": 100}]
     assert body["input"][:2] == [
         {"type": "compaction", "encrypted_content": "opaque"},
-        {"type": "compaction_trigger", "max_output_length": 20},
+        {"type": "compaction_trigger", "maxOutputLength": 20},
     ]
     assert body["input"][3]["arguments"] == {"callId": {"topP": 1}}
     native_function = {
@@ -131,7 +131,7 @@ async def test_responses_foreign_edits_and_reasoning_require_truthful_admission(
             "reasoning": {"display": "summarized", "effort": "low"},
         }
         with pytest.raises(FidelityError):
-            await respond(router, request)
+            await respond(router, request, ResponseCallOptions(fidelity="strict"))
         assert not sent
         result = await respond(router, request, ResponseCallOptions(fidelity="best_effort"))
     assert result.fidelity is not None and result.fidelity.fidelity == "lossy_transform"

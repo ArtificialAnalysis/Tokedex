@@ -118,100 +118,105 @@ type Failure =
 async function gateway(failure?: Failure) {
   const ledger = createToolCustodyWitnessLedger(FIXTURES);
   let posts = 0;
-  const server = createServer(async (request, response) => {
-    if (request.method === "GET") {
-      response.setHeader("content-type", "application/json");
-      response.end(
-        JSON.stringify(
-          failure === "missing-ledger"
-            ? null
-            : ledger.ledger(request.url!.slice("/_ledger/".length)),
-        ),
-      );
-      return;
-    }
-    const chunks: Buffer[] = [];
-    for await (const chunk of request) chunks.push(Buffer.from(chunk));
-    const body = JSON.parse(Buffer.concat(chunks).toString());
-    assert.equal(request.headers["x-tokedex-fidelity-policy"], "strict");
-    assert.equal(request.headers.authorization, "Bearer synthetic-bearer");
-    assert.equal(body.stream, false);
-    posts += 1;
-    const assistant = {
-      role: "assistant",
-      content: null,
-      tool_calls: [
-        {
-          id: "tokedex_public_tool_12345678-1234-1234-1234-123456789abc_0",
-          type: "function",
-          function: {
-            name: "bash",
-            arguments:
-              '{"command":"printf AA_MATRIX_TOOL_731","description":"Print the matrix marker"}',
-          },
-        },
-      ],
-    };
-    if (posts < 3 || failure === "changed-dispatched") {
-      ledger.record({
-        provider: "google",
-        wire: "generate-content",
-        model: MODEL,
-        key: posts === 1 ? "agent-tool" : "agent-post-tool",
-        body: {
-          contents: [
-            { parts: [{ text: JSON.stringify(body.messages) }] },
-            ...(posts === 1
-              ? []
-              : [
-                  {
-                    parts: [
-                      {
-                        functionCall: {
-                          name: "bash",
-                          args:
-                            failure === "wrong-arguments"
-                              ? {}
-                              : JSON.parse(
-                                  assistant.tool_calls[0].function.arguments,
-                                ),
-                        },
-                        ...(failure === "missing-signature"
-                          ? {}
-                          : {
-                              thoughtSignature:
-                                failure === "wrong-signature"
-                                  ? btoa("skip_thought_signature_validator")
-                                  : SIGNATURE,
-                            }),
-                      },
-                    ],
-                  },
-                ]),
+  const server = createServer(
+    (request, response) =>
+      void (async () => {
+        if (request.method === "GET") {
+          response.setHeader("content-type", "application/json");
+          response.end(
+            JSON.stringify(
+              failure === "missing-ledger"
+                ? null
+                : ledger.ledger(request.url!.slice("/_ledger/".length)),
+            ),
+          );
+          return;
+        }
+        const chunks: Buffer[] = [];
+        for await (const chunk of request) chunks.push(Buffer.from(chunk));
+        const body = JSON.parse(Buffer.concat(chunks).toString());
+        assert.equal(request.headers["x-tokedex-fidelity-policy"], "strict");
+        assert.equal(request.headers.authorization, "Bearer synthetic-bearer");
+        assert.equal(body.stream, false);
+        posts += 1;
+        const assistant = {
+          role: "assistant",
+          content: null,
+          tool_calls: [
+            {
+              id: "tokedex_public_tool_12345678-1234-1234-1234-123456789abc_0",
+              type: "function",
+              function: {
+                name: "bash",
+                arguments:
+                  '{"command":"printf AA_MATRIX_TOOL_731","description":"Print the matrix marker"}',
+              },
+            },
           ],
-        },
-      });
-    }
-    response.setHeader("content-type", "application/json");
-    response.setHeader(
-      "x-tokedex-fidelity-policy",
-      failure === "wrong-policy" ? "best_effort" : "strict",
-    );
-    if (posts === 3) {
-      response.statusCode = 422;
-      response.end(
-        JSON.stringify({
-          error: {
-            code: "unsupported",
-            message:
-              failure === "wrong-refusal"
-                ? "unrelated refusal"
-                : "$.input[1].providerState: a signature cannot be restored; send best_effort",
-          },
-        }),
-      );
-    } else response.end(JSON.stringify({ choices: [{ message: assistant }] }));
-  });
+        };
+        if (posts < 3 || failure === "changed-dispatched") {
+          ledger.record({
+            provider: "google",
+            wire: "generate-content",
+            model: MODEL,
+            key: posts === 1 ? "agent-tool" : "agent-post-tool",
+            body: {
+              contents: [
+                { parts: [{ text: JSON.stringify(body.messages) }] },
+                ...(posts === 1
+                  ? []
+                  : [
+                      {
+                        parts: [
+                          {
+                            functionCall: {
+                              name: "bash",
+                              args:
+                                failure === "wrong-arguments"
+                                  ? {}
+                                  : JSON.parse(
+                                      assistant.tool_calls[0].function
+                                        .arguments,
+                                    ),
+                            },
+                            ...(failure === "missing-signature"
+                              ? {}
+                              : {
+                                  thoughtSignature:
+                                    failure === "wrong-signature"
+                                      ? btoa("skip_thought_signature_validator")
+                                      : SIGNATURE,
+                                }),
+                          },
+                        ],
+                      },
+                    ]),
+              ],
+            },
+          });
+        }
+        response.setHeader("content-type", "application/json");
+        response.setHeader(
+          "x-tokedex-fidelity-policy",
+          failure === "wrong-policy" ? "best_effort" : "strict",
+        );
+        if (posts === 3) {
+          response.statusCode = 422;
+          response.end(
+            JSON.stringify({
+              error: {
+                code: "unsupported",
+                message:
+                  failure === "wrong-refusal"
+                    ? "unrelated refusal"
+                    : "$.input[1].providerState: a signature cannot be restored; send best_effort",
+              },
+            }),
+          );
+        } else
+          response.end(JSON.stringify({ choices: [{ message: assistant }] }));
+      })(),
+  );
   const origin = await listenLoopback(server);
   return { server, origin, posts: () => posts };
 }

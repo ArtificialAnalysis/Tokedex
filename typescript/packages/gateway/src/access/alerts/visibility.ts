@@ -27,7 +27,6 @@
 import type { SpendAlert, SpendAlertPrefilter, SpendAlertPrefilterClause, SpendScope } from '@tokedex/ports';
 import {
   defaultAlertRecipients,
-  principalUserId,
   requirementAllows,
   scopeFilterFor,
   withBaseline,

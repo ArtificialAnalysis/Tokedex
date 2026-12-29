@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterAll, test } from 'vitest';
-import { installedProviderHostedShadow, installedProviderHostedTemplate } from '../../../typescript/packages/custom-models/dist/index.js';
-import { getInstalledRuntime } from '../../../typescript/packages/provider-runtime-assets/dist/installed-runtime.js';
+import { installedProviderHostedShadow, installedProviderHostedTemplate, providerHostedProtocols, providerHostedTemplate } from '@tokedex/custom-models';
+import { getInstalledRuntime } from '@tokedex/provider-runtime-assets/installed-runtime';
 import { nativeFixture } from '../fixtures.mjs';
 import { replyOutcome, usageOutcome } from '../live-cell.mjs';
 import { closeConsumers, consume } from '../parity.mjs';
@@ -143,10 +143,19 @@ for (const language of live ? [] : languages) {
   });
 
   test(`${language} refuses an ambiguous translated provider API before dispatch`, async () => {
-    const { credentialName } = providerRoute('openai', responses);
+    const provider = [...new Set(deployments.map(({ providerId }) => providerId))].find((id) => {
+      const protocols = providerHostedProtocols(deployments, id, 'passthrough');
+      return protocols.includes(chat) && protocols.includes(responses) && !protocols.includes(messages);
+    });
+    assert.ok(provider, 'a passthrough provider with Chat and Responses but no native Messages API');
+    assertUnlisted(provider, rawModel);
+    const credentials = Object.fromEntries([chat, responses].map((protocol) => {
+      const { deployment } = providerHostedTemplate(deployments, provider, protocol, 'passthrough');
+      return [deployment.credentialResolverRef.reference, 'replay-placeholder-key'];
+    }));
     const result = await consume(language, {
-      credentials: { [credentialName]: 'replay-placeholder-key' },
-      providers: ['openai'],
+      credentials,
+      providers: [provider],
       operation: 'native.messages.create',
       input: { ...chatInput, max_tokens: 64 },
       fixtures: [],
@@ -228,7 +237,7 @@ for (const language of live ? [] : languages) {
   });
 
   test(`${language} moves to the next allowed provider after a retryable response`, async () => {
-    for (const status of [429, 503]) {
+    for (const status of [404, 429, 503]) {
       const result = await replayChat(language, { providers: ['fireworks', 'groq'] }, [failure(status), chatSuccess()]);
       assert.equal(result.ok, true, JSON.stringify(result.error));
       assertChatAttempts(result, ['fireworks', 'groq']);
@@ -239,13 +248,17 @@ for (const language of live ? [] : languages) {
 
   test(`${language} stops after two provider visits for an unlisted ID`, async () => {
     const providers = ['fireworks', 'groq', 'cerebras'];
-    const result = await replayChat(language, { providers }, [failure(503), failure(503), chatSuccess()], providers);
-    assert.equal(result.ok, false);
-    assertChatAttempts(result, ['fireworks', 'groq']);
+    const missing = { status: 404, json: { error: { message: `Model not found: ${rawModel}` } } };
+    for (const refusal of [failure(503), missing]) {
+      const result = await replayChat(language, { providers }, [refusal, refusal, chatSuccess()], providers);
+      assert.equal(result.ok, false);
+      assertChatAttempts(result, ['fireworks', 'groq']);
+      if (refusal.status === 404) assert.equal(result.error.upstreamMessage, missing.json.error.message);
+    }
   });
 
-  test(`${language} treats a provider's generic 404 as terminal`, async () => {
-    const result = await replayChat(language, { providers: ['fireworks', 'groq'] }, [failure(404), chatSuccess()]);
+  test(`${language} keeps a generic 404 on the only allowed provider`, async () => {
+    const result = await replayChat(language, { providers: ['fireworks'] }, [failure(404), chatSuccess()]);
     assert.equal(result.ok, false);
     assertChatAttempts(result, ['fireworks']);
   });

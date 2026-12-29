@@ -4,33 +4,7 @@
   "source": "embedded catalogue routing agrees with the TypeScript public SDK > named tool is the only required upstream declaration",
   "authority": "differential-routing",
   "credentials": {
-    "AGNES_API_KEY": "obvious-offline-fixture-key",
-    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key",
-    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
-    "AZURE_API_KEY": "obvious-offline-fixture-key",
-    "AZURE_RESOURCE_NAME": "fixture-tenant",
-    "BASETEN_API_KEY": "obvious-offline-fixture-key",
-    "BITDEER_API_KEY": "obvious-offline-fixture-key",
-    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
-    "CRUSOE_API_KEY": "obvious-offline-fixture-key",
-    "DATABRICKS_API_KEY": "obvious-offline-fixture-key",
-    "DATABRICKS_WORKSPACE": "fixture-tenant",
-    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
-    "FRIENDLI_AI_API_KEY": "obvious-offline-fixture-key",
-    "GMI_API_KEY": "obvious-offline-fixture-key",
-    "GEMINI_API_KEY": "obvious-offline-fixture-key",
-    "MOONSHOT_API_KEY": "obvious-offline-fixture-key",
-    "MAKORA_API_KEY": "obvious-offline-fixture-key",
-    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
-    "NOVITA_API_KEY": "obvious-offline-fixture-key",
-    "OPENAI_API_KEY": "obvious-offline-fixture-key",
-    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
-    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
-    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
-    "VERDA_API_KEY": "obvious-offline-fixture-key",
-    "WAFER_API_KEY": "obvious-offline-fixture-key",
-    "XIAOMI_API_KEY": "obvious-offline-fixture-key",
-    "ZAI_API_KEY": "obvious-offline-fixture-key"
+    "MOONSHOT_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -39,7 +13,7 @@
     {
       "operation": "chat.completions.create",
       "body": {
-        "model": "moonshotai/kimi-k3.1-pro-highspeed",
+        "model": "moonshotai/kimi-k3.1-pro",
         "messages": [
           {
             "role": "user",
@@ -82,7 +56,7 @@
       "json": {
         "id": "upstream-fixture",
         "created": 1,
-        "model": "kimi-k3.1-pro-highspeed",
+        "model": "kimi-k3.1-pro",
         "object": "chat.completion",
         "choices": [
           {

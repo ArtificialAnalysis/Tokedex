@@ -68,7 +68,7 @@ def install(monkeypatch: pytest.MonkeyPatch, *, lossy: str | None, unbound: str 
     member = next(row for row in document["deployments"] if row["deploymentId"] == MODEL)
     group["operations"] = [on_responses(single_wire_operation(group))]
     operation = on_responses(member["operations"][0])
-    member["operations"].append(operation)
+    member["operations"] = [operation]
     for binding in single_wire_operation(group)["effectiveBehaviorBindings"]:
         if binding["behaviorContractId"].startswith("responses."):
             binding["parameterBindings"][0]["parameterDomainId"] = (

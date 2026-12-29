@@ -41,7 +41,15 @@ export interface OperatorModelDeclaration {
   readonly baseUrl: string;
   readonly upstreamModelId: string;
   readonly protocol: ProviderHostedProtocol;
+  readonly implicitProtocol?: boolean;
   readonly messages?: { readonly apiVersion: string; readonly maxOutputTokens: number };
+  /**
+   * Fixed headers sent with every request to a model on a server URL, by lower-case name. Administrators
+   * can read them back, so they never hold a credential.
+   */
+  readonly headers?: Readonly<Record<string, string>>;
+  /** The header that carries the conversation's session ID to a model on a server URL. */
+  readonly sessionHeader?: string;
   readonly price?: OperatorDeclaredPrice;
   /** Server-owned qualification record; accepted from storage, never authored in an add/edit request. */
   readonly qualification?: OperatorQualification;
@@ -84,7 +92,7 @@ export interface AdmittedOperatorModel {
   readonly origin?: OperatorOrigin;
 }
 
-const DECLARATION_KEYS = new Set(['publicModelId', 'baseUrl', 'upstreamModelId', 'protocol', 'messages', 'credential', 'listed', 'price', 'qualification']);
+const DECLARATION_KEYS = new Set(['publicModelId', 'baseUrl', 'upstreamModelId', 'protocol', 'messages', 'headers', 'sessionHeader', 'credential', 'listed', 'price', 'qualification']);
 const PROVIDER_DECLARATION_KEYS = new Set(['publicModelId', 'provider', 'upstreamModelId', 'protocol', 'messages', 'inputs', 'listed', 'price', 'qualification']);
 export const RESERVED_ADDRESS_PREFIX = 'aa/';
 
@@ -93,6 +101,40 @@ export const RESERVED_ADDRESS_PREFIX = 'aa/';
 // one at either end is dropped.
 const UPSTREAM_MODEL_ID_MAX_LENGTH = 512;
 const HEADER_EXACT = /^[\x21-\x7e](?:[\x20-\x7e]*[\x21-\x7e])?$/u;
+
+const MAX_HEADERS = 16;
+const MAX_HEADER_NAME_LENGTH = 128;
+const MAX_HEADER_VALUE_LENGTH = 1024;
+const HEADER_NAME = /^[a-z0-9][a-z0-9_-]*$/u;
+// Set by the gateway, its provider client or the connection itself.
+const GATEWAY_HEADER = /^(?:authorization|api-key|x-api-key|cookie|set-cookie|accept|accept-encoding|anthropic-(?:beta|version)|connection|content-.*|expect|forwarded|host|keep-alive|proxy-.*|sec-.*|te|trailer|transfer-encoding|upgrade|via|x-forwarded-.*|x-tokedex-.*)$/u;
+const CREDENTIAL_HEADER = /(?:^|[-_])(?:auth|authorization|cookie|credentials?|key|apikey|password|secret|token)(?:[-_]|$)/u;
+
+function headerNameProblem(name: string): string | undefined {
+  if (name.length > MAX_HEADER_NAME_LENGTH || !HEADER_NAME.test(name)) return 'must be a header name of letters, digits, hyphens and underscores';
+  if (GATEWAY_HEADER.test(name)) return 'cannot name a header the gateway sets itself';
+  return undefined;
+}
+
+/** The fixed headers by lower-case name, absent when none are declared, or why they are refused. */
+function narrowHeaders(value: unknown): Readonly<Record<string, string>> | undefined | string {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) return 'headers must be an object of header names and values';
+  const entries = Object.entries(value).map(([name, header]) => [name.toLowerCase(), header] as const);
+  if (entries.length > MAX_HEADERS) return `headers accepts at most ${MAX_HEADERS} entries`;
+  const headers = new Map<string, string>();
+  for (const [name, header] of entries) {
+    const problem = headerNameProblem(name);
+    if (problem !== undefined) return `each name in headers ${problem}`;
+    if (CREDENTIAL_HEADER.test(name)) return 'headers cannot hold a credential; use credential for the server\'s key';
+    if (headers.has(name)) return 'headers names a header twice; names ignore case';
+    if (typeof header !== 'string' || header.length > MAX_HEADER_VALUE_LENGTH || !HEADER_EXACT.test(header)) {
+      return `each value in headers must be 1 to ${MAX_HEADER_VALUE_LENGTH} visible ASCII characters, with no space at either end`;
+    }
+    headers.set(name, header);
+  }
+  return headers.size === 0 ? undefined : Object.freeze(Object.fromEntries(headers));
+}
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -113,7 +155,7 @@ function narrowCredential(value: unknown): OperatorCredentialReference | string 
   if (keys.length !== 1 || (keys[0] !== 'custody' && keys[0] !== 'environment' && keys[0] !== 'provider' && keys[0] !== 'pool')) {
     return 'credential must name exactly one of custody, environment, provider or pool; inline keys are not accepted';
   }
-  const name = value[keys[0]!];
+  const name = value[keys[0]];
   if (typeof name !== 'string') return 'credential name must be a string';
   return keys[0] === 'provider' ? { provider: name } : keys[0] === 'pool' ? { pool: name } : keys[0] === 'custody' ? { custody: name } : { environment: name };
 }
@@ -192,6 +234,16 @@ export function narrowOperatorDeclaration(value: unknown): OperatorModelDeclarat
     }
     messageProfile = Object.freeze({ apiVersion, maxOutputTokens: messages['maxOutputTokens'] });
   } else if (messages !== undefined) return 'messages profile requires the Messages protocol';
+  const headers = narrowHeaders(value['headers']);
+  if (typeof headers === 'string') return headers;
+  let sessionHeader: string | undefined;
+  if (value['sessionHeader'] !== undefined) {
+    if (typeof value['sessionHeader'] !== 'string') return 'sessionHeader must be a string';
+    sessionHeader = value['sessionHeader'].toLowerCase();
+    const problem = headerNameProblem(sessionHeader);
+    if (problem !== undefined) return `sessionHeader ${problem}`;
+    if (headers !== undefined && Object.hasOwn(headers, sessionHeader)) return 'sessionHeader cannot also be one of headers';
+  }
   let declaredPrice: OperatorDeclaredPrice | undefined;
   if (price !== undefined) {
     if (!isRecord(price)) return 'price must declare explicit free or flat input and output USD per million tokens';
@@ -220,7 +272,10 @@ export function narrowOperatorDeclaration(value: unknown): OperatorModelDeclarat
   }
   return Object.freeze({ publicModelId: publicModelId.data, ...(provider === undefined ? {} : { provider: provider as string }),
     ...(inputs === undefined ? {} : { inputs }), baseUrl, upstreamModelId, protocol,
+    ...(provider !== undefined && value['protocol'] === undefined ? { implicitProtocol: true } : {}),
     ...(messageProfile === undefined ? {} : { messages: messageProfile }),
+    ...(headers === undefined ? {} : { headers }),
+    ...(sessionHeader === undefined ? {} : { sessionHeader }),
     ...(declaredPrice === undefined ? {} : { price: declaredPrice }),
     ...(evidence === undefined ? {} : { qualification: Object.freeze(evidence) }),
     ...(reference === undefined ? {} : { credential: Object.freeze(reference) }), listed: listed ?? true });
@@ -231,10 +286,10 @@ export function narrowOperatorDeclaration(value: unknown): OperatorModelDeclarat
  * authored form, without the base URL and key its provider supplies, so a
  * later change to that provider's reviewed API reaches it.
  */
-export function storedOperatorDeclaration(declaration: OperatorModelDeclaration): OperatorModelDeclaration | Omit<OperatorModelDeclaration, 'baseUrl' | 'credential'> {
+export function storedOperatorDeclaration(declaration: OperatorModelDeclaration): OperatorModelDeclaration | Omit<OperatorModelDeclaration, 'baseUrl' | 'credential' | 'protocol'> {
   if (declaration.provider === undefined) return declaration;
-  const { baseUrl: _baseUrl, credential: _credential, ...stored } = declaration;
-  return stored;
+  const { baseUrl: _baseUrl, credential: _credential, implicitProtocol, protocol, ...stored } = declaration;
+  return implicitProtocol ? stored : { ...stored, protocol };
 }
 
 export interface OperatorDeclarationContext {

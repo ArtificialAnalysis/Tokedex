@@ -1,6 +1,6 @@
 import { usageError } from './errors.js';
 import { commandSchema, optionsFor, publicChildren, publicCommands } from './schema.js';
-import type { CommandNode, InputSpec, OptionSpec } from './schema.js';
+import type { CommandNode, InputSpec, OptionSpec } from './schema/types.js';
 
 export type ParsedValue = string | number | boolean | readonly string[];
 export interface ParsedCommand {

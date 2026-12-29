@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "member-custom-tool-approval/the-member-approved-to-send-it-as-a-function",
+  "source": "a custom tool sent as a function reaches only a member approved to send it so > the member approved to send it as a function",
+  "authority": "differential-member-custom-tool-approval",
+  "credentials": {
+    "DASHSCOPE_API_KEY": "obvious-custom-approval-fixture",
+    "BITDEER_API_KEY": "obvious-custom-approval-fixture",
+    "DEEPINFRA_API_KEY": "obvious-custom-approval-fixture"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "qwen/qwen4-35b-a3b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call lookup."
+          }
+        ],
+        "tools": [
+          {
+            "type": "custom",
+            "custom": {
+              "name": "lookup"
+            }
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-provider": "bitdeer",
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort",
+      "providers": [
+        "bitdeer"
+      ]
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "call_fixture",
+            "name": "lookup",
+            "input": {
+              "input": "text"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "gateway-client"
+  ]
+}

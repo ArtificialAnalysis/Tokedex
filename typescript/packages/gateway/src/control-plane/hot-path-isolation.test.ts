@@ -1,6 +1,6 @@
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { strict as assert } from 'node:assert';
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -84,6 +84,17 @@ function forbiddenSpecifiers(rootPath: string, base: string): string[] {
     .map((specifier) => `${specifier}: ${importChain(parents, file, base)}`));
 }
 
+// What a root names from the control plane itself: the root file and every
+// module in the folder that shares its name, which holds its parts.
+function controlPlaneImports(rootPath: string, base: string): string[] {
+  const parts = rootPath.replace(/\.ts$/u, '');
+  const files = readdirSync(parts, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'));
+  assert.ok(files.length > 0, `${relative(base, parts)}/ holds the parts of ${relative(base, rootPath)}`);
+  return [rootPath, ...files.map((file) => join(parts, file))].flatMap((file) => moduleSpecifiers(readFileSync(file, 'utf8'))
+    .filter((specifier) => specifier.includes('control-plane'))
+    .map((specifier) => `${relative(base, file)} imports ${specifier}`));
+}
+
 // `.js` specifiers map to the `.ts` source in this ESM/tsx setup.
 function resolveModule(spec: string): string | undefined {
   const candidates = [spec, spec.replace(/\.js$/, '.ts'), `${spec}.ts`, join(spec, 'index.ts')];
@@ -144,6 +155,29 @@ describe('hot-path isolation: the import scanner', () => {
   });
 });
 
+describe('hot-path isolation: the control-plane import check', () => {
+  it('reads the root and every module in the folder that holds its parts', () => {
+    const fixture = mkdtempSync(join(tmpdir(), 'aa-hotpath-parts-'));
+    try {
+      mkdirSync(join(fixture, 'app', 'nested'), { recursive: true });
+      writeFileSync(join(fixture, 'app.ts'), "import './app/runtime.js';\n");
+      writeFileSync(join(fixture, 'app', 'runtime.ts'), 'export {};\n');
+      assert.deepEqual(controlPlaneImports(join(fixture, 'app.ts'), fixture), []);
+
+      writeFileSync(join(fixture, 'app.ts'), "import '../control-plane/router.js';\n");
+      writeFileSync(join(fixture, 'app', 'runtime.ts'), "import { x } from '../../control-plane/router.js';\n");
+      writeFileSync(join(fixture, 'app', 'nested', 'part.ts'), "export * from '../../control-plane/router.js';\n");
+      assert.deepEqual(controlPlaneImports(join(fixture, 'app.ts'), fixture).sort(), [
+        'app.ts imports ../control-plane/router.js',
+        'app/nested/part.ts imports ../../control-plane/router.js',
+        'app/runtime.ts imports ../../control-plane/router.js',
+      ]);
+    } finally {
+      rmSync(fixture, { recursive: true, force: true });
+    }
+  });
+});
+
 // The sole HTTP data plane.
 for (const root of ['compiled/app.ts']) {
   describe(`hot-path isolation: static dependency proof (${root})`, () => {
@@ -153,8 +187,7 @@ for (const root of ['compiled/app.ts']) {
     });
 
     it(`${root} imports no control-plane module at all`, () => {
-      const imported = moduleSpecifiers(readFileSync(join(SRC, root), 'utf8')).filter((specifier) => specifier.includes('control-plane'));
-      assert.deepEqual(imported, [], `${root} must stay control-plane-free`);
+      assert.deepEqual(controlPlaneImports(join(SRC, root), SRC), [], `${root} and its parts must stay control-plane-free`);
     });
 
     it('the data-plane module graph names no state adapter or database driver', () => {

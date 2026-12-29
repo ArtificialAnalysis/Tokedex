@@ -1,16 +1,11 @@
 import { initializeAdminState } from './admin-lifecycle.js';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { createInMemoryAuditJournal } from '@tokedex/ports';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
-import { mintVirtualKey } from '../auth/virtual-key-verifier.js';
-import { testCredentialCustody } from '../control-plane/credential-custody.fixtures.js';
-import { verifyAdminPublication } from './admin-configuration.js';
-import { resolveAdminState } from './admin-lifecycle.js';
-import { createSplitConfigStore } from '../config/split-store.js';
 import { unchangedStoreStateGuard } from '../config/store.js';
 import { createTestFileStore } from '../config/file-store.fixtures.js';
 import { nextStoreState, type StoreState } from '../config/store-state.js';
@@ -34,7 +29,7 @@ function requestedEvents(journal: ReturnType<typeof createInMemoryAuditJournal>)
     .filter((event) => event.eventType === 'control.change.requested'));
 }
 
-test('catalogue replacement audits its actual changed fields and rejects concurrent publication', async (t) => {
+test('catalogue replacement audits its actual changed fields and rejects concurrent publication', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'aa-admin-command-'));
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, 'config.json');

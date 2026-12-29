@@ -4,7 +4,6 @@ import { test } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { thinkingVariantKey } from "@tokedex/llm-replay";
 import {
   buildDirectGroupCells,
   DIRECT_GROUP_DELAY_SCENARIO,
@@ -59,7 +58,7 @@ test("direct Groups cover only recorded native clients, models, policies and del
   const cells = buildDirectGroupCells().filter(
     (cell) => cell.scenario !== ENCRYPTED_REASONING_INCLUDE_SCENARIO,
   );
-  assert.equal(cells.length, 26);
+  assert.equal(cells.length, 16);
   assert.equal(new Set(cells.map((cell) => cell.id)).size, cells.length);
   const ordinary = new Set((await buildMatrix()).map((cell) => cell.id));
   assert.ok(
@@ -82,10 +81,6 @@ test("direct Groups cover only recorded native clients, models, policies and del
       assert.deepEqual(
         selected.map((cell) => `${cell.client}:${cell.scenario}`).sort(),
         [
-          ...(slug === "openai/gpt-5.6-sol"
-            ? ["codex-cli", "copilot-cli"]
-            : ["claude-cli"]
-          ).map((client) => `${client}:agent-tool-turn`),
           "curl:non-agent-one-shot",
           `http:${DIRECT_GROUP_DELAY_SCENARIO}`,
         ].sort(),
@@ -93,7 +88,7 @@ test("direct Groups cover only recorded native clients, models, policies and del
     }
   }
   const fable = cells.filter((cell) => cell.slug === FABLE_RECORD_MODEL);
-  assert.equal(fable.length, 6);
+  assert.equal(fable.length, 4);
   assert.ok(fable.every((cell) => cell.protocol === "messages"));
   for (const fidelity of ["strict", "best_effort"]) {
     assert.deepEqual(
@@ -101,11 +96,7 @@ test("direct Groups cover only recorded native clients, models, policies and del
         .filter((cell) => cell.fidelity === fidelity)
         .map((cell) => `${cell.client}:${cell.scenario}`)
         .sort(),
-      [
-        "claude-cli:agent-tool-turn",
-        "curl:non-agent-one-shot",
-        "curl:non-agent-transcript-replay",
-      ],
+      ["curl:non-agent-one-shot", "curl:non-agent-transcript-replay"],
     );
   }
 });
@@ -143,35 +134,8 @@ test("direct scope binds exact existing recordings without replay fallback", asy
       }
       assert.deepEqual(
         [...scope.families.get(cell.id)!],
-        [
-          cell.client === "curl" || cell.client === "http"
-            ? "semantic_pass"
-            : "semantic_pass_reduced_evidence",
-        ],
+        ["semantic_pass"],
         cell.id,
-      );
-    }
-    const withoutThinking = structuredClone(fixtures);
-    for (const key of ["agent-tool", "agent-post-tool"]) {
-      delete withoutThinking[`anthropic/messages/${key}`]!.responses[
-        thinkingVariantKey("claude-fable-5-1")
-      ];
-    }
-    const exposed = await replayExposure(scope, withoutThinking);
-    assert.deepEqual(
-      [...exposed.keys()].sort(),
-      scope.cells
-        .filter(
-          (cell) =>
-            cell.slug === FABLE_RECORD_MODEL && cell.client === "claude-cli",
-        )
-        .map((cell) => cell.id)
-        .sort(),
-    );
-    for (const entries of exposed.values()) {
-      assert.equal(entries.length, 2);
-      assert.ok(
-        entries.every((entry) => entry.requested_model === "claude-fable-5-1"),
       );
     }
   }

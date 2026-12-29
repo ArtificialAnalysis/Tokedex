@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal, TypeAlias, cast, overload
 
 import httpx2
@@ -64,7 +64,7 @@ class OpenAiCompatibleOptions:
     base_url: str
     reviewed_host: str | None = None
     name: str | None = None
-    api_key: str | ApiKeyResolver | None = None
+    api_key: str | ApiKeyResolver | None = field(default=None, repr=False)
     path_prefix: str | None = None
     capabilities: Iterable[LocalLlmDeclarativeCapability] | None = None
     default_args: Mapping[str, Any] | None = None

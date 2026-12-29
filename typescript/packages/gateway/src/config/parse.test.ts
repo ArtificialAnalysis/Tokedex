@@ -8,16 +8,6 @@ import { validateConfig } from './validate-config.js';
 import { isGatewayError } from '@tokedex/engine';
 import { ROOT_ENV } from '../test-env.fixtures.js';
 
-function expectConfigurationError(fn: () => unknown): void {
-  try {
-    fn();
-    assert.fail('expected a GatewayError to be thrown');
-  } catch (err) {
-    assert.ok(isGatewayError(err), 'thrown value is a GatewayError');
-    assert.equal(err.kind, 'Configuration');
-  }
-}
-
 describe('narrowConfigShape: a missing masterKeyVerifier names the mint path', () => {
   const declarativeShape = (server: Record<string, unknown>): Record<string, unknown> => ({
 

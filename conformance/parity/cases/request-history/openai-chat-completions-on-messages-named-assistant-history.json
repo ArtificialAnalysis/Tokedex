@@ -40,12 +40,31 @@
       }
     }
   ],
-  "upstream": [],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-fable-5-1",
+        "content": [
+          {
+            "type": "text",
+            "text": "ready λ"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
   "expect": {
-    "accepted": false,
-    "dispatches": 0,
-    "status": 422,
-    "issuePath": "$.messages"
+    "accepted": true,
+    "dispatches": 1
   },
   "generatedClocks": [
     "completed_at",

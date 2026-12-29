@@ -52,9 +52,9 @@ InputResponseRequest = TypedDict(
         "text": Union[None, "InputResponseRequestTextVariant1"],
         "include": Union[None, Sequence[str]],
         "top_logprobs": Union[None, float],
-        "metadata": Union[None, "InputReadonly4"],
+        "metadata": Union[None, "InputReadonly5"],
         "service_tier": Union[None, str],
-        "context_management": Union[None, Sequence["InputReadonly"]],
+        "context_management": Union[None, Sequence["InputReadonly2"]],
         "modalities": Union[None, Sequence[Union[Literal["text"], Literal["audio"]]]],
         "audio": Union[None, "InputResponseRequestAudioVariant1"],
         "seed": Union[None, float],
@@ -65,7 +65,7 @@ InputResponseRequest = TypedDict(
         "user": Union[None, str],
         "safety_identifier": Union[None, str],
         "prompt": Union[None, "InputResponseRequestPromptVariant1"],
-        "moderation": Union[None, "InputReadonly"],
+        "moderation": Union[None, "InputReadonly2"],
     },
     total=False,
 )
@@ -185,13 +185,13 @@ InputResponsePartVariant4 = TypedDict(
     {
         "type": Required[Literal["output_text"]],
         "text": Required[str],
-        "annotations": Sequence["InputReadonly"],
-        "logprobs": Sequence["InputReadonly"],
+        "annotations": Sequence["InputReadonly2"],
+        "logprobs": Sequence["InputReadonly2"],
     },
     total=False,
 )
 
-InputReadonly: TypeAlias = dict[str, "InputJsonValue"]
+InputReadonly2: TypeAlias = dict[str, "InputJsonValue"]
 
 InputJsonValue: TypeAlias = Union[
     None,
@@ -244,7 +244,7 @@ InputResponseItemVariant1 = TypedDict(
         "arguments": Required[str],
         "status": str,
         "namespace": str,
-        "caller": "InputReadonly",
+        "caller": Union[None, "InputReadonly2"],
         "extra_content": "InputResponseItemVariant1ExtraContent",
     },
     total=False,
@@ -273,6 +273,7 @@ InputResponseItemVariant2 = TypedDict(
         "id": str,
         "call_id": Required[str],
         "output": Required[Union[str, Sequence["InputResponsePart"]]],
+        "caller": Union[None, "InputReadonly2"],
         "status": str,
     },
     total=False,
@@ -327,6 +328,7 @@ InputResponseItemVariant5 = TypedDict(
         "name": Required[str],
         "input": Required[str],
         "namespace": str,
+        "caller": Union[None, "InputReadonly2"],
         "status": str,
     },
     total=False,
@@ -339,6 +341,7 @@ InputResponseItemVariant6 = TypedDict(
         "id": str,
         "call_id": Required[str],
         "output": Required[Union[str, Sequence["InputResponsePart"]]],
+        "caller": Union[None, "InputReadonly2"],
         "status": str,
     },
     total=False,
@@ -403,16 +406,16 @@ InputFunctionTool = TypedDict(
         "type": Required[Literal["function"]],
         "name": Required[str],
         "description": Union[None, str],
-        "parameters": Union[None, "InputReadonly6"],
+        "parameters": Union[None, "InputReadonly"],
         "strict": Union[None, Literal[False], Literal[True]],
-        "output_schema": Union[None, "InputReadonly6"],
+        "output_schema": Union[None, "InputReadonly"],
         "allowed_callers": Union[None, Sequence[str]],
         "defer_loading": Union[None, Literal[False], Literal[True]],
     },
     total=False,
 )
 
-InputReadonly6: TypeAlias = dict[str, "InputJsonValue"]
+InputReadonly: TypeAlias = dict[str, "InputJsonValue"]
 
 InputResponseMcpTool = TypedDict(
     "InputResponseMcpTool",
@@ -422,12 +425,12 @@ InputResponseMcpTool = TypedDict(
         "server_url": str,
         "connector_id": str,
         "authorization": str,
-        "headers": "InputReadonly4",
+        "headers": "InputReadonly5",
     },
     total=False,
 )
 
-InputReadonly4: TypeAlias = dict[str, str]
+InputReadonly5: TypeAlias = dict[str, str]
 
 InputResponseWebSearchTool = TypedDict(
     "InputResponseWebSearchTool",
@@ -613,7 +616,7 @@ InputResponseFormatVariant1 = TypedDict(
     {
         "type": Required[Literal["json_schema"]],
         "name": Required[str],
-        "schema": Required["InputReadonly6"],
+        "schema": Required["InputReadonly"],
         "strict": Union[None, Literal[False], Literal[True]],
         "description": str,
     },
@@ -643,12 +646,12 @@ InputResponseRequestPromptVariant1 = TypedDict(
     {
         "id": Required[str],
         "version": str,
-        "variables": "InputReadonly5",
+        "variables": "InputReadonly6",
     },
     total=False,
 )
 
-InputReadonly5: TypeAlias = dict[str, "InputJsonValue"]
+InputReadonly6: TypeAlias = dict[str, "InputJsonValue"]
 
 InputMessageRequest = TypedDict(
     "InputMessageRequest",
@@ -675,12 +678,12 @@ InputMessageRequest = TypedDict(
             "InputMessageRequestThinkingVariant0", "InputMessageRequestThinkingVariant1"
         ],
         "output_config": "InputMessageRequestOutputConfig",
-        "metadata": Union[None, "InputReadonly4"],
+        "metadata": Union[None, "InputReadonly5"],
         "context_management": Union[None, "InputMessageRequestContextManagementVariant1"],
         "speed": Union[Literal["standard"], Literal["fast"]],
         "fallbacks": Union[None, Literal["default"], Sequence["InputMessageFallback"]],
         "fallback_credit_token": Union[None, str, "InputMessageRequestFallbackCreditTokenVariant2"],
-        "container": Union[None, str, "InputReadonly"],
+        "container": Union[None, str, "InputReadonly2"],
         "service_tier": Union[None, Literal["auto"], Literal["standard_only"]],
         "inference_geo": str,
     },
@@ -715,7 +718,7 @@ InputMessageTextBlock = TypedDict(
         "type": Required[Literal["text"]],
         "text": Required[str],
         "cache_control": "InputCacheControl",
-        "citations": Sequence["InputReadonly"],
+        "citations": Sequence["InputReadonly2"],
     },
     total=False,
 )
@@ -735,7 +738,8 @@ InputMessageInputBlockVariant1 = TypedDict(
         "type": Required[Literal["server_tool_use"]],
         "id": Required[str],
         "name": Required[Literal["web_search"]],
-        "input": Required["InputReadonly"],
+        "input": Required["InputReadonly2"],
+        "cache_control": "InputCacheControl",
         "caller": "InputMessageInputBlockVariant1Caller",
     },
     total=False,
@@ -754,6 +758,7 @@ InputMessageInputBlockVariant2 = TypedDict(
     {
         "type": Required[Literal["web_search_tool_result"]],
         "tool_use_id": Required[str],
+        "cache_control": "InputCacheControl",
         "caller": "InputMessageInputBlockVariant2Caller",
         "content": Required[
             Union[
@@ -819,7 +824,7 @@ InputMessageInputBlockVariant5 = TypedDict(
         "type": Required[Literal["tool_use"]],
         "id": Required[str],
         "name": Required[str],
-        "input": Required["InputReadonly"],
+        "input": Required["InputReadonly2"],
         "signature": str,
         "cache_control": "InputCacheControl",
         "caller": "InputMessageInputBlockVariant5Caller",
@@ -842,7 +847,7 @@ InputMessageInputBlockVariant6 = TypedDict(
         "type": Required[Literal["fallback"]],
         "from": Required["InputMessageInputBlockVariant6From"],
         "to": Required["InputMessageInputBlockVariant6To"],
-        "trigger": Union[None, "InputReadonly"],
+        "trigger": Union[None, "InputReadonly2"],
     },
     total=False,
 )
@@ -1174,7 +1179,7 @@ InputMessageRequestToolsItemVariant0 = TypedDict(
     {
         "name": Required[str],
         "description": str,
-        "input_schema": Required["InputReadonly6"],
+        "input_schema": Required["InputReadonly"],
         "strict": bool,
         "cache_control": "InputCacheControl",
         "eager_input_streaming": bool,
@@ -1197,6 +1202,7 @@ InputMessageRequestToolsItemVariant1 = TypedDict(
         "max_uses": float,
         "allowed_domains": Sequence[str],
         "blocked_domains": Sequence[str],
+        "cache_control": "InputCacheControl",
     },
     total=False,
 )
@@ -1208,7 +1214,7 @@ InputMessageRequestMcpServersItem = TypedDict(
         "name": Required[str],
         "url": Required[str],
         "authorization_token": str,
-        "tool_configuration": Union[None, "InputReadonly"],
+        "tool_configuration": Union[None, "InputReadonly2"],
     },
     total=False,
 )
@@ -1266,7 +1272,7 @@ InputMessageRequestOutputConfigFormat = TypedDict(
     "InputMessageRequestOutputConfigFormat",
     {
         "type": Required[Literal["json_schema"]],
-        "schema": Required["InputReadonly6"],
+        "schema": Required["InputReadonly"],
     },
     total=False,
 )
@@ -1274,7 +1280,7 @@ InputMessageRequestOutputConfigFormat = TypedDict(
 InputMessageRequestContextManagementVariant1 = TypedDict(
     "InputMessageRequestContextManagementVariant1",
     {
-        "edits": Required[Sequence["InputReadonly"]],
+        "edits": Required[Sequence["InputReadonly2"]],
     },
     total=False,
 )
@@ -1362,7 +1368,7 @@ InputMessageFallbackOutputConfigFormatVariant1 = TypedDict(
     "InputMessageFallbackOutputConfigFormatVariant1",
     {
         "type": Required[Literal["json_schema"]],
-        "schema": Required["InputReadonly6"],
+        "schema": Required["InputReadonly"],
     },
     total=False,
 )
@@ -1432,7 +1438,7 @@ InputChatCompletionRequest = TypedDict(
         "seed": Union[None, float],
         "logprobs": Union[None, Literal[False], Literal[True]],
         "top_logprobs": Union[None, float],
-        "logit_bias": Union[None, "InputReadonly2"],
+        "logit_bias": Union[None, "InputReadonly3"],
         "frequency_penalty": Union[None, float],
         "presence_penalty": Union[None, float],
         "n": float,
@@ -1451,6 +1457,7 @@ InputChatMessageVariant0 = TypedDict(
         "role": Required[Union[Literal["system"], Literal["user"], Literal["developer"]]],
         "content": Required[Union[str, Sequence["InputChatPart"]]],
         "name": str,
+        "cache_control": "InputCacheControl",
     },
     total=False,
 )
@@ -1542,6 +1549,7 @@ InputChatMessageVariant1 = TypedDict(
         "refusal": Union[None, str],
         "reasoning_content": Union[None, str],
         "reasoning_details": Sequence["InputChatReasoningDetail"],
+        "cache_control": "InputCacheControl",
     },
     total=False,
 )
@@ -1575,6 +1583,7 @@ InputAssistantChatPartVariant0 = TypedDict(
     {
         "type": Required[Literal["text"]],
         "text": Required[str],
+        "cache_control": "InputCacheControl",
     },
     total=False,
 )
@@ -1670,6 +1679,8 @@ InputChatMessageVariant2 = TypedDict(
         "role": Required[Literal["tool"]],
         "tool_call_id": Required[str],
         "content": Required[Union[str, Sequence["InputChatPart"]]],
+        "name": str,
+        "cache_control": "InputCacheControl",
     },
     total=False,
 )
@@ -1716,21 +1727,23 @@ InputChatCompletionRequestToolsItemVariant0 = TypedDict(
     "InputChatCompletionRequestToolsItemVariant0",
     {
         "type": Required[Literal["function"]],
-        "function": Required["InputOmit"],
+        "function": Required["InputChatCompletionRequestToolsItemVariant0Function"],
+        "cache_control": "InputCacheControl",
     },
     total=False,
 )
 
-InputOmit = TypedDict(
-    "InputOmit",
+InputChatCompletionRequestToolsItemVariant0Function = TypedDict(
+    "InputChatCompletionRequestToolsItemVariant0Function",
     {
         "name": Required[str],
         "description": Union[None, str],
-        "parameters": Union[None, "InputReadonly6"],
+        "parameters": Union[None, "InputReadonly"],
         "strict": Union[None, Literal[False], Literal[True]],
-        "output_schema": Union[None, "InputReadonly6"],
+        "output_schema": Union[None, "InputReadonly"],
         "allowed_callers": Union[None, Sequence[str]],
         "defer_loading": Union[None, Literal[False], Literal[True]],
+        "cache_control": "InputCacheControl",
     },
     total=False,
 )
@@ -1740,6 +1753,7 @@ InputChatCompletionRequestToolsItemVariant1 = TypedDict(
     {
         "type": Required[Literal["custom"]],
         "custom": Required["InputChatCompletionRequestToolsItemVariant1Custom"],
+        "cache_control": "InputCacheControl",
     },
     total=False,
 )
@@ -1749,7 +1763,7 @@ InputChatCompletionRequestToolsItemVariant1Custom = TypedDict(
     {
         "name": Required[str],
         "description": str,
-        "format": "InputReadonly",
+        "format": "InputReadonly2",
     },
     total=False,
 )
@@ -1800,23 +1814,23 @@ InputChatCompletionRequestResponseFormatVariant1 = TypedDict(
     "InputChatCompletionRequestResponseFormatVariant1",
     {
         "type": Required[Literal["json_schema"]],
-        "json_schema": Required["InputOmit2"],
+        "json_schema": Required["InputOmit"],
     },
     total=False,
 )
 
-InputOmit2 = TypedDict(
-    "InputOmit2",
+InputOmit = TypedDict(
+    "InputOmit",
     {
         "name": Required[str],
         "description": str,
         "strict": Union[None, Literal[False], Literal[True]],
-        "schema": Required["InputReadonly6"],
+        "schema": Required["InputReadonly"],
     },
     total=False,
 )
 
-InputReadonly2: TypeAlias = dict[str, float]
+InputReadonly3: TypeAlias = dict[str, float]
 
 InputGeminiRequest = TypedDict(
     "InputGeminiRequest",
@@ -1939,7 +1953,7 @@ InputGeminiPartVariant3Functioncall = TypedDict(
     {
         "id": str,
         "name": Required[str],
-        "args": "InputReadonly6",
+        "args": "InputReadonly",
     },
     total=False,
 )
@@ -1957,7 +1971,7 @@ InputGeminiPartVariant4Functionresponse = TypedDict(
     {
         "id": str,
         "name": Required[str],
-        "response": Required["InputReadonly6"],
+        "response": Required["InputReadonly"],
     },
     total=False,
 )
@@ -1995,8 +2009,8 @@ InputGeminiGenerationConfig = TypedDict(
         "responseLogprobs": bool,
         "logprobs": float,
         "responseMimeType": str,
-        "responseSchema": "InputReadonly6",
-        "responseJsonSchema": "InputReadonly6",
+        "responseSchema": "InputReadonly",
+        "responseJsonSchema": "InputReadonly",
         "responseModalities": Sequence[Literal["TEXT"]],
         "mediaResolution": "InputGeminiMediaResolution",
         "enableEnhancedCivicAnswers": bool,
@@ -2040,8 +2054,8 @@ InputGeminiRequestToolsItemVariant0FunctiondeclarationsItem = TypedDict(
     {
         "name": Required[str],
         "description": str,
-        "parameters": Union[None, "InputReadonly6"],
-        "parametersJsonSchema": Union[None, "InputReadonly6"],
+        "parameters": Union[None, "InputReadonly"],
+        "parametersJsonSchema": Union[None, "InputReadonly"],
     },
     total=False,
 )
@@ -2049,7 +2063,7 @@ InputGeminiRequestToolsItemVariant0FunctiondeclarationsItem = TypedDict(
 InputGeminiRequestToolsItemVariant1 = TypedDict(
     "InputGeminiRequestToolsItemVariant1",
     {
-        "googleSearch": Required["InputReadonly"],
+        "googleSearch": Required["InputReadonly2"],
     },
     total=False,
 )
@@ -2138,11 +2152,11 @@ ResponseRequestInclude: TypeAlias = Union[None, Sequence[str]]
 
 ResponseRequestTopLogprobs: TypeAlias = Union[None, float]
 
-ResponseRequestMetadata: TypeAlias = Union[None, "InputReadonly4"]
+ResponseRequestMetadata: TypeAlias = Union[None, "InputReadonly5"]
 
 ResponseRequestServiceTier: TypeAlias = Union[None, str]
 
-ResponseRequestContextManagement: TypeAlias = Union[None, Sequence["InputReadonly"]]
+ResponseRequestContextManagement: TypeAlias = Union[None, Sequence["InputReadonly2"]]
 
 ResponseRequestModalities: TypeAlias = Union[
     None, Sequence[Union[Literal["text"], Literal["audio"]]]
@@ -2166,7 +2180,7 @@ ResponseRequestSafetyIdentifier: TypeAlias = Union[None, str]
 
 ResponseRequestPrompt: TypeAlias = Union[None, "InputResponseRequestPromptVariant1"]
 
-ResponseRequestModeration: TypeAlias = Union[None, "InputReadonly"]
+ResponseRequestModeration: TypeAlias = Union[None, "InputReadonly2"]
 
 
 class ResponsesOptions(CommonCallKeywordOptions, total=False):
@@ -2244,7 +2258,7 @@ MessageRequestThinking: TypeAlias = Union[
 
 MessageRequestOutputConfig: TypeAlias = "InputMessageRequestOutputConfig"
 
-MessageRequestMetadata: TypeAlias = Union[None, "InputReadonly4"]
+MessageRequestMetadata: TypeAlias = Union[None, "InputReadonly5"]
 
 MessageRequestContextManagement: TypeAlias = Union[
     None, "InputMessageRequestContextManagementVariant1"
@@ -2260,7 +2274,7 @@ MessageRequestFallbackCreditToken: TypeAlias = Union[
     None, str, "InputMessageRequestFallbackCreditTokenVariant2"
 ]
 
-MessageRequestContainer: TypeAlias = Union[None, str, "InputReadonly"]
+MessageRequestContainer: TypeAlias = Union[None, str, "InputReadonly2"]
 
 MessageRequestServiceTier: TypeAlias = Union[None, Literal["auto"], Literal["standard_only"]]
 
@@ -2354,7 +2368,7 @@ ChatCompletionRequestLogprobs: TypeAlias = Union[None, Literal[False], Literal[T
 
 ChatCompletionRequestTopLogprobs: TypeAlias = Union[None, float]
 
-ChatCompletionRequestLogitBias: TypeAlias = Union[None, "InputReadonly2"]
+ChatCompletionRequestLogitBias: TypeAlias = Union[None, "InputReadonly3"]
 
 ChatCompletionRequestFrequencyPenalty: TypeAlias = Union[None, float]
 

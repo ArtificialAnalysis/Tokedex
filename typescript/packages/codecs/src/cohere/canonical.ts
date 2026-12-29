@@ -28,6 +28,7 @@
 // metadata or context-management edit: best effort drops each, reported, and
 // strict refuses it.
 import {
+  canonicalJson,
   CanonicalStreamAccumulator,
   FidelityError,
   ProviderUsageAccumulator,
@@ -35,7 +36,6 @@ import {
   createCanonicalIdGenerator,
   mergeFidelityReports,
   normalizeProviderUsage,
-  type CanonicalResponse,
   type CanonicalResponseRequest,
   type CanonicalStreamEvent,
   type FidelityIssue,
@@ -54,11 +54,19 @@ import {
   type Termination,
   type Usage,
 } from '@tokedex/core/ir';
-import { analyzeOpenAiChatRequest, encodeOpenAiChatRequest, type OpenAiChatHostConventions } from '../openai-chat/provider-canonical.js';
+import { analyzeOpenAiChatRequest, CHAT_CONTROLS, CHAT_REFUSED_CONTROLS } from '../openai-chat/provider/analyze-request.js';
+import { encodeOpenAiChatRequest } from '../openai-chat/provider/encode-request.js';
+import type { OpenAiChatHostConventions } from '../openai-chat/provider/host-conventions.js';
 import { finite as number, object, string } from '../shared/wire.js';
 import { responseStatus } from '../shared/termination.js';
+import { carriesContent } from '../shared/unknown-event.js';
+import { COHERE_PLACES, UnknownMembers } from '../shared/unknown-members.js';
 import { foreignAnthropicBetaDegradation, foreignAnthropicBetaFeature, foreignAnthropicBetaIssue, hasForeignAnthropicBetas, hasOtherAnthropicOptions } from '../shared/foreign-anthropic-beta.js';
 import { foreignCacheBreakpointDegradation, foreignCacheBreakpointFeature, foreignCacheBreakpointIssue, hasForeignCacheBreakpoints, withoutCacheBreakpoints } from '../shared/foreign-cache-breakpoint.js';
+import { messageNameDegradation, omittedMessageNames, withoutMessageNames } from '../shared/message-name.js';
+import { unsentFieldIssues } from '../shared/request-fields.js';
+import { impliedStrictJsonIssues } from '../shared/strict-schema.js';
+import { rawSettingIssues, responsesOnly, unknownFieldDegradation } from '../shared/unknown-fields.js';
 
 export type CohereChatBody = Readonly<Record<string, unknown>>;
 
@@ -72,6 +80,7 @@ const TARGET = 'Cohere\'s Chat API';
 const PROMPT_CACHE_HINT_OMITTED = 'provider.degradation.cohere.prompt_cache_hint_omitted';
 const PUBLIC_BETA_OMITTED = 'provider.degradation.cohere.public_beta_omitted';
 const CACHE_CONTROL_OMITTED = 'provider.degradation.cohere.cache_control_omitted';
+const MESSAGE_NAME_OMITTED = ['provider.degradation.cohere.message_name_omitted', TARGET] as const;
 const REQUEST_METADATA_OMITTED = 'provider.degradation.cohere.request_metadata_omitted';
 const CONTEXT_MANAGEMENT_NOOP = 'provider.degradation.cohere.context_management_noop';
 
@@ -114,14 +123,16 @@ function withToolPlanChunks(items: readonly InputItem[]): readonly InputItem[] {
 
 // The request the OpenAI Chat codec sees: reasoning controls, `topK` and what
 // Cohere leaves out are Cohere's own here, and tool plans ride as marked
-// reasoning chunks. It sees no provider options, so no raw bag (other.openai
-// included) reaches the body past Cohere's own checks; native Cohere options
-// are placed by the reshape.
+// reasoning chunks. It sees no provider options and no raw Chat fields, so no
+// raw bag (other.openai included) reaches the body past Cohere's own checks;
+// native Cohere options are placed by the reshape.
 function chatShaped(request: CanonicalResponseRequest): CanonicalResponseRequest {
-  const { reasoning: _reasoning, topK: _topK, providerOptions: _providerOptions, promptCache: _promptCache, metadata: _metadata, contextManagement: _contextManagement, ...unmarked } = request;
-  const rest = hasForeignCacheBreakpoints(request) ? withoutCacheBreakpoints(unmarked) : unmarked;
+  const { reasoning: _reasoning, topK: _topK, providerOptions: _providerOptions, promptCache: _promptCache, metadata: _metadata, contextManagement: _contextManagement, extensions, ...unmarked } = request;
+  const { 'openai.chat': _raw, ...others } = extensions ?? {};
+  const rest = withoutMessageNames(hasForeignCacheBreakpoints(request) ? withoutCacheBreakpoints(unmarked) : unmarked);
   return {
     ...rest,
+    ...(extensions === undefined ? {} : { extensions: others }),
     input: Array.isArray(rest.input) ? withToolPlanChunks(rest.input as readonly InputItem[]) : rest.input,
     ...(Array.isArray(rest.instructions) ? { instructions: withToolPlanChunks(rest.instructions as readonly InputItem[]) } : {}),
   };
@@ -181,6 +192,7 @@ function cohereIssues(request: CanonicalResponseRequest): FidelityIssue[] {
   }
   const reasoning = request.reasoning;
   if (reasoning != null) {
+    issues.push(...rawSettingIssues(reasoning, '$.reasoning', responsesOnly(TARGET)));
     const budget = reasoning.budgetTokens;
     if (budget != null && (!Number.isInteger(budget) || budget <= 0)) issues.push({ path: '$.reasoning.budgetTokens', feature: 'thinking token budget', fidelity: 'unsupported', reason: 'Cohere takes a positive integer thinking budget.' });
     const maxOutputTokens = request.maxOutputTokens;
@@ -206,7 +218,7 @@ function cohereIssues(request: CanonicalResponseRequest): FidelityIssue[] {
   if (Array.isArray(request.stop) && request.stop.length > STOP_SEQUENCE_LIMIT) issues.push({ path: '$.stop', feature: 'more than five stop sequences', fidelity: 'unsupported' });
   if (typeof request.toolChoice === 'object' && request.toolChoice !== null) issues.push({ path: '$.toolChoice', feature: 'named tool choice', fidelity: 'unsupported', reason: 'Cohere takes tool_choice REQUIRED or NONE only.' });
   if (request.text?.format != null && request.text.format.type !== 'text' && (request.tools?.length ?? 0) > 0) issues.push({ path: '$.text.format', relatedPaths: ['$.tools'], feature: 'structured output beside tools', fidelity: 'unsupported', reason: 'Cohere refuses response_format together with tools.' });
-  if (request.logprobs != null) issues.push({ path: '$.logprobs', feature: 'token logprobs', fidelity: 'unsupported', reason: 'Cohere\'s logprobs are per token id, with no token text to map to canonical logprobs.' });
+  if (request.logprobs != null && request.logprobs.enabled !== false) issues.push({ path: '$.logprobs', feature: 'token logprobs', fidelity: 'unsupported', reason: 'Cohere\'s logprobs are per token id, with no token text to map to canonical logprobs.' });
   if (request.parallelToolCalls === false) issues.push({ path: '$.parallelToolCalls', feature: 'serial tool calls', fidelity: 'unsupported' });
   if (request.candidateCount != null && request.candidateCount !== 1) issues.push({ path: '$.candidateCount', feature: 'several candidates', fidelity: 'unsupported' });
   if (request.logitBias != null) issues.push({ path: '$.logitBias', feature: 'logit bias', fidelity: 'unsupported' });
@@ -236,6 +248,7 @@ export function analyzeCohereRequest(
       if (error instanceof FidelityError) issues.push(...error.issues); else throw error;
     }
   }
+  issues.push(...unsentFieldIssues(request, 'cohere.chat', [...CHAT_REFUSED_CONTROLS, ...CHAT_CONTROLS], [...chat.issues ?? [], ...issues]));
   const features = new Set<ProviderRequestFeature>(chat.features);
   if (promptCacheHinted(request)) {
     features.add('prompt_cache.transport_hint');
@@ -246,6 +259,9 @@ export function analyzeCohereRequest(
   const cacheBreakpoints = hasForeignCacheBreakpoints(request);
   for (const feature of foreignCacheBreakpointFeature(cacheBreakpoints)) features.add(feature);
   if (cacheBreakpoints) issues.push(foreignCacheBreakpointIssue(CACHE_CONTROL_OMITTED, TARGET));
+  const names = omittedMessageNames(request, ...MESSAGE_NAME_OMITTED);
+  issues.push(...names.issues, ...impliedStrictJsonIssues(request, 'provider.cohere.json_schema_strict_implied', TARGET));
+  for (const feature of names.features) features.add(feature);
   if (request.metadata != null) {
     features.add('request.metadata');
     issues.push({ code: REQUEST_METADATA_OMITTED, path: '$.metadata', feature: 'metadata', fidelity: 'unsupported' });
@@ -273,8 +289,8 @@ const RENAMED: Readonly<Record<string, string>> = { top_p: 'p', stop: 'stop_sequ
 const KEPT = new Set(['model', 'temperature', 'max_tokens', 'seed', 'frequency_penalty', 'presence_penalty', 'stream']);
 // Cohere ends every stream with its usage, so the Chat stream option has nothing to set.
 const DROPPED = new Set(['stream_options']);
-// Cohere's own defaults: one candidate, and parallel tool calls allowed.
-const DEFAULTS: Readonly<Record<string, unknown>> = { n: 1, parallel_tool_calls: true };
+// Cohere's own defaults: one candidate, parallel tool calls allowed and no logprobs.
+const DEFAULTS: Readonly<Record<string, unknown>> = { n: 1, parallel_tool_calls: true, logprobs: false };
 
 function refusal(path: string, feature: string, reason?: string): FidelityError {
   return new FidelityError([{ path, feature, fidelity: 'unsupported', ...(reason !== undefined ? { reason } : {}) }]);
@@ -353,7 +369,6 @@ function textBlocks(content: unknown, path: string, allowImages: boolean): unkno
 }
 
 function cohereMessage(message: Record<string, unknown>, path: string): Record<string, unknown> {
-  if (message['name'] !== undefined) throw refusal(`${path}.name`, 'message name');
   switch (message['role']) {
     case 'system': return { role: 'system', content: textBlocks(message['content'], `${path}.content`, false) };
     case 'user': return { role: 'user', content: textBlocks(message['content'], `${path}.content`, true) };
@@ -502,13 +517,15 @@ export function decodeCohereResponse(raw: unknown, context: ProviderIngressConte
   const extensions = citationsExtension(Array.isArray(citations) ? citations : []);
   const term = termination(response['finish_reason']);
   const decodedUsage = usage(response['usage'], context.profile, '$.usage');
-  const canonical: CanonicalResponse = {
+  const unknown = new UnknownMembers();
+  unknown.note(response, COHERE_PLACES);
+  const canonical = unknown.on({
     ...(extensions !== undefined ? { extensions } : {}),
     id: context.publicResponseIdFor({ inputIndex: 0, candidateIndex: 0 }, providerResponseId),
     providerResponseId, object: 'response', provider: context.profile.provider,
     model: context.requestModel ?? '', createdAt: Math.floor(Date.now() / 1000),
     status: responseStatus(term), output, ...(decodedUsage !== undefined ? { usage: decodedUsage } : {}), termination: term,
-  };
+  });
   return { responses: [canonical], coordinates: [{ responseIndex: 0, inputIndex: 0, candidateIndex: 0 }] };
 }
 
@@ -559,6 +576,9 @@ export function createCohereStreamDecoder(context: ProviderIngressContext): Cohe
   let term: Termination | undefined;
   let finalUsage: Usage | undefined;
   let streamError: string | undefined;
+  const unknown = new UnknownMembers();
+  // Events nobody has named that came before message-start.
+  const early: [type: string, event: Record<string, unknown>][] = [];
   const createdAt = Math.floor(Date.now() / 1000);
   const model = context.requestModel ?? '';
 
@@ -567,6 +587,9 @@ export function createCohereStreamDecoder(context: ProviderIngressContext): Cohe
     return { responseIndex: 0, inputIndex: 0, candidateIndex: 0, event };
   };
   const base = () => ({ sequenceNumber: sequence++, responseId });
+  const unknownEvent = (type: string, event: Record<string, unknown>): ModelStreamEvent => wrap({
+    type: 'opaque', ...base(), dialect: 'cohere.chat', nativeType: type, data: canonicalJson(event) as JsonObject,
+  });
   const started = (path: string): void => { if (providerResponseId === undefined) throw new TypeError(`${path}: event before message-start`); };
 
   const closeActive = (out: ModelStreamEvent[]): void => {
@@ -618,7 +641,7 @@ export function createCohereStreamDecoder(context: ProviderIngressContext): Cohe
       out.push(wrap({ type: 'response.output_item.added', ...base(), outputIndex, item }));
       out.push(wrap({ type: 'response.reasoning_summary_part.added', ...base(), itemId: item.id, outputIndex, summaryIndex: 0, part: { type: 'summary_text', text: '' } }));
     }
-    const part = active as Extract<ActivePart, { kind: 'plan' }>;
+    const part = active;
     part.text += text;
     out.push(wrap({ type: 'response.reasoning_summary_text.delta', ...base(), itemId: part.item.id, outputIndex: part.outputIndex, contentIndex: 0, summaryIndex: 0, delta: text }));
   };
@@ -629,12 +652,13 @@ export function createCohereStreamDecoder(context: ProviderIngressContext): Cohe
       const type = string(event['type'], '$.type');
       const out: ModelStreamEvent[] = [];
       if (term !== undefined) throw new TypeError(`$.type: ${type} after message-end`);
+      unknown.note(event, COHERE_PLACES);
       switch (type) {
         case 'message-start': {
           if (providerResponseId !== undefined) throw new TypeError('$.type: a second message-start');
           providerResponseId = string(event['id'], '$.id');
           responseId = context.publicResponseIdFor({ inputIndex: 0, candidateIndex: 0 }, providerResponseId);
-          out.push(wrap({ type: 'response.created', ...base(), response: { id: responseId, providerResponseId, object: 'response', provider: context.profile.provider, model, createdAt, status: 'in_progress', output: [] } }));
+          out.push(wrap({ type: 'response.created', ...base(), response: { id: responseId, providerResponseId, object: 'response', provider: context.profile.provider, model, createdAt, status: 'in_progress', output: [] } }), ...early.splice(0).map((entry) => unknownEvent(...entry)));
           return out;
         }
         case 'content-start': {
@@ -734,7 +758,10 @@ export function createCohereStreamDecoder(context: ProviderIngressContext): Cohe
           return out;
         }
         default:
-          throw new TypeError(`$.type: unsupported Cohere stream event ${JSON.stringify(type)}`);
+          if (carriesContent('cohere.chat', type)) throw new TypeError(`$.type: unsupported Cohere content event ${JSON.stringify(type)}`);
+          if (providerResponseId === undefined) early.push([type, event]);
+          else out.push(unknownEvent(type, event));
+          return out;
       }
     },
     finish() {
@@ -747,13 +774,13 @@ export function createCohereStreamDecoder(context: ProviderIngressContext): Cohe
         throw new TypeError(`Cohere stream ended with tool call ${tool.item.callId} still open`);
       }
       const extensions = citationsExtension(citations);
-      const response: CanonicalResponse = {
+      const response = unknown.on({
         ...(extensions !== undefined ? { extensions } : {}),
         id: responseId, providerResponseId, object: 'response', provider: context.profile.provider,
         model, createdAt, completedAt: Math.floor(Date.now() / 1000), status: responseStatus(term), output: accumulator.current()?.output ?? [],
         ...(finalUsage !== undefined ? { usage: finalUsage } : {}), termination: term,
         ...(streamError !== undefined ? { error: { code: 'provider_error', message: streamError } } : {}),
-      };
+      });
       const status = response.status;
       out.push(wrap({ type: status === 'failed' ? 'response.failed' : status === 'incomplete' ? 'response.incomplete' : 'response.completed', ...base(), response }));
       return out;
@@ -780,6 +807,8 @@ export const COHERE_PROFILE: ProviderProfile = {
     },
     foreignAnthropicBetaDegradation(PUBLIC_BETA_OMITTED, TARGET),
     foreignCacheBreakpointDegradation(CACHE_CONTROL_OMITTED, TARGET),
+    messageNameDegradation(...MESSAGE_NAME_OMITTED),
+    unknownFieldDegradation('provider.degradation.cohere.unknown_field_omitted', TARGET),
     {
       code: REQUEST_METADATA_OMITTED,
       when: { all: ['request.metadata'] },

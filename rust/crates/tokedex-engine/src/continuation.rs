@@ -1,5 +1,5 @@
 //! Bounded continuation storage, reservations, and committed turn state.
-use crate::catalogue::{deployment_operation, single_wire_operation};
+use crate::catalogue::deployment_operation;
 use crate::config::{Clock, CustomModel};
 use crate::engine::CompiledEngine;
 use crate::error::{EngineError, GatewayErrorKind, config, gateway};
@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use tokedex_codecs::canonical::{chat_reasoning_replay, xai_reasoning_origin};
 use tokedex_core::continuation::{
     ContinuationLookupKey, ContinuationNativeWitness, ContinuationReason,
     ContinuationToolCallReplay, ProviderContinuationLease, ProviderContinuationTarget,
@@ -492,9 +493,99 @@ pub(super) fn native_replay_state_types(domain: &str) -> Option<&'static [&'stat
         "bedrock.converse.conversation" => {
             Some(&["bedrock.reasoning", "bedrock.redacted_reasoning"])
         }
-        "openai.chat-completions.conversation" => Some(&[]),
+        "cohere.chat.conversation" | "openai.chat-completions.conversation" => Some(&[]),
         _ => None,
     }
+}
+
+fn slice_replay_state_types(slice: &Value) -> Option<&'static [&'static str]> {
+    native_replay_state_types(slice["continuationDomainId"].as_str()?)
+}
+
+// A public reasoning id decodes as an OpenAI reference whoever produced it;
+// the router's id prefix is what names xAI's, on any carrier.
+fn replay_state_kinds(item: &Value) -> Vec<&str> {
+    if xai_reasoning_origin(item) {
+        return vec!["xai.reasoning"];
+    }
+    if item["type"] != "reasoning" {
+        return Vec::new();
+    }
+    item["providerState"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|state| state["type"].as_str())
+        .collect()
+}
+
+/// A reasoning item signed by a provider this slice's targets cannot read.
+pub(super) fn foreign_signed_reasoning_item(
+    slice: &Value,
+    item: &Value,
+    include_requested: bool,
+) -> bool {
+    let Some(own) = slice_replay_state_types(slice) else {
+        return false;
+    };
+    // A Chat target's own replay is the router's plain envelope or the item's
+    // visible text; its codec replays that, or refuses a mismatched echo.
+    if slice["providerDialectId"] == "openai.chat-completions"
+        && chat_reasoning_replay(item, include_requested).is_some()
+    {
+        return false;
+    }
+    replay_state_kinds(item)
+        .iter()
+        .any(|kind| !own.contains(kind))
+}
+
+/// A call signed by Google, on a target that reads no Google signature. It is
+/// a function call's only replay state.
+pub(super) fn foreign_signed_tool_call(slice: &Value, item: &Value) -> bool {
+    item["type"] == "function_call"
+        && item["providerState"][0]["type"] == "google.thought_signature"
+        && slice_replay_state_types(slice)
+            .is_some_and(|own| !own.contains(&"google.thought_signature"))
+}
+
+/// Whether an item carries state a provider issued.
+pub(super) fn holds_provider_state(item: &Value) -> bool {
+    item.get("providerState").is_some()
+        || matches!(
+            item["type"].as_str(),
+            Some("reasoning" | "compaction" | "context_compaction")
+        ) && item["encryptedContent"]
+            .as_str()
+            .is_some_and(|encrypted| !encrypted.is_empty())
+        || ["content", "summary"].iter().any(|field| {
+            item[*field]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|part| part.get("providerState").is_some())
+        })
+}
+
+/// Whether this slice's targets are sent the replay state an item holds and may
+/// take it only under the key it was issued to. State another provider signed
+/// is dropped from the target's request or refuses it; state of no known
+/// provider counts as sent.
+pub(super) fn sent_keyed_replay_state(
+    slice: &Value,
+    item: &Value,
+    include_requested: bool,
+    keyless_domains: &Value,
+) -> bool {
+    if foreign_signed_tool_call(slice, item)
+        || foreign_signed_reasoning_item(slice, item, include_requested)
+    {
+        return false;
+    }
+    let keyless = keyless_domains
+        .as_array()
+        .is_some_and(|domains| domains.contains(&slice["continuationDomainId"]));
+    !keyless || replay_state_kinds(item).is_empty()
 }
 
 pub(super) struct ResponseReservation {
@@ -797,17 +888,17 @@ impl CompiledEngine {
                     .model_group(&prepared.public_model)
                     .and_then(|group| group["modelGroupId"].as_str())
                     .map(str::to_owned),
-                continuation_domain_id: single_wire_operation(
-                    self.inner.catalogue.compiled()["deploymentGroups"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .find(|g| g["groupId"] == target.candidate_id())
-                        .unwrap_or(&target.group),
-                )?["continuationDomainId"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .into(),
+                continuation_domain_id: self
+                    .inner
+                    .catalogue
+                    .deployment_group(target.candidate_id())
+                    .unwrap_or(&target.group)["operations"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|slice| slice["continuationDomainId"].as_str())
+                    .collect::<Vec<_>>()
+                    .join("+"),
                 created_at: now,
             }),
         };

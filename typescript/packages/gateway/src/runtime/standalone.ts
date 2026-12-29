@@ -52,7 +52,7 @@ import type { KeyWrapper } from '@tokedex/credential-envelope';
 import { reuseAuthorityForUnchangedInputs } from '../compiled/authority-reuse.js';
 import { createCompiledGatewayController, type CompiledGatewayController } from '../compiled/controller.js';
 import { createProviderTransport } from './provider-transport.js';
-import { workloadIdentityMinterFromEnv } from './identity-sources.js';
+import { workloadIdentityMinterFromEnv } from '../control-plane/identity-sources.js';
 import { createCompiledGatewayDepsFromStore, createCompiledQualificationDepsFromStore, reviewedCredentialNamesOf, type CompiledGatewayAuthority, type CompiledGatewayFromStoreOptions } from '../compiled/from-store.js';
 import { createCompiledGatewayApp } from '../compiled/app.js';
 import type { CustomQualificationPorts } from '../compiled/custom-model-qualification.js';
@@ -110,6 +110,7 @@ export interface StandaloneOptions {
   };
   /** Sealed portable authority already admitted by the Node/Docker gateway. */
   readonly compiled?: {
+    readonly now?: () => number;
     readonly authority: CompiledGatewayAuthority;
     /** Reviewed source for fresh stores and explicit admin catalogue derivation. */
     readonly authoring?: CompiledGatewayAuthoring;
@@ -410,7 +411,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
         : undefined;
     const observability = opts.dataPlane?.observability ?? envObservability;
     {
-      const compiled = opts.compiled!;
+      const compiled = opts.compiled;
       if (state.compiledAuthoring !== undefined && compiled.admit !== undefined) {
         const memberRoots = compiled.memberRoots;
         const installedRoots = memberRoots === undefined ? {} : { memberRoots };
@@ -449,7 +450,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
       }
       const responseContinuationStore: ReservableResponseContinuationStore = configuredResponseStore === undefined
         ? createInMemoryResponseContinuationStore(backends?.contract.continuationCapacity ?? {})
-        : configuredResponseStore as ReservableResponseContinuationStore;
+        : configuredResponseStore;
       const providerFileStore = backends?.providerFileStore ?? createInMemoryProviderFileStore(backends?.contract.providerFileCapacity ?? {});
       const compiledTracker = createHealthTracker({
         ...(backends?.healthReplication === undefined ? {} : { replication: backends.healthReplication }),
@@ -460,7 +461,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
             state: next,
             baseEnv: opts.baseEnv,
             ...(providerKeyPools === undefined ? {} : { providerKeyPools }),
-            authority: resolveCompiledAuthority!(next),
+            authority: resolveCompiledAuthority(next),
             installed: compiled.authority,
             resolveSealedKey: (current, name) => custody.resolveBinding(current, name),
             isSealedKeyReady: (current, name) => custody.isBindingReady(current, name),
@@ -493,13 +494,18 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
       const compiledController = createCompiledGatewayController(state, {
         createDeps: (next) => {
           opts.dataPlane?.onBuild?.();
-          return providerTransport.compose(createCompiledGatewayDepsFromStore(fromStoreOptions(next)));
+          const deps = createCompiledGatewayDepsFromStore(fromStoreOptions(next));
+          // The embedded engine's fixture clock must not change sign-in or session expiry.
+          if (compiled.now === undefined) return providerTransport.compose(deps);
+          return providerTransport.compose({
+            ...deps, compiled: { ...deps.compiled, ports: { ...deps.compiled.ports, now: compiled.now } },
+          });
         },
       });
       controller = compiledController;
       closeCompiledController = () => compiledController.close();
     }
-    // The audited mutation authority (OBS1). Every control-plane mutation routes
+    // The audited mutation authority. Every control-plane mutation routes
     // through it: intent→terminal events around the prepare→persist→activate seam.
     // Default mode local-required (fail-closed). Reconcile incomplete intents at
     // startup BEFORE the control plane starts accepting mutations.
@@ -548,7 +554,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
         persist: () => {
           persistEntered = true;
           return opts.store.write(candidate, { guard: (durable) => {
-            try { unchangedStoreStateGuard(startupBaseline!)(durable); }
+            try { unchangedStoreStateGuard(startupBaseline)(durable); }
             catch (error) { lostCompareAndSwap = true; throw error; }
           } });
         },
@@ -568,7 +574,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
       }
       const winner = await opts.store.read();
       if (winner === undefined) throw new GatewayError('Configuration', 'config store disappeared during catalogue startup publication');
-      resolveCompiledAuthority!(winner);
+      resolveCompiledAuthority(winner);
       // Reevaluate every complete winner, including when publication is disabled.
       // Rebuild auth, telemetry and routing and prime its exact credentials.
       return startStandaloneAttempt(opts, winner, auditRefusedBeforePersist ? 0 : publicationAttemptsRemaining - 1, providerKeyPools);
@@ -580,7 +586,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
   let startupNotices: readonly string[] = [];
   try {
     if (providerKeyPools !== undefined) startupNotices = providerKeyPoolSealNotices(providerKeyPools,
-      (resolveCompiledAuthority!(state).input as CompiledProviderConfiguration).deployments,
+      (resolveCompiledAuthority(state).input as CompiledProviderConfiguration).deployments,
       new Set(Object.keys(state.sealedKeys ?? {})));
     // A key ignored beside a workload identity principal, or a principal this gateway cannot use, is said once at startup.
     startupNotices = [...startupNotices, ...credentialWarnings(state, opts.baseEnv, { unseal: custody.resolveBinding, sealedReady: (current, name) => custody.isBindingReady(current, name),
@@ -645,7 +651,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
       // credential envelope is opened. A shared-store writer must not turn an
       // unadmitted sealed closure into a credential-read side effect on replicas.
       {
-        resolveCompiledAuthority!(next);
+        resolveCompiledAuthority(next);
       }
       await custody.prime(next);
       if ((await opts.store.revision()) !== revision) return;
@@ -863,7 +869,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
         process.once('SIGINT', onSignal);
 
         // Background work begins once the gateway serves, never in a boot that may still fail.
-        const alerts = accessPlane!.alerts;
+        const alerts = accessPlane.alerts;
         alerts.start();
         resolveServer({ port: info.port, host, userManagement: runtime, spendAlerts: alerts.describe(), ...(configReplication === undefined ? {} : { configReplication }), close: shutdown });
       });

@@ -1,6 +1,6 @@
 import { CanonicalValidationError, SensitiveValueError } from './errors.js';
 import { isSensitiveReference } from './secrets.js';
-import type { JsonValue } from './types.js';
+import type { JsonValue } from './values.js';
 
 function isPlainObject(value: object): boolean {
   const prototype = Object.getPrototypeOf(value) as object | null;
@@ -115,7 +115,7 @@ export type ToolArgumentDefaults = { readonly [pointer: string]: JsonValue };
 /**
  * Stands for "every element" in a pointer through an array. Pointer escaping
  * emits only `~0` and `~1`, so no property name can spell this segment: a
- * member literally named `-` no longer aliases an `items` default.
+ * member literally named `-` cannot alias an `items` default.
  */
 const EVERY_ELEMENT = '~2';
 
@@ -217,7 +217,7 @@ function withoutDeclaredDefaults(
   if (Array.isArray(echoed)) {
     if (!Array.isArray(recorded) || recorded.length !== echoed.length) return echoed;
     return echoed.map((entry, index) =>
-      withoutDeclaredDefaults(entry, recorded[index]!, `${path}/${EVERY_ELEMENT}`, defaults));
+      withoutDeclaredDefaults(entry, recorded[index], `${path}/${EVERY_ELEMENT}`, defaults));
   }
   const echoedMembers = plainMembers(echoed);
   const recordedMembers = plainMembers(recorded);

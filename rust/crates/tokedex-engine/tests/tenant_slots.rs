@@ -83,10 +83,18 @@ fn authority() -> (Value, Value) {
         .iter()
         .find(|g| {
             g["clientDialectId"] == native["providerDialectId"]
-                && g["operations"][0]["providerDialectId"] == native["providerDialectId"]
+                && g["deploymentIds"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&deployment["deploymentId"])
         })
-        .unwrap()
+        .expect("a native Group for the templated deployment")
         .clone();
+    // A mixed Group's other wire slices have no member in the singleton.
+    group["operations"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|slice| slice["providerDialectId"] == native["providerDialectId"]);
     group["groupId"] = json!("fixture-templated-group");
     group["publicModelId"] = json!("fixture-templated");
     group["enabled"] = json!(true);

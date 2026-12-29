@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-provider-custom-tools/chat-to-a-provider-that-mixes-default-and-explicit-approval-follow-up-without-the-tool-strict",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "FidelityError",
+      "message": "Canonical mapping is unsupported ($.input[1]: custom tool)",
+      "phase": "request",
+      "issues": [
+        {
+          "code": "provider.degradation.openai.custom_tool_as_string_function",
+          "path": "$.input[1]",
+          "feature": "custom tool",
+          "reason": "The target has no custom tool, so supported unconstrained or text custom tools use a function tool with one string input; this adaptation does not support custom grammars.",
+          "fidelity": "unsupported"
+        }
+      ]
+    }
+  },
+  "caseDigest": "78dcea9cfff7ea31d706809b534a2caa30bd3af3fff3136f62f1e8d4746622fb"
+}

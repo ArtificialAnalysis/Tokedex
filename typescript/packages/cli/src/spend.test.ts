@@ -5,8 +5,8 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import { mintAccessToken } from '../../gateway/dist/auth/access-token.js';
-import { mintToken } from '../../gateway/dist/auth/virtual-key-token.js';
+import { mintAccessToken } from '../../gateway/src/auth/access-token.js';
+import { mintToken } from '../../gateway/src/auth/virtual-key-token.js';
 import { run } from './main.js';
 
 const bearer = 'synthetic-admin-bearer';
@@ -42,7 +42,7 @@ async function fixture() {
   let status = 200; let reply: unknown = view; let raw: string | undefined;
   // Replies for exact request paths, ahead of the one reply.
   const routes = new Map<string, readonly [body: unknown, code: number]>();
-  const server = createServer(async (req, res) => {
+  const server = createServer((req, res) => void (async () => {
     const chunks: Buffer[] = []; for await (const chunk of req) chunks.push(Buffer.from(chunk));
     const text = Buffer.concat(chunks).toString('utf8');
     const header = (name: string) => { const value = req.headers[name]; return Array.isArray(value) ? value.join(',') : value; };
@@ -51,7 +51,7 @@ async function fixture() {
     const routed = routes.get(req.url ?? '');
     res.writeHead(routed?.[1] ?? status, { 'content-type': 'application/json' });
     res.end(routed === undefined ? raw ?? JSON.stringify(reply) : JSON.stringify(routed[0]));
-  });
+  })());
   await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   const address = server.address(); assert.ok(address && typeof address !== 'string');
   const host = `http://127.0.0.1:${address.port}`;

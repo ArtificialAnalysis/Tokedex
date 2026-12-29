@@ -8462,7 +8462,7 @@
         "messages": [
          {
           "role": "user",
-          "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
          }
         ],
         "max_tokens": 2048,
@@ -8485,6 +8485,9 @@
          }
         ]
        },
+       "providers": [
+        "minimax"
+       ],
        "accepted": true,
        "dispatches": 1,
        "streamed": {
@@ -8498,7 +8501,7 @@
         "messages": [
          {
           "role": "user",
-          "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
          },
          {
           "role": "assistant",
@@ -8563,6 +8566,9 @@
          }
         ]
        },
+       "providers": [
+        "minimax"
+       ],
        "accepted": true,
        "dispatches": 1,
        "streamed": {
@@ -8576,7 +8582,7 @@
         "messages": [
          {
           "role": "user",
-          "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
          },
          {
           "role": "assistant",
@@ -8686,6 +8692,502 @@
          }
         ]
        },
+       "providers": [
+        "minimax"
+       ],
+       "accepted": true,
+       "dispatches": 1,
+       "streamed": {
+        "accepted": true,
+        "dispatches": 1
+       }
+      }
+     ]
+    },
+    {
+     "groupId": "fireworks-minimax-m3-chat-completions",
+     "clientDialect": "openai.chat-completions",
+     "turns": [
+      {
+       "body": {
+        "model": "minimax/minimax-m3",
+        "messages": [
+         {
+          "role": "user",
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+         }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+         {
+          "type": "function",
+          "function": {
+           "name": "lookup",
+           "description": "Look up the value stored under a key.",
+           "parameters": {
+            "type": "object",
+            "properties": {
+             "key": {
+              "type": "string",
+              "description": "The key to look up."
+             }
+            },
+            "required": [
+             "key"
+            ]
+           }
+          }
+         }
+        ]
+       },
+       "providers": [
+        "minimax"
+       ],
+       "accepted": true,
+       "dispatches": 1,
+       "streamed": {
+        "accepted": true,
+        "dispatches": 1
+       }
+      },
+      {
+       "body": {
+        "model": "minimax/minimax-m3",
+        "messages": [
+         {
+          "role": "user",
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+         },
+         {
+          "role": "assistant",
+          "content": "I'll look up both keys.",
+          "tool_calls": [
+           {
+            "id": "chatcmpl-tool-ba62bd583f67ddad",
+            "type": "function",
+            "function": {
+             "name": "lookup",
+             "arguments": "{\"key\":\"alpha\"}"
+            }
+           },
+           {
+            "id": "chatcmpl-tool-b8802f41b6f4ad61",
+            "type": "function",
+            "function": {
+             "name": "lookup",
+             "arguments": "{\"key\":\"beta\"}"
+            }
+           }
+          ]
+         },
+         {
+          "role": "tool",
+          "tool_call_id": "chatcmpl-tool-ba62bd583f67ddad",
+          "content": "Error: the lookup service is busy. Call lookup again with the same key."
+         },
+         {
+          "role": "tool",
+          "tool_call_id": "chatcmpl-tool-b8802f41b6f4ad61",
+          "content": "Error: the lookup service is busy. Call lookup again with the same key."
+         }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+         {
+          "type": "function",
+          "function": {
+           "name": "lookup",
+           "description": "Look up the value stored under a key.",
+           "parameters": {
+            "type": "object",
+            "properties": {
+             "key": {
+              "type": "string",
+              "description": "The key to look up."
+             }
+            },
+            "required": [
+             "key"
+            ]
+           }
+          }
+         }
+        ]
+       },
+       "providers": [
+        "minimax"
+       ],
+       "accepted": true,
+       "dispatches": 1,
+       "streamed": {
+        "accepted": true,
+        "dispatches": 1
+       }
+      },
+      {
+       "body": {
+        "model": "minimax/minimax-m3",
+        "messages": [
+         {
+          "role": "user",
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+         },
+         {
+          "role": "assistant",
+          "content": "I'll look up both keys.",
+          "tool_calls": [
+           {
+            "id": "chatcmpl-tool-ba62bd583f67ddad",
+            "type": "function",
+            "function": {
+             "name": "lookup",
+             "arguments": "{\"key\":\"alpha\"}"
+            }
+           },
+           {
+            "id": "chatcmpl-tool-b8802f41b6f4ad61",
+            "type": "function",
+            "function": {
+             "name": "lookup",
+             "arguments": "{\"key\":\"beta\"}"
+            }
+           }
+          ]
+         },
+         {
+          "role": "tool",
+          "tool_call_id": "chatcmpl-tool-ba62bd583f67ddad",
+          "content": "Error: the lookup service is busy. Call lookup again with the same key."
+         },
+         {
+          "role": "tool",
+          "tool_call_id": "chatcmpl-tool-b8802f41b6f4ad61",
+          "content": "Error: the lookup service is busy. Call lookup again with the same key."
+         },
+         {
+          "role": "assistant",
+          "content": "Both calls reported the service as busy. Retrying them.",
+          "reasoning_content": "Both failed. Retry.",
+          "tool_calls": [
+           {
+            "id": "chatcmpl-tool-9cb6e4b8a8e83fe8",
+            "type": "function",
+            "function": {
+             "name": "lookup",
+             "arguments": "{\"key\":\"alpha\"}"
+            }
+           },
+           {
+            "id": "chatcmpl-tool-8b307d6a65411fd5",
+            "type": "function",
+            "function": {
+             "name": "lookup",
+             "arguments": "{\"key\":\"beta\"}"
+            }
+           }
+          ]
+         },
+         {
+          "role": "tool",
+          "tool_call_id": "chatcmpl-tool-9cb6e4b8a8e83fe8",
+          "content": "A169D 39"
+         },
+         {
+          "role": "tool",
+          "tool_call_id": "chatcmpl-tool-8b307d6a65411fd5",
+          "content": "B3987 30"
+         }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+         {
+          "type": "function",
+          "function": {
+           "name": "lookup",
+           "description": "Look up the value stored under a key.",
+           "parameters": {
+            "type": "object",
+            "properties": {
+             "key": {
+              "type": "string",
+              "description": "The key to look up."
+             }
+            },
+            "required": [
+             "key"
+            ]
+           }
+          }
+         }
+        ]
+       },
+       "providers": [
+        "minimax"
+       ],
+       "accepted": true,
+       "dispatches": 1,
+       "streamed": {
+        "accepted": true,
+        "dispatches": 1
+       }
+      }
+     ]
+    },
+    {
+     "groupId": "fireworks-minimax-m3-responses",
+     "clientDialect": "openai.responses",
+     "turns": [
+      {
+       "body": {
+        "model": "minimax/minimax-m3",
+        "input": [
+         {
+          "role": "user",
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+         }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+         {
+          "type": "function",
+          "name": "lookup",
+          "description": "Look up the value stored under a key.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "key": {
+             "type": "string",
+             "description": "The key to look up."
+            }
+           },
+           "required": [
+            "key"
+           ]
+          }
+         }
+        ]
+       },
+       "providers": [
+        "minimax"
+       ],
+       "accepted": true,
+       "dispatches": 1,
+       "streamed": {
+        "accepted": true,
+        "dispatches": 1
+       }
+      },
+      {
+       "body": {
+        "model": "minimax/minimax-m3",
+        "input": [
+         {
+          "role": "user",
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+         },
+         {
+          "type": "message",
+          "id": "msg_f6ef606eb37a434890a3f24c56c16165",
+          "role": "assistant",
+          "status": "completed",
+          "content": [
+           {
+            "type": "output_text",
+            "text": "I'll look up both keys.",
+            "annotations": []
+           }
+          ]
+         },
+         {
+          "type": "function_call",
+          "id": "call_8b24d507a6294c14bbf9d922f59d0445",
+          "status": "completed",
+          "call_id": "chatcmpl-tool-ba62bd583f67ddad",
+          "name": "lookup",
+          "arguments": "{\"key\":\"alpha\"}"
+         },
+         {
+          "type": "function_call",
+          "id": "call_744d4cd406e34e9a9a15c11a0e4cdaac",
+          "status": "completed",
+          "call_id": "chatcmpl-tool-b8802f41b6f4ad61",
+          "name": "lookup",
+          "arguments": "{\"key\":\"beta\"}"
+         },
+         {
+          "type": "function_call_output",
+          "call_id": "chatcmpl-tool-ba62bd583f67ddad",
+          "output": "Error: the lookup service is busy. Call lookup again with the same key."
+         },
+         {
+          "type": "function_call_output",
+          "call_id": "chatcmpl-tool-b8802f41b6f4ad61",
+          "output": "Error: the lookup service is busy. Call lookup again with the same key."
+         }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+         {
+          "type": "function",
+          "name": "lookup",
+          "description": "Look up the value stored under a key.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "key": {
+             "type": "string",
+             "description": "The key to look up."
+            }
+           },
+           "required": [
+            "key"
+           ]
+          }
+         }
+        ]
+       },
+       "providers": [
+        "minimax"
+       ],
+       "accepted": true,
+       "dispatches": 1,
+       "streamed": {
+        "accepted": true,
+        "dispatches": 1
+       }
+      },
+      {
+       "body": {
+        "model": "minimax/minimax-m3",
+        "input": [
+         {
+          "role": "user",
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+         },
+         {
+          "type": "message",
+          "id": "msg_f6ef606eb37a434890a3f24c56c16165",
+          "role": "assistant",
+          "status": "completed",
+          "content": [
+           {
+            "type": "output_text",
+            "text": "I'll look up both keys.",
+            "annotations": []
+           }
+          ]
+         },
+         {
+          "type": "function_call",
+          "id": "call_8b24d507a6294c14bbf9d922f59d0445",
+          "status": "completed",
+          "call_id": "chatcmpl-tool-ba62bd583f67ddad",
+          "name": "lookup",
+          "arguments": "{\"key\":\"alpha\"}"
+         },
+         {
+          "type": "function_call",
+          "id": "call_744d4cd406e34e9a9a15c11a0e4cdaac",
+          "status": "completed",
+          "call_id": "chatcmpl-tool-b8802f41b6f4ad61",
+          "name": "lookup",
+          "arguments": "{\"key\":\"beta\"}"
+         },
+         {
+          "type": "function_call_output",
+          "call_id": "chatcmpl-tool-ba62bd583f67ddad",
+          "output": "Error: the lookup service is busy. Call lookup again with the same key."
+         },
+         {
+          "type": "function_call_output",
+          "call_id": "chatcmpl-tool-b8802f41b6f4ad61",
+          "output": "Error: the lookup service is busy. Call lookup again with the same key."
+         },
+         {
+          "type": "reasoning",
+          "id": "rs_tokedex_324e850c52de4415a0e25ee3c047fb88",
+          "status": "completed",
+          "content": [
+           {
+            "type": "reasoning_text",
+            "text": "Both failed. Retry."
+           }
+          ],
+          "summary": [
+           {
+            "type": "summary_text",
+            "text": "Both failed. Retry."
+           }
+          ],
+          "encrypted_content": "tokedex.minimax-thinking.v1:bc54dfb32ee55896bfa6f97ae39806ffbd77d193c5e32031f170235f49dba7ea"
+         },
+         {
+          "type": "message",
+          "id": "msg_a058564ce76b4d0587202d6c08039a2f",
+          "role": "assistant",
+          "status": "completed",
+          "content": [
+           {
+            "type": "output_text",
+            "text": "Both calls reported the service as busy. Retrying them.",
+            "annotations": []
+           }
+          ]
+         },
+         {
+          "type": "function_call",
+          "id": "call_540e52c11c184e3982f0470ee353de25",
+          "status": "completed",
+          "call_id": "chatcmpl-tool-9cb6e4b8a8e83fe8",
+          "name": "lookup",
+          "arguments": "{\"key\":\"alpha\"}"
+         },
+         {
+          "type": "function_call",
+          "id": "call_57f1ffd2248341a7801ec9b749fb721c",
+          "status": "completed",
+          "call_id": "chatcmpl-tool-8b307d6a65411fd5",
+          "name": "lookup",
+          "arguments": "{\"key\":\"beta\"}"
+         },
+         {
+          "type": "function_call_output",
+          "call_id": "chatcmpl-tool-9cb6e4b8a8e83fe8",
+          "output": "A169D 39"
+         },
+         {
+          "type": "function_call_output",
+          "call_id": "chatcmpl-tool-8b307d6a65411fd5",
+          "output": "B3987 30"
+         }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+         {
+          "type": "function",
+          "name": "lookup",
+          "description": "Look up the value stored under a key.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "key": {
+             "type": "string",
+             "description": "The key to look up."
+            }
+           },
+           "required": [
+            "key"
+           ]
+          }
+         }
+        ]
+       },
+       "providers": [
+        "minimax"
+       ],
        "accepted": true,
        "dispatches": 1,
        "streamed": {
@@ -14845,7 +15347,7 @@
         "messages": [
          {
           "role": "user",
-          "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
          }
         ],
         "max_tokens": 2048,
@@ -14872,68 +15374,87 @@
          "name": "lookup"
         }
        },
-       "accepted": true,
-       "dispatches": 1,
-       "streamed": {
-        "accepted": true,
-        "dispatches": 1
-       }
-      },
+       "providers": [
+        "minimax"
+       ],
+       "accepted": false,
+       "dispatches": 0,
+       "refusal": "request cannot be represented by this deployment without losing required state: $.toolChoice"
+      }
+     ]
+    },
+    {
+     "groupId": "fireworks-minimax-m3-chat-completions",
+     "clientDialect": "openai.chat-completions",
+     "turns": [
       {
        "body": {
         "model": "minimax/minimax-m3",
         "messages": [
          {
           "role": "user",
-          "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
-         },
-         {
-          "role": "assistant",
-          "content": [
-           {
-            "type": "text",
-            "text": "I'll look up both keys at once."
-           },
-           {
-            "type": "tool_use",
-            "id": "chatcmpl-tool-823db2475d40769e",
-            "name": "lookup",
-            "input": {
-             "key": "alpha"
-            }
-           },
-           {
-            "type": "tool_use",
-            "id": "chatcmpl-tool-be943fb92e53f774",
-            "name": "lookup",
-            "input": {
-             "key": "beta"
-            }
-           }
-          ]
-         },
-         {
-          "role": "user",
-          "content": [
-           {
-            "type": "tool_result",
-            "tool_use_id": "chatcmpl-tool-823db2475d40769e",
-            "content": "A6163 64"
-           },
-           {
-            "type": "tool_result",
-            "tool_use_id": "chatcmpl-tool-be943fb92e53f774",
-            "content": "BF319 72"
-           }
-          ]
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
          }
         ],
-        "max_tokens": 2048,
+        "max_completion_tokens": 2048,
         "tools": [
          {
+          "type": "function",
+          "function": {
+           "name": "lookup",
+           "description": "Look up the value stored under a key.",
+           "parameters": {
+            "type": "object",
+            "properties": {
+             "key": {
+              "type": "string",
+              "description": "The key to look up."
+             }
+            },
+            "required": [
+             "key"
+            ]
+           }
+          }
+         }
+        ],
+        "tool_choice": {
+         "type": "function",
+         "function": {
+          "name": "lookup"
+         }
+        }
+       },
+       "providers": [
+        "minimax"
+       ],
+       "accepted": false,
+       "dispatches": 0,
+       "refusal": "request cannot be represented by this deployment without losing required state: $.toolChoice"
+      }
+     ]
+    },
+    {
+     "groupId": "fireworks-minimax-m3-responses",
+     "clientDialect": "openai.responses",
+     "turns": [
+      {
+       "body": {
+        "model": "minimax/minimax-m3",
+        "input": [
+         {
+          "role": "user",
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+         }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+         {
+          "type": "function",
           "name": "lookup",
           "description": "Look up the value stored under a key.",
-          "input_schema": {
+          "parameters": {
            "type": "object",
            "properties": {
             "key": {
@@ -14946,14 +15467,18 @@
            ]
           }
          }
-        ]
+        ],
+        "tool_choice": {
+         "type": "function",
+         "name": "lookup"
+        }
        },
-       "accepted": true,
-       "dispatches": 1,
-       "streamed": {
-        "accepted": true,
-        "dispatches": 1
-       }
+       "providers": [
+        "minimax"
+       ],
+       "accepted": false,
+       "dispatches": 0,
+       "refusal": "request cannot be represented by this deployment without losing required state: $.toolChoice"
       }
      ]
     }
@@ -22108,7 +22633,7 @@
         "messages": [
          {
           "role": "user",
-          "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
          }
         ],
         "max_tokens": 2048,
@@ -22131,6 +22656,9 @@
          }
         ]
        },
+       "providers": [
+        "minimax"
+       ],
        "accepted": true,
        "dispatches": 1,
        "streamed": {
@@ -22144,7 +22672,7 @@
         "messages": [
          {
           "role": "user",
-          "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
          },
          {
           "role": "assistant",
@@ -22203,6 +22731,244 @@
          }
         ]
        },
+       "providers": [
+        "minimax"
+       ],
+       "accepted": true,
+       "dispatches": 1,
+       "streamed": {
+        "accepted": true,
+        "dispatches": 1
+       }
+      }
+     ]
+    },
+    {
+     "groupId": "fireworks-minimax-m3-chat-completions",
+     "clientDialect": "openai.chat-completions",
+     "turns": [
+      {
+       "body": {
+        "model": "minimax/minimax-m3",
+        "messages": [
+         {
+          "role": "user",
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+         }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+         {
+          "type": "function",
+          "function": {
+           "name": "lookup",
+           "description": "Look up the value stored under a key.",
+           "parameters": {
+            "type": "object",
+            "properties": {
+             "key": {
+              "type": "string",
+              "description": "The key to look up."
+             }
+            },
+            "required": [
+             "key"
+            ]
+           }
+          }
+         }
+        ]
+       },
+       "providers": [
+        "minimax"
+       ],
+       "accepted": true,
+       "dispatches": 1,
+       "streamed": {
+        "accepted": true,
+        "dispatches": 1
+       }
+      },
+      {
+       "body": {
+        "model": "minimax/minimax-m3",
+        "messages": [
+         {
+          "role": "user",
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+         },
+         {
+          "role": "assistant",
+          "tool_calls": [
+           {
+            "id": "chatcmpl-tool-8f7a5d4750934501",
+            "type": "function",
+            "function": {
+             "name": "lookup",
+             "arguments": "{\"key\":\"alpha\"}"
+            }
+           },
+           {
+            "id": "chatcmpl-tool-b1ee9c5c74bb0c59",
+            "type": "function",
+            "function": {
+             "name": "lookup",
+             "arguments": "{\"key\":\"beta\"}"
+            }
+           }
+          ]
+         },
+         {
+          "role": "tool",
+          "tool_call_id": "chatcmpl-tool-8f7a5d4750934501",
+          "content": "AE643 47"
+         },
+         {
+          "role": "tool",
+          "tool_call_id": "chatcmpl-tool-b1ee9c5c74bb0c59",
+          "content": "B4BBD 40"
+         }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+         {
+          "type": "function",
+          "function": {
+           "name": "lookup",
+           "description": "Look up the value stored under a key.",
+           "parameters": {
+            "type": "object",
+            "properties": {
+             "key": {
+              "type": "string",
+              "description": "The key to look up."
+             }
+            },
+            "required": [
+             "key"
+            ]
+           }
+          }
+         }
+        ]
+       },
+       "providers": [
+        "minimax"
+       ],
+       "accepted": true,
+       "dispatches": 1,
+       "streamed": {
+        "accepted": true,
+        "dispatches": 1
+       }
+      }
+     ]
+    },
+    {
+     "groupId": "fireworks-minimax-m3-responses",
+     "clientDialect": "openai.responses",
+     "turns": [
+      {
+       "body": {
+        "model": "minimax/minimax-m3",
+        "input": [
+         {
+          "role": "user",
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+         }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+         {
+          "type": "function",
+          "name": "lookup",
+          "description": "Look up the value stored under a key.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "key": {
+             "type": "string",
+             "description": "The key to look up."
+            }
+           },
+           "required": [
+            "key"
+           ]
+          }
+         }
+        ]
+       },
+       "providers": [
+        "minimax"
+       ],
+       "accepted": true,
+       "dispatches": 1,
+       "streamed": {
+        "accepted": true,
+        "dispatches": 1
+       }
+      },
+      {
+       "body": {
+        "model": "minimax/minimax-m3",
+        "input": [
+         {
+          "role": "user",
+          "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+         },
+         {
+          "type": "function_call",
+          "id": "call_0a9f499bd5b848108d6457e6b81837e7",
+          "status": "completed",
+          "call_id": "chatcmpl-tool-8f7a5d4750934501",
+          "name": "lookup",
+          "arguments": "{\"key\":\"alpha\"}"
+         },
+         {
+          "type": "function_call",
+          "id": "call_e96cb96eac1d476fbbcb5d9876428240",
+          "status": "completed",
+          "call_id": "chatcmpl-tool-b1ee9c5c74bb0c59",
+          "name": "lookup",
+          "arguments": "{\"key\":\"beta\"}"
+         },
+         {
+          "type": "function_call_output",
+          "call_id": "chatcmpl-tool-8f7a5d4750934501",
+          "output": "AE643 47"
+         },
+         {
+          "type": "function_call_output",
+          "call_id": "chatcmpl-tool-b1ee9c5c74bb0c59",
+          "output": "B4BBD 40"
+         }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+         {
+          "type": "function",
+          "name": "lookup",
+          "description": "Look up the value stored under a key.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "key": {
+             "type": "string",
+             "description": "The key to look up."
+            }
+           },
+           "required": [
+            "key"
+           ]
+          }
+         }
+        ]
+       },
+       "providers": [
+        "minimax"
+       ],
        "accepted": true,
        "dispatches": 1,
        "streamed": {
@@ -22212,7 +22978,84 @@
       }
      ]
     }
-   ]
+   ],
+   "stored": {
+    "groupId": "fireworks-minimax-m3-responses",
+    "providers": [
+     "minimax"
+    ],
+    "steps": [
+     {
+      "model": "minimax/minimax-m3",
+      "input": [
+       {
+        "role": "user",
+        "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+       }
+      ],
+      "store": true,
+      "max_output_tokens": 2048,
+      "tools": [
+       {
+        "type": "function",
+        "name": "lookup",
+        "description": "Look up the value stored under a key.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "key": {
+           "type": "string",
+           "description": "The key to look up."
+          }
+         },
+         "required": [
+          "key"
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "model": "minimax/minimax-m3",
+      "store": true,
+      "max_output_tokens": 2048,
+      "tools": [
+       {
+        "type": "function",
+        "name": "lookup",
+        "description": "Look up the value stored under a key.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "key": {
+           "type": "string",
+           "description": "The key to look up."
+          }
+         },
+         "required": [
+          "key"
+         ]
+        }
+       }
+      ],
+      "previous_response_id": "$previous",
+      "input": [
+       {
+        "type": "function_call_output",
+        "call_id": "chatcmpl-tool-8f7a5d4750934501",
+        "output": "AE643 47"
+       },
+       {
+        "type": "function_call_output",
+        "call_id": "chatcmpl-tool-b1ee9c5c74bb0c59",
+        "output": "B4BBD 40"
+       }
+      ]
+     }
+    ],
+    "accepted": true,
+    "dispatches": 2
+   }
   },
   {
    "id": "loop/mistral-chat-completions--mistral-small-2603--default",

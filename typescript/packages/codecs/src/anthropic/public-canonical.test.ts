@@ -2,8 +2,10 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 
 import { FidelityError, type CanonicalResponse, type CanonicalStreamEvent, type ModelStreamEvent, type ProviderIngressContext } from '@tokedex/core/ir';
-import { ANTHROPIC_MESSAGES_PROFILE, createAnthropicStreamDecoder, decodeAnthropicResponse } from './canonical.js';
-import { encodeCompiledAnthropicResponse } from './compiled-native.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from './provider/profile.js';
+import { createAnthropicStreamDecoder } from './provider/stream-decoder.js';
+import { decodeAnthropicResponse } from './provider/decode-response.js';
+import { encodeCompiledAnthropicResponse } from './native/encode-response.js';
 import { validateAnthropicStreamEvent } from './stream-validation.js';
 import { createAnthropicPublicStreamProjector } from './public-canonical.js';
 
@@ -290,6 +292,18 @@ describe('Anthropic canonical public stream projection', () => {
     assert.equal(payload['type'], 'api_error');
     assert.equal(payload['message'], 'stream failed: internal error');
     assert.doesNotMatch(JSON.stringify(payload), /secret-token-value/);
+  });
+
+  it("ends a completed response whose reason nobody has named as a buffered one ends", () => {
+    const projector = createAnthropicPublicStreamProjector();
+    const current = response();
+    projector.project(wrapped({ type: "response.created", sequenceNumber: 0, responseId: current.id, response: current }));
+    const terminal = payloads(projector.project(wrapped({
+      type: "response.completed", sequenceNumber: 1, responseId: current.id,
+      response: response({ status: "completed", completedAt: 2, termination: { reason: "unknown" } }),
+    })));
+    assert.deepEqual(terminal.map(({ event }) => event), ["message_delta", "message_stop"]);
+    assert.deepEqual(terminal[0]!.data["delta"], { stop_reason: "end_turn", stop_sequence: null });
   });
 
   it("never turns incomplete error, cancellation, or unknown terminals into message_stop", () => {

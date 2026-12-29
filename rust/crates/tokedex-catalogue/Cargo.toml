@@ -8,6 +8,9 @@ repository.workspace = true
 description = "Sealed provider and model assets, and canonical schemas, for Tokedex."
 include = ["src/**", "packaged/*.v1.json", "build.rs", "Cargo.toml"]
 
+[lints]
+workspace = true
+
 [dependencies]
 serde_json.workspace = true
 sha2.workspace = true
