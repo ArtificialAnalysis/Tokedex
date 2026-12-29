@@ -152,7 +152,7 @@ async def test_google_unsigned_tool_history_requires_disclosed_best_effort_repla
             ]
         )
         with pytest.raises(FidelityError):
-            await respond(router, request)
+            await respond(router, request, ResponseCallOptions(fidelity="strict"))
         assert not sent
         result = await respond(router, request, ResponseCallOptions(fidelity="best_effort"))
     assert result.fidelity is not None
@@ -191,7 +191,7 @@ async def test_compatible_cache_loss_requires_reviewed_best_effort_admission() -
             "promptCache": {"key": "fixture-key", "retention": "24h"},
         }
         with pytest.raises(FidelityError) as caught:
-            await respond(router, request)
+            await respond(router, request, ResponseCallOptions(fidelity="strict"))
         assert not sent
         assert caught.value.issues[0].code == (
             "provider.degradation.openai.prompt_cache_hint_omitted"
@@ -827,6 +827,7 @@ async def test_forced_tool_choice_while_thinking_is_refused_before_dispatch() ->
             return create_router(routes=[Route(provider=provider, model="fixture-upstream")])
 
         for host in ruled:
+            sent.clear()
             router = router_for(host)
             for effort in [None, "low", "xhigh"]:
                 with pytest.raises(FidelityError) as raised:

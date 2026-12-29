@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "chat-block-order-responses/reasoning-call-reasoning-call-best-effort-buffered",
+  "source": "all SDK paths group a buffered Chat reply’s blocks under best effort, report it, and refuse it under strict > reasoning, call, reasoning, call best_effort buffered",
+  "authority": "differential-chat-block-order-responses",
+  "credentials": {
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "fixture/block-order",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "max_completion_tokens": 64,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "object": "response",
+        "id": "resp_fixture",
+        "created_at": 1,
+        "model": "global.amazon.ergo-1.0",
+        "status": "completed",
+        "output": [
+          {
+            "type": "reasoning",
+            "id": "rs_0",
+            "summary": [],
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "First."
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_1",
+            "call_id": "call_one",
+            "name": "lookup",
+            "arguments": "{\"key\":\"value\"}",
+            "status": "completed"
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_2",
+            "summary": [],
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": " Second."
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_3",
+            "call_id": "call_two",
+            "name": "lookup",
+            "arguments": "{\"key\":\"value\"}",
+            "status": "completed"
+          }
+        ],
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

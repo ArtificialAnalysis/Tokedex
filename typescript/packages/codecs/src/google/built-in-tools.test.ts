@@ -9,8 +9,12 @@ import {
   type ModelStreamEvent,
   type ProviderIngressContext,
 } from '@tokedex/core/ir';
-import { encodeCanonicalResponsesEvent } from '../responses/public-canonical.js';
-import { analyzeGeminiRequest, createGeminiStreamDecoder, decodeGeminiResponse, encodeGeminiRequest, GEMINI_PROFILE } from './canonical.js';
+import { encodeCanonicalResponsesEvent } from '../responses/public/encode-event.js';
+import { analyzeGeminiRequest } from './provider/analyze-request.js';
+import { createGeminiStreamDecoder } from './provider/stream-decoder.js';
+import { decodeGeminiResponse } from './provider/decode-response.js';
+import { encodeGeminiRequest } from './provider/encode-request.js';
+import { GEMINI_PROFILE } from './provider/profile.js';
 import {
   createGoogleGenerateContentPublicStreamProjector,
   decodeCompiledGoogleGenerateContentRequest,
@@ -409,6 +413,18 @@ describe('Gemini built-in tools', () => {
     assert.ok(passthroughReport.issues.some((issue) => issue.path === '$.extensions.google.gemini.tools'), JSON.stringify(passthroughReport.issues));
   });
 
+
+  it('refuses to say that no tool runs beside a built-in one, unless functions are declared too', () => {
+    const toolConfig = { functionCallingConfig: { mode: 'NONE' } };
+    const options = { requestContract: 'google.generate-content.request.v2' } as const;
+    for (const policy of ['strict', 'best_effort'] as const) for (const tool of ['googleSearch', 'urlContext', 'codeExecution', 'googleMaps']) {
+      const report = analyzeGeminiRequest(decode({ contents: [user], tools: [{ [tool]: {} }], toolConfig }), GEMINI_PROFILE, policy, options);
+      assert.deepEqual(report.issues.map((issue) => [issue.path, issue.feature]), [['$.toolChoice', 'tool choice "none" beside a Google tool']], tool);
+    }
+    const functions = { functionDeclarations: [{ name: 'run', parametersJsonSchema: { type: 'object', properties: {} } }] };
+    const both = providerBody(decode({ contents: [user], tools: [{ googleSearch: {} }, functions], toolConfig: { ...toolConfig, includeServerSideToolInvocations: true } }));
+    assert.deepEqual(both['toolConfig'], { ...toolConfig, includeServerSideToolInvocations: true });
+  });
 
   it('streams code execution Parts in order, each in one frame, with the usage Gemini reported last', () => {
     const { events, response } = streamed(GEMINI_CODE_EXECUTION_STREAM);

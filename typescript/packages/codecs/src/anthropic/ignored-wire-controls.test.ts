@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import { fidelityDecision, providerEgressContext, type CanonicalResponseRequest, type FidelityPolicy, type JsonObject } from '@tokedex/core/ir';
 
-import { analyzeAnthropicRequest, ANTHROPIC_MESSAGES_PROFILE, encodeAnthropicRequest } from './canonical.js';
+import { analyzeAnthropicRequest } from './provider/analyze-request.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from './provider/profile.js';
+import { encodeAnthropicRequest } from './provider/encode-request.js';
 import type { AnthropicMessagesWire } from './messages-wire.js';
 
 // A model that takes these controls on the wire and does not honour them.
 const HONOURED: AnthropicMessagesWire = { midConversationSystem: 'absent', thinkingBlock: 'absent', adaptiveThinking: 'accepted', outputEffort: 'accepted', disabledThinking: 'accepted' };
-const IGNORING: AnthropicMessagesWire = { ...HONOURED, toolChoice: 'ignored', parallelToolUse: 'ignored', stopSequences: 'ignored' };
+const IGNORING: AnthropicMessagesWire = { ...HONOURED, toolChoice: 'ignored', parallelToolUse: 'ignored', stopSequences: 'ignored', reasoningEffort: 'ignored' };
 const TOOL = { type: 'function', name: 'lookup', parameters: { type: 'object', properties: {} } } as const;
 
 function request(extra: Partial<CanonicalResponseRequest>): CanonicalResponseRequest {
@@ -17,6 +19,8 @@ function request(extra: Partial<CanonicalResponseRequest>): CanonicalResponseReq
 const CASES = [
   ['parallel false', { tools: [TOOL], parallelToolCalls: false }, 'provider.degradation.tools.parallel_false_unhonoured', '$.parallelToolCalls'],
   ['stop sequences', { stop: ['END'] }, 'provider.degradation.output.stop_sequences_unhonoured', '$.stop'],
+  ['reasoning effort', { reasoning: { mode: 'adaptive', effort: 'low' } }, 'provider.degradation.reasoning.effort_unhonoured', '$.reasoning.effort'],
+  ['output effort with thinking off', { reasoning: { effort: 'none' }, providerOptions: { anthropic: { outputConfig: { effort: 'low' } } } }, 'provider.degradation.reasoning.effort_unhonoured', '$.reasoning.effort'],
 ] as const satisfies readonly (readonly [string, Partial<CanonicalResponseRequest>, string, string])[];
 
 const analyze = (extra: Partial<CanonicalResponseRequest>, wire: AnthropicMessagesWire, policy: FidelityPolicy) =>
@@ -34,7 +38,7 @@ describe('Messages wire controls the model ignores', () => {
       assert.deepEqual(lenient.degradations.map(({ code: reported, path: at, action }) => ({ reported, at, action })), [{ reported: code, at: path, action: 'forward_unhonoured' }]);
       const context = providerEgressContext(ANTHROPIC_MESSAGES_PROFILE, 'https://example.invalid', undefined, fidelityDecision(ANTHROPIC_MESSAGES_PROFILE, lenient), 64_000);
       const body = encodeAnthropicRequest(request(extra), context, IGNORING) as Record<string, unknown>;
-      const field = { '$.parallelToolCalls': 'tool_choice', '$.stop': 'stop_sequences' }[path];
+      const field = { '$.parallelToolCalls': 'tool_choice', '$.stop': 'stop_sequences', '$.reasoning.effort': 'output_config' }[path];
       assert.notEqual(body[field], undefined, `${name} still reaches the wire`);
     });
 
@@ -93,7 +97,7 @@ describe('a forced tool choice the model refuses', () => {
   it('required and named choices are refused under either policy, before any body is built', () => {
     for (const extra of [{ tools: [TOOL], toolChoice: 'required' }, { tools: [TOOL], toolChoice: { type: 'function', name: 'lookup' } }] as const) {
       for (const policy of ['strict', 'best_effort'] as const) {
-        const report = analyze(extra as Partial<CanonicalResponseRequest>, REFUSING, policy);
+        const report = analyze(extra, REFUSING, policy);
         assert.equal(report.fidelity, 'unsupported', `${JSON.stringify(extra.toolChoice)} ${policy}`);
         assert.ok(report.issues.some((issue) => issue.path === '$.toolChoice' && issue.code === undefined), 'no degradation code a policy could approve');
       }

@@ -33,6 +33,7 @@ import {
   identityTier,
   identityUnlinkDecision,
   invalid,
+  listLimit,
   isAdminGrade,
   isEntityId,
   isGrantSubset,
@@ -55,7 +56,6 @@ import {
   type AdminGradeClassifier,
   type AuthzResource,
   type ControlPrincipal,
-  type GrantScope,
   type IdentityTier,
   type KeyOwner,
   type ParsedInviteTarget,
@@ -212,7 +212,7 @@ export function registerPeopleRoutes(app: Hono, ctx: IdentityContext): PeopleRou
     if (filter.kind === 'all') return true;
     if (filter.kind === 'none') return false;
     const now = ctx.now();
-    return filter.filters.some((scope) => userInScope(user, scope as GrantScope, model.snapshot.workspaces, now));
+    return filter.filters.some((scope) => userInScope(user, scope, model.snapshot.workspaces, now));
   }
 
   /** Install-scope `users.read`: the only reader shown other people's sessions and identities. */
@@ -456,10 +456,7 @@ export function registerPeopleRoutes(app: Hono, ctx: IdentityContext): PeopleRou
     const decision = gateDecision(c);
     const query = new URL(c.req.url).searchParams;
     const model = service.model();
-    const rawLimit = query.get('limit');
-    const requestedLimit = rawLimit === null || rawLimit === '' ? LIST_DEFAULT : Number(rawLimit);
-    if (!Number.isSafeInteger(requestedLimit) || requestedLimit < 1) throw invalid('limit', 'limit must be a positive integer');
-    const limit = Math.min(LIST_MAX, requestedLimit);
+    const limit = listLimit(query.get('limit'), LIST_DEFAULT, LIST_MAX);
     const status = query.get('status');
     const q = query.get('q')?.toLowerCase();
     const role = query.get('role');

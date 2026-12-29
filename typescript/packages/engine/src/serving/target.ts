@@ -1,8 +1,8 @@
 import type { CanonicalResponseRequest, FidelityPolicy } from '@tokedex/core/ir';
-import type { CompiledGroupRoute, CompiledModelGroupRoute } from '../catalogue/compiled-groups.js';
+import type { CompiledGroupRoute, CompiledModelGroupRoute } from '../host/inventory-types.js';
 import type { DialectRoutePlan } from './dialect-bindings.js';
-import { PublicError } from '../public-errors.js';
-import { operatorRoute } from '../catalogue/operator-route.js';
+import { PublicError } from '../contracts/public-errors.js';
+import { operatorRoute } from '../groups/operator-route.js';
 
 /** The Group or ModelGroup a request is routed to, with the ModelGroup's candidate Groups. */
 export type CompiledRouteTarget =

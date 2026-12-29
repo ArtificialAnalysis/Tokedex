@@ -1,0 +1,207 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-429-on-create-moves-a-responses-caller-s-effort-max-to-another-wire",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "fixture/levelless-second-responses",
+          "input": "Hello",
+          "store": false,
+          "reasoning": {
+            "effort": "max"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "parasail-chat-completions--MiniMaxAI/MiniMax-M3--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.reasoning_effort_omitted\",\"path\":\"$.reasoning.effort\",\"feature\":\"unbound reasoning control reasoning.effort\",\"action\":\"provider_default\",\"source\":\"reasoning.effort\",\"target\":\"provider_default\",\"reason\":\"This Group selects no reviewed authority for the control, so the target decides for itself. Requested effort=max. Effective provider default.\",\"reasoning\":{\"requested\":{\"effort\":\"max\"},\"effective\":{}}}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"parasail:openai-chat\"}",
+          "x-tokedex-model": "MiniMaxAI/MiniMax-M3",
+          "x-tokedex-provider": "parasail",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "model": "fixture/levelless-second-responses",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "parasail:openai-chat",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.openai.reasoning_effort_omitted",
+                "path": "$.reasoning.effort",
+                "feature": "unbound reasoning control reasoning.effort",
+                "action": "provider_default",
+                "source": "reasoning.effort",
+                "target": "provider_default",
+                "reason": "This Group selects no reviewed authority for the control, so the target decides for itself. Requested effort=max. Effective provider default.",
+                "reasoning": {
+                  "requested": {
+                    "effort": "max"
+                  },
+                  "effective": {}
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "MiniMax-M3",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Hello"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 524288,
+        "thinking": {
+          "type": "adaptive"
+        },
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.parasail.io/v1/chat/completions",
+      "body": {
+        "model": "MiniMaxAI/MiniMax-M3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "fixture/levelless-second-responses",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [
+          {
+            "action": "provider_default",
+            "code": "provider.degradation.openai.reasoning_effort_omitted",
+            "feature": "unbound reasoning control reasoning.effort",
+            "path": "$.reasoning.effort",
+            "reason": "This Group selects no reviewed authority for the control, so the target decides for itself. Requested effort=max. Effective provider default.",
+            "reasoning": {
+              "effective": {},
+              "requested": {
+                "effort": "max"
+              }
+            },
+            "source": "reasoning.effort",
+            "target": "provider_default"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "policy": "best_effort",
+        "providerProfileId": "parasail:openai-chat"
+      }
+    }
+  },
+  "caseDigest": "71d2675eb8c4345dd2246864e1d107dd32bb23ab2f0c2c84c1b8dfc524902583"
+}

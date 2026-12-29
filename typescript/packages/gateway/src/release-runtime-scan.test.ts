@@ -1,5 +1,5 @@
 import { validateFixtureCompiled as validateCompiledProviderConfiguration } from '../../provider-configuration/src/compiled-validation.fixtures.js';
-import { testStaticAuthentication } from '../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testStaticAuthentication } from '../../engine/src/compiled-authentication.fixtures.js';
 // THE RELEASE SCAN — asserted against the BUILT runtime, not the source tree.
 //
 // WHY THIS EXISTS AS A SEPARATE SUITE. Every other test in this package imports
@@ -43,7 +43,7 @@ import { createTrustedGatewayModelGroupStrategyRegistry } from '@tokedex/provide
 import { openAiContractFixtures } from '../../providers/openai/src/contract.fixtures.js';
 import { productionArtifact } from '../../provider-configuration/src/catalogue-file.fixtures.js';
 import type { GatewayConfig } from './config/types.js';
-import type { CompiledGatewayDeps } from './compiled/app.js';
+import type { CompiledGatewayDeps } from './compiled/app/gateway-inputs.js';
 import { compiledOpenAiChatBinding } from './compiled/standard-bindings.js';
 import { testEnv } from './test-env.fixtures.js';
 

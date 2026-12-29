@@ -53,7 +53,7 @@ function keyDetail(value: unknown, secrets: readonly string[]) {
       (entry.state !== 'current' && entry.state !== 'grace' && entry.state !== 'retired')) throw invalidResponse();
     return { generation: entry.generation as number, state: entry.state } satisfies Pick<Key['secrets'][number], 'generation' | 'state'>;
   });
-  return { ...key, allowedModels: value.allowedModels as string[] | null, allowedProviders: value.allowedProviders as string[] | null, generations };
+  return { ...key, allowedModels: value.allowedModels, allowedProviders: value.allowedProviders, generations };
 }
 // Fields the CLI itself sets; every other previewed value is caller input and is masked.
 const previewConstants = new Set(['action', 'secretless']);
@@ -304,7 +304,7 @@ export async function apiKeysRotate(parsed: ParsedCommand, env: Environment): Pr
     committed = true;
     if (!record(value) || typeof value.token !== 'string' || value.token.length > 8192 ||
       !/^[A-Za-z0-9._~+/-]+=*$/u.test(value.token)) throw rotationDeliveryFailure(grace);
-    const token = value.token as Rotated['token'];
+    const token = value.token;
     // Deliver before validating public metadata: a committed rotation must not lose its only credential.
     destination.deliver(token);
     const known = [connection.token, token];

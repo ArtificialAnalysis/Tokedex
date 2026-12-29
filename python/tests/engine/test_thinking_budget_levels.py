@@ -78,7 +78,7 @@ GROUP: Json = {
 }
 
 
-def _admit(policy: FidelityPolicy, *, defaulted: bool = False) -> tuple[Json, list[Any]]:
+def _admit(policy: FidelityPolicy) -> tuple[Json, list[Any]]:
     request: Json = {"reasoning": {"mode": "manual", "budgetTokens": 3000}}
     losses = prepare_reasoning(
         request,
@@ -88,7 +88,6 @@ def _admit(policy: FidelityPolicy, *, defaulted: bool = False) -> tuple[Json, li
         DEFINITIONS,
         DOMAINS,
         policy,
-        defaulted=defaulted,
     )
     return request, losses
 
@@ -106,8 +105,5 @@ def test_a_budget_on_a_levels_only_member_is_sent_as_the_nearest_level_at_best_e
             "high",
         )
     ]
-    # Strict, and a caller who named no mode, are not given the permission-only approximation.
-    refused: tuple[tuple[FidelityPolicy, bool], ...] = (("strict", False), ("best_effort", True))
-    for policy, defaulted in refused:
-        with pytest.raises(FidelityError):
-            _admit(policy, defaulted=defaulted)
+    with pytest.raises(FidelityError):
+        _admit("strict")

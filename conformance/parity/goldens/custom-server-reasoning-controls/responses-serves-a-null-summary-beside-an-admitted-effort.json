@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-server-reasoning-controls/responses-serves-a-null-summary-beside-an-admitted-effort",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://custom.example.test/prefix/v1/responses",
+      "body": {
+        "model": "fixture-upstream",
+        "input": "hello",
+        "store": false,
+        "max_output_tokens": 64,
+        "reasoning": {
+          "effort": "low"
+        },
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "fixture-custom",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "fixture reply",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_fixture",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "f660c25ed418d32feed9f17530edeccd38276b3b4b5acdb26ffccb4de5b02b3b"
+}

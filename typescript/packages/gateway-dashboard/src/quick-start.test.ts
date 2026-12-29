@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
+import { KEY_PLACEHOLDER, agentSetup, agentSetupPresentation } from './agent-configs.js';
 import { parseKeys } from './client.js';
 import {
   QUICK_START_PROMPT,
@@ -174,6 +175,17 @@ describe('the first command', () => {
     assert.equal(command.masked.includes('…'), false);
     assert.equal(later.containsSecret, false);
     assert.equal(later.masked, later.text);
+  });
+
+  it('guards manual shell setup against an unset key instead of exporting a placeholder', () => {
+    const models = { chat: 'fixture-chat', messages: 'fixture/messages', responses: 'fixture-responses' };
+    for (const id of ['codex', 'claude-code'] as const) {
+      const setup = agentSetup(id, { origin: 'https://gateway.example.test/', models, token: null });
+      const cli = agentSetupPresentation(setup, null).tabs.find((tab) => tab.kind === 'cli');
+      const command = cli?.methods.find((method) => method.kind === 'command')?.text ?? '';
+      assert.ok(command.includes('${TOKEDEX_API_KEY:?'), id);
+      assert.ok(!command.includes(KEY_PLACEHOLDER), id);
+    }
   });
 
 });

@@ -8,14 +8,13 @@
 pnpm-lock.yaml linguist-generated=true
 package-lock.json linguist-generated=true
 uv.lock linguist-generated=true
-pylock.toml linguist-generated=true
 Cargo.lock linguist-generated=true
 
 # Catalogue generator outputs
 typescript/catalogue/fixtures/expected/** linguist-generated=true
 typescript/catalogue/test/expected/** linguist-generated=true
-# typescript/catalogue/production/expected/compiled.v1.json is left visible:
-# reviewers read it to see what a catalogue change does.
+# typescript/catalogue/production/expected/compiled.v1.json is left visible: it
+# shows what a catalogue change does.
 typescript/catalogue/production/expected/compiled.v1.json linguist-generated=false
 typescript/catalogue/production/router-authority.v1.json linguist-generated=true
 typescript/packages/provider-runtime-config/generated/** linguist-generated=true
@@ -37,7 +36,6 @@ docs-website/src/lib/cli-reference-nav.mjs linguist-generated=true
 # Recorded or frozen artifacts that are never edited
 docs/images/readme/*.png linguist-generated=true
 typescript/catalogue/fixtures/frozen/** linguist-generated=true
-typescript/integration/endpoint/RESULTS.md linguist-generated=true
 typescript/integration/endpoint/mock/fixtures/** linguist-generated=true
 typescript/integration/endpoint/mock/continuation-loss-state-models.json linguist-generated=true
 typescript/integration/endpoint/mock/reasoning-tool-required.json linguist-generated=true
@@ -50,8 +48,11 @@ conformance/vectors/snowflake-keypair-jwt/claims.json linguist-generated=false
 conformance/parity/goldens/** linguist-generated=true
 conformance/parity/cases/** linguist-generated=true
 conformance/parity/authorities.v1.json linguist-generated=true
-conformance/parity/manifest.v1.json linguist-generated=true
+conformance/parity/request-fields.v1.json linguist-generated=true
+conformance/parity/canonical-requests.v1.json linguist-generated=true
+conformance/parity/provider-answers.v1.json linguist-generated=true
 typescript/packages/gateway/src/compiled/parity/agentic.recordings.v1.json linguist-generated=true
+typescript/packages/gateway/src/compiled/parity/compatibility.recordings.v1.json linguist-generated=true
 conformance/schemas/ts-compiled/** linguist-generated=true
 conformance/fixtures/codex_first_request.json linguist-generated=true
 conformance/fixtures/claude_code_adaptive_request.json linguist-generated=true
@@ -73,7 +74,6 @@ rust/crates/tokedex-core/tests/fixtures/document-test-*.der linguist-generated=t
 typescript/packages/cli/generated/guide.json linguist-generated=true
 
 python/src/tokedex/core/_ir_types.py linguist-generated=true
-python/src/tokedex/sdk/inputs.py linguist-generated=true
 python/src/tokedex/sdk/_input_aliases.py linguist-generated=true
 conformance/native-wire.v1.json linguist-generated=true
 python/src/tokedex/codecs/_native_wire.v1.json linguist-generated=true
@@ -84,3 +84,7 @@ rust/crates/tokedex-codecs/src/public_wire/request_types.rs linguist-generated=t
 rust/crates/tokedex-engine/tests/fixtures/oauth-test-key.der linguist-generated=true
 rust/crates/tokedex-codecs/src/public_wire/event_kind.rs linguist-generated=true
 python/src/tokedex/sdk/_native_resources.py linguist-generated=true
+conformance/parity/compatibility/hosted.json linguist-generated=true
+
+# Counted, shrink-only lint debt
+typescript/eslint-suppressions.json linguist-generated=true

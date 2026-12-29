@@ -1,4 +1,4 @@
-import { contentDigest, type JsonValue } from '@tokedex/provider-configuration';
+import { canonicalJson, canonicalJsonOfMembers, contentDigestOfCanonicalJson, type JsonValue } from '@tokedex/provider-configuration';
 import type { StoreState } from '../config/store-state.js';
 import type { CompiledGatewayAuthority } from './from-store.js';
 
@@ -28,10 +28,10 @@ export function reuseAuthorityForUnchangedInputs(
 // Inputs that are not canonical JSON resolve in full every time, as before.
 function authorityInputsKey(state: StoreState): string | undefined {
   try {
-    return contentDigest('gateway.compiled-authority-inputs', {
-      adminConfiguration: (state.adminConfiguration ?? null) as unknown as JsonValue,
-      compiledAuthoring: (state.compiledAuthoring ?? null) as unknown as JsonValue,
-    });
+    return contentDigestOfCanonicalJson('gateway.compiled-authority-inputs', canonicalJsonOfMembers({
+      adminConfiguration: canonicalJson((state.adminConfiguration ?? null) as unknown as JsonValue),
+      compiledAuthoring: canonicalJson((state.compiledAuthoring ?? null) as unknown as JsonValue),
+    }));
   } catch {
     return undefined;
   }

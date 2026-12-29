@@ -22,6 +22,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "thinking-machines-chat-completions--thinkingmachines/Inkling-2-Mini:peft:262144--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"thinking-machines:openai-chat\"}",
           "x-tokedex-model": "thinkingmachines/Inkling-2-Mini:peft:262144",
           "x-tokedex-provider": "thinking-machines",
           "x-tokedex-strategy": "routing.single.v1"

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { copilotArguments } from "../clients/copilot.ts";
 import { harnessEnvironment } from "../mock/run-shared.ts";
 import { requiredRecordCredentials, resolveScope } from "../mock/scope.ts";
 import { targetFromEnvironment } from "../run/target.ts";
@@ -18,7 +17,7 @@ const target = {
   bearer: "test-key",
 };
 
-test("a cells run at effort high launches Copilot with high", async () => {
+test("a cells run passes high reasoning effort to the child", async () => {
   const scope = await resolveScope("cells", {
     ...sharedHostScope({ AA_ROUTER_INTEGRATION_REASONING_EFFORT: "high" }),
     record: true,
@@ -36,13 +35,6 @@ test("a cells run at effort high launches Copilot with high", async () => {
   assert.equal(child.AA_ROUTER_INTEGRATION_REASONING_EFFORT, "high");
   const effort = targetFromEnvironment(child)?.reasoningEffort;
   assert.equal(effort, "high");
-  assert.ok(
-    copilotArguments({
-      workspace: "/workspace",
-      reasoningEffort: effort,
-      compaction: false,
-    }).includes("--effort=high"),
-  );
 });
 
 test("a run whose scope states no effort gives its child none, whatever the parent set", async () => {

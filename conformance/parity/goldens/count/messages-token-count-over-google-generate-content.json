@@ -24,7 +24,8 @@
         "status": 200,
         "headers": {
           "content-type": "application/json",
-          "x-tokedex-fidelity-policy": "best_effort"
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"google:ai-studio:gemini\"}"
         },
         "body": {
           "input_tokens": 17
@@ -64,6 +65,12 @@
     "accepted": true,
     "result": {
       "estimated": false,
+      "fidelity": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "google:ai-studio:gemini"
+      },
       "input_tokens": 17
     }
   },

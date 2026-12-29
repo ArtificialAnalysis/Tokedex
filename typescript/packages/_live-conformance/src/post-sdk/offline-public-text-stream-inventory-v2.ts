@@ -1,4 +1,4 @@
-import { deploymentOperation, singleWireOperation } from '@tokedex/provider-configuration/group-operations';
+import { deploymentOperation, memberSlice } from '@tokedex/provider-configuration/group-operations';
 import type { CompiledProviderConfiguration } from "@tokedex/provider-configuration";
 import { nativeRequestPredicateFromCompiledV2 } from "./external-gateway-contract-v2.js";
 
@@ -58,9 +58,9 @@ export type PostSdkSkippedGroupV2 = Readonly<{
  */
 export function postSdkSkippedGroupsV2(compiled: CompiledProviderConfiguration): readonly PostSdkSkippedGroupV2[] {
   return compiled.deploymentGroups
-    .filter((group) => group.enabled && group.discovery.listed && isReviewedClientDialect(group.clientDialectId)
-      && !isSupportedProviderDialect(singleWireOperation(group).providerDialectId))
-    .map((group) => ({ groupId: group.groupId, providerDialectId: singleWireOperation(group).providerDialectId, reason: "unsupported-provider-dialect" as const }))
+    .filter((group) => group.enabled && group.discovery.listed && isReviewedClientDialect(group.clientDialectId))
+    .flatMap((group) => group.operations.filter((slice) => !isSupportedProviderDialect(slice.providerDialectId))
+      .map((slice) => ({ groupId: group.groupId, providerDialectId: slice.providerDialectId, reason: "unsupported-provider-dialect" as const })))
     .sort((left, right) => (left.groupId < right.groupId ? -1 : left.groupId > right.groupId ? 1 : 0));
 }
 
@@ -144,19 +144,19 @@ export function createPostSdkOfflinePublicTextStreamInventoryV2(
   for (const group of [...compiled.deploymentGroups].sort((left, right) => (
     left.groupId < right.groupId ? -1 : left.groupId > right.groupId ? 1 : 0
   ))) {
-    const operation = singleWireOperation(group);
     if (!group.enabled || !group.discovery.listed || !isReviewedClientDialect(group.clientDialectId)) continue;
-    // Named by postSdkSkippedGroupsV2.
-    if (!isSupportedProviderDialect(operation.providerDialectId)) continue;
-    const admitsStreaming = operation.effectiveBehaviorBindings.some((binding) => (
-      capabilityByBehavior.get(binding.behaviorContractId) === "streaming.lifecycle"
-    ));
     const members = postSdkEndpointMembersV2(group.deploymentIds, deployments);
     for (const deploymentId of members) {
       const deployment = deployments.get(deploymentId);
+      if (deployment === undefined) throw new Error(`offline public inventory requires the selected compiled operation for ${group.groupId}`);
+      const operation = memberSlice(group, deployment);
+      // Named by postSdkSkippedGroupsV2.
+      if (!isSupportedProviderDialect(operation.providerDialectId)) continue;
+      const admitsStreaming = operation.effectiveBehaviorBindings.some((binding) => (
+        capabilityByBehavior.get(binding.behaviorContractId) === "streaming.lifecycle"
+      ));
       if (
-        deployment === undefined
-        || deployment.operations.length !== 1
+        deployment.operations.length !== 1
         || deploymentOperation(deployment).operationId !== operation.operationId
         || deploymentOperation(deployment).nativeOperationId !== operation.nativeOperationId
         || deploymentOperation(deployment).providerDialectId !== operation.providerDialectId

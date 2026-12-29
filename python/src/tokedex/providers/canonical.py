@@ -47,6 +47,7 @@ from tokedex.codecs.shared.errors import (
 )
 from tokedex.codecs.xai import normalized_xai_error_body
 from tokedex.core._internal.json import is_array, is_json_object_text, is_object
+from tokedex.core._internal.schema_failure import is_schema_failure
 from tokedex.core._internal.sensitive import resolve_sensitive_values
 from tokedex.core._internal.streams import closing_stream
 from tokedex.core._ir_validation import CanonicalValidationError
@@ -60,6 +61,7 @@ from tokedex.core.errors import (
     ProviderErrorData,
     ServerError,
     materialize_router_error,
+    not_found_target,
     redact_secrets,
     redact_secrets_in_value,
     upstream_error_body,
@@ -379,8 +381,7 @@ async def native_records(
                     _request_secrets(response.request.headers, sensitive_values),
                 )
             failed = response
-            if dialect == "cohere.chat":
-                # Cohere's failed body is read bounded, as its TypeScript client reads it.
+            if dialect == "cohere.chat" or response.status_code == 404:
                 failed, complete = await bounded_failure(response)
             else:
                 complete = True
@@ -711,6 +712,15 @@ def scrubbed_event(event: _Event, secrets: Sequence[str]) -> _Event:
     return event
 
 
+async def _buffered_response(
+    response: httpx2.Response, ctx: RequestContext, model: str
+) -> tuple[httpx2.Response, bool]:
+    if response.status_code == 404:
+        return await bounded_failure(response)
+    await read_response(response, ctx, model)
+    return response, True
+
+
 def http_error(
     response: httpx2.Response,
     provider: str,
@@ -730,11 +740,16 @@ def http_error(
     if dialect == CONVERSE:
         # Converse classifies only from a bounded read: bedrock_converse.raise_http_error.
         raise AssertionError("a Converse failure is classified from its bounded body read")
+    # Classify before xAI reshapes the flat error and discards fields such as model_id.
+    target = not_found_target(response.text, model) if status == 404 and complete else None
     text = error_body_normalizer(response.text) if error_body_normalizer else response.text
+    upstream = upstream_error_body(status, text, secrets) if complete else None
+    if upstream is not None and target is not None:
+        upstream["notFound"] = target
     raw: Any = None
     try:
         raw = json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         pass
     error = raw.get("error", {}) if is_object(raw) else Json()
     message: Any = error.get("message", "") if is_object(error) else ""
@@ -762,7 +777,7 @@ def http_error(
             "provider": provider,
             "model": model,
             "statusCode": status,
-            **({"upstream": upstream_error_body(status, text, secrets)} if complete else {}),
+            **({"upstream": upstream} if upstream is not None else {}),
             **(
                 {"clientSafeDetail": f"provider returned HTTP {status}"}
                 if not compatible_http_errors
@@ -1162,15 +1177,17 @@ class CanonicalClient:
             if self.dialect == MESSAGES
             else (),
         )
-        response = await send_json(self._client, url, headers, native.body, ctx)
+        response = await send_json(self._client, url, headers, native.body, ctx, stream=True)
         try:
-            if not response.is_success:
+            buffered, complete = await _buffered_response(response, ctx, request.model)
+            if not buffered.is_success:
                 http_error(
-                    response,
+                    buffered,
                     self.name,
                     request.model,
                     native.sensitive,
                     dialect=self.dialect,
+                    complete=complete,
                     compatible_http_errors=self._compatible_http_errors,
                     error_body_normalizer=self._error_body_normalizer,
                 )
@@ -1256,15 +1273,17 @@ class CanonicalClient:
             ctx,
             request_betas=anthropic_request_betas(prepared) if self.dialect == MESSAGES else (),
         )
-        response = await send_json(self._client, url, headers, body, ctx)
+        response = await send_json(self._client, url, headers, body, ctx, stream=True)
         try:
-            if not response.is_success:
+            buffered, complete = await _buffered_response(response, ctx, request.model)
+            if not buffered.is_success:
                 http_error(
-                    response,
+                    buffered,
                     self.name,
                     request.model,
                     sensitive,
                     dialect=self.dialect,
+                    complete=complete,
                     compatible_http_errors=self._compatible_http_errors,
                     error_body_normalizer=self._error_body_normalizer,
                 )
@@ -1339,6 +1358,8 @@ class CanonicalClient:
         if len(result.responses) != 1:
             raise invalid_response(self.name, request.model)
         response = result.responses[0]
+        if is_schema_failure(response):
+            raise self._schema_failure(request.model)
         try:
             projected = project_anthropic_chat_structured(
                 to_chat(response, request.model), structured_name
@@ -1420,6 +1441,8 @@ class CanonicalClient:
                     or wrapped.event.type == "invocation.completed"
                 ):
                     raise invalid_response(self.name, request.model)
+                if wrapped.event.response is not None and is_schema_failure(wrapped.event.response):
+                    raise self._schema_failure(request.model)
                 event = wrapped.event.model_dump(by_alias=True, exclude_unset=True)
                 for delta in projector.project(event):
                     if metadata:
@@ -1434,6 +1457,25 @@ class CanonicalClient:
             raise self._chat_refusal(error) from error
         finally:
             await events.aclose()
+
+    def _schema_failure(self, model: str) -> ServerError:
+        return ServerError(
+            ProviderErrorData(
+                subkind="ServerError",
+                provider=self.name,
+                model=model,
+                # No route retries a turn that was billed and can fail the same way again.
+                invalid_response=True,
+                client_safe_detail=(
+                    "schema_enforcement_failed: the output never matched the request's schema, "
+                    "so the whole turn must be discarded"
+                ),
+                message=(
+                    f"{self.name}: the turn ended with schema_enforcement_failed and must be "
+                    "discarded"
+                ),
+            )
+        )
 
     def _chat_refusal(self, error: FidelityError) -> ConfigurationError | ServerError:
         if error.phase != "request":

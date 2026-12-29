@@ -493,7 +493,7 @@ class PublicExportEvidenceTests(unittest.TestCase):
 
     def test_typescript_option_evidence_requires_an_executed_named_test(self) -> None:
         proof = {
-            "path": "typescript/packages/engine/src/catalogue/compiled-responses-input.test.ts",
+            "path": "typescript/packages/engine/src/compiled-responses-input.test.ts",
             "test": "public native protocol proof",
         }
         inventory = {

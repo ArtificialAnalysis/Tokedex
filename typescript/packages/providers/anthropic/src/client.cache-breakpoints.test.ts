@@ -94,10 +94,6 @@ describe('anthropic client: router-placed prompt-cache breakpoints', () => {
     },
   ];
 
-  for (const lane of lanes) {
-
-  }
-
   test('places nothing of its own behind another base URL, unless the client opts in', async () => {
     for (const lane of lanes) {
       const gateway = recording(lane.respond);

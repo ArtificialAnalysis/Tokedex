@@ -264,7 +264,7 @@ async fn canonical_admission_accepts_no_replacement_and_keeps_its_selected_decis
         } else {
             respond(&router, request(), options).await.unwrap();
         }
-        assert_eq!(*policies.lock().unwrap(), vec![FidelityPolicy::Strict]);
+        assert_eq!(*policies.lock().unwrap(), vec![FidelityPolicy::BestEffort]);
     }
 }
 

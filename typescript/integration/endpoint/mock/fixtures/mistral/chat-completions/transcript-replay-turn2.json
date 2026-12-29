@@ -297,6 +297,61 @@
         "reasoning_effort": "high"
       },
       "status": 200
+    },
+    "zai-glm-5-4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": [
+                {
+                  "thinking": [
+                    {
+                      "text": "The user mentioned earlier that the project codename is violet-731. They're asking me to recall it. Simple answer: \"violet-731\".",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "text": "The project codename is violet-731.",
+                  "type": "text"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "prompt_logprobs": null,
+            "response_error": {
+              "content_validation": ["valid_think_chunk", "valid_text_chunk"],
+              "extra_tags": [],
+              "format_error": null,
+              "tool_calls_validation": []
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2afe86d470a85ec9",
+        "model": "zai-glm-5-4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

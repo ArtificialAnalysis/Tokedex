@@ -180,8 +180,6 @@ function malformedBufferedResponses(): ReadonlyArray<Record<string, unknown>> {
   unknownBlock['content'] = [{ type: MALFORMED_MARKER, text: 'x' }];
   const missingType = validBufferedResponse();
   missingType['type'] = 'completion';
-  const unknownStop = validBufferedResponse();
-  unknownStop['stop_reason'] = TYPE_MARKER;
   const numericStop = validBufferedResponse();
   numericStop['stop_reason'] = 7;
   const negativeUsage = validBufferedResponse();
@@ -192,7 +190,7 @@ function malformedBufferedResponses(): ReadonlyArray<Record<string, unknown>> {
   missingStopSequence['stop_reason'] = 'stop_sequence';
   const toolMismatch = validBufferedResponse();
   toolMismatch['stop_reason'] = 'tool_use';
-  return [unknownBlock, missingType, unknownStop, numericStop, negativeUsage, fractionalUsage, missingStopSequence, toolMismatch];
+  return [unknownBlock, missingType, numericStop, negativeUsage, fractionalUsage, missingStopSequence, toolMismatch];
 }
 
 function assertSafeHttpError(error: ProviderError): void {
@@ -356,6 +354,18 @@ describe('Anthropic public error safety', () => {
         assert.equal(nativeCalls, 1);
       }
     }
+  });
+
+  it('serves an unknown stop reason and publishes no other provider text', async () => {
+    const answer = { ...validBufferedResponse(), stop_reason: 'fixture_reason', note: MESSAGE_MARKER, content: [{ type: 'text', text: 'x', note: MALFORMED_MARKER }] };
+    const provider = providerFor(async () => jsonResponse(answer));
+
+    const legacy = await provider.chat(chatRequest, { signal: new AbortController().signal });
+    const canonical = await provider.invoke!(canonicalRequest, canonicalContext(provider));
+
+    assert.equal(legacy.text, 'x');
+    assert.deepEqual(canonical.responses[0]?.termination, { reason: 'unknown', nativeReason: 'fixture_reason' });
+    assertNoUnsafeMarkers([legacy, canonical]);
   });
 
   it('canonical noncredential error stream events retain only allowlisted type and fixed message', async () => {

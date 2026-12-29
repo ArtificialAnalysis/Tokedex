@@ -24,8 +24,10 @@ from tokedex.codecs.canonical import (
     decode_response,
     encode_request,
 )
+from tokedex.codecs.gemini import SCHEMA_FAILURE_MESSAGE
 from tokedex.codecs.public import responses_public_item
 from tokedex.core._internal.json import is_object
+from tokedex.core._internal.schema_failure import failed_report
 from tokedex.core._internal.streams import closing_stream
 from tokedex.core.ir import (
     CanonicalResponse,
@@ -348,7 +350,11 @@ class GatewayHost:
         model: str, options: CallOptions | None, deadline: CallDeadline | None = None
     ) -> Callable[[Callable[[], Awaitable[T]]], Awaitable[T]]:
         controls = options or CallOptions()
-        if controls.admit_fidelity or controls.on_fidelity_decision:
+        if (
+            controls.admit_fidelity
+            or controls.on_fidelity_decision
+            or controls.on_response_projection_report
+        ):
             raise ValueError("Fidelity callbacks require embedded mode")
         deadline = deadline or CallDeadline(controls.timeout_ms, controls.cancel)
 
@@ -499,7 +505,19 @@ class GatewayHost:
     ) -> CanonicalResponse:
         dialect, body, controls = await self._helper_request(value, dialects, options, stream=False)
         response = await self.buffered(dialect, body, None, controls)
-        return decode_response(response.json(), dialect, "tokedex", value["model"])
+        wire = response.json()
+        result = decode_response(wire, dialect, "tokedex", value["model"])
+        if "x-tokedex-fidelity-v1" in wire:
+            setattr(
+                result, "_fidelity", FidelityDecision.model_validate(wire["x-tokedex-fidelity-v1"])
+            )
+        elif dialect == GOOGLE and _failed_candidate(wire):
+            setattr(
+                result,
+                "_fidelity",
+                failed_report(FidelityDecision(policy=controls.fidelity or "strict")),
+            )
+        return result
 
     async def stream(
         self,
@@ -508,12 +526,12 @@ class GatewayHost:
         *,
         dialects: tuple[str, ...],
         chat_lane: bool,
-        stream_projection: Callable[[], Callable[[CanonicalStreamEvent], list[Any]]],
+        stream_projection: Callable[[str], Callable[[CanonicalStreamEvent], list[Any]]],
     ) -> AsyncIterator[CanonicalStreamEvent]:
         model = value["model"]
         dialect, body, controls = await self._helper_request(value, dialects, options, stream=True)
         state = NativeStream(dialect, "tokedex", model)
-        project = stream_projection()
+        project = stream_projection("tokedex")
         decision: FidelityDecision | None = None
 
         def project_events(values: list[Json]) -> Iterator[CanonicalStreamEvent]:
@@ -526,12 +544,22 @@ class GatewayHost:
 
         async with closing_stream(self.events(dialect, body, None, controls)) as packets:
             async for packet in packets:
-                if dialect == RESPONSES and "x-tokedex-fidelity-v1" in packet:
+                if dialect in {CHAT, RESPONSES} and "x-tokedex-fidelity-v1" in packet:
                     decision = FidelityDecision.model_validate(packet.pop("x-tokedex-fidelity-v1"))
+                elif dialect == GOOGLE and _failed_candidate(packet):
+                    decision = failed_report(FidelityDecision(policy=controls.fidelity or "strict"))
                 for event in project_events(state.feed(packet, packet.get("type"))):
                     yield event
         for event in project_events(state.finish()):
             yield event
+
+
+def _failed_candidate(wire: Json) -> bool:
+    return any(
+        candidate.get("finishReason") == "MAX_TOKENS"
+        and candidate.get("finishMessage") == SCHEMA_FAILURE_MESSAGE
+        for candidate in wire.get("candidates", [])
+    )
 
 
 def served_from_headers(headers: Mapping[str, str]) -> Served | None:
@@ -545,6 +573,7 @@ def served_from_headers(headers: Mapping[str, str]) -> Served | None:
         upstream_model=upstream,
         deployment=headers.get("x-tokedex-deployment"),
         strategy=headers.get("x-tokedex-strategy"),
+        api_selection=headers.get("x-tokedex-api-selection"),
     )
 
 

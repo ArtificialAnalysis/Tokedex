@@ -8,71 +8,8 @@ import {
 } from "../mock/not-re-qualified.ts";
 import { allowed, cellParityClass } from "../mock/parity-classes.ts";
 
-test("the NOT QUALIFIED inventory may only shrink from the exact authorized coordinates", () => {
-  const allowedCoordinates = new Set<string>();
-  for (const [slug, model, fidelity, prefix] of [
-    [
-      "anthropic/claude-haiku-5.5",
-      "claude-haiku-5-5",
-      "best_effort",
-      "anthropic/messages",
-    ],
-    [
-      "google/gemini-3.8-flash",
-      "gemini-3.8-flash",
-      "best_effort",
-      "google/generate-content",
-    ],
-    ["openai/gpt-6-luna", "gpt-6-luna", "strict", "openai/responses"],
-    ["openai/gpt-6-luna", "gpt-6-luna", "best_effort", "openai/responses"],
-  ]) {
-    for (const key of [
-      "agent-seed-tool",
-      "agent-seed-post-tool",
-      "agent-seed-summarize",
-    ])
-      allowedCoordinates.add(
-        `agent-native-compaction::codex-cli::responses::${slug}::${fidelity} ${model} ${prefix}/${key}`,
-      );
-  }
-  const check = (
-    rows: readonly {
-      cell: string;
-      model: string;
-      fixtures: readonly string[];
-      reason: string;
-    }[],
-  ) => {
-    const remaining = new Set(allowedCoordinates);
-    const cells = new Set<string>();
-    for (const { cell, model, fixtures, reason } of rows) {
-      assert.ok(!cells.has(cell), `duplicate ${cell}`);
-      cells.add(cell);
-      assert.ok(fixtures.length && reason.trim(), cell);
-      for (const key of fixtures) {
-        const coordinate = `${cell} ${model} ${key}`;
-        assert.ok(
-          remaining.delete(coordinate),
-          `unauthorized or duplicate: ${coordinate}`,
-        );
-      }
-    }
-  };
-  check(NOT_RE_QUALIFIED);
-  check(NOT_RE_QUALIFIED.slice(1));
-  const row = {
-    cell: "agent-native-compaction::codex-cli::responses::openai/gpt-6-luna::strict",
-    model: "gpt-6-luna",
-    fixtures: ["openai/responses/agent-seed-tool"],
-    reason: "Exact test coordinate.",
-  };
-  check([row]);
-  for (const added of [
-    { ...row, cell: row.cell.replace("responses", "chat-completions") },
-    { ...row, model: "fixture-other-model" },
-    { ...row, fixtures: [...row.fixtures, "openai/responses/agent-tool"] },
-  ])
-    assert.throws(() => check([added]), /unauthorized or duplicate/u);
+test("the unqualified inventory is empty", () => {
+  assert.deepEqual(NOT_RE_QUALIFIED, []);
 });
 
 test("the requalified Fireworks finish turn answers from the requested model", async () => {

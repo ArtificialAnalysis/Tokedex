@@ -1,0 +1,450 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "schema-failure/interrupted-call-at-the-token-limit-on-responses-strict-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "fixture/schema-responses",
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "strict": true,
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ],
+          "input": "Look up both keys.",
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "anthropic-messages--claude-fable-5--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"strict\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "claude-fable-5",
+          "x-tokedex-provider": "anthropic",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "sequence_number": 0,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "model": "fixture/schema-responses",
+                "status": "in_progress",
+                "output": [],
+                "usage": {
+                  "input_tokens": 3,
+                  "output_tokens": 0,
+                  "total_tokens": 3,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 0
+                  }
+                }
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 1,
+              "output_index": 0,
+              "item": {
+                "type": "message",
+                "id": "$identity-1",
+                "role": "assistant",
+                "status": "in_progress",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "type": "response.content_part.added",
+              "sequence_number": 2,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 3,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "Looking.",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "type": "response.content_part.done",
+              "sequence_number": 4,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "Looking.",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 5,
+              "output_index": 0,
+              "item": {
+                "type": "message",
+                "id": "$identity-1",
+                "role": "assistant",
+                "status": "completed",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Looking.",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 6,
+              "output_index": 1,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-2",
+                "status": "in_progress",
+                "call_id": "call_1",
+                "name": "lookup",
+                "arguments": ""
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 7,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "delta": "{\"key\":\"par"
+            }
+          },
+          {
+            "event": "response.incomplete",
+            "data": {
+              "type": "response.incomplete",
+              "sequence_number": 8,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "completed_at": 1767225600,
+                "model": "fixture/schema-responses",
+                "status": "incomplete",
+                "output": [
+                  {
+                    "type": "message",
+                    "id": "$identity-1",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [
+                      {
+                        "type": "output_text",
+                        "text": "Looking.",
+                        "annotations": []
+                      }
+                    ]
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 3,
+                  "output_tokens": 2,
+                  "total_tokens": 5,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 0
+                  }
+                },
+                "incomplete_details": {
+                  "reason": "max_output_tokens"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body": {
+        "model": "claude-fable-5",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Look up both keys."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 128000,
+        "stream": true,
+        "tools": [
+          {
+            "name": "lookup",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ],
+              "additionalProperties": false
+            },
+            "strict": true,
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "response": {
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "model": "fixture/schema-responses",
+          "object": "response",
+          "output": [],
+          "status": "in_progress",
+          "usage": {
+            "input_tokens": 3,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 3
+          }
+        },
+        "sequence_number": 0,
+        "type": "response.created"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "in_progress",
+          "type": "message"
+        },
+        "output_index": 0,
+        "sequence_number": 1,
+        "type": "response.output_item.added"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "annotations": [],
+          "text": "",
+          "type": "output_text"
+        },
+        "sequence_number": 2,
+        "type": "response.content_part.added"
+      },
+      {
+        "content_index": 0,
+        "delta": "Looking.",
+        "item_id": "$identity-1",
+        "logprobs": [],
+        "output_index": 0,
+        "sequence_number": 3,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "annotations": [],
+          "text": "Looking.",
+          "type": "output_text"
+        },
+        "sequence_number": 4,
+        "type": "response.content_part.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "Looking.",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        },
+        "output_index": 0,
+        "sequence_number": 5,
+        "type": "response.output_item.done"
+      },
+      {
+        "item": {
+          "arguments": "",
+          "call_id": "call_1",
+          "id": "$identity-2",
+          "name": "lookup",
+          "status": "in_progress",
+          "type": "function_call"
+        },
+        "output_index": 1,
+        "sequence_number": 6,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "{\"key\":\"par",
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "sequence_number": 7,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "response": {
+          "completed_at": "$clock",
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "incomplete_details": {
+            "reason": "max_output_tokens"
+          },
+          "model": "fixture/schema-responses",
+          "object": "response",
+          "output": [
+            {
+              "content": [
+                {
+                  "annotations": [],
+                  "text": "Looking.",
+                  "type": "output_text"
+                }
+              ],
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "type": "message"
+            }
+          ],
+          "status": "incomplete",
+          "usage": {
+            "input_tokens": 3,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 2,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 5
+          }
+        },
+        "sequence_number": 8,
+        "type": "response.incomplete"
+      }
+    ]
+  },
+  "caseDigest": "be0af0f447c54fa9e137e1fe3f122d1438ea4d12e3471ce21ab18af8a65f298b"
+}

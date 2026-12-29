@@ -4,11 +4,19 @@ import { describe, it } from 'vitest';
 
 import { assertCanonicalResponseRequest, createInvocationSecretRegistry, FidelityError, fidelityDecision, fidelityReport, providerEgressContext } from '@tokedex/core/ir';
 import type { IngressRequestContext, ProviderIngressContext } from '@tokedex/core/ir';
-import { ANTHROPIC_MESSAGES_PROFILE, decodeAnthropicResponse } from '../anthropic/canonical.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from '../anthropic/provider/profile.js';
+import { decodeAnthropicResponse } from '../anthropic/provider/decode-response.js';
 import { createAnthropicPublicStreamProjector } from '../anthropic/public-canonical.js';
-import { decodeChatSdkRequest, encodeChatSdkResponse, encodeReplayableChatSdkResponse } from '../openai-chat/canonical.js';
-import { decodeCanonicalResponsesRequest, encodeCanonicalResponsesResponse } from '../responses/public-canonical.js';
-import { analyzeGeminiRequest, createGeminiStreamDecoder, decodeGeminiResponse, encodeGeminiRequest, GEMINI_PROFILE, geminiRefusedControls } from './canonical.js';
+import { decodeChatSdkRequest } from '../openai-chat/sdk/decode-request.js';
+import { encodeChatSdkResponse, encodeReplayableChatSdkResponse } from '../openai-chat/sdk/encode-response.js';
+import { decodeCanonicalResponsesRequest } from '../responses/public/decode-request.js';
+import { encodeCanonicalResponsesResponse } from '../responses/public/encode-response.js';
+import { analyzeGeminiRequest } from './provider/analyze-request.js';
+import { createGeminiStreamDecoder } from './provider/stream-decoder.js';
+import { decodeGeminiResponse } from './provider/decode-response.js';
+import { encodeGeminiRequest } from './provider/encode-request.js';
+import { GEMINI_PROFILE } from './provider/profile.js';
+import { geminiRefusedControls } from './provider/request-options.js';
 import { REVIEWED_GEMINI_REFUSED_CONTROLS } from './reviewed-google-facts.generated.js';
 
 const ingress: IngressRequestContext = {
@@ -141,7 +149,7 @@ describe('Gemini canonical usage semantics', () => {
   });
 
   it('rejects every malformed present usageMetadata container across result shapes and SSE', () => {
-    const malformed = [null, 'not-an-object', []] as const;
+    const malformed = ['not-an-object', []] as const;
     for (const usageMetadata of malformed) {
       assert.throws(() => decodeGeminiResponse({
         candidates: [{ content: { parts: [{ text: 'one' }] }, finishReason: 'STOP' }], usageMetadata,
@@ -175,7 +183,9 @@ describe('Gemini canonical usage semantics', () => {
     assert.deepEqual(buffered.responses[0]?.extensions?.['google.gemini']?.usageMetadata, usageMetadata);
     assert.deepEqual(buffered.responses[0]?.extensions?.['google.gemini']?.modelStatus, modelStatus);
     assert.throws(() => decodeGeminiResponse({ ...wire, usageMetadata: { ...usageMetadata, serviceTier: '' } }, context()), /serviceTier/);
-    assert.throws(() => decodeGeminiResponse({ ...wire, usageMetadata: { ...usageMetadata, futureField: 'unexpected' } }, context()), /futureField/);
+    const counted = decodeGeminiResponse({ ...wire, usageMetadata: { ...usageMetadata, futureField: 'unexpected' } }, context()).responses[0]!;
+    assert.deepEqual(counted.usage, buffered.responses[0]?.usage);
+    assert.deepEqual(counted.extensions?.['google.gemini']?.usageMetadata, usageMetadata);
     const stream = createGeminiStreamDecoder(context());
     stream.decode(wire);
     const terminal = stream.finish().find((entry) => entry.event.type === 'response.completed')?.event;
@@ -284,6 +294,10 @@ describe('Gemini canonical usage semantics', () => {
       () => encodeGeminiRequest({ model: 'gemini', input: 'hi', presencePenalty: 0.5 }, bestEffort, options),
       (error: unknown) => error instanceof FidelityError && error.issues.some((issue) => issue.path === '$.presencePenalty'),
     );
+    // A penalty of zero asks for nothing, so the request goes without it.
+    const none = { model: 'gemini', input: 'hi', presencePenalty: 0, frequencyPenalty: 0 };
+    assert.deepEqual(refused(none, 'strict'), []);
+    assert.deepEqual(encodeGeminiRequest(none, bestEffort, options), encodeGeminiRequest({ model: 'gemini', input: 'hi' }, bestEffort, options));
     // Turning logprobs off asks for nothing the model refuses.
     const off = analyzeGeminiRequest({ model: 'gemini', input: 'hi', logprobs: { enabled: false } }, GEMINI_PROFILE, 'strict', options);
     assert.equal(off.issues.some((issue) => issue.code === 'provider.google.generation_control_refused'), false);
@@ -610,6 +624,12 @@ describe('Gemini empty terminal candidates', () => {
     assert.deepEqual(terminal.response.output, []);
     assert.deepEqual(terminal.response.termination, { reason: 'stop', nativeReason: 'STOP' });
   });
+
+  it('refuses a stream cut short after a null finish reason', () => {
+    const decoder = createGeminiStreamDecoder(context());
+    decoder.decode({ ...EMPTY_CANDIDATE_WIRE, candidates: [{ index: 0, content: { role: 'model', parts: [{ text: 'half' }] }, finishReason: null }] });
+    assert.throws(() => decoder.finish(), /before every candidate had a finish reason/);
+  });
 });
 
 describe('Gemini malformed parts', () => {
@@ -795,6 +815,22 @@ describe('Gemini custom tools', () => {
     ]);
     const strict = egress(request, 'strict').report;
     assert.ok(strict.issues.some((issue) => issue.code === 'provider.fidelity.google.thought_signature_replay' && issue.path === '$.input[1]'), JSON.stringify(strict.issues));
+    const { report } = egress({ ...request, input: request.input.slice(0, 1), instructions: request.input.slice(1) }, 'best_effort');
+    assert.deepEqual(report.degradations?.map((entry) => entry.code), bestEffort.report.degradations?.map((entry) => entry.code));
+  });
+
+  it('refuses each tool that repeats a custom tool\'s name, and sends two functions that share one', () => {
+    const fn = (name: string) => ({ type: 'function' as const, name, parameters: { type: 'object', properties: {} } });
+    const custom = (name: string) => ({ type: 'custom' as const, name });
+    const report = (...tools: readonly (ReturnType<typeof fn> | ReturnType<typeof custom>)[]) =>
+      egress({ model: 'gemini-3.8-flash', input: 'patch it', tools }, 'best_effort').report;
+    for (const [tools, indexes] of [
+      [[fn('apply_patch'), custom('apply_patch')], [1]],
+      [[custom('apply_patch'), fn('apply_patch')], [1]],
+      [[custom('apply_patch'), fn('shell'), fn('shell'), fn('apply_patch'), custom('apply_patch')], [3, 4]],
+    ] as const) assert.deepEqual(report(...tools).issues, indexes.map((index) => ({ path: `$.tools[${index}].name`, feature: 'tool name declared twice', fidelity: 'unsupported' })));
+    assert.deepEqual(report(fn('shell'), fn('shell')).issues, []);
+    assert.deepEqual(report(fn('shell'), fn('shell'), custom('apply_patch')).issues, []);
   });
 
   it('refuses a custom tool, a custom call and a custom tool choice under v1, at both fidelities', () => {

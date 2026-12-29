@@ -1,6 +1,6 @@
-import type { ChatCallOptions, ChatDelta, ChatRequest, ChatResponse, LifecycleObserver, RouterLifecycleEvent } from '../../typescript/packages/core/dist/index.js';
-import type { CanonicalResponse, CanonicalResponseRequest, CanonicalStreamEvent, ContinuationLeaseStore, FidelityDecision, SensitiveValueResolver } from '../../typescript/packages/core/dist/ir/index.js';
-import type { ReservableResponseContinuationStore, PublicToolReplayStore } from '../../typescript/packages/engine/dist/index.js';
+import type { ChatCallOptions, ChatDelta, ChatRequest, ChatResponse, LifecycleObserver, RouterLifecycleEvent } from '@tokedex/core';
+import type { CanonicalResponse, CanonicalResponseRequest, CanonicalStreamEvent, ContinuationLeaseStore, FidelityDecision, SensitiveValueResolver } from '@tokedex/core/ir';
+import type { ReservableResponseContinuationStore, PublicToolReplayStore } from '@tokedex/engine';
 
 export interface EngineClientOptions {
   readonly authority?: unknown;

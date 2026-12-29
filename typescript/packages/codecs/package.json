@@ -28,12 +28,16 @@
       "import": "./dist/anthropic/index.js"
     },
     "./internal/anthropic-native": {
-      "types": "./dist/anthropic/compiled-native.d.ts",
-      "import": "./dist/anthropic/compiled-native.js"
+      "types": "./dist/anthropic/native/index.d.ts",
+      "import": "./dist/anthropic/native/index.js"
     },
     "./internal/input-modalities": {
       "types": "./dist/shared/input-modalities.d.ts",
       "import": "./dist/shared/input-modalities.js"
+    },
+    "./internal/answer-report": {
+      "types": "./dist/shared/answer-report.d.ts",
+      "import": "./dist/shared/answer-report.js"
     },
     "./internal/public-wire": {
       "types": "./dist/shared/public-wire.d.ts",

@@ -1,3 +1,4 @@
+import { cohereStream, converseStream } from "./provider-streams.js";
 import { asArray, isRecord } from "./json.js";
 import type { JsonRecord } from "./json.js";
 
@@ -176,7 +177,11 @@ function messagesStream(body: JsonRecord): string {
       });
     } else if (block.type === "thinking") {
       push({
-        content_block: { signature: "", thinking: "", type: "thinking" },
+        content_block: {
+          ...(typeof block.signature === "string" ? { signature: "" } : {}),
+          thinking: "",
+          type: "thinking",
+        },
         index,
         type: "content_block_start",
       });
@@ -282,6 +287,7 @@ function chatStream(body: JsonRecord): string {
       chunk(index, { refusal: message.refusal });
     }
     for (const [callIndex, call] of calls.entries()) {
+      const custom = isRecord(call.custom) ? call.custom : undefined;
       const fn = isRecord(call.function) ? call.function : {};
       chunk(index, {
         tool_calls: [
@@ -289,7 +295,9 @@ function chatStream(body: JsonRecord): string {
             index: callIndex,
             id: call.id,
             type: call.type ?? "function",
-            function: { name: fn.name ?? "", arguments: "" },
+            ...(custom
+              ? { custom: { name: custom.name ?? "", input: "" } }
+              : { function: { name: fn.name ?? "", arguments: "" } }),
           },
         ],
       });
@@ -297,7 +305,9 @@ function chatStream(body: JsonRecord): string {
         tool_calls: [
           {
             index: callIndex,
-            function: { arguments: String(fn.arguments ?? "") },
+            ...(custom
+              ? { custom: { input: String(custom.input ?? "") } }
+              : { function: { arguments: String(fn.arguments ?? "") } }),
           },
         ],
       });
@@ -325,6 +335,10 @@ function generateContentStream(body: JsonRecord): string {
 /** Synthesize a full SSE transcript for a served fixture body. */
 function synthesizeStream(wire: string, body: JsonRecord): string {
   switch (wire) {
+    case "chat":
+      return cohereStream(body);
+    case "converse":
+      return converseStream(body);
     case "responses":
       return responsesStream(body);
     case "chat-completions":

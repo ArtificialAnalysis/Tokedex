@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'vitest';
+import { describe, it, onTestFinished, vi } from 'vitest';
 import { z } from 'zod';
 
 import { GatewayError, NetworkError, Router, runTools, streamTools, tool, type RunResult, type Served } from './index.js';
@@ -50,6 +50,29 @@ function holdThread(ms: number): () => void {
   return () => {
     const end = performance.now() + ms;
     while (performance.now() < end) { /* hold the thread */ }
+  };
+}
+
+/**
+ * Stops the clocks behind a call's `timeoutMs` for the rest of the test, so a
+ * slow machine never ends a call the test did not expire: the time a call has
+ * left and the timer that ends it both move only when `advance` is called.
+ */
+function stopCallClock(): { advance(ms: number): void } {
+  let now = performance.now();
+  const timers: { readonly at: number; readonly controller: AbortController }[] = [];
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+    const controller = new AbortController();
+    timers.push({ at: now + ms, controller });
+    return controller.signal;
+  });
+  onTestFinished(() => { clock.mockRestore(); timeout.mockRestore(); });
+  return {
+    advance(ms) {
+      now += ms;
+      for (const { at, controller } of timers) if (at <= now) controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+    },
   };
 }
 
@@ -295,6 +318,7 @@ describe('a call\'s timeoutMs in an embedded Router', () => {
   }
 
   it('moves a follow-up to the next provider at once when the first one\'s Retry-After outlasts the timeout', async () => {
+    stopCallClock();
     // The first provider called is busy for 5 s, which the retry rule would wait out with no deadline to read.
     const { router, body, model, hosts } = fixtureRouter((_request, called, answer) => called.at(-1) === called[0]
       ? Response.json({ error: { message: 'fixture unavailable' } }, { status: 503, headers: { 'retry-after': '5' } })
@@ -385,6 +409,7 @@ describe('a call\'s timeoutMs in an embedded Router', () => {
   }
 
   for (const streamed of [false, true]) it(`moves a ${streamed ? 'streamed' : 'buffered'} tool run's follow-up model call to the next provider at once when its Retry-After outlasts the run's timeoutMs`, async () => {
+    stopCallClock();
     // The run's second model call asks for its typed output: a follow-up that
     // carries the first answer, and may move to another provider. (One that
     // carries tool calls stays on the provider that made them.) The provider
@@ -413,10 +438,11 @@ describe('a call\'s timeoutMs in an embedded Router', () => {
   });
 
   it('starts a streamed tool run\'s timeoutMs at its first read, and refuses a malformed one when a run is called', async () => {
+    const clock = stopCallClock();
     const { router, model, hosts } = fixtureRouter((request) => textReply(request, 'Ready.'), CHAT_CASE);
     const stream = streamTools(router, 'Is it ready?', { model, tools: [], timeoutMs: 100 });
     // Longer than the timeout: a run that started it when called would end before its first model call.
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    clock.advance(150);
     assert.equal((await streamedResult(stream)).finalResponse.text, 'Ready.');
     for (const timeoutMs of [-1, 1.5, Number.NaN, 2 ** 31]) {
       assert.throws(() => streamTools(router, 'Is it ready?', { model, tools: [], timeoutMs }), TypeError, String(timeoutMs));

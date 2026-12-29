@@ -313,7 +313,7 @@ export async function removeDockerSuiteImageV2(): Promise<void> {
 
 /**
  * The native Google baseline and public text-stream matrix cells of one text
- * part. As before the split, a text-stream Group's cells stay in one part.
+ * part. A text-stream Group's cells stay in one part.
  */
 export function dockerTextMatrixPartV2(part: GatewayArtifactPart): Readonly<{
   nativeGoogleBaseline: readonly PostSdkOfflineGatewayCellV2[];

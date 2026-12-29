@@ -23,9 +23,13 @@
         "system_fingerprint": "fp_mock_ff206cd90f0aae74",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -53,11 +57,15 @@
         "system_fingerprint": "fp_mock_a84d6b3a08d8703f",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -85,11 +93,15 @@
         "system_fingerprint": "fp_mock_b9d06a6468afc1ec",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -117,11 +129,15 @@
         "system_fingerprint": "fp_mock_2bcfef4ebbc5665c",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -149,15 +165,57 @@
         "system_fingerprint": "fp_mock_d8ed5825c93a937c",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
       "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "We need answer one short sentence identifying identifier. User asks which identifier appears in message: AA_MATRIX_ONE_SHOT_419. Need just repeat. No tools. One short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_7db3008965a5c0bf",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_7db3008965a5c0bf",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
       "status": 200
     },
     "google/gemma-4-26B-A4B-it": {
@@ -207,9 +265,13 @@
         "system_fingerprint": "fp_mock_5f20f45c9ff1167d",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -237,9 +299,13 @@
         "system_fingerprint": "fp_mock_e5b538950fff8d26",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -267,11 +333,15 @@
         "system_fingerprint": "fp_mock_2828094bed922814",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },

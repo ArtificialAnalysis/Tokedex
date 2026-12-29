@@ -429,7 +429,7 @@ pub fn group_fidelity(
         }
         into.sort_by_key(key);
     };
-    let (mut strict, mut best, mut default_best) = (false, false, false);
+    let (mut strict, mut best) = (false, false);
     let mut decisions = Vec::new();
     for member in members {
         let admission = &member["fidelityAdmission"];
@@ -447,8 +447,6 @@ pub fn group_fidelity(
         };
         strict |= modes.contains(&json!("strict"));
         best |= !own.is_empty();
-        default_best |= admission["defaultMode"] == "best_effort"
-            && own.iter().any(|d| d["defaultEligible"] != false);
         merge(&mut decisions, own);
     }
     let modes: Vec<_> = [("strict", strict), ("best_effort", best)]
@@ -468,7 +466,7 @@ pub fn group_fidelity(
             .collect(),
     );
     (
-        json!({"defaultMode": if default_best {"best_effort"} else {"strict"}, "requestModes": modes, "degradationDecisions": decisions}),
+        json!({"defaultMode": if best {"best_effort"} else {"strict"}, "requestModes": modes, "degradationDecisions": decisions}),
         if approvals.is_empty() {
             Value::Null
         } else {
@@ -490,35 +488,36 @@ pub fn rederive(catalogue: &tokedex_catalogue::Catalogue, authority: &mut serde_
     use serde_json::json;
     let deployments = authority["deployments"].clone();
     for group in authority["deploymentGroups"].as_array_mut().unwrap() {
-        let members: Vec<_> = group["deploymentIds"]
+        let served: Vec<_> = group["deploymentIds"]
             .as_array()
             .unwrap()
             .iter()
             .map(|id| {
-                deployments
+                let deployment = deployments
                     .as_array()
                     .unwrap()
                     .iter()
                     .find(|d| d["deploymentId"] == *id)
-                    .unwrap()["operations"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .find(|o| o["operationId"] == group["operations"][0]["operationId"])
-                    .unwrap()
+                    .unwrap();
+                &deployment["operations"][0]
             })
             .collect();
-        let exact = exact_features(
-            catalogue,
-            &group["operations"][0]["effectiveBehaviorBindings"],
-        );
-        let (admission, approvals) = group_fidelity(&members, &group["projectionContract"], &exact);
-        group["operations"][0]["fidelityAdmission"] = admission;
-        let operation = group["operations"][0].as_object_mut().unwrap();
-        if approvals.is_null() {
-            operation.remove("reviewedDegradationApprovals");
-        } else {
-            operation.insert("reviewedDegradationApprovals".into(), approvals);
+        let projection = group["projectionContract"].clone();
+        for slice in group["operations"].as_array_mut().unwrap() {
+            let members: Vec<_> = served
+                .iter()
+                .copied()
+                .filter(|own| own["providerDialectId"] == slice["providerDialectId"])
+                .collect();
+            let exact = exact_features(catalogue, &slice["effectiveBehaviorBindings"]);
+            let (admission, approvals) = group_fidelity(&members, &projection, &exact);
+            slice["fidelityAdmission"] = admission;
+            let slice = slice.as_object_mut().unwrap();
+            if approvals.is_null() {
+                slice.remove("reviewedDegradationApprovals");
+            } else {
+                slice.insert("reviewedDegradationApprovals".into(), approvals);
+            }
         }
     }
     authority.as_object_mut().unwrap().remove("contentDigest");

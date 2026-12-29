@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll as after, beforeAll as before, describe, it } from 'vitest';
 import { ADMIN_USER, MASTER_AUTH, MEMBER_USER, OTHER_MEMBER, PLANE_ENV, accessHarness, accessReplica, signIn, type AccessHarness } from '../control-plane.fixtures.js';
-import { JSON_POST, errorCode, journaled, json } from '../identity/identity.fixtures.js';
+import { errorCode, journaled, json } from '../identity/identity.fixtures.js';
 import { startMockIdp, type MockIdp } from '../identity/oidc/mock-idp.fixtures.js';
 import { signInThrough } from './scim.fixtures.js';
 import { SCIM_ROUTES } from './plane.js';
@@ -441,7 +441,7 @@ describe('SCIM provisioning', () => {
 
   it('makes one record of two concurrent pushes of one externalId', async () => {
     const [first, second] = await Promise.all([post(user('twice@northwind.test', 'okta-twice')), post(user('twice@northwind.test', 'okta-twice'))]);
-    assert.deepEqual([first!.status, second!.status].sort(), [201, 409]);
+    assert.deepEqual([first.status, second.status].sort(), [201, 409]);
     assert.equal(scimRecordsIn(harness.runtime.service.model().entities, 'okta').filter((candidate) => candidate.externalId === 'okta-twice').length, 1);
   });
 
@@ -537,12 +537,12 @@ describe('SCIM provisioning at a provider with JIT and initial role mapping', ()
     const [ivy] = people('ivy@northwind.test');
     assert.equal(ivy?.emailVerified, false);
     assert.notEqual((await signInThrough(harness, idp, 'acme', { sub: 'acme-ivy', email: 'ivy@northwind.test', groups: ['staff'] })).session, undefined);
-    assert.deepEqual((harness.runtime.service.model().identity.assignments.get(ivy!.id) ?? []).map((held) => `${held.role}@${held.providerId}`), ['member@acme']);
-    assert.equal(harness.runtime.service.model().identity.users.get(ivy!.id)?.emailVerified, true);
+    assert.deepEqual((harness.runtime.service.model().identity.assignments.get(ivy.id) ?? []).map((held) => `${held.role}@${held.providerId}`), ['member@acme']);
+    assert.equal(harness.runtime.service.model().identity.users.get(ivy.id)?.emailVerified, true);
     // A new address from the provider is unproven again.
     const moved = await harness.request(`/scim/v2/acme/Users/${String((await json(created))['id'])}`, { method: 'PATCH', headers: scim(TOKEN), body: JSON.stringify({ Operations: [{ op: 'replace', path: 'emails[type eq "work"].value', value: 'ivy.lane@northwind.test' }] }) });
     assert.equal(moved.status, 200);
-    assert.deepEqual([harness.runtime.service.model().identity.users.get(ivy!.id)?.email, harness.runtime.service.model().identity.users.get(ivy!.id)?.emailVerified], ['ivy.lane@northwind.test', false]);
+    assert.deepEqual([harness.runtime.service.model().identity.users.get(ivy.id)?.email, harness.runtime.service.model().identity.users.get(ivy.id)?.emailVerified], ['ivy.lane@northwind.test', false]);
   });
 
   it('holds a provisioned person\'s first link to the provider\'s domain rules', async () => {

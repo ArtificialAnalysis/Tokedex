@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "switched-provider/a-chat-client-s-call-gemini-signed-moves-to-cohere-strict-create",
+  "source": "all SDK paths serve a conversation another provider started without that provider's signed state at best effort, and refuse it under strict > a Chat client's call Gemini signed moves to Cohere strict create",
+  "authority": "differential-switched-provider",
+  "credentials": {
+    "AGNES_API_KEY": "obvious-offline-fixture-key",
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "BITDEER_API_KEY": "obvious-offline-fixture-key",
+    "COHERE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "WAFER_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "cohere/command-a",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Look it up."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_first",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"a\"}"
+                },
+                "extra_content": {
+                  "google": {
+                    "thought_signature": "U0lHTkVEQllUSEVGSVJTVA=="
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_first",
+            "content": "found"
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-provider": "cohere",
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict",
+      "providers": [
+        "cohere"
+      ]
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

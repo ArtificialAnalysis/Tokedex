@@ -7,6 +7,9 @@ license.workspace = true
 repository.workspace = true
 description = "Router for language models across providers, with feature-flagged re-exports of the Tokedex crates."
 
+[lints]
+workspace = true
+
 [features]
 default = []
 openai = ["dep:tokedex-openai"]

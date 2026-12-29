@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Any, NoReturn
 
-from tokedex.core._internal.json import is_array, is_object
+from tokedex.codecs.request_issues import located_items, names_caller
+from tokedex.core._internal.json import array_value, is_array, is_object
 from tokedex.core.ir import FidelityError, FidelityIssue
 
 Json = dict[str, Any]
@@ -104,7 +105,7 @@ def _definition(value: Any, path: str, depth: int) -> None:
         _definition(child, at, depth + 1)
 
 
-def _output_part(value: Any, path: str) -> None:
+def _output_part(value: Any, path: str, *, responses_target: bool = True) -> None:
     part = _record(value, path)
     kind = part.get("type")
     if not isinstance(kind, str):
@@ -137,7 +138,8 @@ def _output_part(value: Any, path: str) -> None:
         }.get(carrier, set())
         _closed(source, fields, path + ".source")
         if kind == "input_file":
-            if "detail" in part or part.get("filename") is not None:
+            # Responses sends no name beside a URL or file ID.
+            if "detail" in part or responses_target and part.get("filename") is not None:
                 _refuse(path, "unpreserved custom tool output control")
             if carrier == "base64":
                 _refuse(path + ".source.mediaType", "unpreserved custom tool output control")
@@ -164,6 +166,72 @@ def _output_part(value: Any, path: str) -> None:
         ):
             return
     _refuse(path, "unsupported custom tool output part")
+
+
+def admit_custom_responses_tools(
+    request: Json, *, responses_target: bool, best_effort: bool
+) -> None:
+    """The closed custom tool contract of a Responses request, as the caller wrote it.
+
+    Another API's codec sends each custom tool as a function tool, so a field that contract
+    does not name would be lost there.
+    """
+    for index, tool in enumerate(array_value(request.get("tools"))):
+        if tool["type"] == "custom":
+            _definition(tool, f"$.tools[{index}]", 0)
+    # Responses takes earlier calls in `instructions` as well as in `input`.
+    for item, path in located_items(request):
+        kind = item["type"]
+        if kind not in {"custom_tool_call", "custom_tool_call_output"}:
+            continue
+        fields = {"type", "id", "idSource", "callId", "status"}
+        # Each Responses host is judged by whether it takes the field; no other API has one.
+        if responses_target or not names_caller(item):
+            fields.add("caller")
+        if kind == "custom_tool_call":
+            fields |= {"assistantMessageId", "callIdSource", "name", "namespace", "input"}
+            _closed(item, fields, path)
+            # A translated tool may come back without a provider ID. Stored Responses history
+            # then carries the ID the router returned to the caller.
+            sources = {"provider"}
+            if best_effort and not responses_target:
+                sources.add("router")
+            if (
+                any(
+                    not isinstance(item.get(key), str)
+                    for key in ("assistantMessageId", "callId", "name", "input")
+                )
+                or item.get("callIdSource") not in sources
+                or not isinstance(item.get("namespace", ""), str)
+            ):
+                _refuse(path, "invalid custom tool call replay")
+            continue
+        _closed(item, fields | {"output", "createdBy"}, path)
+        output = item.get("output")
+        if not isinstance(item.get("callId"), str) or not (
+            isinstance(output, str) or is_array(output)
+        ):
+            _refuse(path, "invalid custom tool output replay")
+        for at, part in enumerate(output if is_array(output) else []):
+            _output_part(part, f"{path}.output[{at}]", responses_target=responses_target)
+    choice = request.get("toolChoice")
+    if not is_object(choice):
+        return
+    if choice["type"] == "custom":
+        _named_choice(choice, "$.toolChoice")
+    elif choice["type"] == "allowed_tools" and any(
+        target["type"] == "custom" for target in choice["tools"]
+    ):
+        _closed(choice, {"type", "mode", "tools"}, "$.toolChoice")
+        for index, target in enumerate(choice["tools"]):
+            if target["type"] == "custom":
+                _named_choice(target, f"$.toolChoice.tools[{index}]")
+
+
+def _named_choice(choice: Json, path: str) -> None:
+    _closed(choice, {"type", "name"}, path)
+    if not isinstance(choice.get("name"), str):
+        _refuse(path + ".name", "invalid custom tool choice")
 
 
 def admit_namespaced_responses_tools(request: Json, *, same_native: bool) -> None:
@@ -209,9 +277,9 @@ def admit_namespaced_responses_tools(request: Json, *, same_native: bool) -> Non
             "function_call",
             "function_call_output",
         }:
-            fields = {"type", "id", "idSource", "callId", "name", "namespace", "status"}
+            fields = {"type", "id", "idSource", "callId", "name", "namespace", "status", "caller"}
             fields |= (
-                {"output"}
+                {"output", "createdBy"}
                 if kind == "function_call_output"
                 else {"assistantMessageId", "callIdSource", "arguments", "argumentsMalformed"}
                 if kind == "function_call"

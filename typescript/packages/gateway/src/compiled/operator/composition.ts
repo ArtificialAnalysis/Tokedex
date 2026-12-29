@@ -28,7 +28,7 @@ export interface OperatorAdapterRegistry extends TrustedAdapterRegistry {
 export function createOperatorAdapterRegistry(authority: OperatorAuthority<AdmittedOperatorModel>, options: OperatorAdapterOptions): OperatorAdapterRegistry {
   const egress = new Map<string, OperatorFetch>();
   const fetchFor = (entry: OperatorDeployment<AdmittedOperatorModel>): OperatorFetch => {
-    const origin = entry.model.origin;
+    const { origin, declaration } = entry.model;
     if (origin === undefined) throw new Error('operator egress requires an admitted server URL');
     let fetch = egress.get(entry.deploymentId);
     if (fetch === undefined) {
@@ -38,6 +38,8 @@ export function createOperatorAdapterRegistry(authority: OperatorAuthority<Admit
         ...(options.selfPorts === undefined ? {} : { selfPorts: options.selfPorts }),
         ...(options.limits === undefined ? {} : { limits: options.limits }),
         ...(options.resolve === undefined ? {} : { resolve: options.resolve }),
+        ...(declaration.headers === undefined ? {} : { headers: declaration.headers }),
+        ...(declaration.sessionHeader === undefined ? {} : { sessionHeader: declaration.sessionHeader }),
       });
       egress.set(entry.deploymentId, fetch);
     }

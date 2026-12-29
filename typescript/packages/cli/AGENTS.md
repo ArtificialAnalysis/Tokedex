@@ -2,9 +2,14 @@
 
 `@tokedex/cli` installs `tdx` and `tokedex`, an admin CLI for a running gateway. It calls the gateway's management HTTP routes with a bearer token: an admin key, or the token a browser sign-in (`tdx auth login`) saves to a profile. It never administers a gateway's store offline; that is the gateway's own `tokedex-gateway` verbs, and `src/gateway-administration.test.ts` keeps the old `local` command a usage error. Scripts and coding agents are first-class users: `docs-website/content/cli/scripts-and-agents.md` documents the contract they rely on (JSON output, exit codes, `--dry-run`, credentials), and a change to any of those updates that page.
 
+## Code Review Rules
+
+- Follow a saved profile through host overrides and browser sign-in. Check rejected input, echoed credentials, terminal escapes, JSON, stderr and output files. Flag cross-origin token use, unsafe file replacement or disclosure outside the intended one-time delivery.
+- Compare a write with its dry run, then lose the reply or fail to save the result. Flag a preview that mutates state or an exit code or hint that invites repeating a possibly completed write. Check non-interactive execution cannot wait for a prompt.
+
 ## Architecture
 
-- **One command schema.** `src/schema.ts` defines every command: its arguments, options, constraints, environment variables, examples, output fields, and an operation with its id, effect (read or write), availability and the gateway routes it depends on. The parser (`src/parser.ts`), human and `--json` help (`src/help.ts`), `tdx schema --json`, shell completion (`src/completion.ts`) and the docs site's command reference are all derived from it. Change a command there first, then map its operation id to an implementation in `src/main.ts`. A hidden command stays dispatchable but is left out of help, schema output, completion, the reference and suggestions.
+- **One command schema.** `src/schema.ts` and the command families in `src/schema/` define every command: its arguments, options, constraints, environment variables, examples, output fields, and an operation with its id, effect (read or write), availability and the gateway routes it depends on. The parser (`src/parser.ts`), human and `--json` help (`src/help.ts`), `tdx schema --json`, shell completion (`src/completion.ts`) and the docs site's command reference are all derived from it. Change a command there first, then map its operation id to an implementation in `src/main.ts`. A hidden command stays dispatchable but is left out of help, schema output, completion, the reference and suggestions.
 - **Availability.** An operation is `implemented`, `not-implemented`, or `session-only` when the gateway serves its route only to an interactive dashboard sign-in. The last two refuse before any connection, profile, credential or file is read, `--dry-run` included.
 - **Errors.** Every failure is a `CliError` (`src/errors.ts`), printed to stderr as one JSON envelope, `{"error":{"code","hint","fix"}}`, with an exit code from 1 to 7. Codes and exit codes are a public contract that scripts branch on; `hint` and `fix` are prose for a person.
 - **Fail-closed output.** A command sends one request, validates the raw reply, builds a projection under neutral field names, and masks that projection once together with the request and the whole raw reply (`src/masked-output.ts`, `src/output-mask.ts`). Any credential the request carried or the gateway echoed, anywhere in the reply, is replaced with █ in every output field. CLI-owned names and constants are restored after masking, because the masker erases values under secret-like names such as `key`. A reply too large to mask within the fixed limits is refused, not printed. New commands follow the same shape.
@@ -31,13 +36,12 @@ From `typescript/`, after `pnpm install` and `pnpm build:refs` (the tests use th
 
 ```sh
 pnpm exec vitest run packages/cli/src/keys.test.ts -t '<name regex>'
-pnpm exec vitest run --project @tokedex/cli
 pnpm exec tsc -p packages/cli/tsconfig.tests.json   # the tests and scripts, which the build does not check
 ```
 
 - Most tests call `run(argv, streams)` from `src/main.ts` in process. Others run the built binary against a real gateway on a loopback port, booted with a synthetic master key and upstream calls answered in process (`src/spend-gateway.test.ts`, for example), and are slow, so run the file you need.
 - Every test file gets its own 0700 `TMPDIR` (`vitest.setup.ts`). It is a real path because profile custody refuses a root below a symlink, and macOS's default temporary directory sits below `/var`.
-- Tests need gitleaks 8.30.1 on `PATH` (the release-scan tests in `src/main.test.ts` pack the package) and `fish` and `zsh` for the native completion tests. Nothing skips when they are missing. Install the shells before running the full suite.
+- Tests need gitleaks 8.30.1 on `PATH` (the release-scan tests in `src/main.test.ts` pack the package) and `fish` and `zsh` for the native completion tests. Nothing skips when they are missing.
 - Use invented credentials only, shaped like the gateway's real ones (`src/masked-output.test.ts` shows how), so the masking tests exercise real token grammars.
 
 CI installs gitleaks, fish and zsh, runs `build:refs` and the test typecheck, then runs the project. It also runs for changes to the docs-site sources the reference and guide read, so a docs change can fail it.

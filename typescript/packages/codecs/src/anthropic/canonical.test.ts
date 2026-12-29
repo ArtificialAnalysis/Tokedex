@@ -7,8 +7,10 @@ import type {
   WireExtensions,
 } from '@tokedex/core/ir';
 import { assertCanonicalResponse, assertModelStreamEvent } from '@tokedex/core/ir';
-import { ANTHROPIC_MESSAGES_PROFILE, createAnthropicStreamDecoder, decodeAnthropicResponse } from './canonical.js';
-import { encodeCompiledAnthropicResponse } from './compiled-native.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from './provider/profile.js';
+import { createAnthropicStreamDecoder } from './provider/stream-decoder.js';
+import { decodeAnthropicResponse } from './provider/decode-response.js';
+import { encodeCompiledAnthropicResponse } from './native/encode-response.js';
 import { createAnthropicPublicStreamProjector } from './public-canonical.js';
 import { anthropicChunkExtractor } from './chunk-extractor.js';
 
@@ -426,6 +428,24 @@ describe('Anthropic empty terminal responses', () => {
         stopReason,
       );
     }
+  });
+
+  it('ends output that never matched the caller\'s schema as incomplete, buffered and streamed', () => {
+    const wire = { ...EMPTY_END_TURN_WIRE, stop_reason: 'schema_enforcement_failed', stop_details: null };
+    const decoded = decodeAnthropicResponse(wire, context());
+    assert.equal(decoded.responses[0]!.status, 'incomplete');
+    assert.deepEqual(decoded.responses[0]!.termination, { reason: 'length', nativeReason: 'schema_enforcement_failed' });
+    assert.equal(encodeCompiledAnthropicResponse(decoded, { id: 'msg_public', model: 'fixture-model' })['stop_reason'], 'schema_enforcement_failed');
+
+    const decoder = createAnthropicStreamDecoder(context());
+    const events = [
+      ...decoder.decode('message_start', { type: 'message_start', message: { ...wire, stop_reason: null } }),
+      ...decoder.decode('message_delta', { type: 'message_delta', delta: { stop_reason: 'schema_enforcement_failed', stop_sequence: null, stop_details: null }, usage: { output_tokens: 1 } }),
+      ...decoder.decode('message_stop', { type: 'message_stop' }),
+    ];
+    const terminal = events.at(-1)!.event;
+    assert.ok(terminal.type === 'response.incomplete');
+    assert.deepEqual(terminal.response.termination, { reason: 'length', nativeReason: 'schema_enforcement_failed' });
   });
 
   it('preserves a token limit reached before the first content block, buffered and streamed', () => {

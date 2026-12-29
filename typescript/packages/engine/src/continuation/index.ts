@@ -12,12 +12,14 @@ export {
   ResponseContinuationKeyError,
   ResponseContinuationStoreUnavailableError,
   assertResponseContinuationKey,
+  type ResponseContinuationCapacityScope,
+} from './response-store-limits.js';
+export {
   createInMemoryResponseContinuationStore,
   encodeResponseContinuationRecord,
   parseResponseContinuationRecord,
   parseStoredResponseContinuation,
   responseContinuationInputExceedsRecord,
-  type ResponseContinuationCapacityScope,
   type ResponseContinuationStore,
   type ResponseContinuationWriteRequest,
   type ResponseContinuationWriteReservation,

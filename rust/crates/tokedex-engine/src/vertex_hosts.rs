@@ -117,36 +117,25 @@ pub(crate) fn mixes_continuation_domains(provider_dialect: &str) -> bool {
 /// Group retries that refusal on another member. Every compiled member counts,
 /// not only those a request's routing kept.
 pub(crate) fn members_span_continuation_domains(catalogue: &Catalogue, group: &Value) -> bool {
-    let Ok(operation) = crate::catalogue::single_wire_operation(group) else {
-        return false;
-    };
-    if !operation["providerDialectId"]
-        .as_str()
-        .is_some_and(mixes_continuation_domains)
-    {
-        return false;
-    }
     let compiled = catalogue.compiled()["deploymentGroups"]
         .as_array()
         .into_iter()
         .flatten()
         .find(|compiled| compiled["groupId"] == group["groupId"])
         .unwrap_or(group);
-    let domains: std::collections::BTreeSet<Option<&str>> = compiled["deploymentIds"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|id| catalogue.deployment(id.as_str()?))
-        .map(|deployment| {
-            deployment["operations"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .find(|member| member["operationId"] == operation["operationId"])
-                .and_then(|member| member["continuationDomainId"].as_str())
-        })
-        .collect();
-    domains.len() > 1
+    MULTI_DOMAIN_DIALECTS.iter().any(|dialect| {
+        let domains: std::collections::BTreeSet<Option<&str>> = compiled["deploymentIds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|id| {
+                crate::catalogue::deployment_operation(catalogue.deployment(id.as_str()?)?).ok()
+            })
+            .filter(|member| member["providerDialectId"] == *dialect)
+            .map(|member| member["continuationDomainId"].as_str())
+            .collect();
+        domains.len() > 1
+    })
 }
 
 /// An operation's resolved auth profile, as `CompiledEngine::auth_profile` resolves it.

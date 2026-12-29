@@ -31,7 +31,7 @@ test('catalogue report acknowledgement never promotes an operator plan approval 
   assert.ok(report);
 
   // The operator approves the plan a source edit produces.
-  const plan = (state: StoreState) => installed.resolve!(state).composition.admittedPlan!;
+  const plan = (state: StoreState) => installed.resolve(state).composition.admittedPlan!;
   const member = installed.memberRoots!.members.find((id) => id.endsWith('-messages'))!;
   const edit = prepareAdminAliasEdit(upgraded, installed, { sourceEdits: { [member]: { enabled: false } }, addresses: {} });
   const approvedDetachedPlan = detachedRouterPlanDigest(plan(edit).detachedRouterReview!);

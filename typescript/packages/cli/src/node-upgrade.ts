@@ -228,11 +228,12 @@ export function nodeUpgrade({ version, previous, env, checkedEntry, log }: Launc
         if (proposal && requested !== proposal) discard(proposal.directory);
       }
     }
-    child.on('message', receive);
+    const listen = (message: unknown) => { void receive(message); };
+    child.on('message', listen);
     function detach() {
       child.off('exit', detach);
       child.off('disconnect', detach);
-      child.off('message', receive);
+      child.off('message', listen);
       if (!requested) cancel();
     }
     child.once('disconnect', detach);

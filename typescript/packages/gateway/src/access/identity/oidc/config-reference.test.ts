@@ -71,13 +71,13 @@ function fields(schema: z.ZodTypeAny, key = '', out: Field[] = [], expected = 'r
   if (schema instanceof z.ZodPrefault) return fields(schema.unwrap() as z.ZodTypeAny, key, out, expected);
   if (schema instanceof z.ZodOptional) return fields(schema.unwrap() as z.ZodTypeAny, key, out, expected === 'required' ? 'none' : expected);
   if (schema instanceof z.ZodObject) {
-    for (const [name, child] of Object.entries(schema.shape as Record<string, z.ZodTypeAny>)) fields(child, key === '' ? name : `${key}.${name}`, out);
+    for (const [name, child] of Object.entries(schema.shape)) fields(child, key === '' ? name : `${key}.${name}`, out);
     return out;
   }
   const refined = schema.def.checks?.some((check) => check._zod.def.check === 'custom') ?? false;
   assert.ok(!refined && !(schema instanceof z.ZodPipe), `${key} is refined or transformed: extend the walk to see through it`);
   const element: z.ZodTypeAny = schema instanceof z.ZodArray ? schema.element as z.ZodTypeAny : schema;
-  const values: readonly unknown[] = element instanceof z.ZodEnum ? element.options as readonly unknown[] : element instanceof z.ZodLiteral ? [element.value] : [];
+  const values: readonly unknown[] = element instanceof z.ZodEnum ? element.options : element instanceof z.ZodLiteral ? [element.value] : [];
   out.push({ key, default: expected, values: values.map(String) });
   return out;
 }

@@ -3,7 +3,7 @@
 // in this process (test/browser-gateway.mjs). From typescript/, after
 // `pnpm build:gateway-dashboard && pnpm build:refs`:
 //
-//   TOKEDEX_TEST_CHROMIUM=<Chrome or Chromium binary> node packages/gateway-dashboard/scripts/docs-screenshots.mjs
+//   TOKEDEX_TEST_CHROMIUM=<Chrome or Chromium binary> node --import tsx packages/gateway-dashboard/scripts/docs-screenshots.mjs
 //
 // It makes an owner's account, goes through the quick start, adds two
 // workspaces, three keys and a monthly budget, sends a few dozen requests,
@@ -13,10 +13,11 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
-import { MODEL_PLACEHOLDER } from '../dist/agent-configs.js';
-import { CLIENT_DIALECTS, ROUTER_PREFIX, preferredCodingAgentModel } from '../dist/model-choice.js';
+import { chromium, expect } from '@playwright/test';
+import { MODEL_PLACEHOLDER } from '../src/agent-configs.ts';
+import { CLIENT_DIALECTS, ROUTER_PREFIX, preferredCodingAgentModel } from '../src/model-choice.ts';
 import { startBrowserGateway } from '../test/browser-gateway.mjs';
+import { settled, watchReads } from '../test/settled.mjs';
 import { openCreateAccount, signInWithKey } from '../test/user-management-harness.mjs';
 import { ANSWERED_WIRES, APPLICATIONS, PLAYGROUND_TURN, contextOf } from './docs-screenshots-provider.mjs';
 
@@ -36,21 +37,22 @@ const browser = await chromium.launch({
 });
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'reduce' });
-  await context.route('**/*', (route) => (new URL(route.request().url()).origin === base ? route.continue() : route.abort('blockedbyclient')));
+  await context.route('**/*', (route) => (new URL(route.request().url()).origin === base ? route.fallback() : route.abort('blockedbyclient')));
+  await watchReads(context);
   const page = await context.newPage();
 
   /** The page at `path`, once `ready` shows and its reads have settled. */
   async function open(path, ready) {
     await page.goto(new URL(path, base).href);
     await ready.first().waitFor();
-    await page.waitForLoadState('networkidle');
+    await settled(page);
   }
 
   /** The viewport as it stands, with nothing hovered or focused. */
   async function shot(name) {
     await page.mouse.move(0, 0);
     await page.evaluate(() => document.activeElement?.blur());
-    await page.waitForLoadState('networkidle');
+    await settled(page);
     await page.screenshot({ path: join(out, `${name}.png`), animations: 'disabled' });
     console.log(`wrote ${join(out, `${name}.png`)}`);
   }
@@ -81,12 +83,9 @@ try {
 
   /** `read()`'s first answer that passes `done`: what the gateway records a moment after a call. */
   async function eventually(read, done, what) {
-    for (let tries = 0; tries < 120; tries += 1) {
-      const value = await read();
-      if (done(value)) return value;
-      await page.waitForTimeout(500);
-    }
-    throw new Error(`the gateway never showed ${what}`);
+    let value;
+    await expect.poll(async () => done(value = await read()), { message: `the gateway shows ${what}`, timeout: 60_000 }).toBe(true);
+    return value;
   }
 
   /** One model call with a key, from outside the browser as an application makes it. */

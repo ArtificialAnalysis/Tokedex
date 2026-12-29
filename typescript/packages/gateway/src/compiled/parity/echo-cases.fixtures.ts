@@ -5,7 +5,6 @@
 // The SDKs' lifecycle admission decisions are observer events the corpus has
 // no channel for; the degradations they imply are checked on the gateway's
 // answer, which every SDK must then reproduce.
-/* eslint-disable @typescript-eslint/no-explicit-any -- authorities and cases are plain JSON */
 import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 
@@ -14,6 +13,7 @@ import { sealArtifact } from '@tokedex/provider-configuration';
 import { installedCatalogue, retainAuthorityClosure, servingAlone } from './authority.fixtures.js';
 import type { DifferentialFamily } from './differential-cases.fixtures.js';
 import type { ReferenceRun } from './gateway.fixtures.js';
+import { onOneWire } from './selection.js';
 import { nativeFixture } from './upstream.fixtures.js';
 
 const CHAT = 'openai.chat-completions';
@@ -31,8 +31,8 @@ function prependBlocks(fixture: any, streamed: boolean, block: any, frames: read
 }
 
 /** A Messages answer that opens with signed thinking, buffered or streamed. */
-function addSignedThinking(fixture: any, streamed: boolean): void {
-  const thinking = { type: 'thinking', thinking: 'Visible thought.', signature: 'fixture-private-signature' };
+export function addSignedThinking(fixture: any, streamed: boolean, signature = 'fixture-private-signature'): void {
+  const thinking = { type: 'thinking', thinking: 'Visible thought.', signature };
   prependBlocks(fixture, streamed, thinking, [
     { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } },
     { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: thinking.thinking } },
@@ -48,7 +48,7 @@ const SIGNATURE_LOSS = ['provider.degradation.anthropic.thinking_signature_omitt
 const REDACTED_LOSS = ['provider.degradation.anthropic.redacted_thinking_omitted', '$.reasoning'];
 
 function target(name: string, select: (group: any, deployments: Map<string, any>) => boolean): ReturnType<DifferentialFamily['build']> {
-  const installed = installedCatalogue().compiled;
+  const installed = onOneWire(installedCatalogue().compiled, 'anthropic.messages');
   const deployments = new Map<string, any>(installed.deployments.map((row: any) => [row.deploymentId, row]));
   const selected = installed.deploymentGroups.find((group: any) => group.enabled && group.clientDialectId === CHAT && select(group, deployments));
   assert.ok(selected, name);
@@ -102,7 +102,7 @@ function target(name: string, select: (group: any, deployments: Map<string, any>
  * strict refuses the answer.
  */
 function redactedThinking(): ReturnType<DifferentialFamily['build']> {
-  const installed = installedCatalogue().compiled;
+  const installed = onOneWire(installedCatalogue().compiled, 'anthropic.messages');
   const deployments = new Map<string, any>(installed.deployments.map((row: any) => [row.deploymentId, row]));
   const selected = installed.deploymentGroups.find((group: any) => group.enabled && group.clientDialectId === CHAT
     && singleWireOperation<any>(group).providerDialectId === 'anthropic.messages'

@@ -3,6 +3,12 @@
 `@tokedex/gateway` is the self-host gateway: the OpenAI- and Anthropic-compatible data plane over the engine's `serveCompiled`, the control plane, user management, observability, and the `tokedex-gateway` binary. `typescript/AGENTS.md` covers its boundaries with the engine and the adapters. `docs/` describes the internals:
 - `docs/credential-custody.md`, `docs/self-host.md` (what Postgres and Redis hold, what replicas share), `docs/hardening.md`, `docs/virtual-keys.md`, `docs/user-management/`;
 
+## Code Review Rules
+
+- Exercise a route as a less privileged user in two workspaces. Check reads, previews, exports and mutations against the same resource scope. Try a role change, reset or expiry between review and commit, including during sign-in and key rotation. Flag lost restrictions, self-extension, stale approvals and disclosure of inaccessible resources. Check declarative keys separately from store mode.
+- Trace one request through admission, retries, cancellation, settlement and reporting across a budget rollover. Reconcile reservations with actual billable attempts. Count reasoning, cache reads and writes by lifetime, tier changes and hosted tool fees exactly once. Check missing usage stays distinguishable from zero, and historical repricing uses the original provider, model and time. Flag quota bypass or double charging.
+- Try upgrading a supported older store with local edits, then interrupt and restart. Check the reviewed digest still covers the applied change, recovery preserves settings and audit history, and unavailable required backends or key custody cannot produce a ready gateway. Check the packaged service with its real volume permissions.
+
 ## Layout
 
 - `src/compiled/`: the HTTP app around `serveCompiled` (`app.ts`), store and declarative composition, the admin intent API and operator models (`src/compiled/README.md`). The parity corpus's reference driver lives in `src/compiled/parity/`.
@@ -34,7 +40,7 @@ The published npm package exposes only the executable. The matching CLI launches
 - Log lines are metadata only: no prompt or completion text (`src/logging/logger.ts`). Internal errors answer with a fixed message and put details in the log (`src/http-errors.ts`); control error codes live in one registry (`src/access/contract/errors.ts`).
 - The master key is stored only as a verifier. Provider keys resolve from sealed store values before the environment. Names starting `TOKEDEX_` can neither be stored nor read as provider credentials. Credential envelopes open at boot and fail closed, and KEK custody never silently degrades a tier.
 - The admin CLI takes no secret on argv and masks every result, error and warning whole before printing.
-- **Sentinel canary.** `--project @tokedex/gateway:canary` (`src/sentinel-canary.test.ts`, `src/sentinel-canary.fixtures.ts`) boots the real binary with sentinel secrets and scans responses, logs, the journal, observability and written files for them. A known exposure has to be argued for and registered with a reason; never widen the scan to make a failure pass.
+- **Sentinel canary.** The project `@tokedex/gateway:canary` (`src/sentinel-canary.test.ts`, `src/sentinel-canary.fixtures.ts`) boots the real binary with sentinel secrets and scans responses, logs, the journal, observability and written files for them. A known exposure has to be argued for and registered with a reason; never widen the scan to make a failure pass.
 
 ## Environment
 
@@ -59,11 +65,10 @@ From `typescript/`, after `pnpm build:refs`:
 
 ```sh
 pnpm exec vitest run packages/gateway/src/<path>.test.ts [-t '<name regex>']
-pnpm exec vitest run --project @tokedex/gateway                # every unit file; long
-pnpm exec vitest run --project @tokedex/gateway:database       # Postgres and Redis via Testcontainers
-pnpm exec vitest run --project @tokedex/gateway:canary
-pnpm exec vitest run -u --project parity:gateway               # regenerate conformance/parity
+pnpm exec vitest run packages/gateway/src/compiled/parity.reference.<operation>.test.ts -u   # rewrite that file's goldens in conformance/parity
 ```
+
+Leave whole projects to CI.
 
 - **Projects.** A test that reads `TOKEDEX_TEST_DATABASE_URL` or `TOKEDEX_TEST_REDIS_URL`, directly or through a fixture it imports, moves to `@tokedex/gateway:database` automatically (`vitest.database-tests.ts`). The canary and the parity reference have their own configs; everything else under `src/` is `@tokedex/gateway`.
 - **Built-CLI tests.** Test files spawn `dist/cli.js` through `src/built-cli.fixtures.ts`, whose `assertBuiltCliIsCurrent` refuses a stale build, or through `src/compiled/built-cli.fixtures.ts`, so rerun `pnpm build:refs` after changing the gateway. Each start admits the shipped catalogue, and validates and recompiles it too when the build left no build-validated record (`TOKEDEX_AUTHORITY_VALIDATION` other than full), so a file takes a minute or two; keep a file to a few starts, because the CI job that runs them waits on its longest file. Route coverage and the controller tests also load the dashboard export, which needs `pnpm build:gateway-dashboard`.

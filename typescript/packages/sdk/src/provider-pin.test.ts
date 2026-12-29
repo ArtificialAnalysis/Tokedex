@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 
-import { BatchClientError, GatewayError, ProviderNotServedError, Router, type Served } from './index.js';
+import { BatchClientError, GatewayError, ProviderNotServedError, Router, type RouterNativeCallOptions, type Served } from './index.js';
 import { expandCase, loadAuthority, loadCase, loadGolden, replayFetch, type JsonObject, type RecordedUpstreamRequest } from './parity.fixtures.js';
 
 const GATEWAY = 'https://gateway.invalid';
@@ -92,6 +92,27 @@ describe('provider pin in an embedded Router', () => {
     return { router, body: step.body as never, providers: step.providers!, golden: loadGolden(id), requests };
   }
 
+  it('reports buffered omissions separately from admission in an embedded Router', async () => {
+    for (const api of ['openai-chat-completions', 'anthropic-messages']) {
+      const { router, body, requests } = embedded(`projection-report/${api}-buffered`);
+      const steps: string[] = [];
+      const options: RouterNativeCallOptions = {
+        onFidelityDecision: () => steps.push('admission'),
+        onResponseProjectionReport: (report) => {
+          assert.equal(requests.length, 1);
+          steps.push(...report.degradations.map((d) => d.code));
+        },
+      };
+      if (api === 'anthropic-messages') await router.messages.create(body, options);
+      else await router.chat.completions.create(body, options);
+      assert.deepEqual(steps, ['admission', 'provider.degradation.response.encrypted_reasoning_omitted']);
+    }
+    const remote = gateway(() => assert.fail('a local observer reached the gateway'));
+    await assert.rejects(remote.chat.completions.create(chat, {
+      onResponseProjectionReport: () => assert.fail('no response was received'),
+    }), /require an embedded Router/u);
+  });
+
   it('tells onServed the provider the pin chose', async () => {
     const { router, body, providers, requests } = embedded('model-groups/fixture-pinnable-pinned-to-one-provider-serves-there-messages-create');
     const served: Served[] = [];
@@ -112,7 +133,7 @@ describe('provider pin in an embedded Router', () => {
     const { router, body, providers, golden } = embedded('model-groups/fixture-pinnable-pinned-to-a-provider-without-a-key-names-those-with-one-messages-create');
     const expected = golden.outcome.accepted ? assert.fail('a refused golden') : (golden.outcome.error as JsonObject);
     const model = (body as { model: string }).model;
-    const submission = { model, operation: 'messages' as const, items: [{ customId: 'fixture-item', body: body as never }] };
+    const submission = { model, operation: 'messages' as const, items: [{ customId: 'fixture-item', body }] };
     await assert.rejects(router.batches.create(submission, { providers: ['Not An Id'] }), TypeError);
     await assert.rejects(router.batches.create(submission, { providers: ['nowhere'] }), (error: unknown) => error instanceof BatchClientError && error.status === 400 && error.code === 'invalid_request');
     await assert.rejects(router.batches.create(submission, { providers }), (error: unknown) => error instanceof ProviderNotServedError

@@ -128,7 +128,7 @@ describe('control-event conformance vectors', () => {
   it('the forbidden-data-key golden leaks a sentinel key the guard catches', () => {
     const leaky = GOLDEN.invalid.find((c) => c.name === 'forbidden-data-key-headers');
     assert.ok(leaky, 'forbidden-key negative present');
-    const data = (leaky!.event as { data: unknown }).data;
+    const data = (leaky.event as { data: unknown }).data;
     assert.ok(findForbiddenDataKey(data) !== null, 'nested forbidden key detected');
   });
 

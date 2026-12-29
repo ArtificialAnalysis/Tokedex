@@ -1,0 +1,263 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-tool-follow-up/messages-tool-declared-best-effort",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "anthropic/claude-fable-5.2-fast",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call lookup."
+            },
+            {
+              "type": "custom_tool_call",
+              "id": "ctc_fixture",
+              "call_id": "call_fixture",
+              "name": "lookup",
+              "input": "text"
+            },
+            {
+              "type": "custom_tool_call_output",
+              "call_id": "call_fixture",
+              "output": "found"
+            },
+            {
+              "role": "user",
+              "content": "Call it again."
+            }
+          ],
+          "tools": [
+            {
+              "type": "custom",
+              "name": "lookup"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "azure-foundry-messages--claude-fable-5-2-fast--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.anthropic.custom_tool_as_string_function\",\"path\":\"$.tools\",\"feature\":\"custom tool\",\"action\":\"approximate\",\"source\":\"custom tool\",\"target\":\"string_input_function_tool\",\"reason\":\"The target has no custom tool, so supported unconstrained or text custom tools use a function tool with one string input; this adaptation does not support custom grammars.\"}],\"fidelity\":\"lossy_transform\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "claude-fable-5-2-fast",
+          "x-tokedex-provider": "azure",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "anthropic/claude-fable-5.2-fast",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "anthropic:messages",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.anthropic.custom_tool_as_string_function",
+                "path": "$.tools",
+                "feature": "custom tool",
+                "action": "approximate",
+                "source": "custom tool",
+                "target": "string_input_function_tool",
+                "reason": "The target has no custom tool, so supported unconstrained or text custom tools use a function tool with one string input; this adaptation does not support custom grammars."
+              }
+            ],
+            "issues": [
+              {
+                "code": "provider.max_output_tokens.provider_default",
+                "path": "$.maxOutputTokens",
+                "feature": "maximum output tokens",
+                "fidelity": "native",
+                "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent",
+                "providerProfileId": "anthropic:messages"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://fixture-tenant.services.ai.azure.com/anthropic/v1/messages",
+      "body": {
+        "model": "claude-fable-5-2-fast",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Call lookup.",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "call_fixture",
+                "name": "lookup",
+                "input": {
+                  "input": "text"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_fixture",
+                "content": "found"
+              },
+              {
+                "type": "text",
+                "text": "Call it again."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 128000,
+        "tools": [
+          {
+            "name": "lookup",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "input": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "input"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "completed_at": "$clock",
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "anthropic/claude-fable-5.2-fast",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [
+          {
+            "action": "approximate",
+            "code": "provider.degradation.anthropic.custom_tool_as_string_function",
+            "feature": "custom tool",
+            "path": "$.tools",
+            "reason": "The target has no custom tool, so supported unconstrained or text custom tools use a function tool with one string input; this adaptation does not support custom grammars.",
+            "source": "custom tool",
+            "target": "string_input_function_tool"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "issues": [
+          {
+            "code": "provider.max_output_tokens.provider_default",
+            "feature": "maximum output tokens",
+            "fidelity": "native",
+            "path": "$.maxOutputTokens",
+            "providerProfileId": "anthropic:messages",
+            "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent"
+          }
+        ],
+        "policy": "best_effort",
+        "providerProfileId": "anthropic:messages"
+      }
+    }
+  },
+  "caseDigest": "2049198212aeca06348131261e9b149281dc89b9a1342a5f3b5d94a1709e2cfa"
+}

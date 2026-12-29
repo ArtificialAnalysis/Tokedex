@@ -17,10 +17,11 @@
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "FRIENDLI_AI_API_KEY": "obvious-offline-fixture-key",
     "GMI_API_KEY": "obvious-offline-fixture-key",
-    "MAKORA_API_KEY": "obvious-offline-fixture-key",
+    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
     "NOVITA_API_KEY": "obvious-offline-fixture-key",
-    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
     "VERDA_API_KEY": "obvious-offline-fixture-key",
+    "XAI_API_KEY": "obvious-offline-fixture-key",
     "ZAI_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
@@ -30,7 +31,7 @@
     {
       "operation": "messages.stream",
       "body": {
-        "model": "z-ai/glm-5.4",
+        "model": "minimax/minimax-m3",
         "messages": [
           {
             "role": "user",
@@ -60,11 +61,11 @@
       },
       "headers": {
         "x-tokedex-fidelity-policy": "best_effort",
-        "x-tokedex-provider": "zai"
+        "x-tokedex-provider": "minimax"
       },
       "fidelity": "best_effort",
       "providers": [
-        "zai"
+        "minimax"
       ]
     }
   ],

@@ -46,7 +46,7 @@ function freshDir(): string {
 async function writeOrphanIntent(dir: string, before: GatewayConfig, candidate: GatewayConfig, requestId?: string): Promise<void> {
   const coord = createMutationCoordinator({ journalDir: dir, mode: 'local-required' });
   try {
-    coord.journal!.append({
+    await coord.journal!.append({
       schemaVersion: 1,
       eventType: 'control.change.requested',
       eventVersion: 1,
@@ -77,7 +77,7 @@ function reconciledEvents(dir: string): Array<Record<string, any>> {
 describe('kill-matrix: restart reconciles an intent-without-terminal', () => {
   it('durable === candidate → committed (crash after persist, before terminal)', async () => {
     const dir = freshDir();
-    writeOrphanIntent(dir, CONFIG_A, CONFIG_B); // attempted A→B
+    await writeOrphanIntent(dir, CONFIG_A, CONFIG_B); // attempted A→B
     // Restart: the durable config IS B (persist had completed).
     const coord = createMutationCoordinator({ journalDir: dir, mode: 'local-required' });
     try {
@@ -112,18 +112,18 @@ describe('kill-matrix: restart reconciles an intent-without-terminal', () => {
 
   it('a second restart does NOT re-reconcile (idempotent)', async () => {
     const dir = freshDir();
-    writeOrphanIntent(dir, CONFIG_A, CONFIG_B);
+    await writeOrphanIntent(dir, CONFIG_A, CONFIG_B);
     const first = createMutationCoordinator({ journalDir: dir, mode: 'local-required' });
     try {
       assert.equal((await first.reconcile(stateFor(CONFIG_B))).reconciled, 1);
     } finally {
-      first.close();
+      await first.close();
     }
     const second = createMutationCoordinator({ journalDir: dir, mode: 'local-required' });
     try {
       assert.equal((await second.reconcile(stateFor(CONFIG_B))).reconciled, 0, 'already-resolved intent is not reconciled again');
     } finally {
-      second.close();
+      await second.close();
     }
     assert.equal(reconciledEvents(dir).length, 1);
   });

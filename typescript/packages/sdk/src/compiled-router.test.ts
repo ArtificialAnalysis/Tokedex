@@ -1,5 +1,5 @@
 import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
-import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
+import { createInMemoryContinuationLeaseStore, type FidelityDecision } from '@tokedex/core/ir';
 import { admitCompiledGroups, createEngine, createInMemoryResponseContinuationStore } from '@tokedex/engine';
 import { admitInstalledRouters, type InstalledRouterAuthority } from '@tokedex/engine/internal/build-validated-groups';
 import { createRequestAuthorizerRegistry } from '@tokedex/core/provider-utils';
@@ -18,7 +18,7 @@ import { describe, it } from 'vitest';
 import * as z from 'zod';
 import { LIFECYCLE_SCENARIOS, lifecycleCredentials, lifecycleFixtures, type LifecycleFixtures, type LifecycleHost, type LifecycleModel, type LifecycleScenarioName, type LifecycleStores } from '../../engine/src/serving/stream-lifecycle.fixtures.js';
 import { SDK_SCENARIOS, sdkLifecycleHost, sdkProjectionLifecycleHost, type ScenarioRuntime, type SdkScenarioName } from './compiled-router-scenarios.fixtures.js';
-import { ConfigurationError, GatewayError, ProviderNotServedError, Router, runTools, streamTools, type ResponseObject } from './index.js';
+import { ConfigurationError, GatewayError, ProviderNotServedError, Router, runTools, streamTools, tool, type ResponseObject } from './index.js';
 import { isOperatorProtocol, providerHostedDegradations, providerHostedProtocols, providerHostedTemplate, type ProviderHostedProtocol } from '@tokedex/custom-models';
 const COMPILED_PROVIDER_CONFIGURATION = getCompiledProviderConfiguration();
 
@@ -89,10 +89,203 @@ function chatHostingProvider(exclude: readonly string[] = []): { readonly provid
 }
 
 describe('Router passthrough', () => {
+  it('preserves custom search dispatch and reports the selected API’s search changes', async () => {
+    const matrix = JSON.parse(readFileSync(new URL('../../../../conformance/sdk-runtime/custom-search.v1.json', import.meta.url), 'utf8'));
+    const fixture = JSON.parse(readFileSync(new URL('../../../../conformance/sdk-runtime/custom-endpoints.v1.json', import.meta.url), 'utf8'));
+    const privateKey = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' });
+    const account = JSON.stringify({ type: 'service_account', private_key_id: 'fixture', client_email: 'robot@fixture.invalid', private_key: privateKey });
+    for (const { provider, protocol, scope, cases } of matrix.routes) {
+      const sent: { url: string; body: Record<string, unknown> }[] = [];
+      const router = new Router({
+        credentials: (key) => key === 'VERTEX_SERVICE_ACCOUNT_JSON' ? account : /WORKLOAD|SESSION|ACCESS_KEY/u.test(key) ? undefined : 'fixture-key',
+        customModels: scope === 'passthrough' ? [] : [{ model: 'team/hosted', upstreamModel: 'fixture-upstream', provider,
+          ...(protocol ? { protocol } : {}), ...(protocol === 'anthropic.messages' ? { messages: { maxOutputTokens: 128 } } : {}) }],
+        fetch: async (input, init) => {
+          const req = new Request(input, init);
+          if (req.url.includes('oauth')) return Response.json({ access_token: 'fixture-token', expires_in: 3600 });
+          sent.push({ url: req.url, body: await req.json() });
+          if (req.url.endsWith(':generateContent')) return Response.json({ candidates: [{ content: { role: 'model', parts: [{ text: 'ok' }] }, finishReason: 'STOP' }] });
+          const api = req.url.endsWith('/messages') ? 'anthropic.messages' : req.url.endsWith('/responses') ? 'openai.responses' : 'openai.chat-completions';
+          return Response.json(fixture.responses[api].buffered.json);
+        },
+      });
+      for (const row of cases) for (const policy of [undefined, 'best_effort', 'strict'] as const) {
+        const label = [provider, scope, row.request, policy].join('/');
+        sent.length = 0;
+        const reports: string[] = [];
+        const options = { providers: [provider], ...(policy ? { fidelity: policy } : {}),
+          onFidelityDecision: (decision: FidelityDecision) => {
+            if (row.request.startsWith('search2026')) assert.match(decision.degradations[0]!.reason, /dynamic filtering/u);
+            reports.push(...decision.degradations.map(({ code }) => code));
+          } };
+        const request = { model: 'team/hosted', ...matrix.requests[row.request] };
+        const invoke = async () => {
+          switch (row.request) {
+            case 'chat': return router.chat.completions.create(request, options);
+            case 'search': case 'search20260209': case 'search20260318': return router.messages.create(request, options);
+            case 'gemini': return router.generateContent.create(request, options);
+            default: return router.responses.create(request, options);
+          }
+        };
+        const refused = policy === 'strict' || row.endpoint === null;
+        if (refused) await assert.rejects(invoke, /cannot preserve the requested web search|can translate through several upstream APIs/u, label);
+        else await invoke();
+        assert.equal(sent.length, refused ? 0 : 1, label);
+        if (!refused) {
+          assert.ok(sent[0]!.url.endsWith(row.endpoint), label);
+          assert.deepEqual(sent[0]!.body['tools'], row.tools, label);
+          assert.equal(sent[0]!.body['web_search_options'], undefined, label);
+        }
+        assert.deepEqual(reports, refused ? [] : row.reports, label);
+      }
+    }
+  });
+
   const deployments = COMPILED_PROVIDER_CONFIGURATION.deployments;
   const providers = [...new Set(deployments.map((deployment) => deployment.providerId))].sort();
   const protocolsFor = (provider: string) => providerHostedProtocols(deployments, provider, 'passthrough');
   const templateFor = (provider: string, protocol: ProviderHostedProtocol) => providerHostedTemplate(deployments, provider, protocol, 'passthrough');
+
+  const hostedMessages = JSON.parse(readFileSync(new URL('../../../../conformance/sdk-runtime/hosted-messages.v1.json', import.meta.url), 'utf8'));
+
+  it('prefers Messages with an output limit and discloses the alternative API without one', async () => {
+    const provider = providers.find((id) => {
+      const protocols = providerHostedProtocols(deployments, id);
+      return protocols.includes('anthropic.messages') && protocols.includes('openai.chat-completions')
+        && !protocols.includes('openai.responses') && !providerHostedTemplate(deployments, id, 'anthropic.messages').deployment.slots;
+    });
+    assert.ok(provider);
+    const fixture = JSON.parse(readFileSync(new URL('../../../../conformance/sdk-runtime/custom-endpoints.v1.json', import.meta.url), 'utf8'));
+    const server = upstream(['anthropic.messages', 'openai.chat-completions', 'anthropic.messages', 'anthropic.messages', 'openai.chat-completions'].map((api) => () => Response.json(fixture.responses[api].buffered.json)));
+    const credentials = Object.fromEntries(deployments.filter((d) => d.providerId === provider).map((d) => [d.credentialResolverRef.reference, 'fixture-key']));
+    const model = 'team/auto';
+    const router = new Router({ fetch: server.fetch, credentials, customModels: [
+      { model, provider, upstreamModel: 'fixture-upstream' },
+      { model: 'team/ceiling', provider, upstreamModel: 'fixture-other', messages: { maxOutputTokens: 9000 } },
+    ] });
+    const request = { model, messages: [{ role: 'user' as const, content: 'hi' }] };
+    await router.chat.completions.create({ ...request, max_completion_tokens: 8000 });
+    const reasons: (string | undefined)[] = [];
+    await router.chat.completions.create(request, { onServed: (served) => reasons.push(served.apiSelection) });
+    await router.chat.completions.create({ ...request, model: 'team/ceiling' });
+    assert.deepEqual(server.sent.map(({ body }) => body['max_tokens']), [8000, undefined, 9000]);
+    assert.ok(server.sent[1]?.url.endsWith('/chat/completions'));
+    assert.equal(reasons[0], 'openai.chat-completions because Messages requires an output limit');
+    const first = await router.responses.create({ model, input: 'remember this', store: true, max_output_tokens: 64 });
+    await router.responses.create({ model, input: 'continue', previous_response_id: first.id, max_output_tokens: null },
+      { onServed: (served) => reasons.push(served.apiSelection) });
+    assert.ok(server.sent[4]?.url.endsWith('/chat/completions'));
+    assert.match(JSON.stringify(server.sent[4]?.body['messages']), /remember this/u);
+    assert.match(reasons[1] ?? '', /Messages requires an output limit/u);
+
+    const host = (key: string) => deployments.find((d) => d.enabled && d.credentialResolverRef.reference === key)!.providerId;
+    const responsesHost = host('AZURE_API_KEY');
+    const chatHost = host('DEEPINFRA_API_KEY');
+    for (const [pinned, api, endpoint] of [[responsesHost, 'openai.responses', '/responses'], [chatHost, 'openai.chat-completions', '/chat/completions']] as const) {
+      const wire = upstream(['anthropic.messages', api].map((dialect) => () => Response.json(fixture.responses[dialect].buffered.json)));
+      const shared = new Router({ fetch: wire.fetch,
+        credentials: { AZURE_API_KEY: 'fixture-key', AZURE_RESOURCE_NAME: 'fixture-resource', DEEPINFRA_API_KEY: 'fixture-key' },
+        customModels: [responsesHost, chatHost].map((id) => ({ model, provider: id, upstreamModel: 'fixture-upstream' })),
+      });
+      const pin = { providers: [pinned] };
+      const saved = await shared.responses.create({ model, input: 'remember this', store: true, max_output_tokens: 64 }, pin);
+      await shared.responses.create({ model, input: 'continue', previous_response_id: saved.id }, pin);
+      assert.equal(wire.sent.length, 2);
+      assert.ok(wire.sent[0]?.url.endsWith('/messages'));
+      assert.ok(wire.sent[1]?.url.endsWith(endpoint));
+      assert.match(JSON.stringify(wire.sent[1]?.body), /remember this/u);
+      assert.equal(wire.sent[1]?.body['previous_response_id'], undefined);
+    }
+  });
+
+  it('uses bearer Messages for declared tool history and keeps passthrough on Chat, buffered and streamed', async () => {
+    const messages = deployments.find((d) => d.enabled && !d.slots && protocolsFor(d.providerId).includes('openai.chat-completions')
+      && d.operations.some((op) => op.providerDialectId === 'anthropic.messages' && resolveAuthProfile(op).type === 'bearer'));
+    assert.ok(messages);
+    const provider = messages.providerId;
+    const chat = templateFor(provider, 'openai.chat-completions').deployment;
+    const model = 'team/hosted';
+    const fixture = JSON.parse(readFileSync(new URL('../../../../conformance/sdk-runtime/custom-endpoints.v1.json', import.meta.url), 'utf8'));
+    for (const declared of [true, false]) {
+      const target = declared ? messages : chat;
+      const reply = fixture.responses[declared ? 'anthropic.messages' : 'openai.chat-completions'];
+      const server = upstream([() => Response.json(reply.buffered.json), () => new Response(reply.streamed.text, { headers: { 'content-type': 'text/event-stream' } })]);
+      const router = new Router({ fetch: server.fetch, credentials: { [target.credentialResolverRef.reference]: 'fixture-key' },
+        customModels: declared ? [{ model, upstreamModel: 'fixture-upstream', provider, protocol: 'anthropic.messages', messages: { maxOutputTokens: 64 } }] : [] });
+      const request = { model, ...hostedMessages.followUp };
+      await router.messages.create(request, { providers: [provider] });
+      const events = [];
+      for await (const event of router.messages.stream(request, { providers: [provider] })) events.push(event.type);
+      assert.ok(events.includes('message_stop'));
+      assert.equal(server.sent.length, 2);
+      for (const call of server.sent) {
+        assert.ok(call.url.startsWith(target.providerApiOrigin + '/'));
+        assert.ok(call.url.endsWith(declared ? '/messages' : '/chat/completions'));
+        assert.equal(call.authorization, 'Bearer fixture-key');
+        assert.equal(call.headers.has('x-api-key'), false);
+        assert.equal(call.body['model'], declared ? 'fixture-upstream' : model);
+        assert.match(JSON.stringify(call.body['tools']), /lookup/u);
+        assert.match(JSON.stringify(call.body['messages']), /found/u);
+      }
+    }
+  });
+
+
+  it('keeps adaptive thinking and JSON schema intact when reviewed Messages models need approximations', async () => {
+    const schema = hostedMessages.schema;
+    const format = { type: 'json_schema' as const, schema };
+    const messages = [{ role: 'user' as const, content: 'hi' }];
+    const model = 'team/hosted';
+    const covered = new Set<string>();
+    for (const provider of providers) {
+      const siblings = deployments.filter((d) => d.enabled && d.providerId === provider && !d.slots)
+        .flatMap((d) => d.operations.filter((op) => op.providerDialectId === 'anthropic.messages'));
+      if (siblings.length === 0) continue;
+      const shared = (id: string) => siblings.every((op) => op.fidelityAdmission.degradationDecisions.some((rule) => rule.degradationId === id));
+      const adaptive = shared('approximate-adaptive-thinking-manual-budget');
+      const schemaLoss = shared('forward-unhonoured-json-schema');
+      const budget = shared('forward-unhonoured-thinking-budget');
+      if (!adaptive && !schemaLoss && !budget) continue;
+      const { deployment, operation } = providerHostedTemplate(deployments, provider, 'anthropic.messages');
+      const reply = () => Response.json({ id: 'msg_fixture', type: 'message', model: 'fixture-upstream', role: 'assistant',
+        content: [{ type: 'text', text: '{"x":"hi"}' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 3, output_tokens: 4 } });
+      const server = upstream([reply]);
+      const router = new Router({ fetch: server.fetch, credentials: { [deployment.credentialResolverRef.reference]: 'fixture-key' },
+        customModels: [{ model, upstreamModel: 'fixture-upstream', provider, protocol: 'anthropic.messages', messages: { maxOutputTokens: 4096 } }] });
+      const losses: string[] = [];
+      const options = { fidelity: 'best_effort' as const, onFidelityDecision: ({ degradations }: FidelityDecision) => {
+        losses.push(...degradations.map(({ code }) => code));
+      } };
+      if (budget) {
+        const thinking = { type: 'enabled' as const, budget_tokens: 1024 };
+        for (const fidelity of ['best_effort', 'strict'] as const) {
+          await router.messages.create({ model, messages, max_tokens: 4096, thinking }, { ...options, fidelity });
+          assert.deepEqual(server.sent.pop()!.body['thinking'], thinking, provider);
+          await router.messages.create({ model, messages, max_tokens: 4096 }, { ...options, fidelity });
+          assert.equal(server.sent.pop()!.body['thinking'], undefined, provider);
+        }
+        covered.add('manual');
+      }
+      if (adaptive) {
+        for (const fidelity of ['best_effort', 'strict'] as const) {
+          await router.messages.create({ model, messages, max_tokens: 4096, thinking: { type: 'adaptive' } }, { ...options, fidelity });
+          assert.deepEqual(server.sent.pop()!.body['thinking'], { type: 'adaptive' }, provider);
+        }
+        covered.add('adaptive');
+      }
+      if (schemaLoss) {
+        await router.messages.create({ model, messages, max_tokens: 64, output_config: { format } }, options);
+        await router.chat.completions.create({ model, messages, response_format: { type: 'json_schema', json_schema: { name: 'result', schema, strict: true } } }, options);
+        await router.responses.create({ model, input: 'hi', store: false, text: { format: { ...format, name: 'result', strict: true } } }, options);
+        assert.equal(server.sent.length, 3);
+        for (const call of server.sent) assert.deepEqual(call.body['output_config'], { format }, provider);
+        covered.add(resolveAuthProfile(operation).type);
+      }
+      assert.deepEqual(losses, [], provider);
+    }
+    assert.deepEqual(covered, new Set(['adaptive', 'manual', 'bearer', 'api-key']));
+  });
+
 
   it('selects the single reviewed API, preserving the upstream id and keeping it out of discovery', async () => {
     const protocol = 'openai.chat-completions';
@@ -116,6 +309,23 @@ describe('Router passthrough', () => {
     await assert.rejects(router.models.retrieve(model), { kind: 'ModelNotFound' });
     await assert.rejects(router.chat.completions.create(request), { kind: 'NotFound' });
     assert.equal(server.sent.length, 1);
+  });
+
+  it('keeps an unlisted fine-tune with its provider on model_not_found', async () => {
+    const candidates = providers.filter((id) => protocolsFor(id).join() === 'openai.chat-completions').slice(0, 2);
+    assert.equal(candidates.length, 2);
+    const model = 'ft:fixture:owner:id';
+    const missing = { error: { code: 'model_not_found', message: `Model not found: ${model}` } };
+    for (const stream of [false, true]) for (const body of [null, missing]) {
+      const server = upstream([() => body === null ? new Response(null, { status: 404 }) : Response.json(body, { status: 404 })]);
+      const router = new Router({ fetch: server.fetch, credentials: () => 'fixture-provider-key', providers: candidates });
+      const request = { model, messages: [{ role: 'user' as const, content: 'hi' }] };
+      await assert.rejects(async () => {
+        if (stream) for await (const _ of router.chat.completions.stream(request)) { /* drained */ }
+        else await router.chat.completions.create(request);
+      });
+      assert.deepEqual(server.sent.map((call) => call.body['model']), [model]);
+    }
   });
 
   it('keeps unknown router addresses out of provider passthrough', async () => {
@@ -308,6 +518,11 @@ describe('Router custom models', () => {
       { providers: [other.provider, second.provider], providerOrder: [first.provider] });
     assert.deepEqual(server.sent.map(({ body }) => body['model']), ['fixture-primary', 'fixture-backup', 'fixture-backup']);
 
+    const missing = upstream([() => Response.json({ error: { code: 'model_not_found', message: 'unknown model' } }, { status: 404 }), json('backup')]);
+    const fallback = new Router({ ...options, fetch: missing.fetch, customModels: [primary, backup] });
+    await fallback.responses.create({ model, input: 'retry on the other provider' });
+    assert.deepEqual(missing.sent.map(({ body }) => body['model']), ['fixture-primary', 'fixture-backup']);
+
     const hidden = new Router({ ...options, customModels: [{ ...primary, listed: false }, { ...backup, listed: false }] });
     assert.ok(!(await hidden.models.list()).some(({ id }) => id === model));
     assert.throws(() => new Router({ ...options, customModels: [primary, { ...backup, listed: false }] }), ConfigurationError);
@@ -496,6 +711,20 @@ describe('Router custom models', () => {
       input: 'question', model: 'local-chat', textFormat: z.object({ answer: z.string() }),
     }), (error) => error instanceof GatewayError && error.kind === 'NotFound');
     assert.equal(server.sent.length, 1);
+  });
+
+  it('runs a helper tool on a provider with no strict mode, though its schema fits one', async () => {
+    const lookup = tool({ name: 'lookup', description: 'Look up a key.', parameters: z.object({ key: z.string() }), execute: () => 'found' });
+    assert.equal(lookup.strictCompatible, true);
+    for (const fidelity of ['strict', 'best_effort'] as const) for (const clientDialectId of ['openai.chat-completions', 'openai.responses', 'google.generate-content'] as const) {
+      const server = upstream([() => Response.json({ candidates: [{ content: { role: 'model', parts: [{ text: 'done' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 2, totalTokenCount: 5 } })]);
+      const router = new Router({ fetch: server.fetch, credentials: () => 'fixture-key', customModels: [{ model: 'team/hosted', upstreamModel: 'fixture-upstream', provider: 'google' }] });
+      const { finalResponse } = await runTools(router, 'go', { model: 'team/hosted', tools: [lookup], clientDialectId }, { fidelity });
+      assert.equal(finalResponse.text, 'done');
+      assert.deepEqual(finalResponse.fidelity?.degradations, []);
+      assert.ok(finalResponse.fidelity?.issues?.some((issue) => issue.path === '$.strictTools' && issue.fidelity === 'native'), `${clientDialectId} ${fidelity}`);
+      assert.ok(!JSON.stringify(sent(server).body).includes('strict'));
+    }
   });
 
   it('lists catalogue and listed custom models, never unlisted ones', async () => {
@@ -784,11 +1013,7 @@ describe('Router catalogue serving', () => {
     assert.equal(sent(server).authorization, 'Bearer fixture-key');
   });
 
-
-  const structured = canonicalResponsesModel('output.json-schema');
-
   // The continuation carries a tool call, so the model must admit the function round trip.
-  const toolServed = canonicalResponsesModel('tools.function-roundtrip');
 
 });
 

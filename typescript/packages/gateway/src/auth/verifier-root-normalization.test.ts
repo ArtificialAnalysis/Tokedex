@@ -1,57 +1,32 @@
 // ── THE CROSS-LANGUAGE VERIFIER-ROOT NORMALISATION VECTOR — CANON ────────────
 //
-// The CASE TABLE lives in the shared vector, not in this file.
-//
-// THE DATA NOW LIVES IN ONE PLACE, READ BY ALL THREE:
+// The CASE TABLE lives in one shared vector, read by all three languages:
 //   conformance/vectors/verifier-root/normalization.json
 //   ← this file
 //   ← rust/crates/tokedex-gateway/tests/verifier_root_normalization_vector.rs
 //   ← python/tests/gateway/auth/test_verifier_root_normalization_vector.py
 //
-// WHY THAT MATTERS MORE THAN IT LOOKS. This vector exists because three
-// languages each did their own root normalisation and nothing forced them to
-// agree. Until the shared vector, the case table PINNING that agreement was itself three
-// hand-written tables — the same defect one level up, in the guard rather than
-// the code, and strictly worse in one respect: the original divergence was
-// forced into visibility by a digest mismatch, whereas three test files whose
-// coverage drifts apart produce no mismatch at all. Nothing goes red. Adding a
-// codepoint here would not have made Rust or Python follow.
-//
-// AND IT HAD ALREADY HAPPENED. Before the migration, the three tables were
-// diffed: all 22 case labels matched, but the root-FILE-carrying-a-NUL case was
-// pinned in Rust and Python and ABSENT HERE, in canon. Written in one sitting,
-// by one person, deliberately kept in the same order — and still divergent
-// within hours. Every case now runs through both surfaces in all three
-// languages, so that class of gap is structurally unavailable rather than
-// merely currently-absent.
-//
-// WHAT THIS FILE STILL OWNS: the prose. The reasoning below stays with the
-// language; only the case table moved.
+// Add a case there, not here: three hand-written tables can drift apart and
+// nothing goes red.
 //
 // ── WHY U+0085 AND U+FEFF ARE NEGATIVES ON PURPOSE ──────────────────────────
 //
-// Before this rule all three languages trimmed the configured root, with three
-// different primitives whose character sets are NOT the same. Measured, per
-// codepoint:
+// The languages' own trims disagree on them. Measured, per codepoint:
 //
 //     codepoint      TS `.trim()`   Rust `str::trim`   Python `.strip()`
 //     U+0085 NEL     kept           STRIPPED           STRIPPED
 //     U+FEFF BOM     STRIPPED       kept               kept
 //
-// A root file saved by a Windows editor carries a BOM. Under the old code TS
-// stripped it and the ports did not, so the same configured value produced two
-// different HMAC keys and a token minted on the TS gateway was rejected by a
-// Rust one. Nothing anywhere tested the trim, in any language, so the drift was
-// invisible.
+// A root file saved by a Windows editor carries a BOM. Trimming with those
+// primitives would derive two different HMAC keys from one configured value, and
+// a Rust gateway would reject a token minted on the TS one.
 //
-// Making all three trim the same exotic set would have left the next reader
-// unable to tell intent from artefact, and would only move the disagreement to
-// the next codepoint nobody enumerated. A REJECTED root cannot mean two things.
+// Making all three trim the same exotic set would leave the next reader unable
+// to tell intent from artefact, and would only move the disagreement to the next
+// codepoint nobody enumerated. A REJECTED root cannot mean two things.
 //
-// THE SPEC IS CANON HERE, NOT THE INCUMBENT `.trim()`. TypeScript is conformance
-// canon for this repo, but its behaviour on these two codepoints was an artefact
-// of the ECMAScript WhiteSpace/LineTerminator production — nobody chose it, and
-// it is not defensible as an intentional rule for credential material.
+// THE SPEC IS CANON HERE, NOT `.trim()`, whose behaviour on these two codepoints
+// is an artefact of the ECMAScript WhiteSpace/LineTerminator production.
 //
 // CODEPOINTS ARE BUILT NUMERICALLY, from integers in the JSON, never pasted and
 // never spelled as backslash escapes. A raw U+FEFF in source is indistinguishable

@@ -8,19 +8,20 @@ import {
   providerEgressContext,
   type CanonicalResponseRequest,
 } from '@tokedex/core/ir';
-import { canonicalizeCompiledAnthropicRequest, decodeCompiledAnthropicRequest, encodeCompiledAnthropicResponse } from './compiled-native.js';
+import { canonicalizeCompiledAnthropicRequest } from './native/cross-dialect.js';
+import { decodeCompiledAnthropicRequest } from './native/decode-request.js';
+import { encodeCompiledAnthropicResponse } from './native/encode-response.js';
 import { createAnthropicPublicEventProjector } from './public-canonical.js';
 import { validateAnthropicStreamEvent } from './stream-validation.js';
 import { validateAnthropicMessageResponse } from './response-validation.js';
-import { createResponsesStreamDecoder, OPENAI_RESPONSES_PROFILE } from '../responses/canonical.js';
-import {
-  ANTHROPIC_MESSAGES_PROFILE as profile,
-  analyzeAnthropicRequest,
-  createAnthropicStreamDecoder,
-  decodeAnthropicResponse,
-  encodeAnthropicRequest,
-  translatesAnthropicWebSearch,
-} from './canonical.js';
+import { createResponsesStreamDecoder } from '../responses/provider/stream-decoder.js';
+import { OPENAI_RESPONSES_PROFILE } from '../responses/provider/profile.js';
+import { ANTHROPIC_MESSAGES_PROFILE as profile } from './provider/profile.js';
+import { analyzeAnthropicRequest } from './provider/analyze-request.js';
+import { createAnthropicStreamDecoder } from './provider/stream-decoder.js';
+import { decodeAnthropicResponse } from './provider/decode-response.js';
+import { encodeAnthropicRequest } from './provider/encode-request.js';
+import { translatesAnthropicWebSearch } from './provider/custom-tools.js';
 import { publicCitation, publicSearchBlocks, validAnthropicSearchOptions } from './web-search.js';
 
 const context = { profile, publicResponseIdFor: () => 'resp_search' };
@@ -110,8 +111,13 @@ describe('Messages server web search', () => {
       profile, 'https://provider.test/v1/messages', undefined, fidelityDecision(profile, analyzeAnthropicRequest(parsed, profile, 'best_effort', wire), 'best_effort'),
     ), wire);
     assert.deepEqual(encoded, searchBody);
-    const unsupported = decodeCompiledAnthropicRequest({ ...body, tools: [{ ...declaration, cache_control }] }, association);
-    assert.throws(() => canonicalizeCompiledAnthropicRequest(unsupported, native), /breakpoint/);
+    // The declaration's own mark travels too, unless the target has no field for one.
+    const marked = decodeCompiledAnthropicRequest({ ...body, tools: [{ ...declaration, cache_control }] }, association);
+    const { request: search } = canonicalizeCompiledAnthropicRequest(marked, native);
+    assert.deepEqual(encodeAnthropicRequest(search, providerEgressContext(
+      profile, 'https://provider.test/v1/messages', undefined, fidelityDecision(profile, analyzeAnthropicRequest(search, profile, 'best_effort', wire), 'best_effort'),
+    ), wire)['tools'], [{ ...declaration, cache_control }]);
+    assert.throws(() => canonicalizeCompiledAnthropicRequest(marked, { ...native, nativeSearch: false, degradationDecisions: [] }), /breakpoint/);
   });
 
   it('counts completed and failed searches against max_uses until fresh user content', () => {

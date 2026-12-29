@@ -14,7 +14,7 @@ await import("../../../scripts/gateway-native-types.mjs");
 const { azureMessagesFixture, syntheticAzureMessagesResponse: recorded } =
   await import("./azure-messages.fixtures.ts");
 
-assert.match(recorded.matched_by!, /Synthetic offline/u);
+assert.match(recorded.matched_by, /Synthetic offline/u);
 const body = recorded.responses["fixture-foundry-model"].body as Record<
   string,
   unknown

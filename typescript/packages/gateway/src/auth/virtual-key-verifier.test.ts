@@ -166,9 +166,8 @@ describe('verifier storage (D2)', () => {
 
   it('is keyed: the same token under a different root produces a different verifier', () => {
     const { token } = mintToken();
-    // Two ROOTS, two env maps — this used to swap `process.env` and reset the
-    // memo around the second half. Passing the root makes the swap unnecessary
-    // and the case no longer depends on suite-wide mutable state.
+    // Two ROOTS, two env maps, so the case does not depend on suite-wide mutable
+    // state.
     const other = { [VERIFIER_ROOT_ENV]: 'b'.repeat(64) };
     const underFirstRoot = computeVerifier(token, ENV);
     const underSecondRoot = computeVerifier(token, other);
@@ -386,9 +385,8 @@ describe('the threaded env reaches the ROOT, not only the flag', () => {
   });
 
   it('is not captured by whichever env called first', () => {
-    // The memo used to be a single process-wide value checked BEFORE `env` was
-    // read, so call one won permanently. Threading `env` without fixing that
-    // would leave a seam honest on the first call and stale on every later one.
+    // A process-wide memo checked BEFORE `env` would be honest on the first call
+    // and stale on every later one.
     const first = { [VERIFIER_ROOT_ENV]: 'e'.repeat(64) };
     const second = { [VERIFIER_ROOT_ENV]: 'f'.repeat(64) };
     const { token } = mintToken();

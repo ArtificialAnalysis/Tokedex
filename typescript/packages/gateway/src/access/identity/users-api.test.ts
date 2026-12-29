@@ -11,7 +11,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll as after, afterEach, beforeAll as before, beforeEach, describe, it, vi, onTestFinished } from 'vitest';
-import type { TestContext } from 'vitest';
 import { MASTER, workspacesService } from '../access.fixtures.js';
 import {
   ADMIN_USER,
@@ -856,7 +855,7 @@ describe('reset links', () => {
    * are past it and none has committed: only the check inside the commit is
    * left to refuse a link that is no longer the stored one.
    */
-  function holdHashes(t: TestContext, count: number): { readonly started: Promise<void>; release(): void } {
+  function holdHashes(count: number): { readonly started: Promise<void>; release(): void } {
     const hasher = harness.plane.identity.hasher;
     const original = hasher.hash;
     let reached!: () => void;
@@ -913,10 +912,10 @@ describe('reset links', () => {
     assert.equal((await passwordLogin(harness, 'mo@example.test', 'a reset and fresh passphrase')).status, 200);
   });
 
-  it('works once when two completes race past its first check: the commit refuses the second', async (t) => {
+  it('works once when two completes race past its first check: the commit refuses the second', async () => {
     const token = tokenOf((await json(await link(await signIn(harness, ADMIN_USER))))['url']);
     const earlier = (await passwordSetOutcomes()).length;
-    const held = holdHashes(t, 2);
+    const held = holdHashes(2);
     const racing = Promise.all([completeReset(token, 'the left reset passphrase'), completeReset(token, 'the right reset passphrase')]);
     await held.started;
     held.release();
@@ -934,12 +933,12 @@ describe('reset links', () => {
   });
 
 
-  it('refuses in the commit a link that signing the person out everywhere ended while it was being completed', async (t) => {
+  it('refuses in the commit a link that signing the person out everywhere ended while it was being completed', async () => {
     await setPassword(harness, MEMBER_USER);
     const admin = await signIn(harness, ADMIN_USER);
     const token = tokenOf((await json(await link(admin)))['url']);
     const earlier = (await passwordSetOutcomes()).length;
-    const held = holdHashes(t, 1);
+    const held = holdHashes(1);
     const inFlight = completeReset(token, 'the ended link passphrase');
     await held.started;
     // That leaves the link stored: only its epoch, compared inside the
@@ -956,7 +955,7 @@ describe('reset links', () => {
     assert.equal((await passwordLogin(harness, 'mo@example.test', GOOD_PASSWORD)).status, 200, 'the password is still the one before the link');
   });
 
-  it('opens no session for a completed reset whose person is signed out everywhere before its session is written', async (t) => {
+  it('opens no session for a completed reset whose person is signed out everywhere before its session is written', async () => {
     await setPassword(harness, MEMBER_USER);
     const admin = await signIn(harness, ADMIN_USER);
     const token = tokenOf((await json(await link(admin)))['url']);
@@ -1178,7 +1177,7 @@ describe('sign-in settings', () => {
     assert.equal(Date.parse(session.authenticatedAt), authenticatedAt, 'the step-up window is not stretched');
   });
 
-  it('signs no one back in whose own sessions were ended while they signed everyone out', async (t) => {
+  it('signs no one back in whose own sessions were ended while they signed everyone out', async () => {
     const ada = await signIn(harness, ADMIN_USER);
     const mo = await signIn(harness, MEMBER_USER);
     const sessions = harness.plane.sessions;

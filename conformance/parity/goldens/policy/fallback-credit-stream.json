@@ -32,7 +32,8 @@
         "headers": {
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
-          "x-tokedex-fidelity-policy": "strict"
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}"
         },
         "events": [
           {

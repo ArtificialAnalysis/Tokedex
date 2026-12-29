@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
+import time
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -73,6 +76,40 @@ def fingerprint_key_stays_in_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     fingerprint_key_module.reset_install_fingerprint_key_for_tests()
     yield
     fingerprint_key_module.reset_install_fingerprint_key_for_tests()
+
+
+class CallClock:
+    """The time a call's ``timeout_ms`` is measured against, moved only by ``advance``."""
+
+    def __init__(self) -> None:
+        # Event loops already running keep their timers on this clock's scale.
+        self.now = time.monotonic()
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds
+
+
+@pytest.fixture
+def call_clock(monkeypatch: pytest.MonkeyPatch) -> CallClock:
+    """Stop the clocks behind ``timeout_ms``, so only the test decides when a call runs out.
+
+    A call reads its deadline from the engine's monotonic clock and is also
+    ended by an event-loop timer. Stopping only the first leaves the second
+    spending real time, and a slow runner ends a call the test never expired.
+    The loop's clock is replaced on the class because a synchronous ``Router``
+    runs a loop of its own. A timer in the test itself, such as a non-zero
+    ``asyncio.sleep``, also waits for ``advance``.
+    """
+    clock = CallClock()
+
+    def loop_time(_loop: asyncio.BaseEventLoop) -> float:
+        return clock.now
+
+    monkeypatch.setattr(
+        "tokedex.engine.runtime.time", SimpleNamespace(monotonic=lambda: clock.now, time=time.time)
+    )
+    monkeypatch.setattr(asyncio.BaseEventLoop, "time", loop_time)
+    return clock
 
 
 # ── network egress trap ───────────────────────────────────

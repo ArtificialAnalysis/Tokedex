@@ -61,11 +61,41 @@ impl HttpTransport for Recorded {
         ))
     }
 }
-fn inline_group() -> (Value, NativeRequestAssociation) {
+fn inline_group() -> (Value, NativeRequestAssociation, String) {
     let c = Catalogue::bundled().unwrap();
     let definitions = c.registries()["behaviorContract"]["behaviorContracts"]
         .as_array()
         .unwrap();
+    // URL-capable fallbacks may share this Group. Make only the inline reader ready.
+    let reader = c.compiled()["deployments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|deployment| {
+            deployment["enabled"] == true
+                && deployment["credentialResolverRef"]["kind"] == "environment"
+                && deployment["operations"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|operation| {
+                        operation["providerDialectId"] == "openai.chat-completions"
+                            && operation["effectiveBehaviorBindings"]
+                                .as_array()
+                                .unwrap()
+                                .iter()
+                                .any(|binding| {
+                                    definitions.iter().any(|definition| {
+                                        definition["behaviorContractId"]
+                                            == binding["behaviorContractId"]
+                                            && definition["capabilityId"]
+                                                == "input.image.inline-only"
+                                    })
+                                })
+                    })
+        })
+        .expect("reviewed inline-only reader");
+    let credential = &reader["credentialResolverRef"]["reference"];
     let group = c.compiled()["deploymentGroups"]
         .as_array()
         .unwrap()
@@ -75,31 +105,15 @@ fn inline_group() -> (Value, NativeRequestAssociation) {
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.chat-completions"
                 && group["deploymentIds"].as_array().is_some_and(|ids| {
-                    !ids.is_empty()
-                        && ids.iter().all(|id| {
-                            c.deployment(id.as_str().unwrap()).unwrap()["operations"]
-                                .as_array()
-                                .unwrap()
-                                .iter()
-                                .any(|operation| {
-                                    operation["providerDialectId"] == "openai.chat-completions"
-                                        && operation["effectiveBehaviorBindings"]
-                                            .as_array()
-                                            .unwrap()
-                                            .iter()
-                                            .any(|binding| {
-                                                definitions.iter().any(|definition| {
-                                                    definition["behaviorContractId"]
-                                                        == binding["behaviorContractId"]
-                                                        && definition["capabilityId"]
-                                                            == "input.image.inline-only"
-                                                })
-                                            })
-                                })
-                        })
+                    ids.contains(&reader["deploymentId"]) && ids.iter().all(|id| {
+                        id == &reader["deploymentId"]
+                            || c.deployment(id.as_str().unwrap()).unwrap()["credentialResolverRef"]
+                                ["reference"]
+                                != *credential
+                    })
                 })
         })
-        .expect("reviewed same-dialect inline-only Group");
+        .expect("reviewed same-dialect inline-only route");
     let association = NativeRequestAssociation {
         client_dialect_id: group["clientDialectId"].as_str().unwrap().into(),
         request_contract_id: group["projectionContract"]["requestContractId"]
@@ -115,7 +129,11 @@ fn inline_group() -> (Value, NativeRequestAssociation) {
         .find(|row| row["groupId"] == group["groupId"])
         .unwrap()["publicModelId"] = json!("fixture-preserved-inline");
     common::narrow_authority(&mut authority, &["fixture-preserved-inline"]);
-    (authority, association)
+    (
+        authority,
+        association,
+        credential.as_str().unwrap().to_owned(),
+    )
 }
 async fn respond(
     router: &Router,
@@ -135,7 +153,7 @@ async fn respond(
 }
 #[tokio::test]
 async fn preservation_refuses_only_images_that_need_materialization() {
-    let (authority, association) = inline_group();
+    let (authority, association, credential) = inline_group();
     for stream in [false, true] {
         for (source, accepted) in [
             (None, true),
@@ -153,10 +171,11 @@ async fn preservation_refuses_only_images_that_need_materialization() {
             ),
         ] {
             let transport = Arc::new(Recorded::default());
+            let key = credential.clone();
             let router = Router::new(RouterOptions {
                 authority: Some(authority.clone()),
-                credentials: Some(Arc::new(|name: &str| {
-                    (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "obvious-fixture-key".into())
+                credentials: Some(Arc::new(move |name: &str| {
+                    (name == key).then(|| "obvious-fixture-key".into())
                 })),
                 transport: Some(transport.clone()),
                 ..Default::default()

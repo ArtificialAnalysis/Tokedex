@@ -725,7 +725,7 @@ export function gatewayRunnerResultsFromVitestJson(report: string): readonly Gat
         || typeof title !== 'string' || typeof status !== 'string') {
         throw new Error('gateway artifact runner report has a malformed test');
       }
-      results.push(Object.freeze({ path: Object.freeze([...(ancestorTitles as string[]), title]), status }));
+      results.push(Object.freeze({ path: Object.freeze([...ancestorTitles, title]), status }));
     }
   }
   return Object.freeze(results);

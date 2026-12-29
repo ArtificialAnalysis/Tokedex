@@ -187,7 +187,7 @@ function dockerControllerFixture(
   onNativeDispatch: () => void,
   calls = 3,
 ) {
-  const cell = POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0]!;
+  const cell = POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0];
   const compiled = validateCompiledProviderConfiguration(
     COMPILED_PROVIDER_CONFIGURATION,
   );
@@ -289,7 +289,7 @@ function dockerControllerFixture(
   return { controller, caseId: item.authority.scenario.caseId };
 }
 
-test("a third-turn Docker controller failure visibly retains diagnostics before child cleanup", async (t) => {
+test("a third-turn Docker controller failure visibly retains diagnostics before child cleanup", async () => {
   const qa = await mkdtemp(join(tmpdir(), "docker-diagnostic-session-"));
   const messages: string[] = [];
   const consoleError = vi.spyOn(console, "error").mockImplementation((...values: unknown[]) => {
@@ -319,7 +319,7 @@ test("a third-turn Docker controller failure visibly retains diagnostics before 
       return `child tail ${secrets.join(" ")}`;
     return "";
   };
-  const cell = POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0]!;
+  const cell = POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0];
   const gateway = createBuiltDockerGatewayExecutionV2(
     {
       cell,
@@ -438,7 +438,7 @@ test("the shared Docker gateway refuses to start a gateway whose secret env its 
   };
   const { XAI_API_KEY: omitted, ...listed } = POST_SDK_SYNTHETIC_PROVIDER_KEYS_V2;
   const gateway = createBuiltDockerGatewayExecutionV2({
-    cell: POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0]!,
+    cell: POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0],
     tag: "fixture-image",
     network: "fixture-network",
     qa,
@@ -510,7 +510,7 @@ test("the shared Docker gateway starts one relay sidecar and names each call's h
   const call = (port: number) => ({
     proxyEndpoint: `http://post-sdk-relay:${port}/post-sdk-final-fetch`,
     relayCapability: `fixture-relay-${port}`,
-    nativeRequestPredicate: nativeRequestPredicateForGroupV2(COMPILED_PROVIDER_CONFIGURATION, POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0]!.groupId, false),
+    nativeRequestPredicate: nativeRequestPredicateForGroupV2(COMPILED_PROVIDER_CONFIGURATION, POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0].groupId, false),
     signal: new AbortController().signal,
     caseBinding: {} as never,
     reservation: {} as never,
@@ -595,7 +595,7 @@ test("a gateway that never passes its healthcheck fails with its logs, not a bar
     return "";
   };
   const gateway = createBuiltDockerGatewayExecutionV2({
-    cell: POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0]!,
+    cell: POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0],
     tag: "fixture-image",
     network: "fixture-network",
     qa,
@@ -657,7 +657,7 @@ test("no docker exec argv carries the master key, the inference key or a request
   };
   const gateway = createBuiltDockerGatewayExecutionV2(
     {
-      cell: POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0]!,
+      cell: POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0],
       tag: "fixture-image",
       network: "fixture-network",
       qa,
@@ -718,7 +718,7 @@ test("each Docker gateway mints one inference key that every public turn carries
   const keys: string[] = [];
   const secrets = ["fixture-master", ...Object.values(POST_SDK_SYNTHETIC_PROVIDER_KEYS_V2)];
   const session = createBuiltDockerGatewayExecutionV2(
-    { cell: POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0]!, tag: "fixture-image", network: "fixture-network", qa, state: join(qa, "state"), masterKey: "fixture-master", failureDiagnostics: { secrets }, dockerCommand },
+    { cell: POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0], tag: "fixture-image", network: "fixture-network", qa, state: join(qa, "state"), masterKey: "fixture-master", failureDiagnostics: { secrets }, dockerCommand },
     {
       nextRequest: (_previous, publicKey) => {
         keys.push(publicKey);
@@ -730,13 +730,13 @@ test("each Docker gateway mints one inference key that every public turn carries
   const { controller, caseId } = dockerControllerFixture(session, () => undefined);
   // Without retained diagnostics, a finished call removes its gateway, so the next call starts a new one.
   const oneRequest = createBuiltDockerGatewayExecutionV2(
-    { cell: POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0]!, tag: "fixture-image", network: "fixture-network", qa, state: join(qa, "state"), masterKey: "fixture-master", dockerCommand },
+    { cell: POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0], tag: "fixture-image", network: "fixture-network", qa, state: join(qa, "state"), masterKey: "fixture-master", dockerCommand },
     { nextRequest: (_previous, publicKey) => ({ path: "/v1/responses", headers: { authorization: `Bearer ${publicKey}` }, body: "{}" }), assertResponse: () => "passed" },
   );
   const execute = () => oneRequest.execute({
     proxyEndpoint: "http://post-sdk-relay:4321",
     relayCapability: "fixture-relay",
-    nativeRequestPredicate: nativeRequestPredicateForGroupV2(COMPILED_PROVIDER_CONFIGURATION, POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0]!.groupId, false),
+    nativeRequestPredicate: nativeRequestPredicateForGroupV2(COMPILED_PROVIDER_CONFIGURATION, POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0].groupId, false),
     signal: new AbortController().signal,
     caseBinding: {} as never,
     reservation: {} as never,

@@ -46,8 +46,8 @@
       "import": "./dist/pricing.js"
     },
     "./compiler": {
-      "types": "./dist/compiler.d.ts",
-      "import": "./dist/compiler.js"
+      "types": "./dist/compiler/index.d.ts",
+      "import": "./dist/compiler/index.js"
     },
     "./model-group-projection": {
       "types": "./dist/model-group-projection.d.ts",

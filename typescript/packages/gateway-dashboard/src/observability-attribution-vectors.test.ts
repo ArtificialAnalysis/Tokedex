@@ -20,7 +20,7 @@ import {
   usageRollupCsv,
   usageSeriesCsv,
 } from './client.js';
-import type { AttributedUsageRollupResponse, CallListResponse, UsageGroupBy } from './observability-dto.js';
+import type { AttributedUsageRollupResponse, CallListResponse } from './observability-dto.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const VECTOR_PATH = join(HERE, '..', '..', '..', '..', 'conformance', 'vectors', 'user-management', 'observability-read-dtos.json');
@@ -114,7 +114,7 @@ describe('attributed read-DTO conformance vectors', () => {
       let built: string;
       if (source.dto === 'AttributedUsageRollupResponse') {
         const rollup = response as unknown as AttributedUsageRollupResponse;
-        built = usageRollupCsv(rollup.groupBy as UsageGroupBy, rollup.data, rollup.directory);
+        built = usageRollupCsv(rollup.groupBy, rollup.data, rollup.directory);
       } else if (source.dto === 'UsageSeriesResponse') {
         built = usageSeriesCsv(parseUsageSeries(response));
       } else {

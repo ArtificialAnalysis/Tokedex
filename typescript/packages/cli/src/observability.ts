@@ -276,7 +276,7 @@ function controlEvent(value: unknown) {
   };
 }
 type ProjectedEvent = ReturnType<typeof controlEvent>;
-function named({ fields, event }: ProjectedEvent, masked: ProjectedEvent['event']) {
+function named({ fields }: ProjectedEvent, masked: ProjectedEvent['event']) {
   return { ...masked, data: fields.map((field, index) => ({ field, value: masked.data[index] })) };
 }
 

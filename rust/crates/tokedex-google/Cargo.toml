@@ -7,6 +7,9 @@ license.workspace = true
 repository.workspace = true
 description = "Google Gemini provider for Tokedex."
 
+[lints]
+workspace = true
+
 [dependencies]
 tokedex-core = { workspace = true, features = ["provider-http"] }
 tokedex-catalogue = { workspace = true }

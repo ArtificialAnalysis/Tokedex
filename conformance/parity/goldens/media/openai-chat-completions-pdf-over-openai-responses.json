@@ -35,6 +35,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "openai-responses--chat-latest--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"openai:responses\"}",
           "x-tokedex-model": "chat-latest",
           "x-tokedex-provider": "openai",
           "x-tokedex-strategy": "routing.single.v1"

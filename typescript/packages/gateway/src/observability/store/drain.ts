@@ -54,7 +54,6 @@ export function createEmbeddedStoreDrain(store: ObservabilityWriteStore, options
   const warn =
     options.warn ??
     ((message: string, error: unknown): void => {
-      // eslint-disable-next-line no-console
       console.warn(message, error);
     });
 

@@ -27,15 +27,16 @@ import {
   CanonicalStreamAccumulator,
   FidelityError,
   ProviderReplayStateSchema,
+  canonicalJson,
   createCanonicalIdGenerator,
   normalizeProviderUsage,
-  type CanonicalResponse,
   type CanonicalResponseRequest,
   type CanonicalStreamEvent,
   type FidelityIssue,
   type FidelityPolicy,
   type InputContentPart,
   type InputItem,
+  type JsonObject,
   type ModelInvocationResult,
   type ModelStreamEvent,
   type OutputItem,
@@ -50,8 +51,16 @@ import {
 } from '@tokedex/core/ir';
 import { foreignAnthropicBetaDegradation, foreignAnthropicBetaIssue, hasForeignAnthropicBetas, hasOtherAnthropicOptions } from '../shared/foreign-anthropic-beta.js';
 import { foreignCacheBreakpointDegradation, foreignCacheBreakpointIssue, hasForeignCacheBreakpoints } from '../shared/foreign-cache-breakpoint.js';
+import { messageNameDegradation, omittedMessageNames } from '../shared/message-name.js';
+import { unsentFieldIssues } from '../shared/request-fields.js';
+import { omittedItemStatusIssues } from '../shared/item-status.js';
+import { omittedStrictTools, signedReasoningIssues, strictToolDegradation } from '../shared/strict-schema.js';
+import { UNKNOWN_FIELDS_EXTENSION, unknownFieldDegradation, unknownFieldIssues } from '../shared/unknown-fields.js';
+import { namesCaller } from '../shared/tool-caller.js';
 import { finite as number, object, string } from '../shared/wire.js';
 import { responseStatus } from '../shared/termination.js';
+import { carriesContent } from '../shared/unknown-event.js';
+import { CONVERSE_PLACES, UnknownMembers } from '../shared/unknown-members.js';
 
 export type ConverseBody = Readonly<Record<string, unknown>>;
 
@@ -74,6 +83,8 @@ const PUBLIC_BETA_OMITTED = 'provider.degradation.bedrock.public_beta_omitted';
 const CACHE_CONTROL_OMITTED = 'provider.degradation.bedrock.cache_control_omitted';
 const REQUEST_METADATA_OMITTED = 'provider.degradation.bedrock.request_metadata_omitted';
 const CONTEXT_MANAGEMENT_NOOP = 'provider.degradation.bedrock.context_management_noop';
+const MESSAGE_NAME_OMITTED = ['provider.degradation.bedrock.message_name_omitted', TARGET] as const;
+const STRICT_TOOLS_OMITTED = ['provider.degradation.bedrock.strict_tool_schema_omitted', 'Converse strict tool schemas are not carried in v1, so a call may not match the schema.'] as const;
 const INSTRUCTION_HOISTED = 'provider.degradation.bedrock.non_leading_instruction_hoisted';
 
 // ── Request ─────────────────────────────────────────────────────────────
@@ -84,11 +95,6 @@ const UNCARRIED: readonly (keyof CanonicalResponseRequest)[] = [
   'background', 'conversation', 'previousResponseId', 'prompt', 'store', 'truncation', 'serviceTier', 'modalities', 'audio', 'bestOf', 'echo', 'suffix', 'maxToolCalls',
   'logitBias', 'user', 'seed', 'frequencyPenalty', 'presencePenalty', 'topK', 'logprobs',
 ];
-// Fields the encoder reads, or that ask the router for nothing.
-const HANDLED = new Set<string>([
-  'model', 'input', 'instructions', 'stream', 'streamOptions', 'tools', 'toolChoice', 'parallelToolCalls', 'temperature',
-  'topP', 'maxOutputTokens', 'text', 'reasoning', 'promptCache', 'metadata', 'contextManagement', 'include', 'candidateCount', 'stop', 'providerOptions', 'fidelity', 'extensions',
-]);
 const REASONS: Partial<Record<keyof CanonicalResponseRequest, string>> = {
   seed: 'Converse has no seed.',
   frequencyPenalty: 'Converse has no frequency penalty.',
@@ -98,7 +104,7 @@ const REASONS: Partial<Record<keyof CanonicalResponseRequest, string>> = {
   logitBias: 'Converse has no logit bias.',
   serviceTier: 'Converse service tiers are not carried in v1.',
 };
-const NEUTRAL: Partial<Record<keyof CanonicalResponseRequest, unknown>> = { store: false, truncation: 'disabled' };
+const NEUTRAL: Partial<Record<keyof CanonicalResponseRequest, unknown>> = { serviceTier: 'auto', store: false, truncation: 'disabled' };
 
 const IMAGE_FORMATS: Readonly<Record<string, string>> = { 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/gif': 'gif', 'image/webp': 'webp' };
 
@@ -176,9 +182,9 @@ function reasoningBlock(item: Extract<InputItem, { type: 'reasoning' }>, path: s
 }
 
 function toolResult(item: Extract<InputItem, { type: 'function_call_output' }>, path: string, issues: Issues, wire: ConverseWire): Record<string, unknown> {
-  for (const field of ['name', 'namespace', 'caller'] as const) {
-    if (item[field] !== undefined) issues.add(`${path}.${field}`, `tool result ${field}`, 'Converse tool results carry an id, content and status only.');
-  }
+  const uncarried = 'Converse tool results carry an id, content and status only.';
+  if (item.namespace !== undefined) issues.add(`${path}.namespace`, 'tool result namespace', uncarried);
+  if (namesCaller(item)) issues.add(`${path}.caller`, 'tool result caller', uncarried);
   if (item.isError === true && wire.toolResultStatus !== true) {
     issues.add(`${path}.isError`, 'tool result error status', 'This model\'s reviewed Converse wire record does not take a tool result status, so the error flag cannot be sent; it is refused rather than dropped.');
   }
@@ -188,7 +194,7 @@ function toolResult(item: Extract<InputItem, { type: 'function_call_output' }>, 
 }
 
 function toolUse(item: Extract<InputItem, { type: 'function_call' }>, path: string, issues: Issues): Record<string, unknown> | undefined {
-  if (item.namespace !== undefined || item.caller !== undefined || item.providerState !== undefined) issues.add(path, 'function call metadata or replay state', 'Converse tool calls carry an id, name and input only.');
+  if (item.namespace !== undefined || namesCaller(item) || item.providerState !== undefined) issues.add(path, 'function call metadata or replay state', 'Converse tool calls carry an id, name and input only.');
   let input: unknown;
   try { input = item.arguments === '' ? {} : JSON.parse(item.arguments); } catch { input = undefined; }
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
@@ -208,20 +214,21 @@ function asksForSomething(control: object | null | undefined): boolean {
 
 interface Built { readonly body: Record<string, unknown>; readonly features: Set<ProviderRequestFeature> }
 
-function build(request: CanonicalResponseRequest, wire: ConverseWire, issues: Issues): Built {
+function build(request: CanonicalResponseRequest, profile: ProviderProfile, wire: ConverseWire, issues: Issues): Built {
   const features = new Set<ProviderRequestFeature>();
   for (const key of Object.keys(request)) {
     const value = (request as unknown as Record<string, unknown>)[key];
     if (value == null) continue;
     if (UNCARRIED.includes(key as keyof CanonicalResponseRequest)) {
       const neutral = own(NEUTRAL, key);
-      if (neutral === undefined || value !== neutral) issues.add(`$.${key}`, key, own(REASONS, key) ?? `Converse has no carrier for ${key}.`);
-    } else if (!HANDLED.has(key)) issues.add(`$.${key}`, key, `Converse has no carrier for ${key}.`);
+      if (key === 'logprobs' ? request.logprobs?.enabled !== false : neutral === undefined || value !== neutral) issues.add(`$.${key}`, key, own(REASONS, key) ?? `Converse has no carrier for ${key}.`);
+    }
   }
-  // Codex labels its requests with `client_metadata`, which asks the model nothing.
-  const carried = Object.entries(request.extensions ?? {}).some(([dialect, fields]) =>
-    dialect !== 'openai.responses' || Object.keys(fields).some((field) => field !== 'client_metadata'));
-  if (carried) issues.add('$.extensions', 'request extensions', 'Converse has no carrier for wire extensions.');
+  const foreign = (node: Pick<CanonicalResponseRequest, 'extensions'>) => Object.keys(node.extensions ?? {}).some((dialect) => dialect !== 'openai.responses' && dialect !== UNKNOWN_FIELDS_EXTENSION);
+  if (foreign(request)) issues.add('$.extensions', 'request extensions', 'Converse has no carrier for wire extensions.');
+  const unknown = unknownFieldIssues(request, profile, 'bedrock.converse', TARGET);
+  for (const feature of unknown.features) features.add(feature);
+  issues.list.push(...unknown.issues, ...omittedItemStatusIssues(request, 'provider.bedrock.item_status_omitted', TARGET));
   for (const key of Object.keys(request.providerOptions ?? {})) {
     if (key === 'anthropic' && !hasOtherAnthropicOptions(request)) continue;
     issues.add(`$.providerOptions.${key}`, `${key} provider options`, 'Converse v1 takes no native provider options.');
@@ -243,6 +250,9 @@ function build(request: CanonicalResponseRequest, wire: ConverseWire, issues: Is
     features.add('prompt_cache.breakpoint');
     issues.list.push(foreignCacheBreakpointIssue(CACHE_CONTROL_OMITTED, TARGET));
   }
+  const names = omittedMessageNames(request, ...MESSAGE_NAME_OMITTED);
+  issues.list.push(...names.issues);
+  for (const feature of names.features) features.add(feature);
   if (request.metadata != null) {
     features.add('request.metadata');
     issues.add('$.metadata', 'metadata', 'Converse request metadata is not carried in v1.', REQUEST_METADATA_OMITTED);
@@ -255,9 +265,8 @@ function build(request: CanonicalResponseRequest, wire: ConverseWire, issues: Is
     issues.add('$.reasoning', 'reasoning control', 'Converse has no portable reasoning control; each model takes its own fields.', 'provider.fidelity.bedrock.reasoning_control');
   }
   const include = request.include ?? [];
-  // Converse always returns its reasoning signatures, so asking for encrypted
-  // reasoning asks for nothing more.
   if (include.some((entry) => entry !== 'reasoning.encrypted_content')) issues.add('$.include', 'response include', 'Converse returns no optional response parts.');
+  issues.list.push(...signedReasoningIssues(include.includes('reasoning.encrypted_content'), 'provider.bedrock.reasoning_state_in_signatures', TARGET));
   const format = request.text?.format;
   if (format != null && format.type !== 'text') issues.add('$.text.format', 'structured output', 'Converse structured output is not carried in v1.');
   if (request.text?.verbosity != null) issues.add('$.text.verbosity', 'text verbosity', 'Converse has no verbosity control.');
@@ -299,25 +308,16 @@ function build(request: CanonicalResponseRequest, wire: ConverseWire, issues: Is
     laterInstructions.push(...blocks.filter((block) => String(block['text']).trim() !== ''));
   };
 
-  const instructions = request.instructions;
+  const { instructions } = request;
   if (typeof instructions === 'string') system.push({ text: instructions });
-  else if (Array.isArray(instructions)) {
-    instructions.forEach((item, index) => {
-      const at = `$.instructions[${index}]`;
-      if (item.type === 'message' && item.role !== 'assistant' && item.role !== 'user') {
-        if (item.name !== undefined) issues.add(`${at}.name`, 'message name', 'Converse messages carry no name.');
-        systemText(item.content, at);
-      }
-      else issues.add(at, `${item.type} instruction item`, 'Converse instructions are system text.');
-    });
-  }
-  const input: readonly InputItem[] = typeof request.input === 'string'
-    ? [{ type: 'message', role: 'user', content: request.input }]
-    : request.input as readonly InputItem[];
-  input.forEach((item, index) => {
-    const at = `$.input[${index}]`;
+  const items = (list: unknown, root: string) => Array.isArray(list) ? (list as readonly InputItem[]).map((item, index) => ({ item, at: `${root}[${index}]` })) : [];
+  const history = [
+    ...items(instructions, '$.instructions'),
+    ...typeof request.input === 'string' ? [{ item: { type: 'message' as const, role: 'user' as const, content: request.input }, at: '$.input' }] : items(request.input, '$.input'),
+  ];
+  if (typeof request.input !== 'string' && !Array.isArray(request.input)) issues.add('$.input', (request.input as { readonly type: string }).type, 'Converse takes messages.');
+  history.forEach(({ item, at }) => {
     if (item.type === 'message') {
-      if (item.name !== undefined) issues.add(`${at}.name`, 'message name', 'Converse messages carry no name.');
       if (item.role === 'system' || item.role === 'developer') { systemText(item.content, at); return; }
       conversationStarted = true;
       if (item.role === 'user') {
@@ -389,11 +389,7 @@ function build(request: CanonicalResponseRequest, wire: ConverseWire, issues: Is
       issues.add(at, `${tool.type} tool`, 'Converse v1 takes function tools only.');
       return [];
     }
-    if (tool.strict === true) issues.add(`${at}.strict`, 'strict tool schema', 'Converse strict tool schemas are not carried in v1.');
-    for (const field of ['outputSchema', 'allowedCallers', 'deferLoading'] as const) {
-      if (tool[field] != null) issues.add(`${at}.${field}`, `tool ${field}`, 'Converse tool specs carry a name, description and input schema only.');
-    }
-    if (tool.extensions !== undefined && Object.keys(tool.extensions).length > 0) issues.add(`${at}.extensions`, 'tool extensions', 'Converse has no carrier for wire extensions.');
+    if (foreign(tool)) issues.add(`${at}.extensions`, 'tool extensions', 'Converse has no carrier for wire extensions.');
     // Converse's ToolInputSchema is a JSON schema whose top level is an object.
     // An omitted schema gets the empty object schema; an explicit null is a
     // schema Converse has no form for.
@@ -401,6 +397,10 @@ function build(request: CanonicalResponseRequest, wire: ConverseWire, issues: Is
     else if (tool.parameters !== undefined && tool.parameters['type'] !== 'object') issues.add(`${at}.parameters`, 'tool input schema that is not an object schema', 'Converse tool input schemas must have a top-level "type": "object".');
     return [{ toolSpec: { name: tool.name, ...(tool.description != null ? { description: tool.description } : {}), inputSchema: { json: tool.parameters ?? { type: 'object', properties: {} } } } }];
   });
+  const strict = omittedStrictTools(request, ...STRICT_TOOLS_OMITTED);
+  issues.list.push(...strict.issues);
+  for (const feature of strict.features) features.add(feature);
+  issues.list.push(...unsentFieldIssues(request, 'bedrock.converse', [...UNCARRIED, 'include'], issues.list));
   const choice = request.toolChoice;
   if (choice === 'none') {
     features.add('tool_choice.none');
@@ -430,7 +430,7 @@ export function analyzeConverseRequest(
   wire: ConverseWire = {},
 ): ProviderRequestAnalysis {
   const issues = new Issues();
-  const { features } = build(request, wire, issues);
+  const { features } = build(request, profile, wire, issues);
   const providerProfileId = profile.id;
   return { ...applyProviderDegradations(profile, features, issues.list.map((issue) => ({ ...issue, providerProfileId })), policy), features };
 }
@@ -438,7 +438,7 @@ export function analyzeConverseRequest(
 /** The Converse body for a request; the model id and stream choice ride the path. */
 export function encodeConverseRequest(request: CanonicalResponseRequest, context: ProviderEgressContext, wire: ConverseWire = {}): ConverseBody {
   const issues = new Issues();
-  const { body, features } = build(request, wire, issues);
+  const { body, features } = build(request, context.profile, wire, issues);
   const report = applyProviderDegradations(context.profile, features, issues.list, context.fidelity.policy);
   if (report.fidelity === 'unsupported') throw new FidelityError(report.issues);
   return body;
@@ -476,7 +476,8 @@ function count(raw: unknown, path: string, required: boolean): number | undefine
 
 // Converse counts cache reads and writes apart from `inputTokens`, and its
 // `totalTokens` includes both; normalization checks that total.
-function usage(value: unknown, profile: ProviderProfile, path: string): Usage {
+function usage(value: unknown, profile: ProviderProfile, path: string): Usage | undefined {
+  if (value === undefined || value === null) return undefined;
   const raw = object(value, path);
   return normalizeProviderUsage({
     inputTokens: count(raw['inputTokens'], `${path}.inputTokens`, true),
@@ -553,12 +554,14 @@ export function decodeConverseResponse(raw: unknown, context: ProviderIngressCon
     }
     throw new TypeError(`${at}: unsupported Converse content block ${JSON.stringify(keys[0])}`);
   });
-  const canonical: CanonicalResponse = {
+  const unknown = new UnknownMembers();
+  unknown.note(response, CONVERSE_PLACES);
+  const canonical = unknown.on({
     id: context.publicResponseIdFor({ inputIndex: 0, candidateIndex: 0 }),
     object: 'response', provider: context.profile.provider,
     model: context.requestModel ?? '', createdAt: Math.floor(Date.now() / 1000),
-    status: responseStatus(term), output, usage: decodedUsage, termination: term,
-  };
+    status: responseStatus(term), output, ...(decodedUsage === undefined ? {} : { usage: decodedUsage }), termination: term,
+  });
   return { responses: [canonical], coordinates: [{ responseIndex: 0, inputIndex: 0, candidateIndex: 0 }] };
 }
 
@@ -567,7 +570,7 @@ export function decodeConverseResponse(raw: unknown, context: ProviderIngressCon
 export interface ConverseStreamDecoder {
   /**
    * Decodes one ConverseStream event: its `:event-type` and parsed JSON
-   * payload. An event name Converse may add later is skipped.
+   * payload. An event name Converse may add later becomes an `opaque` event.
    */
   decode(eventType: string, payload: unknown): readonly ModelStreamEvent[];
   /** Ends the stream once the body is cleanly exhausted. */
@@ -607,6 +610,10 @@ export function createConverseStreamDecoder(context: ProviderIngressContext): Co
   let started = false;
   let term: Termination | undefined;
   let finalUsage: Usage | undefined;
+  let sawMetadata = false;
+  const unknown = new UnknownMembers();
+  // Events nobody has named that came before messageStart.
+  const early: [eventType: string, payload: unknown][] = [];
   const createdAt = Math.floor(Date.now() / 1000);
   const model = context.requestModel ?? '';
 
@@ -615,6 +622,9 @@ export function createConverseStreamDecoder(context: ProviderIngressContext): Co
     return { responseIndex: 0, inputIndex: 0, candidateIndex: 0, event };
   };
   const base = () => ({ sequenceNumber: sequence++, responseId });
+  const unknownEvent = (eventType: string, payload: unknown): ModelStreamEvent => wrap({
+    type: 'opaque', ...base(), dialect: 'bedrock.converse', nativeType: eventType, data: canonicalJson(object(payload, '$')) as JsonObject,
+  });
   // Converse numbers blocks from 0 in message order. A block must open at
   // the next index, so canonical order is the provider's block order.
   let nextBlockIndex = 0;
@@ -731,11 +741,17 @@ export function createConverseStreamDecoder(context: ProviderIngressContext): Co
 
   return {
     decode(eventType, payload) {
-      if (!KNOWN_EVENTS.has(eventType)) return [];
+      if (!KNOWN_EVENTS.has(eventType)) {
+        if (carriesContent('bedrock.converse', eventType)) throw new TypeError(`$: unsupported Converse content event ${JSON.stringify(eventType)}`);
+        if (started) return [unknownEvent(eventType, payload)];
+        early.push([eventType, payload]);
+        return [];
+      }
       const event = object(payload, '$');
-      if (finalUsage !== undefined) throw new TypeError(`$: ${eventType} after metadata`);
+      if (sawMetadata) throw new TypeError(`$: ${eventType} after metadata`);
       if (eventType !== 'messageStart' && !started) throw new TypeError(`$: ${eventType} before messageStart`);
       if (term !== undefined && eventType !== 'metadata') throw new TypeError(`$: ${eventType} after messageStop`);
+      unknown.note(event, CONVERSE_PLACES);
       const out: ModelStreamEvent[] = [];
       switch (eventType) {
         case 'messageStart': {
@@ -743,7 +759,7 @@ export function createConverseStreamDecoder(context: ProviderIngressContext): Co
           if (event['role'] !== 'assistant') throw new TypeError('$.role: expected "assistant"');
           started = true;
           responseId = context.publicResponseIdFor({ inputIndex: 0, candidateIndex: 0 });
-          out.push(wrap({ type: 'response.created', ...base(), response: { id: responseId, object: 'response', provider: context.profile.provider, model, createdAt, status: 'in_progress', output: [] } }));
+          out.push(wrap({ type: 'response.created', ...base(), response: { id: responseId, object: 'response', provider: context.profile.provider, model, createdAt, status: 'in_progress', output: [] } }), ...early.splice(0).map((entry) => unknownEvent(...entry)));
           return out;
         }
         case 'contentBlockStart': {
@@ -785,6 +801,7 @@ export function createConverseStreamDecoder(context: ProviderIngressContext): Co
           const latency = number(metrics['latencyMs']);
           if (latency === undefined || !Number.isInteger(latency) || latency < 0) throw new TypeError('$.metrics.latencyMs: expected a non-negative integer');
           finalUsage = usage(event['usage'], context.profile, '$.usage');
+          sawMetadata = true;
           return out;
         }
       }
@@ -794,12 +811,12 @@ export function createConverseStreamDecoder(context: ProviderIngressContext): Co
       // metadata, even at a clean frame boundary, is a failed response.
       if (!started) throw new TypeError('Converse stream ended before messageStart');
       if (term === undefined) throw new TypeError('Converse stream ended before messageStop');
-      if (finalUsage === undefined) throw new TypeError('Converse stream ended before its metadata');
-      const response: CanonicalResponse = {
+      if (!sawMetadata) throw new TypeError('Converse stream ended before its metadata');
+      const response = unknown.on({
         id: responseId, object: 'response', provider: context.profile.provider,
         model, createdAt, completedAt: Math.floor(Date.now() / 1000), status: responseStatus(term), output: accumulator.current()?.output ?? [],
-        usage: finalUsage, termination: term,
-      };
+        ...(finalUsage === undefined ? {} : { usage: finalUsage }), termination: term,
+      });
       const status = response.status;
       return [wrap({ type: status === 'failed' ? 'response.failed' : status === 'incomplete' ? 'response.incomplete' : 'response.completed', ...base(), response })];
     },
@@ -824,6 +841,9 @@ export const BEDROCK_CONVERSE_PROFILE: ProviderProfile = {
   },
   foreignAnthropicBetaDegradation(PUBLIC_BETA_OMITTED, TARGET),
   foreignCacheBreakpointDegradation(CACHE_CONTROL_OMITTED, TARGET),
+  messageNameDegradation(...MESSAGE_NAME_OMITTED),
+  strictToolDegradation(...STRICT_TOOLS_OMITTED),
+  unknownFieldDegradation('provider.degradation.bedrock.unknown_field_omitted', TARGET),
   {
     code: REQUEST_METADATA_OMITTED,
     when: { all: ['request.metadata'] },

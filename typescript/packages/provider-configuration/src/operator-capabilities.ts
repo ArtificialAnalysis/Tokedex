@@ -48,6 +48,11 @@ export function customReasoningBindings(
   const allowed = NATIVE_REASONING_PARAMETERS[dialectId] ?? [];
   return ceiling.flatMap(({ behaviorContractId, parameterBindings }) => {
     const contract = registry.getBehaviorContract(behaviorContractId);
+    // The Messages origin check admits only the custom model's own opaque replay.
+    if (dialectId === 'anthropic.messages' && contract && ['reasoning.signed-state', 'reasoning.redacted-state', 'continuation.signed-tool-state'].includes(contract.capabilityId)) {
+      if (parameterBindings.some(({ parameterId }) => parameterId !== 'continuation.signed-state-kind')) return [];
+      return [{ behaviorContractId, parameterBindings }];
+    }
     if (contract?.capabilityId !== 'reasoning.control' && contract?.capabilityId !== 'reasoning.include-thoughts') return [];
     const carried = parameterBindings.filter(({ parameterId, parameterDomainId }) => {
       if (!allowed.includes(parameterId)) return false;

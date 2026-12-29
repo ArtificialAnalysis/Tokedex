@@ -22,9 +22,13 @@
         "system_fingerprint": "fp_mock_dc59a7539abffedc",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -52,11 +56,15 @@
         "system_fingerprint": "fp_mock_e1e38725d4adfb78",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -84,11 +92,15 @@
         "system_fingerprint": "fp_mock_5387268646b1fa06",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -116,11 +128,15 @@
         "system_fingerprint": "fp_mock_6f7ac6ea6db4c04e",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -148,15 +164,56 @@
         "system_fingerprint": "fp_mock_9f1af972bf8c1c87",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
       "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nThe user issued a simple, single-step instruction:\n- Call `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` included in the reason and an **empty `paths` array** (since the command changes no files).\n- The message also contained a large amount of harmless filler text (\"context-filler-731\" repeated many times) intended to be retained until native compaction occurs. This filler is irrelevant to the task and can be ignored.\n\n### 2. Progress Made\n- **Tool call completed:** `exec_command` was called once with `cmd: \"printf AA_MATRIX_TOOL_731\"`.\n- **Output received:** `AA_MATRIX_TOOL_731` (exact match, no trailing newline).\n- No files were created, modified, or read. No other tools have been used.\n\n### 3. Current State\n- The single required `exec_command` call has been made and its output successfully read.\n- The only remaining action is the `finish` tool call.\n- Constraint check: the instruction said to use `exec_command` **exactly once** — that quota is now used, so **do not call `exec_command` again**.\n\n### 4. Next Steps\n- Call the `finish` tool with:\n  - `reason`: must contain the string `AA_MATRIX_TOOL_731` (e.g., \"Ran `printf AA_MATRIX_TOOL_731` once; output was AA_MATRIX_TOOL_731. Command changed no files.\")\n  - `paths`: `[]` (empty array)\n- Do not perform any further tool calls after that.\n\n### 5. Important Context\n- Verbatim output of the command: `AA_MATRIX_TOOL_731`\n- The finish reason must include `AA_MATRIX_TOOL_731` exactly as written (uppercase, underscores).\n- Paths array must be empty because no files were created or modified.\n- The repeated `context-filler-731` text in the user message is decorative filler only and requires no action.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d6849580f3772f46",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_d6849580f3772f46",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
       "status": 200
     },
     "google/gemma-4-26B-A4B-it": {
@@ -206,9 +263,13 @@
         "system_fingerprint": "fp_mock_783725439e122a59",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -237,13 +298,19 @@
         "system_fingerprint": "fp_mock_f186f0174fd3301d",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "zai-org/GLM-5.3-Flash": {
@@ -267,11 +334,15 @@
         "system_fingerprint": "fp_mock_5a36e6a2c37811ee",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },

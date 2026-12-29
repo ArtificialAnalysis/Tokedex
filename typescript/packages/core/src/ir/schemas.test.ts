@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import * as z from 'zod';
 import { createRouter } from '../router.js';
-import { respond, streamResponse } from '../responses.js';
+import { respond } from '../responses/respond.js';
+import { streamResponse } from '../responses/stream-response.js';
 import { ProviderError } from '../errors.js';
 import type { ProviderClient } from '../provider.js';
 import {
@@ -18,7 +19,6 @@ import {
   assertCanonicalStreamEvent,
   type CanonicalResponse,
   type ModelInvocationResult,
-  type ModelStreamEvent,
   type OutputItem,
 } from './index.js';
 
@@ -261,7 +261,7 @@ describe('canonical IR companion Zod schemas', () => {
           inputIndex: 0,
           candidateIndex: 0,
           event: { type: 'response.output_text.delta', sequenceNumber: 0, responseId: 'r', itemId: 'i', outputIndex: -1, contentIndex: 0, delta: 'x' },
-        } as ModelStreamEvent;
+        };
       },
     };
     const router = createRouter({ routes: [{ provider, model: 'm' }], retries: { maxAttempts: 1 } });
@@ -306,8 +306,6 @@ describe('canonical IR companion Zod schemas', () => {
 
 describe('tool_search_output assistant membership', () => {
   const call = { type: 'tool_search_call', id: 'item_ts', assistantMessageId: 'am_1', callId: null, execution: 'server', arguments: { paths: ['orders'] } } as const;
-  const functionCall = { type: 'function_call', id: 'item_fc', assistantMessageId: 'am_1', callId: 'call_order', callIdSource: 'provider', name: 'get_order_status', arguments: '{}' } as const;
-
 
   it('refuses assistant membership on a client-executed search output', () => {
     const output = { type: 'tool_search_output', id: 'item_tso', assistantMessageId: 'am_1', callId: 'call_ts', execution: 'client', tools: [] } as const;

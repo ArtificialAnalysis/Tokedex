@@ -4,12 +4,11 @@ import type { InputItem } from '@tokedex/core/ir';
 import {
   createInMemoryResponseContinuationStore,
   encodeResponseContinuationRecord,
-  MAX_RESPONSE_CONTINUATION_RECORD_BYTES,
   parseResponseContinuationRecord,
-  ResponseContinuationCapacityError,
   responseContinuationInputExceedsRecord,
   type StoredResponseContinuation,
 } from './response-store.js';
+import { MAX_RESPONSE_CONTINUATION_RECORD_BYTES, ResponseContinuationCapacityError } from './response-store-limits.js';
 
 test('a turn whose input alone exceeds the record bound is known before dispatch, in UTF-8 bytes', () => {
   const input = (text: string): InputItem[] => [{ type: 'message', role: 'user', content: text }];

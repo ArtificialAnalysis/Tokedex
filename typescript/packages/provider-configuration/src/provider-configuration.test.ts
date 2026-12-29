@@ -1,4 +1,4 @@
-import { singleWireOperation } from './group-operations.js';
+import { memberSlice, singleWireOperation } from './group-operations.js';
 import { compileFixtureProviderConfiguration as compileProviderConfiguration, validateFixtureCompiled as validateCompiledProviderConfiguration } from './compiled-validation.fixtures.js';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -143,7 +143,7 @@ for (const field of ['operationId', 'replayRetentionMs'] as const) {
   });
 }
 
-for (const field of ['providerDialectId', 'nativeOperationId', 'requestContractId', 'responseContractId',
+for (const field of ['nativeOperationId', 'requestContractId', 'responseContractId',
   'streamContractId', 'replayContractId', 'errorContractId', 'continuationDomainId', 'continuationPolicyId'] as const) {
   test(`second Group member differs only in ${field}`, () => {
     const input = testFallbackFixture();
@@ -176,6 +176,35 @@ for (const field of ['providerDialectId', 'nativeOperationId', 'requestContractI
       : error);
   });
 }
+
+test('members on two provider dialects compile to two slices, each with its own members\' behavior', () => {
+  const input = testFallbackFixture();
+  const group = input.tenantConfiguration.deploymentGroups.find((entry) => entry.groupId === 'fixture-multi-host-chat')!;
+  const second = input.tenantConfiguration.deployments.find((entry) => entry.deploymentId === group.deploymentIds[1])!;
+  const endpoint = input.catalogue.endpoints.find((entry) => entry.endpointId === second.endpointId)!;
+  const api = input.catalogue.providerApis.find((entry) => entry.providerApiId === endpoint.providerApiId)!;
+  const manifest = input.adapterRegistry.manifests.find((entry) => entry.adapterId === api.adapterManifestRef.adapterId)!;
+  manifest.operations.find((entry) => entry.operationId === group.operationId)!.providerDialectId = 'fixture.second-dialect.v1';
+  const imageInput = 'behavior.chat.image-input.v1';
+
+  const compiled = compileFallbackFixture(input);
+  validateCompiledProviderConfiguration(compiled);
+  const mixed = compiled.deploymentGroups.find((entry) => entry.groupId === group.groupId)!;
+  const slices = mixed.deploymentIds.map((id) => memberSlice(mixed, compiled.deployments.find((entry) => entry.deploymentId === id)!));
+  const binds = (slice: typeof slices[number]) => slice.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === imageInput);
+  assert.equal(mixed.operations.length, 2);
+  assert.equal(slices[1]!.providerDialectId, 'fixture.second-dialect.v1');
+  assert.notEqual(slices[0], slices[1]);
+  assert.deepEqual([slices[0], slices[1]].map((slice) => binds(slice!)), [false, true]);
+  assert.ok(mixed.capabilities.includes('input.image'));
+
+  const { revision: _revision, contentDigest: _digest, ...body } = compiled;
+  for (const operations of [[...mixed.operations].reverse(), [mixed.operations[0]!]]) {
+    assert.throws(() => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', {
+      ...body, deploymentGroups: body.deploymentGroups.map((entry) => entry === mixed ? { ...mixed, operations } : entry),
+    })), { message: `Compiled Deployment Group ${group.groupId} operation tuple is not derived from its members` });
+  }
+});
 
 for (const reverse of [false, true]) for (const variant of ['subset', 'different-defaults', 'empty', 'strict', 'carrier', 'permission-only', 'second-carrier', 'eligibility-conflict'] as const) {
   test(`Group fidelity meet is member-order independent: ${variant}, reverse=${reverse}`, () => {
@@ -259,13 +288,11 @@ for (const reverse of [false, true]) for (const variant of ['subset', 'different
       assert.ok(conflicted.every((key) => merged.get(key)!.defaultEligible !== false));
     }
     if (variant === 'second-carrier') assert.ok(union.some((decision) => decision.reportCarrierId === 'fixture-alternate-report'));
-    const bestEffortDefault = operations.some((operation, index) => operation.fidelityAdmission.defaultMode === 'best_effort'
-      && memberDecisions[index]!.some((decision) => decision.defaultEligible !== false));
     assert.deepEqual(selected.fidelityAdmission, {
-      defaultMode: bestEffortDefault ? 'best_effort' : 'strict',
+      defaultMode: union.length === 0 ? 'strict' : 'best_effort',
       requestModes: union.length === 0 ? ['strict'] : ['strict', 'best_effort'], degradationDecisions: union,
     });
-    assert.equal(selected.fidelityAdmission.defaultMode, variant === 'permission-only' ? 'strict' : 'best_effort');
+    assert.equal(selected.fidelityAdmission.defaultMode, 'best_effort');
     // A member that lacks a decision never removes it from the Group.
     if (variant === 'subset') assert.ok(union.some((decision) => decision.degradationId === lostId));
     assert.doesNotThrow(() => validateCompiledProviderConfiguration(compiled));
@@ -290,6 +317,19 @@ for (const reverse of [false, true]) for (const variant of ['subset', 'different
     assert.throws(() => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', body)), /not derived from its members/);
   });
 }
+
+test('a resealed deployment cannot invent enforcement for optional schema properties', () => {
+  const { revision: _revision, contentDigest: _digest, ...body } = compileFallbackFixture(testFallbackFixture());
+  const operation = body.deployments.flatMap((deployment) => deployment.operations)
+    .find((candidate) => candidate.providerDialectId === 'openai.chat-completions' && candidate.optionalSchemaProperties === undefined)!;
+  for (const assumption of ['with-strict', 'without-strict'] as const) {
+    operation.optionalSchemaProperties = assumption;
+    assert.throws(() => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', body)), /optional JSON schema properties/u);
+  }
+  delete operation.optionalSchemaProperties;
+  operation.strictSchemaRefuses = ['date'];
+  assert.throws(() => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', body)), /strict JSON schema refusals/u);
+});
 
 test('permission-only declarations reject invalid values and forged stored defaults or markers', () => {
   for (const permissionOnly of [false, true]) {
@@ -318,8 +358,8 @@ test('permission-only declarations reject invalid values and forged stored defau
     if (permissionOnly) {
       const { revision: _groupRevision, contentDigest: _groupDigest, ...forgedDefault } = structuredClone(compiled);
       const group = forgedDefault.deploymentGroups.find((entry) => singleWireOperation(entry).fidelityAdmission.requestModes.includes('best_effort'))!;
-      assert.equal(singleWireOperation(group).fidelityAdmission.defaultMode, 'strict');
-      singleWireOperation(group).fidelityAdmission.defaultMode = 'best_effort';
+      assert.equal(singleWireOperation(group).fidelityAdmission.defaultMode, 'best_effort');
+      singleWireOperation(group).fidelityAdmission.defaultMode = 'strict';
       assert.throws(() => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', forgedDefault)), /not derived from its members/u);
       const { revision: _markerRevision, contentDigest: _markerDigest, ...forgedMarker } = structuredClone(compiled);
       const changedGroup = forgedMarker.deploymentGroups.find((entry) => entry.groupId === group.groupId)!;
@@ -378,7 +418,7 @@ test('canonical JSON Unicode validation preserves UTF-16 reference behavior and 
 });
 
 
-test('a compiled Group is served from exactly one wire slice', () => {
+test('a compiled Group whose members share a wire has one slice, and a second copy of it is refused', () => {
   const compiled = compileFallbackFixture(testFallbackFixture());
   assert.ok(compiled.deploymentGroups.length > 0);
   assert.ok(compiled.deploymentGroups.every((group) => group.operations.length === 1));
@@ -391,7 +431,7 @@ test('a compiled Group is served from exactly one wire slice', () => {
     () => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', {
       ...body, deploymentGroups: body.deploymentGroups.map((entry) => entry === group ? twoSlices : entry),
     })),
-    /has 2 wire slices; it is served from exactly one/u,
+    { message: `Compiled Deployment Group ${group.groupId} operation tuple is not derived from its members` },
   );
 });
 
@@ -865,6 +905,7 @@ test('a seed omission and the unchanged control forwards are closed rules on Cha
     ['operational.parallel-tool-calls-false', '$.parallelToolCalls', 'provider.degradation.tools.parallel_false_unhonoured'],
     ['operational.json-object-format', '$.text.format.type', 'provider.degradation.output.json_object_unhonoured'],
     ['operational.json-schema-format', '$.text.format.type', 'provider.degradation.output.json_schema_unhonoured'],
+    ['operational.json-schema-enforcement', '$.text.format.schema', 'provider.degradation.output.json_schema_unhonoured'],
   ] as const).map(([semanticFeatureId, canonicalPath, reportCode], index): Rule => ({ degradationId: `fixture-forward-${index}`, when: { semanticFeatureId, canonicalPath },
     action: 'forward_unhonoured', semanticClass: 'operational', resultContract: { kind: 'reported-degradation', reportCode } }));
   const compileWith = (rules: Readonly<Record<string, readonly Rule[]>>) => compileProviderConfiguration({
@@ -1222,9 +1263,9 @@ test('canonical JSON rejects non-I-JSON runtime shapes', () => {
   cyclic.self = cyclic;
   assert.throws(() => canonicalJson(cyclic as never), /cycles/);
   const accessor = Object.defineProperty({}, 'value', { enumerable: true, get: () => 1 });
-  assert.throws(() => canonicalJson(accessor as never), /accessors/);
+  assert.throws(() => canonicalJson(accessor), /accessors/);
   const hidden = Object.defineProperty({}, 'hidden', { enumerable: false, value: 1 });
-  assert.throws(() => canonicalJson(hidden as never), /hidden properties/);
+  assert.throws(() => canonicalJson(hidden), /hidden properties/);
 });
 
 
@@ -1650,7 +1691,7 @@ describe('provider-managed fallback catalogue relations', () => {
       domains: new Map(input.behaviorContractRegistry.parameterDomains.map((domain) => [domain.parameterDomainId, domain])) };
     const group = input.tenantConfiguration.deploymentGroups.find((candidate) => candidate.groupId === FALLBACK_GROUP_ID)!;
     const members = group.deploymentIds.map((id) => input.tenantConfiguration.deployments.find((deployment) => deployment.deploymentId === id)!.behaviorSelections.find((operation) => operation.operationId === group.operationId)!.bindings);
-    // Different member target sets no longer refuse: the Group offers their union.
+    // Members may have different target sets: the Group offers their union.
     const authority = providerManagedFallbackAuthority(group.behaviorSelections, members, registry);
     assert.deepEqual(authority.targetModelIds, ['fixture/fixture-anthropic-fallback-target', 'fixture/fixture-anthropic-adaptive', 'fixture-third-target'].map((id) => id === 'fixture-third-target' ? id : fallbackModelId(id)).sort());
     assert.ok(authority.bindings.some((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID));
@@ -1837,12 +1878,6 @@ test('published package tarball excludes tests and fixture helpers', () => {
   }
 });
 describe('reviewed degradation authority', () => {
-  const tuples = [
-    ['operational.parallel-tool-calls-false', '$.parallelToolCalls', 'provider.degradation.tools.parallel_false_unhonoured'],
-    ['operational.json-object-format', '$.text.format.type', 'provider.degradation.output.json_object_unhonoured'],
-    ['operational.json-schema-format', '$.text.format.type', 'provider.degradation.output.json_schema_unhonoured'],
-    ['operational.stop-sequences', '$.stop', 'provider.degradation.output.stop_sequences_unhonoured'],
-  ] as const;
   function source() {
     return {
       catalogue: fixtureCatalogue(), tenantConfiguration: fixtureTenant(), adapterRegistry: fixtureAdapterRegistry(),
@@ -1852,7 +1887,7 @@ describe('reviewed degradation authority', () => {
   }
   function seal<T extends { revision: string; contentDigest: string; revisionInputs: object }>(domain: string, value: T): T {
     const { revision: _revision, contentDigest: _digest, ...body } = value;
-    return sealArtifact(domain, body as never) as T;
+    return sealArtifact(domain, body as never);
   }
   function compile(input: ReturnType<typeof source>) {
     return compileProviderConfiguration({ ...input,
@@ -1900,13 +1935,11 @@ describe('reviewed degradation authority', () => {
       else policy.defaultMode = defaultMode;
       const operation = compile(input).deployments[0]!.operations[0]!;
       assert.equal(operation.reviewedDegradationApprovals?.length, 1);
-      assert.deepEqual(operation.fidelityAdmission, { defaultMode: 'strict', requestModes: ['strict', 'best_effort'], degradationDecisions: operation.reviewedDegradationApprovals });
+      assert.deepEqual(operation.fidelityAdmission, { defaultMode: defaultMode ?? 'best_effort', requestModes: ['strict', 'best_effort'], degradationDecisions: operation.reviewedDegradationApprovals });
       input.tenantConfiguration.fidelityPolicies = [{ policyId: policy.policyId, policyVersion: policy.policyVersion, mode: 'strict' }];
       assert.equal(compile(input).deployments[0]!.operations[0]!.reviewedDegradationApprovals, undefined);
     }
   });
-  for (const [semanticFeatureId, canonicalPath, reportCode] of tuples) {
-  }
   it('rejects resealed full-tuple forgeries, empty lists, extras, duplicates and noncanonical order', () => {
     const input = source();
     input.adapterRegistry.manifests.find((manifest) => manifest.adapterId === 'openai-adapter')!.operations[0]!.reportCarriers.push({
@@ -1959,7 +1992,7 @@ describe('reviewed degradation authority', () => {
     assert.deepEqual(singleWireOperation(compiled.deploymentGroups.find((candidate) => candidate.groupId === group.groupId)!).fidelityAdmission.degradationDecisions, retained);
     input.tenantConfiguration.fidelityPolicies.push({ policyId: 'no-reviewed-loss', policyVersion: 'fidelity-admission-policy.v1', mode: 'strict' });
     sibling.fidelityPolicyId = 'no-reviewed-loss';
-    // A strict sibling no longer narrows the Group: it keeps its best-effort
+    // A strict sibling does not narrow the Group: it keeps its best-effort
     // member's permissions, and the engine skips the sibling for a request
     // that needs them.
     const widened = compileFallbackFixture(input).deploymentGroups.find((candidate) => candidate.groupId === group.groupId)!;

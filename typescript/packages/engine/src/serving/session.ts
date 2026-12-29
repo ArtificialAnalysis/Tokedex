@@ -1,21 +1,27 @@
 import { openSearches, searchKey, SearchReplay } from '../continuation/search-replay.js';
-import { fidelityReportWarranted } from '../dialects/fidelity.js';
+import { isSchemaFailure } from '@tokedex/codecs/anthropic';
+import { fidelityReportWarranted } from '../admission/fidelity.js';
+import { answerEncodingError } from '../admission/unrequested-output.js';
 import { cancelledRequest, whileActive } from '@tokedex/core/internal/cancellation';
 import { publicJson } from '@tokedex/codecs/internal/public-wire';
 import { withInlineDataUrls } from '@tokedex/codecs/internal/input-modalities';
 import type { CanonicalResponseRequest, FidelityDecision, InputItem, JsonValue, ModelInvocationResult } from '@tokedex/core/ir';
 import type {
-  CompiledExecutionContext,
   CompiledInputTokenCount,
+} from '../groups/approved-groups.js';
+import type {
+  CompiledExecutionContext,
   CompiledExposureScope,
   CompiledProjectedStreamEvent,
   CompiledPublicAddress,
-  CompiledServingReceipt,
-} from '../catalogue/compiled-groups.js';
+} from '../host/execution-context.js';
+import { receiptMember, type CompiledServingReceipt } from '../contracts/receipts.js';
 import {
   MAX_RESPONSE_CONTINUATION_RECORD_BYTES,
   ResponseContinuationCapacityError,
   ResponseContinuationStoreUnavailableError,
+} from '../continuation/response-store-limits.js';
+import {
   responseContinuationInputExceedsRecord,
   type ReservableResponseContinuationStore,
   type ResponseContinuationWriteReservation,
@@ -23,7 +29,7 @@ import {
 } from '../continuation/response-store.js';
 import { projectStoredCanonicalResponse, withoutOpaqueContentReplayState } from '../continuation/stored-response-projection.js';
 import type { CompiledEngine } from '../engine.js';
-import { GatewayError } from '../errors.js';
+import { GatewayError } from '../contracts/errors.js';
 import {
   canonicalResponseHistory,
   canonicalResponseHistoryRecord,
@@ -38,7 +44,7 @@ import {
 } from './continuation.js';
 import type { DialectBinding, DialectRoutePlan } from './dialect-bindings.js';
 import type { CompiledRouteTarget } from './target.js';
-import { snapshotProviderConfinement, type ProviderConfinementLayer } from '../provider-confinement.js';
+import { snapshotProviderConfinement, type ProviderConfinementLayer } from '../contracts/provider-confinement.js';
 
 // One compiled turn as every host serves it, once the host has authenticated,
 // decoded and resolved the request: how the turn continues, its stored turn,
@@ -87,6 +93,8 @@ export interface CompiledServingInput {
   readonly binding: DialectBinding;
   readonly address: CompiledPublicAddress;
   readonly target: CompiledRouteTarget;
+  /** The same declarations compiled for the other output-limit choice. Only canonical history can cross APIs. */
+  readonly pairedTarget?: CompiledRouteTarget | undefined;
   /** Decoded, with the caller's fidelity policy applied. */
   readonly request: CanonicalResponseRequest;
   /** The continuation owner: stored turns are read and written under it. */
@@ -157,7 +165,7 @@ export interface CompiledServingSession {
   readonly fidelityDecision: () => FidelityDecision | undefined;
 }
 
-type PersistedResponse = { readonly id: string; readonly providerResponseId?: string | null; readonly output?: readonly InputItem[] };
+type PersistedResponse = { readonly termination?: { readonly nativeReason?: string | null } | null; readonly id: string; readonly providerResponseId?: string | null; readonly output?: readonly InputItem[] };
 
 /**
  * Opens a compiled turn: chooses how it continues, loads the stored turn it
@@ -205,7 +213,8 @@ export async function serveCompiled(input: CompiledServingInput): Promise<Compil
       requiredServingReceipt = handle.receipt;
       request = { ...request, previousResponseId: handle.nativeResponseId };
     } else {
-      const prior = canonicalResponseHistory(stored, now, owner, root, request.previousResponseId);
+      const prior = canonicalResponseHistory(stored, now, owner, root, request.previousResponseId,
+        input.pairedTarget === undefined ? undefined : continuationRoot(input.pairedTarget));
       if (prior === undefined) throw refusal({ kind: 'previous-response-not-found', policy: 'canonical' });
       requiredServingReceipt = prior.receipt;
       const { previousResponseId: _previousResponseId, ...statelessRequest } = request;
@@ -331,13 +340,28 @@ export async function serveCompiled(input: CompiledServingInput): Promise<Compil
 
   // A ModelGroup's serving candidate decides how its turn is stored. Its
   // admitted row is enough, and reading current availability would probe the
-  // credentials of providers this caller excludes.
-  const servingGroup = () => receipt === undefined ? undefined : plan.admittedGroup(
-    receipt.kind === 'provider-managed' ? receipt.dispatch.groupId : receipt.serving.groupId);
+  // credentials of providers this caller excludes. The plan holds only its own
+  // configuration's Groups; a router's custom member is among its candidates.
+  const servingGroup = () => {
+    if (receipt === undefined) return undefined;
+    const { groupId } = receiptMember(receipt);
+    return plan.admittedGroup(groupId)
+      ?? (target.kind === 'model-group' ? target.candidates.find((candidate) => candidate.groupId === groupId) : undefined);
+  };
   const servingPolicy = (): ContinuationPolicy | undefined => {
     if (continuation !== 'model-group') return continuation;
     const serving = servingGroup();
     return serving === undefined ? undefined : continuationPolicy(serving, binding);
+  };
+  const encode = (result: ModelInvocationResult) => {
+    try {
+      return binding.codec.encode(result, request.model, request,
+        request.include?.includes('reasoning.encrypted_content') ? servingGroup()?.clientProfile?.providerDialectIds[0] : undefined);
+    } catch (error) {
+      const serving = receipt === undefined ? undefined : receiptMember(receipt).deploymentId;
+      const provider = engine.deploymentProfiles().find(({ deploymentId }) => deploymentId === serving)?.providerId;
+      throw answerEncodingError(error, request, result.responses.flatMap(({ output }) => output), provider ?? 'provider');
+    }
   };
   const commit = async (record: StoredResponseContinuation): Promise<void> => {
     try {
@@ -359,7 +383,7 @@ export async function serveCompiled(input: CompiledServingInput): Promise<Compil
     if (policy === 'canonical') {
       const record = canonicalResponseHistoryRecord({
         now, ttlMs, owner, root, receipt, input: replayable(request.input),
-        response: response?.output === undefined ? undefined : { id: response.id, output: response.output },
+        response: response?.output === undefined ? undefined : { id: response.id, output: isSchemaFailure(response.termination?.nativeReason) ? [] : response.output },
       });
       if (record === undefined) throw refusal({ kind: 'missing-serving-handle', policy, stage: 'commit' });
       await commit(record);
@@ -394,11 +418,8 @@ export async function serveCompiled(input: CompiledServingInput): Promise<Compil
         // A canonical record is committed before the response is encoded, so
         // the body can name the stored turn; a native handle only after it.
         const record = servingPolicy() === 'canonical' && persists ? await persist(nativeResult.responses[0]) : undefined;
-        const publicResult = record === undefined ? withoutOpaqueContentReplayState(projected) : projectStoredCanonicalResponse(nativeResult, record);
-        const body = publicJson(finalizeNativeResponseObject === undefined
-          ? binding.codec.encode(publicResult, request.model, request,
-            request.include?.includes('reasoning.encrypted_content') ? servingGroup()?.clientProfile?.providerDialectIds[0] : undefined)
-          : await finalizeNativeResponseObject(publicResult));
+        const publicResult = record === undefined || isSchemaFailure(nativeResult.responses[0]?.termination?.nativeReason) ? withoutOpaqueContentReplayState(projected) : projectStoredCanonicalResponse(nativeResult, record);
+        const body = publicJson(finalizeNativeResponseObject === undefined ? encode(publicResult) : await finalizeNativeResponseObject(publicResult));
         if (record === undefined) await persist(nativeResult.responses[0]);
         return Object.freeze({ get json() { return JSON.stringify(body); }, body, publicResult, nativeResult, finalized: finalizeNativeResponseObject !== undefined });
       } catch (error) {

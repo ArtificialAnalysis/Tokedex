@@ -108,7 +108,91 @@
                     "const": "function"
                   },
                   "function": {
-                    "$ref": "#/$defs/Omit"
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "parameters": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "$ref": "#/$defs/Readonly"
+                          }
+                        ]
+                      },
+                      "strict": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "const": false
+                          },
+                          {
+                            "const": true
+                          }
+                        ]
+                      },
+                      "output_schema": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "$ref": "#/$defs/Readonly"
+                          }
+                        ]
+                      },
+                      "allowed_callers": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      },
+                      "defer_loading": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "const": false
+                          },
+                          {
+                            "const": true
+                          }
+                        ]
+                      },
+                      "cache_control": {
+                        "$ref": "#/$defs/CacheControl"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "cache_control": {
+                    "$ref": "#/$defs/CacheControl"
                   }
                 },
                 "required": [
@@ -133,13 +217,16 @@
                         "type": "string"
                       },
                       "format": {
-                        "$ref": "#/$defs/Readonly"
+                        "$ref": "#/$defs/Readonly2"
                       }
                     },
                     "required": [
                       "name"
                     ],
                     "additionalProperties": false
+                  },
+                  "cache_control": {
+                    "$ref": "#/$defs/CacheControl"
                   }
                 },
                 "required": [
@@ -323,7 +410,7 @@
                   "const": "json_schema"
                 },
                 "json_schema": {
-                  "$ref": "#/$defs/Omit2"
+                  "$ref": "#/$defs/Omit"
                 }
               },
               "required": [
@@ -389,7 +476,7 @@
               "type": "null"
             },
             {
-              "$ref": "#/$defs/Readonly2"
+              "$ref": "#/$defs/Readonly3"
             }
           ]
         },
@@ -444,6 +531,9 @@
         "usage": {
           "$ref": "#/$defs/WireUsage"
         },
+        "x-tokedex-fidelity-v1": {
+          "$ref": "#/$defs/FidelityDecision"
+        },
         "choices": {
           "type": "array",
           "items": {
@@ -461,7 +551,7 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/$defs/Readonly3"
+                    "$ref": "#/$defs/Readonly4"
                   }
                 ]
               },
@@ -528,7 +618,6 @@
         "id",
         "created",
         "model",
-        "usage",
         "choices"
       ],
       "additionalProperties": false
@@ -661,7 +750,7 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/$defs/Readonly"
+                    "$ref": "#/$defs/Readonly2"
                   }
                 ]
               }
@@ -1165,7 +1254,7 @@
               "type": "null"
             },
             {
-              "$ref": "#/$defs/Readonly4"
+              "$ref": "#/$defs/Readonly5"
             }
           ]
         },
@@ -1187,7 +1276,7 @@
             {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Readonly"
+                "$ref": "#/$defs/Readonly2"
               }
             }
           ]
@@ -1321,7 +1410,7 @@
                   "type": "string"
                 },
                 "variables": {
-                  "$ref": "#/$defs/Readonly5"
+                  "$ref": "#/$defs/Readonly6"
                 }
               },
               "required": [
@@ -1337,7 +1426,7 @@
               "type": "null"
             },
             {
-              "$ref": "#/$defs/Readonly"
+              "$ref": "#/$defs/Readonly2"
             }
           ]
         }
@@ -1423,7 +1512,14 @@
                     "type": "string"
                   },
                   "caller": {
-                    "$ref": "#/$defs/Readonly"
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/Readonly2"
+                      }
+                    ]
                   },
                   "extra_content": {
                     "type": "object",
@@ -1478,6 +1574,16 @@
                         "items": {
                           "$ref": "#/$defs/ResponsePart"
                         }
+                      }
+                    ]
+                  },
+                  "caller": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/Readonly2"
                       }
                     ]
                   },
@@ -1597,6 +1703,16 @@
                   "namespace": {
                     "type": "string"
                   },
+                  "caller": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/Readonly2"
+                      }
+                    ]
+                  },
                   "status": {
                     "type": "string"
                   }
@@ -1632,6 +1748,16 @@
                         "items": {
                           "$ref": "#/$defs/ResponsePart"
                         }
+                      }
+                    ]
+                  },
+                  "caller": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/Readonly2"
                       }
                     ]
                   },
@@ -1693,13 +1819,13 @@
                             "annotations": {
                               "type": "array",
                               "items": {
-                                "$ref": "#/$defs/Readonly"
+                                "$ref": "#/$defs/Readonly2"
                               }
                             },
                             "logprobs": {
                               "type": "array",
                               "items": {
-                                "$ref": "#/$defs/Readonly"
+                                "$ref": "#/$defs/Readonly2"
                               }
                             }
                           },
@@ -1840,7 +1966,7 @@
                       "type": "number"
                     },
                     "cache_write_tokens_details": {
-                      "$ref": "#/$defs/Readonly2"
+                      "$ref": "#/$defs/Readonly3"
                     }
                   },
                   "additionalProperties": false
@@ -2169,7 +2295,7 @@
             {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Readonly"
+                "$ref": "#/$defs/Readonly2"
               }
             }
           ]
@@ -2381,7 +2507,7 @@
               "type": "null"
             },
             {
-              "$ref": "#/$defs/Readonly4"
+              "$ref": "#/$defs/Readonly5"
             }
           ]
         },
@@ -2505,7 +2631,7 @@
                   "type": "string"
                 },
                 "variables": {
-                  "$ref": "#/$defs/Readonly5"
+                  "$ref": "#/$defs/Readonly6"
                 }
               },
               "required": [
@@ -2521,7 +2647,7 @@
               "type": "null"
             },
             {
-              "$ref": "#/$defs/Readonly"
+              "$ref": "#/$defs/Readonly2"
             }
           ]
         }
@@ -2632,7 +2758,7 @@
             "logprobs": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Readonly"
+                "$ref": "#/$defs/Readonly2"
               }
             },
             "x-tokedex-fidelity-v1": {
@@ -2685,7 +2811,7 @@
             "logprobs": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Readonly"
+                "$ref": "#/$defs/Readonly2"
               }
             },
             "x-tokedex-fidelity-v1": {
@@ -2949,7 +3075,14 @@
                       "type": "string"
                     },
                     "caller": {
-                      "$ref": "#/$defs/Readonly"
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/$defs/Readonly2"
+                        }
+                      ]
                     },
                     "extra_content": {
                       "type": "object",
@@ -3004,6 +3137,16 @@
                           "items": {
                             "$ref": "#/$defs/ResponsePart"
                           }
+                        }
+                      ]
+                    },
+                    "caller": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/$defs/Readonly2"
                         }
                       ]
                     },
@@ -3123,6 +3266,16 @@
                     "namespace": {
                       "type": "string"
                     },
+                    "caller": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/$defs/Readonly2"
+                        }
+                      ]
+                    },
                     "status": {
                       "type": "string"
                     }
@@ -3158,6 +3311,16 @@
                           "items": {
                             "$ref": "#/$defs/ResponsePart"
                           }
+                        }
+                      ]
+                    },
+                    "caller": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/$defs/Readonly2"
                         }
                       ]
                     },
@@ -3219,13 +3382,13 @@
                               "annotations": {
                                 "type": "array",
                                 "items": {
-                                  "$ref": "#/$defs/Readonly"
+                                  "$ref": "#/$defs/Readonly2"
                                 }
                               },
                               "logprobs": {
                                 "type": "array",
                                 "items": {
-                                  "$ref": "#/$defs/Readonly"
+                                  "$ref": "#/$defs/Readonly2"
                                 }
                               }
                             },
@@ -3463,7 +3626,7 @@
               "type": "number"
             },
             "annotation": {
-              "$ref": "#/$defs/Readonly"
+              "$ref": "#/$defs/Readonly2"
             },
             "x-tokedex-fidelity-v1": {
               "$ref": "#/$defs/FidelityDecision"
@@ -3919,7 +4082,7 @@
                     "type": "string"
                   },
                   "input_schema": {
-                    "$ref": "#/$defs/Readonly6"
+                    "$ref": "#/$defs/Readonly"
                   },
                   "strict": {
                     "type": "boolean"
@@ -3973,6 +4136,9 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "cache_control": {
+                    "$ref": "#/$defs/CacheControl"
                   }
                 },
                 "required": [
@@ -4007,7 +4173,7 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/$defs/Readonly"
+                    "$ref": "#/$defs/Readonly2"
                   }
                 ]
               }
@@ -4168,7 +4334,7 @@
                   "const": "json_schema"
                 },
                 "schema": {
-                  "$ref": "#/$defs/Readonly6"
+                  "$ref": "#/$defs/Readonly"
                 }
               },
               "required": [
@@ -4186,7 +4352,7 @@
               "type": "null"
             },
             {
-              "$ref": "#/$defs/Readonly4"
+              "$ref": "#/$defs/Readonly5"
             }
           ]
         },
@@ -4201,7 +4367,7 @@
                 "edits": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/$defs/Readonly"
+                    "$ref": "#/$defs/Readonly2"
                   }
                 }
               },
@@ -4279,7 +4445,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Readonly"
+              "$ref": "#/$defs/Readonly2"
             }
           ]
         },
@@ -4356,7 +4522,7 @@
               "type": "null"
             },
             {
-              "$ref": "#/$defs/Readonly"
+              "$ref": "#/$defs/Readonly2"
             }
           ]
         },
@@ -4366,7 +4532,7 @@
               "type": "null"
             },
             {
-              "$ref": "#/$defs/Readonly"
+              "$ref": "#/$defs/Readonly2"
             }
           ]
         },
@@ -4381,7 +4547,7 @@
                 "applied_edits": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/$defs/Readonly"
+                    "$ref": "#/$defs/Readonly2"
                   }
                 }
               },
@@ -4398,7 +4564,7 @@
               "type": "null"
             },
             {
-              "$ref": "#/$defs/Readonly"
+              "$ref": "#/$defs/Readonly2"
             }
           ]
         },
@@ -4408,7 +4574,7 @@
               "type": "null"
             },
             {
-              "$ref": "#/$defs/Readonly"
+              "$ref": "#/$defs/Readonly2"
             }
           ]
         }
@@ -4545,7 +4711,7 @@
                       "const": "citations_delta"
                     },
                     "citation": {
-                      "$ref": "#/$defs/Readonly"
+                      "$ref": "#/$defs/Readonly2"
                     }
                   },
                   "required": [
@@ -4615,7 +4781,7 @@
                       "type": "null"
                     },
                     {
-                      "$ref": "#/$defs/Readonly"
+                      "$ref": "#/$defs/Readonly2"
                     }
                   ]
                 },
@@ -4625,7 +4791,7 @@
                       "type": "null"
                     },
                     {
-                      "$ref": "#/$defs/Readonly"
+                      "$ref": "#/$defs/Readonly2"
                     }
                   ]
                 }
@@ -4653,7 +4819,7 @@
                     "applied_edits": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/$defs/Readonly"
+                        "$ref": "#/$defs/Readonly2"
                       }
                     }
                   },
@@ -4855,7 +5021,7 @@
                     "type": "string"
                   },
                   "input_schema": {
-                    "$ref": "#/$defs/Readonly6"
+                    "$ref": "#/$defs/Readonly"
                   },
                   "strict": {
                     "type": "boolean"
@@ -4909,6 +5075,9 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "cache_control": {
+                    "$ref": "#/$defs/CacheControl"
                   }
                 },
                 "required": [
@@ -5050,7 +5219,7 @@
                 "edits": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/$defs/Readonly"
+                    "$ref": "#/$defs/Readonly2"
                   }
                 }
               },
@@ -5090,7 +5259,7 @@
                   "const": "json_schema"
                 },
                 "schema": {
-                  "$ref": "#/$defs/Readonly6"
+                  "$ref": "#/$defs/Readonly"
                 }
               },
               "required": [
@@ -5125,7 +5294,7 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/$defs/Readonly"
+                    "$ref": "#/$defs/Readonly2"
                   }
                 ]
               }
@@ -5233,7 +5402,7 @@
                               "type": "null"
                             },
                             {
-                              "$ref": "#/$defs/Readonly6"
+                              "$ref": "#/$defs/Readonly"
                             }
                           ]
                         },
@@ -5243,7 +5412,7 @@
                               "type": "null"
                             },
                             {
-                              "$ref": "#/$defs/Readonly6"
+                              "$ref": "#/$defs/Readonly"
                             }
                           ]
                         }
@@ -5264,7 +5433,7 @@
                 "type": "object",
                 "properties": {
                   "googleSearch": {
-                    "$ref": "#/$defs/Readonly"
+                    "$ref": "#/$defs/Readonly2"
                   }
                 },
                 "required": [
@@ -5362,7 +5531,7 @@
                   {
                     "type": "array",
                     "items": {
-                      "$ref": "#/$defs/Readonly6"
+                      "$ref": "#/$defs/Readonly"
                     }
                   }
                 ]
@@ -5373,7 +5542,7 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/$defs/Readonly6"
+                    "$ref": "#/$defs/Readonly"
                   }
                 ]
               },
@@ -5393,7 +5562,7 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/$defs/Readonly6"
+                    "$ref": "#/$defs/Readonly"
                   }
                 ]
               },
@@ -5403,7 +5572,7 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/$defs/Readonly6"
+                    "$ref": "#/$defs/Readonly"
                   }
                 ]
               },
@@ -5423,7 +5592,7 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/$defs/Readonly6"
+                    "$ref": "#/$defs/Readonly"
                   }
                 ]
               },
@@ -5451,7 +5620,7 @@
           "type": "string"
         },
         "usageMetadata": {
-          "$ref": "#/$defs/Readonly6"
+          "$ref": "#/$defs/Readonly"
         },
         "promptFeedback": {
           "anyOf": [
@@ -5459,12 +5628,12 @@
               "type": "null"
             },
             {
-              "$ref": "#/$defs/Readonly6"
+              "$ref": "#/$defs/Readonly"
             }
           ]
         },
         "modelStatus": {
-          "$ref": "#/$defs/Readonly6"
+          "$ref": "#/$defs/Readonly"
         }
       },
       "additionalProperties": false
@@ -5502,6 +5671,9 @@
             },
             "name": {
               "type": "string"
+            },
+            "cache_control": {
+              "$ref": "#/$defs/CacheControl"
             }
           },
           "required": [
@@ -5579,6 +5751,9 @@
               "items": {
                 "$ref": "#/$defs/ChatReasoningDetail"
               }
+            },
+            "cache_control": {
+              "$ref": "#/$defs/CacheControl"
             }
           },
           "required": [
@@ -5607,6 +5782,12 @@
                   }
                 }
               ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "cache_control": {
+              "$ref": "#/$defs/CacheControl"
             }
           },
           "required": [
@@ -5618,94 +5799,34 @@
         }
       ]
     },
-    "Omit": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string"
-        },
-        "description": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "type": "string"
-            }
-          ]
-        },
-        "parameters": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "$ref": "#/$defs/Readonly6"
-            }
-          ]
-        },
-        "strict": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "const": false
-            },
-            {
-              "const": true
-            }
-          ]
-        },
-        "output_schema": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "$ref": "#/$defs/Readonly6"
-            }
-          ]
-        },
-        "allowed_callers": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          ]
-        },
-        "defer_loading": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "const": false
-            },
-            {
-              "const": true
-            }
-          ]
-        }
-      },
-      "required": [
-        "name"
-      ],
-      "additionalProperties": false
-    },
     "Readonly": {
       "type": "object",
       "additionalProperties": {
         "$ref": "#/$defs/JsonValue"
       }
     },
-    "Omit2": {
+    "CacheControl": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "ephemeral"
+        },
+        "ttl": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "Readonly2": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      }
+    },
+    "Omit": {
       "type": "object",
       "properties": {
         "name": {
@@ -5728,7 +5849,7 @@
           ]
         },
         "schema": {
-          "$ref": "#/$defs/Readonly6"
+          "$ref": "#/$defs/Readonly"
         }
       },
       "required": [
@@ -5737,7 +5858,7 @@
       ],
       "additionalProperties": false
     },
-    "Readonly2": {
+    "Readonly3": {
       "type": "object",
       "additionalProperties": {
         "type": "number"
@@ -5787,7 +5908,50 @@
       ],
       "additionalProperties": false
     },
-    "Readonly3": {
+    "FidelityDecision": {
+      "type": "object",
+      "properties": {
+        "policy": {
+          "$ref": "#/$defs/FidelityPolicy"
+        },
+        "providerProfileId": {
+          "type": "string"
+        },
+        "fidelity": {
+          "anyOf": [
+            {
+              "const": "native"
+            },
+            {
+              "const": "lossless_transform"
+            },
+            {
+              "const": "lossy_transform"
+            }
+          ]
+        },
+        "degradations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FidelityDegradation"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FidelityIssue"
+          }
+        }
+      },
+      "required": [
+        "policy",
+        "providerProfileId",
+        "fidelity",
+        "degradations"
+      ],
+      "additionalProperties": false
+    },
+    "Readonly4": {
       "type": "object",
       "additionalProperties": {}
     },
@@ -5944,49 +6108,6 @@
       ],
       "additionalProperties": false
     },
-    "FidelityDecision": {
-      "type": "object",
-      "properties": {
-        "policy": {
-          "$ref": "#/$defs/FidelityPolicy"
-        },
-        "providerProfileId": {
-          "type": "string"
-        },
-        "fidelity": {
-          "anyOf": [
-            {
-              "const": "native"
-            },
-            {
-              "const": "lossless_transform"
-            },
-            {
-              "const": "lossy_transform"
-            }
-          ]
-        },
-        "degradations": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/FidelityDegradation"
-          }
-        },
-        "issues": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/FidelityIssue"
-          }
-        }
-      },
-      "required": [
-        "policy",
-        "providerProfileId",
-        "fidelity",
-        "degradations"
-      ],
-      "additionalProperties": false
-    },
     "ResponseItem": {
       "anyOf": [
         {
@@ -6017,7 +6138,14 @@
               "type": "string"
             },
             "caller": {
-              "$ref": "#/$defs/Readonly"
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/Readonly2"
+                }
+              ]
             },
             "extra_content": {
               "type": "object",
@@ -6071,6 +6199,16 @@
                   "items": {
                     "$ref": "#/$defs/ResponsePart"
                   }
+                }
+              ]
+            },
+            "caller": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/Readonly2"
                 }
               ]
             },
@@ -6188,6 +6326,16 @@
             "namespace": {
               "type": "string"
             },
+            "caller": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/Readonly2"
+                }
+              ]
+            },
             "status": {
               "type": "string"
             }
@@ -6222,6 +6370,16 @@
                   "items": {
                     "$ref": "#/$defs/ResponsePart"
                   }
+                }
+              ]
+            },
+            "caller": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/Readonly2"
                 }
               ]
             },
@@ -6280,7 +6438,7 @@
               "type": "null"
             },
             {
-              "$ref": "#/$defs/Readonly6"
+              "$ref": "#/$defs/Readonly"
             }
           ]
         },
@@ -6303,7 +6461,7 @@
               "type": "null"
             },
             {
-              "$ref": "#/$defs/Readonly6"
+              "$ref": "#/$defs/Readonly"
             }
           ]
         },
@@ -6359,7 +6517,7 @@
           "type": "string"
         },
         "headers": {
-          "$ref": "#/$defs/Readonly4"
+          "$ref": "#/$defs/Readonly5"
         }
       },
       "required": [
@@ -6646,7 +6804,7 @@
               "type": "string"
             },
             "schema": {
-              "$ref": "#/$defs/Readonly6"
+              "$ref": "#/$defs/Readonly"
             },
             "strict": {
               "anyOf": [
@@ -6674,13 +6832,13 @@
         }
       ]
     },
-    "Readonly4": {
+    "Readonly5": {
       "type": "object",
       "additionalProperties": {
         "type": "string"
       }
     },
-    "Readonly5": {
+    "Readonly6": {
       "type": "object",
       "additionalProperties": {
         "$ref": "#/$defs/JsonValue"
@@ -6859,13 +7017,13 @@
             "annotations": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Readonly"
+                "$ref": "#/$defs/Readonly2"
               }
             },
             "logprobs": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Readonly"
+                "$ref": "#/$defs/Readonly2"
               }
             }
           },
@@ -7030,7 +7188,10 @@
               "const": "web_search"
             },
             "input": {
-              "$ref": "#/$defs/Readonly"
+              "$ref": "#/$defs/Readonly2"
+            },
+            "cache_control": {
+              "$ref": "#/$defs/CacheControl"
             },
             "caller": {
               "type": "object",
@@ -7061,6 +7222,9 @@
             },
             "tool_use_id": {
               "type": "string"
+            },
+            "cache_control": {
+              "$ref": "#/$defs/CacheControl"
             },
             "caller": {
               "type": "object",
@@ -7187,7 +7351,7 @@
               "type": "string"
             },
             "input": {
-              "$ref": "#/$defs/Readonly"
+              "$ref": "#/$defs/Readonly2"
             },
             "signature": {
               "type": "string"
@@ -7255,7 +7419,7 @@
                   "type": "null"
                 },
                 {
-                  "$ref": "#/$defs/Readonly"
+                  "$ref": "#/$defs/Readonly2"
                 }
               ]
             }
@@ -7738,7 +7902,7 @@
         "citations": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Readonly"
+            "$ref": "#/$defs/Readonly2"
           }
         }
       },
@@ -7747,27 +7911,6 @@
         "text"
       ],
       "additionalProperties": false
-    },
-    "CacheControl": {
-      "type": "object",
-      "properties": {
-        "type": {
-          "const": "ephemeral"
-        },
-        "ttl": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "type"
-      ],
-      "additionalProperties": false
-    },
-    "Readonly6": {
-      "type": "object",
-      "additionalProperties": {
-        "$ref": "#/$defs/JsonValue"
-      }
     },
     "MessageFallback": {
       "type": "object",
@@ -7970,7 +8113,10 @@
               "const": "web_search"
             },
             "input": {
-              "$ref": "#/$defs/Readonly"
+              "$ref": "#/$defs/Readonly2"
+            },
+            "cache_control": {
+              "$ref": "#/$defs/CacheControl"
             },
             "caller": {
               "type": "object",
@@ -8001,6 +8147,9 @@
             },
             "tool_use_id": {
               "type": "string"
+            },
+            "cache_control": {
+              "$ref": "#/$defs/CacheControl"
             },
             "caller": {
               "type": "object",
@@ -8127,7 +8276,7 @@
               "type": "string"
             },
             "input": {
-              "$ref": "#/$defs/Readonly"
+              "$ref": "#/$defs/Readonly2"
             },
             "signature": {
               "type": "string"
@@ -8195,7 +8344,7 @@
                   "type": "null"
                 },
                 {
-                  "$ref": "#/$defs/Readonly"
+                  "$ref": "#/$defs/Readonly2"
                 }
               ]
             }
@@ -8857,10 +9006,10 @@
           "type": "string"
         },
         "responseSchema": {
-          "$ref": "#/$defs/Readonly6"
+          "$ref": "#/$defs/Readonly"
         },
         "responseJsonSchema": {
-          "$ref": "#/$defs/Readonly6"
+          "$ref": "#/$defs/Readonly"
         },
         "responseModalities": {
           "type": "array",
@@ -8995,6 +9144,9 @@
             },
             "text": {
               "type": "string"
+            },
+            "cache_control": {
+              "$ref": "#/$defs/CacheControl"
             }
           },
           "required": [
@@ -9084,42 +9236,6 @@
         "id",
         "type",
         "custom"
-      ],
-      "additionalProperties": false
-    },
-    "WireToolCall": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "type": {
-          "const": "function"
-        },
-        "function": {
-          "type": "object",
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "arguments": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "name",
-            "arguments"
-          ],
-          "additionalProperties": false
-        },
-        "extra_content": {
-          "$ref": "#/$defs/ToolCallSignatureExtra"
-        }
-      },
-      "required": [
-        "id",
-        "type",
-        "function"
       ],
       "additionalProperties": false
     },
@@ -9225,6 +9341,42 @@
         "path",
         "feature",
         "fidelity"
+      ],
+      "additionalProperties": false
+    },
+    "WireToolCall": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "function"
+        },
+        "function": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "arguments": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "arguments"
+          ],
+          "additionalProperties": false
+        },
+        "extra_content": {
+          "$ref": "#/$defs/ToolCallSignatureExtra"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "function"
       ],
       "additionalProperties": false
     },
@@ -9391,7 +9543,7 @@
                   "const": "json_schema"
                 },
                 "schema": {
-                  "$ref": "#/$defs/Readonly6"
+                  "$ref": "#/$defs/Readonly"
                 }
               },
               "required": [
@@ -9560,7 +9712,7 @@
                   "type": "string"
                 },
                 "args": {
-                  "$ref": "#/$defs/Readonly6"
+                  "$ref": "#/$defs/Readonly"
                 }
               },
               "required": [
@@ -9590,7 +9742,7 @@
                   "type": "string"
                 },
                 "response": {
-                  "$ref": "#/$defs/Readonly6"
+                  "$ref": "#/$defs/Readonly"
                 }
               },
               "required": [
@@ -9641,27 +9793,6 @@
           "const": "original"
         }
       ]
-    },
-    "ToolCallSignatureExtra": {
-      "type": "object",
-      "properties": {
-        "google": {
-          "type": "object",
-          "properties": {
-            "thought_signature": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "thought_signature"
-          ],
-          "additionalProperties": false
-        }
-      },
-      "required": [
-        "google"
-      ],
-      "additionalProperties": false
     },
     "FidelityDegradationAction": {
       "anyOf": [
@@ -9751,6 +9882,27 @@
           "const": "unsupported"
         }
       ]
+    },
+    "ToolCallSignatureExtra": {
+      "type": "object",
+      "properties": {
+        "google": {
+          "type": "object",
+          "properties": {
+            "thought_signature": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "thought_signature"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "google"
+      ],
+      "additionalProperties": false
     },
     "GeminiVideoMetadata": {
       "type": "object",

@@ -1,5 +1,6 @@
 import type { CanonicalResponseRequest, InputItem } from '@tokedex/core/ir';
-import type { CompiledGroupRoute, CompiledServingReceipt } from '../catalogue/compiled-groups.js';
+import type { CompiledGroupRoute } from '../host/inventory-types.js';
+import type { CompiledServingReceipt } from '../contracts/receipts.js';
 import type { StoredResponseContinuation } from '../continuation/response-store.js';
 import type { DialectBinding } from './dialect-bindings.js';
 import type { CompiledRouteTarget } from './target.js';
@@ -132,8 +133,21 @@ export function canonicalResponseHistory(
   owner: string,
   root: ContinuationRoot,
   responseId: string,
+  paired?: ContinuationRoot,
 ): { readonly history: readonly InputItem[]; readonly receipt: CompiledServingReceipt } | undefined {
   const stored = record?.compiledCanonicalHistory;
+  // Verify the original record against the exact sibling configuration. Only
+  // rebind the receipt for the same Group and deployment within this declaration.
+  if (paired && stored && stored.configurationContentDigest !== root.configurationContentDigest
+    && paired.tenantId === root.tenantId && paired.publicModelId === root.publicModelId && paired.modelGroupId === root.modelGroupId) {
+    const prior = canonicalResponseHistory(record, now, owner, paired, responseId);
+    const destination = root.groups.find((candidate) => candidate.groupId === stored.groupId);
+    if (!prior || !destination || destination.continuationPolicyId !== 'canonical-history'
+      || destination.clientDialectId !== prior.receipt.root.clientDialectId || !destination.deploymentIds.includes(stored.deploymentId)) return undefined;
+    return { history: prior.history, receipt: continuationReceipt(root, destination, {
+      ...stored, configurationRevision: root.configurationRevision, configurationContentDigest: root.configurationContentDigest,
+    }, record?.credentialAffinity) };
+  }
   const group = stored === undefined ? undefined : root.groups.find((candidate) => candidate.groupId === stored.groupId);
   if (record === undefined || stored === undefined || group === undefined || record.responseId !== responseId || record.ownerKey !== owner
     || record.expiresAt <= now() || stored.tenantId !== root.tenantId

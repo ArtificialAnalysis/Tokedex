@@ -113,7 +113,7 @@ describe('access-token: carriers', () => {
       assert.equal(bearer, token);
       // x-api-key and x-goog-api-key carry the bare token through the same check.
       assert.equal(isGatewayCredentialToken(token), true);
-      assert.notEqual(parseAccessToken(bearer!, [type]), null);
+      assert.notEqual(parseAccessToken(bearer, [type]), null);
     }
   });
 });

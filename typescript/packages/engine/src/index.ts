@@ -12,8 +12,8 @@
 // No HTTP framework, no `node:` modules, no authentication, no persistence
 // implementations. State reaches the engine through port interfaces.
 
-export * from './errors.js';
-export { providerAllowed, type ProviderConfinementLayer } from './provider-confinement.js';
+export * from './contracts/errors.js';
+export { providerAllowed, type ProviderConfinementLayer } from './contracts/provider-confinement.js';
 export {
   PROVIDER_ORDER_HEADER,
   PROVIDER_PIN_HEADER,
@@ -34,11 +34,11 @@ export {
   sameProviderOrder,
   withoutRequestProviderLayer,
   type ProviderIdListHeader,
-} from './provider-pin.js';
-export * from './public-errors.js';
-export * from './public-error-mapping.js';
-export * from './config/provider-kinds.js';
-export * from './router/index.js';
+} from './groups/provider-pin.js';
+export * from './contracts/public-errors.js';
+export * from './serving/public-error-mapping.js';
+export * from './contracts/provider-kinds.js';
+export * from './credentials/health/index.js';
 export * from './execution/index.js';
 export * from './continuation/index.js';
 export * from './files/provider-file-account.js';
@@ -46,7 +46,6 @@ export * from './files/provider-file-uris.js';
 export * from './serving/index.js';
 export {
   CompiledAdapterBinding,
-  CompiledBindingError,
   approvedCompiledRequestGuard,
   assertInstalledOperationTuple,
   compileCatalogueAdapterBindings,
@@ -56,7 +55,6 @@ export {
   type CompiledAuthenticationResolver,
   type CompiledCredentialCandidate,
   type CompiledCredentialCandidates,
-  type CompiledServingKey,
   type CompiledKeyStrategy,
   type CompiledSlotResolver,
   resolveCompiledEndpoint,
@@ -65,30 +63,108 @@ export {
   type TrustedAdapterImplementation,
   type TrustedAdapterRegistry,
   type TrustedBindingBehaviorRegistry,
-} from './catalogue/compiled-bindings.js';
+} from './bindings/compiled-bindings.js';
+export { CompiledBindingError } from './bindings/binding-error.js';
 export {
-  NativeFallbackCustodyCeilingError, NativeWitnessCapacityError,
-  compiledDiscoveryRows, compiledModelDetail, compiledModelRouting, type CompiledModelProvider, type CompiledModelRouting, compiledGoogleModels, type CompiledGoogleModel, autoCompactTokenLimit, CompiledTargetPermissionError, CompiledProviderExcludedError, CompiledProviderConfinementError, CompiledProviderNotServedError, type CompiledProviderNotServedReason, type CompiledDeploymentProfile, CompiledPublicGroup, CompiledPublicModelGroup,
-  compiledModelGroupCandidates, modelGroupProviderLayers, COMPILED_GROUP_PUBLIC_REASONS, CompiledFidelityRefusal, CompiledGroupError,
-  admitCompiledGroups, CompiledInputModalityRefusal, compiledRequestBehaviorBindings,
-  compiledRequestDecisionRelevant, compiledGroupDefaultEffortRequest, admittedFidelityPolicy, TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
-  CompiledGroupConfiguration, CompiledGroupEngine, isCompiledGroupError,
-  type TrustedProjectionImplementation, type TrustedPreparedRequest, type TrustedStreamProjection,
-  type CompiledProjectedStreamEvent, type TrustedProjectionRegistry, type TrustedRoutingStrategyRegistry,
-  type TrustedModelGroupStrategyRegistry, type TrustedModelMetadata, type TrustedBehaviorRegistry,
-  type CompiledPublicAddress, type CompiledFailureClass, type ModelGroupFailureClass,
-  type CompiledEnginePorts, type CompiledDocumentLimits, type CompiledProjectedResponse,
-  type CompiledExposureScope, type CompiledExecutionContext, type CompiledDiscoveryContext, type CompiledBatchDispatch,
-  type CompiledBatchContext, type CompiledServingSelection, type CompiledDeploymentServingReceipt,
-  type CompiledProviderManagedServingReceipt, type CompiledServingReceipt, type CompiledModelGroupAdmission,
-  type CompiledGroupMember, type CompiledGroupInventory, type CompiledModelGroupInventory, type CompiledForeignMembers, type CompiledForeignMemberStatus, type CompiledUnplacedForeignMembers, type CompiledClientProfile,
-  type ModelGroupReadiness, type ModelGroupReadinessInput,
-  type CompiledConfigurationIdentity, type CompiledInputTokenCount, type CompiledPublicTarget,
-  type CompiledGroupErrorKind, type CompiledGroupPublicReason, type CompiledGroupPublicTool,
-  type CompileCompiledGroupsOptions, type AdmittedCompiledGroupPlan, type CompiledInputModalityReason,
-} from './catalogue/compiled-groups.js';
+  CompiledGroupConfiguration,
+  CompiledGroupEngine,
+} from './compiled-group-engine.js';
+export { NativeFallbackCustodyCeilingError, NativeWitnessCapacityError } from './fallback/native-fallback-witness.js';
+export type { CompiledServingSelection } from './contracts/serving-selection.js';
+export type { TrustedModelMetadata } from '@tokedex/provider-configuration';
+export { isCompiledGroupError } from './groups/compiled-group-errors.js';
 export {
-  MAX_NATIVE_CALLS_PER_REQUEST,
+  admitCompiledGroups,
+  type CompileCompiledGroupsOptions,
+  type AdmittedCompiledGroupPlan,
+} from './loading/group-loading.js';
+export {
+  modelGroupProviderLayers,
+} from './groups/model-group-scope.js';
+export {
+  compiledDiscoveryRows,
+  compiledModelDetail,
+  compiledModelRouting,
+  type CompiledModelProvider,
+  type CompiledModelRouting,
+  compiledGoogleModels,
+  type CompiledGoogleModel,
+  autoCompactTokenLimit,
+} from './admission/client-profiles.js';
+export {
+  compiledRequestBehaviorBindings,
+  compiledRequestDecisionRelevant,
+  compiledGroupDefaultEffortRequest,
+  admittedFidelityPolicy,
+  TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
+} from './admission/behaviour-admission.js';
+export {
+  CompiledPublicGroup,
+  CompiledPublicModelGroup,
+  compiledModelGroupCandidates,
+  type CompiledConfigurationIdentity,
+  type CompiledInputTokenCount,
+  type CompiledPublicTarget,
+} from './groups/approved-groups.js';
+export type {
+  CompiledDeploymentProfile,
+  CompiledGroupInventory,
+  CompiledModelGroupInventory,
+  CompiledForeignMembers,
+  CompiledForeignMemberStatus,
+  CompiledUnplacedForeignMembers,
+  CompiledClientProfile,
+  ModelGroupReadiness,
+  ModelGroupReadinessInput,
+} from './host/inventory-types.js';
+export type {
+  TrustedProjectionImplementation,
+  TrustedPreparedRequest,
+  TrustedStreamProjection,
+  TrustedProjectionRegistry,
+  TrustedRoutingStrategyRegistry,
+  TrustedModelGroupStrategyRegistry,
+  TrustedBehaviorRegistry,
+  CompiledEnginePorts,
+  CompiledDocumentLimits,
+} from './host/engine-ports.js';
+export type {
+  CompiledProjectedStreamEvent,
+  CompiledPublicAddress,
+  CompiledProjectedResponse,
+  CompiledExposureScope,
+  CompiledExecutionContext,
+  CompiledDiscoveryContext,
+  CompiledBatchDispatch,
+  CompiledBatchContext,
+} from './host/execution-context.js';
+export type { CompiledFailureClass, ModelGroupFailureClass } from './contracts/failure-classes.js';
+export type {
+  CompiledServingKey,
+  CompiledDeploymentServingReceipt,
+  CompiledProviderManagedServingReceipt,
+  CompiledServingReceipt,
+  CompiledModelGroupAdmission,
+} from './contracts/receipts.js';
+export { receiptMember } from './contracts/receipts.js';
+export type { CompiledGroupMember } from './groups/approved-groups.js';
+export {
+  CompiledTargetPermissionError,
+  CompiledProviderExcludedError,
+  CompiledProviderConfinementError,
+  CompiledProviderNotServedError,
+  type CompiledProviderNotServedReason,
+  COMPILED_GROUP_PUBLIC_REASONS,
+  CompiledFidelityRefusal,
+  CompiledGroupError,
+  CompiledInputModalityRefusal,
+  type CompiledGroupErrorKind,
+  type CompiledGroupPublicReason,
+  type CompiledGroupPublicTool,
+  type CompiledInputModalityReason,
+} from './groups/compiled-group-errors.js';
+export { MAX_NATIVE_CALLS_PER_REQUEST } from './contracts/attempt-budget.js';
+export {
   followUpRetryDecision,
   followUpRetryFailure,
   isFollowUpTurn,
@@ -98,12 +174,12 @@ export {
   type FollowUpRetryInput,
   type FollowUpRetryPolicy,
   type FollowUpTurnRequest,
-} from './catalogue/follow-up-retry.js';
-export * from './catalogue/compiled-public-reasons.js';
-export * from './catalogue/document-input.js';
-export * from './catalogue/compiled-tool-custody.js';
-export * from './catalogue/compiled-router-metadata.js';
-export { strategyDecisionEvidence, evaluateModelGroupSelection } from './catalogue/strategy-tree.js';
+} from './routing/follow-up-retry.js';
+export * from './serving/compiled-public-reasons.js';
+export * from './admission/document-input.js';
+export * from './affinity/compiled-tool-custody.js';
+export * from './discovery/compiled-router-metadata.js';
+export { strategyDecisionEvidence, evaluateModelGroupSelection } from './groups/strategy-tree.js';
 export {
   FIDELITY_HEADER_REFUSAL,
   FIDELITY_POLICY_ECHO_HEADER,
@@ -117,21 +193,21 @@ export {
   fidelityReportHeader,
   fidelityReportWarranted,
   strictFidelityPolicyFromHeader,
-} from './dialects/fidelity.js';
+} from './admission/fidelity.js';
 export { DEFAULT_CONTINUATION_TTL_MS, createEngine } from './engine.js';
 export type { CompiledEngine, CompiledEngineOptions } from './engine.js';
-export type { CompiledBatchCapability, CompiledBatchJob, CompiledBatchLocator, CompiledBatchOptions, CompiledBatchSubmission } from './serving/native-batch.js';
-export type { NativeBatchDiagnostic, NativeBatchItem, NativeBatchLifecycle, NativeBatchOperation, NativeBatchResults } from './serving/native-batch-wire.js';
+export type { CompiledBatchCapability, CompiledBatchJob, CompiledBatchLocator, CompiledBatchOptions, CompiledBatchSubmission } from './batch/native-batch.js';
+export type { NativeBatchDiagnostic, NativeBatchItem, NativeBatchLifecycle, NativeBatchOperation, NativeBatchResults } from './batch/native-batch-wire.js';
 export {
   NativeBatchCancellationUnavailable,
   NativeBatchInputError,
   NativeBatchProviderError,
   NativeBatchResultsUnavailable,
   NativeBatchTransportError,
-} from './serving/native-batch-wire.js';
-export * from './resolve/environment.js';
-export * from './resolve/provider-descriptors.js';
+} from './batch/native-batch-wire.js';
+export * from './bindings/environment.js';
+export * from './bindings/provider-descriptors.js';
 
-export * from './serving/batch-receipt.js';
-export * from './serving/batch-jobs.js';
-export { parseBatchJson, stringifyBatchJson } from './serving/batch-json.js';
+export * from './batch/batch-receipt.js';
+export * from './batch/batch-jobs.js';
+export { parseBatchJson, stringifyBatchJson } from './batch/batch-json.js';

@@ -14,7 +14,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import {
-  CLI_ENTRY,
   MASTER_KEY,
   builtCliGateway,
   exerciseBuiltNodeUpstreamAuth,

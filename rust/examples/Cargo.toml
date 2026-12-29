@@ -8,6 +8,9 @@ repository.workspace = true
 publish = false
 description = "Runnable Tokedex SDK examples (01–11)"
 
+[lints]
+workspace = true
+
 [[example]]
 name = "01_chat"
 path = "01_chat.rs"

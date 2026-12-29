@@ -161,7 +161,8 @@ async def test_compiled_no_host_chat_plain_replay_requires_reviewed_execution(
             if group["enabled"]
             and group.get("addressable") is not False
             and group["clientDialectId"] == "openai.responses"
-            and single_wire_operation(group)["providerDialectId"] == "openai.chat-completions"
+            and [wire["providerDialectId"] for wire in group["operations"]]
+            == ["openai.chat-completions"]
             and len(group["deploymentIds"]) == 1
             and "conversation.history" in group["capabilities"]
             and deployments[group["deploymentIds"][0]]["trustedImplementationId"] in reviewed_ids
@@ -255,7 +256,8 @@ async def test_compiled_chat_replay_custody_and_text(
         for group in authority["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "openai.responses"
-        and single_wire_operation(group)["providerDialectId"] == "openai.chat-completions"
+        and [wire["providerDialectId"] for wire in group["operations"]]
+        == ["openai.chat-completions"]
         and len(group["deploymentIds"]) == 1
         and any(
             rule["degradationId"] == "drop-foreign-reasoning-replay"
@@ -387,22 +389,19 @@ async def test_native_responses_signed_state_admission_precedes_fidelity_observa
         for group in authority["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "openai.responses"
-        and single_wire_operation(group)["providerDialectId"] == "openai.responses"
+        and [wire["continuationDomainId"] for wire in group["operations"]]
+        == ["openai.responses.conversation"]
         and len(group["deploymentIds"]) == 1
         # The fixture credential fills no endpoint slot (a region, a resource),
         # so the sole member must be one that needs none.
         and not _deployment(group["deploymentIds"][0]).get("slotResolverRefs")
         and "reasoning.signed-state" not in group["capabilities"]
-        and not any(
-            rule["degradationId"] == "drop-foreign-reasoning-replay"
-            for rule in single_wire_operation(group)["fidelityAdmission"]["degradationDecisions"]
-        )
     )
-    sent: list[httpx2.Request] = []
+    sent: list[Json] = []
 
     def upstream(request: httpx2.Request) -> httpx2.Response:
-        sent.append(request)
-        raise AssertionError("unadmitted signed state must not dispatch")
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json={"id": "fixture", "status": "completed", "output": []})
 
     decisions: list[FidelityDecision] = []
     request: Json = {
@@ -427,10 +426,16 @@ async def test_native_responses_signed_state_admission_precedes_fidelity_observa
 
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
         async with ManagedEngine(credentials=credential, http_client=client) as router:
+            options = CallOptions(fidelity=policy, on_fidelity_decision=decisions.append)
+            if policy == "best_effort":
+                await router.create(request, options)
+                assert [wire["input"] for wire in sent] == [request["input"][:1]]
+                assert [
+                    loss.code for decision in decisions for loss in decision.degradations or []
+                ] == ["provider.degradation.openai.foreign_reasoning_state_dropped"]
+                return
             with pytest.raises(GatewayError) as caught:
-                await router.create(
-                    request, CallOptions(fidelity=policy, on_fidelity_decision=decisions.append)
-                )
+                await router.create(request, options)
     assert caught.value.kind == "UnsupportedRequest"
     assert not hasattr(caught.value, "code")
     assert not hasattr(caught.value, "path")
@@ -453,8 +458,9 @@ async def test_native_xai_reference_identity_precedes_public_state_kind(
         for group in load_runtime()["compiled"]["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "openai.responses"
-        and single_wire_operation(group)["providerDialectId"] == "openai.responses"
-        and single_wire_operation(group)["continuationDomainId"] == "xai.responses.conversation"
+        and [wire["providerDialectId"] for wire in group["operations"]] == ["openai.responses"]
+        and [wire["continuationDomainId"] for wire in group["operations"]]
+        == ["xai.responses.conversation"]
         and len(group["deploymentIds"]) == 1
         and "conversation.history" in group["capabilities"]
     )
@@ -540,10 +546,11 @@ async def test_compiled_replay_diagnostics_follow_projection_fields_and_analysis
         for group in load_runtime()["compiled"]["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "openai.responses"
-        and single_wire_operation(group)["providerDialectId"] == dialect
+        and [wire["providerDialectId"] for wire in group["operations"]] == [dialect]
         and len(group["deploymentIds"]) == 1
         and (
-            single_wire_operation(group)["continuationDomainId"] == "xai.responses.conversation"
+            [wire["continuationDomainId"] for wire in group["operations"]]
+            == ["xai.responses.conversation"]
             if metadata
             else dialect != "openai.chat-completions"
             or any(
@@ -721,15 +728,12 @@ async def test_native_responses_accumulates_independent_reference_issues(
         for group in load_runtime()["compiled"]["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "openai.responses"
-        and single_wire_operation(group)["providerDialectId"] == "openai.responses"
+        and [wire["continuationDomainId"] for wire in group["operations"]]
+        == ["openai.responses.conversation"]
         and len(group["deploymentIds"]) == 1
         # The fixture credential fills no endpoint slot (a region, a resource),
         # so the sole member must be one that needs none.
         and not _deployment(group["deploymentIds"][0]).get("slotResolverRefs")
-        and not any(
-            rule["degradationId"] == "drop-foreign-reasoning-replay"
-            for rule in single_wire_operation(group)["fidelityAdmission"]["degradationDecisions"]
-        )
     )
     references = [
         {
@@ -749,17 +753,14 @@ async def test_native_responses_accumulates_independent_reference_issues(
         ],
         "include": ["reasoning.encrypted_content"],
     }
-    expected: list[Json] = []
     if instructions == "array":
+        # The items open the input that is sent, and each issue keeps the path the caller wrote.
         request["instructions"] = [
             {"type": "message", "role": "developer", "content": "Be concise."}
         ]
-        expected.append(
-            {"path": "$.instructions", "feature": "item instructions", "fidelity": "unsupported"}
-        )
     elif instructions is not None:
         request["instructions"] = instructions
-    expected.extend(
+    expected: list[Json] = [
         {
             "code": "provider.fidelity.openai.foreign_reasoning_state",
             "path": f"$.input[{index}]",
@@ -770,24 +771,30 @@ async def test_native_responses_accumulates_independent_reference_issues(
             ),
         }
         for index in (1, 2)
-    )
+    ]
     CanonicalResponseRequest.model_validate(request)
-    sent: list[httpx2.Request] = []
+    sent: list[Json] = []
     decisions: list[FidelityDecision] = []
 
     def upstream(request: httpx2.Request) -> httpx2.Response:
-        sent.append(request)
-        raise AssertionError("independent reference issues must refuse before dispatch")
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json={"id": "fixture", "status": "completed", "output": []})
 
     def credential(name: str) -> str | None:
         return None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key"
 
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
         async with ManagedEngine(credentials=credential, http_client=client) as router:
+            options = CallOptions(fidelity=policy, on_fidelity_decision=decisions.append)
+            if policy == "best_effort":
+                await router.create(request, options)
+                assert "rs_xai_" not in json.dumps(sent)
+                assert [
+                    loss.code for decision in decisions for loss in decision.degradations or []
+                ] == ["provider.degradation.openai.foreign_reasoning_state_dropped"]
+                return
             with pytest.raises(FidelityError) as caught:
-                await router.create(
-                    request, CallOptions(fidelity=policy, on_fidelity_decision=decisions.append)
-                )
+                await router.create(request, options)
     assert caught.value.phase == "request"
     assert [
         issue.model_dump(by_alias=True, exclude_unset=True) for issue in caught.value.issues

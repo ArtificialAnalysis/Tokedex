@@ -25,6 +25,7 @@
         "headers": {
           "content-type": "application/json",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"deepinfra:openai-chat\"}",
           "x-tokedex-token-count": "estimated"
         },
         "body": {
@@ -38,6 +39,12 @@
     "accepted": true,
     "result": {
       "estimated": true,
+      "fidelity": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "deepinfra:openai-chat"
+      },
       "input_tokens": 12
     }
   },

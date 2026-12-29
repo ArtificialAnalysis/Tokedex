@@ -987,6 +987,31 @@ def without_echoed_argument_defaults(
         return echoed
 
 
+def echoes_tool_call(item: Mapping[str, Any], signed: Mapping[str, Any], tools: Any) -> bool:
+    """Return True if the client sent back the call the provider signed.
+
+    A client that writes a call from its own tool schema fills in that schema's defaults, which
+    changes nothing about the call: the signed arguments are what goes back.
+    """
+    if item["name"] != signed["name"]:
+        return False
+    echoed, recorded = item["arguments"], signed["arguments"]
+    if same_tool_arguments(echoed, recorded):
+        return True
+    schema = next(
+        (
+            tool.get("parameters")
+            for tool in cast(list[Mapping[str, Any]], tools or [])
+            if tool["type"] == "function" and tool["name"] == item["name"]
+        ),
+        None,
+    )
+    defaults = declared_tool_argument_defaults(schema)
+    return same_tool_arguments(
+        without_echoed_argument_defaults(echoed, recorded, defaults), recorded
+    )
+
+
 def mark_candidate_local_refusal(error: Exception) -> Exception:
     """Flag `error` as a candidate local refusal and return it."""
     setattr(error, "_tokedex_candidate_local_refusal", True)

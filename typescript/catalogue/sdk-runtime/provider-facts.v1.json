@@ -1,16 +1,16 @@
 {
   "schemaVersion": "sdk-provider-facts.v1",
   "revisionInputs": {
-    "runtimeDigest": "sha256:e4d1a6680b2d261f232fc89d2d866890f1bc207af20e6bea6f57a57ad2790dbc",
-    "catalogueRevision": "sha256:d7c357f099e169b7693c4196a1006abb95c981498b055cc2afbc8bf604a3e5e1",
-    "resolvedRoutersDigest": "sha256:fd73a07c39072d4a244ca2b55227cb387453e23a82b65ba5ea2d4010ac9488d4",
-    "reviewedSupplementDigest": "sha256:366df980379430a8a2fdce12d76ff3fc2855adffbce33d2ba747c91a5d585ad7",
-    "compatibleHostsDigest": "sha256:71818e91f246036a1c9862457f70c2b2aca4eae5eb72523310698a14ac00ad99",
-    "staticAuthProfilesDigest": "sha256:8b6b697595b42da713f58f215f0257db86dfc9b1c9d4cffae0b2d5f0d0d65209",
+    "runtimeDigest": "sha256:c07dd19fb0416744bf0a9dcdbca8f9d2e0d56cbf581a9ff4a1b26a6c1971aa53",
+    "catalogueRevision": "sha256:f59e79816e2447345c8354c4b99acc902339f40ce04e7be63290bfc71b790f1c",
+    "resolvedRoutersDigest": "sha256:0ba881504ac7a689ae680edb0f9c5ac6fecda57b457db950f534aee1c0093525",
+    "reviewedSupplementDigest": "sha256:079a9ef8069e1aaa89a7e8f5ac2d93d53fa1e7085ffeb947a2e74443c27620dc",
+    "compatibleHostsDigest": "sha256:278812e09342e05b2d7df1060b19ab341a918b44d5a71af0ac965bacae6b2a40",
+    "staticAuthProfilesDigest": "sha256:e3448c1bba551d93a1dffd230181148402198e40fa8f799491f90492c3ec84e8",
     "reservedCredentialsDigest": "sha256:7f5e626afe346577f73aff8041bdea31673f22cf7c75bd2cbb16bf18e74a3b5d",
-    "protocolProfilesDigest": "sha256:e2a37cac96e8fa59e377126177147243337cca09e4b0f4942148539fd416c80a",
-    "anthropicThinkingDigest": "sha256:633138dfe206b6c0c0ac24fac087d1897ff63bc68a181d1c88665f021dbca454",
-    "toolFamiliesSourceDigest": "sha256:216da5cf5dd149ce9c77e62bae9c7b79866d378c89a9fd3d15b14d245c924348"
+    "protocolProfilesDigest": "sha256:21e9673eeaf5157078a3bb812cb3d95b6a15047042d2a8f1955bc17b19b023d4",
+    "anthropicThinkingDigest": "sha256:391a9064da9c070b83dd830660e8e5c7858e1603d76858f0bb3f4633eb1ba1f0",
+    "toolFamiliesSourceDigest": "sha256:758f9f925ce826d24541b0ca0f4192ea461d03dfc9aa7bf087e0df1f09c97395"
   },
   "anthropic": {
     "ceilings": [
@@ -262,7 +262,11 @@
     "adaptiveDefaultEffort": "high",
     "streamReasoningTokenFields": {
       "alibaba": "reasoning_tokens"
-    }
+    },
+    "keylessThinkingDomains": [
+      "alibaba.messages.conversation",
+      "zai.messages.conversation"
+    ]
   },
   "google": {
     "thinkingLevels": [
@@ -435,6 +439,10 @@
   "providerFileUrlOrigins": {
     "https://generativelanguage.googleapis.com": "google"
   },
+  "responsesToolCallerProviders": [
+    "azure",
+    "openai"
+  ],
   "openAiCompatibleHosts": [
     {
       "providerId": "xai",
@@ -1001,9 +1009,10 @@
       "displayName": "Databricks",
       "catalogueAdmission": true,
       "origin": "https://{instance}.cloud.databricks.com",
-      "pathPrefix": "/serving-endpoints",
+      "pathPrefix": "/ai-gateway/mlflow/v1",
       "credential": "DATABRICKS_API_KEY",
       "reasoningReplayField": "reasoning_content",
+      "requiredToolChoiceRequiresReasoningOff": true,
       "slots": {
         "instance": {
           "kind": "host-label",
@@ -1117,6 +1126,13 @@
       "bearerTokenReference": "AWS_BEDROCK_API_KEY"
     },
     "amazon-bedrock.messages.aws-sigv4": {
+      "type": "aws-sigv4",
+      "service": "bedrock",
+      "accessKeyIdReference": "AWS_BEDROCK_ACCESS_KEY_ID",
+      "sessionTokenReference": "AWS_BEDROCK_SESSION_TOKEN",
+      "bearerTokenReference": "AWS_BEDROCK_API_KEY"
+    },
+    "amazon-bedrock-runtime.chat-completions.aws-sigv4": {
       "type": "aws-sigv4",
       "service": "bedrock",
       "accessKeyIdReference": "AWS_BEDROCK_ACCESS_KEY_ID",
@@ -1379,6 +1395,37 @@
           "reason": "OpenAI Chat Completions has no carrier for a caller-placed prompt-cache breakpoint, so every breakpoint is dropped and the provider caches as it would without one."
         },
         {
+          "code": "provider.degradation.openai.message_name_omitted",
+          "when": {
+            "all": [
+              "input.message_name"
+            ]
+          },
+          "path": "$.input",
+          "feature": "message name",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "input.message_name",
+          "target": "provider_default",
+          "reason": "This Chat Completions host takes no name on a message, so the message is sent without it."
+        },
+        {
+          "code": "provider.degradation.openai.unknown_field_omitted",
+          "when": {
+            "all": [
+              "input.unknown_field"
+            ]
+          },
+          "path": "$.input",
+          "namesRelatedPaths": true,
+          "feature": "unknown field",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "input.unknown_field",
+          "target": "provider_default",
+          "reason": "Chat Completions has no field for this, so the conversation is sent without it."
+        },
+        {
           "code": "provider.degradation.openai.request_metadata_omitted",
           "when": {
             "all": [
@@ -1565,6 +1612,37 @@
           "reason": "OpenAI Responses has no carrier for a caller-placed prompt-cache breakpoint, so every breakpoint is dropped and the provider caches as it would without one."
         },
         {
+          "code": "provider.degradation.openai.message_name_omitted",
+          "when": {
+            "all": [
+              "input.message_name"
+            ]
+          },
+          "path": "$.input",
+          "feature": "message name",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "input.message_name",
+          "target": "provider_default",
+          "reason": "OpenAI Responses takes no name on a message, so the message is sent without it."
+        },
+        {
+          "code": "provider.degradation.openai.unknown_field_omitted",
+          "when": {
+            "all": [
+              "input.unknown_field"
+            ]
+          },
+          "path": "$.input",
+          "namesRelatedPaths": true,
+          "feature": "unknown field",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "input.unknown_field",
+          "target": "provider_default",
+          "reason": "The Responses API has no field for this, so the conversation is sent without it."
+        },
+        {
           "code": "provider.degradation.openai.context_compaction_marker_omitted",
           "when": {
             "all": [
@@ -1733,6 +1811,52 @@
       ],
       "degradations": [
         {
+          "code": "provider.degradation.anthropic.image_detail_omitted",
+          "when": {
+            "all": [
+              "image.detail"
+            ]
+          },
+          "path": "$.input",
+          "feature": "image detail",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "image.detail",
+          "target": "provider_default",
+          "reason": "No image detail level is sent over the Messages API, so the provider chooses the resolution."
+        },
+        {
+          "code": "provider.degradation.anthropic.message_name_omitted",
+          "when": {
+            "all": [
+              "input.message_name"
+            ]
+          },
+          "path": "$.input",
+          "feature": "message name",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "input.message_name",
+          "target": "provider_default",
+          "reason": "Anthropic Messages takes no name on a message, so the message is sent without it."
+        },
+        {
+          "code": "provider.degradation.anthropic.unknown_field_omitted",
+          "when": {
+            "all": [
+              "input.unknown_field"
+            ]
+          },
+          "path": "$.input",
+          "namesRelatedPaths": true,
+          "feature": "unknown field",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "input.unknown_field",
+          "target": "provider_default",
+          "reason": "Anthropic Messages has no field for this, so the conversation is sent without it."
+        },
+        {
           "code": "provider.degradation.anthropic.prompt_cache_hint_omitted",
           "when": {
             "all": [
@@ -1838,6 +1962,36 @@
           "reason": "The model takes this control on the wire but does not honour it, so it is sent unchanged without its guarantee."
         },
         {
+          "code": "provider.degradation.reasoning.thinking_budget_unhonoured",
+          "when": {
+            "all": [
+              "reasoning.thinking_budget_ignored"
+            ]
+          },
+          "path": "$.reasoning.budgetTokens",
+          "feature": "a manual thinking budget",
+          "action": "forward_unhonoured",
+          "semantic": "operational",
+          "source": "reasoning.thinking_budget_ignored",
+          "target": "unchanged",
+          "reason": "The model takes this control on the wire but does not honour it, so it is sent unchanged without its guarantee."
+        },
+        {
+          "code": "provider.degradation.reasoning.effort_unhonoured",
+          "when": {
+            "all": [
+              "reasoning.effort_ignored"
+            ]
+          },
+          "path": "$.reasoning.effort",
+          "feature": "a named reasoning effort",
+          "action": "forward_unhonoured",
+          "semantic": "operational",
+          "source": "reasoning.effort_ignored",
+          "target": "unchanged",
+          "reason": "The model takes this control on the wire but does not honour it, so it is sent unchanged without its guarantee."
+        },
+        {
           "code": "provider.degradation.anthropic.adaptive_thinking_manual_budget",
           "when": {
             "all": [
@@ -1919,6 +2073,67 @@
         "topLevel": "general_json_schema"
       },
       "degradations": [
+        {
+          "code": "provider.degradation.google.image_detail_omitted",
+          "when": {
+            "all": [
+              "image.detail"
+            ]
+          },
+          "path": "$.input",
+          "feature": "image detail",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "image.detail",
+          "target": "provider_default",
+          "reason": "No image detail level is sent to Gemini, so the provider chooses the resolution."
+        },
+        {
+          "code": "provider.degradation.google.message_name_omitted",
+          "when": {
+            "all": [
+              "input.message_name"
+            ]
+          },
+          "path": "$.input",
+          "feature": "message name",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "input.message_name",
+          "target": "provider_default",
+          "reason": "Gemini takes no name on a message, so the message is sent without it."
+        },
+        {
+          "code": "provider.degradation.google.unknown_field_omitted",
+          "when": {
+            "all": [
+              "input.unknown_field"
+            ]
+          },
+          "path": "$.input",
+          "namesRelatedPaths": true,
+          "feature": "unknown field",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "input.unknown_field",
+          "target": "provider_default",
+          "reason": "Gemini has no field for this, so the conversation is sent without it."
+        },
+        {
+          "code": "provider.degradation.google.strict_tool_schema_omitted",
+          "when": {
+            "all": [
+              "tools.strict_schema"
+            ]
+          },
+          "path": "$.strictTools",
+          "feature": "strict tool schema",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "tools.strict_schema",
+          "target": "provider_default",
+          "reason": "Gemini does not promise that a tool call matches its schema, so check the arguments before use."
+        },
         {
           "code": "provider.degradation.google.public_beta_omitted",
           "when": {
@@ -2222,6 +2437,37 @@
           "source": "prompt_cache.breakpoint",
           "target": "provider_default",
           "reason": "OpenAI Responses has no carrier for a caller-placed prompt-cache breakpoint, so every breakpoint is dropped and the provider caches as it would without one."
+        },
+        {
+          "code": "provider.degradation.openai.message_name_omitted",
+          "when": {
+            "all": [
+              "input.message_name"
+            ]
+          },
+          "path": "$.input",
+          "feature": "message name",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "input.message_name",
+          "target": "provider_default",
+          "reason": "OpenAI Responses takes no name on a message, so the message is sent without it."
+        },
+        {
+          "code": "provider.degradation.openai.unknown_field_omitted",
+          "when": {
+            "all": [
+              "input.unknown_field"
+            ]
+          },
+          "path": "$.input",
+          "namesRelatedPaths": true,
+          "feature": "unknown field",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "input.unknown_field",
+          "target": "provider_default",
+          "reason": "The Responses API has no field for this, so the conversation is sent without it."
         },
         {
           "code": "provider.degradation.openai.context_compaction_marker_omitted",
@@ -2722,6 +2968,13 @@
     },
     {
       "providerId": "amazon-bedrock",
+      "trustedImplementationId": "amazon-bedrock-runtime.chat-completions",
+      "origin": "https://bedrock-runtime.{region}.amazonaws.com/openai",
+      "providerTenantId": "amazon-bedrock-default",
+      "credential": "AWS_BEDROCK_SECRET_ACCESS_KEY"
+    },
+    {
+      "providerId": "amazon-bedrock",
       "trustedImplementationId": "amazon-bedrock-runtime.responses",
       "origin": "https://bedrock-runtime.{region}.amazonaws.com/openai",
       "providerTenantId": "amazon-bedrock-default",
@@ -2974,13 +3227,6 @@
     },
     {
       "providerId": "makora",
-      "trustedImplementationId": "makora.messages",
-      "origin": "https://inference.makora.com",
-      "providerTenantId": "makora-default",
-      "credential": "MAKORA_API_KEY"
-    },
-    {
-      "providerId": "makora",
       "trustedImplementationId": "makora.openai-compatible",
       "origin": "https://inference.makora.com",
       "providerTenantId": "makora-default",
@@ -3111,6 +3357,13 @@
       "origin": "https://tinker.thinkingmachines.dev",
       "providerTenantId": "thinking-machines-default",
       "credential": "TINKER_API_KEY"
+    },
+    {
+      "providerId": "togetherai",
+      "trustedImplementationId": "togetherai.messages",
+      "origin": "https://api.together.ai",
+      "providerTenantId": "togetherai-default",
+      "credential": "TOGETHERAI_API_KEY"
     },
     {
       "providerId": "togetherai",
@@ -3466,6 +3719,6 @@
       "credential": "ZAI_API_KEY"
     }
   ],
-  "revision": "sha256:9b2acc3fa07b0d0bc9e2633b1b81ca94622ddb6d368430183a8439fadb3ab960",
-  "contentDigest": "sha256:eff4b40c84abedb4e8b6e227ed050f8a137a28c358a5284d87c1d137dd3ec3a1"
+  "revision": "sha256:56910cf0dd33c3175c079560b88f6808d7cf63c9bd8fba84771b8984999f5590",
+  "contentDigest": "sha256:371e595247d9803a85ded49346e5778782aaefd22670d608971a5e24b7d09bb2"
 }

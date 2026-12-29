@@ -18,7 +18,14 @@ fn category(value: &Value, path: &str) -> Result<(), RouterError> {
     if !value.is_null()
         && !matches!(
             value.as_str(),
-            Some("cyber" | "bio" | "frontier_llm" | "reasoning_extraction" | "general_harms")
+            Some(
+                "cyber"
+                    | "cryptanalysis"
+                    | "bio"
+                    | "frontier_llm"
+                    | "reasoning_extraction"
+                    | "general_harms"
+            )
         )
     {
         return Err(bad(path, "unknown refusal category"));
@@ -177,6 +184,9 @@ pub fn validate_messages_fallback_usage(value: &Value) -> Result<(), RouterError
     Ok(())
 }
 fn usage(value: &Value, complete: bool) -> Result<(), RouterError> {
+    if value.as_object().is_some_and(serde_json::Map::is_empty) {
+        return Err(bad("$.usage", "usage is missing"));
+    }
     keys(
         value,
         &[
@@ -327,6 +337,7 @@ fn stop(value: &Value) -> Result<(), RouterError> {
                     | "pause_turn"
                     | "refusal"
                     | "model_context_window_exceeded"
+                    | "schema_enforcement_failed"
             )
         )
     {

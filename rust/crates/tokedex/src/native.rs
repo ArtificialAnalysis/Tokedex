@@ -1,12 +1,24 @@
 //! Familiar public client dialects over the in-process compiled engine.
-use crate::{Error, Router, router::Host};
+use crate::{Error, RequestOptions, Router, router::Host};
 use futures::{Stream, StreamExt};
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::pin::Pin;
 use tokedex_codecs::public_wire as codecs;
-use tokedex_core::ir::{CanonicalResponseRequest, CanonicalStreamEvent};
+use tokedex_core::ir::{
+    CanonicalResponseRequest, CanonicalStreamEvent, FidelityDecision, ModelStreamEvent,
+};
+use tokedex_engine::RequestedTools;
+
+/// Tell the caller what the answer they read leaves out or reads differently.
+fn report_projection(options: &RequestOptions, report: &FidelityDecision) {
+    if (tokedex_engine::has_output_omission(report) || tokedex_engine::reports_answer(report))
+        && let Some(observer) = &options.on_response_projection_report
+    {
+        observer(report.clone());
+    }
+}
 
 /// Native Responses request, response, and event types.
 pub mod wire {
@@ -235,7 +247,7 @@ fn failed<T: Send + 'static>(error: Error) -> Pin<Box<dyn Stream<Item = Result<T
 fn stream<T: Send + 'static>(
     engine: &tokedex_engine::CompiledEngine,
     input: Result<CanonicalResponseRequest, Error>,
-    options: tokedex_engine::CallOptions,
+    mut options: tokedex_engine::CallOptions,
     mut project: impl FnMut(
         &CanonicalStreamEvent,
         &tokedex_core::ir::FidelityDecision,
@@ -246,6 +258,7 @@ fn stream<T: Send + 'static>(
     let engine = engine.clone();
     Box::pin(async_stream::try_stream! {
         let input = input?;
+        let asked = RequestedTools::observe(&input, &mut options);
         let mut events = engine.stream_with_fidelity(input, options, false);
         while let Some(event) = events.next().await {
             let projected = event.map_err(Error::from).and_then(|mut event| {
@@ -254,7 +267,8 @@ fn stream<T: Send + 'static>(
                 for change in &mut event.fidelity.degradations {
                     change.reasoning = None;
                 }
-                project(&event.event, &event.fidelity).map_err(Error::from)
+                project(&event.event, &event.fidelity)
+                    .map_err(|error| asked.event_error(error, &event.event).into())
             });
             match projected {
                 Ok(values) => for value in values { yield value; },
@@ -303,9 +317,14 @@ impl ResponsesResource<'_> {
         let egress = responses_egress(&input);
         let mut call = options(self.router, "openai.responses")?;
         let request = crate::secrets::bind(request_body(&input, false)?, &mut call)?;
+        let asked = RequestedTools::observe(&request, &mut call);
         let (response, fidelity) = engine.respond_with_fidelity(request, call, false).await?;
-        let mut response = codecs::encode_responses_response_with(&response, &model, egress)?;
-        if fidelity.policy == tokedex_core::ir::FidelityPolicy::BestEffort {
+        let mut response = codecs::encode_responses_response_with(&response, &model, egress)
+            .map_err(|error| asked.encoding_error(error, &response.output))?;
+        report_projection(&self.router.options, &fidelity);
+        if fidelity.policy == tokedex_core::ir::FidelityPolicy::BestEffort
+            || tokedex_engine::reports_answer(&fidelity)
+        {
             response.fields.insert(
                 "x-tokedex-fidelity-v1".into(),
                 serde_json::to_value(fidelity).expect("fidelity is JSON"),
@@ -397,8 +416,10 @@ impl ResponsesResource<'_> {
             .and_then(|request| crate::secrets::bind(request, &mut call).map_err(Error::from));
         stream(engine, input, call, move |event, fidelity| {
             let mut events = codecs::encode_responses_event_with(event, &model, egress)?;
-            if fidelity.policy == tokedex_core::ir::FidelityPolicy::BestEffort
+            if (fidelity.policy == tokedex_core::ir::FidelityPolicy::BestEffort
                 && !decision_attached
+                || matches!(event.kind(), "response.completed" | "response.incomplete")
+                    && tokedex_engine::reports_answer(fidelity))
                 && !events.is_empty()
             {
                 decision_attached = true;
@@ -521,16 +542,22 @@ impl MessagesResource<'_> {
         };
         let input = input.checked_native("anthropic.messages")?;
         let model = input.model.clone();
-        let (request, options) = self.prepare(&input, false)?;
+        let (request, mut options) = self.prepare(&input, false)?;
         let snapshot = options
             .messages_request
             .clone()
             .expect("Messages preparation retains syntax");
-        let response = engine.respond(request, options, false).await?;
-        if let Some(native) = snapshot.take_native_response()? {
-            return Ok(native);
-        }
-        Ok(codecs::encode_messages_response(&response, &model)?)
+        let asked = RequestedTools::observe(&request, &mut options);
+        let (response, report) = engine
+            .respond_with_fidelity(request, options, false)
+            .await?;
+        let reply = match snapshot.take_native_response()? {
+            Some(native) => native,
+            None => codecs::encode_messages_response(&response, &model)
+                .map_err(|error| asked.encoding_error(error, &response.output))?,
+        };
+        report_projection(&self.router.options, &report);
+        Ok(reply)
     }
     /// Stream native Messages lifecycle, block, and usage events.
     pub fn stream(
@@ -567,7 +594,9 @@ impl MessagesResource<'_> {
                 return Ok(events);
             }
             let mut events = projector.project(event)?;
-            if tokedex_engine::has_output_omission(fidelity) {
+            if tokedex_engine::has_output_omission(fidelity)
+                || tokedex_engine::reports_answer(fidelity)
+            {
                 for event in &mut events {
                     if matches!(event.kind.as_str(), "message_delta" | "error") {
                         event.fidelity = Some(fidelity.clone());
@@ -602,14 +631,17 @@ impl ChatCompletionsResource<'_> {
         let input = input.checked_native("openai.chat-completions")?;
         let model = input.model.clone();
         let request = request(&input, false, codecs::decode_chat_request)?;
-        let response = engine
-            .respond(
-                request,
-                options(self.router, "openai.chat-completions")?,
-                false,
-            )
-            .await?;
-        Ok(codecs::encode_chat_response(&response, &model)?)
+        let mut call = options(self.router, "openai.chat-completions")?;
+        let asked = RequestedTools::observe(&request, &mut call);
+        let (response, fidelity) = engine.respond_with_fidelity(request, call, false).await?;
+        let mut wire = codecs::encode_chat_response(&response, &model)
+            .map_err(|error| asked.encoding_error(error, &response.output))?;
+        if tokedex_core::schema_failure::reported(&fidelity) {
+            wire.fields
+                .insert("x-tokedex-fidelity-v1".into(), serde_json::json!(fidelity));
+        }
+        report_projection(&self.router.options, &fidelity);
+        Ok(wire)
     }
     /// Stream native Chat completion chunks. Transport-only `[DONE]` is not an SDK item.
     pub fn stream(
@@ -644,7 +676,8 @@ impl ChatCompletionsResource<'_> {
             move |event, fidelity| {
                 let mut chunks = projector.project(event)?;
                 if matches!(event.kind(), "response.completed" | "response.incomplete")
-                    && tokedex_engine::has_output_omission(fidelity)
+                    && (tokedex_engine::has_output_omission(fidelity)
+                        || tokedex_engine::reports_answer(fidelity))
                     && let Some(last) = chunks.last()
                 {
                     chunks.push(wire::ChatChunk {
@@ -701,10 +734,16 @@ impl GenerateContentResource<'_> {
         let body = provider_body(&input.checked_native("google.generate-content")?)?;
         let contract = engine.gemini_contract(model)?;
         let request = codecs::decode_gemini_request(&body, model, false, &contract)?;
-        let response = engine
-            .respond_invocation(request, options(self.router, "google.generate-content")?)
-            .await?;
-        serde_json::from_value(codecs::encode_gemini_invocation(&response)?)
+        let mut call = options(self.router, "google.generate-content")?;
+        let asked = RequestedTools::observe(&request, &mut call);
+        let response = engine.respond_invocation(request, call).await?;
+        if let Some(report) = &response.fidelity {
+            report_projection(&self.router.options, report);
+        }
+        let output = || response.responses.iter().flat_map(|each| &each.output);
+        let body = codecs::encode_gemini_invocation(&response)
+            .map_err(|error| asked.encoding_error(error, output()))?;
+        serde_json::from_value(body)
             .map_err(|_| crate::gateway::invalid("invalid projected Gemini response").into())
     }
     /// Stream content using Gemini's streamGenerateContent response grammar.
@@ -737,11 +776,24 @@ impl GenerateContentResource<'_> {
         });
         let engine = engine.clone();
         let options = options(self.router, "google.generate-content");
+        let observed = self.router.options.clone();
         Box::pin(async_stream::try_stream! {
             let mut projector=codecs::GeminiInvocationProjector::default();
-            let mut events=engine.stream_invocation(request?,options?);
+            let (request, mut options) = (request?, options?);
+            let asked = RequestedTools::observe(&request, &mut options);
+            let mut events=engine.stream_invocation(request,options);
             while let Some(event)=events.next().await{
-                for chunk in projector.project(&event?)?{
+                let event = event?;
+                if let ModelStreamEvent::Response(event) = &event
+                    && let Some(report) = &event.fidelity
+                {
+                    report_projection(&observed, report);
+                }
+                let chunks = projector.project(&event).map_err(|error| match &event {
+                    ModelStreamEvent::Response(event) => asked.event_error(error, &event.event),
+                    ModelStreamEvent::Completed(_) => error,
+                })?;
+                for chunk in chunks{
                     yield serde_json::from_value(chunk).map_err(|_|crate::gateway::invalid("invalid projected Gemini chunk"))?;
                 }
             }

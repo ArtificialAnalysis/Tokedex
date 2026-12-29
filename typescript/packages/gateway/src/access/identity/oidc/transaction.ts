@@ -133,7 +133,7 @@ export function createTransactionStore(ephemeral: EphemeralStore): TransactionSt
       const record = await ephemeral.get(NAMESPACE, OIDC_TX_KIND, id, iso(now));
       if (record === undefined) return undefined;
       if (!(await ephemeral.compareAndSet(NAMESPACE, OIDC_TX_KIND, id, record.version, null))) return undefined;
-      return parseTransaction(record.body as Readonly<Record<string, unknown>>);
+      return parseTransaction(record.body);
     },
   };
 }

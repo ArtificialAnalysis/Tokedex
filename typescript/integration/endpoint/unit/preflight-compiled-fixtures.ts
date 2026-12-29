@@ -77,7 +77,7 @@ export function sealedGroupWindow(
   );
   return windows.length > 0 &&
     windows.every((window) => typeof window === "number")
-    ? Math.max(...(windows as number[]))
+    ? Math.max(...windows)
     : undefined;
 }
 

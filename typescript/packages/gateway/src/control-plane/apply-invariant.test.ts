@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-// STATIC INVARIANT (OBS1 hazard fix). The persist-backed HTTP control plane MUST
+// STATIC INVARIANT. The persist-backed HTTP control plane MUST
 // commit through the prepare → persist → activate seam so a persistence failure
 // can never leave the running gateway ahead of disk. `controller.apply()` is a
 // retained convenience (prepare + activate with NO durable step between) — a

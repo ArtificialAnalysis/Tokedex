@@ -2,13 +2,9 @@ import { GatewayError } from '@tokedex/engine';
 import { parseGatewayBearerAuthorization } from '@tokedex/ports/gateway-credentials';
 import type { GatewayConfig, VirtualKey } from '../config/types.js';
 import { classifyAccessToken, matchKeySecret } from './access-token.js';
-import { InferenceKeyDeniedError, keyDecision, type AccessAuthResult, type InferenceAuthContext, type InferenceKeyAuth } from './access-types.js';
+import { InferenceKeyDeniedError, keyDecision, type AccessAuthResult, type AuthResult, type InferenceAuthContext, type InferenceKeyAuth } from './access-types.js';
 import { verifyMasterKey } from './master-key.js';
 import { verifyAgainstRecords, type VerifiableKeyRecord } from './virtual-key-verifier.js';
-
-export type AuthResult =
-  | { readonly kind: 'master' }
-  | { readonly kind: 'virtual'; readonly keyId: string; readonly allowedModels?: ReadonlyArray<string> };
 
 // THE `TOKEDEX_VIRTUAL_KEY_VERIFIER` FLAG IS GONE.
 //
@@ -175,10 +171,6 @@ function authenticateInferenceKey(
   };
 }
 
-// `constantTimeEquals` LIVED HERE and is gone with the plaintext arm it served.
-// Both remaining credential comparisons — the master key and the
-// virtual keys — now run through `credential-verifier.ts`, which owns the one
-// surviving copy. That is the point of removing rather than keeping it "just in
-// case": a spare constant-time compare in the auth module is an invitation to
-// add a second comparison site, and one comparison site is the whole reason this
-// file can state its contract in a paragraph.
+// Both credential comparisons — the master key and the virtual keys — run
+// through `credential-verifier.ts`. Keep it the one comparison site: do not add
+// a constant-time compare here.

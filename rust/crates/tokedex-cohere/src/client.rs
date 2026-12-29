@@ -97,11 +97,7 @@ pub fn cohere(opts: CohereOptions) -> Result<CohereProvider, RouterError> {
         profile: Arc::new(|_| Ok(codec::profile())),
         analyze: Some(Arc::new(|request| {
             let policy = serde_json::from_value(request["fidelity"].clone()).unwrap_or_default();
-            Ok(tokedex_core::ir::fidelity_report(
-                codec::analyze(request),
-                policy,
-                vec![],
-            ))
+            codec::analyze_report(request, policy)
         })),
         with_defaults: None,
         chat_projection: None,

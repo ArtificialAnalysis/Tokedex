@@ -83,18 +83,19 @@ async def test_messages_defer_loading_reaches_anthropic_and_drops_elsewhere() ->
     native = next(
         group
         for group in messages_groups
-        if single_wire_operation(group)["providerDialectId"] == MESSAGES
+        if [wire["providerDialectId"] for wire in group["operations"]] == [MESSAGES]
         and deployments[group["deploymentIds"][0]]["providerId"] == "anthropic"
     )
     crossed = next(
         group
         for group in messages_groups
-        if single_wire_operation(group)["providerDialectId"] == "openai.responses"
+        if [wire["providerDialectId"] for wire in group["operations"]] == ["openai.responses"]
         and deployments[group["deploymentIds"][0]]["providerId"] == "openai"
-        and any(
-            rule["degradationId"] == "drop-anthropic-tool-deferral"
+        and {"drop-anthropic-tool-deferral", "default-adaptive-reasoning"}
+        <= {
+            rule["degradationId"]
             for rule in single_wire_operation(group)["fidelityAdmission"]["degradationDecisions"]
-        )
+        }
     )
     native["publicModelId"], crossed["publicModelId"] = "fixture-native", "fixture-crossed"
     authority["contentDigest"] = content_digest(
@@ -117,18 +118,17 @@ async def test_messages_defer_loading_reaches_anthropic_and_drops_elsewhere() ->
             assert [tool.get("defer_loading") for tool in sent[0]["tools"]] == [None, True]
 
             await router.create(
-                messages_request(_body("fixture-crossed")),
+                messages_request({**_body("fixture-crossed"), "thinking": {"type": "adaptive"}}),
                 CallOptions(fidelity="best_effort", on_fidelity_decision=decisions.append),
                 dialects=(MESSAGES,),
             )
             assert len(sent) == 2
             assert "Placeholder" in json.dumps(sent[1]["tools"]), "the deferred tool is sent"
             assert "defer_loading" not in json.dumps(sent[1])
-            assert any(
-                loss.code.endswith(".tool_deferral_omitted")
-                and loss.related_paths == ["$.tools[1].defer_loading"]
-                for loss in decisions[-1].degradations
-            ), decisions[-1]
+            reasoning, deferral = decisions[-1].degradations
+            assert reasoning.code.endswith(".reasoning_control_omitted")
+            assert deferral.code.endswith(".tool_deferral_omitted")
+            assert deferral.related_paths == ["$.tools[1].defer_loading"]
 
             with pytest.raises(FidelityError) as refused:
                 await router.create(

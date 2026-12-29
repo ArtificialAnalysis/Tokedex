@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-responses-caller-s-image-pinned-to-a-member-that-reads-none-is-refused-naming-the-ones-that-do",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-provider": "deepinfra"
+        },
+        "body": {
+          "model": "fixture/responses-signer-second",
+          "store": false,
+          "input": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "What is this?"
+                },
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+                  "detail": "auto"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_not_served",
+            "message": "None of the requested providers (deepinfra) can serve this request. Providers that can serve it here: fireworks, minimax.",
+            "type": "invalid_request_error",
+            "param": "x-tokedex-provider",
+            "providers": [
+              "fireworks",
+              "minimax"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "message": "None of the requested providers (deepinfra) can serve this request. Providers that can serve it here: fireworks, minimax.",
+      "type": "invalid_request_error",
+      "param": "x-tokedex-provider",
+      "providers": [
+        "fireworks",
+        "minimax"
+      ]
+    }
+  },
+  "caseDigest": "69a2cbb9567ef012f83de12aa3c4e97f16d45c5465b9dd78cf77faf4a2a002b0"
+}

@@ -12,8 +12,12 @@ import pytest
 from tests.engine.support import omit_installed_router_rows
 
 from tokedex import Router, RouterContinuationOptions
-from tokedex.catalogue import load_runtime, single_wire_operation
-from tokedex.core.ir import FidelityError, create_in_memory_continuation_lease_store
+from tokedex.catalogue import load_runtime
+from tokedex.core.ir import (
+    FidelityDecision,
+    FidelityError,
+    create_in_memory_continuation_lease_store,
+)
 from tokedex.engine.errors import GatewayError
 from tokedex.engine.state import create_in_memory_response_continuation_store
 from tokedex.engine.tool_custody import supports
@@ -22,11 +26,8 @@ from tokedex.sdk.wire import ChatMessageParam, MessageParam
 Json = dict[str, Any]
 
 
-@pytest.mark.parametrize("dialect", ["openai.chat-completions", "anthropic.messages"])
-@pytest.mark.parametrize("streaming", [False, True])
-def test_owned_tool_handles_restore_native_state_across_clients(
-    monkeypatch: pytest.MonkeyPatch, dialect: str, streaming: bool
-) -> None:
+def _install_gemini(monkeypatch: pytest.MonkeyPatch, dialect: str) -> Json:
+    """Serve ``fixture-tools`` to one client API from the Gemini deployment of a Group on it."""
     runtime = load_runtime()
     compiled = runtime["compiled"]
     group = next(
@@ -41,6 +42,15 @@ def test_owned_tool_handles_restore_native_state_across_clients(
     compiled.update(deploymentGroups=[group], deployments=[deployment], modelGroups=[])
     monkeypatch.setattr("tokedex.engine.runtime.load_runtime", lambda: copy.deepcopy(runtime))
     omit_installed_router_rows(monkeypatch)
+    return deployment
+
+
+@pytest.mark.parametrize("dialect", ["openai.chat-completions", "anthropic.messages"])
+@pytest.mark.parametrize("streaming", [False, True])
+def test_owned_tool_handles_restore_native_state_across_clients(
+    monkeypatch: pytest.MonkeyPatch, dialect: str, streaming: bool
+) -> None:
+    deployment = _install_gemini(monkeypatch, dialect)
     sent: list[Json] = []
 
     def respond(request: httpx2.Request) -> httpx2.Response:
@@ -279,6 +289,221 @@ def test_owned_tool_handles_restore_native_state_across_clients(
     assert call_id not in json.dumps(sent[-1])
 
 
+_SIGNED_CALL: Json = {
+    "functionCall": {"id": "native-call", "name": "lookup", "args": {}},
+    "thoughtSignature": "U0lHTkVE",
+}
+
+
+@pytest.mark.parametrize("dialect", ["openai.chat-completions", "anthropic.messages"])
+@pytest.mark.parametrize("streaming", [False, True])
+@pytest.mark.parametrize(
+    "parts",
+    [
+        [{"text": "Looking it up. "}, _SIGNED_CALL, {"text": "One moment."}],
+        [
+            {"text": "Looking it up. ", "thoughtSignature": "QQ=="},
+            {"text": "One moment.", "thoughtSignature": "Qg=="},
+            _SIGNED_CALL,
+        ],
+    ],
+    ids=["around the call", "signed apart"],
+)
+def test_text_beside_a_signed_call_reaches_the_caller_and_returns_as_gemini_wrote_it(
+    monkeypatch: pytest.MonkeyPatch, dialect: str, streaming: bool, parts: list[Json]
+) -> None:
+    _install_gemini(monkeypatch, dialect)
+    sent: list[Json] = []
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        body = {
+            "responseId": "fixture-response",
+            "candidates": [
+                {"index": 0, "finishReason": "STOP", "content": {"role": "model", "parts": parts}}
+            ],
+            "usageMetadata": {
+                "promptTokenCount": 3,
+                "candidatesTokenCount": 2,
+                "totalTokenCount": 5,
+            },
+        }
+        if not streaming:
+            return httpx2.Response(200, json=body)
+        return httpx2.Response(
+            200,
+            text=f"data: {json.dumps(body)}\n\n",
+            headers={"content-type": "text/event-stream"},
+        )
+
+    reports: list[FidelityDecision] = []
+    user: Json = {"role": "user", "content": "hello"}
+    schema: Json = {"type": "object", "properties": {}}
+    chat = dialect == "openai.chat-completions"
+    with (
+        httpx2.Client(transport=httpx2.MockTransport(respond)) as client,
+        Router(
+            credentials=lambda name: (
+                None if name.endswith("_WORKLOAD_IDENTITY") else "obvious-fixture-key"
+            ),
+            http_client=client,
+            continuation=RouterContinuationOptions(owner_key="fixture-owner"),
+        ) as router,
+    ):
+        resource: Any = router.chat.completions if chat else router.messages
+        tool = (
+            {"type": "function", "function": {"name": "lookup", "parameters": schema}}
+            if chat
+            else {"name": "lookup", "input_schema": schema}
+        )
+        fixed: Json = {
+            "model": "fixture-tools",
+            "tools": [tool],
+            "on_response_projection_report": reports.append,
+            **({} if chat else {"max_tokens": 64}),
+        }
+
+        def ask(*messages: Json) -> list[Json]:
+            if not streaming:
+                answer = resource.create(messages=messages, **fixed)
+                return [answer.model_dump(exclude_unset=True)]
+            with resource.stream(messages=messages, **fixed) as events:
+                return [event.model_dump(exclude_unset=True) for event in events]
+
+        received = ask(user)
+        moved = chat and not streaming and parts[-1] is not _SIGNED_CALL
+        assert [loss.code for report in reports for loss in report.degradations] == (
+            ["provider.degradation.chat.block_order_changed"] if moved else []
+        )
+        turn, result = _chat_turn(received) if chat else _messages_turn(received)
+        ask(user, turn, result)
+    assert next(c for c in sent[1]["contents"] if c["role"] == "model")["parts"] == parts
+
+
+@pytest.mark.parametrize("dialect", ["openai.chat-completions", "anthropic.messages"])
+def test_a_caller_that_moves_its_cache_marks_and_names_its_turns_keeps_its_signed_history(
+    monkeypatch: pytest.MonkeyPatch, dialect: str
+) -> None:
+    """A caching client marks the newest messages each turn and no older one, and a Chat client
+    can name the turn it was answered with."""
+    _install_gemini(monkeypatch, dialect)
+    sent: list[str] = []
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request.content.decode())
+        # Chat holds no text after a call, so strict would refuse that answer.
+        after = [{"text": "One moment."}] if len(sent) < 4 else []
+        parts = [{"text": "Looking it up. "}, _SIGNED_CALL, *after]
+        content = {"role": "model", "parts": parts}
+        return httpx2.Response(
+            200,
+            json={
+                "responseId": "fixture-response",
+                "candidates": [{"index": 0, "finishReason": "STOP", "content": content}],
+                "usageMetadata": {
+                    "promptTokenCount": 3,
+                    "candidatesTokenCount": 2,
+                    "totalTokenCount": 5,
+                },
+            },
+        )
+
+    reports: list[FidelityDecision] = []
+    schema: Json = {"type": "object", "properties": {}}
+    mark: Json = {"cache_control": {"type": "ephemeral"}}
+    chat = dialect == "openai.chat-completions"
+    with (
+        httpx2.Client(transport=httpx2.MockTransport(respond)) as client,
+        Router(
+            credentials=lambda name: (
+                None if name.endswith("_WORKLOAD_IDENTITY") else "obvious-fixture-key"
+            ),
+            http_client=client,
+            continuation=RouterContinuationOptions(owner_key="fixture-owner"),
+        ) as router,
+    ):
+        resource: Any = router.chat.completions if chat else router.messages
+        tool = (
+            {"type": "function", "function": {"name": "lookup", "parameters": schema}}
+            if chat
+            else {"name": "lookup", "input_schema": schema}
+        )
+        history: list[Json] = [
+            {"role": "user", "content": [{"type": "text", "text": text} for text in ("a", "b")]}
+        ]
+
+        def ask(messages: list[Json], fidelity: str = "best_effort") -> Any:
+            return resource.create(
+                model="fixture-tools",
+                messages=messages,
+                tools=[tool],
+                fidelity=fidelity,
+                on_fidelity_decision=reports.append,
+                **({} if chat else {"max_tokens": 64}),
+            )
+
+        for turn in range(1, 4):
+            messages = copy.deepcopy(history)
+            for message in messages[-2:]:
+                (message if chat else message["content"][-1]).update(mark)
+            answer = ask(messages)
+            assert len(reports) == turn
+            told = {loss.code.rpartition(".")[2] for loss in reports[-1].degradations}
+            assert "cache_control_omitted" in told
+            assert ("message_name_omitted" in told) is (chat and turn > 1)
+            assert sent[-1].count(_SIGNED_CALL["thoughtSignature"]) == turn - 1
+            received = [answer.model_dump(exclude_unset=True)]
+            said, result = _chat_turn(received) if chat else _messages_turn(received)
+            history += (
+                [{**said, "name": "helper"}, {**result, "name": "lookup"}]
+                if chat
+                else [said, result]
+            )
+        if chat:
+            with pytest.raises(FidelityError):
+                ask(history, "strict")
+            assert len(sent) == 3
+        for message in history:
+            if message["role"] == "assistant":
+                message.pop("name", None)
+        ask(history, "strict")
+        assert sent[-1].count(_SIGNED_CALL["thoughtSignature"]) == 3
+
+
+def _chat_turn(received: list[Json]) -> tuple[Json, Json]:
+    """The assistant message a Chat client rebuilds from an answer, and its tool's result."""
+    said: list[Json] = [
+        choice.get("message") or choice["delta"]
+        for part in received
+        for choice in part.get("choices", [])
+    ]
+    content = "".join(message.get("content") or "" for message in said)
+    assert content == "Looking it up. One moment."
+    call_id = next(m["tool_calls"][0]["id"] for m in said if m.get("tool_calls"))
+    function = {"name": "lookup", "arguments": "{}"}
+    call: Json = {"id": call_id, "type": "function", "function": function}
+    return (
+        {"role": "assistant", "content": content, "tool_calls": [call]},
+        {"role": "tool", "tool_call_id": call_id, "content": "found"},
+    )
+
+
+def _messages_turn(received: list[Json]) -> tuple[Json, Json]:
+    """The assistant message a Messages client rebuilds from an answer, and its tool's result."""
+    blocks: list[Json] = []
+    for part in received:
+        blocks.extend(part.get("content", []))
+        if part["type"] == "content_block_start":
+            blocks.append(part["content_block"])
+        elif part["type"] == "content_block_delta" and "text" in part["delta"]:
+            blocks[-1]["text"] += part["delta"]["text"]
+    text = "".join(block["text"] for block in blocks if block["type"] == "text")
+    assert text == "Looking it up. One moment."
+    call_id = next(block["id"] for block in blocks if block["type"] == "tool_use")
+    result = {"type": "tool_result", "tool_use_id": call_id, "content": "found"}
+    return {"role": "assistant", "content": blocks}, {"role": "user", "content": [result]}
+
+
 async def test_shared_store_reserves_tool_capacity_and_keeps_owned_records_immutable() -> None:
     from dataclasses import replace
 
@@ -472,7 +697,7 @@ def test_a_group_without_custody_reads_another_groups_tool_handle_as_a_plain_cal
         for group in compiled["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "anthropic.messages"
-        and single_wire_operation(group)["providerDialectId"] == "anthropic.messages"
+        and [wire["providerDialectId"] for wire in group["operations"]] == ["anthropic.messages"]
         and not supports(group)
     )
     deployment = next(

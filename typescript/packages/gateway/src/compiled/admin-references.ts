@@ -1,10 +1,10 @@
 import { CatalogueArtifactSchema, STRATEGY_TREE_METRIC_FACTS, TenantConfigurationSchema, compileOperatorModelGroupStrategy, parseStrategyTreeValue, type StrategyTree } from '@tokedex/provider-configuration';
-import { isCustomMember, type AdminIntent, type AdminAddressEntry } from './admin-configuration.js';
+import { isCustomMember, type AdminIntent, type AdminAddressEntry } from './admin-intent.js';
 import { checkOperatorModelGroup, operatorModelGroupContext } from './admin-model-groups.js';
 import { AdminAddressReferenceError, AdminIntentError, AdminModelGroupError, AdminReservedAddressError, AdminSourceReferenceError } from './admin-intent-errors.js';
 import { publicModelIdKey, RESERVED_ADDRESS_PREFIX } from './operator/declarations.js';
 import { isOperatorPublicRouteId } from './operator/route-id.js';
-import type { CompiledGatewayAuthoring } from './authoring.js';
+import { parsedDocument, type CompiledGatewayAuthoring } from './authoring.js';
 import type { VirtualKey } from '../config/types.js';
 
 export const ADMIN_REFERENCE_KINDS = [
@@ -25,7 +25,7 @@ export function resolveAdminReferences(baseline: CompiledGatewayAuthoring, inten
   readonly intent: AdminIntent;
   readonly disabled: readonly DisabledAdminEntry[];
 } {
-  const tenant = TenantConfigurationSchema.parse(baseline.tenantConfiguration);
+  const tenant = parsedDocument(TenantConfigurationSchema, baseline.tenantConfiguration);
   const installed = operatorModelGroupContext(baseline, tenant);
   const reviewed = new Set((tenant.modelGroups ?? []).map((group) => group.modelGroupId));
   const disabled: DisabledAdminEntry[] = [];
@@ -62,7 +62,7 @@ export function resolveAdminReferences(baseline: CompiledGatewayAuthoring, inten
     disable('model-group-edit', id, id, 'reviewed ModelGroup is absent from the catalogue');
     return false;
   }));
-  const catalogue = CatalogueArtifactSchema.parse(baseline.catalogue);
+  const catalogue = parsedDocument(CatalogueArtifactSchema, baseline.catalogue);
   const models = new Set(catalogue.models.map((model) => model.modelId));
   const blocked = new Set<string>();
   for (const [id, group] of Object.entries(intent.modelGroups ?? {})) {

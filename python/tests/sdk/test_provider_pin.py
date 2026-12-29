@@ -3,13 +3,16 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import httpx2
 import pytest
 
 from tokedex import AsyncRouter, AsyncRouterOptions, ProviderNotServedError, Served
 from tokedex.catalogue import load_runtime
+from tokedex.codecs.anthropic.thinking_origin import CLAUDE, MINIMAX
+from tokedex.core.ir import FidelityDecision, FidelityError
+from tokedex.engine.errors import GatewayError
 from tokedex.engine.native_batch import BatchError
 from tokedex.engine.provider_pin import (
     ProviderPinError,
@@ -233,7 +236,46 @@ def _corpus_case(case_id: str) -> tuple[AsyncRouter, Json, list[str], Json]:
         )
     )
     step = case["steps"][0]
-    return router, step["body"], step["providers"], golden
+    return router, step["body"], step.get("providers", []), golden
+
+
+async def test_embedded_buffered_omissions_are_separate_from_admission() -> None:
+    for api in ("openai-chat-completions", "anthropic-messages"):
+        router, body, _, _ = _corpus_case(f"projection-report/{api}-buffered")
+        steps: list[str] = []
+
+        def admitted(_: FidelityDecision) -> None:
+            steps.append("admission")
+
+        def projected(report: FidelityDecision) -> None:
+            steps.extend(d.code for d in report.degradations)
+
+        try:
+            if api == "anthropic-messages":
+                await router.messages.create(
+                    **body, on_fidelity_decision=admitted, on_response_projection_report=projected
+                )
+            else:
+                await router.chat.completions.create(
+                    **body, on_fidelity_decision=admitted, on_response_projection_report=projected
+                )
+            assert steps == [
+                "admission",
+                "provider.degradation.response.encrypted_reasoning_omitted",
+            ]
+        finally:
+            await router.close()
+
+    seen: list[httpx2.Request] = []
+    remote = gateway(lambda _: httpx2.Response(200, json=COMPLETION), seen)
+    try:
+        with pytest.raises(ValueError, match="require embedded mode"):
+            await remote.chat.completions.create(
+                **CHAT, on_response_projection_report=lambda _: pytest.fail("unexpected callback")
+            )
+        assert not seen
+    finally:
+        await remote.close()
 
 
 async def test_embedded_on_served_names_the_provider_the_pin_chose() -> None:
@@ -341,3 +383,165 @@ async def test_embedded_batch_pin_is_refused_as_any_other_calls_is() -> None:
         f"None of the requested providers ({no_batch}) can serve this request. "
         "Providers that can serve it here: deepinfra."
     )
+
+
+def _signed_handoffs() -> list[tuple[Json, Json, Json]]:
+    """Two providers of each Messages Group that labels the signed thinking its hosts share."""
+    compiled = load_runtime()["compiled"]
+    deployments = {d["deploymentId"]: d for d in compiled["deployments"] if d["enabled"]}
+    signed = {
+        row["behaviorContractId"]
+        for row in compiled["behaviorContractDefinitions"]
+        if row["capabilityId"] == "reasoning.signed-state"
+    }
+    pairs: list[tuple[Json, Json, Json]] = []
+    for group in compiled["deploymentGroups"]:
+        if not group["enabled"] or group["clientDialectId"] != "anthropic.messages":
+            continue
+        wire = next(
+            (
+                row
+                for row in group["operations"]
+                if row["providerDialectId"] == "anthropic.messages"
+            ),
+            None,
+        )
+        if wire is None or wire["continuationDomainId"] in (CLAUDE, MINIMAX):
+            continue
+        members = {
+            deployment["providerId"]: deployment
+            for deployment in (deployments.get(key) for key in group["deploymentIds"])
+            if deployment is not None
+            and "slotResolverRefs" not in deployment
+            and any(
+                binding["behaviorContractId"] in signed
+                for operation in deployment["operations"]
+                if operation["providerDialectId"] == wire["providerDialectId"]
+                for binding in operation["effectiveBehaviorBindings"]
+            )
+        }
+        if len(members) > 1:
+            issuer, target, *_ = members.values()
+            pairs.append((group, issuer, target))
+    return pairs
+
+
+SIGNED_HANDOFFS = _signed_handoffs()
+assert SIGNED_HANDOFFS, "a Messages model several providers serve with shared signed thinking"
+
+
+@pytest.mark.parametrize(
+    "group,issuer,target", SIGNED_HANDOFFS, ids=[row[0]["groupId"] for row in SIGNED_HANDOFFS]
+)
+@pytest.mark.parametrize("policy", ["strict", "best_effort"])
+@pytest.mark.parametrize("streamed", [False, True])
+async def test_a_pin_keeps_signed_thinking_another_provider_of_the_model_issued(
+    group: Json,
+    issuer: Json,
+    target: Json,
+    policy: Literal["strict", "best_effort"],
+    streamed: bool,
+) -> None:
+    sent: list[Json] = []
+    thinking = {"type": "thinking", "thinking": "private", "signature": "opaque"}
+    answer = {"type": "text", "text": "ready"}
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        message = {
+            "id": "msg_fixture",
+            "type": "message",
+            "role": "assistant",
+            "model": sent[-1]["model"],
+            "content": [thinking, answer],
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 1, "output_tokens": 1},
+        }
+        if not sent[-1].get("stream"):
+            return httpx2.Response(200, json=message)
+        events: list[Json] = [
+            {"type": "message_start", "message": {**message, "content": [], "stop_reason": None}},
+            {
+                "type": "content_block_start",
+                "index": 0,
+                "content_block": {"type": "text", "text": ""},
+            },
+            {
+                "type": "content_block_delta",
+                "index": 0,
+                "delta": {"type": "text_delta", "text": "ready"},
+            },
+            {"type": "content_block_stop", "index": 0},
+            {
+                "type": "message_delta",
+                "delta": {"stop_reason": "end_turn"},
+                "usage": {"output_tokens": 1},
+            },
+            {"type": "message_stop"},
+        ]
+        return httpx2.Response(
+            200,
+            text="".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events),
+            headers={"content-type": "text/event-stream"},
+        )
+
+    body: Json = {
+        "model": group["publicModelId"],
+        "max_tokens": 2048,
+        "messages": [{"role": "user", "content": "hello"}],
+    }
+    losses: list[str] = []
+
+    def observe(decision: FidelityDecision) -> None:
+        losses.extend(loss.code for loss in decision.degradations)
+
+    credentials = {
+        row["credentialResolverRef"]["reference"]: "fixture-key" for row in (issuer, target)
+    }
+    async with (
+        httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client,
+        AsyncRouter(credentials=credentials, http_client=client) as router,
+    ):
+        create: Any = router.messages.create
+
+        async def replay(content: list[Json]) -> None:
+            history: Json = {
+                **body,
+                "messages": [
+                    *body["messages"],
+                    {"role": "assistant", "content": content},
+                    {"role": "user", "content": "continue"},
+                ],
+                "providers": [target["providerId"]],
+                "fidelity": policy,
+                "on_fidelity_decision": observe,
+            }
+            if streamed:
+                async with await create(**history, stream=True) as events:
+                    async for _ in events:
+                        pass
+            else:
+                await create(**history)
+
+        first = await create(**body, providers=[issuer["providerId"]])
+        labelled: list[Json] = first.model_dump(by_alias=True, exclude_none=True)["content"]
+        prefix = "tokedex.messages-thinking.v1:"
+        origin = json.loads(labelled[0]["signature"].removeprefix(prefix))
+        assert origin["provider"] == issuer["providerId"]
+
+        await replay(labelled)
+        assert sent[-1]["messages"][1]["content"] == [thinking, answer]
+        assert losses == []
+
+        # A provider that does not serve the model cannot have issued its thinking.
+        labelled[0]["signature"] = prefix + json.dumps({**origin, "provider": "unrelated-provider"})
+        before = len(sent)
+        if policy == "strict":
+            with pytest.raises((FidelityError, GatewayError)):
+                await replay(labelled)
+            assert len(sent) == before
+        else:
+            await replay(labelled)
+            assert sent[-1]["messages"][1]["content"] == [answer]
+            assert losses == ["provider.degradation.anthropic.foreign_reasoning_state_dropped"]

@@ -5,7 +5,6 @@ import { ENCRYPTED_REASONING_INCLUDE_SCENARIO } from "../scenarios/encrypted-rea
 // only a client that keeps re-sending reaches it.
 const CELL_REQUEST_BUDGETS: Readonly<Record<string, number>> = Object.freeze({
   "agent-native-compaction": 40,
-  "agent-native-compaction-phased": 40,
   "agent-tool-turn": 20,
   "non-agent-native-continuation": 4,
   "continuation-loss": 2,

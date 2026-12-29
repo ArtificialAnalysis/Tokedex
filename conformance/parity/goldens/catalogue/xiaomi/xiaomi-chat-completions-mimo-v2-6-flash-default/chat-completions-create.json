@@ -26,6 +26,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "xiaomi-chat-completions--mimo-v2.6-flash--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"xiaomi:openai-chat\"}",
           "x-tokedex-model": "mimo-v2.6-flash",
           "x-tokedex-provider": "xiaomi",
           "x-tokedex-strategy": "routing.single.v1"

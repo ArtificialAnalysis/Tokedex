@@ -139,8 +139,8 @@ now intentionally mixed on that basis:
 | `aws-event-stream/frames.json` | case set, **hand-authored**, checked against botocore's parser | single-sourced JSON |
 | `aws-sigv4/aws-suite.json` | case set, **hand-authored** from AWS's suite and botocore | single-sourced JSON |
 | `tenant-slots/grammar.json` | case set, exported from `provider-configuration/src/tenant-slots.fixtures.ts` | single-sourced JSON |
-| `provider-routing/header-grammar.json`, `order.json` | case sets, exported from `engine/src/provider-order.fixtures.ts` | single-sourced JSON |
-| `provider-routing/follow-up-turn.json`, `follow-up-retry.json` | case sets, exported from `engine/src/catalogue/follow-up-retry.fixtures.ts` | single-sourced JSON |
+| `provider-routing/header-grammar.json`, `order.json` | case sets, exported from `engine/src/groups/provider-order.fixtures.ts` | single-sourced JSON |
+| `provider-routing/follow-up-turn.json`, `follow-up-retry.json` | case sets, exported from `engine/src/routing/follow-up-retry.fixtures.ts` | single-sourced JSON |
 | `provider-routing/retry-after.json` | case set, exported from `core/src/provider-utils/retry-after.fixtures.ts` | single-sourced JSON |
 | `vertex/host-rows.json` | reviewed rows, exported from `provider-configuration/src/vertex-hosts.ts` | single-sourced JSON |
 | `snowflake/host-row.json` | reviewed row, exported from `providers/openai-compatible/src/hosts.ts` | single-sourced JSON |
@@ -916,7 +916,7 @@ in-memory reference store, never a hand-written copy.
 | field | meaning |
 |---|---|
 | `calls` | the stored calls every case reads. |
-| `cases[]` | `{name, dto, request, response}`. `request` is `{path, reach, money}`: the reader's reach as the access gate decided it (`{kind: 'all'}`, or `{kind: 'some', filters}`) and the money view the reader's roles gave (`raw` or `hidden`). `dto` names the response type in `gateway-dashboard/src/observability-dto.ts`. |
+| `cases[]` | `{name, dto, request, response}`. `request` is `{path, reach, money}`: the reader's reach as the access gate decided it (`{kind: 'all'}`, or `{kind: 'some', filters}`) and the money view the reader's roles gave (`raw` or `hidden`). `dto` names the response type in `ports/src/observability-dto.ts`. |
 | `csv[]` | `{name, json, request, contentType, contentDisposition, body}`: a server-side export, which a consumer rebuilds byte for byte from the JSON case `json` names. |
 | `csvColumns` | the export column lists, the download contract (columns are appended, never reordered). |
 | `reservedGroups` | the reserved group names and their labels. |

@@ -3,7 +3,6 @@
 // the refusals before any provider request. Converted from
 // scripts/sdk-runtime/batch-gateway.test.mjs ("three public Batch clients
 // preserve the actual gateway lifecycle and result bytes").
-/* eslint-disable @typescript-eslint/no-explicit-any -- authorities and cases are plain JSON */
 import assert from 'node:assert/strict';
 
 import { retainAuthorityClosure } from './authority.fixtures.js';

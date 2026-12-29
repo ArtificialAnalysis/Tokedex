@@ -17,10 +17,11 @@
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "FRIENDLI_AI_API_KEY": "obvious-offline-fixture-key",
     "GMI_API_KEY": "obvious-offline-fixture-key",
-    "MAKORA_API_KEY": "obvious-offline-fixture-key",
+    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
     "NOVITA_API_KEY": "obvious-offline-fixture-key",
-    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
     "VERDA_API_KEY": "obvious-offline-fixture-key",
+    "XAI_API_KEY": "obvious-offline-fixture-key",
     "ZAI_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
@@ -44,11 +45,11 @@
       },
       "headers": {
         "x-tokedex-fidelity-policy": "strict",
-        "x-tokedex-provider": "makora"
+        "x-tokedex-provider": "bitdeer"
       },
       "fidelity": "strict",
       "providers": [
-        "makora"
+        "bitdeer"
       ]
     }
   ],

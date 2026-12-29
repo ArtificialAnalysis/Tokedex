@@ -1,4 +1,7 @@
 //! Buffered and streamed provider execution and response projection.
+use crate::answer_report::{
+    Answer, AnswerReport, answer_report, report_candidate, reports_answer, unknown_event,
+};
 use crate::config::{CallOptions, CanonicalStream, ServedEvent, ServedStream};
 use crate::continuation::{account_digest_native, missing_response_handle, stores_response};
 use crate::engine::CompiledEngine;
@@ -14,17 +17,22 @@ use crate::native_request::reviewed_chat_implementation;
 use crate::preparation::Prepared;
 use crate::response_projection::ResponseProjection;
 use crate::routing::Target;
+use crate::schema_failure::{HeldCalls, MESSAGES, holds_completed_calls};
+use crate::stream_failure::{
+    failed_response_error, failed_without_answer, hides_failed_response, provider_failure, reported,
+};
 use futures::StreamExt;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use tokedex_codecs::canonical::{
-    NativeModelStreamDecoder, NativeStreamDecoder, decode_admitted_response, decode_invocation,
+    NativeModelStreamDecoder, NativeStreamDecoder, decode_invocation, decode_with_search_handle,
 };
-use tokedex_core::errors::{ProviderErrorSubkind, RouterError};
+use tokedex_core::errors::RouterError;
 use tokedex_core::ir::{
     CanonicalResponse, CanonicalResponseRequest, CanonicalStreamEvent, FidelityDecision,
-    ModelInvocationResult, ModelResponseEvent, ModelStreamEvent, ResponseCoordinate,
+    ModelInvocationResult, ModelResponseEvent, ModelStreamEvent, ResponseCoordinate, StreamEvent,
 };
+use tokedex_core::schema_failure::{self, is_schema_failure};
 use tokedex_core::transport::{
     HttpErrorClassifier, HttpRequest, HttpResponse, RequestDeadline, checked_bounded_response,
     checked_response,
@@ -32,6 +40,24 @@ use tokedex_core::transport::{
 
 type InvocationStream =
     std::pin::Pin<Box<dyn futures::Stream<Item = Result<ModelStreamEvent, EngineError>> + Send>>;
+
+fn call_item(item: &Value) -> bool {
+    matches!(
+        item["type"].as_str(),
+        Some("function_call" | "custom_tool_call")
+    )
+}
+
+fn history_response(
+    response: &CanonicalResponse,
+    failed: bool,
+) -> std::borrow::Cow<'_, CanonicalResponse> {
+    let mut history = std::borrow::Cow::Borrowed(response);
+    if failed {
+        history.to_mut().output.clear();
+    }
+    history
+}
 
 fn is_public_gemini_event(event: &ModelStreamEvent) -> bool {
     match event {
@@ -70,10 +96,28 @@ fn invocation_summary(events: &[ModelStreamEvent], fidelity: &FidelityDecision) 
                     candidate_index: e.candidate_index,
                 });
             }
-            _ => {}
+            ModelStreamEvent::Response(_) => {}
         }
     }
     json!({"invocation":{"fidelity":fidelity},"responses":responses,"coordinates":coordinates})
+}
+/// The API the caller reads: the one it named, else the one its Group answers on.
+fn client_dialect<'a>(options: &'a CallOptions, target: &'a Target) -> &'a str {
+    options
+        .client_dialect
+        .as_deref()
+        .or_else(|| target.group["clientDialectId"].as_str())
+        .unwrap_or_default()
+}
+/// Another API's caller reads the common reason: Google would repeat this one verbatim.
+fn hide_native_reason(response: &mut CanonicalResponse) {
+    if let Some(termination) = response
+        .controls
+        .get_mut("termination")
+        .and_then(Value::as_object_mut)
+    {
+        termination.remove("nativeReason");
+    }
 }
 fn single_response(response: CanonicalResponse) -> ModelInvocationResult {
     ModelInvocationResult {
@@ -94,7 +138,7 @@ fn single_events(events: InvocationStream) -> ServedStream {
             event: event.event,
             fidelity: event.fidelity.expect("single-response engine decision"),
         }),
-        _ => Err(crate::error::config(
+        ModelStreamEvent::Completed(_) => Err(crate::error::config(
             "expected single-response stream event",
         )),
     }))
@@ -141,9 +185,11 @@ impl CompiledEngine {
         request: CanonicalResponseRequest,
         options: CallOptions,
     ) -> Result<ModelInvocationResult, EngineError> {
-        self.serve_buffered(request, options, true, true)
-            .await
-            .map(|(r, _)| r)
+        let (mut result, report) = self.serve_buffered(request, options, true, true).await?;
+        if reports_answer(&report) {
+            result.fidelity = Some(report);
+        }
+        Ok(result)
     }
     async fn serve_buffered(
         &self,
@@ -258,6 +304,10 @@ impl CompiledEngine {
                 .emulates_stops()
                 .then(|| crate::stop_emulation::stop_sequences(&prepared.request))
                 .filter(|stops| !stops.is_empty());
+            let translated = prepared.chat || client_dialect(options, target) != MESSAGES;
+            let mut failed = false;
+            let mut refused = false;
+            let mut unusual = AnswerReport::default();
             let result: Result<ModelInvocationResult, EngineError> = async {
                 let response = checked_protocol_response(
                     deadline
@@ -290,8 +340,33 @@ impl CompiledEngine {
                 if invocation {
                     let mut result = decode_invocation(&raw, &policy, &policy.model)
                         .map_err(|e| canonical_decode_error(e, &native.provider, &native.model))?;
+                    let answered: Vec<Value> = result
+                        .responses
+                        .iter()
+                        .map(|response| json!(response))
+                        .collect();
+                    unusual = answer_report(
+                        &Answer {
+                            client: client_dialect(options, target),
+                            provider: &policy.dialect,
+                            usage_reported: json!(result)["invocation"]["usage"].is_object()
+                                || answered
+                                    .iter()
+                                    .any(|response| response["usage"].is_object()),
+                            unknown_events: &[],
+                        },
+                        &answered,
+                    );
                     let single = result.responses.len() == 1;
                     for response in &mut result.responses {
+                        let schema_failed =
+                            policy.dialect == MESSAGES && schema_failure::ended(response);
+                        failed |= schema_failed;
+                        refused |= schema_failed
+                            && response.output.iter().any(schema_failure::caller_runs);
+                        if !schema_failed && policy.dialect != "google.generate-content" {
+                            hide_native_reason(response);
+                        }
                         let mut value = json!(response);
                         if let Some(stopped) = stops.as_deref().and_then(|stops| {
                             crate::stop_emulation::stopped_response(&value, stops)
@@ -306,21 +381,55 @@ impl CompiledEngine {
                             &fidelity,
                         )?;
                         *response = CanonicalResponse::from_value(value)?;
+                        if !refused {
+                            self.store(
+                                prepared,
+                                target,
+                                &history_response(response, schema_failed),
+                                account_digest_native(&native),
+                            )
+                            .await?;
+                        }
                         if policy.dialect == "google.generate-content" {
                             tokedex_codecs::canonical::project_google_content(response, single);
                         }
                     }
                     return Ok(result);
                 }
-                let mut response =
-                    decode_admitted_response(&raw, &policy, &policy.model, &fidelity).map_err(
-                        |error| canonical_decode_error(error, &native.provider, &native.model),
-                    )?;
+                let mut response = decode_with_search_handle(
+                    &raw,
+                    &policy,
+                    &policy.model,
+                    &fidelity,
+                    crate::search_replay::handle(self, target, &prepared.request, &policy.dialect)
+                        .as_ref(),
+                )
+                .map_err(|error| canonical_decode_error(error, &native.provider, &native.model))?;
+                failed = translated
+                    && policy.dialect == MESSAGES
+                    && is_schema_failure(&response["termination"]);
+                refused = failed
+                    && response["output"]
+                        .as_array()
+                        .is_some_and(|items| items.iter().any(call_item));
                 if let Some(stopped) = stops
                     .as_deref()
                     .and_then(|stops| crate::stop_emulation::stopped_response(&response, stops))
                 {
                     response = stopped;
+                }
+                // The public view below drops the native reason this reads. Claude's own fallback
+                // checks its answer whole, so nothing in it is unknown.
+                if messages_policy.is_none() {
+                    unusual = answer_report(
+                        &Answer {
+                            client: client_dialect(options, target),
+                            provider: &policy.dialect,
+                            usage_reported: response["usage"].is_object(),
+                            unknown_events: &[],
+                        },
+                        std::slice::from_ref(&response),
+                    );
                 }
                 if target.group["clientDialectId"] != policy.dialect
                     && let Some(termination) = response["termination"].as_object_mut()
@@ -345,15 +454,26 @@ impl CompiledEngine {
                     canonical_decode_error(error, &native.provider, &native.model)
                 })?;
                 deadline.check(&options.context, &native.provider, &native.model)?;
+                if hides_failed_response(client_dialect(options, target))
+                    && failed_without_answer(&response)
+                {
+                    return Err(provider_failure(&policy, failed_response_error(&response)).into());
+                }
                 if let Some(plan) = &mut messages_policy {
                     plan.commit(self, &response).await?;
                 }
-                if messages_policy
-                    .as_ref()
-                    .is_none_or(|plan| !plan.owns_history())
+                if !refused
+                    && messages_policy
+                        .as_ref()
+                        .is_none_or(|plan| !plan.owns_history())
                 {
-                    self.store(prepared, target, &response, account_digest_native(&native))
-                        .await?;
+                    self.store(
+                        prepared,
+                        target,
+                        &history_response(&response, failed),
+                        account_digest_native(&native),
+                    )
+                    .await?;
                 }
                 let response = if let Some(custody) = &mut tool_custody {
                     custody
@@ -392,17 +512,25 @@ impl CompiledEngine {
                     }
                     summary["invocation"]["fidelity"] = json!(fidelity);
                     observer.finish("completion", json!({"result":summary}));
+                    if refused {
+                        return Err(schema_failure::error().into());
+                    }
                     let mut projection = ResponseProjection::new(
                         self,
                         target,
-                        prepared.native_client && !prepared.chat && tool_custody.is_none(),
+                        prepared.native_client && !prepared.chat,
                         &prepared.request,
                         fidelity.policy,
                     );
                     for response in &mut result.responses {
                         projection.response(response);
                     }
-                    return Ok((result, projection.decision(fidelity)));
+                    projection.add_answer(unusual);
+                    let mut report = projection.decision(fidelity);
+                    if failed {
+                        schema_failure::disclose(&mut report);
+                    }
+                    return Ok((result, report));
                 }
                 Err(error) => {
                     let error = error.into_router();
@@ -441,7 +569,7 @@ impl CompiledEngine {
                     }
                     self.wait_to_retry(wait, &options.context, &native.provider, &native.model)
                         .await?;
-                    earlier.push(EarlierFailure::of(target, &error));
+                    earlier.push(EarlierFailure::of(target, &error, &prepared.request));
                     last = Some(error.into());
                 }
             }
@@ -633,17 +761,26 @@ impl CompiledEngine {
                             observer.emit("retry-attempt", json!({"error":error.to_data(),"backoffMs":wait}));
                         }
                         engine.wait_to_retry(wait, &options.context, &native.provider, &native.model).await?;
-                        earlier.push(EarlierFailure::of(target, &error));
+                        earlier.push(EarlierFailure::of(target, &error, &prepared.request));
                         last = Some(error.into());
                         continue;
                     }
                 };
                 let mut decoder = NativeStreamDecoder::new(policy.clone(), policy.model.clone())
+                    .with_search_handle(crate::search_replay::handle(&engine, target, &prepared.request, &policy.dialect))
                     .with_admitted_request(&prepared.request, &fidelity)
                     .for_google_serving(!chat && options.client_dialect.is_some());
                 let mut model_decoder = invocation.then(|| NativeModelStreamDecoder::new(policy.clone(), policy.model.clone()).for_google_serving());
-                let mut projection = ResponseProjection::new(&engine, target, prepared.native_client && !prepared.chat && tool_custody.is_none(), &prepared.request, fidelity.policy);
+                let mut projection = ResponseProjection::new(&engine, target, prepared.native_client && !prepared.chat, &prepared.request, fidelity.policy);
                 let mut pending_invocation = Vec::new();
+                let api = client_dialect(&options, target);
+                let failed_is_failure = hides_failed_response(api);
+                // A tool loop reads this stream as Chat, whose calls are final only at its end.
+                let holds = (!chat || invocation) && holds_completed_calls(api, &policy.dialect, &prepared.request);
+                let mut held = HeldCalls::new(holds);
+                let mut saw_call = false;
+                let mut unknown_events: Vec<String> = Vec::new();
+                let mut held_invocation = HeldCalls::new(holds);
                 // Bedrock InvokeModel streams AWS event-stream chunks, each one Messages event.
                 let frames: futures::stream::BoxStream<'static, Result<tokedex_core::sse::SseEvent, RouterError>> =
                     if policy.dialect == tokedex_codecs::bedrock_converse::BEDROCK_CONVERSE {
@@ -753,6 +890,22 @@ impl CompiledEngine {
                             }
                         };
                         for event in events {
+                            unknown_events.extend(unknown_event(&event));
+                            let kind = match &event {
+                                ModelStreamEvent::Completed(_) => "invocation.completed",
+                                ModelStreamEvent::Response(event) => {
+                                    saw_call |= matches!(&event.event.event, StreamEvent::OutputItemAdded(item) if schema_failure::caller_runs(&item.item));
+                                    event.event.kind()
+                                },
+                            };
+                            let event = match held_invocation.pass(kind, event) {
+                                Ok(Some(event)) => event,
+                                Ok(None) => continue,
+                                Err(error) => {
+                                    failure = Some(error);
+                                    break 'frames;
+                                }
+                            };
                             committed |= is_public_gemini_event(&event);
                             pending_invocation.push(event);
                             if committed {
@@ -774,6 +927,8 @@ impl CompiledEngine {
                             break;
                         }
                     };
+                    saw_call |= events.iter().any(|event| event["type"] == "response.output_item.added" && call_item(&event["item"]));
+                    unknown_events.extend(events.iter().filter(|event| event["type"] == "opaque").filter_map(|event| event["nativeType"].as_str().map(str::to_owned)));
                     let events: Vec<Value> = match &mut stop {
                         Some(stop) => events.into_iter().flat_map(|event| stop.push(event)).collect(),
                         None => events,
@@ -791,8 +946,11 @@ impl CompiledEngine {
                         );
 
                         tokedex_core::errors::redact_error_detail(&mut event, &sensitive_values);
-                        // An error event before commit is raised as the provider's error below, never projected.
-                        let public = if !chat || (!committed && event["type"] == "error") {
+                        // A failure is raised as the provider's error below, never projected.
+                        let public = if !chat
+                            || event["type"] == "error"
+                            || (failed_is_failure && event["type"] == "response.failed")
+                        {
                             true
                         } else {
                             let delta = match tokedex_codecs::canonical::chat_delta(&event) {
@@ -815,6 +973,14 @@ impl CompiledEngine {
                         let event = CanonicalStreamEvent::from_value(event).map_err(|error| {
                             canonical_decode_error(error, &native.provider, &native.model)
                         })?;
+                        if let Some(detail) = reported(&event, failed_is_failure) {
+                            // Retry and failover apply to it while nothing has reached the caller.
+                            in_band_error = Some(provider_failure(&policy, detail));
+                            if committed {
+                                observer.emit("chunk",json!({"event":{"responseIndex":0,"inputIndex":0,"candidateIndex":0,"event":event}}));
+                            }
+                            break 'frames;
+                        }
                         if !native_handle_eligible {
                             if event
                                 .response()
@@ -834,39 +1000,14 @@ impl CompiledEngine {
                             terminal_events.push(event);
                             continue;
                         }
-                        if projection.projects_output() && event.kind() == "response.failed" {
-                            let mut event = event;
-                            projection.event(&mut event);
-                            let detail = event.response().and_then(|response| response.error.as_ref());
-                            in_band_error = Some(tokedex_codecs::canonical::stream_provider_error(&policy, &json!({"error": detail})));
-                            break 'frames;
-                        }
-                        if let Some(detail) = event.error() {
-                            // A provider error event before anything reached the caller is the
-                            // provider's error, not output, so retry and failover apply to it.
-                            let classified = (!committed && policy.dialect == "anthropic.messages")
-                                .then(|| tokedex_codecs::shared::errors::anthropic_stream_failure(&detail.code))
-                                .flatten();
-                            in_band_error = Some(RouterError::Provider {
-                                subkind: classified.map_or(ProviderErrorSubkind::ServerError, |(subkind, _)| subkind),
-                                provider: native.provider.clone(),
-                                model: native.model.clone(),
-                                message: detail.message.clone(),
-                                provider_code: Some(detail.code.clone()),
-                                status_code: classified.map(|(_, status)| status),
-                                invalid_response: false,
-                                credential_fault: false,
-                                signed_state_rejected: false,
-                                client_safe_detail: None,
-                                upstream: None,
-                                admitted_fidelity: None,
-                                provider_type: classified.map(|_| detail.code.clone()),
-                                retry_after_ms: None,
-                                request_id: None,
-                                raw: None,
-                            });
-                            if !committed { break 'frames; }
-                        }
+                        let event = match held.pass(event.kind(), event) {
+                            Ok(Some(event)) => event,
+                            Ok(None) => continue,
+                            Err(error) => {
+                                failure = Some(error);
+                                break 'frames;
+                            }
+                        };
                         if !committed && public {
                             committed = true;
                             for event in pending.drain(..) {
@@ -889,7 +1030,49 @@ impl CompiledEngine {
                 prepared.check_reservation()?;
                 if let Some(mut model_decoder) = model_decoder && failure.is_none() {
                     match model_decoder.finish() {
-                        Ok(events) => {
+                        Ok(mut events) => {
+                            let mut refused = false;
+                            unknown_events.extend(events.iter().filter_map(unknown_event));
+                            let answer = Answer { client: api, provider: &policy.dialect, usage_reported: false, unknown_events: &unknown_events };
+                            for event in &mut events {
+                                if let ModelStreamEvent::Response(event) = event {
+                                    report_candidate(event, &answer, &fidelity);
+                                }
+                                if policy.dialect != "google.generate-content"
+                                    && let ModelStreamEvent::Response(event) = event
+                                    && let StreamEvent::ResponseCompleted(terminal)
+                                        | StreamEvent::ResponseIncomplete(terminal)
+                                        | StreamEvent::ResponseFailed(terminal) = &mut event.event.event
+                                {
+                                    if policy.dialect == MESSAGES && schema_failure::ended(&terminal.response) {
+                                        refused |= saw_call || terminal.response.output.iter().any(schema_failure::caller_runs);
+                                    } else {
+                                        hide_native_reason(&mut terminal.response);
+                                    }
+                                }
+                            }
+                            if refused {
+                                // The provider's turn finished and was billed, so it is observed as served.
+                                let summary = invocation_summary(&events, &fidelity);
+                                prepared.close_reservation().await;
+                                observer.emit("stream-end", json!({}));
+                                observer.finish("completion", json!({"result":summary}));
+                                Err(EngineError::from(schema_failure::error()))?;
+                            }
+                            for event in &events {
+                                if let ModelStreamEvent::Response(event) = event
+                                    && let StreamEvent::ResponseCompleted(terminal)
+                                        | StreamEvent::ResponseIncomplete(terminal) = &event.event.event
+                                {
+                                    let failed = policy.dialect == MESSAGES && schema_failure::ended(&terminal.response);
+                                    if let Err(error) = engine.store(&prepared, target, &history_response(&terminal.response, failed), account_digest_native(&native)).await {
+                                        let error = error.into_router();
+                                        observer.finish("error", json!({"error":error.to_data()}));
+                                        Err(EngineError::from(error))?;
+                                    }
+                                }
+                            }
+                            pending_invocation.extend(held_invocation.release());
                             pending_invocation.extend(events);
                             let summary = invocation_summary(&pending_invocation, &fidelity);
                             for event in pending_invocation {
@@ -910,6 +1093,15 @@ impl CompiledEngine {
                     decoder
                         .finish()
                         .map_err(|error| canonical_decode_error(error, &native.provider, &native.model))
+                        .and_then(|(events, response)| {
+                            // Gemini says how a turn ended only once its stream has.
+                            if failed_is_failure && response["status"] == "failed" {
+                                let failed = CanonicalResponse::from_value(response)
+                                    .map_err(|error| canonical_decode_error(error, &native.provider, &native.model))?;
+                                return Err(provider_failure(&policy, failed_response_error(&failed)));
+                            }
+                            Ok((events, response))
+                        })
                 };
                 let finished = finished.map_err(|error| {
                     let error = tokedex_core::errors::redact_router_error(error, &sensitive_values)
@@ -932,11 +1124,22 @@ impl CompiledEngine {
                             observer.emit("retry-attempt", json!({"error":error.to_data(),"backoffMs":wait}));
                         }
                         engine.wait_to_retry(wait, &options.context, &native.provider, &native.model).await?;
-                        earlier.push(EarlierFailure::of(target, &error));
+                        earlier.push(EarlierFailure::of(target, &error, &prepared.request));
                         last = Some(error.into());
                         continue;
                     }
                 };
+                let failed = (chat || api != MESSAGES) && policy.dialect == MESSAGES && is_schema_failure(&response["termination"]);
+                let refused = failed && (saw_call || response["output"].as_array().is_some_and(|items| items.iter().any(call_item)));
+                let mut fidelity = fidelity;
+                if failed && !refused { schema_failure::disclose(&mut fidelity); }
+                unknown_events.extend(events.iter().filter(|event| event["type"] == "opaque").filter_map(|event| event["nativeType"].as_str().map(str::to_owned)));
+                // The public view below drops the native reason this reads. Claude's own fallback
+                // checks its answer whole, so nothing in it is unknown.
+                if !refused && messages_policy.is_none() {
+                    let answer = Answer { client: api, provider: &policy.dialect, usage_reported: response["usage"].is_object(), unknown_events: &unknown_events };
+                    projection.add_answer(answer_report(&answer, std::slice::from_ref(&response)));
+                }
                 let response = match stop.as_ref().and_then(|stop| stop.finish(&response)) {
                     Some(mut stopped) => {
                         tokedex_codecs::canonical::project_admitted_response(&mut stopped, &policy, &prepared.request, &fidelity)
@@ -961,10 +1164,17 @@ impl CompiledEngine {
                 let response = CanonicalResponse::from_value(response)
                     .map_err(|error| canonical_decode_error(error, &native.provider, &native.model))?;
                 deadline.check(&options.context, &native.provider, &native.model)?;
+                if refused {
+                    // The provider's turn finished and was billed, so it is observed as served.
+                    prepared.close_reservation().await;
+                    observer.emit("stream-end", json!({}));
+                    observer.finish("completion",json!({"result":{"invocation":{"id":response.id,"fidelity":fidelity},"responses":[response],"coordinates":[{"responseIndex":0,"inputIndex":0,"candidateIndex":0}]}}));
+                    Err(EngineError::from(schema_failure::error()))?;
+                }
                 let stored = async {
                     if let Some(plan) = &mut messages_policy { plan.commit(&engine, &response).await?; }
                     if messages_policy.as_ref().is_none_or(|plan| !plan.owns_history()) {
-                        engine.store(&prepared, target, &response, account_digest_native(&native)).await?;
+                        engine.store(&prepared, target, &history_response(&response, failed), account_digest_native(&native)).await?;
                     }
                     Ok::<_, EngineError>(())
                 }.await;
@@ -993,6 +1203,7 @@ impl CompiledEngine {
                     observer.finish("completion",json!({"result":{"invocation":{"id":projected.id,"fidelity":fidelity},"responses":[projected],"coordinates":[{"responseIndex":0,"inputIndex":0,"candidateIndex":0}]}}));
                     return;
                 }
+                pending.extend(held.release());
                 pending.extend(terminal_events);
                 for event in pending {
                     prepared.check_reservation()?;
@@ -1032,7 +1243,7 @@ impl CompiledEngine {
     }
 }
 /// A failed response, classified the way its protocol reads failures: Converse and Cohere
-/// from a bounded read of its body, every other protocol from the whole body.
+/// and all 404s from a bounded read, every other failure from the whole body.
 pub(super) async fn checked_protocol_response(
     response: HttpResponse,
     request: &HttpRequest,
@@ -1041,6 +1252,8 @@ pub(super) async fn checked_protocol_response(
     dialect: &str,
 ) -> Result<HttpResponse, RouterError> {
     let bound = match dialect {
+        // The shared transport bounds every 404, including direct provider calls.
+        _ if response.status == 404 => None,
         "bedrock.converse" => Some(crate::bedrock_converse::ERROR_BODY_BOUND),
         tokedex_codecs::cohere::COHERE => Some(crate::cohere_direct::ERROR_BODY_BOUND),
         _ => None,
@@ -1156,7 +1369,7 @@ struct EarlierFailure {
 }
 
 impl EarlierFailure {
-    fn of(target: &Target, error: &RouterError) -> Self {
+    fn of(target: &Target, error: &RouterError, request: &Value) -> Self {
         Self {
             group: target.group["groupId"].clone(),
             model: target.group["publicModelId"]
@@ -1167,6 +1380,8 @@ impl EarlierFailure {
             class: model_group_failure(
                 error,
                 target.deployment["trustedImplementationId"].as_str(),
+                request,
+                crate::routing::custom_server(target),
             ),
         }
     }
@@ -1183,6 +1398,20 @@ fn ending(
     earlier: &[EarlierFailure],
 ) -> RouterError {
     let target = &prepared.targets[index];
+    if let Some(custom) = &target.custom
+        && custom.provider.is_some()
+        && !target.group["groupId"]
+            .as_str()
+            .is_some_and(|id| id.starts_with("sdk-unlisted:"))
+        && (crate::error::matches_missing_model(&error, &prepared.request, false)
+            || matches!(&error, RouterError::Provider { provider_code: Some(code), .. } if code == "model_not_found"))
+        && let RouterError::Provider { message, .. } = &mut error
+    {
+        *message = format!(
+            "The provider refused this model on {}. Set with_protocol on the custom model to choose another API.",
+            custom.native_protocol().dialect()
+        );
+    }
     // The earlier candidate's failure: a retry within the Group that ended the
     // walk is that Group's own, as the answer already says.
     let earlier = earlier
@@ -1195,6 +1424,8 @@ fn ending(
     let class = model_group_failure(
         &error,
         target.deployment["trustedImplementationId"].as_str(),
+        &prepared.request,
+        crate::routing::custom_server(target),
     );
     let remaining = (index + 1..prepared.targets.len()).any(|cursor| !prepared.in_place[cursor]);
     let moves_on = class.is_some_and(|class| classes.iter().any(|entry| entry == class));
@@ -1271,7 +1502,12 @@ impl CompiledEngine {
     ) -> Option<(usize, u64)> {
         let target = &prepared.targets[position];
         let implementation = target.deployment["trustedImplementationId"].as_str();
-        let class = model_group_failure(error, implementation);
+        let class = model_group_failure(
+            error,
+            implementation,
+            &prepared.request,
+            crate::routing::custom_server(target),
+        );
         // Another domain's member may be the host that signed the refused state.
         let route_class = if matches!(
             error,

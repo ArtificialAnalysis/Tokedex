@@ -7,8 +7,8 @@ import {
 } from "@tokedex/provider-configuration/catalogue-file";
 
 import { CATALOGUE_PATH } from "./paths.ts";
-import { getInstalledRuntime } from "../../../packages/provider-runtime-assets/dist/installed-runtime.js";
-import { getInstalledRouterPlan } from "../../../packages/provider-runtime-assets/dist/trusted-composition.js";
+import { getInstalledRuntime } from "@tokedex/provider-runtime-assets/installed-runtime";
+import { getInstalledRouterPlan } from "@tokedex/provider-runtime-assets/trusted-composition";
 import type { CompiledAuthorityDocument } from "../targets/compiled-route.ts";
 
 function freeze<Value>(value: Value): Value {

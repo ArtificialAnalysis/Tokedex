@@ -15,7 +15,6 @@ import { format } from "prettier";
 
 import {
   FIXTURES_ROOT,
-  FIXTURE_SCHEMA,
   assertNoSecrets,
   canonicalStringify,
   fixturePath,
@@ -352,7 +351,7 @@ test("a Responses fixture keeps what each recorded request asked to include", as
       undefined,
     );
     assert.equal(
-      "request_parameters" in oneShot.responses["synthetic-historical"]!,
+      "request_parameters" in oneShot.responses["synthetic-historical"],
       false,
     );
   } finally {

@@ -1,0 +1,427 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "returned-caller/calls-the-model-made-come-back-and-are-sent-straight-on-strict-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "openai"
+        },
+        "body": {
+          "model": "openai/gpt-5.2",
+          "store": false,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            {
+              "type": "custom",
+              "name": "exec"
+            }
+          ],
+          "input": [
+            {
+              "role": "user",
+              "content": "Look it up."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "openai-responses--gpt-5.2-2025-12-11--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "gpt-5.2-2025-12-11",
+          "x-tokedex-provider": "openai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "model": "openai/gpt-5.2",
+          "status": "completed",
+          "output": [
+            {
+              "type": "function_call",
+              "id": "fc_fixture",
+              "status": "completed",
+              "call_id": "call_1",
+              "name": "lookup",
+              "arguments": "{\"key\":\"a\"}",
+              "caller": {
+                "type": "direct"
+              }
+            },
+            {
+              "type": "custom_tool_call",
+              "id": "ctc_fixture",
+              "status": "completed",
+              "call_id": "call_2",
+              "name": "exec",
+              "input": "date",
+              "caller": {
+                "type": "direct"
+              }
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "openai"
+        },
+        "body": {
+          "model": "openai/gpt-5.2",
+          "store": false,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            {
+              "type": "custom",
+              "name": "exec"
+            }
+          ],
+          "input": [
+            {
+              "role": "user",
+              "content": "Look it up."
+            },
+            {
+              "type": "function_call",
+              "id": "fc_fixture",
+              "call_id": "call_1",
+              "name": "lookup",
+              "arguments": "{\"key\":\"a\"}",
+              "status": "completed",
+              "caller": {
+                "type": "direct"
+              }
+            },
+            {
+              "type": "custom_tool_call",
+              "id": "ctc_fixture",
+              "call_id": "call_2",
+              "name": "exec",
+              "input": "date",
+              "status": "completed",
+              "caller": {
+                "type": "direct"
+              }
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_1",
+              "output": "found",
+              "caller": {
+                "type": "direct"
+              }
+            },
+            {
+              "type": "custom_tool_call_output",
+              "call_id": "call_2",
+              "output": "done",
+              "caller": {
+                "type": "direct"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "openai-responses--gpt-5.2-2025-12-11--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "gpt-5.2-2025-12-11",
+          "x-tokedex-provider": "openai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-1",
+          "object": "response",
+          "created_at": 1767225600,
+          "model": "openai/gpt-5.2",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "msg_fixture",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "body": {
+        "model": "gpt-5.2-2025-12-11",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Look it up."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "type": "custom",
+            "name": "exec"
+          }
+        ],
+        "store": false,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "body": {
+        "model": "gpt-5.2-2025-12-11",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Look it up."
+          },
+          {
+            "type": "function_call",
+            "id": "fc_fixture",
+            "call_id": "call_1",
+            "name": "lookup",
+            "caller": {
+              "type": "direct"
+            },
+            "arguments": "{\"key\":\"a\"}"
+          },
+          {
+            "type": "custom_tool_call",
+            "id": "ctc_fixture",
+            "status": "completed",
+            "call_id": "call_2",
+            "name": "exec",
+            "caller": {
+              "type": "direct"
+            },
+            "input": "date"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_1",
+            "caller": {
+              "type": "direct"
+            },
+            "output": "found"
+          },
+          {
+            "type": "custom_tool_call_output",
+            "call_id": "call_2",
+            "caller": {
+              "type": "direct"
+            },
+            "output": "done"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "type": "custom",
+            "name": "exec"
+          }
+        ],
+        "store": false,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "created_at": "$clock",
+        "id": "$identity-0",
+        "model": "openai/gpt-5.2",
+        "object": "response",
+        "output": [
+          {
+            "arguments": "{\"key\":\"a\"}",
+            "call_id": "call_1",
+            "caller": {
+              "type": "direct"
+            },
+            "id": "fc_fixture",
+            "name": "lookup",
+            "status": "completed",
+            "type": "function_call"
+          },
+          {
+            "call_id": "call_2",
+            "caller": {
+              "type": "direct"
+            },
+            "id": "ctc_fixture",
+            "input": "date",
+            "name": "exec",
+            "status": "completed",
+            "type": "custom_tool_call"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 3,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "output_tokens": 2,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 5
+        }
+      },
+      {
+        "created_at": "$clock",
+        "id": "$identity-1",
+        "model": "openai/gpt-5.2",
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "text": "ready λ",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 3,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "output_tokens": 2,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 5
+        }
+      }
+    ]
+  },
+  "caseDigest": "1f9dc2d3579edb245b4324d9002053b10cb79ed7e968c747e5f0d5d630bce9b5"
+}

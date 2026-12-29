@@ -41,7 +41,7 @@ export function testFallbackFixture(): FallbackFixture {
 export function compileFallbackFixture(input: FallbackFixture) {
   const reseal = <T extends { readonly revision: string; readonly contentDigest: string; readonly revisionInputs: object }>(domain: string, value: T): T => {
     const { revision: _revision, contentDigest: _digest, ...body } = value;
-    return sealArtifact(domain, body as never) as T;
+    return sealArtifact(domain, body as never);
   };
   const compiled = compileProviderConfiguration({ ...input,
     catalogue: reseal('catalogue.v1', input.catalogue), tenantConfiguration: reseal('tenant-configuration.v1', input.tenantConfiguration),
@@ -104,6 +104,11 @@ export function twoMemberFallbackFixture(firstTargets: readonly string[], second
       clientDialectId: 'anthropic.messages', reportCarrierId: 'fidelity-report-header', approvedDegradationIds: ['hoist-non-leading-instruction'] }] });
   }
   primary.fidelityPolicyId = policyId; member.fidelityPolicyId = policyId;
+  // Every Group sharing the primary inherits its replacement policy.
+  const custom = new Set(input.behaviorContractRegistry.behaviorContracts.filter((contract) => contract.capabilityId === 'tools.custom-roundtrip').map((contract) => contract.behaviorContractId));
+  for (const candidate of input.tenantConfiguration.deploymentGroups) if (candidate.deploymentIds.includes(primary.deploymentId)) {
+    candidate.behaviorSelections = candidate.behaviorSelections.filter((binding) => !custom.has(binding.behaviorContractId));
+  }
   input.catalogue.endpoints.push(peer); input.tenantConfiguration.deployments.push(member);
   input.tenantConfiguration.providerTenants.find((candidate) => candidate.providerTenantId === primary.providerTenantId)!.enabledEndpointIds.push(peer.endpointId);
   group.deploymentIds.push(member.deploymentId);

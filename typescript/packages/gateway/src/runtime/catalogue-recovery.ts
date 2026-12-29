@@ -39,10 +39,6 @@ const olderStyle = recoveryStyle + `
 pre,textarea{font: .88rem/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f6fb;padding:.75rem;border-radius:.35rem}
 textarea{width:100%;min-height:9rem}
 ol{padding-left:1.4rem}
-#agent-prompt{position:relative}
-#preview{display:none;position:absolute;z-index:1;bottom:calc(100% - .5rem);inset-inline:0;margin:0;max-height:min(16rem,32vh);overflow-y:auto;border:1px solid #ddd9e9}
-#agent:hover + #preview,#agent:focus + #preview,#preview:hover{display:block}
-#agent-prompt:has(details[open]) #preview{display:none}
 #status{font-weight:600;color:#5730b4}
 `;
 const olderScript = `
@@ -82,7 +78,7 @@ function render() {
     }
     byId('steps').append(item);
   }
-  byId('preview').textContent = byId('prompt').textContent = valid ? pinned(guide.confirmedPrompt) : guide.prompt;
+  byId('prompt').textContent = valid ? pinned(guide.confirmedPrompt) : guide.prompt;
 }
 async function copy(source) {
   const text = source.textContent;
@@ -126,9 +122,8 @@ const OLDER_RELEASE = `<!doctype html><html lang="en"><head><meta charset="utf-8
 </section>
 <section><h2>Ask your agent</h2>
 <p>The prompt asks you to confirm the release and give permission before changes. Copying sends nothing.</p>
-<div id="agent-prompt"><button id="agent" aria-describedby="preview">Copy prompt for your agent</button>
-<pre id="preview" role="tooltip"></pre>
-<details><summary>Preview prompt</summary><pre id="prompt"></pre></details></div>
+<button id="agent">Copy prompt for your agent</button>
+<details><summary>Preview prompt</summary><pre id="prompt"></pre></details>
 </section></div>
 <h2>Recovery steps</h2><ol id="steps"></ol>
 <p id="status" role="status"></p>

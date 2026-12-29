@@ -337,6 +337,15 @@ impl CompiledEngine {
     }
     /// Whether the deployment can authorize with what is set.
     pub(super) fn credential_ready(&self, deployment: &Value) -> bool {
+        #[cfg(feature = "parity-fixtures")]
+        if crate::PARITY_READY
+            .try_with(|ready| {
+                !ready.contains(deployment["deploymentId"].as_str().unwrap_or_default())
+            })
+            .unwrap_or(false)
+        {
+            return false;
+        }
         self.credential(deployment).is_some()
     }
     fn credential(&self, deployment: &Value) -> Option<()> {

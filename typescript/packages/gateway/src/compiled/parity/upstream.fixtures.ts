@@ -1,6 +1,5 @@
 // Recorded provider answers and native client requests the parity cases are
 // built from: one text or tool answer per provider protocol, buffered or SSE.
-/* eslint-disable @typescript-eslint/no-explicit-any -- provider payloads are edited as plain JSON */
 
 /** The SDK resource and gateway route family of each generation client dialect. */
 export const nativeResources: Record<string, string> = {
@@ -68,6 +67,8 @@ export function nativeFixture(cell: { readonly dialect: string; readonly upstrea
       ].map((event) => frame(event, event.type)).join('') }
         : { json: { id: 'cohere_fixture', finish_reason: 'COMPLETE', message: { role: 'assistant', content: [{ type: 'text', text }] }, usage } };
     }
+    // Converse streams binary frames, so only its buffered answer is here.
+    case 'bedrock.converse': return { json: { output: { message: { role: 'assistant', content: [{ text }] } }, stopReason: 'end_turn', usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 }, metrics: { latencyMs: 1 } } };
     default: throw new Error(`unhandled reviewed provider dialect ${cell.dialect}`);
   }
 }

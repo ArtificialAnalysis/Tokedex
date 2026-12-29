@@ -3,6 +3,46 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "minimax",
   "responses": {
+    "MiniMax-M3+thinking": {
+      "body": {
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": ""
+        },
+        "content": [
+          {
+            "text": "I'll run the command as instructed.",
+            "type": "text"
+          },
+          {
+            "id": "call_function_02sxyvrnauqx_1",
+            "input": {
+              "cmd": "printf AA_MATRIX_TOOL_731"
+            },
+            "name": "exec_command",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_57f4789c3c81902b",
+        "model": "MiniMax-M3",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    },
     "MiniMax-M4": {
       "body": {
         "base_resp": {

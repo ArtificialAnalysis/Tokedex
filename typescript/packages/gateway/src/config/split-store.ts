@@ -3,13 +3,14 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { ConfigDocumentPair, ConfigDocumentPairStore, LockedAccessKeyScope } from '@tokedex/ports';
 import { GatewayError, providerAllowed, type EnvSource } from '@tokedex/engine';
-import { contentDigest, TenantConfigurationSchema, type JsonValue } from '@tokedex/provider-configuration';
+import { contentDigest, privateCopy, type JsonValue } from '@tokedex/provider-configuration';
 import { assertArtifactDigest } from '@tokedex/provider-configuration/artifact-digests';
-import { adminClaimedAddresses, isCustomMember, servedPublicModelIds, createAdminConfiguration, narrowAdminAliases, verifyAdminPublication, authoringDigest, previewAdminTransition, adminDependencyChanges, routerDialectProviders, type AdminDependencyChange, type AdminTransitionPreview, type AdminConfiguration } from '../compiled/admin-configuration.js';
+import { adminClaimedAddresses, servedPublicModelIds, createAdminConfiguration, narrowAdminAliases, verifyAdminPublication, authoringDigest, previewAdminTransition, adminDependencyChanges, routerDialectProviders, type AdminDependencyChange, type AdminTransitionPreview, type AdminConfiguration } from '../compiled/admin-configuration.js';
+import { isCustomMember } from '../compiled/admin-intent.js';
 import { comparableRetiredAuthoring, type RetiredBehaviour } from './retired-catalogue-shapes.js';
 import { classifyCatalogueUpgrade, type ScopedAccessLoss } from './catalogue-upgrade-verdict.js';
 import { catalogueKeyScopesOf, type CatalogueKeyScope, type CatalogueKeyScopes } from './catalogue-key-scopes.js';
-import { type CompiledGatewayAuthoring } from '../compiled/authoring.js';
+import { freezeAuthoring, type CompiledGatewayAuthoring } from '../compiled/authoring.js';
 import { deriveAdmittedAdminConfiguration, installedAdminConfiguration, preparedAdminConfiguration, type AdminInstalledAuthority } from '../compiled/admin-lifecycle.js';
 import { createStoreDocumentCodec, assertNoCredentialVersionRegression, assertQualificationClaimsPreserved, assertStoreGenerationSuccessor, StoreGenerationConflictError } from './store-document.js';
 import { initialStoreState, isStorePublicationId, nextStoreState, storeRevisionIdentity, type CatalogueRecovery, type StoreState } from './store-state.js';
@@ -164,6 +165,7 @@ export function createSplitConfigStore(
 ): SplitConfigStore {
   const operatorCodec = createStoreDocumentCodec();
   let parsedCatalogue: { text: string; catalogue: CatalogueDocument } | undefined;
+  let decodedCatalogue: { text: string; catalogue: CatalogueDocument } | undefined;
   let derivedAuthority: { catalogueText: string; intent: string; generated: Pick<ReturnType<typeof createAdminConfiguration>, 'compiledAuthoring' | 'adminConfiguration'>;
     copy?: () => Pick<StoreState, 'adminConfiguration' | 'compiledAuthoring'>; planDigest?: string } | undefined;
   type Approval = { readonly candidateRevision: string; readonly planDigest: string | undefined; readonly authoringDigest: string };
@@ -171,7 +173,7 @@ export function createSplitConfigStore(
   const snapshots = new Map<string, { state: StoreState; catalogueReplacement?: Replacement }>();
   function remember(pair: ConfigDocumentPair, state: StoreState, catalogueReplacement?: Replacement): StoreState {
     if (snapshots.size >= 8) snapshots.delete(snapshots.keys().next().value!);
-    snapshots.set(pairRevision(pair), { state: structuredClone(state), ...(catalogueReplacement === undefined ? {} : { catalogueReplacement }) });
+    snapshots.set(pairRevision(pair), { state: privateCopy(state), ...(catalogueReplacement === undefined ? {} : { catalogueReplacement }) });
     return state;
   }
   function operatorState(text: string): { state: StoreState; aliases: AdminConfiguration['aliases']; customModels: readonly unknown[]; approval?: PlanApproval } {
@@ -242,10 +244,10 @@ export function createSplitConfigStore(
       configuration('effective detached router plan was not approved for this publication'), 'review');
     const { generated } = derived;
     const publication = latestPublication(operator.state, catalogue);
-    return { ...operator.state, ...publication, catalogueAuthoring: structuredClone(catalogue.authoring),
+    return { ...operator.state, ...publication, ...privateCopy({ catalogueAuthoring: catalogue.authoring }),
       ...(catalogue.recovery === undefined ? {} : { catalogueRecovery: structuredClone(catalogue.recovery) }),
       ...(catalogue.reports === undefined ? {} : { catalogueReports: structuredClone(catalogue.reports) }),
-      ...(derived.copy?.() ?? structuredClone({ compiledAuthoring: generated.compiledAuthoring, adminConfiguration: generated.adminConfiguration })) };
+      ...(derived.copy?.() ?? privateCopy({ compiledAuthoring: generated.compiledAuthoring, adminConfiguration: generated.adminConfiguration })) };
   }
   function makeCatalogue(state: StoreState) {
     const authoring = state.catalogueAuthoring ?? installed.authoring;
@@ -265,7 +267,7 @@ export function createSplitConfigStore(
     lastReview = review;
     if (state.adminConfiguration !== undefined) verifyAdminPublication(state.adminConfiguration, state.compiledAuthoring, authoring, installed.memberRoots);
     const catalogue: CatalogueDocument = { schemaVersion: CATALOGUE_SCHEMA, authoring, digest: authoringDigest(authoring), ...publicationOf(state),
-      ...(review === undefined ? {} : { detachedPlanDigest: review.digest, exposureSummary: exposureSummaryOf(authority!, installed.detachedRouters ?? []) }),
+      ...(authority === undefined || review === undefined ? {} : { detachedPlanDigest: review.digest, exposureSummary: exposureSummaryOf(authority, installed.detachedRouters ?? []) }),
       ...(state.catalogueReports === undefined ? {} : { reports: state.catalogueReports }),
       ...(state.catalogueRecovery === undefined ? {} : { recovery: state.catalogueRecovery }) };
     return { catalogue, generated };
@@ -276,8 +278,9 @@ export function createSplitConfigStore(
       installedRevision: authoringDigest(installed.authoring), ownership: recovery !== 'rebuild' && error instanceof Error ? error : upstreamCapabilityFailure(error),
       ...(recovery === 'review' ? { recovery } : { recovery, digest: hash(text ?? '') }) });
   }
-  function parseCatalogue(text: string, admit = true): CatalogueDocument {
-    if (parsedCatalogue?.text === text) return parsedCatalogue.catalogue;
+  /** The stored document, decoded and checked against its own digest and seals. Its authoring is immutable. */
+  function decodeCatalogue(text: string): CatalogueDocument {
+    if (decodedCatalogue?.text === text) return decodedCatalogue.catalogue;
     let value: unknown;
     try { value = JSON.parse(text); } catch { throw new UnreadableCatalogue('unparseable'); }
     let raw: Record<string, unknown>;
@@ -286,7 +289,7 @@ export function createSplitConfigStore(
       expectKeys(raw, ['schemaVersion', 'authoring', 'digest', 'storeGeneration', 'storePublicationId', 'recovery', 'reports', 'detachedPlanDigest', 'exposureSummary']);
       if (raw['detachedPlanDigest'] !== undefined && (typeof raw['detachedPlanDigest'] !== 'string' || !/^sha256:[0-9a-f]{64}$/u.test(raw['detachedPlanDigest']))) throw configuration('invalid detached plan digest');
       if (raw['schemaVersion'] !== CATALOGUE_SCHEMA) throw configuration('obsolete catalogue envelope');
-      publicationOf(raw as unknown as CatalogueDocument);
+      publicationOf(raw);
       if (record(raw['authoring'], 'authoring')['schemaVersion'] !== 'compiled-gateway-authoring.v1') throw configuration('obsolete authoring envelope');
       if (raw['recovery'] !== undefined) validateRecovery(raw['recovery']);
       if (raw['reports'] !== undefined) parseCatalogueReports(raw['reports']);
@@ -295,7 +298,7 @@ export function createSplitConfigStore(
     }
     const candidate = raw as unknown as CatalogueDocument;
     let storedRevision: string;
-    try { storedRevision = authoringDigest(candidate.authoring); }
+    try { storedRevision = authoringDigest(freezeAuthoring(candidate.authoring)); }
     catch { throw new UnreadableCatalogue('seal mismatch'); }
     if (storedRevision !== candidate.digest) throw new UnreadableCatalogue('seal mismatch');
     try { assertCatalogueSeals(candidate.authoring); }
@@ -303,6 +306,13 @@ export function createSplitConfigStore(
       if (error instanceof UnreadableCatalogue && error.reason === 'schema') throw catalogueOutOfSync(text, 'unknown', error);
       throw error;
     }
+    decodedCatalogue = { text, catalogue: candidate };
+    return candidate;
+  }
+  /** decodeCatalogue, then this build's admission of what it holds, unless the caller only reads it. */
+  function parseCatalogue(text: string, admit = true): CatalogueDocument {
+    if (parsedCatalogue?.text === text) return parsedCatalogue.catalogue;
+    const candidate = decodeCatalogue(text);
     if (!admit) return candidate;
     try {
       const initial = installedAdminConfiguration(installed, candidate.authoring);
@@ -311,9 +321,10 @@ export function createSplitConfigStore(
       verifyAdminPublication(generated.adminConfiguration, generated.compiledAuthoring, candidate.authoring, installed.memberRoots);
       derivedAuthority = { catalogueText: text, intent: authorityIntent(generated.adminConfiguration.aliases, []), generated, ...(review === undefined ? {} : { planDigest: review.digest }) };
     } catch (error) {
-      throw catalogueOutOfSync(text, storedRevision, error);
+      throw catalogueOutOfSync(text, candidate.digest, error);
     }
     parsedCatalogue = { text, catalogue: candidate };
+    decodedCatalogue = undefined;
     return candidate;
   }
   function inspectCatalogue(text: string, catalogue = parseCatalogue(text, false)): CatalogueStartupInspection {
@@ -706,7 +717,7 @@ export function createSplitConfigStore(
       // A known predecessor gets the review `catalogue preview` prints.
       const decided = reviewKnownPredecessor(pair, catalogue.digest, await keyScopes(), approval, inspection.replacedBy);
       if (decided.refusal !== undefined) return { kind: 'refuse', refusal: decided.refusal };
-      return { kind: 'adopt', reviewed: decided.reviewed!, acknowledged: decided.acknowledged === true,
+      return { kind: 'adopt', reviewed: decided.reviewed, acknowledged: decided.acknowledged === true,
         ...(decided.staleAcknowledgment === undefined ? {} : { staleAcknowledgment: decided.staleAcknowledgment }) };
     }
     // In review mode a person decides: a rebuild drops the stored catalogue's overrides, so an unreadable one waits
@@ -939,7 +950,7 @@ export function createSplitConfigStore(
         const operatorText = json(carried === undefined ? operator : { ...operator, detachedPlanApproval: carried });
         const currentOperator = operatorState(operatorText);
         const effective: StoreState = { ...currentOperator.state, ...latestPublication(currentOperator.state, cachedCatalogue),
-          ...structuredClone({ catalogueAuthoring: before.catalogueAuthoring!,
+          ...privateCopy({ catalogueAuthoring: before.catalogueAuthoring!,
             ...(before.catalogueRecovery === undefined ? {} : { catalogueRecovery: before.catalogueRecovery }),
             ...(before.catalogueReports === undefined ? {} : { catalogueReports: before.catalogueReports }),
             compiledAuthoring: before.compiledAuthoring!, adminConfiguration: before.adminConfiguration! }) };
@@ -963,7 +974,7 @@ export function createSplitConfigStore(
       const { catalogue, generated } = makeCatalogue(state);
       const rawCatalogue = pair.catalogue === undefined ? undefined : optionalObjectJson(pair.catalogue);
       const cachedIntent = authorityIntent(generated.adminConfiguration.aliases, generated.adminConfiguration.customModels ?? []);
-      const cachedGenerated = structuredClone({ compiledAuthoring: generated.compiledAuthoring, adminConfiguration: generated.adminConfiguration });
+      const cachedGenerated = privateCopy({ compiledAuthoring: generated.compiledAuthoring, adminConfiguration: generated.adminConfiguration });
       const planDigest = catalogue.detachedPlanDigest === undefined ? {} : { planDigest: catalogue.detachedPlanDigest };
       // A settings-only save leaves the catalogue bytes alone. A plan it changes
       // is approved in the operator document itself, so the settings and their
@@ -985,7 +996,7 @@ export function createSplitConfigStore(
         let effective: StoreState | undefined;
         if (approval !== null) {
           derivedAuthority = { catalogueText: pair.catalogue!, intent: cachedIntent, ...planDigest, generated: cachedGenerated };
-          effective = derive(operatorText, stored, undefined, pair.catalogue!);
+          effective = derive(operatorText, stored, undefined, pair.catalogue);
         }
         await documents.transaction((current) => {
           assertBaseline(current, pair, state);

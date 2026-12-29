@@ -182,59 +182,85 @@ fn promote_options(
     Ok(())
 }
 
-fn messages_scope_issues(request: &Value, profile: &Value) -> Vec<tokedex_core::ir::FidelityIssue> {
-    if profile["dialect"] != "anthropic.messages" {
+/// Drops what a flat Chat request addresses to another provider, its options and its reasoning
+/// controls, and tells each. The TypeScript reference is `openai-chat/chat-scope.ts`.
+fn scope_request(
+    request: &mut Value,
+    provider: &str,
+    profile: &Value,
+) -> Vec<tokedex_core::ir::FidelityIssue> {
+    let dialect = profile["dialect"].as_str().unwrap_or_default();
+    let (family, own_reasoning): (_, &[&str]) = if dialect.starts_with("openai.") {
+        ("openai", &["effort", "summary", "context"])
+    } else if dialect == "google.gemini" {
+        ("google", &["effort", "budgetTokens", "includeThoughts"])
+    } else if dialect == "anthropic.messages" {
+        ("anthropic", &["mode", "effort", "budgetTokens", "display"])
+    } else {
         return Vec::new();
-    }
-    let provider = profile["provider"].as_str().expect("profile provider");
-    let addressed =
-        |path: String, feature: String, reason: String| tokedex_core::ir::FidelityIssue {
-            code: Some("request.addressed_elsewhere".into()),
-            path,
-            related_paths: None,
-            feature,
-            fidelity: tokedex_core::ir::Fidelity::Native,
-            reason: Some(reason),
-            provider_profile_id: None,
+    };
+    let own =
+        |namespace: &str| namespace == family || (family == "openai" && namespace == provider);
+    let mut issues: Vec<tokedex_core::ir::FidelityIssue> = Vec::new();
+    let mut dropped = |path: String, feature: String, reason: String| {
+        if !issues.iter().any(|issue| issue.path == path) {
+            issues.push(tokedex_core::ir::FidelityIssue {
+                code: Some("request.addressed_elsewhere".into()),
+                path,
+                related_paths: None,
+                feature,
+                fidelity: tokedex_core::ir::Fidelity::Native,
+                reason: Some(reason),
+                provider_profile_id: None,
+            });
+        }
+    };
+    if let Some(options) = request
+        .get_mut("providerOptions")
+        .and_then(Value::as_object_mut)
+    {
+        let mut foreign = |namespace: &str| {
+            dropped(
+                format!("$.providerOptions.{namespace}"),
+                format!("{namespace} options"),
+                format!("addressed to {namespace}, not {provider}"),
+            );
         };
-    let mut issues = Vec::new();
-    let mut namespaces = std::collections::BTreeSet::new();
-    if let Some(options) = request.get("providerOptions").and_then(Value::as_object) {
-        for namespace in options
-            .keys()
-            .filter(|namespace| !matches!(namespace.as_str(), "anthropic" | "other" | "extensions"))
-            .chain(
-                options
-                    .get("other")
-                    .and_then(Value::as_object)
-                    .into_iter()
-                    .flat_map(|other| other.keys())
-                    .filter(|namespace| namespace.as_str() != "anthropic"),
-            )
-        {
-            if namespaces.insert(namespace) {
-                issues.push(addressed(
-                    format!("$.providerOptions.{namespace}"),
-                    format!("{namespace} options"),
-                    format!("addressed to {namespace}, not {provider}"),
-                ));
+        options.retain(|namespace, _| {
+            let kept = own(namespace) || matches!(namespace.as_str(), "other" | "extensions");
+            if !kept {
+                foreign(namespace);
             }
+            kept
+        });
+        if let Some(other) = options.get_mut("other").and_then(Value::as_object_mut) {
+            other.retain(|namespace, bag| {
+                if !own(namespace) {
+                    foreign(namespace);
+                }
+                // An empty bag still keeps a Chat host off `openai`'s. Responses reads neither.
+                own(namespace) && (dialect != "openai.responses" || *bag != serde_json::json!({}))
+            });
         }
     }
-    if let Some(reasoning) = request.get("reasoning").and_then(Value::as_object) {
-        for (field, value) in reasoning {
-            if !value.is_null()
-                && !matches!(
-                    field.as_str(),
-                    "mode" | "effort" | "budgetTokens" | "display" | "extensions"
-                )
-            {
-                issues.push(addressed(
+    if let Some(reasoning) = request.get_mut("reasoning").and_then(Value::as_object_mut) {
+        reasoning.retain(|field, value| {
+            let kept =
+                value.is_null() || field == "extensions" || own_reasoning.contains(&field.as_str());
+            if !kept {
+                dropped(
                     format!("$.reasoning.{field}"),
                     format!("reasoning {field}"),
                     format!("a reasoning control {provider} has no field for"),
-                ));
+                );
             }
+            kept
+        });
+        if reasoning.is_empty() {
+            request
+                .as_object_mut()
+                .expect("canonical Chat request")
+                .remove("reasoning");
         }
     }
     issues
@@ -251,7 +277,7 @@ fn prepare(
             json_schema,
             name,
             description,
-            ..
+            strict,
         }) = &request.response_format
     {
         if request
@@ -267,6 +293,9 @@ fn prepare(
         let name = name.as_deref().unwrap_or("extract_structured_output");
         value.as_object_mut().expect("request").remove("text");
         value["tools"] = serde_json::json!([{"type":"function","name":name,"description":description.as_deref().unwrap_or("Use this tool to emit a response that matches the provided JSON schema."),"parameters":json_schema}]);
+        if let Presence::Value(strict) = strict {
+            value["tools"][0]["strict"] = serde_json::json!(strict);
+        }
         value["toolChoice"] = serde_json::json!({"type":"function","name":name});
         value["parallelToolCalls"] = serde_json::json!(false);
     }
@@ -274,6 +303,8 @@ fn prepare(
     if let Some(defaults) = &client.with_defaults {
         value = defaults(&value)?;
     }
+    let profile = (client.profile)(&value)?;
+    let addressed_elsewhere = scope_request(&mut value, &client.provider, &profile);
     let mut canonical = CanonicalResponseRequest::from_value(value)?;
     if !matches!(
         canonical.candidate_count,
@@ -291,9 +322,7 @@ fn prepare(
         Some(analyze) => analyze(&value)?,
         None => tokedex_core::canonical_execution::analyze_canonical_request(&profile, &canonical)?,
     };
-    report
-        .issues
-        .extend(messages_scope_issues(&value, &profile));
+    report.issues.extend(addressed_elsewhere);
     let decision = tokedex_core::ir::fidelity_decision(&profile, report, canonical.fidelity)?;
     let checked = if client.document_fetch.is_some() {
         tokedex_core::documents::with_fetched_document_placeholders(&value)
@@ -314,7 +343,13 @@ fn refusal(error: RouterError) -> RouterError {
         error => error,
     }
 }
-fn projection_error(client: &CanonicalClient, model: &str) -> RouterError {
+fn projection_error(client: &CanonicalClient, model: &str, error: RouterError) -> RouterError {
+    if tokedex_core::schema_failure::is_error(&error) {
+        return error;
+    }
+    no_projection(client, model)
+}
+fn no_projection(client: &CanonicalClient, model: &str) -> RouterError {
     RouterError::Provider {
         admitted_fidelity: None,
         credential_fault: false,
@@ -480,10 +515,13 @@ async fn chat_with_deadline(
         return Err(blocked_prompt(&client, &model));
     }
     if result.responses.len() != 1 {
-        return Err(projection_error(&client, &model));
+        return Err(no_projection(&client, &model));
+    }
+    if tokedex_core::schema_failure::ended(&result.responses[0]) {
+        return Err(tokedex_core::schema_failure::error());
     }
     let mut response = chat::response(&result.responses[0], None)
-        .map_err(|_| projection_error(&client, &model))?;
+        .map_err(|error| projection_error(&client, &model, error))?;
     if let Some(name) = structured_name {
         let matched = response
             .tool_calls
@@ -570,7 +608,10 @@ fn stream_with_deadline(
         let mut thinking_signature_delivered = false;
         while let Some(event) = events.next().await {
             let event = event?;
-            if let Some(mut delta) = chat::delta(&event).map_err(|_|projection_error(&client,&model))? {
+            if event.response().is_some_and(tokedex_core::schema_failure::ended) {
+                Err(tokedex_core::schema_failure::error())?;
+            }
+            if let Some(mut delta) = chat::delta(&event).map_err(|error|projection_error(&client,&model,error))? {
                 if matches!(event.kind(), "response.completed" | "response.incomplete") {
                     if thinking_signature_delivered { delta.reasoning_signature = None; }
                 } else if matches!(&event.event, tokedex_core::ir::StreamEvent::ProviderReplayStateAdded(added)

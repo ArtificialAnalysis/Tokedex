@@ -1,7 +1,8 @@
-import { readUpgrade, stableGatewayVersion, type NodeUpgradeCheck } from '@tokedex/gateway-dashboard';
+import { readUpgrade, stableGatewayVersion } from '@tokedex/gateway-dashboard';
 import { randomUUID } from 'node:crypto';
+import type { ManagedNode } from '../access/control-api.js';
 import { AccessApiError, isRecord, type ControlPrincipal, type ReleaseDto } from '../access/contract/index.js';
-import { dispatchAuthorized, type AccessService } from '../access/service.js';
+import { dispatchAuthorized } from '../access/service.js';
 import { coordinatorActorFor } from '../access/coordinator-actor.js';
 import type { MutationCoordinator } from '../control-plane/mutation-coordinator.js';
 
@@ -42,12 +43,6 @@ const parent: LauncherPipe = {
     });
   },
 };
-
-export interface ManagedNode {
-  launcher(): ReleaseDto['launcher'];
-  check(principal: ControlPrincipal, service: AccessService): Promise<NodeUpgradeCheck>;
-  upgrade(principal: ControlPrincipal, ticket: string, service: AccessService): Promise<void>;
-}
 
 function ownerSession(principal: ControlPrincipal): string {
   if (principal.via.method !== 'session' || principal.kind === 'management_key') {

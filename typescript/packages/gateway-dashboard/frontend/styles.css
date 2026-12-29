@@ -1954,7 +1954,8 @@ input:disabled + span { opacity: 0.5; }
 
 /* ---------------- REDUCED MOTION ---------------- */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  /* Zero, not nearly zero: any duration gives every element a transition, and a change then shows a frame late. */
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
 }
 
 .badge-reach {
@@ -2668,13 +2669,5 @@ fieldset.field > legend { padding: 0; margin-bottom: 4px; }
   font-size: 13px; line-height: 1.5; background: var(--surface-2); color: var(--app-fg);
   border-radius: var(--radius-control);
 }
-.manual-upgrade-prompt { position: relative; }
-.manual-upgrade-text[data-placement] {
-  position: absolute; z-index: 2; inset-inline: 0; margin: 0;
-  max-height: min(16rem, 30vh); overflow-y: auto;
-  border: 1px solid var(--border-2); box-shadow: var(--shadow-dialog);
-}
-.manual-upgrade-text[data-placement="above"] { bottom: 100%; }
-.manual-upgrade-text[data-placement="below"] { top: 100%; }
 .manual-upgrade-text[hidden] { display: none; }
 .manual-upgrade .input, .manual-upgrade .copy-control { min-width: 0; max-width: 100%; }

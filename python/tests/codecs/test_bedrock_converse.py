@@ -187,6 +187,12 @@ def test_asking_for_encrypted_reasoning_asks_for_nothing() -> None:
     assert found["decision"]["fidelity"] == "native"
 
 
+def test_turning_logprobs_off_asks_for_nothing() -> None:
+    off = request("hi", logprobs={"enabled": False})
+    assert codec.analysis(off, "strict")["decision"]["fidelity"] == "native"
+    assert codec.encode(off) == codec.encode(request("hi"))
+
+
 def test_a_prompt_cache_hint_is_dropped_at_best_effort_and_refused_under_strict() -> None:
     hinted = request("hi", promptCache={"key": "k"})
     code = "provider.degradation.bedrock.prompt_cache_hint_omitted"
@@ -372,6 +378,58 @@ def test_an_instruction_inside_the_conversation_goes_in_the_user_turn_beside_it(
     assert (body.get("system"), body["messages"]) == (system, messages)
 
 
+CALL: Json = {
+    "type": "function_call",
+    "assistantMessageId": "assistant_1",
+    "callId": "tooluse_1",
+    "callIdSource": "provider",
+    "name": "lookup",
+    "arguments": '{"q":"fixture"}',
+}
+RESULT: Json = {"type": "function_call_output", "callId": "tooluse_1", "output": "found"}
+
+
+def test_items_in_the_instructions_are_the_start_of_the_conversation() -> None:
+    items = [{"type": "message", "role": "user", "content": "Look it up."}, CALL, RESULT]
+    ask = {"type": "message", "role": "user", "content": "Thanks."}
+    sent = encode(request([ask], instructions=items, tools=[TOOL]))
+    assert sent == encode(request([*items, ask], tools=[TOOL]))
+    assert [turn["role"] for turn in sent["messages"]] == ["user", "assistant", "user"]
+    assert "system" not in sent
+
+
+def test_a_leading_instruction_item_is_the_system_text() -> None:
+    items = [{"type": "message", "role": "developer", "content": "Be brief."}]
+    assert encode(request("Hi", instructions=items)) == encode(
+        request("Hi", instructions="Be brief.")
+    )
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        {**CALL, "caller": {"type": "program", "caller_id": "prog_1"}},
+        {
+            "type": "opaque",
+            "dialect": "openai.responses",
+            "nativeType": "fixture_call",
+            "data": {"type": "fixture_call"},
+        },
+    ],
+    ids=["program", "opaque"],
+)
+@pytest.mark.parametrize("field", ["instructions", "input"])
+def test_an_item_converse_has_no_place_for_is_refused_wherever_it_stands(
+    field: str, item: Json
+) -> None:
+    ask = {"type": "message", "role": "user", "content": "Hi"}
+    value: Json = {"instructions": [ask, item]} if field == "instructions" else {}
+    refused(
+        request([ask, *([item] if field == "input" else [])], tools=[TOOL], **value),
+        f"$.{field}[1]",
+    )
+
+
 @pytest.mark.parametrize("content", ["", " \n"])
 def test_blank_assistant_text_which_converse_refuses_is_not_sent(content: str) -> None:
     blank = {**_ASSISTANT, "content": content}
@@ -486,6 +544,22 @@ def _tool_history(is_error: Any = ...) -> Json:
         ],
         tools=[TOOL],
     )
+
+
+def test_refuses_a_call_or_result_that_names_a_program_and_serves_the_models_own() -> None:
+    call: Json = {"type": "function_call", "assistantMessageId": "a1", "callId": "c1"}
+    call |= {"callIdSource": "provider", "name": "lookup", "arguments": "{}"}
+    output: Json = {"type": "function_call_output", "callId": "c1", "output": "found"}
+    user: Json = {"type": "message", "role": "user", "content": "Hi"}
+
+    def turn(called: Json, answered: Json) -> Json:
+        return request([user, {**call, **called}, {**output, **answered}], tools=[TOOL])
+
+    program: Json = {"caller": {"type": "program", "callerId": "prog_1"}}
+    refused(turn(program, {}), "$.input[1]")
+    refused(turn({}, program), "$.input[2].caller")
+    direct: Json = {"caller": {"type": "direct"}}
+    assert encode(turn(direct, direct)) == encode(turn({}, {}))
 
 
 def test_sends_a_tool_result_status_only_for_an_error_and_only_where_the_model_takes_it() -> None:
@@ -678,27 +752,6 @@ def test_refuses_images_in_a_tool_result() -> None:
             tools=[TOOL],
         ),
         "$.input[2].output[0]",
-    )
-
-
-def test_refuses_a_named_system_message_in_instructions_as_in_input() -> None:
-    refused(
-        request(
-            "hi",
-            instructions=[
-                {"type": "message", "role": "system", "content": "Be brief.", "name": "ops"}
-            ],
-        ),
-        "$.instructions[0].name",
-    )
-    refused(
-        request(
-            [
-                {"type": "message", "role": "system", "content": "Be brief.", "name": "ops"},
-                {"type": "message", "role": "user", "content": "hi"},
-            ]
-        ),
-        "$.input[0].name",
     )
 
 

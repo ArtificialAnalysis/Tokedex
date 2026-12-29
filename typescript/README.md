@@ -33,11 +33,9 @@ access to the `@tokedex` packages.
 cd typescript
 pnpm install
 pnpm build      # tsc -b across all packages
-pnpm test       # complete test suite for final validation
 ```
 
-During development, rerun the failing test or file first, then its affected
-package. Every package is a Vitest project named after the package. After
+Run the test file for what you changed, or one test in it. Every package is a Vitest project named after the package. After
 installing dependencies, prepare references with `pnpm build:refs` (tests load
 workspace packages from their built `dist`) and refresh them after changing
 compiled dependencies:
@@ -45,14 +43,11 @@ compiled dependencies:
 ```sh
 pnpm exec vitest run packages/engine/src/boundary.test.ts -t 'test name or regex'
 pnpm exec vitest run packages/engine/src/boundary.test.ts
-pnpm exec vitest run --project @tokedex/engine
 ```
 
 Vitest does not type-check: run `pnpm typecheck:tests` after editing tests. The
-gateway's database tests (`--project @tokedex/gateway:database`) start their
-own Postgres and Redis containers and need only a local Docker. Run
-`pnpm build && pnpm test && pnpm lint` once the change is ready for final
-validation.
+gateway's database tests start their own Postgres and Redis containers and need
+only a local Docker. `pnpm test` runs every suite, which takes a long time.
 
 Run an example. `11-sdk.ts` and `13-native-resources.ts` show the `Router`; each example calls a provider and can incur charges:
 

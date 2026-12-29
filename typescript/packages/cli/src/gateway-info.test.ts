@@ -79,12 +79,12 @@ async function fixture() {
   const directory = await mkdtemp(join(tmpdir(), 'cli-gateway-info-'));
   const requests: Seen[] = [];
   let reply: unknown = {}; let status = 200;
-  const server = createServer(async (req, res) => {
+  const server = createServer((req, res) => void (async () => {
     const chunks: Buffer[] = []; for await (const chunk of req) chunks.push(Buffer.from(chunk));
     const raw = Buffer.concat(chunks).toString('utf8');
     requests.push({ method: req.method, path: req.url, authorization: req.headers.authorization, body: raw ? JSON.parse(raw) : null });
     res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(reply));
-  });
+  })());
   await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   const address = server.address(); assert.ok(address && typeof address !== 'string');
   const origin = `http://127.0.0.1:${address.port}`;

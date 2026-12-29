@@ -1,0 +1,633 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "chat-block-order-responses/tool-results-follow-a-moved-call-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "fixture/block-order",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "max_completion_tokens": 64,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"amazon-bedrock:responses\"}",
+          "x-tokedex-model": "global.amazon.ergo-1.0",
+          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/block-order",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "role": "assistant"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/block-order",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "Checking."
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/block-order",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "tool_calls": [
+                      {
+                        "index": 0,
+                        "id": "call_one",
+                        "type": "function",
+                        "function": {
+                          "name": "lookup"
+                        }
+                      }
+                    ]
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/block-order",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "tool_calls": [
+                      {
+                        "index": 0,
+                        "function": {
+                          "arguments": "{\"key\":\"value\"}"
+                        }
+                      }
+                    ]
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/block-order",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": " Done."
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/block-order",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "tool_calls"
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/block-order",
+              "choices": [],
+              "usage": {
+                "prompt_tokens": 3,
+                "completion_tokens": 2,
+                "total_tokens": 5
+              }
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "fixture/block-order",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            },
+            {
+              "role": "assistant",
+              "content": "Checking. Done.",
+              "tool_calls": [
+                {
+                  "id": "call_one",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"value\"}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "call_one",
+              "content": "found"
+            }
+          ],
+          "max_completion_tokens": 64,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"amazon-bedrock:responses\"}",
+          "x-tokedex-model": "global.amazon.ergo-1.0",
+          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "data": {
+              "id": "$identity-1",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/block-order",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "role": "assistant"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-1",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/block-order",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "ready λ"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-1",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/block-order",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-1",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/block-order",
+              "choices": [],
+              "usage": {
+                "prompt_tokens": 3,
+                "completion_tokens": 2,
+                "total_tokens": 5
+              }
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/responses",
+      "body": {
+        "model": "global.amazon.ergo-1.0",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "stream": true,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 64
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type",
+        "x-amz-date"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/responses",
+      "body": {
+        "model": "global.amazon.ergo-1.0",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Reply ready."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "Checking. Done.",
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_one",
+            "name": "lookup",
+            "arguments": "{\"key\":\"value\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_one",
+            "output": "found"
+          }
+        ],
+        "stream": true,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 64
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type",
+        "x-amz-date"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      [
+        {
+          "choices": [
+            {
+              "delta": {
+                "role": "assistant"
+              },
+              "finish_reason": null,
+              "index": 0
+            }
+          ],
+          "created": "$clock",
+          "id": "$identity-0",
+          "model": "fixture/block-order",
+          "object": "chat.completion.chunk"
+        },
+        {
+          "choices": [
+            {
+              "delta": {
+                "content": "Checking."
+              },
+              "finish_reason": null,
+              "index": 0
+            }
+          ],
+          "created": "$clock",
+          "id": "$identity-0",
+          "model": "fixture/block-order",
+          "object": "chat.completion.chunk"
+        },
+        {
+          "choices": [
+            {
+              "delta": {
+                "tool_calls": [
+                  {
+                    "function": {
+                      "name": "lookup"
+                    },
+                    "id": "call_one",
+                    "index": 0,
+                    "type": "function"
+                  }
+                ]
+              },
+              "finish_reason": null,
+              "index": 0
+            }
+          ],
+          "created": "$clock",
+          "id": "$identity-0",
+          "model": "fixture/block-order",
+          "object": "chat.completion.chunk"
+        },
+        {
+          "choices": [
+            {
+              "delta": {
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"key\":\"value\"}"
+                    },
+                    "index": 0
+                  }
+                ]
+              },
+              "finish_reason": null,
+              "index": 0
+            }
+          ],
+          "created": "$clock",
+          "id": "$identity-0",
+          "model": "fixture/block-order",
+          "object": "chat.completion.chunk"
+        },
+        {
+          "choices": [
+            {
+              "delta": {
+                "content": " Done."
+              },
+              "finish_reason": null,
+              "index": 0
+            }
+          ],
+          "created": "$clock",
+          "id": "$identity-0",
+          "model": "fixture/block-order",
+          "object": "chat.completion.chunk"
+        },
+        {
+          "choices": [
+            {
+              "delta": {},
+              "finish_reason": "tool_calls",
+              "index": 0
+            }
+          ],
+          "created": "$clock",
+          "id": "$identity-0",
+          "model": "fixture/block-order",
+          "object": "chat.completion.chunk"
+        },
+        {
+          "choices": [],
+          "created": "$clock",
+          "id": "$identity-0",
+          "model": "fixture/block-order",
+          "object": "chat.completion.chunk",
+          "usage": {
+            "completion_tokens": 2,
+            "prompt_tokens": 3,
+            "total_tokens": 5
+          }
+        }
+      ],
+      [
+        {
+          "choices": [
+            {
+              "delta": {
+                "role": "assistant"
+              },
+              "finish_reason": null,
+              "index": 0
+            }
+          ],
+          "created": "$clock",
+          "id": "$identity-1",
+          "model": "fixture/block-order",
+          "object": "chat.completion.chunk"
+        },
+        {
+          "choices": [
+            {
+              "delta": {
+                "content": "ready λ"
+              },
+              "finish_reason": null,
+              "index": 0
+            }
+          ],
+          "created": "$clock",
+          "id": "$identity-1",
+          "model": "fixture/block-order",
+          "object": "chat.completion.chunk"
+        },
+        {
+          "choices": [
+            {
+              "delta": {},
+              "finish_reason": "stop",
+              "index": 0
+            }
+          ],
+          "created": "$clock",
+          "id": "$identity-1",
+          "model": "fixture/block-order",
+          "object": "chat.completion.chunk"
+        },
+        {
+          "choices": [],
+          "created": "$clock",
+          "id": "$identity-1",
+          "model": "fixture/block-order",
+          "object": "chat.completion.chunk",
+          "usage": {
+            "completion_tokens": 2,
+            "prompt_tokens": 3,
+            "total_tokens": 5
+          }
+        }
+      ]
+    ]
+  },
+  "caseDigest": "677de5c17484b4a412eba8f0dd919b07e1f3a23923ace75edd9b9d06ec1c4a18"
+}

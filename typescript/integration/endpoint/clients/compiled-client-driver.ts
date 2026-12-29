@@ -8,15 +8,13 @@ import { join } from "node:path";
 
 import { EPHEMERAL_REMOVE_OPTIONS } from "../config/paths.ts";
 import { EndpointIntegrationError } from "../errors.ts";
-import { startTarget } from "../targets/index.ts";
 import { compiledClientRoute } from "../targets/compiled-client-routes.ts";
-import { assertClientPins, readClientPins } from "./pins.ts";
 import {
   CODEX_QUIET_ARGS,
   egressFailure,
   startEgressGuard,
 } from "./codex-egress.ts";
-import { runProcess, smokeEnvironment } from "./process.ts";
+import { smokeEnvironment } from "./process.ts";
 import { gitSha } from "./versions.ts";
 import {
   CLIENT_REVIEW_FAILURE_CODES,
@@ -243,7 +241,7 @@ function clientArguments(
   throw new EndpointIntegrationError(`unsupported compiled client ${client}`);
 }
 
-function clientEnvironment(client: string, target: DriverTarget, home: string) {
+function clientEnvironment(target: DriverTarget, home: string) {
   return {
     ...smokeEnvironment(),
     AA_ROUTER_MATRIX_KEY: target.bearer,
@@ -594,11 +592,7 @@ async function writeSyntheticImageFixture(root: string) {
   });
 }
 
-/**
- * The executable path for the separately authorized pinned-client run. Tests
- * inject both the process runner and target starter, so this module itself
- * never invokes an ambient client binary or provider.
- */
+/** Synthetic process and target supplied by the HTTP conformance tests. */
 async function runCompiledClientThreeTurns({
   client,
   routeId = `${client}-native`,
@@ -608,8 +602,8 @@ async function runCompiledClientThreeTurns({
   aggregateTimeoutMs = AGGREGATE_CLIENT_TIMEOUT_MS,
   resolveCommit = gitSha,
   temporaryRoot,
-  run = runProcess,
-  start = startTarget,
+  run,
+  start,
 }: {
   client: string;
   routeId?: string;
@@ -619,8 +613,8 @@ async function runCompiledClientThreeTurns({
   aggregateTimeoutMs?: number;
   resolveCommit?: () => Promise<string>;
   temporaryRoot: string;
-  run?: DriverRun;
-  start?: (
+  run: DriverRun;
+  start: (
     kind: "compiled-client",
     options: DriverTargetOptions,
   ) => Promise<DriverTarget>;
@@ -652,20 +646,6 @@ async function runCompiledClientThreeTurns({
       mkdir(join(home, "claude"), { mode: 0o700 }),
       mkdir(join(home, "codex"), { mode: 0o700 }),
     ]);
-    const version = await run(command, ["--version"], {
-      env: {
-        ...smokeEnvironment(),
-        CLAUDE_CONFIG_DIR: join(home, "claude"),
-        CODEX_HOME: join(home, "codex"),
-        HOME: home,
-      },
-      signal: controller.signal,
-    });
-    const pinClient = client === "codex" ? "codex" : "claude";
-    assertClientPins(
-      { [pinClient]: version.output.trim() },
-      await readClientPins(),
-    );
     image = await writeSyntheticImageFixture(temporaryRoot);
     target = await start("compiled-client", {
       routeId,
@@ -716,7 +696,7 @@ async function runCompiledClientThreeTurns({
         result = await run(command, args, {
           cwd: image.fixtureRoot,
           env: {
-            ...clientEnvironment(client, target, home),
+            ...clientEnvironment(target, home),
             ...egress?.environment,
           },
           secrets: [target.bearer],

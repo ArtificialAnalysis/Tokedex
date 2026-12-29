@@ -1,0 +1,230 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "switched-provider/a-call-gemini-signed-moves-to-openai-best-effort-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "openai",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "openai/gpt-5.3-codex",
+          "store": false,
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          ],
+          "input": [
+            {
+              "role": "user",
+              "content": "Look it up."
+            },
+            {
+              "type": "function_call",
+              "call_id": "call_first",
+              "name": "lookup",
+              "arguments": "{\"key\":\"a\"}",
+              "extra_content": {
+                "google": {
+                  "thought_signature": "U0lHTkVEQllUSEVGSVJTVA=="
+                }
+              }
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_first",
+              "output": "found"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.foreign_reasoning_state_dropped\",\"path\":\"$.input\",\"feature\":\"foreign signed tool call\",\"action\":\"omit\",\"source\":\"continuation.signed-tool-state\",\"target\":\"provider_history_without_signature\",\"reason\":\"The tool call carries another provider's thought signature, which this target cannot read; the call and its output are kept.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"openai:responses\"}",
+          "x-tokedex-model": "gpt-5.3-codex",
+          "x-tokedex-provider": "openai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "model": "openai/gpt-5.3-codex",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "msg_fixture",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "openai:responses",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.openai.foreign_reasoning_state_dropped",
+                "path": "$.input",
+                "feature": "foreign signed tool call",
+                "action": "omit",
+                "source": "continuation.signed-tool-state",
+                "target": "provider_history_without_signature",
+                "reason": "The tool call carries another provider's thought signature, which this target cannot read; the call and its output are kept."
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "body": {
+        "model": "gpt-5.3-codex",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Look it up."
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_first",
+            "name": "lookup",
+            "arguments": "{\"key\":\"a\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_first",
+            "output": "found"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "store": false,
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "openai/gpt-5.3-codex",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_fixture",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [
+          {
+            "action": "omit",
+            "code": "provider.degradation.openai.foreign_reasoning_state_dropped",
+            "feature": "foreign signed tool call",
+            "path": "$.input",
+            "reason": "The tool call carries another provider's thought signature, which this target cannot read; the call and its output are kept.",
+            "source": "continuation.signed-tool-state",
+            "target": "provider_history_without_signature"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "policy": "best_effort",
+        "providerProfileId": "openai:responses"
+      }
+    }
+  },
+  "caseDigest": "30d5daf2935194f34275b58e065abbc7737d283b2da1eb4f32f0db852aa4216d"
+}

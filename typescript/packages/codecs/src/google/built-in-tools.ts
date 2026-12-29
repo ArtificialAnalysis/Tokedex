@@ -87,6 +87,10 @@ const SERVER_TOOL_FIELDS: Readonly<Record<GeminiServerToolPart, { readonly strin
   toolCall: { strings: ['toolType', 'id'], required: ['toolType'], objects: ['args'] },
   toolResponse: { strings: ['toolType', 'id'], required: ['toolType'], objects: ['response'] },
 };
+/** Every member Gemini documents for the body of a server-side tool Part. */
+export function serverToolMembers(kind: GeminiServerToolPart): readonly string[] {
+  return [...SERVER_TOOL_FIELDS[kind].strings, ...SERVER_TOOL_FIELDS[kind].objects];
+}
 // Text a tool produced may be empty; a name or id may not.
 const MAY_BE_EMPTY: ReadonlySet<string> = new Set(['code', 'output']);
 

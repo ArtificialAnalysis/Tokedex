@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "custom-tool-follow-up/cohere-history-in-instructions-strict",
+  "source": "a follow-up turn carries custom tool history to a member that sends it as a function > Cohere: history in instructions strict",
+  "authority": "differential-custom-tool-follow-up",
+  "credentials": {
+    "AZURE_API_KEY": "obvious-custom-follow-up-fixture",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "COHERE_API_KEY": "obvious-custom-follow-up-fixture",
+    "GEMINI_API_KEY": "obvious-custom-follow-up-fixture",
+    "XAI_API_KEY": "obvious-custom-follow-up-fixture"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "cohere/command-a",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call it again."
+          }
+        ],
+        "instructions": [
+          {
+            "type": "custom_tool_call",
+            "id": "ctc_fixture",
+            "call_id": "call_fixture",
+            "name": "lookup",
+            "input": "text"
+          },
+          {
+            "type": "custom_tool_call_output",
+            "call_id": "call_fixture",
+            "output": "found"
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

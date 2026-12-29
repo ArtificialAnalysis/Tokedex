@@ -5,8 +5,11 @@
 
 export type { SourceRecord, AuditSink } from './observability/request-context.js';
 
-export { createCompiledGatewayApp, CompiledGatewayRuntime } from './compiled/app.js';
-export type { CompiledGatewayApp, CompiledGatewayDeps, CompiledGatewayAuthConfiguration, CompiledGatewaySnapshotInput } from './compiled/app.js';
+export { createCompiledGatewayApp } from './compiled/app.js';
+export { CompiledGatewayRuntime } from './compiled/app/runtime.js';
+export type { CompiledGatewayApp } from './compiled/app.js';
+export type { CompiledGatewayDeps } from './compiled/app/gateway-inputs.js';
+export type { CompiledGatewayAuthConfiguration, CompiledGatewaySnapshotInput } from './compiled/app/snapshot.js';
 export { compiledOpenAiChatBinding, compiledResponsesBinding, compiledAnthropicMessagesBinding, compiledGoogleGenerateContentBinding } from './compiled/standard-bindings.js';
 export type { DialectErrorEncoding, GatewayDialectBinding } from './compiled/standard-bindings.js';
 

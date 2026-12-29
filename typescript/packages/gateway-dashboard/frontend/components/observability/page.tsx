@@ -1,9 +1,10 @@
 import Link from 'next/link';
-import { useRouter } from 'next/router';
+import Router, { useRouter } from 'next/router';
 import { useEffect, useId, useRef, useState } from 'react';
 import * as client from '../../../src/client.js';
 import type { StoreStatus, TraceSummary, UsageGroupBy, UsageRollupRow } from '../../../src/observability-dto.js';
 import { directoryRef, usageDimensionLabel, usageDimensions } from '../../../src/user-management/shared.js';
+import { replaceQuery, useAddressText } from '../address.js';
 import { Drawer, Empty, ErrorMessage, ExportMenu, Loading, PageHead, Stats, Tabs, readPreference, writePreference } from '../common.js';
 import { DocumentationLink } from '../documentation-link.js';
 import { Icon } from '../nav-icon.js';
@@ -45,13 +46,9 @@ export function Observability({ kind }: { kind: 'traces' | 'usage' }) {
   const groupBy = shownDimensions.includes(q('groupBy') as UsageGroupBy)
     ? (q('groupBy') as UsageGroupBy)
     : 'agent';
-  const searchQuery = q('q');
-  const [searchDraft, setSearchDraft] = useState({ query: searchQuery, value: searchQuery });
-  // Reconcile before committing the input, not in a passive effect that can
-  // overwrite typing into a newly mounted Requests/Sessions search control.
-  if (searchDraft.query !== searchQuery) setSearchDraft({ query: searchQuery, value: searchQuery });
-  const search = searchDraft.value;
-  const setSearch = (value: string) => setSearchDraft({ query: searchQuery, value });
+  const searchBox = useAddressText(q('q'));
+  const search = searchBox.value;
+  const setSearch = searchBox.change;
   const [revision, setRevision] = useState(0);
   const [cursor, setCursor] = useState<string | undefined>();
   const [previous, setPrevious] = useState<(string | undefined)[]>([]);
@@ -103,15 +100,13 @@ export function Observability({ kind }: { kind: 'traces' | 'usage' }) {
     q('tag'),
     q('status'),
   ]);
-  function query(changes: Record<string, string>) {
-    const next = { ...router.query, ...changes };
+  /** `typed` when `q` is the search box's own text, on its way to the address. */
+  function query(changes: Record<string, string>, typed = false) {
     // A text filter replaces an exact request lookup. Clear it in this same
     // navigation, even if an earlier Dismiss has not committed its query yet.
-    if ('q' in changes && !('request' in changes) && !next.trace) delete next.request;
-    for (const key of Object.keys(next)) if (!next[key]) delete next[key];
-    void router.replace({ pathname: router.pathname, query: next }, undefined, {
-      shallow: true,
-    });
+    const lookup = 'q' in changes && !('request' in changes) && !(changes.trace ?? Router.query.trace);
+    const navigation = replaceQuery(lookup ? { ...changes, request: '' } : changes);
+    if (typed) searchBox.wrote(search, navigation);
   }
   useEffect(() => {
     const saved = readPreference<string[]>(
@@ -128,7 +123,7 @@ export function Observability({ kind }: { kind: 'traces' | 'usage' }) {
     // UUIDs, so Sessions keeps treating the input as an ordinary search.
     if (requestId !== null) return;
     const timer = setTimeout(() => {
-      if (search !== q('q')) query({ q: search });
+      if (search !== q('q')) query({ q: search }, true);
     }, 300);
     return () => clearTimeout(timer);
   }, [search, requestId, listView, router.query]);
@@ -515,7 +510,7 @@ export function Observability({ kind }: { kind: 'traces' | 'usage' }) {
                           setSearch('');
                           query({ q: '', request: requestId, trace: '', tab: '', view: 'requests' });
                         } else {
-                          query({ q: search });
+                          query({ q: search }, true);
                         }
                       }}
                     >
@@ -630,7 +625,7 @@ export function Observability({ kind }: { kind: 'traces' | 'usage' }) {
                       <div
                         className="col-menu-wrap"
                         onBlur={(e) => {
-                          if (!e.currentTarget.contains(e.relatedTarget as Node))
+                          if (!e.currentTarget.contains(e.relatedTarget))
                             setMenu(false);
                         }}
                         onKeyDown={(e) => {

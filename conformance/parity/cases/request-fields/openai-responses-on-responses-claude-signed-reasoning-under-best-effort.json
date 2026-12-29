@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "request-fields/openai-responses-on-responses-claude-signed-reasoning-under-best-effort",
+  "source": "all SDK paths match gateway admission and provider request fields > openai.responses on responses: Claude-signed reasoning under best_effort",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-responses",
+        "input": [
+          {
+            "role": "user",
+            "content": "Hello"
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_claude",
+            "summary": [
+              {
+                "type": "summary_text",
+                "text": "a thought"
+              }
+            ],
+            "encrypted_content": "tokedex.anthropic-thinking.v1:U0lHLUZJWFRVUkU="
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "Hi."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Go on."
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "object": "response",
+        "id": "resp_fixture",
+        "created_at": 1,
+        "model": "chat-latest",
+        "status": "completed",
+        "output": [
+          {
+            "type": "message",
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "ready λ",
+                "annotations": []
+              }
+            ]
+          }
+        ],
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

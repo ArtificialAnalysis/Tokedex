@@ -21,7 +21,7 @@ import { startStandaloneServer } from './standalone.js';
 
 const env = { ...ENV, TOKEDEX_OBSERVABILITY: '0' };
 
-test('store mode bounds an undeclared abandoned call by the installed authority\'s largest ceiling, above what it serves', async (t) => {
+test('store mode bounds an undeclared abandoned call by the installed authority\'s largest ceiling, above what it serves', async () => {
   const { raised } = raisedOutputCeilingAuthority();
   const served = defaultTestAuthority();
   assert.ok(largestOutputCeiling(served) < largestOutputCeiling(raised), 'sanity: the served authority declares less than the installed one');

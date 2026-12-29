@@ -19,7 +19,9 @@
       "response": {
         "status": 503,
         "headers": {
-          "content-type": "application/json"
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"openai:responses\"}"
         },
         "body": {
           "error": {
@@ -58,5 +60,5 @@
       "type": "api_error"
     }
   },
-  "caseDigest": "04b0e442f2e7563f848e355253c54b473a68449aa8dfbf43d9f2b51eeae06ef4"
+  "caseDigest": "6d1287279154d4a95c65a8b7d14f8377ae76b177de1ae27346f618524b053189"
 }

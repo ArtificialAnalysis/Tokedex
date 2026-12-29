@@ -150,11 +150,38 @@ def schema_validator(name: str) -> Any:
     def is_object(_checker: Any, value: Any) -> bool:
         return isinstance(value, (dict, SensitiveReference))
 
+    # Canonical events and items have large oneOf lists. An object whose
+    # string tag contradicts a branch's literal or enum cannot match it.
+    # Keep overlapping and untagged branches so oneOf still checks uniqueness.
+    one_of: Any = cast(Any, Draft202012Validator).VALIDATORS["oneOf"]
+
+    def possible(branch: Any, tag: str) -> bool:
+        if not isinstance(branch, dict):
+            return True
+        rule: Any = cast(dict[str, Any], branch).get("properties", {}).get("type")
+        if not isinstance(rule, dict):
+            return True
+        constraint = cast(dict[str, Any], rule)
+        return constraint.get("const", tag) == tag and (
+            "enum" not in constraint or tag in constraint["enum"]
+        )
+
+    def tagged(validator: Any, branches: list[Any], value: Any, schema: Any) -> Any:
+        if type(value) is dict and len(branches) > 1:
+            tag = cast(dict[str, Any], value).get("type")
+            if type(tag) is str:
+                candidates = [branch for branch in branches if possible(branch, tag)]
+                if 0 < len(candidates) < len(branches):
+                    if next(one_of(validator, candidates, value, schema), None) is None:
+                        return
+        # Keep original branch positions, paths and failure diagnostics.
+        yield from one_of(validator, branches, value, schema)
+
     checker = Draft202012Validator.TYPE_CHECKER.redefine("object", is_object)
     extend: Any = cast(Any, validators).extend
     validator: Any = extend(
         Draft202012Validator,
-        {"x-aa-sensitive-reference": _sensitive_keyword},
+        {"x-aa-sensitive-reference": _sensitive_keyword, "oneOf": tagged},
         type_checker=checker,
     )
     schema = {**contract()["jsonSchema"], "$ref": "#/$defs/" + name}

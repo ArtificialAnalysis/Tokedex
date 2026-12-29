@@ -5,7 +5,7 @@ import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import type { StoreState } from '../config/store-state.js';
 import { testEnv } from '../test-env.fixtures.js';
 import { createAdminAddressManager } from './admin-addresses.js';
-import type { AdminModelGroup } from './admin-configuration.js';
+import type { AdminModelGroup } from './admin-intent.js';
 import { initializeAdminState, prepareAdminUpdate } from './admin-lifecycle.js';
 import { checkOperatorModelGroup, operatorModelGroupContext } from './admin-model-groups.js';
 import { compactInstalledAuthority } from './admin-authoring.fixtures.js';

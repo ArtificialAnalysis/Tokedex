@@ -1,0 +1,401 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "schema-failure/stored-without-a-call-on-responses-best-effort-buffered",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "fixture/schema-responses",
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "strict": true,
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ],
+          "input": "Look up both keys.",
+          "store": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "anthropic-messages--claude-fable-5--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.anthropic.schema_enforcement_failed_as_length\",\"path\":\"$.termination\",\"feature\":\"Anthropic schema_enforcement_failed\",\"action\":\"approximate\",\"source\":\"schema_enforcement_failed\",\"target\":\"length\",\"reason\":\"The output never matched the request's schema. Discard this reply and leave it out of the conversation: it is not an answer that was cut short.\"}],\"fidelity\":\"lossy_transform\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "claude-fable-5",
+          "x-tokedex-provider": "anthropic",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "fixture/schema-responses",
+          "status": "incomplete",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "Looking.",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "incomplete_details": {
+            "reason": "max_output_tokens"
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "anthropic:messages",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.anthropic.schema_enforcement_failed_as_length",
+                "path": "$.termination",
+                "feature": "Anthropic schema_enforcement_failed",
+                "action": "approximate",
+                "source": "schema_enforcement_failed",
+                "target": "length",
+                "reason": "The output never matched the request's schema. Discard this reply and leave it out of the conversation: it is not an answer that was cut short."
+              }
+            ],
+            "issues": [
+              {
+                "code": "provider.max_output_tokens.provider_default",
+                "path": "$.maxOutputTokens",
+                "feature": "maximum output tokens",
+                "fidelity": "native",
+                "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent",
+                "providerProfileId": "anthropic:messages"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "fixture/schema-responses",
+          "input": "Try again.",
+          "previous_response_id": "$identity-0",
+          "store": false
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "anthropic-messages--claude-fable-5--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "claude-fable-5",
+          "x-tokedex-provider": "anthropic",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-2",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "fixture/schema-responses",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-3",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "anthropic:messages",
+            "fidelity": "native",
+            "degradations": [],
+            "issues": [
+              {
+                "code": "provider.max_output_tokens.provider_default",
+                "path": "$.maxOutputTokens",
+                "feature": "maximum output tokens",
+                "fidelity": "native",
+                "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent",
+                "providerProfileId": "anthropic:messages"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body": {
+        "model": "claude-fable-5",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Look up both keys."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 128000,
+        "tools": [
+          {
+            "name": "lookup",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ],
+              "additionalProperties": false
+            },
+            "strict": true,
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body": {
+        "model": "claude-fable-5",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Look up both keys."
+              },
+              {
+                "type": "text",
+                "text": "Try again."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 128000,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "completed_at": "$clock",
+        "created_at": "$clock",
+        "id": "$identity-0",
+        "incomplete_details": {
+          "reason": "max_output_tokens"
+        },
+        "model": "fixture/schema-responses",
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "text": "Looking.",
+                "type": "output_text"
+              }
+            ],
+            "id": "$identity-1",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "status": "incomplete",
+        "usage": {
+          "input_tokens": 3,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "output_tokens": 2,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 5
+        },
+        "x-tokedex-fidelity-v1": {
+          "degradations": [
+            {
+              "action": "approximate",
+              "code": "provider.degradation.anthropic.schema_enforcement_failed_as_length",
+              "feature": "Anthropic schema_enforcement_failed",
+              "path": "$.termination",
+              "reason": "The output never matched the request's schema. Discard this reply and leave it out of the conversation: it is not an answer that was cut short.",
+              "source": "schema_enforcement_failed",
+              "target": "length"
+            }
+          ],
+          "fidelity": "lossy_transform",
+          "issues": [
+            {
+              "code": "provider.max_output_tokens.provider_default",
+              "feature": "maximum output tokens",
+              "fidelity": "native",
+              "path": "$.maxOutputTokens",
+              "providerProfileId": "anthropic:messages",
+              "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent"
+            }
+          ],
+          "policy": "best_effort",
+          "providerProfileId": "anthropic:messages"
+        }
+      },
+      {
+        "completed_at": "$clock",
+        "created_at": "$clock",
+        "id": "$identity-2",
+        "model": "fixture/schema-responses",
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "text": "ready λ",
+                "type": "output_text"
+              }
+            ],
+            "id": "$identity-3",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 3,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "output_tokens": 2,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 5
+        },
+        "x-tokedex-fidelity-v1": {
+          "degradations": [],
+          "fidelity": "native",
+          "issues": [
+            {
+              "code": "provider.max_output_tokens.provider_default",
+              "feature": "maximum output tokens",
+              "fidelity": "native",
+              "path": "$.maxOutputTokens",
+              "providerProfileId": "anthropic:messages",
+              "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent"
+            }
+          ],
+          "policy": "best_effort",
+          "providerProfileId": "anthropic:messages"
+        }
+      }
+    ]
+  },
+  "caseDigest": "f545dae82ff665addb1a8ace6b28a4d1d218e6107e812ac4e75bd09eeb1110fd"
+}

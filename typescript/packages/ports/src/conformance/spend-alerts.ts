@@ -545,7 +545,7 @@ export function describeSpendAlertStoreConformance(label: string, factory: Spend
     }));
 
     it('refuses a malformed crossing, recording nothing', () => withStore(async (store) => {
-      const bad = (overrides: Record<string, unknown>) => conformanceCrossing(overrides as Partial<SpendAlertDraft>);
+      const bad = (overrides: Record<string, unknown>) => conformanceCrossing(overrides);
       const target = (value: unknown) => bad({ subject: { ...SUPPORT_SUBJECT, target: value } });
       const delivery = (overrides: Record<string, unknown>) => bad({ deliveries: [{ ...slack('dlv_000001'), ...overrides }] });
       const refused: readonly SpendAlertDraft[] = [
@@ -693,7 +693,7 @@ function describeOnInjectedClock(openAt: (now: () => number) => Promise<SpendAle
       const retried = await deliveryRow(store, 'dlv_000001');
       assert.deepEqual([retried.updatedAt, retried.nextAttemptAt], [clock.at, clock.at + 5_000]);
       clock.at += 7;
-      await store.markRead('usr_dana', [alert!.alertId]);
+      await store.markRead('usr_dana', [alert.alertId]);
       assert.equal((await store.listAlerts(inbox('usr_dana'))).alerts[0]?.readAt, clock.at);
     }));
 

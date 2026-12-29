@@ -1,0 +1,262 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "switched-provider/a-chat-client-s-call-gemini-signed-moves-to-responses-no-policy-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "amazon-bedrock"
+        },
+        "body": {
+          "model": "amazon/ergo-1.0",
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Look it up."
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "call_first",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"a\"}"
+                  },
+                  "extra_content": {
+                    "google": {
+                      "thought_signature": "U0lHTkVEQllUSEVGSVJTVA=="
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "call_first",
+              "content": "found"
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.foreign_reasoning_state_dropped\",\"path\":\"$.input\",\"feature\":\"foreign signed tool call\",\"action\":\"omit\",\"source\":\"continuation.signed-tool-state\",\"target\":\"provider_history_without_signature\",\"reason\":\"The tool call carries another provider's thought signature, which this target cannot read; the call and its output are kept.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"amazon-bedrock:responses\"}",
+          "x-tokedex-model": "global.amazon.ergo-1.0",
+          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "events": [
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "amazon/ergo-1.0",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "role": "assistant"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "amazon/ergo-1.0",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "ready λ"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "amazon/ergo-1.0",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "amazon/ergo-1.0",
+              "choices": [],
+              "usage": {
+                "prompt_tokens": 3,
+                "completion_tokens": 2,
+                "total_tokens": 5
+              }
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/responses",
+      "body": {
+        "model": "global.amazon.ergo-1.0",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Look it up."
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_first",
+            "name": "lookup",
+            "arguments": "{\"key\":\"a\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_first",
+            "output": "found"
+          }
+        ],
+        "stream": true,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              }
+            },
+            "strict": false
+          }
+        ],
+        "store": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type",
+        "x-amz-date"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "choices": [
+          {
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "amazon/ergo-1.0",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {
+              "content": "ready λ"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "amazon/ergo-1.0",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {},
+            "finish_reason": "stop",
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "amazon/ergo-1.0",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "amazon/ergo-1.0",
+        "object": "chat.completion.chunk",
+        "usage": {
+          "completion_tokens": 2,
+          "prompt_tokens": 3,
+          "total_tokens": 5
+        }
+      }
+    ]
+  },
+  "caseDigest": "bb4493fedcf0470ce600479e65f9a1d6ffb47c5a1445d21466d2d79264bf88e7"
+}

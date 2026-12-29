@@ -23,7 +23,7 @@ export function structuredErrorFields(error: unknown): StructuredErrorFields {
 
 function extractHttpStatus(error: unknown): number | null {
   if (!isRecord(error)) return null;
-  const nested = isRecord(error['data']) ? (error['data'] as Record<string, unknown>) : undefined;
+  const nested = isRecord(error['data']) ? error['data'] : undefined;
   for (const value of [error['httpStatus'], error['status'], error['statusCode'], nested?.['statusCode'], nested?.['status']]) {
     if (typeof value === 'number' && Number.isInteger(value) && value >= 100 && value <= 599) return value;
   }
@@ -37,15 +37,15 @@ function extractHttpStatus(error: unknown): number | null {
 // for third-party error objects. NEVER scraped from the freeform message.
 function extractCode(error: unknown): string | null {
   if (!isRecord(error)) return null;
-  const nested = isRecord(error['error']) ? (error['error'] as Record<string, unknown>) : undefined;
-  const data = isRecord(error['data']) ? (error['data'] as Record<string, unknown>) : undefined;
+  const nested = isRecord(error['error']) ? error['error'] : undefined;
+  const data = isRecord(error['data']) ? error['data'] : undefined;
   return firstString([error['providerCode'], data?.['providerCode'], error['code'], nested?.['code']]);
 }
 
 function extractType(error: unknown): string | null {
   if (!isRecord(error)) return null;
-  const nested = isRecord(error['error']) ? (error['error'] as Record<string, unknown>) : undefined;
-  const data = isRecord(error['data']) ? (error['data'] as Record<string, unknown>) : undefined;
+  const nested = isRecord(error['error']) ? error['error'] : undefined;
+  const data = isRecord(error['data']) ? error['data'] : undefined;
   const structured = firstString([error['providerType'], data?.['providerType'], error['type'], nested?.['type']]);
   if (structured !== null) return structured;
   // Last-resort: our OWN bounded classification (a safe enum), so the dashboard
@@ -57,7 +57,7 @@ function extractRetryable(error: unknown, httpStatus: number | null): boolean | 
   if (isRecord(error)) {
     if (typeof error['retryable'] === 'boolean') return error['retryable'];
     // A structured retry-after signal (core sets `retryAfterMs` on rate limits).
-    const data = isRecord(error['data']) ? (error['data'] as Record<string, unknown>) : undefined;
+    const data = isRecord(error['data']) ? error['data'] : undefined;
     if (typeof error['retryAfterMs'] === 'number' || typeof data?.['retryAfterMs'] === 'number') return true;
   }
   if (httpStatus === null) return null;

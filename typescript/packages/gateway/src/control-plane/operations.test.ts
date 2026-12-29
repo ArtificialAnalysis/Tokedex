@@ -4,7 +4,6 @@ import { computeVerifier } from '../auth/credential-verifier.js';
 import { mintVirtualKey } from '../auth/virtual-key-verifier.js';
 
 const VK_1 = mintVirtualKey(undefined, ROOT_ENV).entry.keyId;
-const VK_2 = mintVirtualKey(undefined, ROOT_ENV).entry.keyId;
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 

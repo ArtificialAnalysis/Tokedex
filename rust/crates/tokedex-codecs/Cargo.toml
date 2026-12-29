@@ -7,6 +7,9 @@ license.workspace = true
 repository.workspace = true
 description = "Wire-dialect codecs shared by Tokedex providers and the gateway."
 
+[lints]
+workspace = true
+
 [features]
 default = ["openai-chat", "anthropic", "responses"]
 openai-chat = []

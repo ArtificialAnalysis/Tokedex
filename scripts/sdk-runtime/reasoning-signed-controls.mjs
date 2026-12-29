@@ -1,8 +1,8 @@
-import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
-import { getCompiledProviderConfiguration } from '../../typescript/packages/provider-runtime-assets/dist/compiled-runtime-authority.js';
-import { sealArtifact } from '../../typescript/packages/provider-configuration/dist/index.js';
-import { CanonicalResponseRequestSchema } from '../../typescript/packages/core/dist/ir/index.js';
+import { getCompiledProviderConfiguration } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
+import { sealArtifact } from '@tokedex/provider-configuration';
+import { CanonicalResponseRequestSchema } from '@tokedex/core/ir';
 import { singletonQualificationAuthority } from './authority.mjs';
 import { reasoningSupplement } from './reasoning-supplement.mjs';
 import { permutations } from './reasoning-ordering.mjs';

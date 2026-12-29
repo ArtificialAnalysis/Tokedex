@@ -99,6 +99,7 @@ def test_a_thinking_budget_above_the_output_limit_is_refused_and_one_at_it_is_se
 
 def test_refuses_controls_and_option_bags_cohere_has_no_carrier_for() -> None:
     assert refused({"input": "Hi", "logprobs": {"enabled": True}}) == ["$.logprobs"]
+    assert refused({"input": "Hi", "logprobs": {"enabled": False}}) == []
     assert refused({"input": "Hi", "user": "end-user-1"}) == ["$.user"]
     assert refused({"input": "Hi", "stop": ["a", "b", "c", "d", "e", "f"]}) == ["$.stop"]
     assert refused({"input": "Hi", "topK": 501}) == ["$.topK"]
@@ -170,6 +171,34 @@ def test_refuses_replayed_url_citations_and_logprobs() -> None:
     }
     assert refused(assistant_text(annotations=[url])) == ["$.input[1].content[0]"]
     assert refused(assistant_text(annotations=[], logprobs=[])) == ["$.input[1].content[0]"]
+
+
+@pytest.mark.parametrize(
+    ("item", "feature"),
+    [(3, "function call metadata/replay state"), (4, "tool result metadata")],
+)
+def test_refuses_the_caller_of_a_replayed_call_or_result(item: int, feature: str) -> None:
+    turn = [dict(entry) for entry in TOOL_TURN]
+    turn[item]["caller"] = {"type": "program", "callerId": "caller_1"}
+    issues = cohere.analyze({"model": MODEL, "input": turn, "tools": [WEATHER_TOOL]})
+    assert [(issue["path"], issue["feature"]) for issue in issues] == [
+        (f"$.input[{item}]", feature)
+    ]
+    # The model's own call asks nothing of Cohere.
+    turn[item]["caller"] = {"type": "direct"}
+    request = {"model": MODEL, "input": turn, "tools": [WEATHER_TOOL]}
+    assert cohere.analyze(request) == []
+    assert encode(request) == encode({**request, "input": TOOL_TURN})
+
+
+def test_refuses_original_image_detail() -> None:
+    image = {
+        "type": "input_image",
+        "source": {"type": "base64", "data": "YWJj", "mediaType": "image/png"},
+        "detail": "original",
+    }
+    request = {"input": [{"type": "message", "role": "user", "content": [image]}]}
+    assert "$.input[0].content[0].detail" in refused(request)
 
 
 def test_drops_replayed_anthropic_citations_with_a_report() -> None:

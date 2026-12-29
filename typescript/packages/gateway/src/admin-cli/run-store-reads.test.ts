@@ -7,7 +7,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { onTestFinished, test } from 'vitest';
 import { home, storeEnv, seeded, gateway, errorCode } from './run.fixtures.js';
 
-test('reads open the backends without migrating, whatever the environment sets for writes', async (t) => {
+test('reads open the backends without migrating, whatever the environment sets for writes', async () => {
   const root = home();
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
   const store = await seeded(root);

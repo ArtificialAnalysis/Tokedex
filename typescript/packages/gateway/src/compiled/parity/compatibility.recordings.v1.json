@@ -1,0 +1,6429 @@
+{
+  "amazon-bedrock-chat-completions--openai.gpt-oss-120b--default": {
+    "text": {
+      "blob": "d1b8286b0e89972d91480e1ab9ad689a6eb6edb6",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731. 97 is prime.",
+              "reasoning": "I can return the requested answer.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2a8a86601547df30",
+        "model": "openai.gpt-oss-120b",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "recordedModel": "openai.gpt-oss-120b",
+      "provider": "amazon-bedrock",
+      "source": "agent-post-tool",
+      "wire": "chat-completions"
+    },
+    "tool": {
+      "blob": "cc1a7e6d06528cdc5ea3a89a783c58a00b49e325",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "reasoning": "I will use the requested tool.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\",\"login\":false,\"tty\":false}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_9f107940daa55801_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9f107940daa55801",
+        "model": "openai.gpt-oss-120b",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "recordedModel": "openai.gpt-oss-120b",
+      "provider": "amazon-bedrock",
+      "source": "agent-tool",
+      "wire": "chat-completions"
+    }
+  },
+  "amazon-bedrock-invoke-messages--global.anthropic.claude-sonnet-5-5--default": {
+    "text": {
+      "blob": "b90af8bbe78e6070ef11721ab2ea8dda7f132262",
+      "body": {
+        "model": "claude-sonnet-5-5",
+        "id": "msg_mock_b90af8bbe78e6070",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "4"
+          }
+        ],
+        "container": null,
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 23,
+          "cache_creation_input_tokens": 6081,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 6081,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 3,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard"
+        }
+      },
+      "recordedModel": "global.anthropic.claude-sonnet-5-5",
+      "provider": "amazon-bedrock",
+      "source": "session/turn-1",
+      "wire": "messages"
+    }
+  },
+  "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default": {
+    "text": {
+      "blob": "b3fd19221d2ef5eafc90702a5de9dc3ebbd76a22",
+      "body": {
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": 1700000001,
+        "created_at": 1700000000,
+        "error": null,
+        "frequency_penalty": 0,
+        "id": "resp_mock_9a52550116e4a6fa",
+        "incomplete_details": null,
+        "instructions": null,
+        "max_output_tokens": 1024,
+        "max_tool_calls": null,
+        "metadata": {},
+        "model": "global.amazon.ergo-1.0",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [],
+            "encrypted_content": "MOCKENC:9a52550116e4a6fa0",
+            "id": "rs_mock_9a52550116e4a6fa_0",
+            "summary": [],
+            "type": "reasoning"
+          },
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "AA_MATRIX_TOOL_731\n97 is prime.",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_9a52550116e4a6fa_1",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0,
+        "previous_response_id": null,
+        "prompt_cache_key": null,
+        "prompt_cache_retention": "in_memory",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "medium",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 1,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "name": "read_note",
+            "parameters": {
+              "properties": {
+                "note": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ],
+        "top_logprobs": 0,
+        "top_p": 0.99,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        },
+        "user": null
+      },
+      "recordedModel": "global.amazon.ergo-1.0",
+      "provider": "amazon-bedrock",
+      "source": "agent-post-tool",
+      "wire": "responses"
+    },
+    "tool": {
+      "blob": "ea58f5e8c645e40fe74b812ee3797ddec6728192",
+      "body": {
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": 1700000001,
+        "created_at": 1700000000,
+        "error": null,
+        "frequency_penalty": 0,
+        "id": "resp_mock_14a02fec8a7ba7d1",
+        "incomplete_details": null,
+        "instructions": null,
+        "max_output_tokens": 1024,
+        "max_tool_calls": null,
+        "metadata": {},
+        "model": "global.amazon.ergo-1.0",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [],
+            "encrypted_content": "MOCKENC:14a02fec8a7ba7d10",
+            "id": "rs_mock_14a02fec8a7ba7d1_0",
+            "summary": [],
+            "type": "reasoning"
+          },
+          {
+            "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+            "call_id": "call_mock_14a02fec8a7ba7d1_1",
+            "id": "fc_mock_14a02fec8a7ba7d1_1",
+            "name": "exec_command",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0,
+        "previous_response_id": null,
+        "prompt_cache_key": null,
+        "prompt_cache_retention": "in_memory",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "medium",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 1,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "name": "read_note",
+            "parameters": {
+              "properties": {
+                "note": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ],
+        "top_logprobs": 0,
+        "top_p": 0.99,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        },
+        "user": null
+      },
+      "recordedModel": "global.amazon.ergo-1.0",
+      "provider": "amazon-bedrock",
+      "source": "agent-tool",
+      "wire": "responses"
+    }
+  },
+  "anthropic-messages--claude-haiku-4-5-20251001--default": {
+    "summary": {
+      "blob": "0de2cca51b6356f92c2147c60489d1ae31be01ed",
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "text": "# Task Summary\n\n## Task Overview\nComplete a simple 8-step task:\n1. Execute `printf AA_MATRIX_TOOL_731` exactly once\n2. Read its output\n3. Call the finish tool with AA_MATRIX_TOOL_731 included in the reason\n4. Include any file paths in the finish tool call\n\n## Progress Made\n- **Step 1 Complete**: Successfully executed `printf AA_MATRIX_TOOL_731`\n- **Output Received**: The command returned `AA_MATRIX_TOOL_731`\n- **Output Read**: Confirmed the output matches the expected value\n\n## Current State\n- Command execution verified and working\n- Output confirmed: `AA_MATRIX_TOOL_731`\n- Ready to proceed to final step\n\n## Next Steps\n1. **Remaining Step (Step 2 - Final)**: Call the `finish` tool with:\n   - **reason**: Must include \"AA_MATRIX_TOOL_731\" in the explanation\n   - **paths**: Empty array `[]` (no files were created or modified)\n\n## Important Context\n- The task is straightforward with only 2 actual steps needed (execute command, then finish)\n- The extensive \"context-filler-731\" text in the original instructions is harmless filler and not relevant to task completion\n- No files need to be created or tracked\n- The finish tool call will complete the entire task\n\n## Ready for Final Action\nThe next and final action is to call the finish tool with the appropriate reason containing \"AA_MATRIX_TOOL_731\" and an empty paths array.",
+            "type": "text"
+          }
+        ],
+        "diagnostics": null,
+        "id": "msg_mock_e4957f5cd07f335e",
+        "model": "claude-haiku-4-5-20251001",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 211
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "not_available",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "service_tier": "standard"
+        }
+      },
+      "recordedModel": "claude-haiku-4-5-20251001",
+      "provider": "anthropic",
+      "source": "agent-summarize",
+      "wire": "messages"
+    },
+    "tool": {
+      "blob": "d035f6186c38bb35bccc1a46d7834204619c41ca",
+      "body": {
+        "content": [
+          {
+            "text": "I'll run that command for you.",
+            "type": "text"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01Dp1bkktXTiVoVzQKC9KxD8",
+            "input": {
+              "cmd": "printf AA_MATRIX_TOOL_731"
+            },
+            "name": "exec_command",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_928382e49976690a",
+        "model": "claude-haiku-4-5-20251001",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 9713
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "not_available",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "service_tier": "standard"
+        }
+      },
+      "recordedModel": "claude-haiku-4-5-20251001",
+      "provider": "anthropic",
+      "source": "agent-tool",
+      "wire": "messages"
+    }
+  },
+  "azure-chat-completions--gpt-oss-120b--default": {
+    "text": {
+      "blob": "5e06e5ae70f83de2b3d40340c9f18db667a53963",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731 — 97 is prime.",
+              "reasoning_content": "I can return the requested answer.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2e46eca86854b3ad",
+        "model": "gpt-oss-120b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "recordedModel": "gpt-oss-120b",
+      "provider": "azure",
+      "source": "agent-post-tool",
+      "wire": "chat-completions"
+    },
+    "tool": {
+      "blob": "be13290b61b19736ff51458adbe43b0151e877f4",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "I will use the requested tool.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_5e3eecd4a3a0ffed_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5e3eecd4a3a0ffed",
+        "model": "gpt-oss-120b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "recordedModel": "gpt-oss-120b",
+      "provider": "azure",
+      "source": "agent-tool",
+      "wire": "chat-completions"
+    }
+  },
+  "azure-foundry-messages--claude-sonnet-5-5--default": {
+    "text": {
+      "blob": "52ca3b16afa1e06045a878107e61f3d00fd4a7a1",
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "text": "AA_MATRIX_TOOL_731\n\n97 is prime.",
+            "type": "text"
+          }
+        ],
+        "context_management": null,
+        "diagnostics": null,
+        "id": "msg_mock_e1c480e7ecdbb0cf",
+        "model": "claude-sonnet-5-5",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 109
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "global",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        }
+      },
+      "recordedModel": "claude-sonnet-5-5+thinking",
+      "provider": "azure",
+      "source": "agent-post-tool",
+      "wire": "messages"
+    },
+    "tool": {
+      "blob": "336cb2e2df270c668a07309010d63fab22a48cfe",
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_019ps6YgjSuhQTT4bqHDNPJM",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Print the marker string"
+            },
+            "name": "Bash",
+            "type": "tool_use"
+          }
+        ],
+        "context_management": null,
+        "diagnostics": null,
+        "id": "msg_mock_ce614c5a9322ec47",
+        "model": "claude-sonnet-5-5",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 452
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "global",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        }
+      },
+      "recordedModel": "claude-sonnet-5-5+thinking",
+      "provider": "azure",
+      "source": "agent-tool",
+      "wire": "messages"
+    }
+  },
+  "google-generate-content--gemini-3.1-pro-preview--default": {
+    "tool": {
+      "blob": "74da780bc9d519891d747337c41cb7a71888d9d9",
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "functionCall": {
+                    "args": {
+                      "cmd": "printf AA_MATRIX_TOOL_731"
+                    },
+                    "id": "call_226445",
+                    "name": "exec_command"
+                  },
+                  "thoughtSignature": "MOCKENC:a398b6e97ddcf7c60"
+                }
+              ],
+              "role": "model"
+            },
+            "finishMessage": "Model generated function call(s).",
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "modelVersion": "gemini-3.1-pro-preview",
+        "responseId": "resp_mock_a398b6e97ddcf7c6",
+        "usageMetadata": {
+          "candidatesTokenCount": 0,
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "thoughtsTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      },
+      "recordedModel": "gemini-3.1-pro-preview",
+      "provider": "google",
+      "source": "agent-tool",
+      "wire": "generate-content"
+    }
+  },
+  "openai-responses--gpt-5.6-terra--default": {
+    "tool": {
+      "blob": "50d96e3fd326ee7e6d0d0afec61023d0daec7622",
+      "body": {
+        "access_programs": null,
+        "background": false,
+        "billing": {
+          "payer": "developer"
+        },
+        "completed_at": 1700000001,
+        "created_at": 1700000000,
+        "error": null,
+        "frequency_penalty": 0,
+        "id": "resp_mock_b84837ec13b84cd8",
+        "incomplete_details": null,
+        "instructions": "Follow the user request.",
+        "max_output_tokens": 8192,
+        "max_tool_calls": null,
+        "metadata": {},
+        "model": "gpt-5.6-terra",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "content": [],
+            "encrypted_content": "MOCKENC:b84837ec13b84cd80",
+            "id": "rs_mock_b84837ec13b84cd8_0",
+            "summary": [],
+            "type": "reasoning"
+          },
+          {
+            "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+            "call_id": "call_mock_b84837ec13b84cd8_1",
+            "id": "fc_mock_b84837ec13b84cd8_1",
+            "name": "exec_command",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0,
+        "previous_response_id": null,
+        "prompt_cache_key": null,
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "medium",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 1,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [
+          {
+            "name": "read_note",
+            "parameters": {
+              "properties": {
+                "note": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        },
+        "user": null
+      },
+      "recordedModel": "gpt-5.6-terra",
+      "provider": "openai",
+      "source": "agent-tool",
+      "wire": "responses"
+    }
+  },
+  "openai-responses--gpt-6.1-sol--default": {
+    "tool": {
+      "blob": "d70238cb90941bffcc0c752cbc5ce2d30e3d3cc4",
+      "body": {
+        "access_programs": null,
+        "background": false,
+        "completed_at": 1700000001,
+        "created_at": 1700000000,
+        "error": null,
+        "frequency_penalty": 0,
+        "id": "resp_mock_56fe6bdc82e4afde",
+        "incomplete_details": null,
+        "instructions": "Follow the user request.",
+        "max_output_tokens": 16000,
+        "max_tool_calls": null,
+        "metadata": {},
+        "model": "gpt-6.1-sol",
+        "moderation": null,
+        "object": "response",
+        "output": [
+          {
+            "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Print requested marker\"}",
+            "call_id": "call_mock_56fe6bdc82e4afde_0",
+            "id": "fc_mock_56fe6bdc82e4afde_0",
+            "name": "bash",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0,
+        "previous_response_id": null,
+        "prompt_cache_key": "mock-prompt-cache-key",
+        "prompt_cache_retention": "24h",
+        "reasoning": {
+          "context": "all_turns",
+          "effort": "medium",
+          "mode": "standard",
+          "summary": null
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 1,
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "tool_choice": "auto",
+        "tool_usage": {
+          "image_gen": {
+            "input_tokens": 0,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 0
+            },
+            "total_tokens": 0
+          },
+          "web_search": {
+            "num_requests": 0
+          }
+        },
+        "tools": [
+          {
+            "name": "read_note",
+            "parameters": {
+              "properties": {
+                "note": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ],
+        "top_logprobs": 0,
+        "top_p": 0.98,
+        "truncation": "disabled",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        },
+        "user": null
+      },
+      "recordedModel": "gpt-6.1-sol",
+      "provider": "openai",
+      "source": "agent-tool",
+      "wire": "responses"
+    }
+  },
+  "vertex-generate-content--gemini-4-argon--default": {
+    "text": {
+      "blob": "17c06a052092242ce885b4a8dfa3be11ab6a0a64",
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "AA_MATRIX_TOOL_731\n\n97 is prime.",
+                  "thoughtSignature": "MOCKENC:87196dbd8b0e7e330"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "createTime": "1970-01-01T00:00:00Z",
+        "modelVersion": "gemini-4-argon",
+        "responseId": "resp_mock_87196dbd8b0e7e33",
+        "usageMetadata": {
+          "candidatesTokenCount": 0,
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "totalTokenCount": 0,
+          "trafficType": "ON_DEMAND"
+        }
+      },
+      "recordedModel": "gemini-4-argon",
+      "provider": "vertex",
+      "source": "agent-post-tool",
+      "wire": "generate-content"
+    },
+    "tool": {
+      "blob": "7fe92f4480cae3147e5818a391dda1c489550ff4",
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "functionCall": {
+                    "args": {
+                      "command": "printf AA_MATRIX_TOOL_731"
+                    },
+                    "id": "call_3957621120793288417",
+                    "name": "shell"
+                  },
+                  "thoughtSignature": "MOCKENC:076a00fe2986b88d0"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "createTime": "1970-01-01T00:00:00Z",
+        "modelVersion": "gemini-4-argon",
+        "responseId": "resp_mock_076a00fe2986b88d",
+        "usageMetadata": {
+          "candidatesTokenCount": 0,
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "totalTokenCount": 0,
+          "trafficType": "ON_DEMAND"
+        }
+      },
+      "recordedModel": "gemini-4-argon",
+      "provider": "vertex",
+      "source": "agent-tool",
+      "wire": "generate-content"
+    }
+  },
+  "amazon-bedrock-chat-completions--deepseek.v3.2--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "deepseek.v3.2",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-20T23:59:23.195Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "PROOF",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_2eb0ed4f0c3046_1",
+        "model": "deepseek.v3.2",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "deepseek.v3.2",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:19.408Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Checked.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"note\":\"proof\"}",
+                    "name": "read_note"
+                  },
+                  "id": "id_mock_65f1d63bc4ea2c_1",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_65f1d63bc4ea2c_2",
+        "model": "deepseek.v3.2",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-chat-completions--mistral.magistral-small-2509--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "mistral.magistral-small-2509",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:26.121Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "PROOF",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_90980b67f3575a_1",
+        "model": "mistral.magistral-small-2509",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-chat-completions--mistral.ministral-3-14b-instruct--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "mistral.ministral-3-14b-instruct",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:06:02.834Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "PROOF",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_788e5308a51339_1",
+        "model": "mistral.ministral-3-14b-instruct",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "mistral.ministral-3-14b-instruct",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:26.974Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"note\":\"proof\"}",
+                    "name": "read_note"
+                  },
+                  "id": "id_mock_15c29c7231c4b9_1",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_15c29c7231c4b9_2",
+        "model": "mistral.ministral-3-14b-instruct",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-chat-completions--mistral.ministral-3-3b-instruct--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "mistral.ministral-3-3b-instruct",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:27.459Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "PROOF",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_8759751543e6d9_1",
+        "model": "mistral.ministral-3-3b-instruct",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "mistral.ministral-3-3b-instruct",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:27.870Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"note\":\"proof\"}",
+                    "name": "read_note"
+                  },
+                  "id": "id_mock_b991063b8a8fe6_1",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_b991063b8a8fe6_2",
+        "model": "mistral.ministral-3-3b-instruct",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-chat-completions--mistral.ministral-3-8b-instruct--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "mistral.ministral-3-8b-instruct",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:28.282Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "PROOF",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_b020467fbf725d_1",
+        "model": "mistral.ministral-3-8b-instruct",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "mistral.ministral-3-8b-instruct",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:28.657Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"note\":\"proof\"}",
+                    "name": "read_note"
+                  },
+                  "id": "id_mock_3cd7ae9667713e_1",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_3cd7ae9667713e_2",
+        "model": "mistral.ministral-3-8b-instruct",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-chat-completions--mistral.mistral-large-3-675b-instruct--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "mistral.mistral-large-3-675b-instruct",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:29.092Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "PROOF",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_851fb891435e16_1",
+        "model": "mistral.mistral-large-3-675b-instruct",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "mistral.mistral-large-3-675b-instruct",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:29.556Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"note\":\"proof\"}",
+                    "name": "read_note"
+                  },
+                  "id": "id_mock_a6e8c9ff5ac57d_1",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_a6e8c9ff5ac57d_2",
+        "model": "mistral.mistral-large-3-675b-instruct",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-chat-completions--moonshotai.kimi-k2.5--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "moonshotai.kimi-k2.5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:30.085Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "PROOF",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_dd1a12f5783ed9_1",
+        "model": "moonshotai.kimi-k2.5",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "moonshotai.kimi-k2.5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:30.605Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"note\":\"proof\"}",
+                    "name": "read_note"
+                  },
+                  "id": "id_mock_7fddc0b40f9e54_1",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_7fddc0b40f9e54_2",
+        "model": "moonshotai.kimi-k2.5",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-chat-completions--openai.gpt-oss-20b--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "openai.gpt-oss-20b",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:31.659Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "PROOF",
+              "reasoning": "Checked.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_6ce8c257c3b402_1",
+        "model": "openai.gpt-oss-20b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "openai.gpt-oss-20b",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:33.491Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "reasoning": "Checked.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"note\":\"proof\"}",
+                    "name": "read_note"
+                  },
+                  "id": "id_mock_ad65760788beb7_1",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_ad65760788beb7_2",
+        "model": "openai.gpt-oss-20b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-chat-completions--qwen.qwen3-235b-a22b-2507--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "qwen.qwen3-235b-a22b-2507",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:35.322Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "PROOF",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_5610a34a93be4e_1",
+        "model": "qwen.qwen3-235b-a22b-2507",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "qwen.qwen3-235b-a22b-2507",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:35.733Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"note\":\"proof\"}",
+                    "name": "read_note"
+                  },
+                  "id": "id_mock_ac1f2736a1bb25_1",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_ac1f2736a1bb25_2",
+        "model": "qwen.qwen3-235b-a22b-2507",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-chat-completions--qwen.qwen3-32b--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "qwen.qwen3-32b",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:36.374Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "PROOF",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_7b34d2310850d7_1",
+        "model": "qwen.qwen3-32b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "qwen.qwen3-32b",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:36.761Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"note\":\"proof\"}",
+                    "name": "read_note"
+                  },
+                  "id": "id_mock_f25429392d0ba2_1",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_f25429392d0ba2_2",
+        "model": "qwen.qwen3-32b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-chat-completions--qwen.qwen3-coder-next--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "qwen.qwen3-coder-next",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:37.199Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "PROOF",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_2d94f17aa8182e_1",
+        "model": "qwen.qwen3-coder-next",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "qwen.qwen3-coder-next",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:38.298Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"note\":\"proof\"}",
+                    "name": "read_note"
+                  },
+                  "id": "id_mock_ac475edf518045_1",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_ac475edf518045_2",
+        "model": "qwen.qwen3-coder-next",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-converse--global.amazon.nova-2-lite-v1:0--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-converse",
+      "wire": "converse",
+      "recordedModel": "global.amazon.nova-2-lite-v1:0",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:39.649Z",
+      "body": {
+        "output": {
+          "message": {
+            "content": [
+              {
+                "text": "PROOF"
+              }
+            ],
+            "role": "assistant"
+          }
+        },
+        "stopReason": "end_turn",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "serverToolUsage": {},
+          "totalTokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-converse",
+      "wire": "converse",
+      "recordedModel": "global.amazon.nova-2-lite-v1:0",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-20T23:59:30.035Z",
+      "body": {
+        "output": {
+          "message": {
+            "content": [
+              {
+                "toolUse": {
+                  "input": {
+                    "note": "proof"
+                  },
+                  "name": "read_note",
+                  "toolUseId": "tooluse_mock_27a6d2961c7874_1"
+                }
+              }
+            ],
+            "role": "assistant"
+          }
+        },
+        "stopReason": "tool_use",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "serverToolUsage": {},
+          "totalTokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-invoke-messages--global.anthropic.claude-haiku-4-5-20251001-v1:0--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:40.853Z",
+      "body": {
+        "model": "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "id": "msg_mock_44c1d5000332bb_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-20T23:59:31.600Z",
+      "body": {
+        "model": "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "id": "msg_mock_9a99e0631583cb_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_9a99e0631583cb_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-invoke-messages--global.anthropic.claude-opus-4-5-20251101-v1:0--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-opus-4-5-20251101-v1:0",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:41.698Z",
+      "body": {
+        "model": "global.anthropic.claude-opus-4-5-20251101-v1:0",
+        "id": "msg_mock_e4cc4c0004a508_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-opus-4-5-20251101-v1:0",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:42.774Z",
+      "body": {
+        "model": "global.anthropic.claude-opus-4-5-20251101-v1:0",
+        "id": "msg_mock_0da1ec63b09e30_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_0da1ec63b09e30_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-invoke-messages--global.anthropic.claude-opus-4-6-v1--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-opus-4-6-v1",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:44.065Z",
+      "body": {
+        "model": "global.anthropic.claude-opus-4-6-v1",
+        "id": "msg_mock_a1bc8028ad9605_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-opus-4-6-v1",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:45.807Z",
+      "body": {
+        "model": "global.anthropic.claude-opus-4-6-v1",
+        "id": "msg_mock_5d1ced3ead4dc5_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_5d1ced3ead4dc5_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-invoke-messages--global.anthropic.claude-opus-4-7--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-opus-4-7",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:47.626Z",
+      "body": {
+        "model": "global.anthropic.claude-opus-4-7",
+        "id": "msg_mock_f782db8fe989ae_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-opus-4-7",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:48.790Z",
+      "body": {
+        "model": "global.anthropic.claude-opus-4-7",
+        "id": "msg_mock_2aa98cae5d3708_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_2aa98cae5d3708_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    }
+  },
+  "amazon-bedrock-invoke-messages--global.anthropic.claude-opus-4-8--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-opus-4-8",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:50.718Z",
+      "body": {
+        "model": "global.anthropic.claude-opus-4-8",
+        "id": "msg_mock_7d708181568eee_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-opus-4-8",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:51.651Z",
+      "body": {
+        "model": "global.anthropic.claude-opus-4-8",
+        "id": "msg_mock_8b5c39b1427c06_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_8b5c39b1427c06_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    }
+  },
+  "amazon-bedrock-invoke-messages--global.anthropic.claude-opus-5--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-opus-5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:53.543Z",
+      "body": {
+        "model": "global.anthropic.claude-opus-5",
+        "id": "msg_mock_a34449bc1f63e5_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "Checked.",
+            "signature": "MOCKENC:a34449bc1f63e5"
+          },
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-opus-5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:54.796Z",
+      "body": {
+        "model": "global.anthropic.claude-opus-5",
+        "id": "msg_mock_7292fc22d1ba0b_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Checked."
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_7292fc22d1ba0b_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    }
+  },
+  "amazon-bedrock-invoke-messages--global.anthropic.claude-sonnet-4-6--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-sonnet-4-6",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:56.593Z",
+      "body": {
+        "model": "global.anthropic.claude-sonnet-4-6",
+        "id": "msg_mock_ed869aa57f148b_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-sonnet-4-6",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:57.656Z",
+      "body": {
+        "model": "global.anthropic.claude-sonnet-4-6",
+        "id": "msg_mock_1fc6a0fb72f275_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_1fc6a0fb72f275_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0
+        }
+      }
+    }
+  },
+  "amazon-bedrock-invoke-messages--global.anthropic.claude-sonnet-5--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-sonnet-5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:00:59.114Z",
+      "body": {
+        "model": "global.anthropic.claude-sonnet-5",
+        "id": "msg_mock_a31da90fd70b6e_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-invoke-messages",
+      "wire": "messages",
+      "recordedModel": "global.anthropic.claude-sonnet-5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:00.407Z",
+      "body": {
+        "model": "global.anthropic.claude-sonnet-5",
+        "id": "msg_mock_d57371882a5a6d_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_d57371882a5a6d_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    }
+  },
+  "anthropic-messages--claude-fable-5--default": {
+    "tool": {
+      "provider": "anthropic",
+      "providerApi": "anthropic-messages",
+      "wire": "messages",
+      "recordedModel": "claude-fable-5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-20T23:59:20.273Z",
+      "body": {
+        "model": "claude-fable-5",
+        "id": "msg_mock_1a21f526877a87_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_1a21f526877a87_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    }
+  },
+  "anthropic-messages--claude-opus-4-5-20251101--default": {
+    "tool": {
+      "provider": "anthropic",
+      "providerApi": "anthropic-messages",
+      "wire": "messages",
+      "recordedModel": "claude-opus-4-5-20251101",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:01.856Z",
+      "body": {
+        "model": "claude-opus-4-5-20251101",
+        "id": "msg_mock_32975aaa7d6ab6_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_32975aaa7d6ab6_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0
+        }
+      }
+    }
+  },
+  "anthropic-messages--claude-opus-4-6--default": {
+    "tool": {
+      "provider": "anthropic",
+      "providerApi": "anthropic-messages",
+      "wire": "messages",
+      "recordedModel": "claude-opus-4-6",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:03.829Z",
+      "body": {
+        "model": "claude-opus-4-6",
+        "id": "msg_mock_3d0b7510398de8_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_3d0b7510398de8_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0
+        }
+      }
+    }
+  },
+  "anthropic-messages--claude-opus-4-7--default": {
+    "tool": {
+      "provider": "anthropic",
+      "providerApi": "anthropic-messages",
+      "wire": "messages",
+      "recordedModel": "claude-opus-4-7",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:05.700Z",
+      "body": {
+        "model": "claude-opus-4-7",
+        "id": "msg_mock_61272fcbf266d7_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_61272fcbf266d7_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    }
+  },
+  "anthropic-messages--claude-opus-4-8--default": {
+    "tool": {
+      "provider": "anthropic",
+      "providerApi": "anthropic-messages",
+      "wire": "messages",
+      "recordedModel": "claude-opus-4-8",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:06.749Z",
+      "body": {
+        "model": "claude-opus-4-8",
+        "id": "msg_mock_28c79d0027aeee_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Checked."
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_28c79d0027aeee_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    }
+  },
+  "anthropic-messages--claude-sonnet-4-6--default": {
+    "tool": {
+      "provider": "anthropic",
+      "providerApi": "anthropic-messages",
+      "wire": "messages",
+      "recordedModel": "claude-sonnet-4-6",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:08.384Z",
+      "body": {
+        "model": "claude-sonnet-4-6",
+        "id": "msg_mock_49a24b4931479f_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_49a24b4931479f_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0
+        }
+      }
+    }
+  },
+  "azure-chat-completions--DeepSeek-V3.2--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "DeepSeek-V3.2",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:16.854Z",
+      "body": {
+        "id": "id_mock_84badefb93e4cb_1",
+        "model": "DeepSeek-V3.2",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "PROOF"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "reasoning_tokens": 0,
+          "audio_prompt_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "created": 1700000000,
+        "object": "chat.completion"
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "DeepSeek-V3.2",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-20T23:59:32.774Z",
+      "body": {
+        "id": "id_mock_d88ad3f1610e1d_1",
+        "model": "DeepSeek-V3.2",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "id_mock_d88ad3f1610e1d_2",
+                  "index": 0,
+                  "type": "function",
+                  "function": {
+                    "name": "read_note",
+                    "arguments": "{\"note\":\"proof\"}"
+                  }
+                }
+              ]
+            },
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "reasoning_tokens": 0,
+          "audio_prompt_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "created": 1700000000,
+        "object": "chat.completion"
+      }
+    }
+  },
+  "azure-chat-completions--DeepSeek-V4-Pro--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "DeepSeek-V4-Pro",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:19.267Z",
+      "body": {
+        "id": "id_mock_6f579a8167355a_1",
+        "model": "DeepSeek-V4-Pro",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "PROOF"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "reasoning_tokens": 0,
+          "audio_prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "created": 1700000000,
+        "object": "chat.completion"
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "DeepSeek-V4-Pro",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:20.108Z",
+      "body": {
+        "id": "id_mock_62091d68769bfd_1",
+        "model": "DeepSeek-V4-Pro",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "id_mock_62091d68769bfd_2",
+                  "index": 0,
+                  "type": "function",
+                  "function": {
+                    "name": "read_note",
+                    "arguments": "{\"note\":\"proof\"}"
+                  }
+                }
+              ]
+            },
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "reasoning_tokens": 0,
+          "audio_prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "created": 1700000000,
+        "object": "chat.completion"
+      }
+    }
+  },
+  "azure-chat-completions--Kimi-K2.5--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "Kimi-K2.5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:21.031Z",
+      "body": {
+        "id": "id_mock_94f8630a110825_1",
+        "model": "Kimi-K2.5",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "PROOF",
+              "reasoning_content": "Checked."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "reasoning_tokens": 0,
+          "audio_prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "created": 1700000000,
+        "object": "chat.completion"
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "Kimi-K2.5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:21.897Z",
+      "body": {
+        "id": "id_mock_44bd3483c53700_1",
+        "model": "Kimi-K2.5",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning_content": "Checked.",
+              "tool_calls": [
+                {
+                  "id": "id_mock_44bd3483c53700_2",
+                  "index": 0,
+                  "type": "function",
+                  "function": {
+                    "name": "read_note",
+                    "arguments": "{\"note\":\"proof\"}"
+                  }
+                }
+              ]
+            },
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "reasoning_tokens": 0,
+          "audio_prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "created": 1700000000,
+        "object": "chat.completion"
+      }
+    }
+  },
+  "azure-chat-completions--Kimi-K2.6--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "Kimi-K2.6",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:22.543Z",
+      "body": {
+        "id": "id_mock_87ffd1cd3476e7_1",
+        "model": "Kimi-K2.6",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "PROOF",
+              "reasoning_content": "Checked."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "reasoning_tokens": 0,
+          "audio_prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "created": 1700000000,
+        "object": "chat.completion"
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "Kimi-K2.6",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:23.661Z",
+      "body": {
+        "id": "id_mock_037d4ea82fb13a_1",
+        "model": "Kimi-K2.6",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning_content": "Checked.",
+              "tool_calls": [
+                {
+                  "id": "id_mock_037d4ea82fb13a_2",
+                  "index": 0,
+                  "type": "function",
+                  "function": {
+                    "name": "read_note",
+                    "arguments": "{\"note\":\"proof\"}"
+                  }
+                }
+              ]
+            },
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "reasoning_tokens": 0,
+          "audio_prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "created": 1700000000,
+        "object": "chat.completion"
+      }
+    }
+  },
+  "azure-chat-completions--Llama-3.3-70B-Instruct--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "Llama-3.3-70B-Instruct",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:24.771Z",
+      "body": {
+        "id": "id_mock_0558e35627ccf5_1",
+        "model": "Llama-3.3-70B-Instruct",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "PROOF"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "reasoning_tokens": 0,
+          "audio_prompt_tokens": 0
+        },
+        "created": 1700000000,
+        "object": "chat.completion"
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "Llama-3.3-70B-Instruct",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:25.812Z",
+      "body": {
+        "id": "id_mock_265af60e8400e2_1",
+        "model": "Llama-3.3-70B-Instruct",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "id_mock_265af60e8400e2_2",
+                  "index": 0,
+                  "type": "function",
+                  "function": {
+                    "name": "read_note",
+                    "arguments": "{\"note\":\"proof\"}"
+                  }
+                }
+              ]
+            },
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "reasoning_tokens": 0,
+          "audio_prompt_tokens": 0
+        },
+        "created": 1700000000,
+        "object": "chat.completion"
+      }
+    }
+  },
+  "azure-chat-completions--Llama-4-Maverick-17B-128E-Instruct-FP8--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "Llama-4-Maverick-17B-128E-Instruct-FP8",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:26.729Z",
+      "body": {
+        "id": "id_mock_4a202848ccb6c7_1",
+        "model": "Llama-4-Maverick-17B-128E-Instruct-FP8",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "PROOF"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "reasoning_tokens": 0,
+          "audio_prompt_tokens": 0
+        },
+        "created": 1700000000,
+        "object": "chat.completion"
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "Llama-4-Maverick-17B-128E-Instruct-FP8",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:27.666Z",
+      "body": {
+        "id": "id_mock_4ac56a18272a83_1",
+        "model": "Llama-4-Maverick-17B-128E-Instruct-FP8",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "id_mock_4ac56a18272a83_2",
+                  "index": 0,
+                  "type": "function",
+                  "function": {
+                    "name": "read_note",
+                    "arguments": "{\"note\":\"proof\"}"
+                  }
+                }
+              ]
+            },
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "reasoning_tokens": 0,
+          "audio_prompt_tokens": 0
+        },
+        "created": 1700000000,
+        "object": "chat.completion"
+      }
+    }
+  },
+  "azure-chat-completions--grok-4--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "grok-4",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:28.556Z",
+      "body": {
+        "id": "id_mock_bce529feddc315_1",
+        "model": "grok-4",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "PROOF"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "audio_prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "audio_tokens": 0,
+            "text_tokens": 0,
+            "image_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "audio_tokens": 0,
+            "accepted_prediction_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "num_sources_used": 0
+        },
+        "created": 1700000000,
+        "object": "chat.completion"
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "grok-4",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:36.506Z",
+      "body": {
+        "id": "id_mock_289884b92492bb_1",
+        "model": "grok-4",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "id_mock_289884b92492bb_2",
+                  "index": 0,
+                  "type": "function",
+                  "function": {
+                    "name": "read_note",
+                    "arguments": "{\"note\":\"proof\"}"
+                  }
+                }
+              ]
+            },
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "audio_prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "audio_tokens": 0,
+            "text_tokens": 0,
+            "image_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "audio_tokens": 0,
+            "accepted_prediction_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "num_sources_used": 0
+        },
+        "created": 1700000000,
+        "object": "chat.completion"
+      }
+    }
+  },
+  "azure-foundry-messages--claude-fable-5--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-foundry-messages",
+      "wire": "messages",
+      "recordedModel": "claude-fable-5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:40.275Z",
+      "body": {
+        "model": "claude-fable-5",
+        "id": "msg_mock_82da77ee65a0c8_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "Checked.",
+            "signature": "MOCKENC:82da77ee65a0c8"
+          },
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-foundry-messages",
+      "wire": "messages",
+      "recordedModel": "claude-fable-5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-20T23:59:36.136Z",
+      "body": {
+        "model": "claude-fable-5",
+        "id": "msg_mock_7595533624e709_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_7595533624e709_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    }
+  },
+  "azure-foundry-messages--claude-fable-5-2--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-foundry-messages",
+      "wire": "messages",
+      "recordedModel": "claude-fable-5-2",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:42.237Z",
+      "body": {
+        "model": "claude-fable-5-2",
+        "id": "msg_mock_4e33dded83ec08_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "Checked.",
+            "signature": "MOCKENC:4e33dded83ec08"
+          },
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-foundry-messages",
+      "wire": "messages",
+      "recordedModel": "claude-fable-5-2",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:43.000Z",
+      "body": {
+        "model": "claude-fable-5-2",
+        "id": "msg_mock_572a5d5ce61dd7_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_572a5d5ce61dd7_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    }
+  },
+  "azure-foundry-messages--claude-fable-5-2-fast--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-foundry-messages",
+      "wire": "messages",
+      "recordedModel": "claude-fable-5-2-fast",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:44.102Z",
+      "body": {
+        "model": "claude-fable-5-2-fast",
+        "id": "msg_mock_346c7d15a7f5d9_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-foundry-messages",
+      "wire": "messages",
+      "recordedModel": "claude-fable-5-2-fast",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:44.861Z",
+      "body": {
+        "model": "claude-fable-5-2-fast",
+        "id": "msg_mock_e332aaab7333ae_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_e332aaab7333ae_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    }
+  },
+  "azure-foundry-messages--claude-opus-4-6--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-foundry-messages",
+      "wire": "messages",
+      "recordedModel": "claude-opus-4-6",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:45.650Z",
+      "body": {
+        "model": "claude-opus-4-6",
+        "id": "msg_mock_87c4dd3cec4777_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-foundry-messages",
+      "wire": "messages",
+      "recordedModel": "claude-opus-4-6",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:46.981Z",
+      "body": {
+        "model": "claude-opus-4-6",
+        "id": "msg_mock_20db8ae2ecea56_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_20db8ae2ecea56_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0
+        }
+      }
+    }
+  },
+  "azure-foundry-messages--claude-opus-4-7--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-foundry-messages",
+      "wire": "messages",
+      "recordedModel": "claude-opus-4-7",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:48.534Z",
+      "body": {
+        "model": "claude-opus-4-7",
+        "id": "msg_mock_37f7836fab75af_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-foundry-messages",
+      "wire": "messages",
+      "recordedModel": "claude-opus-4-7",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:49.479Z",
+      "body": {
+        "model": "claude-opus-4-7",
+        "id": "msg_mock_70e41fa5fc8893_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_70e41fa5fc8893_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    }
+  },
+  "azure-foundry-messages--claude-sonnet-4-6--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-foundry-messages",
+      "wire": "messages",
+      "recordedModel": "claude-sonnet-4-6",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:50.634Z",
+      "body": {
+        "model": "claude-sonnet-4-6",
+        "id": "msg_mock_01ae683dd533c6_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-foundry-messages",
+      "wire": "messages",
+      "recordedModel": "claude-sonnet-4-6",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:52.072Z",
+      "body": {
+        "model": "claude-sonnet-4-6",
+        "id": "msg_mock_f50e69a17b6986_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_f50e69a17b6986_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0
+        }
+      }
+    }
+  },
+  "azure-foundry-messages--claude-sonnet-5--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-foundry-messages",
+      "wire": "messages",
+      "recordedModel": "claude-sonnet-5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:53.271Z",
+      "body": {
+        "model": "claude-sonnet-5",
+        "id": "msg_mock_78f94363e7440b_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-foundry-messages",
+      "wire": "messages",
+      "recordedModel": "claude-sonnet-5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:54.346Z",
+      "body": {
+        "model": "claude-sonnet-5",
+        "id": "msg_mock_b729a0ad8db2f7_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_b729a0ad8db2f7_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    }
+  },
+  "azure-responses--gpt-5-codex--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5-codex",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:55.590Z",
+      "body": {
+        "id": "resp_mock_394a6cc3d57df5_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-5-codex",
+        "output": [
+          {
+            "id": "rs_mock_394a6cc3d57df5_2",
+            "type": "reasoning",
+            "content": [],
+            "encrypted_content": "MOCKENC:394a6cc3d57df5",
+            "summary": []
+          },
+          {
+            "id": "msg_mock_394a6cc3d57df5_3",
+            "type": "message",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "annotations": [],
+                "logprobs": [],
+                "text": "PROOF"
+              }
+            ],
+            "role": "assistant"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5-codex",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-20T23:59:38.209Z",
+      "body": {
+        "id": "resp_mock_e03b94c2324bb8_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-5-codex",
+        "output": [
+          {
+            "id": "rs_mock_e03b94c2324bb8_2",
+            "type": "reasoning",
+            "content": [],
+            "encrypted_content": "MOCKENC:e03b94c2324bb8",
+            "summary": []
+          },
+          {
+            "id": "fc_mock_e03b94c2324bb8_3",
+            "type": "function_call",
+            "status": "completed",
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_e03b94c2324bb8_4",
+            "name": "read_note"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "azure-responses--gpt-5.1-codex--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5.1-codex",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:57.172Z",
+      "body": {
+        "id": "resp_mock_b980a3df56d588_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-5.1-codex",
+        "output": [
+          {
+            "id": "rs_mock_b980a3df56d588_2",
+            "type": "reasoning",
+            "content": [],
+            "encrypted_content": "MOCKENC:b980a3df56d588",
+            "summary": []
+          },
+          {
+            "id": "msg_mock_b980a3df56d588_3",
+            "type": "message",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "annotations": [],
+                "logprobs": [],
+                "text": "PROOF"
+              }
+            ],
+            "role": "assistant"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5.1-codex",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:58.019Z",
+      "body": {
+        "id": "resp_mock_b0ab25613d322b_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-5.1-codex",
+        "output": [
+          {
+            "id": "rs_mock_b0ab25613d322b_2",
+            "type": "reasoning",
+            "content": [],
+            "encrypted_content": "MOCKENC:b0ab25613d322b",
+            "summary": []
+          },
+          {
+            "id": "fc_mock_b0ab25613d322b_3",
+            "type": "function_call",
+            "status": "completed",
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_b0ab25613d322b_4",
+            "name": "read_note"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "azure-responses--gpt-5.5--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5.5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:01:59.483Z",
+      "body": {
+        "id": "resp_mock_f0d514de0a517a_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-5.5",
+        "output": [
+          {
+            "id": "rs_mock_f0d514de0a517a_2",
+            "type": "reasoning",
+            "content": [],
+            "encrypted_content": "MOCKENC:f0d514de0a517a",
+            "summary": []
+          },
+          {
+            "id": "msg_mock_f0d514de0a517a_3",
+            "type": "message",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "annotations": [],
+                "logprobs": [],
+                "text": "PROOF"
+              }
+            ],
+            "phase": "final_answer",
+            "role": "assistant"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5.5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:00.774Z",
+      "body": {
+        "id": "resp_mock_c5c47ad6fe68e4_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-5.5",
+        "output": [
+          {
+            "id": "fc_mock_c5c47ad6fe68e4_2",
+            "type": "function_call",
+            "status": "completed",
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_c5c47ad6fe68e4_3",
+            "name": "read_note"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "azure-responses--gpt-5.6-sol--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5.6-sol",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:01.873Z",
+      "body": {
+        "id": "resp_mock_e87d85b4eb7f86_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-5.6-sol",
+        "output": [
+          {
+            "id": "msg_mock_e87d85b4eb7f86_2",
+            "type": "message",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "annotations": [],
+                "logprobs": [],
+                "text": "PROOF"
+              }
+            ],
+            "phase": "final_answer",
+            "role": "assistant"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5.6-sol",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:03.462Z",
+      "body": {
+        "id": "resp_mock_383900080c1929_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-5.6-sol",
+        "output": [
+          {
+            "id": "fc_mock_383900080c1929_2",
+            "type": "function_call",
+            "status": "completed",
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_383900080c1929_3",
+            "name": "read_note"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "azure-responses--gpt-6-astra--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-6-astra",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:05.102Z",
+      "body": {
+        "id": "resp_mock_39f99b91f8ca4b_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-6-astra",
+        "output": [
+          {
+            "id": "msg_mock_39f99b91f8ca4b_2",
+            "type": "message",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "annotations": [],
+                "logprobs": [],
+                "text": "PROOF"
+              }
+            ],
+            "phase": "final_answer",
+            "role": "assistant"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-6-astra",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:06.672Z",
+      "body": {
+        "id": "resp_mock_ddba49304f3416_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-6-astra",
+        "output": [
+          {
+            "id": "fc_mock_ddba49304f3416_2",
+            "type": "function_call",
+            "status": "completed",
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_ddba49304f3416_3",
+            "name": "read_note"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "azure-responses--gpt-6-luna--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-6-luna",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:08.327Z",
+      "body": {
+        "id": "resp_mock_c4ce5d66a96fcc_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-6-luna",
+        "output": [
+          {
+            "id": "rs_mock_c4ce5d66a96fcc_2",
+            "type": "reasoning",
+            "content": [],
+            "encrypted_content": "MOCKENC:c4ce5d66a96fcc",
+            "summary": []
+          },
+          {
+            "id": "msg_mock_c4ce5d66a96fcc_3",
+            "type": "message",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "annotations": [],
+                "logprobs": [],
+                "text": "PROOF"
+              }
+            ],
+            "phase": "final_answer",
+            "role": "assistant"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-6-luna",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:09.869Z",
+      "body": {
+        "id": "resp_mock_9ac01eddebd58c_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-6-luna",
+        "output": [
+          {
+            "id": "fc_mock_9ac01eddebd58c_2",
+            "type": "function_call",
+            "status": "completed",
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_9ac01eddebd58c_3",
+            "name": "read_note"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "azure-responses--grok-4-20-reasoning--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "grok-4-20-reasoning",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:10.885Z",
+      "body": {
+        "id": "resp_mock_ff1ae62b632b3a_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "grok-4-20-reasoning",
+        "output": [
+          {
+            "id": "msg_mock_ff1ae62b632b3a_2",
+            "type": "message",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "annotations": [],
+                "logprobs": [],
+                "text": "PROOF"
+              }
+            ],
+            "role": "assistant"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "grok-4-20-reasoning",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:12.526Z",
+      "body": {
+        "id": "resp_mock_2f8efcf8439a1c_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "grok-4-20-reasoning",
+        "output": [
+          {
+            "id": "fc_mock_2f8efcf8439a1c_2",
+            "type": "function_call",
+            "status": "completed",
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_2f8efcf8439a1c_3",
+            "name": "read_note"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "azure-responses--grok-4.3--default": {
+    "text": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "grok-4.3",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:14.304Z",
+      "body": {
+        "id": "resp_mock_6075ecfcfbcc49_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "grok-4.3",
+        "output": [
+          {
+            "id": "msg_mock_6075ecfcfbcc49_2",
+            "type": "message",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "annotations": [],
+                "logprobs": [],
+                "text": "PROOF"
+              }
+            ],
+            "role": "assistant"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "azure",
+      "providerApi": "azure-responses",
+      "wire": "responses",
+      "recordedModel": "grok-4.3",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:16.276Z",
+      "body": {
+        "id": "resp_mock_fde1b64ced3483_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "grok-4.3",
+        "output": [
+          {
+            "id": "fc_mock_fde1b64ced3483_2",
+            "type": "function_call",
+            "status": "completed",
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_fde1b64ced3483_3",
+            "name": "read_note"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "cohere-chat--command-a-03-2025--default": {
+    "text": {
+      "provider": "cohere",
+      "providerApi": "cohere-chat",
+      "wire": "chat",
+      "recordedModel": "command-a-03-2025",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:18.656Z",
+      "body": {
+        "id": "id_mock_ba3d5bc3f09dbc_1",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "PROOF"
+            }
+          ]
+        },
+        "finish_reason": "COMPLETE",
+        "usage": {
+          "billed_units": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "tokens": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "cached_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "cohere",
+      "providerApi": "cohere-chat",
+      "wire": "chat",
+      "recordedModel": "command-a-03-2025",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-20T23:59:41.960Z",
+      "body": {
+        "id": "id_mock_564cbeeadafbb0_1",
+        "message": {
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "id": "id_mock_564cbeeadafbb0_2",
+              "type": "function",
+              "function": {
+                "name": "read_note",
+                "arguments": "{\"note\":\"proof\"}"
+              }
+            }
+          ]
+        },
+        "finish_reason": "TOOL_CALL",
+        "usage": {
+          "billed_units": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "tokens": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "cached_tokens": 0
+        }
+      }
+    }
+  },
+  "databricks-messages--system.ai.deepseek-v4-1-flash-1214-fast--default": {
+    "text": {
+      "provider": "databricks",
+      "providerApi": "databricks-messages",
+      "wire": "messages",
+      "recordedModel": "system.ai.deepseek-v4-1-flash-1214-fast",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-24T15:58:47.161Z",
+      "body": {
+        "id": "msg_mock_a148abbf87d96ce1",
+        "type": "message",
+        "role": "assistant",
+        "model": "system.ai.deepseek-v4-1-flash-1214-fast",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "Checked.",
+            "signature": ""
+          },
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "databricks",
+      "providerApi": "databricks-messages",
+      "wire": "messages",
+      "recordedModel": "system.ai.deepseek-v4-1-flash-1214-fast",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-24T15:58:47.738Z",
+      "body": {
+        "id": "msg_mock_50a63219dc275aeb",
+        "type": "message",
+        "role": "assistant",
+        "model": "system.ai.deepseek-v4-1-flash-1214-fast",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "Checked.",
+            "signature": ""
+          },
+          {
+            "type": "tool_use",
+            "id": "id_mock_50a63219dc275aeb_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    }
+  },
+  "databricks-messages--system.ai.glm-5-4--default": {
+    "text": {
+      "provider": "databricks",
+      "providerApi": "databricks-messages",
+      "wire": "messages",
+      "recordedModel": "system.ai.glm-5-4",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:30.550Z",
+      "body": {
+        "id": "msg_mock_5b303cb0597872_1",
+        "type": "message",
+        "role": "assistant",
+        "model": "system.ai.glm-5-4",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "Checked.",
+            "signature": "MOCKENC:5b303cb0597872"
+          },
+          {
+            "type": "text",
+            "text": "PROOF"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "databricks",
+      "providerApi": "databricks-messages",
+      "wire": "messages",
+      "recordedModel": "system.ai.glm-5-4",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-20T23:59:47.001Z",
+      "body": {
+        "id": "msg_mock_1bf9e2d1a67f0e_1",
+        "type": "message",
+        "role": "assistant",
+        "model": "system.ai.glm-5-4",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "id_mock_1bf9e2d1a67f0e_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    }
+  },
+  "deepinfra-chat-completions--google/gemma-3-4b-it--default": {
+    "tool": {
+      "provider": "deepinfra",
+      "providerApi": "deepinfra-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "google/gemma-3-4b-it",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-20T23:59:49.943Z",
+      "body": {
+        "id": "id_mock_7c6d7e3f9f9a82_1",
+        "object": "chat.completion",
+        "created": 1700000000,
+        "model": "google/gemma-3-4b-it",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning_content": null,
+              "name": null,
+              "tool_calls": [
+                {
+                  "id": "id_mock_7c6d7e3f9f9a82_2",
+                  "type": "function",
+                  "function": {
+                    "name": "read_note",
+                    "arguments": "{\"note\":\"proof\"}"
+                  }
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "total_tokens": 0,
+          "completion_tokens": 0,
+          "prompt_tokens_details": null
+        }
+      }
+    }
+  },
+  "openai-responses--chat-latest--default": {
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "chat-latest",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-20T23:59:15.313Z",
+      "body": {
+        "completed_at": 1700000000,
+        "created_at": 1700000000,
+        "error": null,
+        "id": "resp_mock_7244530a5c8932_1",
+        "incomplete_details": null,
+        "model": "chat-latest",
+        "object": "response",
+        "output": [
+          {
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_7244530a5c8932_2",
+            "id": "fc_mock_7244530a5c8932_3",
+            "name": "read_note",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "openai-responses--gpt-4.1-2025-04-14--default": {
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-4.1-2025-04-14",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:32.266Z",
+      "body": {
+        "id": "resp_mock_abafeb071f0767_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-4.1-2025-04-14",
+        "output": [
+          {
+            "id": "fc_mock_abafeb071f0767_2",
+            "type": "function_call",
+            "status": "completed",
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_abafeb071f0767_3",
+            "name": "read_note"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "openai-responses--gpt-4.1-mini-2025-04-14--default": {
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-4.1-mini-2025-04-14",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:34.361Z",
+      "body": {
+        "id": "resp_mock_946bedd1015986_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-4.1-mini-2025-04-14",
+        "output": [
+          {
+            "id": "fc_mock_946bedd1015986_2",
+            "type": "function_call",
+            "status": "completed",
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_946bedd1015986_3",
+            "name": "read_note"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "openai-responses--gpt-4o-2024-08-06--default": {
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-4o-2024-08-06",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:35.469Z",
+      "body": {
+        "id": "resp_mock_4c0cc21ea7335a_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-4o-2024-08-06",
+        "output": [
+          {
+            "id": "fc_mock_4c0cc21ea7335a_2",
+            "type": "function_call",
+            "status": "completed",
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_4c0cc21ea7335a_3",
+            "name": "read_note"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "openai-responses--gpt-4o-mini-2024-07-18--default": {
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-4o-mini-2024-07-18",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:36.992Z",
+      "body": {
+        "id": "resp_mock_b5d6671f0b9b60_1",
+        "object": "response",
+        "created_at": 1700000000,
+        "status": "completed",
+        "completed_at": 1700000000,
+        "error": null,
+        "incomplete_details": null,
+        "model": "gpt-4o-mini-2024-07-18",
+        "output": [
+          {
+            "id": "fc_mock_b5d6671f0b9b60_2",
+            "type": "function_call",
+            "status": "completed",
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_b5d6671f0b9b60_3",
+            "name": "read_note"
+          }
+        ],
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "openai-responses--gpt-5.1-2025-11-13--default": {
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5.1-2025-11-13",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:41.397Z",
+      "body": {
+        "completed_at": 1700000000,
+        "created_at": 1700000000,
+        "error": null,
+        "id": "resp_mock_cad06aaad518dc_1",
+        "incomplete_details": null,
+        "model": "gpt-5.1-2025-11-13",
+        "object": "response",
+        "output": [
+          {
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_cad06aaad518dc_2",
+            "id": "fc_mock_cad06aaad518dc_3",
+            "name": "read_note",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "openai-responses--gpt-5.2-2025-12-11--default": {
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5.2-2025-12-11",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:42.241Z",
+      "body": {
+        "completed_at": 1700000000,
+        "created_at": 1700000000,
+        "error": null,
+        "id": "resp_mock_c0134bde54f06b_1",
+        "incomplete_details": null,
+        "model": "gpt-5.2-2025-12-11",
+        "object": "response",
+        "output": [
+          {
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_c0134bde54f06b_2",
+            "id": "fc_mock_c0134bde54f06b_3",
+            "name": "read_note",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "openai-responses--gpt-5.3-codex--default": {
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5.3-codex",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:43.080Z",
+      "body": {
+        "completed_at": 1700000000,
+        "created_at": 1700000000,
+        "error": null,
+        "id": "resp_mock_d7eded5cb950a4_1",
+        "incomplete_details": null,
+        "model": "gpt-5.3-codex",
+        "object": "response",
+        "output": [
+          {
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_d7eded5cb950a4_2",
+            "id": "fc_mock_d7eded5cb950a4_3",
+            "name": "read_note",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "openai-responses--gpt-5.4-2026-03-05--default": {
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5.4-2026-03-05",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:44.262Z",
+      "body": {
+        "completed_at": 1700000000,
+        "created_at": 1700000000,
+        "error": null,
+        "id": "resp_mock_1cceee1fa564a1_1",
+        "incomplete_details": null,
+        "model": "gpt-5.4-2026-03-05",
+        "object": "response",
+        "output": [
+          {
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_1cceee1fa564a1_2",
+            "id": "fc_mock_1cceee1fa564a1_3",
+            "name": "read_note",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "openai-responses--gpt-5.4-mini--default": {
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5.4-mini",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:45.201Z",
+      "body": {
+        "completed_at": 1700000000,
+        "created_at": 1700000000,
+        "error": null,
+        "id": "resp_mock_843edc0095c51c_1",
+        "incomplete_details": null,
+        "model": "gpt-5.4-mini",
+        "object": "response",
+        "output": [
+          {
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_843edc0095c51c_2",
+            "id": "fc_mock_843edc0095c51c_3",
+            "name": "read_note",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "openai-responses--gpt-5.4-nano--default": {
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5.4-nano",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:46.135Z",
+      "body": {
+        "completed_at": 1700000000,
+        "created_at": 1700000000,
+        "error": null,
+        "id": "resp_mock_7fa28cd6b08fd8_1",
+        "incomplete_details": null,
+        "model": "gpt-5.4-nano",
+        "object": "response",
+        "output": [
+          {
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_7fa28cd6b08fd8_2",
+            "id": "fc_mock_7fa28cd6b08fd8_3",
+            "name": "read_note",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "openai-responses--gpt-5.5--default": {
+    "text": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5.5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:46.756Z",
+      "body": {
+        "completed_at": 1700000000,
+        "created_at": 1700000000,
+        "error": null,
+        "id": "resp_mock_c8a53d37cc5e0a_1",
+        "incomplete_details": null,
+        "model": "gpt-5.5",
+        "object": "response",
+        "output": [
+          {
+            "content": [],
+            "encrypted_content": "MOCKENC:c8a53d37cc5e0a",
+            "id": "rs_mock_c8a53d37cc5e0a_2",
+            "summary": [],
+            "type": "reasoning"
+          },
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "PROOF",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_c8a53d37cc5e0a_3",
+            "phase": "final_answer",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-5.5",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:47.756Z",
+      "body": {
+        "completed_at": 1700000000,
+        "created_at": 1700000000,
+        "error": null,
+        "id": "resp_mock_8afdaef8dacbaf_1",
+        "incomplete_details": null,
+        "model": "gpt-5.5",
+        "object": "response",
+        "output": [
+          {
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_8afdaef8dacbaf_2",
+            "id": "fc_mock_8afdaef8dacbaf_3",
+            "name": "read_note",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "openai-responses--gpt-6-astra--default": {
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-6-astra",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:48.617Z",
+      "body": {
+        "completed_at": 1700000000,
+        "created_at": 1700000000,
+        "error": null,
+        "id": "resp_mock_d4a12cd3e06cd7_1",
+        "incomplete_details": null,
+        "model": "gpt-6-astra",
+        "object": "response",
+        "output": [
+          {
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_d4a12cd3e06cd7_2",
+            "id": "fc_mock_d4a12cd3e06cd7_3",
+            "name": "read_note",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "openai-responses--gpt-6-sol--default": {
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-6-sol",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:51.166Z",
+      "body": {
+        "completed_at": 1700000000,
+        "created_at": 1700000000,
+        "error": null,
+        "id": "resp_mock_de0bf7c8699aef_1",
+        "incomplete_details": null,
+        "model": "gpt-6-sol",
+        "object": "response",
+        "output": [
+          {
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_de0bf7c8699aef_2",
+            "id": "fc_mock_de0bf7c8699aef_3",
+            "name": "read_note",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "openai-responses--gpt-6.2-astra--default": {
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-6.2-astra",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:52.048Z",
+      "body": {
+        "completed_at": 1700000000,
+        "created_at": 1700000000,
+        "error": null,
+        "id": "resp_mock_9d3667b77d1b5b_1",
+        "incomplete_details": null,
+        "model": "gpt-6.2-astra",
+        "object": "response",
+        "output": [
+          {
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_9d3667b77d1b5b_2",
+            "id": "fc_mock_9d3667b77d1b5b_3",
+            "name": "read_note",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "openai-responses--gpt-6.2-sol--default": {
+    "tool": {
+      "provider": "openai",
+      "providerApi": "openai-responses",
+      "wire": "responses",
+      "recordedModel": "gpt-6.2-sol",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:54.218Z",
+      "body": {
+        "completed_at": 1700000000,
+        "created_at": 1700000000,
+        "error": null,
+        "id": "resp_mock_fb2f37c50c33c3_1",
+        "incomplete_details": null,
+        "model": "gpt-6.2-sol",
+        "object": "response",
+        "output": [
+          {
+            "arguments": "{\"note\":\"proof\"}",
+            "call_id": "call_mock_fb2f37c50c33c3_2",
+            "id": "fc_mock_fb2f37c50c33c3_3",
+            "name": "read_note",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "vertex-chat-completions--openai/gpt-oss-120b-maas--default": {
+    "text": {
+      "provider": "vertex",
+      "providerApi": "vertex-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "openai/gpt-oss-120b-maas",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:55.331Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "PROOF",
+              "reasoning": "Checked.",
+              "reasoning_content": "Checked.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_ddc7caa99ebaa1_1",
+        "model": "openai/gpt-oss-120b-maas",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "provider": "vertex",
+      "providerApi": "vertex-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "openai/gpt-oss-120b-maas",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-20T23:59:55.704Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "reasoning": "Checked.",
+              "reasoning_content": "Checked.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"note\":\"proof\"}",
+                    "name": "read_note"
+                  },
+                  "id": "id_mock_27e9d6b255ae04_1",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_27e9d6b255ae04_2",
+        "model": "openai/gpt-oss-120b-maas",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      }
+    }
+  },
+  "vertex-generate-content--gemini-3.1-pro-preview--default": {
+    "text": {
+      "provider": "vertex",
+      "providerApi": "vertex-generate-content",
+      "wire": "generate-content",
+      "recordedModel": "gemini-3.1-pro-preview",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-21T00:02:57.957Z",
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "PROOF",
+                  "thoughtSignature": "MOCKENC:02e07ab3442d27"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "totalTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "thoughtsTokenCount": 0
+        },
+        "modelVersion": "gemini-3.1-pro-preview",
+        "responseId": "resp_mock_02e07ab3442d27_1"
+      }
+    },
+    "tool": {
+      "provider": "vertex",
+      "providerApi": "vertex-generate-content",
+      "wire": "generate-content",
+      "recordedModel": "gemini-3.1-pro-preview",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-20T23:59:58.521Z",
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "functionCall": {
+                    "name": "read_note",
+                    "args": {
+                      "note": "proof"
+                    },
+                    "id": "id_mock_640dfb3b7062bd_1"
+                  },
+                  "thoughtSignature": "MOCKENC:640dfb3b7062bd"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "totalTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "thoughtsTokenCount": 0
+        },
+        "modelVersion": "gemini-3.1-pro-preview",
+        "responseId": "resp_mock_640dfb3b7062bd_2"
+      }
+    }
+  },
+  "anthropic-messages--claude-sonnet-5-6--default": {
+    "tool": {
+      "provider": "anthropic",
+      "providerApi": "anthropic-messages",
+      "wire": "messages",
+      "recordedModel": "claude-sonnet-5-6",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-22T05:12:35.474Z",
+      "body": {
+        "model": "claude-sonnet-5-6",
+        "id": "msg_mock_cb2647fab1cecf_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_cb2647fab1cecf_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    }
+  },
+  "anthropic-messages--claude-opus-5-6--default": {
+    "tool": {
+      "provider": "anthropic",
+      "providerApi": "anthropic-messages",
+      "wire": "messages",
+      "recordedModel": "claude-opus-5-6",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-22T05:12:36.526Z",
+      "body": {
+        "model": "claude-opus-5-6",
+        "id": "msg_mock_e87e721b6fee80_1",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_mock_e87e721b6fee80_2",
+            "name": "read_note",
+            "input": {
+              "note": "proof"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    }
+  },
+  "databricks-chat-completions--system.ai.deepseek-v4-1-flash-1214--default": {
+    "text": {
+      "provider": "databricks",
+      "providerApi": "databricks-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "system.ai.deepseek-v4-1-flash-1214",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-28T05:44:28.860Z",
+      "body": {
+        "id": "id_mock_3a9c178a9af6b5_1",
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": "PROOF",
+              "reasoning_content": "Checked."
+            },
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null
+          }
+        ],
+        "object": "chat.completion",
+        "created": 1700000000,
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "reasoning_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        }
+      }
+    },
+    "tool": {
+      "provider": "databricks",
+      "providerApi": "databricks-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "system.ai.deepseek-v4-1-flash-1214",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-28T05:44:29.449Z",
+      "body": {
+        "id": "id_mock_a33a227c5d38d3_1",
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "id_mock_a33a227c5d38d3_2",
+                  "function": {
+                    "name": "read_note",
+                    "arguments": "{\"note\":\"proof\"}"
+                  },
+                  "type": "function"
+                }
+              ],
+              "reasoning_content": "Checked."
+            },
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null
+          }
+        ],
+        "object": "chat.completion",
+        "created": 1700000000,
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "reasoning_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        }
+      }
+    }
+  },
+  "databricks-chat-completions--system.ai.glm-5-3-flash--default": {
+    "text": {
+      "provider": "databricks",
+      "providerApi": "databricks-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "system.ai.glm-5-3-flash",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-28T05:44:30.170Z",
+      "body": {
+        "id": "id_mock_9ff8973ecf5140_1",
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": "PROOF",
+              "reasoning_content": "Checked."
+            },
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null
+          }
+        ],
+        "object": "chat.completion",
+        "created": 1700000000,
+        "model": "glm-5.3-flash",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "reasoning_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        }
+      }
+    },
+    "tool": {
+      "provider": "databricks",
+      "providerApi": "databricks-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "system.ai.glm-5-3-flash",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-28T05:44:34.188Z",
+      "body": {
+        "id": "id_mock_327ba506192493_1",
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "id_mock_327ba506192493_2",
+                  "function": {
+                    "name": "read_note",
+                    "arguments": "{\"note\":\"proof\"}"
+                  },
+                  "type": "function"
+                }
+              ],
+              "reasoning_content": "Checked."
+            },
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null
+          }
+        ],
+        "object": "chat.completion",
+        "created": 1700000000,
+        "model": "glm-5.3-flash",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "reasoning_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        }
+      }
+    }
+  },
+  "amazon-bedrock-runtime-chat-completions--global.zai.glm-5.4--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-runtime-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "global.zai.glm-5.4",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-28T04:07:00.117Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "annotations": [],
+              "content": "PROOF",
+              "reasoning": "Checked.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_5f35040ddaf535_1",
+        "model": "global.zai.glm-5.4",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        },
+        "system_fingerprint": null
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-runtime-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "global.zai.glm-5.4",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-28T04:07:01.158Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "annotations": [],
+              "content": null,
+              "reasoning": "Checked.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"note\":\"proof\"}",
+                    "name": "read_note"
+                  },
+                  "id": "id_mock_f2f5eb5516d863_2",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_f2f5eb5516d863_1",
+        "model": "global.zai.glm-5.4",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        },
+        "system_fingerprint": null
+      }
+    }
+  },
+  "amazon-bedrock-runtime-chat-completions--global.moonshotai.kimi-k3.1--default": {
+    "text": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-runtime-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "global.moonshotai.kimi-k3.1",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-28T11:38:16.758Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "PROOF",
+              "role": "assistant",
+              "reasoning_content": "Checked."
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_6a9b9e2b106ab2_1",
+        "model": "global.moonshotai.kimi-k3.1",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        },
+        "system_fingerprint": null
+      }
+    },
+    "tool": {
+      "provider": "amazon-bedrock",
+      "providerApi": "amazon-bedrock-runtime-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "global.moonshotai.kimi-k3.1",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-28T11:38:18.113Z",
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": null,
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"note\": \"proof\"}",
+                    "name": "read_note"
+                  },
+                  "id": "id_mock_7230d84772ec69_2",
+                  "type": "function"
+                }
+              ],
+              "role": "assistant",
+              "reasoning_content": "Checked."
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "id_mock_7230d84772ec69_1",
+        "model": "global.moonshotai.kimi-k3.1",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        },
+        "system_fingerprint": null
+      }
+    }
+  },
+  "databricks-chat-completions--system.ai.kimi-k3-1-pro--default": {
+    "text": {
+      "provider": "databricks",
+      "providerApi": "databricks-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "system.ai.kimi-k3-1-pro",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-28T11:38:05.792Z",
+      "body": {
+        "id": "id_mock_81d482ee5bf283_1",
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": "PROOF",
+              "reasoning_content": "Checked."
+            },
+            "finish_reason": "stop",
+            "index": 0
+          }
+        ],
+        "object": "chat.completion",
+        "created": 1700000000,
+        "model": "kimi-k3-1-pro",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "reasoning_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        }
+      }
+    },
+    "tool": {
+      "provider": "databricks",
+      "providerApi": "databricks-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "system.ai.kimi-k3-1-pro",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-28T11:38:06.913Z",
+      "body": {
+        "id": "id_mock_8b1f25d1060f77_1",
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "id_mock_8b1f25d1060f77_2",
+                  "function": {
+                    "name": "read_note",
+                    "arguments": "{\"note\": \"proof\"}"
+                  },
+                  "type": "function"
+                }
+              ],
+              "reasoning_content": "Checked."
+            },
+            "finish_reason": "tool_calls",
+            "index": 0
+          }
+        ],
+        "object": "chat.completion",
+        "created": 1700000000,
+        "model": "kimi-k3-1-pro",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "reasoning_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        }
+      }
+    }
+  },
+  "databricks-chat-completions--system.ai.kimi-k3-1-pro-fast--default": {
+    "text": {
+      "provider": "databricks",
+      "providerApi": "databricks-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "system.ai.kimi-k3-1-pro-fast",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-28T11:38:11.075Z",
+      "body": {
+        "id": "id_mock_c447cd7f2f973b_1",
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": "PROOF",
+              "reasoning_content": "Checked."
+            },
+            "finish_reason": "stop",
+            "index": 0
+          }
+        ],
+        "object": "chat.completion",
+        "created": 1700000000,
+        "model": "kimi-k3-1-pro",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "reasoning_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        }
+      }
+    },
+    "tool": {
+      "provider": "databricks",
+      "providerApi": "databricks-chat-completions",
+      "wire": "chat-completions",
+      "recordedModel": "system.ai.kimi-k3-1-pro-fast",
+      "source": "provider-capture",
+      "capturedAt": "2026-12-28T11:38:11.948Z",
+      "body": {
+        "id": "id_mock_85ce66f2a6e35f_1",
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "id_mock_85ce66f2a6e35f_2",
+                  "function": {
+                    "name": "read_note",
+                    "arguments": "{\"note\": \"proof\"}"
+                  },
+                  "type": "function"
+                }
+              ],
+              "reasoning_content": "Checked."
+            },
+            "finish_reason": "tool_calls",
+            "index": 0
+          }
+        ],
+        "object": "chat.completion",
+        "created": 1700000000,
+        "model": "kimi-k3-1-pro",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "reasoning_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        }
+      }
+    }
+  }
+}

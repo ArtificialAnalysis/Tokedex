@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-messages-caller-s-effort-max-pinned-to-a-member-that-ignores-levels-is-refused-at-strict-naming-the-members-that-take-",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "minimax"
+        },
+        "body": {
+          "model": "fixture/two-wires",
+          "max_tokens": 64,
+          "output_config": {
+            "effort": "max"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "provider_not_served",
+            "type": "invalid_request_error",
+            "message": "None of the requested providers (minimax) can serve this request. Providers that can serve it here: fireworks.",
+            "providers": [
+              "fireworks"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "type": "invalid_request_error",
+      "message": "None of the requested providers (minimax) can serve this request. Providers that can serve it here: fireworks.",
+      "providers": [
+        "fireworks"
+      ]
+    }
+  },
+  "caseDigest": "bb1f245a6def2eef63506be03f727357d281fad1ecd0033edc55b41ec02c061e"
+}

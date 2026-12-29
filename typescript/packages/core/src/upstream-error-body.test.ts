@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 
-import type { CanonicalResponse } from './ir/types.js';
+import type { CanonicalResponse } from './ir/response.js';
 
 import {
   clientSafeErrorMessage,
@@ -23,13 +23,6 @@ const FIREWORKS_SUSPENDED = JSON.stringify({
     message: 'Account anonires-9d1hc9cphg5 is suspended, possibly due to reaching the monthly spending limit or failure to pay past invoices. Please go to https://fireworks.ai/account/billing for more information.',
     code: 'PRECONDITION_FAILED',
     type: 'error',
-  },
-});
-const OPENAI_TOOLS_WITH_EFFORT = JSON.stringify({
-  error: {
-    message: "Function tools with reasoning_effort are not supported for gpt-5.6-luna in /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort to 'none'.",
-    type: 'invalid_request_error',
-    param: 'reasoning_effort',
   },
 });
 
@@ -142,10 +135,6 @@ describe('upstreamErrorBody', () => {
 });
 
 describe('clientSafeErrorMessage with an upstream body', () => {
-  const error = providerError(upstreamErrorBody(400, OPENAI_TOOLS_WITH_EFFORT));
-
-
-
   it('never publishes upstream prose for a credential fault, even when opted in', () => {
     const body = upstreamErrorBody(401, JSON.stringify({ error: { message: 'Incorrect API key provided: sk-proj-****WXYZ.' } }));
     for (const extra of [

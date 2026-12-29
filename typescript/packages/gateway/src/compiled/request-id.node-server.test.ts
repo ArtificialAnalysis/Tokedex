@@ -12,7 +12,8 @@ import { openAiContractFixtures } from '../../../providers/openai/src/contract.f
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import type { GatewayConfig } from '../config/types.js';
 import { testEnv } from '../test-env.fixtures.js';
-import { createCompiledGatewayApp, REQUEST_ID_HEADERS } from './app.js';
+import { createCompiledGatewayApp } from './app.js';
+import { REQUEST_ID_HEADERS } from './app/response-headers.js';
 import { createCompiledGatewayDepsFromStore } from './from-store.js';
 import { defaultTestAuthority } from './installed-authority.fixtures.js';
 import { openAiChatModel, testProviderEnv } from './test-gateway.fixtures.js';

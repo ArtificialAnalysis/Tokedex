@@ -14,7 +14,7 @@ import { ROOT, PROVIDER_VALUE, type Run, home, environment, storeEnv, seeded, ga
 
 
 
-test('custom state directory provider writes use the startup credential key', async (t) => {
+test('custom state directory provider writes use the startup credential key', async () => {
   const root = home();
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
   const store = await seeded(join(root, 'selected-home'));
@@ -30,7 +30,7 @@ test('custom state directory provider writes use the startup credential key', as
   assert.equal(custody.resolveBinding(state, 'OPENAI_API_KEY'), PROVIDER_VALUE);
 });
 
-test('custom state directory reads select its store without creating custody files', async (t) => {
+test('custom state directory reads select its store without creating custody files', async () => {
   const root = home();
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
   const store = await seeded(join(root, 'selected-home'));
@@ -43,7 +43,7 @@ test('custom state directory reads select its store without creating custody fil
   assert.deepEqual(files(root).sort(), before, 'a read created state or custody files');
 });
 
-test('custom state directory keeps explicit store and custody overrides', async (t) => {
+test('custom state directory keeps explicit store and custody overrides', async () => {
   const root = home();
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
   const store = await seeded(join(root, 'selected-home'));
@@ -63,7 +63,7 @@ test('custom state directory keeps explicit store and custody overrides', async 
   assert.equal(existsSync(join(root, '.tokedex')), false);
 });
 
-test('custom state directory help and absent-store reads create nothing', async (t) => {
+test('custom state directory help and absent-store reads create nothing', async () => {
   const root = home();
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
   const env = environment(root, {
@@ -276,7 +276,7 @@ test('every result, error and warning is fully masked before field selection and
 // reports, which prints as a mask under any field name.
 // todo: needs maskOutput to treat upper-case TOKEDEX_ and AA_OPERATOR_KEY_ variable names as public
 test.fails('gateway text naming an AA_ variable stays readable: refusals and the credential name prefix',
-  async (t) => {
+  async () => {
     const root = home();
     onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
     await seeded(root);

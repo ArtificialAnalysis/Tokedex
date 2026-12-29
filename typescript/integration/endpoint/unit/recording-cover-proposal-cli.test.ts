@@ -16,11 +16,11 @@ test("proposal CLI entrypoint rejects unknown flags", () => {
   );
   assert.throws(
     () =>
-      execFileSync(process.execPath, [cli, "--unknown"], {
+      execFileSync(process.execPath, ["--import", "tsx", cli, "--unknown"], {
         encoding: "utf8",
         stdio: "pipe",
       }),
-    { stderr: /^usage: node mock\/propose-recording-cover\.ts/u },
+    { stderr: /^usage: node --import tsx mock\/propose-recording-cover\.ts/u },
   );
 });
 

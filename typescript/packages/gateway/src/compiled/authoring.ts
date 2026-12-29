@@ -11,7 +11,7 @@ import {
   TenantConfigurationSchema,
   type CompiledProviderConfiguration,
 } from '@tokedex/provider-configuration/schemas';
-import type { UpstreamCapabilityAuthority } from '@tokedex/provider-configuration';
+import { derivedOnce, freezeJson, isFrozenJson, type UpstreamCapabilityAuthority } from '@tokedex/provider-configuration';
 import { GatewayError } from '@tokedex/engine';
 import { isDeepStrictEqual } from 'node:util';
 import { isObject } from '../config/parse.js';
@@ -112,11 +112,13 @@ function capabilitiesFor(authoring: CompiledGatewayAuthoring): UpstreamCapabilit
  */
 export function compileStoredAuthoring(value: unknown, roots?: InstalledMemberRoots): CompiledProviderConfiguration {
   const authoring = narrowCompiledGatewayAuthoring(value);
-  if (buildCompiled !== undefined && isDeepStrictEqual(authoring, buildCompiled.authoring)) return structuredClone(buildCompiled.compiled);
+  if (buildCompiled !== undefined && isDeepStrictEqual(authoring, buildCompiled.authoring)) {
+    return isFrozenJson(buildCompiled.compiled) ? buildCompiled.compiled : structuredClone(buildCompiled.compiled);
+  }
   // The compiler is the schema authority for every nested source document;
   // this boundary intentionally receives JSON-shaped unknown values from disk.
   return compileProviderConfiguration(authoring as Parameters<typeof compileProviderConfiguration>[0], capabilitiesFor(authoring),
-    roots !== undefined && CatalogueArtifactSchema.parse(authoring.catalogue).contentDigest === roots.catalogueDigest ? roots.copies : undefined);
+    roots !== undefined && parsedDocument(CatalogueArtifactSchema, authoring.catalogue).contentDigest === roots.catalogueDigest ? roots.copies : undefined);
 }
 
 /**
@@ -148,15 +150,30 @@ const SEALED_DOCUMENTS = [
  * upgradable, with the operator's tenant locked inside.
  */
 export function assertStoredAuthoringIntegrity(value: unknown): void {
+  derivedOnce(value, 'stored-authoring-integrity', () => { assertAuthoringIntegrity(value); });
+}
+
+function assertAuthoringIntegrity(value: unknown): void {
   const authoring = narrowCompiledGatewayAuthoring(value);
   for (const [key, domain, schema] of SEALED_DOCUMENTS) {
-    assertSecretFreeSealedArtifacts([[domain, schema.parse(authoring[key])]]);
+    assertSecretFreeSealedArtifacts([[domain, parsedDocument<ReturnType<typeof schema.parse>>(schema, authoring[key])]]);
   }
   if (authoring.modelGroupStrategyRegistry !== undefined) {
     assertSecretFreeSealedArtifacts([['model-group-strategy-registry-snapshot.v1',
-      ModelGroupStrategyRegistrySnapshotSchema.parse(authoring.modelGroupStrategyRegistry)]]);
+      parsedDocument(ModelGroupStrategyRegistrySnapshotSchema, authoring.modelGroupStrategyRegistry)]]);
   }
   if (authoring.modelMetadata !== undefined) validateModelMetadataArtifact(authoring.modelMetadata);
+}
+
+/** A closure's document as its schema reads it: parsed once for a frozen document, whose readers share a frozen result. */
+export function parsedDocument<Parsed>(schema: { parse(value: unknown): Parsed }, document: unknown): Parsed {
+  return isFrozenJson(document) ? derivedOnce(document, schema, () => freezeJson(schema.parse(document))) : schema.parse(document);
+}
+
+/** Freeze a closure the caller owns, and each document in it, so what one start or edit proves of them is proved once. */
+export function freezeAuthoring<Authoring extends object>(authoring: Authoring): Authoring {
+  for (const document of Object.values(authoring)) freezeJson(document);
+  return freezeJson(authoring);
 }
 
 export function narrowCompiledGatewayAuthoring(value: unknown): CompiledGatewayAuthoring {

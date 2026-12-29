@@ -28,6 +28,7 @@
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "verda-chat-completions--deepseek-4-1-flash-1214--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"verda:openai-chat\"}",
           "x-tokedex-model": "deepseek-4-1-flash-1214",
           "x-tokedex-provider": "verda",
           "x-tokedex-strategy": "routing.single.v1"

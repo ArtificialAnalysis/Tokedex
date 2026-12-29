@@ -10,21 +10,13 @@ import {
 import { isSensitiveReference } from './secrets.js';
 import { canonicalRequestBoundsIssue } from './request-bounds.js';
 import { REASONING_EFFORTS } from '../types.js';
-import type {
-  CanonicalInput,
-  CanonicalResponse,
-  CanonicalResponseRequest,
-  CanonicalStreamEvent,
-  JsonObject,
-  JsonValue,
-  ModelInvocationResult,
-  ModelStreamEvent,
-  SensitiveReference,
-  StateHandle,
-  TokenLogprob,
-  Usage,
-  FidelityDecision,
-} from './types.js';
+import type { CanonicalInput, CanonicalResponseRequest } from './request.js';
+import type { CanonicalResponse, ModelInvocationResult, Usage } from './response.js';
+import type { CanonicalStreamEvent, ModelStreamEvent } from './stream-events.js';
+import type { JsonValue, SensitiveReference } from './values.js';
+import type { StateHandle } from './stored-response.js';
+import type { TokenLogprob } from './content.js';
+import type { FidelityDecision } from './fidelity-types.js';
 
 const strictObject = <Shape extends z.ZodRawShape>(shape: Shape) => z.strictObject(shape);
 const finiteNumber = z.number().finite();
@@ -303,6 +295,7 @@ const outputTextPartSchema = strictObject({
   text: z.string(),
   annotations: z.array(annotationSchema),
   logprobs: z.array(tokenLogprobSchema).optional(),
+  promptCacheBreakpoint: promptCacheBreakpointSchema.optional(),
 });
 const refusalPartSchema = strictObject({ ...canonicalNodeShape, type: z.literal('refusal'), refusal: z.string() });
 const reasoningTextPartSchema = strictObject({
@@ -354,6 +347,7 @@ const customToolSchema = strictObject({
   name: nonEmptyString,
   description: z.string().nullable().optional(),
   format: JsonObjectSchema.nullable().optional(),
+  promptCacheBreakpoint: promptCacheBreakpointSchema.optional(),
 });
 const webSearchToolSchema = strictObject({
   ...canonicalNodeShape,
@@ -495,6 +489,7 @@ const functionCallItemSchema = strictObject({
   argumentsMalformed: z.boolean().optional(),
   namespace: z.string().optional(),
   caller: JsonObjectSchema.optional(),
+  promptCacheBreakpoint: promptCacheBreakpointSchema.optional(),
 });
 const functionCallOutputItemSchema = strictObject({
   ...itemBaseShape,
@@ -506,6 +501,7 @@ const functionCallOutputItemSchema = strictObject({
   name: z.string().optional(),
   namespace: z.string().optional(),
   caller: JsonObjectSchema.optional(),
+  createdBy: z.string().optional(),
   promptCacheBreakpoint: promptCacheBreakpointSchema.optional(),
 });
 const customToolCallItemSchema = strictObject({
@@ -517,6 +513,7 @@ const customToolCallItemSchema = strictObject({
   input: z.string(),
   namespace: z.string().optional(),
   caller: JsonObjectSchema.optional(),
+  promptCacheBreakpoint: promptCacheBreakpointSchema.optional(),
 });
 const customToolCallOutputItemSchema = strictObject({
   ...itemBaseShape,
@@ -524,7 +521,10 @@ const customToolCallOutputItemSchema = strictObject({
   type: z.literal('custom_tool_call_output'),
   callId: nonEmptyString,
   output: z.union([z.string(), z.array(inputContentPartSchema)]),
+  name: z.string().optional(),
   caller: JsonObjectSchema.optional(),
+  createdBy: z.string().optional(),
+  promptCacheBreakpoint: promptCacheBreakpointSchema.optional(),
 });
 const fileSearchCallItemSchema = strictObject({
   ...assistantHostedItemShape,
@@ -547,6 +547,7 @@ const computerCallOutputItemSchema = strictObject({
   callId: nonEmptyString,
   output: strictObject({ source: binarySourceSchema }),
   acknowledgedSafetyChecks: z.array(JsonObjectSchema).optional(),
+  createdBy: z.string().optional(),
 });
 const codeInterpreterCallItemSchema = strictObject({
   ...assistantHostedItemShape,
@@ -617,7 +618,7 @@ const shellCallOutputItemSchema = strictObject({
   type: z.literal('shell_call_output'),
   callId: nonEmptyString,
   output: z.array(JsonObjectSchema),
-  maxOutputLength: finiteNumber,
+  maxOutputLength: finiteNumber.nullable(),
   caller: JsonObjectSchema.optional(),
   createdBy: z.string().optional(),
 });
@@ -683,6 +684,7 @@ const compactionItemSchema = strictObject({
   ...assistantModelItemShape,
   type: z.literal('compaction'),
   encryptedContent: z.string(),
+  createdBy: z.string().optional(),
 });
 const contextCompactionItemSchema = strictObject({
   ...assistantModelItemShape,
@@ -1177,18 +1179,12 @@ type Assert<Condition extends true> = Condition;
 // These private assertions prevent an interface or structural schema edit from
 // compiling unless both sides change together. Zod represents an optional key
 // as `key?: T | undefined`; ZodOptionalForm normalizes only that known delta.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-type RequestSchemaParity = Assert<z.output<typeof canonicalResponseRequestStructuralSchema> extends ZodOptionalForm<CanonicalResponseRequest> ? true : false>;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-type RequestInterfaceParity = Assert<ZodOptionalForm<CanonicalResponseRequest> extends z.output<typeof canonicalResponseRequestStructuralSchema> ? true : false>;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-type ResponseSchemaParity = Assert<z.output<typeof canonicalResponseStructuralSchema> extends ZodOptionalForm<CanonicalResponse> ? true : false>;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-type ResponseInterfaceParity = Assert<ZodOptionalForm<CanonicalResponse> extends z.output<typeof canonicalResponseStructuralSchema> ? true : false>;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-type EventSchemaParity = Assert<z.output<typeof canonicalStreamEventStructuralSchema> extends ZodOptionalForm<CanonicalStreamEvent> ? true : false>;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-type EventInterfaceParity = Assert<ZodOptionalForm<CanonicalStreamEvent> extends z.output<typeof canonicalStreamEventStructuralSchema> ? true : false>;
+type _RequestSchemaParity = Assert<z.output<typeof canonicalResponseRequestStructuralSchema> extends ZodOptionalForm<CanonicalResponseRequest> ? true : false>;
+type _RequestInterfaceParity = Assert<ZodOptionalForm<CanonicalResponseRequest> extends z.output<typeof canonicalResponseRequestStructuralSchema> ? true : false>;
+type _ResponseSchemaParity = Assert<z.output<typeof canonicalResponseStructuralSchema> extends ZodOptionalForm<CanonicalResponse> ? true : false>;
+type _ResponseInterfaceParity = Assert<ZodOptionalForm<CanonicalResponse> extends z.output<typeof canonicalResponseStructuralSchema> ? true : false>;
+type _EventSchemaParity = Assert<z.output<typeof canonicalStreamEventStructuralSchema> extends ZodOptionalForm<CanonicalStreamEvent> ? true : false>;
+type _EventInterfaceParity = Assert<ZodOptionalForm<CanonicalStreamEvent> extends z.output<typeof canonicalStreamEventStructuralSchema> ? true : false>;
 // Invocation metadata is intentionally annotated with the public fidelity
 // decision schema above; its recursive result envelope is cast below after
 // refinement, so parity is covered by the runtime schema tests.

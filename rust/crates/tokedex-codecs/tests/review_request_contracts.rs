@@ -38,14 +38,8 @@ fn policy(provider: &str, dialect: &str) -> NativePolicy {
 #[test]
 fn google_history_controls_precede_unsigned_replay() {
     for fidelity in ["strict", "best_effort"] {
-        for case in [
-            "empty-signature",
-            "malformed",
-            "non-object",
-            "named-user",
-            "named-assistant",
-        ] {
-            let mut message = json!({"type":"message","role":"user","content":"Continue."});
+        for case in ["empty-signature", "malformed", "non-object"] {
+            let message = json!({"type":"message","role":"user","content":"Continue."});
             let mut call = json!({"type":"function_call","id":"fc_fixture","assistantMessageId":"assistant","callId":"fixture-call","callIdSource":"router","name":"lookup","arguments":"{}"});
             let (path, feature) = match case {
                 "empty-signature" => {
@@ -55,7 +49,7 @@ fn google_history_controls_precede_unsigned_replay() {
                         "Google thought-signature replay",
                     )
                 }
-                "malformed" | "non-object" => {
+                _ => {
                     call["arguments"] = json!(if case == "malformed" { "{" } else { "[]" });
                     (
                         "$.input[1].arguments",
@@ -63,21 +57,6 @@ fn google_history_controls_precede_unsigned_replay() {
                             "malformed/non-finite function arguments"
                         } else {
                             "non-object function arguments"
-                        },
-                    )
-                }
-                _ => {
-                    message["role"] = json!(case.strip_prefix("named-").unwrap());
-                    message["name"] = json!("fixture-name");
-                    if case == "named-assistant" {
-                        message["assistantMessageId"] = json!("assistant-named");
-                    }
-                    (
-                        "$.input[0]",
-                        if case == "named-user" {
-                            "named user message"
-                        } else {
-                            "named assistant message"
                         },
                     )
                 }
@@ -411,9 +390,27 @@ fn chat_refusal_and_text_roundtrip_through_returned_assistant() {
 }
 
 #[test]
+fn gemini_is_told_to_make_one_call_at_a_time() {
+    let policy = policy("google", "google.generate-content");
+    let mut request = json!({
+        "model":"invented","input":"Go.","instructions":"Be brief.","fidelity":"best_effort",
+        "tools":[{"type":"function","name":"lookup","parameters":{"type":"object"}}]
+    });
+    let said = |request: &Value| {
+        encode_request(request, &policy).unwrap()["systemInstruction"]["parts"].clone()
+    };
+    assert_eq!(said(&request), json!([{"text": "Be brief."}]));
+    request["parallelToolCalls"] = json!(false);
+    let once = json!({"text": "Call at most one function before receiving its result."});
+    assert_eq!(said(&request), json!([{"text": "Be brief."}, once]));
+    request.as_object_mut().unwrap().remove("instructions");
+    assert_eq!(said(&request), json!([once]));
+}
+
+#[test]
 fn google_custom_tools_require_v2_best_effort_and_free_form_input() {
     let mut policy = policy("vertex", "google.generate-content");
-    let mut request = json!({
+    let request = json!({
         "model":"invented","input":"Edit.","fidelity":"best_effort",
         "tools":[{"type":"custom","name":"patch"}]
     });
@@ -443,15 +440,10 @@ fn google_custom_tools_require_v2_best_effort_and_free_form_input() {
             Err(RouterError::FidelityError(_))
         ));
     }
-    request["tools"][0]["format"] =
-        json!({"type":"grammar","syntax":"regex","definition":"[a-z]+"});
-    for refused in [strict, request] {
-        let RouterError::FidelityError(error) = encode_request(&refused, &policy).unwrap_err()
-        else {
-            panic!("expected custom tool refusal")
-        };
-        assert_eq!(error.issues[0].path, "$.tools");
-    }
+    let RouterError::FidelityError(error) = encode_request(&strict, &policy).unwrap_err() else {
+        panic!("expected custom tool refusal")
+    };
+    assert_eq!(error.issues[0].path, "$.tools[0]");
 }
 
 fn string_function_decision() -> FidelityDecision {
@@ -622,7 +614,7 @@ fn streamed_string_functions_cannot_switch_tool_kinds_after_the_first_delta() {
 }
 
 #[test]
-fn google_rejects_caller_metadata_on_custom_tool_calls_and_results() {
+fn google_rejects_a_programs_custom_tool_calls_and_results() {
     let mut policy = policy("vertex", "google.generate-content");
     policy.request_contract_id = Some("google.generate-content.request.v2".into());
     let request = json!({
@@ -637,6 +629,8 @@ fn google_rejects_caller_metadata_on_custom_tool_calls_and_results() {
     for index in [0, 1] {
         let mut replay = request.clone();
         replay["input"][index]["caller"] = json!({"type":"direct"});
+        encode_request(&replay, &policy).expect("the model's own call asks nothing of Gemini");
+        replay["input"][index]["caller"] = json!({"type":"program","callerId":"prog_1"});
         let RouterError::FidelityError(error) = encode_request(&replay, &policy).unwrap_err()
         else {
             panic!("expected a refusal to discard custom tool caller metadata")

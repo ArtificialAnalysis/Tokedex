@@ -140,6 +140,7 @@ def test_messages_content_document_keeps_order_title_context_and_cache_boundary(
         ("refusal", "content_filter"),
         ("pause_turn", "pause"),
         ("model_context_window_exceeded", "length"),
+        ("schema_enforcement_failed", "length"),
         ("end_turn", "stop"),
         ("stop_sequence", "stop"),
         ("unknown_fixture_reason", "unknown"),
@@ -166,10 +167,14 @@ def test_messages_terminal_reason_is_authoritative(native: str, canonical: str) 
         "fixture",
     )
     assert response.termination is not None and response.termination["reason"] == canonical
-    assert response.termination["details"] == {
-        "category": "fixture",
-        "nestedDetail": {"wireKey": "value"},
-    }
+    # The details of a reason nobody has named are the provider's own, so they stay as sent.
+    detail = (
+        {"nested_detail": {"wire_key": "value"}}
+        if canonical == "unknown"
+        else {"nestedDetail": {"wireKey": "value"}}
+    )
+    assert response.termination["details"] == {"category": "fixture", **detail}
+    assert messages_response(response, "fixture")["stop_reason"] == native
     if native == "stop_sequence":
         assert messages_response(response, "fixture")["stop_sequence"] == "END"
     if native == "refusal":

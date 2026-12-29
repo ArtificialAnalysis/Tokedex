@@ -1,5 +1,4 @@
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
-import { mintVirtualKey } from '../auth/virtual-key-verifier.js';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 
@@ -45,9 +44,7 @@ describe('CLI verbs: keys', () => {
   });
 
   it('keys set stores a SEALED ENVELOPE, never the raw value', async () => {
-    // This used to assert `nextState.keys['ANTHROPIC_API_KEY'] === 'sk-ant'` —
-    // i.e. that the CLI handed the caller a state holding a raw provider key,
-    // which was then written straight to `~/.tokedex/config.json`.
+    // The caller writes the returned state straight to `~/.tokedex/config.json`.
     const custody = testCredentialCustody();
     const result = await setProviderCredential(base(), 'ANTHROPIC_API_KEY', 'sk-ant', custody);
     assert.ok(result.nextState !== undefined);

@@ -9,7 +9,7 @@
 import Link from 'next/link';
 import { useId, useMemo, useState } from 'react';
 import { SCOPE_PARAM, controlRequests, formatUtc, parseInvite, parseUser, parseUserList, relativeTime, sessionOnly } from '../../../../src/user-management/shared.js';
-import type { InviteView, RoleAssignmentView, UserView } from '../../../../src/user-management/shared-dto.js';
+import type { InviteView, RoleAssignmentView } from '../../../../src/user-management/shared-dto.js';
 import {
   WORKSPACE_ROLES,
   accessEndTitle,
@@ -22,11 +22,9 @@ import {
   managesAssignment,
   memberChangeOffer,
   membersOf,
-  orgRoleOf,
   roleCards,
   showsIdpBindings,
   workspaceInviteTarget,
-  workspaceRolesText,
   type AccessEndsChoice,
   type MemberRow,
   type WorkspaceRole,
@@ -40,9 +38,9 @@ import { CopyAsCurl } from '../copy-as-curl.js';
 import { DataTable, type Column } from '../data-table.js';
 import { EmptyState } from '../empty-state.js';
 import { useRequiredUserManagement } from '../features.js';
-import { AccountFirst, InviteDrawer, InviteExistingMember, InviteLink, needsAccountFirst } from '../invite.js';
+import { AccountFirst, InviteExistingMember, InviteLink, needsAccountFirst } from '../invite.js';
 import { managesMembers, memberRoleChange, offersInvite, offersRoleSelect } from '../members-view.js';
-import { useAction, useCapabilityRead, useLoaded } from '../use-loaded.js';
+import { useAction, useCapabilityRead } from '../use-loaded.js';
 import { AccessEndDialog, AccessEndsFieldset } from './access-end.js';
 import { displayName, type WorkspacesData } from './data.js';
 

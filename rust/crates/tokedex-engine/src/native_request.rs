@@ -323,6 +323,16 @@ impl CompiledEngine {
             ));
         }
         let passthrough_output_default = target.passthrough_messages_output_default();
+        // One provider can serve distinct APIs. Bedrock Runtime does not use
+        // Mantle's Chat conventions or path prefix.
+        let host = self.inner.catalogue.facts()["openAiCompatibleHosts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|host| {
+                host["providerId"] == deployment["providerId"]
+                    && host["origin"] == deployment["providerApiOrigin"]
+            });
         let policy = NativePolicy {
             provider: deployment["providerId"].as_str().unwrap_or("custom").into(),
             dialect: dialect.into(),
@@ -359,14 +369,7 @@ impl CompiledEngine {
             // A deployment on a reviewed host row with its own Chat wire (Mistral's) speaks it.
             chat_wire: if dialect == "openai.chat-completions" {
                 tokedex_codecs::canonical::compiled_chat_wire(
-                    self.inner.catalogue.facts()["openAiCompatibleHosts"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .find(|host| {
-                            host["providerId"] == deployment["providerId"]
-                                && tokedex_codecs::canonical::own_chat_wire(host)
-                        })
+                    host.filter(|row| tokedex_codecs::canonical::own_chat_wire(row))
                         .cloned(),
                     operation,
                 )
@@ -374,14 +377,14 @@ impl CompiledEngine {
                 None
             },
         };
-        let (mut effective, mut fidelity) = self.prepare_member_request(
+        let (mut effective, mut fidelity) = self.prepare_member_for_call(
             request,
             target,
             preservation.is_some()
                 || options.messages_request.as_ref().is_some_and(|snapshot| {
                     snapshot.fallback_intent().is_some() || snapshot.has_message_effort()
                 }),
-            options.messages_request.is_some(),
+            options.messages_request.as_deref(),
         )?;
         if let Some(limit) = passthrough_output_default
             && let Some(issue) = fidelity.issues.as_mut().and_then(|issues| {
@@ -405,6 +408,7 @@ impl CompiledEngine {
                     loss.source = "anthropic.messages.cache_control".into();
                     loss.reason = "The target dialect has no per-block cache breakpoint, so the caller-chosen boundaries are not forwarded.".into();
                     loss.provider_profile_id = None;
+                    tokedex_codecs::canonical::remove_request_cache_breakpoints(&mut effective);
                 }
             }
         }
@@ -457,6 +461,7 @@ impl CompiledEngine {
                 &tokedex_core::documents::with_fetched_document_placeholders(&effective),
                 &policy,
                 &fidelity,
+                request,
             )?;
             effective = tokedex_core::documents::prepare_document_parts(
                 &effective,
@@ -552,9 +557,9 @@ impl CompiledEngine {
                 &tokedex_codecs::cohere::with_reasoning_as_tool_plan(&effective),
                 &policy,
             )?,
-            None => {
-                tokedex_codecs::canonical::encode_admitted_request(&effective, &policy, &fidelity)?
-            }
+            None => tokedex_codecs::canonical::encode_admitted_request(
+                &effective, &policy, &fidelity, request,
+            )?,
         };
         // A custom model on a reviewed host's server sends its cap in that host's field.
         if target
@@ -609,6 +614,7 @@ impl CompiledEngine {
         } else if dialect == "openai.responses"
             && policy.provider != "xai"
             && (request.get("store").is_none()
+                && request["extensions"]["openai.responses"]["store"].is_null()
                 || operation["continuationPolicyId"] == "canonical-history"
                     && request["store"] == true)
         {
@@ -620,15 +626,30 @@ impl CompiledEngine {
             tokedex_core::ir::revoke_native_request_preservation_permit(permit);
         }
         let preserved_messages = if native_messages
-            && !fidelity
-                .degradations
-                .iter()
-                .any(|d| d.code == "provider.degradation.hosted_web_search_translated")
-        {
+            && !fidelity.degradations.iter().any(|d| {
+                matches!(
+                    d.code.as_str(),
+                    "provider.degradation.hosted_web_search_translated"
+                        | "provider.degradation.hosted_web_search_unverified"
+                )
+            }) {
             options
                 .messages_request
                 .as_ref()
                 .map(|snapshot| {
+                    let rebound;
+                    let snapshot = if fidelity.degradations.iter().any(|loss| {
+                        loss.target.as_deref() == Some("provider_history_without_reasoning")
+                            && loss.action == tokedex_core::ir::FidelityDegradationAction::Omit
+                    }) {
+                        rebound = snapshot.retain_reasoning(
+                            policy.messages_thinking_origin,
+                            preserved_effective.as_ref(),
+                        )?;
+                        &rebound
+                    } else {
+                        snapshot
+                    };
                     snapshot.restore(
                         preserved_effective.as_ref().expect("Messages snapshot"),
                         &body,
@@ -660,11 +681,6 @@ impl CompiledEngine {
         } else if dialect != "google.generate-content" && !converse {
             body["stream"] = json!(stream);
         }
-        let host = self.inner.catalogue.facts()["openAiCompatibleHosts"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|host| host["providerId"] == policy.provider);
         // A host whose request schema has no stream_options (Mistral's) is sent none.
         if stream
             && dialect == "openai.chat-completions"

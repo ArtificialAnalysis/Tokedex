@@ -280,14 +280,14 @@ test('v2 exercises the authorized 2/3 continuation ceiling without a second nati
   const controller = controllerFor({ ...f, toolSelectionCall: 2, execute: async ({ caseId, callNumber, resolvePrerequisite, nativeTransport }) => {
     resolvePrerequisite(); await (await nativeTransport()).text();
     const authority = f.binding.cases.find((item) => item.authority.scenario.caseId === caseId)!.authority.scenario;
-    return caseId === target!.authority.scenario.caseId ? (callNumber < 3 ? 'continue' : 'passed') : (callNumber < authority.minCalls ? 'continue' : 'passed');
+    return caseId === target.authority.scenario.caseId ? (callNumber < 3 ? 'continue' : 'passed') : (callNumber < authority.minCalls ? 'continue' : 'passed');
   } });
   for (const item of f.binding.cases) {
-    const calls = item.authority.scenario.caseId === target!.authority.scenario.caseId ? 3 : item.authority.scenario.minCalls;
+    const calls = item.authority.scenario.caseId === target.authority.scenario.caseId ? 3 : item.authority.scenario.minCalls;
     for (let callNumber = 1; callNumber <= calls; callNumber += 1) await controller.run({ ...runInput(f.binding), caseId: item.authority.scenario.caseId, callNumber });
   }
   controller.finalize(); const evidence = createFinalEvidenceV2(controller);
-  const rows = evidence.rows.filter((row) => row.caseId === target!.authority.scenario.caseId);
+  const rows = evidence.rows.filter((row) => row.caseId === target.authority.scenario.caseId);
   assert.deepEqual(['reserved', 'attempted', 'settled'].map((phase) => rows.filter((row) => row.phase === phase).length), [3, 3, 3]);
   assert.equal(rows.filter((row) => row.reason === 'continued').length, 2);
   assert.equal(rows.filter((row) => row.reason === 'case-passed').length, 1);

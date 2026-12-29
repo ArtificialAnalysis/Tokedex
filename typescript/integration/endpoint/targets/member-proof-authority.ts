@@ -1,23 +1,15 @@
-import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
+import { memberSlice } from "@tokedex/provider-configuration/group-operations";
 import { isDeepStrictEqual } from "node:util";
-import { pathToFileURL } from "node:url";
 import { sealArtifact } from "@tokedex/provider-configuration";
 import { deriveGroupOperationFidelity } from "@tokedex/provider-configuration/compiler";
 import type { CatalogueRuntime } from "@tokedex/provider-configuration/catalogue-file";
-import type { createInstalledCompiledGatewayAuthority } from "./compiled-gateway-dist.ts";
-import type * as compiledRuntimeAuthority from "../../../packages/provider-runtime-assets/dist/compiled-runtime-authority.js";
+import type { createInstalledCompiledGatewayAuthority } from "./compiled-gateway.ts";
 
 type Installed = ReturnType<typeof createInstalledCompiledGatewayAuthority>;
 
 export async function assertProofRuntimeCurrent(expected: CatalogueRuntime) {
-  const actual = (await import(
-    pathToFileURL(
-      new URL(
-        "../../../packages/provider-runtime-assets/dist/compiled-runtime-authority.js",
-        import.meta.url,
-      ).pathname,
-    ).href
-  )) as typeof compiledRuntimeAuthority;
+  const actual =
+    await import("@tokedex/provider-runtime-assets/compiled-runtime-authority");
   const MODEL_METADATA_SNAPSHOT = actual.getModelMetadataSnapshot();
   const registries = {
     adapter: actual.getAdapterRegistrySnapshot(),
@@ -87,15 +79,16 @@ export function memberProofGroup(
           group.discovery.listed === true &&
           group.publicModelId.length > 0 &&
           group.clientDialectId === clientDialect &&
-          singleWireOperation(group).providerDialectId === dialect &&
           group.deploymentIds.includes(deploymentId) &&
-          deployment.operations.some(
-            (operation) =>
-              operation.operationId ===
-                singleWireOperation(group).operationId &&
-              operation.nativeOperationId ===
-                singleWireOperation(group).nativeOperationId &&
-              operation.providerDialectId === dialect,
+          group.operations.some(
+            (slice) =>
+              slice.providerDialectId === dialect &&
+              deployment.operations.some(
+                (operation) =>
+                  operation.operationId === slice.operationId &&
+                  operation.nativeOperationId === slice.nativeOperationId &&
+                  operation.providerDialectId === dialect,
+              ),
           ),
       )
       // Proof coordinates must not move when a sibling joins a singleton.
@@ -174,13 +167,14 @@ export function memberProofRoute(
   const member = expected.compiled.deployments.find(
     (entry) => entry.deploymentId === deploymentId,
   )!;
+  const slice = memberSlice(group, member);
   const operation = member.operations.find(
     (entry) =>
-      entry.operationId === singleWireOperation(group).operationId &&
-      entry.nativeOperationId === singleWireOperation(group).nativeOperationId,
+      entry.operationId === slice.operationId &&
+      entry.nativeOperationId === slice.nativeOperationId,
   )!;
   const bindings = operation.effectiveBehaviorBindings.filter((binding) =>
-    singleWireOperation(group).effectiveBehaviorBindings.some(
+    slice.effectiveBehaviorBindings.some(
       (entry) => entry.behaviorContractId === binding.behaviorContractId,
     ),
   );
@@ -214,7 +208,7 @@ export function memberProofRoute(
     ...group,
     operations: [
       {
-        ...withoutApprovals(singleWireOperation(group)),
+        ...withoutApprovals(slice),
         continuationDomainId: operation.continuationDomainId,
         effectiveBehaviorBindings: bindings,
         fidelityAdmission,

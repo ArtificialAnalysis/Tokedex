@@ -1,32 +1,24 @@
 // The Playground end to end, against a real gateway whose one upstream is a
-// fake Chat Completions provider (test/browser-gateway.mjs, the playground suite):
+// fake Chat Completions provider (test/browser-gateway.mjs, `playground`):
 // the page makes its own key, calls a model with it, and the request shows in
-// Observability with its tokens and cost. Run in order on a fresh install:
-// the master key first, then the first account.
-//   TOKEDEX_TEST_URL_PLAYGROUND, TOKEDEX_TEST_MASTER_KEY: the gateway and its master key.
-//   TOKEDEX_TEST_PLAYGROUND_MODEL: the model the fake provider answers.
-// Playwright starts that gateway and sets all three (playwright.config.mjs).
+// Observability with its tokens and cost.
 
 import assert from 'node:assert/strict';
-import { test as playwrightTest } from './node-test-context.mjs';
-import { chromium } from 'playwright';
-import { detectUserManagement, openCreateAccount, openPage, signInWithKey } from './user-management-harness.mjs';
+import { expect, test } from './node-test-context.mjs';
+import { settled } from './settled.mjs';
+import { openCreateAccount, openPage, signInWithKey } from './user-management-harness.mjs';
 
-const base = process.env.TOKEDEX_TEST_URL_PLAYGROUND;
-const key = process.env.TOKEDEX_TEST_MASTER_KEY;
-const model = process.env.TOKEDEX_TEST_PLAYGROUND_MODEL;
-const config = base && key && model ? await detectUserManagement(base) : null;
-const test = config === null ? playwrightTest.skip : playwrightTest;
-// The cases build on each other: after a failure the rest do not run.
-playwrightTest.describe.configure({ mode: 'serial' });
 const OWNER = { name: 'Pia Playground', email: 'pia@example.test', password: 'saffron lantern harbour kettle' };
 
+// The test's own gateway, the model its fake provider answers, and its browser.
+let base;
+let key;
+let model;
 let browser;
-playwrightTest.beforeAll(async () => {
-  if (config !== null) browser = await chromium.launch({ executablePath: process.env.TOKEDEX_TEST_CHROMIUM });
-});
-playwrightTest.afterAll(async () => {
-  await browser?.close();
+test.use({ gatewayKind: 'playground' });
+test.beforeEach(({ gateway, browser: launched }) => {
+  ({ base, masterKey: key, playgroundModel: model } = gateway);
+  browser = launched;
 });
 
 /** Every playground-key mint the page asks for. */
@@ -54,20 +46,19 @@ async function sendPrompt(page, prompt) {
 
 /** The newest served call this session may read that `matches`, once the gateway has recorded it. */
 async function servedCall(page, matches = () => true) {
-  for (let tries = 0; tries < 40; tries += 1) {
+  let found;
+  await expect.poll(async () => {
     const calls = await page.evaluate(async () => (await (await fetch('/observability/v1/calls?status=ok&limit=10')).json()).data);
-    const found = calls.find(matches);
-    if (found !== undefined) return found;
-    await page.waitForTimeout(250);
-  }
-  return null;
+    found = calls.find(matches);
+    return found;
+  }, 'the call is recorded').toBeDefined();
+  return found;
 }
 
 test('the master key opens the Playground with a key of its own, calls a model, and finds the call in Observability with its tokens and cost', async ({ t }) => {
   const page = await openPage(t, browser, base, { modelCalls: true });
   const mints = countMints(page);
   await signInWithKey(page, base, key);
-  await page.getByRole('heading', { name: 'Welcome to Tokedex' }).waitFor();
   // A refused budget read leaves the key alone: it is not a model call's refusal.
   await page.route('**/v1/limits', (route) => route.fulfill({ status: 401, json: { error: { message: 'refused' } } }), { times: 1 });
   await page.goto(`${base}/playground/`);
@@ -76,21 +67,23 @@ test('the master key opens the Playground with a key of its own, calls a model, 
   assert.equal(mints[0].workspaceId, 'ws_default', 'in the workspace chosen at the top of the sidebar');
   // The cURL tab is the call as a script sends it: the key from the shell, never this page's.
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
-  const curl = await page.locator('#test-output').innerText();
-  assert.ok(curl.includes('$TOKEDEX_API_KEY'), curl);
-  assert.ok(curl.includes('${TOKEDEX_API_KEY:?'));
+  const curl = page.locator('#test-output');
+  await expect(curl).toContainText('$TOKEDEX_API_KEY');
+  await expect(curl).toContainText('${TOKEDEX_API_KEY:?');
   await page.getByText('Playground uses the selected key here.', { exact: false }).waitFor();
-  assert.doesNotMatch(curl, /tokedex_ik_/);
+  await expect(curl).not.toContainText('tokedex_ik_');
   // Focus reads the models again and mints nothing.
+  const readAgain = page.waitForResponse((reply) => new URL(reply.url()).pathname === '/v1/models');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await page.waitForTimeout(500);
+  await readAgain;
+  await settled(page);
   assert.equal(mints.length, 1);
   // The call is recorded with the fake provider's usage, priced at $1 a token.
   const call = await servedCall(page);
   assert.deepEqual([call?.inputTokens, call?.outputTokens, call?.costUsd], [3, 2, 0.5]);
   await page.getByRole('tab', { name: 'Response', exact: true }).click();
   await page.locator('.pg-trace-link').click();
-  await page.waitForURL(/\/observability\//);
+  await page.waitForURL((url) => url.pathname === '/observability/');
   await page.getByText('$0.50').first().waitFor();
 });
 
@@ -112,25 +105,24 @@ test('the first account\'s Playground does the same, attributed to the person, r
   let releaseLimits;
   const limitsHeld = new Promise((resolve) => { releaseLimits = resolve; });
   // A read the page has already abandoned is gone by the time it is released.
-  await page.route('**/v1/limits', async (route) => { await limitsHeld; await route.continue().catch(() => {}); });
+  await page.route('**/v1/limits', async (route) => { await limitsHeld; await route.fallback(); });
   await page.goto(`${base}/playground/`);
   await page.locator('.key-picker-summary').filter({ hasText: "This session's playground key" }).waitFor();
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
   await page.locator('#test-endpoint').selectOption('chat');
   await page.locator('#test-model').fill(model);
   await page.locator('#test-prompt').fill('Sent before the budget is read?');
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true, 'Send waits for the budget');
+  await expect(page.locator('#sendBtn'), 'Send waits for the budget').toBeDisabled();
+  // The page handles the key before the press returns; a send would be asked for by then.
   await page.locator('#test-model').press('Enter');
-  await page.waitForTimeout(500);
   assert.equal(sent.length, 0, 'Enter does not send while the budget is read');
   releaseLimits();
   // At $0.10 a token, the $1 allowance buys 10 output tokens: the page caps the reply there, and says so.
   await page.getByText("Today's playground budget is nearly spent: replies are limited to 10 tokens.").waitFor();
-  assert.equal(await page.locator('#pg-max-tokens').inputValue(), '10');
+  await expect(page.locator('#pg-max-tokens')).toHaveValue('10');
   await sendPrompt(page, 'Say hello from the first account.');
   assert.equal(sent.at(-1)?.max_completion_tokens, 10, 'the first send is capped at what the allowance buys');
   const call = await servedCall(page, (row) => row.principalKind === 'personal');
-  assert.ok(call !== null, 'the call is the person\'s');
   assert.deepEqual([call.inputTokens, call.outputTokens, call.costUsd], [3, 2, 0.5]);
   assert.equal(mints.length, 1);
   // Revoked behind the page, the key is refused once, and the page makes another.
@@ -141,8 +133,7 @@ test('the first account\'s Playground does the same, attributed to the person, r
   assert.equal(revoked.status(), 200, await revoked.text());
   await page.locator('#test-prompt').fill('Once more, after the revoke.');
   await page.locator('#sendBtn').click();
-  for (let tries = 0; mints.length < 2 && tries < 40; tries += 1) await page.waitForTimeout(250);
-  assert.equal(mints.length, 2, 'one new key after the refusal');
+  await expect.poll(() => mints.length, 'one new key after the refusal').toBe(2);
   // The new key lists its models, then the same request goes through.
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
   await page.waitForFunction(() => document.querySelector('#sendBtn')?.disabled === false);
@@ -152,10 +143,10 @@ test('the first account\'s Playground does the same, attributed to the person, r
   // Two $0.50 calls spent the person's $1 playground allowance for today: Send is off, and the page says why.
   await page.locator('#test-prompt').fill('One more than the allowance.');
   await page.getByText("Today's playground budget is spent: Send is off until it resets.").waitFor();
-  assert.equal(await page.locator('#sendBtn').isDisabled(), true);
+  await expect(page.locator('#sendBtn')).toBeDisabled();
   const before = sent.length;
   await page.locator('#test-model').press('Enter');
-  await page.waitForTimeout(500);
+  await settled(page);
   assert.equal(sent.length, before, 'Enter does not send once the budget is spent');
   assert.equal(mints.length, 2, 'a spent allowance is not a refused key');
 });
@@ -164,11 +155,10 @@ test('with every workspace chosen the Playground asks which one to call models f
   const page = await openPage(t, browser, base, { modelCalls: true });
   const mints = countMints(page);
   await signInWithKey(page, base, key);
-  await page.getByRole('heading', { name: 'Welcome to Tokedex' }).waitFor();
   await page.goto(`${base}/playground/?ws=all`);
   const ask = page.getByRole('region', { name: 'Choose a workspace' });
   await ask.getByRole('heading', { name: 'Choose a workspace to call models from' }).waitFor();
-  assert.equal(await page.locator('#sendBtn').count(), 0, 'nothing to send until a workspace is chosen');
+  await expect(page.locator('#sendBtn'), 'nothing to send until a workspace is chosen').toHaveCount(0);
   assert.equal(mints.length, 0, 'no key for every workspace at once');
   await ask.getByRole('button', { name: 'Default', exact: true }).click();
   await page.waitForURL((url) => url.pathname === '/playground/' && url.searchParams.get('ws') === 'ws_default');

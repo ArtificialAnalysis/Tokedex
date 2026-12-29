@@ -1,7 +1,6 @@
 """A failed provider response's body, read bounded.
 
-A failed body is classification evidence only, so a large or slow one is never buffered or
-waited on: at most 8 KiB within 250 ms, as TypeScript's ``readBoundedResponseBody`` reads it.
+Read up to 8 KiB (64 KiB for a 404) within 250 ms, matching the TypeScript provider clients.
 """
 
 from __future__ import annotations
@@ -15,9 +14,10 @@ ERROR_BODY_READ_DEADLINE_S = 0.25
 
 
 async def read_error_body(response: httpx2.Response) -> tuple[bytes, bool]:
-    """At most ``MAX_ERROR_BODY_BYTES`` of a failed response, read within the deadline, and
+    """At most the status-specific limit of a failed response, read within the deadline, and
     whether that is the whole body. A failed body is classification evidence only, so a large
     or slow one is never buffered or waited on, as TypeScript's bounded read does."""
+    limit = 64 * 1024 if response.status_code == 404 else MAX_ERROR_BODY_BYTES
     chunks: list[bytes] = []
     size = 0
 
@@ -25,10 +25,10 @@ async def read_error_body(response: httpx2.Response) -> tuple[bytes, bool]:
         nonlocal size
         async for chunk in response.aiter_bytes():
             # One byte past the preview is enough to know the body is incomplete.
-            kept = chunk[: MAX_ERROR_BODY_BYTES + 1 - size]
+            kept = chunk[: limit + 1 - size]
             chunks.append(kept)
             size += len(kept)
-            if size > MAX_ERROR_BODY_BYTES:
+            if size > limit:
                 return False
         return True
 
@@ -36,7 +36,7 @@ async def read_error_body(response: httpx2.Response) -> tuple[bytes, bool]:
         complete = await asyncio.wait_for(read(), ERROR_BODY_READ_DEADLINE_S)
     except (TimeoutError, httpx2.HTTPError):
         complete = False
-    return b"".join(chunks)[:MAX_ERROR_BODY_BYTES], complete
+    return b"".join(chunks)[:limit], complete
 
 
 _BODY_HEADERS = frozenset({"content-encoding", "content-length", "transfer-encoding"})

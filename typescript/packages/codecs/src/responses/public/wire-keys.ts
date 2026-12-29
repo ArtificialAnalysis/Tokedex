@@ -1,0 +1,30 @@
+export const WIRE_TO_CANONICAL_KEYS = {
+  call_id: 'callId',
+  server_label: 'serverLabel',
+  container_id: 'containerId',
+  approval_request_id: 'approvalRequestId',
+  pending_safety_checks: 'pendingSafetyChecks',
+  acknowledged_safety_checks: 'acknowledgedSafetyChecks',
+  max_output_length: 'maxOutputLength',
+  created_by: 'createdBy',
+  vector_store_ids: 'vectorStoreIds',
+  max_num_results: 'maxNumResults',
+  ranking_options: 'rankingOptions',
+  user_location: 'userLocation',
+  search_context_size: 'searchContextSize',
+  display_width: 'displayWidth',
+  display_height: 'displayHeight',
+  output_format: 'outputFormat',
+  output_compression: 'outputCompression',
+  input_fidelity: 'inputFidelity',
+  server_url: 'serverUrl',
+  connector_id: 'connectorId',
+  file_ids: 'fileIds',
+  encrypted_content: 'encryptedContent',
+  allowed_tools: 'allowedTools',
+  require_approval: 'requireApproval',
+} as const;
+
+export const CANONICAL_TO_WIRE_KEYS = Object.fromEntries(
+  Object.entries(WIRE_TO_CANONICAL_KEYS).map(([wire, canonical]) => [canonical, wire]),
+) as Readonly<Record<string, string>>;

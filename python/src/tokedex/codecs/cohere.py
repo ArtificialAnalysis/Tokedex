@@ -28,12 +28,32 @@ follows its rules:
 from __future__ import annotations
 
 import copy
+import json
 import time
 import uuid
 from collections.abc import Callable, Sequence
 from typing import Any
 
+from tokedex.codecs.request_fields import unsent_field_issues
+from tokedex.codecs.request_issues import (
+    MESSAGE_NAME_FEATURE,
+    UNKNOWN_FIELD_FEATURE,
+    UNKNOWN_FIELDS,
+    failed_result_text,
+    holds_call_metadata,
+    implied_request_notes,
+    item_status_issues,
+    located_items,
+    message_name_issues,
+    original_image_detail_issues,
+    raw_setting_issues,
+    tool_result_issues,
+    unknown_field_issues,
+    unknown_field_rule,
+)
 from tokedex.codecs.responses_cache import foreign_breakpoints
+from tokedex.codecs.shared.unknown_event import carries_content
+from tokedex.codecs.shared.unknown_members import COHERE_PLACES, UnknownMembers
 from tokedex.core._internal.json import is_array, is_object, object_value
 from tokedex.core._ir_usage import normalize_provider_usage
 from tokedex.core.ir import (
@@ -46,6 +66,7 @@ from tokedex.core.ir import (
     apply_provider_degradations,
     canonical_item_id_kind,
     create_canonical_id_generator,
+    fidelity_decision,
 )
 
 Json = dict[str, Any]
@@ -61,6 +82,7 @@ PUBLIC_BETA_OMITTED = "provider.degradation.cohere.public_beta_omitted"
 PUBLIC_BETA_FEATURE = "request.anthropic_beta"
 CACHE_CONTROL_OMITTED = "provider.degradation.cohere.cache_control_omitted"
 CACHE_CONTROL_FEATURE = "prompt_cache.breakpoint"
+MESSAGE_NAME_OMITTED = "provider.degradation.cohere.message_name_omitted"
 REQUEST_METADATA_OMITTED = "provider.degradation.cohere.request_metadata_omitted"
 REQUEST_METADATA_FEATURE = "request.metadata"
 CONTEXT_MANAGEMENT_NOOP = "provider.degradation.cohere.context_management_noop"
@@ -131,6 +153,20 @@ PROFILE: Json = {
                 "so every breakpoint is dropped and the provider caches as it would without one."
             ),
         },
+        {
+            "code": MESSAGE_NAME_OMITTED,
+            "when": {"all": [MESSAGE_NAME_FEATURE]},
+            "path": "$.input",
+            "feature": "message name",
+            "action": "omit",
+            "semantic": "operational",
+            "source": MESSAGE_NAME_FEATURE,
+            "target": "provider_default",
+            "reason": (
+                "Cohere's Chat API takes no name on a message, so the message is sent without it."
+            ),
+        },
+        unknown_field_rule(COHERE),
         {
             "code": REQUEST_METADATA_OMITTED,
             "when": {"all": [REQUEST_METADATA_FEATURE]},
@@ -247,22 +283,54 @@ def _items(value: Any) -> list[Json]:
     return [item for item in _arr(value) if is_object(item)]
 
 
+def _other_extensions(value: Any) -> Json:
+    # The shared rule names each field that only the Responses API or no API takes.
+    return {
+        key: child
+        for key, child in _obj(value).items()
+        if key not in {"openai.responses", UNKNOWN_FIELDS}
+    }
+
+
 def analyze(request: Json) -> list[Json]:
     """Every refusal Cohere's carriers imply, as fidelity issue dicts."""
-    issues: list[Json] = []
+    issues: list[Json] = [
+        *_call_metadata_issues(request),
+        *(
+            issue.model_dump(by_alias=True, exclude_unset=True)
+            for issue in (
+                *original_image_detail_issues(request, COHERE, PROVIDER),
+                *raw_setting_issues(request, COHERE),
+                *item_status_issues(located_items(request), COHERE, PROVIDER),
+            )
+        ),
+    ]
     for key, value in request.items():
         # Cohere stores nothing, so only a request to store is refused, as in TypeScript.
         if key == "store" and value is False:
             continue
+        if key == "logprobs" and _obj(value).get("enabled") is False:
+            continue
+        if key == "serviceTier" and value == "auto":
+            continue
+        if key == "extensions":
+            value = _other_extensions(value)
         if key not in _READ and value is not None and value != {} and value != []:
             issues.append(
                 _issue(
                     f"$.{key}", f"request field {key}", "Cohere's Chat API has no carrier for it."
                 )
             )
+    issues.extend(
+        _issue(issue.path, issue.feature) for issue in unsent_field_issues(request, COHERE)
+    )
+    if is_object(request.get("input")):
+        issues.append(_issue("$.input", "token IDs or prompt batches", "Cohere takes messages."))
     # Only text.format and streamOptions.includeUsage have Cohere carriers.
     for parent, carried in (("text", "format"), ("streamOptions", "includeUsage")):
         for key, value in _obj(request.get(parent)).items():
+            if key == "extensions":
+                value = _other_extensions(value) or None
             if key != carried and value is not None:
                 issues.append(_issue(f"$.{parent}.{key}", f"{parent} {key}"))
     issues.extend(_replay_issues(request))
@@ -454,48 +522,75 @@ def analyze_report(request: Json, policy: FidelityPolicy) -> Json:
     loss the profile reviews into a reported degradation, and strict keeps it a refusal."""
     issues = [FidelityIssue.model_validate(issue) for issue in analyze(request)]
     features: set[str] = set()
-    betas = _obj(_obj(request.get("providerOptions")).get("anthropic")).get("betas")
-    for present, feature, code, path, label in (
-        (
-            _prompt_cache_hinted(request),
-            PROMPT_CACHE_FEATURE,
-            PROMPT_CACHE_HINT_OMITTED,
-            "$.promptCache",
-            "promptCache",
-        ),
-        (
-            bool(betas),
+
+    def drop(feature: str, code: str, path: str, label: str) -> None:
+        features.add(feature)
+        issues.append(FidelityIssue(code=code, path=path, feature=label))
+
+    if _prompt_cache_hinted(request):
+        drop(PROMPT_CACHE_FEATURE, PROMPT_CACHE_HINT_OMITTED, "$.promptCache", "promptCache")
+    if _obj(_obj(request.get("providerOptions")).get("anthropic")).get("betas"):
+        drop(
             PUBLIC_BETA_FEATURE,
             PUBLIC_BETA_OMITTED,
             "$.providerOptions.anthropic.betas",
             "Anthropic beta header",
-        ),
-        (
-            foreign_breakpoints(request),
+        )
+    if foreign_breakpoints(request):
+        drop(
             CACHE_CONTROL_FEATURE,
             CACHE_CONTROL_OMITTED,
             "$.promptCacheBreakpoint",
             "prompt-cache breakpoint",
-        ),
-        (
-            request.get("metadata") is not None,
-            REQUEST_METADATA_FEATURE,
-            REQUEST_METADATA_OMITTED,
-            "$.metadata",
-            "metadata",
-        ),
-        (
-            request.get("contextManagement") is not None,
+        )
+    if names := message_name_issues(request, COHERE):
+        features.add(MESSAGE_NAME_FEATURE)
+        issues.extend(names)
+    if unknown := unknown_field_issues(request, COHERE):
+        features.add(UNKNOWN_FIELD_FEATURE)
+        issues.extend(unknown)
+    issues.extend(implied_request_notes(request, COHERE))
+    issues.extend(tool_result_issues(request, COHERE))
+    if request.get("metadata") is not None:
+        drop(REQUEST_METADATA_FEATURE, REQUEST_METADATA_OMITTED, "$.metadata", "metadata")
+    if request.get("contextManagement") is not None:
+        drop(
             CONTEXT_MANAGEMENT_FEATURE,
             CONTEXT_MANAGEMENT_NOOP,
             "$.contextManagement",
             "contextManagement",
-        ),
-    ):
-        if present:
-            features.add(feature)
-            issues.append(FidelityIssue(code=code, path=path, feature=label))
+        )
     return apply_provider_degradations(PROFILE, features, issues, policy)
+
+
+def analysis(request: Json, policy: FidelityPolicy) -> Json:
+    """The engine's analysis shape: the issues, and the decision when the request is admissible."""
+    report = analyze_report(request, policy)
+    return {
+        "issues": [
+            issue.model_dump(by_alias=True, exclude_unset=True) for issue in report["issues"]
+        ],
+        "decision": fidelity_decision(PROFILE, report, policy).model_dump(
+            by_alias=True, exclude_unset=True
+        )
+        if report["fidelity"] != "unsupported"
+        else None,
+    }
+
+
+def _call_metadata_issues(request: Json) -> list[Json]:
+    """The first replayed call or result with a caller or namespace, as the Chat encoder that
+    TypeScript shapes the request with refuses it."""
+    features = {
+        "function_call": "function call metadata/replay state",
+        "function_call_output": "tool result metadata",
+    }
+    return [
+        _issue(f"$.{root}[{index}]", features[item["type"]])
+        for root in ("instructions", "input")
+        for index, item in enumerate(_arr(request.get(root)))
+        if item.get("type") in features and holds_call_metadata(item)
+    ][:1]
 
 
 def _replay_issues(request: Json) -> list[Json]:
@@ -668,8 +763,6 @@ def _messages(request: Json) -> list[Json]:
         group = item.get("assistantMessageId")
         if kind == "message":
             role = item.get("role")
-            if item.get("name") is not None:
-                raise _refuse(f"{path}.name", "message name")
             if role == "assistant":
                 for part_index, part in enumerate(
                     item["content"]
@@ -744,15 +837,14 @@ def _messages(request: Json) -> list[Json]:
             output = item.get("output", "")
             content = _text_of(output, f"{path}.output", images=False)
             # A result goes as text blocks: Cohere reads a bare string as a JSON object.
-            messages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": item["callId"],
-                    "content": [{"type": "text", "text": content}]
-                    if isinstance(content, str)
-                    else content,
-                }
+            blocks: list[Json] = (
+                [{"type": "text", "text": content}] if isinstance(content, str) else content
             )
+            if item.get("isError") is True:
+                # Cohere has no error flag either, so a failed result says so as it does on Chat.
+                text = "".join(block["text"] for block in blocks)
+                blocks = [{"type": "text", "text": failed_result_text(text)}]
+            messages.append({"role": "tool", "tool_call_id": item["callId"], "content": blocks})
         else:
             raise _refuse(path, f"{kind} input item")
     flush()
@@ -1012,8 +1104,9 @@ def decode_response(raw: Json, provider: str, model: str) -> CanonicalResponse:
     decoded_usage = usage(raw.get("usage"))
     if decoded_usage is not None:
         values["usage"] = decoded_usage
-    extensions = _citations(_arr(citations))
-    if extensions is not None:
+    unknown = UnknownMembers()
+    unknown.note(raw, COHERE_PLACES)
+    if extensions := {**(_citations(_arr(citations)) or {}), **unknown.extension()}:
         values["extensions"] = extensions
     return CanonicalResponse.model_validate(values)
 
@@ -1026,6 +1119,12 @@ def decode_invocation(raw: Json, provider: str, model: str) -> ModelInvocationRe
 
 
 # ── Stream ──────────────────────────────────────────────────────────────
+
+
+_EVENTS = frozenset(
+    "message-start content-start content-delta content-end tool-plan-delta tool-call-start "
+    "tool-call-delta tool-call-end citation-start citation-end debug message-end".split()
+)
 
 
 class CohereStream:
@@ -1048,12 +1147,25 @@ class CohereStream:
         self.termination: Json | None = None
         self.final_usage: Json | None = None
         self.error: str | None = None
+        self.unknown = UnknownMembers()
+        # Events nobody has named that came before message-start.
+        self.early: list[Json] = []
 
     def _event(self, value: Json) -> ModelStreamEvent:
         value = {**value, "sequenceNumber": self.sequence, "responseId": self.response_id}
         self.sequence += 1
         return ModelStreamEvent.model_validate(
             {"responseIndex": 0, "inputIndex": 0, "candidateIndex": 0, "event": value}
+        )
+
+    def _unknown_event(self, packet: Json) -> ModelStreamEvent:
+        return self._event(
+            {
+                "type": "opaque",
+                "dialect": COHERE,
+                "nativeType": packet["type"],
+                "data": copy.deepcopy(packet),
+            }
         )
 
     def _base_response(self, status: str) -> Json:
@@ -1267,9 +1379,18 @@ class CohereStream:
             raise ValueError("$.type: expected a string")
         if self.termination is not None:
             raise ValueError(f"$.type: {kind} after message-end")
+        out: list[ModelStreamEvent] = []
+        if kind not in _EVENTS:
+            if carries_content(COHERE, kind):
+                raise ValueError(f"$.type: unsupported Cohere content event {json.dumps(kind)}")
+            if self.provider_response_id is None:
+                self.early.append(packet)
+            else:
+                out.append(self._unknown_event(packet))
+            return out
         if kind != "message-start" and self.provider_response_id is None and kind != "debug":
             raise ValueError(f"$.type: {kind} before message-start")
-        out: list[ModelStreamEvent] = []
+        self.unknown.note(packet, COHERE_PLACES)
         if kind == "message-start":
             if self.provider_response_id is not None:
                 raise ValueError("$.type: a second message-start")
@@ -1281,6 +1402,8 @@ class CohereStream:
                     {"type": "response.created", "response": self._base_response("in_progress")}
                 )
             )
+            out.extend(self._unknown_event(early) for early in self.early)
+            self.early.clear()
         elif kind in ("content-start", "content-delta"):
             content = self._message(packet).get("content")
             if not is_object(content):
@@ -1397,7 +1520,7 @@ class CohereStream:
                 self.citations.append(copy.deepcopy(citation))
         elif kind in ("citation-end", "debug"):
             pass
-        elif kind == "message-end":
+        else:  # message-end
             delta = object_value(packet.get("delta"))
             error = delta.get("error")
             if isinstance(error, str) and error:
@@ -1412,8 +1535,6 @@ class CohereStream:
             else:
                 self.termination = _termination(reason)
             self.final_usage = usage(delta.get("usage"))
-        else:
-            raise ValueError(f"$.type: unsupported Cohere stream event {kind!r}")
         return out
 
     def _arguments(self, index: int, arguments: Any, out: list[ModelStreamEvent]) -> None:
@@ -1459,8 +1580,7 @@ class CohereStream:
         }
         if self.final_usage is not None:
             response["usage"] = self.final_usage
-        extensions = _citations(self.citations)
-        if extensions is not None:
+        if extensions := {**(_citations(self.citations) or {}), **self.unknown.extension()}:
             response["extensions"] = extensions
         if self.error is not None:
             response["error"] = {"code": "provider_error", "message": self.error}

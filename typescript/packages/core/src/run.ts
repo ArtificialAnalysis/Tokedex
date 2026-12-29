@@ -7,7 +7,6 @@ import type { ChatRequest, ChatResponse, Message, ToolCall, Usage } from './type
 import type { ToolDef } from './tools.js';
 import type { ToolExecutionErrorData } from './errors.js';
 import type { MaybeAsync } from './internal/hooks.js';
-import { chat } from './chat.js';
 import { cancelledRequest } from './internal/cancellation.js';
 import { networkErrorSubkind } from './provider-utils/network-error.js';
 import { ConfigurationError, ToolExecutionError } from './errors.js';
@@ -69,7 +68,12 @@ type MaxStepsRunResult = RunResultFields & {
  * A completed schema run carries validated `output`. Schema-less runs retain
  * their original runtime and type shape, and any max-steps result omits it.
  */
-export type RunResult<TOutput = never> = CompletedRunResult<TOutput> | MaxStepsRunResult;
+export type RunResult<TOutput = never> = CompletedRunResult<TOutput> | MaxStepsRunResult | (RunResultFields & { readonly terminationReason: 'incomplete' });
+
+/** A failed schema can leave valid-looking JSON that must never be parsed or replayed. */
+export function discardTurn(response: ChatResponse): boolean {
+  return response.fidelity?.degradations.some((loss) => loss.code === 'provider.degradation.anthropic.schema_enforcement_failed_as_length') === true;
+}
 
 /** Per-request options a run forwards on every model call; the fields the run itself controls are excluded. */
 export type RunRequestOptions = Omit<
@@ -195,6 +199,7 @@ export async function run(
       const step: RunStep = { stepNumber, response, toolCallsExecuted: [] };
       steps.push(step);
       await emitStep(normalized.onStep, step);
+      if (discardTurn(response)) return { finalResponse: response, steps, messages, usage, terminationReason: 'incomplete' };
       messages = [...messages, assistantMessage(response)];
 
       if (preparedOutput === undefined) {
@@ -234,6 +239,7 @@ export async function run(
       };
       steps.push(outputStep);
       await emitStep(normalized.onStep, outputStep);
+      if (discardTurn(outputResponse)) return { finalResponse: outputResponse, steps, messages, usage, terminationReason: 'incomplete' };
       messages = [...messages, assistantMessage(outputResponse)];
       const output: unknown = parseStructuredText(preparedOutput, outputResponse.text, 'run');
       return {
@@ -539,7 +545,6 @@ export async function emitStep(onStep: RunOptions<ZodTypeAny>['onStep'], step: R
   try {
     await onStep(step);
   } catch (error) {
-    // eslint-disable-next-line no-console
     console.warn('[tokedex] run onStep callback threw — suppressed:', error);
   }
 }

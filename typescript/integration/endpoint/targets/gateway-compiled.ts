@@ -1,3 +1,4 @@
+import { replayNow } from "./replay-clock.ts";
 import { randomBytes } from "node:crypto";
 
 import { serve } from "@hono/node-server";
@@ -14,9 +15,8 @@ import {
   pathTagPrefix,
 } from "@tokedex/llm-replay";
 import { companionReferences } from "@tokedex/core/provider-utils";
-import { resolveAuthProfile } from "../../../packages/provider-runtime-assets/dist/trusted-composition.js";
+import { resolveAuthProfile } from "@tokedex/provider-runtime-assets/trusted-composition";
 
-import { agentCharge } from "../run/agent-cost.ts";
 import { replayProviderBindings } from "../mock/replay-bindings.ts";
 import { replayUnready } from "./compiled-route.ts";
 import {
@@ -26,7 +26,7 @@ import {
 import { mintDeveloperBearer } from "./bearer.ts";
 import { assertGatewayDistCurrent } from "./gateway-build.ts";
 import { closeServer } from "./http.ts";
-import type { createInstalledCompiledGatewayAuthority as createInstalledCompiledGatewayAuthorityType } from "./compiled-gateway-dist.ts";
+import type { createInstalledCompiledGatewayAuthority as createInstalledCompiledGatewayAuthorityType } from "./compiled-gateway.ts";
 import type { TargetOptions } from "./types.ts";
 
 const VERIFIER_ROOT_ENV = "TOKEDEX_VERIFIER_ROOT";
@@ -214,21 +214,6 @@ function authorityCredentialNames(
     }
   }
   return [...names].sort();
-}
-
-function tokenEndpoints(authority: Authority) {
-  const { deployments } = authority.input as {
-    deployments: { operations?: Parameters<typeof resolveAuthProfile>[0][] }[];
-  };
-  const endpoints = new Set<string>();
-  for (const deployment of deployments) {
-    for (const operation of deployment.operations ?? []) {
-      const profile = operation.authProfile;
-      if (profile?.type === "oauth2-jwt-bearer")
-        endpoints.add(profile.tokenEndpoint);
-    }
-  }
-  return endpoints;
 }
 
 /**
@@ -455,9 +440,7 @@ async function startCompiledGatewayTarget({
   memberProof,
   captureObserver,
   captureRequest,
-  agentWire,
   onRequest,
-  onCost,
   credentialHosts,
   liveProvider,
   replayReady = new Set(),
@@ -499,7 +482,7 @@ async function startCompiledGatewayTarget({
   await assertGatewayDistCurrent();
   const [
     { PROVIDER_DESCRIPTORS },
-    { computeMasterKeyVerifier, createObservabilityRecorder, mintVirtualKey },
+    { computeMasterKeyVerifier, mintVirtualKey },
     {
       createCompiledGatewayApp,
       createCompiledGatewayDepsFromStore,
@@ -508,7 +491,7 @@ async function startCompiledGatewayTarget({
   ] = await Promise.all([
     import("@tokedex/engine"),
     import("@tokedex/gateway"),
-    import("./compiled-gateway-dist.ts"),
+    import("./compiled-gateway.ts"),
   ]);
   const installed =
     memberProof?.installed ?? createInstalledCompiledGatewayAuthority();
@@ -552,21 +535,17 @@ async function startCompiledGatewayTarget({
     ...(commitSha === undefined ? {} : { TOKEDEX_COMMIT_SHA: commitSha }),
     ...compiledSlotEnvironment(
       authority,
-      PROVIDER_DESCRIPTORS as ProviderDescriptors,
+      PROVIDER_DESCRIPTORS,
       replay?.environment ?? environment,
     ),
-    ...compiledCredentialEnvironment(
-      authority,
-      PROVIDER_DESCRIPTORS as ProviderDescriptors,
-      {
-        live,
-        environment,
-        memberProof: memberProof !== undefined,
-        replayReady,
-        ...(credentialHosts === undefined ? {} : { hosts: credentialHosts }),
-        ...(liveProvider === undefined ? {} : { hosts: [liveProvider] }),
-      },
-    ),
+    ...compiledCredentialEnvironment(authority, PROVIDER_DESCRIPTORS, {
+      live,
+      environment,
+      memberProof: memberProof !== undefined,
+      replayReady,
+      ...(credentialHosts === undefined ? {} : { hosts: credentialHosts }),
+      ...(liveProvider === undefined ? {} : { hosts: [liveProvider] }),
+    }),
   };
   // Callers reach the gateway on a virtual key, as real tenants do: public
   // tool custody engages only for a virtual key, so a master-key run would
@@ -617,11 +596,10 @@ async function startCompiledGatewayTarget({
   >[0] = {
     authority,
     installed: authority,
+    ...(live ? {} : { now: replayNow }),
     ...(health === undefined ? {} : { health }),
     baseEnv: env,
-    fetchImpl: agentWire
-      ? agentWire.instrument(providerFetch, tokenEndpoints(authority))
-      : providerFetch,
+    fetchImpl: providerFetch,
     logger: (entry) => {
       if (debug) console.error(`[gateway-compiled] ${JSON.stringify(entry)}`);
       onRequest?.(entry);
@@ -629,27 +607,7 @@ async function startCompiledGatewayTarget({
       const record = admissionRecordFromGatewayEntry(entry);
       if (record !== undefined) appendAdmissionRecord(admissionLogPath, record);
     },
-    observabilityEnabled: onCost !== undefined,
-    ...(onCost === undefined
-      ? {}
-      : {
-          observability: {
-            // Pricing is request-scoped. Read the settled card and hosted
-            // units before another attempt can change this request's state.
-            sinkFor(context) {
-              return createObservabilityRecorder({
-                otelDrains: [
-                  {
-                    export: (_payload, call) => {
-                      if (call && "terminal" in call)
-                        onCost(agentCharge(call, context.pricing));
-                    },
-                  },
-                ],
-              }).sinkFor(context);
-            },
-          },
-        }),
+    observabilityEnabled: false,
     state: {
       config: {
         server: {
@@ -755,7 +713,7 @@ async function startCompiledGatewayTarget({
             const next = async () => app.fetch(request);
             const serveRequest = () =>
               captureRequest ? captureRequest(request, next) : next();
-            return agentWire ? agentWire.observe(serveRequest) : serveRequest();
+            return serveRequest();
           },
           hostname: "127.0.0.1",
           port,

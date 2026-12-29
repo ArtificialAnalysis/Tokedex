@@ -93,7 +93,7 @@ describe('observability read-DTO conformance vectors', () => {
     assert.ok(vectors.invalid.length > 0);
     const badCode = vectors.invalid.find((c) => c.name === 'span-error-unsanitized-code');
     assert.ok(badCode, 'unsanitized-code negative present');
-    const code = (badCode!.value as { code?: unknown }).code;
+    const code = (badCode.value as { code?: unknown }).code;
     assert.equal(sanitizeErrorField(code), null, 'freeform code sanitizes to null');
     // every negative documents a reason for the port validators.
     for (const c of vectors.invalid) assert.ok(c.reason.length > 0, `${c.name} has a reason`);

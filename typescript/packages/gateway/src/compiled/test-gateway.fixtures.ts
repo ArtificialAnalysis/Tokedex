@@ -1,5 +1,6 @@
 import { TenantConfigurationSchema, type CompiledProviderConfiguration } from '@tokedex/provider-configuration';
-import { createCompiledGatewayApp, type CompiledGatewayDeps } from './app.js';
+import { createCompiledGatewayApp } from './app.js';
+import type { CompiledGatewayDeps } from './app/gateway-inputs.js';
 import { createCompiledGatewayDepsFromStore } from './from-store.js';
 import { type InstalledCompiledGatewayAuthority } from './installed-authority.js';
 import type { GatewayConfig } from '../config/types.js';

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createRouter, respond, type ProviderClient } from '@tokedex/core';
 import { FidelityError, fidelityDecision, fidelityReport, type CanonicalResponseRequest, type ModelStreamEvent } from '@tokedex/core/ir';
-import { analyzeResponsesRequest, decodeResponsesResponse, OPENAI_RESPONSES_PROFILE } from '../responses/canonical.js';
+import { analyzeResponsesRequest } from '../responses/provider/analyze-request.js';
+import { decodeResponsesResponse } from '../responses/provider/decode-response.js';
+import { OPENAI_RESPONSES_PROFILE } from '../responses/provider/profile.js';
 import { toolChoiceToWire } from '../responses/wire-common.js';
 import { withStringFunctionTools } from './string-function.js';
 
@@ -55,6 +57,36 @@ test('a translated function preserves the custom call and result through replay'
   assert.equal(history[1].output, 'receipt');
 });
 
+test('a translated call keeps what made it, for the target to send or refuse', async () => {
+  const { provider, inputs } = fixture();
+  const caller = { type: 'program', callerId: 'prog_1' };
+  await provider.invoke!({ ...request, input: [
+    { type: 'custom_tool_call', assistantMessageId: 'turn', callId: 'call', callIdSource: 'provider', name: 'save', input: note, caller },
+    { type: 'custom_tool_call_output', callId: 'call', output: 'receipt', caller },
+  ] }, context);
+  assert.deepEqual(inputs[0]!.input, [
+    { type: 'function_call', assistantMessageId: 'turn', callId: 'call', callIdSource: 'provider', name: 'save', arguments: JSON.stringify({ input: note }), caller },
+    { type: 'function_call_output', callId: 'call', output: 'receipt', caller },
+  ]);
+});
+
+test('custom history in instructions is translated at best effort and refused under strict', async () => {
+  const { provider, inputs } = fixture();
+  const instructions = [
+    { type: 'custom_tool_call' as const, assistantMessageId: 'turn', callId: 'call', callIdSource: 'provider' as const, name: 'save', input: note },
+    { type: 'custom_tool_call_output' as const, callId: 'call', output: 'receipt' },
+  ];
+  await provider.invoke!({ model: 'fixture', input: 'Again', instructions }, context);
+  assert.equal(inputs[0]!.input, 'Again');
+  assert.deepEqual(inputs[0]!.instructions, [
+    { type: 'function_call', assistantMessageId: 'turn', callId: 'call', callIdSource: 'provider', name: 'save', arguments: JSON.stringify({ input: note }) },
+    { type: 'function_call_output', callId: 'call', output: 'receipt' },
+  ]);
+  const strict = { ...context, fidelity: fidelityDecision(OPENAI_RESPONSES_PROFILE, fidelityReport([], 'strict')) };
+  await assert.rejects(provider.invoke!({ model: 'fixture', input: 'Again', instructions }, strict), FidelityError);
+  assert.equal(inputs.length, 1);
+});
+
 test('allowed tools select the translated function alongside ordinary functions without changing the caller', async () => {
   for (const mode of ['required', 'auto'] as const) {
     const { provider, inputs } = fixture();
@@ -72,6 +104,27 @@ test('allowed tools select the translated function alongside ordinary functions 
     } }, context), FidelityError);
     assert.equal(inputs.length, 1);
   }
+});
+
+test('each tool that repeats a custom tool\'s name is refused before the provider is called, and two functions may share one', async () => {
+  const fn = (name: string) => ({ type: 'function' as const, name, parameters: {} });
+  const custom = { type: 'custom' as const, name: 'save' };
+  const { provider, inputs } = fixture();
+  for (const [tools, indexes] of [
+    [[fn('save'), custom], [1]],
+    [[custom, fn('read'), fn('read'), custom, fn('save')], [3, 4]],
+  ] as const) {
+    const refused = (error: unknown) => {
+      assert.ok(error instanceof FidelityError);
+      assert.deepEqual(error.issues, indexes.map((index) => ({ path: `$.tools[${index}].name`, feature: 'tool name declared twice', fidelity: 'unsupported' })));
+      return true;
+    };
+    await assert.rejects(provider.invoke!({ ...request, tools }, context), refused);
+    await assert.rejects(async () => { for await (const _event of provider.streamEvents!({ ...request, tools }, context)) { /* drain */ } }, refused);
+  }
+  assert.equal(inputs.length, 0);
+  await provider.invoke!({ ...request, tools: [fn('read'), fn('read'), custom] }, context);
+  assert.equal(inputs.length, 1);
 });
 
 test('a translated stream restores custom events and its terminal response without leaking the wrapper', async () => {
@@ -120,7 +173,7 @@ test('strict, grammar, ambiguous names and unrepresentable replay metadata fail 
   const cases: CanonicalResponseRequest[] = [
     { ...request, tools: [{ type: 'custom', name: 'save', format: { type: 'grammar' } }] },
     { ...request, tools: [...request.tools!, { type: 'function', name: 'save', parameters: {} }] },
-    { ...request, input: [{ type: 'custom_tool_call_output', callId: 'call', output: 'ok', caller: { type: 'direct' } }] },
+    { ...request, input: [{ type: 'custom_tool_call', assistantMessageId: 'turn', callId: 'call', callIdSource: 'provider', name: 'save', namespace: 'files', input: 'ok' }] },
   ];
   for (const candidate of cases) await assert.rejects(provider.invoke!(candidate, context), FidelityError);
   assert.deepEqual(inputs, []);

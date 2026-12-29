@@ -1,5 +1,7 @@
-//! Messages defer_loading reaches Anthropic, and every other target loads each
-//! tool eagerly: dropped and reported at best effort, refused under strict.
+//! What only the Messages API carries reaches Anthropic, and is reported or refused elsewhere.
+//! Every other target loads a tool marked defer_loading eagerly and has no block breakpoint:
+//! both are dropped and reported at best effort, refused under strict. No other target reads a
+//! tool call Gemini signed, so one in Messages history is refused.
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
@@ -46,12 +48,41 @@ fn body(model: &str) -> Value {
     ]})
 }
 
+/// A failed tool call and its result, as a Messages caller replays them.
+fn history(model: &str, call: Value, result: Value) -> Value {
+    let mut history = json!({"model": model, "max_tokens": 32,
+    "tools": [{"name":"lookup","input_schema":{"type":"object"}}],
+    "messages": [
+        {"role":"user","content":"Look it up."},
+        {"role":"assistant","content":[
+            {"type":"tool_use","id":"toolu_1","name":"lookup","input":{}}
+        ]},
+        {"role":"user","content":[
+            {"type":"tool_result","tool_use_id":"toolu_1","content":"not found","is_error":true}
+        ]}
+    ]});
+    for (index, fields) in [(1, call), (2, result)] {
+        for (field, value) in fields.as_object().unwrap() {
+            history["messages"][index]["content"][0][field] = value.clone();
+        }
+    }
+    history
+}
+
 async fn send(
     engine: &CompiledEngine,
     model: &str,
     fidelity: Option<&str>,
 ) -> Result<tokedex_core::ir::FidelityDecision, EngineError> {
-    let snapshot = Arc::new(MessagesRequestSnapshot::decode(&body(model)).unwrap());
+    send_body(engine, &body(model), fidelity).await
+}
+
+async fn send_body(
+    engine: &CompiledEngine,
+    body: &Value,
+    fidelity: Option<&str>,
+) -> Result<tokedex_core::ir::FidelityDecision, EngineError> {
+    let snapshot = Arc::new(MessagesRequestSnapshot::decode(body).unwrap());
     let mut request = serde_json::to_value(snapshot.request()).unwrap();
     if let Some(fidelity) = fidelity {
         request["fidelity"] = json!(fidelity);
@@ -71,8 +102,8 @@ async fn send(
         .map(|(_, fidelity)| fidelity)
 }
 
-#[tokio::test]
-async fn messages_defer_loading_reaches_anthropic_and_is_dropped_elsewhere_at_best_effort() {
+/// An engine serving `fixture-native` from Anthropic and `fixture-crossed` from OpenAI Responses.
+fn fixture() -> (CompiledEngine, Arc<Recorded>) {
     let catalogue = Catalogue::bundled().unwrap();
     let mut authority = catalogue.compiled().clone();
     let provider = |authority: &Value, group: &Value| {
@@ -125,7 +156,26 @@ async fn messages_defer_loading_reaches_anthropic_and_is_dropped_elsewhere_at_be
         ..Default::default()
     })
     .unwrap();
+    (engine, recorded)
+}
 
+fn refused_paths(error: &EngineError) -> Vec<&str> {
+    let EngineError::Router(router) = error else {
+        panic!("expected a fidelity refusal, got {error:?}");
+    };
+    let RouterError::FidelityError(refusal) = router.as_ref() else {
+        panic!("expected a fidelity refusal, got {error:?}");
+    };
+    refusal
+        .issues
+        .iter()
+        .map(|issue| issue.path.as_str())
+        .collect()
+}
+
+#[tokio::test]
+async fn messages_defer_loading_reaches_anthropic_and_is_dropped_elsewhere_at_best_effort() {
+    let (engine, recorded) = fixture();
     send(&engine, "fixture-native", None).await.unwrap();
     {
         let sent = recorded.0.lock().unwrap();
@@ -163,23 +213,100 @@ async fn messages_defer_loading_reaches_anthropic_and_is_dropped_elsewhere_at_be
     let refused = send(&engine, "fixture-crossed", Some("strict"))
         .await
         .unwrap_err();
-    let EngineError::Router(router) = &refused else {
-        panic!("expected a fidelity refusal, got {refused:?}");
-    };
-    let RouterError::FidelityError(error) = router.as_ref() else {
-        panic!("expected a fidelity refusal, got {refused:?}");
-    };
-    assert_eq!(
-        error
-            .issues
-            .iter()
-            .map(|issue| issue.path.as_str())
-            .collect::<Vec<_>>(),
-        vec!["$.tools[1].defer_loading"]
-    );
+    assert_eq!(refused_paths(&refused), ["$.tools[1].defer_loading"]);
     assert_eq!(
         recorded.0.lock().unwrap().len(),
         2,
         "strict refuses before dispatch"
     );
+}
+
+#[tokio::test]
+async fn a_breakpoint_on_a_tool_call_or_its_result_reaches_anthropic_and_is_told_elsewhere() {
+    let (engine, recorded) = fixture();
+    let marker = json!({"cache_control": {"type": "ephemeral"}});
+    for (call, result) in [(&marker, &json!({})), (&json!({}), &marker)] {
+        recorded.0.lock().unwrap().clear();
+        let turns = |model: &str| history(model, call.clone(), result.clone());
+        send_body(&engine, &turns("fixture-native"), Some("strict"))
+            .await
+            .unwrap();
+        let decision = send_body(&engine, &turns("fixture-crossed"), Some("best_effort"))
+            .await
+            .unwrap();
+        assert!(
+            decision.degradations.iter().any(|loss| {
+                loss.path == "$.promptCacheBreakpoint"
+                    && loss.code.ends_with(".cache_control_omitted")
+            }),
+            "{decision:?}"
+        );
+        let refused = send_body(&engine, &turns("fixture-crossed"), Some("strict"))
+            .await
+            .unwrap_err();
+        assert_eq!(refused_paths(&refused), ["$.promptCacheBreakpoint"]);
+        let sent = recorded.0.lock().unwrap();
+        assert_eq!(sent.len(), 2, "strict refuses before dispatch");
+        assert_eq!(sent[0]["messages"], turns("")["messages"]);
+        assert!(!sent[1].to_string().contains("cache_control"));
+    }
+}
+
+#[tokio::test]
+async fn a_tool_call_gemini_signed_is_refused_from_messages_history_before_dispatch() {
+    let (engine, recorded) = fixture();
+    let signature = json!({"signature": "U0lHTkVE"});
+    for model in ["fixture-native", "fixture-crossed"] {
+        for fidelity in ["strict", "best_effort"] {
+            let signed = history(model, signature.clone(), json!({}));
+            let result = send_body(&engine, &signed, Some(fidelity)).await;
+            assert!(result.is_err(), "{model} {fidelity}");
+        }
+        assert_eq!(recorded.0.lock().unwrap().len(), 0, "{model}");
+    }
+}
+
+#[tokio::test]
+async fn fields_that_ask_for_nothing_reach_anthropic_as_sent_and_no_other_provider() {
+    let (engine, recorded) = fixture();
+    let plain = |model: &str| {
+        json!({"model": model, "max_tokens": 32, "messages": [
+            {"role":"user","content":[{"type":"text","text":"Hi"}]}
+        ], "tools": [{"name":"lookup","input_schema":{"type":"object"}}]})
+    };
+    let defaults = |model: &str| {
+        let mut body = plain(model);
+        for (field, value) in [
+            ("container", Value::Null),
+            ("fallbacks", Value::Null),
+            ("mcp_servers", json!([])),
+            ("metadata", json!({})),
+            ("service_tier", json!("auto")),
+            ("speed", json!("standard")),
+        ] {
+            body[field] = value;
+        }
+        body["messages"][0]["content"][0]["cache_control"] = Value::Null;
+        body["tools"][0]["cache_control"] = Value::Null;
+        body["tools"][0]["eager_input_streaming"] = json!(false);
+        body
+    };
+    for fidelity in ["strict", "best_effort"] {
+        recorded.0.lock().unwrap().clear();
+        for body in [
+            defaults("fixture-native"),
+            plain("fixture-crossed"),
+            defaults("fixture-crossed"),
+        ] {
+            let decision = send_body(&engine, &body, Some(fidelity)).await.unwrap();
+            assert_eq!(decision.degradations, [], "{body}");
+        }
+        let sent = recorded.0.lock().unwrap();
+        for (field, value) in defaults("").as_object().unwrap() {
+            if field != "model" {
+                assert_eq!(&sent[0][field], value, "{field}");
+            }
+        }
+        assert_eq!(sent[2], sent[1]);
+    }
 }

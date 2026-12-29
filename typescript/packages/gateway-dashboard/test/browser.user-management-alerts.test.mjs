@@ -1,34 +1,23 @@
-// The Alerts tests write to a disposable built gateway. The standalone CI
-// run bootstraps an Owner; the local browser suite has already made that user.
+// The Alerts tests, each on a gateway of its own with one account, the Owner's.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
-import { test as playwrightTest } from './node-test-context.mjs';
-import { chromium } from 'playwright';
-import { SLACK_CREATE_APP_PREFIX, SLACK_INSTALL_REDIRECT_PATH, SLACK_INSTALL_RETURN_PATH, SLACK_INSTALL_STORAGE_KEY } from '../dist/alert-slack-install-codes.js';
-import { MARK_ALL_READ_CALLS } from '../dist/user-management/alerts.js';
-import { createFirstOwner, cspViolations, detectUserManagement, openPage, signInWithPassword, USER_MANAGEMENT_OWNER as OWNER } from './user-management-harness.mjs';
+import { expect, seeded, test as isolatedTest } from './node-test-context.mjs';
+import { settled } from './settled.mjs';
+import { SLACK_CREATE_APP_PREFIX, SLACK_INSTALL_REDIRECT_PATH, SLACK_INSTALL_RETURN_PATH, SLACK_INSTALL_STORAGE_KEY } from '../src/alert-slack-install-codes.ts';
+import { MARK_ALL_READ_CALLS } from '../src/user-management/alerts.ts';
+import { createFirstOwner, cspViolations, literally, openPage, signInWithPassword, USER_MANAGEMENT_OWNER as OWNER } from './user-management-harness.mjs';
 
-const base = process.env.TOKEDEX_TEST_URL_ALERTS;
-if (!base) throw new Error('TOKEDEX_TEST_URL_ALERTS is unset: run this suite with Playwright (playwright.config.mjs), which starts the disposable built gateway');
-const key = process.env.TOKEDEX_TEST_MASTER_KEY;
-if (!key) throw new Error('Set TOKEDEX_TEST_MASTER_KEY to its disposable master key');
 const shots = process.env.TOKEDEX_TEST_SCREENSHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 
-const config = await detectUserManagement(base);
-const test = config === null ? playwrightTest.skip : playwrightTest;
-// The cases build on each other: after a failure the rest do not run.
-playwrightTest.describe.configure({ mode: 'serial' });
-
+// The test's own gateway and browser.
+let base;
 let browser;
-playwrightTest.beforeAll(async () => {
-  if (config === null) return;
-  browser = await chromium.launch({ executablePath: process.env.TOKEDEX_TEST_CHROMIUM });
-  if (config.firstRun) await createFirstOwner(browser, base, key, OWNER);
-});
-playwrightTest.afterAll(async () => {
-  await browser?.close();
+const test = seeded(isolatedTest, (gateway) => createFirstOwner(gateway, OWNER));
+test.beforeEach(async ({ gateway, browser: launched }) => {
+  base = gateway.base;
+  browser = launched;
 });
 
 async function shot(page, name) {
@@ -47,7 +36,7 @@ test('alerts: the owner reads an empty inbox and the mail server read-only, and 
   await signInWithPassword(page, base, OWNER.email, OWNER.password);
   await page.locator('.sb-nav').getByText('Alerts', { exact: true }).click();
   await page.getByText('No unread alerts').waitFor();
-  assert.equal(await page.locator('.sb-badge').count(), 0, 'no badge with nothing unread');
+  await expect(page.locator('.sb-badge'), 'no badge with nothing unread').toHaveCount(0);
   await page.getByRole('tab', { name: 'Delivery' }).click();
   await page.getByText('Configured on the gateway host (TOKEDEX_SMTP_*). Read-only here.').waitFor();
   // Connections first, with both ways to create one, Slack's the primary; then Settings, what they send through.
@@ -55,27 +44,28 @@ test('alerts: the owner reads an empty inbox and the mail server read-only, and 
     ['Connections', 'Settings'].map((name) => page.getByRole('heading', { name, exact: true }).boundingBox()),
   );
   assert.ok(connections.y < settings.y, 'Connections comes before Settings');
-  assert.match(await page.getByRole('button', { name: 'Create email connection', exact: true }).getAttribute('class'), /\bbtn-secondary\b/);
-  assert.match(await page.getByRole('button', { name: 'Create Slack connection', exact: true }).getAttribute('class'), /\bbtn-primary\b/);
+  await expect(page.getByRole('button', { name: 'Create email connection', exact: true })).toHaveAttribute('class', /\bbtn-secondary\b/);
+  await expect(page.getByRole('button', { name: 'Create Slack connection', exact: true })).toHaveAttribute('class', /\bbtn-primary\b/);
   await page.getByText('No connections yet').waitFor();
   // Without an https TOKEDEX_PUBLIC_URL nothing is picked in Slack: no Slack app card, nor any word of one under Settings.
-  assert.equal(await page.getByRole('region', { name: 'Slack app' }).count(), 0);
+  await expect(page.getByRole('region', { name: 'Slack app' })).toHaveCount(0);
   await page.getByText('What connections send through: the mail server set on the gateway host.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Create Slack connection', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Create Slack connection' });
   // The Slack app's way is offered but off, saying why; the webhook URL's is chosen.
-  assert.equal(await drawer.getByRole('radio', { name: 'Slack app', exact: true }).isDisabled(), true);
-  assert.equal(await drawer.getByRole('radio', { name: 'Webhook URL', exact: true }).isChecked(), true);
+  await expect(drawer.getByRole('radio', { name: 'Slack app', exact: true })).toBeDisabled();
+  await expect(drawer.getByRole('radio', { name: 'Webhook URL', exact: true })).toBeChecked();
   await drawer.getByText('Picking a Slack channel in Slack needs TOKEDEX_PUBLIC_URL to be an https URL that browsers use to reach this gateway.', { exact: false }).waitFor();
   const url = drawer.getByLabel('Slack webhook URL');
-  assert.equal(await url.getAttribute('type'), 'password');
-  assert.equal(await url.getAttribute('autocomplete'), 'off');
-  assert.equal(await drawer.getByText(/curl/i).count(), 0, 'no copy as curl beside a URL anyone can post with');
+  await expect(url).toHaveAttribute('type', 'password');
+  await expect(url).toHaveAttribute('autocomplete', 'off');
+  await expect(drawer.getByText(/curl/i), 'no copy as curl beside a URL anyone can post with').toHaveCount(0);
   // The webhook steps' link fills in Slack's Create New App form for an app with
   // incoming webhooks and no Redirect URL. Its scopes and bot user make Slack's
   // Create and Install pick the Slack channel, the one pick this way makes.
-  const create = await drawer.getByRole('link', { name: 'Create a Slack app ↗' }).getAttribute('href');
-  assert.ok(create.startsWith(SLACK_CREATE_APP_PREFIX), create);
+  const createLink = drawer.getByRole('link', { name: 'Create a Slack app ↗' });
+  await expect(createLink).toHaveAttribute('href', new RegExp(`^${literally(SLACK_CREATE_APP_PREFIX)}`));
+  const create = await createLink.getAttribute('href');
   const manifest = JSON.parse(decodeURIComponent(create.slice(SLACK_CREATE_APP_PREFIX.length)));
   assert.equal(manifest.oauth_config.redirect_urls, undefined, 'no Redirect URL, so the app works wherever the gateway runs');
   assert.deepEqual(manifest.oauth_config.scopes.bot, ['incoming-webhook', 'team:read']);
@@ -86,7 +76,7 @@ test('alerts: the owner reads an empty inbox and the mail server read-only, and 
   // A URL that is not Slack's is turned away before the gateway is asked.
   await url.fill('https://hooks.example.test/spend');
   await drawer.getByText('A Slack webhook URL starts with https://hooks.slack.com/services/').waitFor();
-  assert.equal(await add.isDisabled(), true);
+  await expect(add).toBeDisabled();
   // Well formed, so the gateway takes it. Nothing is ever sent to it: only a
   // test send or an alert would, and this test makes neither.
   await url.fill('https://hooks.slack.com/services/T000/B000/UrlSentinel');
@@ -102,11 +92,11 @@ test('alerts: the owner reads an empty inbox and the mail server read-only, and 
   await card.getByRole('button', { name: 'Edit' }).click();
   const edit = page.getByRole('dialog', { name: 'Finance in Slack' });
   const kept = edit.getByLabel('Slack webhook URL');
-  assert.equal(await kept.inputValue(), '');
-  assert.equal(await kept.getAttribute('placeholder'), 'Leave empty to keep the current URL');
+  await expect(kept).toHaveValue('');
+  await expect(kept).toHaveAttribute('placeholder', 'Leave empty to keep the current URL');
   // One line says where a new URL comes from, and no steps make pasting one read as required.
   await edit.getByText('The current URL is never shown. To post somewhere else, paste a new webhook URL', { exact: false }).waitFor();
-  assert.equal(await edit.getByText('Paste it below.', { exact: true }).count(), 0);
+  await expect(edit.getByText('Paste it below.', { exact: true })).toHaveCount(0);
   assert.ok(!(await page.content()).includes('UrlSentinel'), 'not in the edit either');
   await edit.getByRole('button', { name: 'Cancel' }).click();
   await edit.waitFor({ state: 'detached' });
@@ -162,7 +152,7 @@ test('alerts: Mark all read goes on after each reply\'s cursor, says so when unr
   // Enabled again once the page has read the last answer.
   await markAll.click({ trial: true });
   assert.deepEqual(sent, [{ all: true, workspaceId: 'ws_default' }, { all: true, cursor: 'n1', workspaceId: 'ws_default' }], 'the alerts of the workspace chosen, the Default one');
-  assert.equal(await remain.count(), 0);
+  await expect(remain).toHaveCount(0);
   // A call that reached nothing it could mark, though more may remain: the inbox says so.
   replies = [{ marked: 0, more: true }];
   await markAll.click();
@@ -188,7 +178,7 @@ test('alerts: Mark all read goes on after each reply\'s cursor, says so when unr
   assert.deepEqual(sent.slice(MARK_ALL_READ_CALLS), [{ all: true, cursor: `c/${MARK_ALL_READ_CALLS - 1}`, workspaceId: 'ws_default' }, { all: true, workspaceId: 'ws_default' }]);
   // Done, with nothing unread shown: not offered again, and nothing said.
   await page.getByRole('button', { name: 'Mark all read', disabled: true }).waitFor();
-  assert.equal(await remain.count(), 0);
+  await expect(remain).toHaveCount(0);
 });
 
 /**
@@ -260,7 +250,7 @@ test('alerts: a test\'s result goes from its card once the channel\'s destinatio
   await result.getByText('The Slack channel: Sent (2xx)').waitFor();
   // Another URL saved here: what the first one answered says nothing of it.
   await replaceUrl(page, 'https://hooks.slack.com/services/T000/B000/SecondUrl');
-  assert.equal(await result.count(), 0, 'the result was the first URL\'s');
+  await expect(result, 'the result was the first URL\'s').toHaveCount(0);
   assert.equal(tested.length, 1, 'nothing was sent to the second URL');
   // A test of the second URL, from a page whose channels are read fresh.
   await page.reload();
@@ -272,7 +262,7 @@ test('alerts: a test\'s result goes from its card once the channel\'s destinatio
   await other.goto(`${base}${SLACK_INSTALL_RETURN_PATH}`);
   await replaceUrl(other, 'https://hooks.slack.com/services/T000/B000/ThirdUrl');
   await addPastedSlackChannel(page, 'Support in Slack', 'https://hooks.slack.com/services/T000/B000/SupportUrl');
-  assert.equal(await result.count(), 0, 'the result was the second URL\'s');
+  await expect(result, 'the result was the second URL\'s').toHaveCount(0);
   assert.equal(tested.length, 2);
   await deleteChannels(page, ['Ops in Slack', 'Support in Slack']);
 });
@@ -309,7 +299,7 @@ test('alerts: a test sent before a save of its channel ended shows nothing on th
   answering.hold = null;
   release();
   await sendTest.click({ trial: true });
-  assert.equal(await result.count(), 0, 'the result was the first URL\'s, sent before the save ended');
+  await expect(result, 'the result was the first URL\'s, sent before the save ended').toHaveCount(0);
   // A save the gateway commits whose answer never reaches the page.
   listingsFail = false;
   await page.reload();
@@ -330,7 +320,7 @@ test('alerts: a test sent before a save of its channel ended shows nothing on th
   await lost.waitFor({ state: 'detached' });
   // Read again after the failure, so the channel shows as the gateway saved it, without the result.
   await page.getByRole('region', { name: 'Ops renamed', exact: true }).waitFor();
-  assert.equal(await page.getByRole('status', { name: /^Test of / }).count(), 0, 'the result was the second URL\'s');
+  await expect(page.getByRole('status', { name: /^Test of / }), 'the result was the second URL\'s').toHaveCount(0);
   assert.equal(answering.tested.length, 2);
   await deleteChannels(page, ['Ops renamed']);
 });
@@ -465,10 +455,10 @@ test('alerts: Add to Slack hands this tab to Slack and back, and finishes only t
   await page.goto(`${base}${SLACK_INSTALL_RETURN_PATH}`);
   await page.getByRole('button', { name: 'Create Slack connection', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Create Slack connection' });
-  assert.equal(await drawer.getByRole('radio', { name: 'Slack app', exact: true }).isChecked(), true, 'the Slack app is the way wherever the page picks in Slack');
+  await expect(drawer.getByRole('radio', { name: 'Slack app', exact: true }), 'the Slack app is the way wherever the page picks in Slack').toBeChecked();
   await drawer.getByText('Leave empty to name it after the Slack channel you pick.').waitFor();
-  assert.equal(await drawer.getByLabel('Slack webhook URL').count(), 0, 'no URL to paste');
-  assert.equal(await drawer.getByRole('group', { name: 'Connect a Slack app' }).count(), 0, 'an app is connected, so there is nothing to connect first');
+  await expect(drawer.getByLabel('Slack webhook URL'), 'no URL to paste').toHaveCount(0);
+  await expect(drawer.getByRole('group', { name: 'Connect a Slack app' }), 'an app is connected, so there is nothing to connect first').toHaveCount(0);
   await shot(page, 'um-11-add-to-slack');
   await drawer.getByRole('button', { name: 'Continue in Slack' }).click();
   const confirm = page.getByRole('dialog', { name: "Confirm it's you" });
@@ -479,12 +469,12 @@ test('alerts: Add to Slack hands this tab to Slack and back, and finishes only t
   assert.deepEqual(slack.sent[1].body, { enabled: true, filter: { minThreshold: 1, workspaceIds: null, perKeyDefaults: false } }, 'no name: the Slack channel names it');
   // The round trip survived the trip to slack.com and back in this tab's storage, and only complete's body carried it.
   assert.deepEqual(slack.sent[2].body, { state: slack.round.state, code, completionKey: slack.round.completionKey });
-  assert.equal(unscoped(page.url()), `${base}${SLACK_INSTALL_RETURN_PATH}`, 'nothing Slack sent stays in the address');
-  assert.equal(await page.evaluate((key) => sessionStorage.getItem(key), SLACK_INSTALL_STORAGE_KEY), null, 'nor in the tab');
+  await expect.poll(() => unscoped(page.url()), 'nothing Slack sent stays in the address').toBe(`${base}${SLACK_INSTALL_RETURN_PATH}`);
+  await expect.poll(() => page.evaluate((key) => sessionStorage.getItem(key), SLACK_INSTALL_STORAGE_KEY), 'nor in the tab').toBe(null);
   const card = page.getByRole('region', { name: 'finance-alerts' });
   await card.getByText('Posts to #finance-alerts in Acme').waitFor();
-  assert.match(await card.getAttribute('class'), /\bis-new\b/);
-  assert.equal(await card.getByRole('link', { name: 'Manage in Slack ↗' }).getAttribute('href'), added.slack.manageUrl);
+  await expect(card).toHaveAttribute('class', /\bis-new\b/);
+  await expect.poll(() => card.getByRole('link', { name: 'Manage in Slack ↗' }).getAttribute('href')).toBe(added.slack.manageUrl);
   await page.getByRole('status').filter({ hasText: 'Created a Slack connection to #finance-alerts' }).getByRole('button', { name: 'Send test' }).waitFor();
   // The settings are read again too, so the Slack app card names the app and the Slack workspace it was added to.
   const app = page.getByRole('region', { name: 'Slack app' });
@@ -494,7 +484,7 @@ test('alerts: Add to Slack hands this tab to Slack and back, and finishes only t
   await shot(page, 'um-12-added-from-slack');
   // Back leads to the page before Slack, never to one with Slack's code.
   await page.goBack();
-  assert.equal(new URL(unscoped(page.url())).search, '?tab=delivery');
+  await expect.poll(() => new URL(unscoped(page.url())).search).toBe('?tab=delivery');
   await page.getByRole('heading', { name: 'Connections', exact: true }).waitFor();
   assert.deepEqual(slackRoutes(slack.sent), ['installs', 'installs', 'installs/complete'], 'and sends nothing again');
 });
@@ -548,7 +538,7 @@ test('alerts: a Slack answer for another round trip leaves this tab\'s own waiti
   assert.deepEqual(slackRoutes(slack.sent), ['installs']);
   const kept = JSON.parse(await page.evaluate((key) => sessionStorage.getItem(key), SLACK_INSTALL_STORAGE_KEY));
   assert.deepEqual([kept.state, kept.completionKey, kept.outcome], [slack.round.state, slack.round.completionKey, undefined], 'still waiting for Slack');
-  assert.equal(unscoped(page.url()), `${base}${SLACK_INSTALL_RETURN_PATH}`);
+  await expect.poll(() => unscoped(page.url())).toBe(`${base}${SLACK_INSTALL_RETURN_PATH}`);
 });
 
 /** Waits a moment for best-effort requests (a cancel is never waited for), then holds what Add to Slack sent to `paths`. */
@@ -571,18 +561,37 @@ test('alerts: a crafted Slack link opened in a tab that started nothing makes no
   });
   await fresh.goto(`${base}${SLACK_INSTALL_REDIRECT_PATH}?code=1234.5678.crafted&state=${slackToken()}`);
   await fresh.getByText('This Slack round trip did not start in this tab, or it expired, so nothing was created.', { exact: false }).waitFor();
-  await fresh.waitForLoadState('networkidle');
+  await settled(fresh);
   assert.deepEqual(reached, [], 'the landing sends nothing, to the control plane or the sign-in plane');
-  assert.equal(new URL(fresh.url()).search, '', 'and leaves no value in the address');
-  assert.equal(await fresh.evaluate((key) => sessionStorage.getItem(key), SLACK_INSTALL_STORAGE_KEY), null, 'nor writes anything');
+  await expect.poll(() => new URL(fresh.url()).search, 'and leaves no value in the address').toBe('');
+  await expect.poll(() => fresh.evaluate((key) => sessionStorage.getItem(key), SLACK_INSTALL_STORAGE_KEY), 'nor writes anything').toBe(null);
   await fresh.goto(`${base}${SLACK_INSTALL_RETURN_PATH}`);
   await fresh.getByRole('heading', { name: 'Connections', exact: true }).waitFor();
-  await fresh.waitForLoadState('networkidle');
+  await settled(fresh);
   assert.deepEqual(reached.filter((path) => path.startsWith('/control/v1/alert-slack/')), [], 'Alerts finds no round trip to finish');
-  assert.equal(await fresh.getByRole('dialog', { name: "Confirm it's you" }).count(), 0);
+  await expect(fresh.getByRole('dialog', { name: "Confirm it's you" })).toHaveCount(0);
   assert.deepEqual(errors, []);
   assert.deepEqual(await cspViolations(fresh), []);
   await fresh.close();
+});
+
+test('alerts: the page Slack sends the browser back to reads what Slack sent, however late the list of the build\'s pages arrives', async ({ t }) => {
+  const page = await openPage(t, browser, base);
+  await page.clock.install();
+  let arrive;
+  const arrived = new Promise((resolve) => { arrive = resolve; });
+  await page.route('**/_buildManifest.js', async (route) => {
+    await arrived;
+    await route.fallback();
+  });
+  const code = page.waitForResponse((response) => /\/chunks\/pages\/alerts\/slack-/.test(response.url()));
+  await page.goto(`${base}${SLACK_INSTALL_REDIRECT_PATH}?code=1234.5678.crafted&state=${slackToken()}`, { waitUntil: 'commit' });
+  await (await code).finished();
+  await page.getByText('Returning to the gateway…', { exact: true }).waitFor();
+  // Next waits 3.8 seconds for the list, from when it is first idle.
+  for (let second = 0; second < 10; second += 1) await page.clock.runFor(1_000);
+  arrive();
+  await page.getByText('This Slack round trip did not start in this tab, or it expired, so nothing was created.', { exact: false }).waitFor();
 });
 
 test('alerts: complete reaches the real gateway with the session after Slack\'s cross-site return, which answers that round trip as unknown', async ({ t }) => {
@@ -599,7 +608,7 @@ test('alerts: complete reaches the real gateway with the session after Slack\'s 
   assert.equal(response.status(), 410);
   assert.equal((await response.json()).error.code, 'slack_install_expired');
   await page.getByRole('alert').filter({ hasText: 'That Slack round trip expired or was already used. Choose Create Slack connection again.' }).waitFor();
-  assert.equal(await page.getByRole('status', { name: 'Session status', exact: true }).textContent(), 'Signed in');
+  await expect.poll(() => page.getByRole('status', { name: 'Session status', exact: true }).textContent()).toBe('Signed in');
   assert.deepEqual(slackRoutes(slack.sent), ['installs', 'installs/complete']);
 });
 
@@ -638,12 +647,12 @@ test('alerts: a complete whose answer is lost after the gateway saved the channe
   await page.getByRole('dialog', { name: 'Create Slack connection' }).getByRole('button', { name: 'Continue in Slack' }).click();
   const banner = page.getByRole('alert').filter({ hasText: "The gateway's answer did not reach this page, so it cannot tell whether the connection was created." });
   await banner.getByText('creating it again makes a second connection', { exact: false }).waitFor();
-  assert.equal(await page.getByText('Failed to fetch').count(), 0);
+  await expect(page.getByText('Failed to fetch')).toHaveCount(0);
   // Read again with no reload of the page, so the connection saved is there before anyone chooses Create Slack connection again.
   await page.getByRole('region', { name: 'finance-alerts' }).getByText('Posts to #finance-alerts in Acme').waitFor();
-  assert.deepEqual(await banner.getByRole('button').allTextContents(), ['Check again', 'Dismiss']);
+  await expect.poll(() => banner.getByRole('button').allTextContents()).toEqual(['Check again', 'Dismiss']);
   assert.deepEqual(slackRoutes(slack.sent), ['installs', 'installs/complete'], 'the round trip is used up, so nothing is let go or sent again');
-  assert.equal(await page.evaluate((key) => sessionStorage.getItem(key), SLACK_INSTALL_STORAGE_KEY), null);
+  await expect.poll(() => page.evaluate((key) => sessionStorage.getItem(key), SLACK_INSTALL_STORAGE_KEY)).toBe(null);
   const read = listings;
   await banner.getByRole('button', { name: 'Check again' }).click();
   for (let tries = 0; tries < 50 && listings === read; tries += 1) await new Promise((resolve) => setTimeout(resolve, 100));
@@ -686,7 +695,7 @@ test('alerts: a complete whose answer is lost before the gateway saved the chann
   for (let tries = 0; tries < 50 && listingsSinceLost === 0; tries += 1) await new Promise((resolve) => setTimeout(resolve, 100));
   assert.ok(listingsSinceLost > 0, 'the channels are read again once the answer is lost');
   const card = page.getByRole('region', { name: 'finance-alerts' });
-  assert.equal(await card.count(), 0, 'not saved yet');
+  await expect(card, 'not saved yet').toHaveCount(0);
   await banner.getByText('If it is still not there after that', { exact: false }).waitFor();
   await banner.getByText('Do not choose Create Slack connection again before that', { exact: false }).waitFor();
   await banner.getByText('Connections last read at', { exact: false }).waitFor();
@@ -702,7 +711,7 @@ test('alerts: a complete whose answer is lost before the gateway saved the chann
   await banner.getByRole('button', { name: 'Check again' }).click();
   const checking = banner.getByRole('button', { name: 'Checking…' });
   await checking.waitFor();
-  assert.equal(await checking.isDisabled(), true, 'one read at a time');
+  await expect(checking, 'one read at a time').toBeDisabled();
   hold = null;
   release();
   await banner.getByRole('button', { name: 'Check again' }).waitFor();
@@ -737,7 +746,7 @@ test('alerts: a start refused because the Slack app went reads the settings agai
     const group = drawer.getByRole('group', { name: 'Connect a Slack app' });
     await group.getByLabel('Client ID').waitFor();
     await group.getByLabel('Client Secret').waitFor();
-    assert.equal(await drawer.getByRole('radio', { name: 'Slack app', exact: true }).isChecked(), true);
+    await expect(drawer.getByRole('radio', { name: 'Slack app', exact: true })).toBeChecked();
     await drawer.getByText('Paste the Client ID and Client Secret.', { exact: true }).waitFor();
     await drawer.getByRole('button', { name: 'Continue in Slack', disabled: true }).waitFor();
   };
@@ -787,7 +796,7 @@ test('alerts: Reconnect picks a channel\'s Slack channel again, a refusal shown 
   await card.getByRole('button', { name: 'Delete' }).click();
   const remove = page.getByRole('alertdialog', { name: 'Delete finance-alerts?' });
   await remove.getByText('The webhook stays in your Slack app until you remove it there.', { exact: false }).waitFor();
-  assert.equal(await remove.getByRole('link', { name: 'Manage in Slack ↗' }).getAttribute('href'), added.slack.manageUrl);
+  await expect.poll(() => remove.getByRole('link', { name: 'Manage in Slack ↗' }).getAttribute('href')).toBe(added.slack.manageUrl);
   await remove.getByRole('button', { name: 'Cancel' }).click();
   await remove.waitFor({ state: 'detached' });
 });
@@ -915,39 +924,38 @@ test('alerts: the first Create Slack connection takes a Slack app\'s credentials
   });
   await page.goto(`${base}${SLACK_INSTALL_RETURN_PATH}`);
   await page.getByRole('heading', { name: 'Connections', exact: true }).waitFor();
-  assert.equal(await page.getByRole('region', { name: 'Slack app' }).count(), 0, 'nothing to show before an app is connected');
+  await expect(page.getByRole('region', { name: 'Slack app' }), 'nothing to show before an app is connected').toHaveCount(0);
   await page.getByRole('button', { name: 'Create Slack connection', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Create Slack connection' });
-  assert.equal(await drawer.getByRole('radio', { name: 'Slack app', exact: true }).isChecked(), true);
+  await expect(drawer.getByRole('radio', { name: 'Slack app', exact: true })).toBeChecked();
   // No step of its own: the app's credentials are a group under the connection's own fields.
   const group = drawer.getByRole('group', { name: 'Connect a Slack app' });
-  const created = await group.getByRole('link', { name: 'Create the Slack app ↗' }).getAttribute('href');
-  assert.ok(created.startsWith(SLACK_CREATE_APP_PREFIX), created);
+  await expect(group.getByRole('link', { name: 'Create the Slack app ↗' })).toHaveAttribute('href', new RegExp(`^${literally(SLACK_CREATE_APP_PREFIX)}`));
   await group.getByText(slack.redirectUrl, { exact: true }).waitFor();
   await group.getByRole('button', { name: 'Copy', exact: true }).waitFor();
   const secret = group.getByLabel('Client Secret');
-  assert.equal(await secret.getAttribute('type'), 'password');
-  assert.equal(await secret.getAttribute('autocomplete'), 'off');
-  assert.equal(await drawer.getByText(/curl/i).count(), 0);
+  await expect(secret).toHaveAttribute('type', 'password');
+  await expect(secret).toHaveAttribute('autocomplete', 'off');
+  await expect(drawer.getByText(/curl/i)).toHaveCount(0);
   const continueInSlack = drawer.getByRole('button', { name: 'Continue in Slack' });
   await drawer.getByText('Paste the Client ID and Client Secret.', { exact: true }).waitFor();
-  assert.equal(await continueInSlack.isDisabled(), true);
+  await expect(continueInSlack).toBeDisabled();
   // The webhook URL's way drops what was typed for the app's, and the app's way what was pasted.
   await group.getByLabel('Client ID').fill(SLACK_CLIENT_ID);
   await drawer.getByRole('radio', { name: 'Webhook URL', exact: true }).check();
-  assert.equal(await group.count(), 0);
+  await expect(group).toHaveCount(0);
   await drawer.getByLabel('Slack webhook URL').fill('https://hooks.slack.com/services/T000/B000/SwitchedUrl');
   await drawer.getByRole('radio', { name: 'Slack app', exact: true }).check();
-  assert.equal(await group.getByLabel('Client ID').inputValue(), '');
+  await expect(group.getByLabel('Client ID')).toHaveValue('');
   await drawer.getByRole('radio', { name: 'Webhook URL', exact: true }).check();
-  assert.equal(await drawer.getByLabel('Slack webhook URL').inputValue(), '');
+  await expect(drawer.getByLabel('Slack webhook URL')).toHaveValue('');
   await drawer.getByRole('radio', { name: 'Slack app', exact: true }).check();
   await fillSlackCredentials(group);
   // Refused: said in the drawer, which keeps the credentials, and Slack is not opened.
   await continueInSlack.click();
   await drawer.getByRole('alert').filter({ hasText: 'The gateway could not reach its access store. Try again in a moment.' }).waitFor();
   assert.deepEqual(slackRoutes(slack.sent), ['app']);
-  assert.equal(await group.getByLabel('Client ID').inputValue(), SLACK_CLIENT_ID);
+  await expect(group.getByLabel('Client ID')).toHaveValue(SLACK_CLIENT_ID);
   await shot(page, 'um-13-connect-slack-app');
   // Again: connected, then Slack is opened with what the drawer chose, and sends the tab back.
   await continueInSlack.click();
@@ -961,7 +969,7 @@ test('alerts: the first Create Slack connection takes a Slack app\'s credentials
   ]);
   assert.deepEqual(slack.sent[2].body, { enabled: true, filter: { minThreshold: 1, workspaceIds: null, perKeyDefaults: false } }, 'start takes the connection\'s settings, and no credentials');
   assert.equal(secretAtStart, false, 'the Client Secret is not on the page');
-  assert.ok(!(await page.evaluate(() => JSON.stringify({ ...sessionStorage }) + location.href)).includes(SLACK_CLIENT_SECRET), 'nor in the tab or its address');
+  await expect.poll(async () => !(await page.evaluate(() => JSON.stringify({ ...sessionStorage }) + location.href)).includes(SLACK_CLIENT_SECRET), 'nor in the tab or its address').toBeTruthy();
 });
 
 test('alerts: a Slack app another administrator connected first is the one Continue in Slack goes on with, once it is chosen again', async ({ t }) => {
@@ -1025,11 +1033,11 @@ test('alerts: the Slack app card replaces the credentials and disconnects the ap
   const drawer = page.getByRole('dialog', { name: 'Connect a Slack app' });
   // Its credentials alone: no way to choose, and no webhook URL.
   await drawer.getByRole('link', { name: 'Create the Slack app ↗' }).waitFor();
-  assert.equal(await drawer.getByRole('radio').count(), 0);
-  assert.equal(await drawer.getByLabel('Slack webhook URL').count(), 0);
+  await expect(drawer.getByRole('radio')).toHaveCount(0);
+  await expect(drawer.getByLabel('Slack webhook URL')).toHaveCount(0);
   const connect = drawer.getByRole('button', { name: 'Connect', exact: true });
   await drawer.getByText('Paste the Client ID and Client Secret.', { exact: true }).waitFor();
-  assert.equal(await connect.isDisabled(), true);
+  await expect(connect).toBeDisabled();
   await fillSlackCredentials(drawer);
   await connect.click();
   await drawer.waitFor({ state: 'detached' });
@@ -1075,7 +1083,7 @@ test('alerts: a Slack app connected by Continue in Slack is the drawer\'s though
   await drawer.getByRole('alert').filter({ hasText: 'This gateway already has 10 connections, the most it keeps, so no connection was created. Delete one to create another.' }).waitFor();
   assert.deepEqual(slackRoutes(slack.sent), ['app', 'installs']);
   // Whatever the settings say, the drawer goes on with the app it connected, asking for no credentials again.
-  assert.equal(await group.count(), 0);
+  await expect(group).toHaveCount(0);
   await drawer.getByRole('button', { name: 'Continue in Slack', disabled: false }).waitFor();
   await drawer.getByRole('button', { name: 'Cancel' }).click();
   await drawer.waitFor({ state: 'detached' });
@@ -1106,7 +1114,7 @@ test('alerts: connecting whose answer never arrives says so and opens nothing, a
   // The settings read again a moment later show the app, so the drawer asks for no credentials, and says so in place of what it could not tell; nothing opened Slack meanwhile.
   await group.waitFor({ state: 'detached', timeout: 15_000 });
   await drawer.getByRole('status').filter({ hasText: 'A Slack app is connected now. Choose Continue in Slack to pick the Slack channel.' }).waitFor();
-  assert.equal(await drawer.getByRole('alert').filter({ hasText: 'cannot tell whether the Slack app was connected' }).count(), 0);
+  await expect(drawer.getByRole('alert').filter({ hasText: 'cannot tell whether the Slack app was connected' })).toHaveCount(0);
   assert.deepEqual(slackRoutes(slack.sent), ['app']);
   await drawer.getByRole('button', { name: 'Continue in Slack' }).click();
   await page.getByRole('alert').filter({ hasText: 'You cancelled in Slack. Nothing was created.' }).waitFor();
@@ -1142,6 +1150,6 @@ test('alerts: a start that finds no Slack app right after Continue in Slack conn
   await drawer.getByRole('alert').filter({ hasText: 'No Slack app is connected any more, so nothing was created. Connect one to continue.' }).waitFor({ timeout: 15_000 });
   assert.deepEqual(slackRoutes(slack.sent), ['app', 'installs', 'installs']);
   await group.getByLabel('Client ID').waitFor();
-  assert.equal(await group.getByLabel('Client ID').inputValue(), '', 'the credentials sent went with the app');
+  await expect(group.getByLabel('Client ID'), 'the credentials sent went with the app').toHaveValue('');
   await drawer.getByRole('button', { name: 'Continue in Slack', disabled: true }).waitFor();
 });

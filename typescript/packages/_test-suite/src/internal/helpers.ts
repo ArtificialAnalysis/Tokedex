@@ -118,13 +118,6 @@ export function sseResponse(body: string): Response {
 // RequestContext has no per-request override (see the DELIBERATELY ABSENT
 // note on RequestContext in @tokedex/core, and the
 // tokedex/no-request-context-fetch lint rule that enforces it).
-//
-// The parameter used to exist and was retained, unused, when the field was
-// removed — which kept 22 call sites passing a dead argument that still
-// compiled and still read as deliberate. A vestigial parameter is the same trap
-// as a vestigial field, one level up: it makes stale callers invisible instead
-// of forcing them to change. Return type is the real RequestContext rather than
-// a hand-mirrored shape, so it cannot drift from the contract again.
 export function makeCtx(): RequestContext {
   return { signal: new AbortController().signal };
 }

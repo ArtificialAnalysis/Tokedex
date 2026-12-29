@@ -1,5 +1,5 @@
 {
-  "note": "Observability read-API (/observability/v1/*) DTO conformance golden for the DASH0 contract. Each `response` is the exact wire shape a conformant gateway must serialize; capture-off responses omit request/response/message/data entirely (their absence is the \"capture off\" signal), while the bounded SpanError structured fields and requestSummary are always present. Generated from the TypeScript canonical contract in packages/_test-suite/src/export-conformance.ts (typed against packages/gateway-dashboard/src/observability-dto.ts).",
+  "note": "Observability read-API (/observability/v1/*) DTO conformance golden for the DASH0 contract. Each `response` is the exact wire shape a conformant gateway must serialize; capture-off responses omit request/response/message/data entirely (their absence is the \"capture off\" signal), while the bounded SpanError structured fields and requestSummary are always present. Generated from the TypeScript canonical contract in packages/_test-suite/src/export-conformance.ts (typed against packages/ports/src/observability-dto.ts).",
   "apiVersion": "v1",
   "listEnvelope": {
     "object": "list",

@@ -17,7 +17,8 @@ import type { StoreState } from '../../config/store-state.js';
 import type { RequestLogEntry } from '../../logging/logger.js';
 import { testEnv } from '../../test-env.fixtures.js';
 import type { SourceRecord } from '../../observability/request-context.js';
-import { createCompiledGatewayApp, TRUST_HEADER } from '../app.js';
+import { createCompiledGatewayApp } from '../app.js';
+import { TRUST_HEADER } from '../app/response-headers.js';
 import { createCompiledGatewayDepsFromStore } from '../from-store.js';
 import { compiledOpenAiChatBinding, compiledResponsesBinding, compiledAnthropicMessagesBinding } from '../standard-bindings.js';
 import { narrowOperatorDeclarations } from './declarations.js';
@@ -133,6 +134,35 @@ test('a declared text-only operator endpoint refuses public image requests witho
   }
 });
 
+
+test('a server that needs a session is sent the gateway\'s own ID for it, and other servers are sent none', async () => {
+  const host = await upstream();
+  const server = { baseUrl: `http://vllm.test:${host.port}`, upstreamModelId: 'invented-upstream' };
+  const { app, operator, named } = gateway(host.port, [{ ...server, publicModelId: 'sessioned', sessionHeader: 'x-opencode-session' }, { ...server, publicModelId: 'plain' }]);
+  const sent = async (content: string, headers: Record<string, string> = {}, model = 'sessioned', token = 'master') => {
+    const response = await app.request(chat(token, { model, messages: [{ role: 'user', content }] }, headers));
+    assert.equal(response.status, 200, await response.text());
+    return host.seen.at(-1)!.headers;
+  };
+  try {
+    for (const name of ['x-opencode-session', 'x-claude-code-session-id', 'x-session-id']) {
+      const first = await sent('first turn', { [name]: 'client-session' });
+      assert.match(String(first['x-opencode-session']), /^ses_[0-9a-f]{32}$/, name);
+      assert.doesNotMatch(JSON.stringify(first), /client-session/, 'the client\'s own ID stays in the gateway');
+      assert.equal((await sent('a later turn', { [name]: 'client-session' }))['x-opencode-session'], first['x-opencode-session'], name);
+      assert.notEqual((await sent('first turn', { [name]: 'another-session' }))['x-opencode-session'], first['x-opencode-session'], name);
+      assert.notEqual((await sent('first turn', { [name]: 'client-session' }, 'sessioned', named))['x-opencode-session'], first['x-opencode-session'], 'two keys never share a session');
+    }
+    const unnamed = (await sent('hello'))['x-opencode-session'];
+    assert.match(String(unnamed), /^ses_[0-9a-f]{32}$/);
+    assert.equal((await sent('hello'))['x-opencode-session'], unnamed);
+    assert.notEqual((await sent('goodbye'))['x-opencode-session'], unnamed);
+    assert.equal((await sent('hello', { 'x-opencode-session': 'client-session' }, 'plain'))['x-opencode-session'], undefined);
+  } finally {
+    await operator.close();
+    await host.close();
+  }
+});
 
 test('an operator model is never reachable across dialects or by a key that does not name it', async () => {
   const host = await upstream();
@@ -343,6 +373,7 @@ test('each native ingress serves history, streaming, tools and local Responses c
   const { app, operator, named } = gateway(port, protocols.map((protocol, index) => ({
     publicModelId: `native-${index}`, baseUrl: `http://vllm.test:${port}`, upstreamModelId: 'same-invented-upstream', protocol,
     ...(index === 2 ? { messages: { apiVersion: '2023-06-01', maxOutputTokens: 128 } } : { credential: { environment: 'AA_OPERATOR_KEY_VLLM' } }),
+    headers: { 'User-Agent': 'example-gateway/1.0' }, sessionHeader: 'x-upstream-session',
   })));
   const post = (index: number, body: Record<string, unknown>, headers: Record<string, string> = {}, signal?: AbortSignal) => app.request(new Request(`http://gateway.test${paths[index]}`, {
     method: 'POST', headers: { authorization: 'Bearer master', 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
@@ -384,7 +415,10 @@ test('each native ingress serves history, streaming, tools and local Responses c
       assert.match(await completed.text(), /synthetic reply/);
       assert.equal(seen.filter((entry) => entry.path === paths[index]).length, 4, 'exactly four upstream attempts, without fallback or retries');
     }
+    assert.equal(new Set(seen.map((entry) => entry.headers['x-upstream-session'])).size, 1, 'every turn of one conversation names one session');
     for (const entry of seen) {
+      assert.match(String(entry.headers['x-upstream-session']), /^ses_[0-9a-f]{32}$/);
+      assert.equal(entry.headers['user-agent'], 'example-gateway/1.0');
       assert.equal(entry.body['model'], 'same-invented-upstream');
       assert.equal(entry.headers['anthropic-beta'], undefined);
       if (entry.path === paths[1]) assert.equal(entry.body['store'], false);

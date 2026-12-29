@@ -40,98 +40,30 @@
         }
       },
       "response": {
-        "status": 200,
+        "status": 422,
         "headers": {
-          "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "databricks-messages--system.ai.glm-5-4--default",
-          "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "system.ai.glm-5-4",
-          "x-tokedex-provider": "databricks",
-          "x-tokedex-strategy": "routing.single.v1"
+          "content-type": "application/json"
         },
         "body": {
-          "id": "$identity-0",
-          "type": "message",
-          "role": "assistant",
-          "model": "z-ai/glm-5.4",
-          "content": [
-            {
-              "type": "text",
-              "text": "ready λ"
-            }
-          ],
-          "stop_reason": "end_turn",
-          "stop_sequence": null,
-          "usage": {
-            "input_tokens": 3,
-            "output_tokens": 2
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request cannot be represented by this deployment without losing required state: $.output_config.format.schema, $; Choose a provider that enforces JSON schemas or remove the schema."
           }
         }
       }
     }
   ],
-  "upstream": [
-    {
-      "method": "POST",
-      "url": "https://fixture-tenant.cloud.databricks.com/ai-gateway/anthropic/v1/messages",
-      "body": {
-        "model": "system.ai.glm-5-4",
-        "messages": [
-          {
-            "role": "user",
-            "content": "Ready?"
-          }
-        ],
-        "max_tokens": 4096,
-        "output_config": {
-          "format": {
-            "type": "json_schema",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "ready": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "ready"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "effort": "max"
-        }
-      },
-      "headers": {
-        "content-type": "application/json"
-      },
-      "headerNames": [
-        "anthropic-version",
-        "authorization",
-        "content-type"
-      ]
-    }
-  ],
+  "upstream": [],
   "outcome": {
-    "accepted": true,
-    "result": {
-      "content": [
-        {
-          "text": "ready λ",
-          "type": "text"
-        }
-      ],
-      "id": "$identity-0",
-      "model": "z-ai/glm-5.4",
-      "role": "assistant",
-      "stop_reason": "end_turn",
-      "stop_sequence": null,
-      "type": "message",
-      "usage": {
-        "input_tokens": 3,
-        "output_tokens": 2
-      }
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request cannot be represented by this deployment without losing required state: $.output_config.format.schema, $; Choose a provider that enforces JSON schemas or remove the schema."
     }
   },
-  "caseDigest": "d72e92f2105c674c7e5688609c1d66652887e018f148bf84e68ae0e087489426"
+  "caseDigest": "8d6337f19937df8ddfc953e2d784c0299957de2feee2a62e895050c0f7ec9db4"
 }

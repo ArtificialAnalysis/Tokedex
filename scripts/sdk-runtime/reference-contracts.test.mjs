@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'vitest';
-import { chat, createRouter, respond } from '../../typescript/packages/core/dist/index.js';
-import * as ir from '../../typescript/packages/core/dist/ir/index.js';
-import { anthropic } from '../../typescript/packages/providers/anthropic/dist/index.js';
-import { openai } from '../../typescript/packages/providers/openai/dist/index.js';
-import { openAiCompatible } from '../../typescript/packages/providers/openai-compatible/dist/index.js';
-import { prepareDocumentParts } from '../../typescript/packages/core/dist/provider-utils/index.js';
-import { encodeCanonicalResponsesResponse } from '../../typescript/packages/codecs/dist/responses/index.js';
+import { chat, createRouter, respond } from '@tokedex/core';
+import * as ir from '@tokedex/core/ir';
+import { anthropic } from '@tokedex/anthropic';
+import { openai } from '@tokedex/openai';
+import { openAiCompatible } from '@tokedex/openai-compatible';
+import { prepareDocumentParts } from '@tokedex/core/provider-utils';
+import { encodeCanonicalResponsesResponse } from '@tokedex/codecs/responses';
 
 test('secret registries reject foreign references when handles collide', () => {
   const first = ir.createInvocationSecretRegistry(() => 'collision');

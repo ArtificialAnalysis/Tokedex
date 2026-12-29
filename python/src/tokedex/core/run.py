@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 from typing_extensions import TypeAliasType
 
+from tokedex.core._internal.schema_failure import reports_failure
 from tokedex.core._internal.structured_output import (
     OUTPUT_INSTRUCTION,
     parse_run_output,
@@ -56,6 +57,7 @@ __all__ = [
     "OutputRunResult",
     "PlainRunResult",
     "RunCompletedResult",
+    "RunIncompleteResult",
     "RunMaxStepsResult",
     "RunOptions",
     "RunResult",
@@ -66,7 +68,7 @@ __all__ = [
 ]
 
 DEFAULT_MAX_STEPS = 10
-RunTerminationReason = Literal["completed", "max_steps"]
+RunTerminationReason = Literal["completed", "incomplete", "max_steps"]
 TOutput = TypeVar("TOutput", bound=BaseModel)
 
 
@@ -110,6 +112,12 @@ class RunCompletedResult(_RunResultBase):
     termination_reason: Literal["completed"] = "completed"
 
 
+class RunIncompleteResult(_RunResultBase):
+    """The final response is available for inspection but cannot be replayed or parsed."""
+
+    termination_reason: Literal["incomplete"] = "incomplete"
+
+
 class RunMaxStepsResult(_RunResultBase):
     """A run that exhausted its model-call budget before finalization."""
 
@@ -122,10 +130,10 @@ class RunResultWithOutput(RunCompletedResult, Generic[TOutput]):
     output: TOutput
 
 
-PlainRunResult: TypeAlias = RunCompletedResult | RunMaxStepsResult
+PlainRunResult: TypeAlias = RunCompletedResult | RunMaxStepsResult | RunIncompleteResult
 OutputRunResult = TypeAliasType(
     "OutputRunResult",
-    RunResultWithOutput[TOutput] | RunMaxStepsResult,
+    RunResultWithOutput[TOutput] | RunMaxStepsResult | RunIncompleteResult,
     type_params=(TOutput,),
 )
 RunResult: TypeAlias = PlainRunResult
@@ -454,6 +462,8 @@ class RunSession(Generic[TOutput]):
     def append_messages(self) -> None:
         """Append the completed assistant turn and already serialized tool results."""
         assert self.response is not None
+        if reports_failure(self.response.fidelity):
+            return
         self.messages = [
             *self.messages,
             assistant_run_message(self.response),
@@ -463,6 +473,13 @@ class RunSession(Generic[TOutput]):
     def advance(self) -> PlainRunResult | OutputRunResult[TOutput] | None:
         """Finish the run or schedule its next agent/output model call."""
         assert self.response is not None
+        if reports_failure(self.response.fidelity):
+            return RunIncompleteResult(
+                final_response=self.response,
+                steps=self.steps,
+                messages=self.messages,
+                usage=self.usage,
+            )
         if self.phase == "output":
             assert self.output is not None
             return RunResultWithOutput[TOutput](

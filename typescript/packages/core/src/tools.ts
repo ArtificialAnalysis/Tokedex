@@ -1,7 +1,7 @@
 import type { ZodTypeAny, z } from 'zod';
 import type { MaybeAsync } from './internal/hooks.js';
 import { zodToStrictJsonSchema } from './internal/json-schema.js';
-import type { PromptCacheBreakpoint } from './ir/types.js';
+import type { PromptCacheBreakpoint } from './ir/content.js';
 
 // `tool()` factory + canonical ToolDef shape. Replaces the placeholder
 // `ToolDef` in types.ts (which had `parameters: unknown`) with a

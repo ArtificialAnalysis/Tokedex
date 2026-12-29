@@ -63,7 +63,6 @@ import type { CoordinatorActor } from '../../../control-plane/mutation-coordinat
 import { coordinatorActorFor } from '../../coordinator-actor.js';
 import { SUPER_ROLE, mapIdentityClaims, providerMapsGroups } from '../../workspaces/index.js';
 import { inviteRef, credentialRef, type IdentityContext } from '../context.js';
-import { isLastingSuperAssignment } from '../identity-tx.js';
 import { allowedIntents, syncAssignments } from './role-sync.js';
 import { assertInviteUsable, inviteWorkspacesOpen, inviterMayStillIssue } from '../invites.js';
 import { identityLinkUniqueKey, linkFromEntity, normalizeDisplayName, type StoredIdentityLink, type StoredInvite } from '../records.js';
@@ -706,7 +705,7 @@ async function login(input: ProvisionInput): Promise<ProvisionOutcome> {
       return signIn(input, current, 'oidc');
     }
     case 'jit': {
-      const { mapped, intents } = decision;
+      const { intents } = decision;
       const userId = newEntityId('usr', ctx.now());
       let created: UserRecord;
       try {

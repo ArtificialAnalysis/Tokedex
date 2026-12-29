@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "shared-tool-names/cohere-function-then-custom-tool-with-its-name-buffered",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "cohere/command-a",
+          "input": "Reply ready.",
+          "store": false,
+          "max_output_tokens": 64,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "type": "custom",
+              "name": "lookup"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.tools[1].name",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.tools[1].name",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "5c74f7c31f481e4a3bc72940e39d458af3a8bdf92e756f3bd69c632db045ad23"
+}

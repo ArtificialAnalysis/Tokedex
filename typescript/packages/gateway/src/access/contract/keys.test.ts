@@ -454,7 +454,7 @@ describe('who holds a secret', () => {
 
   it('names the person who holds the management key a secret is revealed through, a key re-secreting itself included', () => {
     const fresh = { createdAt: NOW, updatedAt: NOW, secrets: [secret(0, { createdAt: NOW })] };
-    const theirs: KeyWriteActor = { ...(ADMIN_KEY as Extract<KeyWriteActor, { kind: 'principal' }>), revealsTo: USER };
+    const theirs: KeyWriteActor = { ...ADMIN_KEY, revealsTo: USER };
     assert.equal(attempt(undefined, key({ ...fresh, heldBy: heldBy(USER, ADMIN_KEY_ID) }), 'create', theirs), 'ok');
     assert.ok(attempt(undefined, key({ ...fresh, heldBy: heldBy(null, ADMIN_KEY_ID) }), 'create', theirs) instanceof KeyInvariantViolation, 'the key alone is not who was shown the secret');
     const itself = serviceKey({ keyId: ADMIN_KEY_ID, heldBy: heldBy(USER) });

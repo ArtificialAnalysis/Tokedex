@@ -46,51 +46,13 @@
       "fidelity": "strict"
     }
   ],
-  "upstream": [
-    {
-      "json": {
-        "id": "msg_fixture",
-        "type": "message",
-        "role": "assistant",
-        "model": "system.ai.glm-5-4",
-        "content": [
-          {
-            "type": "text",
-            "text": "ready λ"
-          }
-        ],
-        "stop_reason": "end_turn",
-        "stop_sequence": null,
-        "usage": {
-          "input_tokens": 3,
-          "output_tokens": 2
-        }
-      }
-    }
-  ],
+  "upstream": [],
   "expect": {
-    "accepted": true,
-    "dispatches": 1,
-    "upstreamBody": {
-      "output_config": {
-        "format": {
-          "type": "json_schema",
-          "schema": {
-            "type": "object",
-            "properties": {
-              "ready": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "ready"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "effort": "max"
-      }
-    }
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "issuePath": "$.output_config.format.schema",
+    "messageIncludes": "Choose a provider that enforces JSON schemas or remove the schema."
   },
   "generatedClocks": [
     "completed_at",

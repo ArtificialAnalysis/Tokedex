@@ -65,9 +65,9 @@ describe('CLI sign-in', () => {
     assert.equal((await decide(request.userCode, 'approve', page)).status, 200);
     assert.equal((await redeem({ ...request, secret: randomBytes(32).toString('base64url') })).status, 401, 'a wrong proof is refused');
     const [first, second] = await Promise.all([redeem(request), redeem(request)]);
-    const statuses = [first!.status, second!.status].sort();
+    const statuses = [first.status, second.status].sort();
     assert.deepEqual(statuses, [200, 401], 'redeemed exactly once, whoever asks first');
-    const winner = first!.status === 200 ? first! : second!;
+    const winner = first.status === 200 ? first : second;
     const reply = await json(winner);
     const token = String(reply['token']);
     assert.match(token, /^tokedex_mk_/u);

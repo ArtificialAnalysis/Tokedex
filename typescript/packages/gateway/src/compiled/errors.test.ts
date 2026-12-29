@@ -312,7 +312,7 @@ it('an internal error cause names its first in-repo frame and hashes its top fra
     `    at assertVisibleTurn (/srv/app/packages/engine/src/continuation/public-tool-replay.ts:${line}:11)`,
     '    at Hono.dispatch (/srv/app/node_modules/hono/dist/hono-base.js:200:5)',
     `    at async restorePublicToolReplay (file:///srv/app/packages/engine/dist/continuation/public-tool-replay.js:${line + 9}:3)`,
-    '    at new CompiledToolCustody (/srv/app/packages/engine/src/catalogue/compiled-tool-custody.ts:369:20)',
+    '    at new CompiledToolCustody (/srv/app/packages/engine/src/affinity/compiled-tool-custody.ts:369:20)',
     '    at serve (/srv/app/packages/gateway/src/compiled/app.ts:1700:7)',
   ];
   const fakeFrame = 'call_x\n    at secretFunction (/srv/secret/leak.ts:1:1)';

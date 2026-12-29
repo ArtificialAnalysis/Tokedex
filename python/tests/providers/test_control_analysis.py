@@ -38,7 +38,6 @@ Json = dict[str, Any]
             },
             [
                 "$.background",
-                "$.providerOptions.openai",
                 "$.reasoning.budgetTokens",
                 "$.reasoning.summary",
                 "$.reasoning.context",
@@ -46,6 +45,7 @@ Json = dict[str, Any]
                 "$.reasoning.mode",
                 "$.streamOptions.includeObfuscation",
                 "$.streamOptions.includeUsage",
+                "$.providerOptions.openai",
             ],
             id="chat-provider-and-stream-controls",
         ),
@@ -82,10 +82,10 @@ Json = dict[str, Any]
                 "streamOptions": {"includeObfuscation": True},
             },
             [
+                "$.include",
                 "$.reasoning.summary",
                 "$.reasoning.context",
                 "$.reasoning.includeThoughts",
-                "$.include",
                 "$.streamOptions.includeObfuscation",
             ],
             id="messages-reasoning-include-and-stream-controls",
@@ -121,9 +121,9 @@ def test_reviewed_loss_can_degrade_without_weakening_unsupported_controls(
     strict = analysis.analyze_request(request, "strict")
     expected = ["$.reasoning.summary"] if unsupported_control else []
     assert strict["decision"] is None
-    assert [issue["path"] for issue in strict["issues"]] == [*expected, "$.promptCache"]
+    assert [issue["path"] for issue in strict["issues"]] == ["$.promptCache", *expected]
     loss_code = "provider.degradation.openai.prompt_cache_hint_omitted"
-    assert strict["issues"][-1]["code"] == loss_code
+    assert strict["issues"][0]["code"] == loss_code
 
     relaxed = analysis.analyze_request(request, "best_effort")
     assert [issue["path"] for issue in relaxed["issues"]] == expected

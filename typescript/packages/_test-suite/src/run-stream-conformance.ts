@@ -14,7 +14,6 @@ import {
   type RouterErrorData,
   type RunEvent,
   type RunResult,
-  type RunStreamOptions,
   type RunStep,
 } from '../../core/src/index.js';
 import type { RunVectorTool } from './run-conformance.js';

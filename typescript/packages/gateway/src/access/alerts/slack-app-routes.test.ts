@@ -19,7 +19,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll as after, beforeAll as before, describe, it, vi, onTestFinished } from 'vitest';
-import type { TestContext } from 'vitest';
 import { InMemoryKeyWrapper } from '@tokedex/credential-envelope';
 import { SLACK_CREATE_APP_PREFIX } from '@tokedex/gateway-dashboard/alert-slack-install-codes';
 import type { AccessStore, StoredEntity } from '@tokedex/ports';
@@ -320,7 +319,7 @@ describe('the Slack app: a record this build cannot read', () => {
   }
 
   /** A gateway that stored an app it can no longer read, beside that app's sealed record. */
-  function unreadable(t: TestContext): Promise<AccessHarness> {
+  function unreadable(): Promise<AccessHarness> {
     // The model says once that it cannot read the app; that warning is the limits suite's to pin.
     // node:test restored a case's `t.mock` replacements when the case ended.
     onTestFinished(() => { vi.restoreAllMocks(); });
@@ -337,8 +336,8 @@ describe('the Slack app: a record this build cannot read', () => {
 
 
 
-  it('refuses a connect with If-None-Match: * over it, so a connect never replaces an app a newer build connected', async (t) => {
-    const harness = await unreadable(t);
+  it('refuses a connect with If-None-Match: * over it, so a connect never replaces an app a newer build connected', async () => {
+    const harness = await unreadable();
     try {
       const kept = await storedApp(harness);
       const before = (await committed(harness)).length;
@@ -351,7 +350,7 @@ describe('the Slack app: a record this build cannot read', () => {
     }
   });
 
-  it('refuses a connect, or new credentials, that read no app but find one it cannot read when they commit', async (t) => {
+  it('refuses a connect, or new credentials, that read no app but find one it cannot read when they commit', async () => {
     // node:test restored a case's `t.mock` replacements when the case ended.
     onTestFinished(() => { vi.restoreAllMocks(); });
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);

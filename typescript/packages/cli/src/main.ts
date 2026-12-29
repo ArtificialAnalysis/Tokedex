@@ -7,7 +7,7 @@ import { humanHelp, machineHelp } from './help.js';
 import { parseCommand } from './parser.js';
 import type { ParsedCommand } from './parser.js';
 import { commandSchema, optionsFor, publicSchema, walkCommands } from './schema.js';
-import type { OutputField } from './schema.js';
+import type { OutputField } from './schema/types.js';
 import { authStatus } from './auth-status.js';
 import { authLogin, authLogout } from './auth.js';
 import { runGateway } from './gateway-run.js';

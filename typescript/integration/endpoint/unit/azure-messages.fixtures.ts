@@ -15,7 +15,7 @@ import {
 import assert from "node:assert/strict";
 import { createEngine } from "@tokedex/engine";
 import { createInMemoryContinuationLeaseStore } from "@tokedex/core/ir";
-import { testStaticAuthentication } from "../../../packages/engine/src/catalogue/compiled-authentication.fixtures.js";
+import { testStaticAuthentication } from "../../../packages/engine/src/compiled-authentication.fixtures.js";
 import type { Fixture } from "@tokedex/llm-replay";
 
 export const syntheticAzureMessagesResponse = {

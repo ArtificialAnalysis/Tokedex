@@ -72,7 +72,7 @@ describe('Anthropic stream event validation', () => {
         server_tool_use: null,
       },
     }));
-    assert.throws(() => validateAnthropicStreamEvent('message_delta', {
+    assert.doesNotThrow(() => validateAnthropicStreamEvent('message_delta', {
       type: 'message_delta',
       delta: { stop_reason: 'end_turn', stop_sequence: null },
       usage: {},

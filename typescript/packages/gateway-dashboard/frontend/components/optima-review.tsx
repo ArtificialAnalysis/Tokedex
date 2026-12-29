@@ -58,8 +58,10 @@ export function OptimaAction(props: Review) {
 function OptimaReview({ review, close }: { review: Review; close: () => void }) {
   const { authSignal, ready } = useGateway();
   const workspace = useWorkspaceScope()?.id;
-  const [owner] = useState({ authSignal, workspace });
-  const current = owner.authSignal === authSignal && owner.workspace === workspace && ready;
+  const [owner, setOwner] = useState({ authSignal, workspace });
+  // One opened before the page has read which workspace it shows belongs to that workspace.
+  if (!owner.workspace && workspace) setOwner({ ...owner, workspace });
+  const current = owner.authSignal === authSignal && (!owner.workspace || owner.workspace === workspace) && ready;
   useEffect(() => {
     if (!current || authSignal.aborted) return close();
     authSignal.addEventListener('abort', close);

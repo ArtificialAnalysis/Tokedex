@@ -24,6 +24,7 @@
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "upstage-responses--solar-mini-4-5--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"upstage:responses\"}",
           "x-tokedex-model": "solar-mini-4-5",
           "x-tokedex-provider": "upstage",
           "x-tokedex-strategy": "routing.single.v1"

@@ -23,7 +23,7 @@ import type { StoreState } from '../config/store-state.js';
 import { providerConfigurations, readProviderSetting } from './provider-configuration.js';
 import { workloadIdentityBindingCredentials } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { companionReferences, workloadIdentityRefusal, workloadIdentityUse } from '@tokedex/core/provider-utils';
-import { identitySourcesFromEnv } from '../runtime/identity-sources.js';
+import { identitySourcesFromEnv } from './identity-sources.js';
 
 /**
  * A value the installed compiled catalogue binds for a provider: its key, a

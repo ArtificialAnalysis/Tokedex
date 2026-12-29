@@ -19,7 +19,6 @@ import { compiledWire } from "../mock/providers.ts";
 import { FABLE_RECORD_MODEL } from "../matrix/fable-record-cells.ts";
 import {
   FAST_MEMBER_RECORD_MODELS,
-  LIVE_MEMBER_MODELS,
   LIVE_RECORD_MODELS,
   XAI_RECORD_MODEL,
   XAI_RECORD_SCOPES,
@@ -52,7 +51,6 @@ const PINNED_MODELS: readonly {
     models: CONTINUATION_LOSS_STATE_MODELS,
   },
   { list: "LIVE_RECORD_MODELS", models: Object.values(LIVE_RECORD_MODELS) },
-  { list: "LIVE_MEMBER_MODELS", models: Object.values(LIVE_MEMBER_MODELS) },
   {
     list: "FAST_MEMBER_RECORD_MODELS",
     models: Object.values(FAST_MEMBER_RECORD_MODELS),

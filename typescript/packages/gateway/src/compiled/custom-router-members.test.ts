@@ -8,16 +8,25 @@ import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { mintVirtualKey } from '../auth/virtual-key-verifier.js';
 import type { StoreState } from '../config/store-state.js';
 import { createInMemoryContinuationLeaseStore, type ContinuationLeaseStore } from '@tokedex/core/ir';
+import { staticRequestAuthorizer } from '@tokedex/core/provider-utils';
+import { installedProviderHostedTemplate, providerHostedProtocols, providerHostedTemplate } from '@tokedex/custom-models';
+import { getAdapterRegistrySnapshot, getBehaviorContractRegistrySnapshot, getProjectionContractRegistrySnapshot, getRoutingStrategyRegistrySnapshot } from '@tokedex/provider-runtime-assets/compiled-authority';
+import { getInstalledRuntime } from '@tokedex/provider-runtime-assets/installed-runtime';
+import { resolveAuthProfile } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { testEnv } from '../test-env.fixtures.js';
 import { createAdminAddressManager, type AdminAddressChange } from './admin-addresses.js';
 import { compactAdminAuthority } from './admin-authoring.fixtures.js';
 import { narrowAdminModelGroup } from './admin-configuration.js';
 import { createAdminCustomModelManager } from './admin-custom-models.js';
 import { initializeAdminState, resolveAdminState } from './admin-lifecycle.js';
-import { createCompiledGatewayApp, TRUST_HEADER } from './app.js';
+import { createCompiledGatewayApp } from './app.js';
+import { TRUST_HEADER } from './app/response-headers.js';
 import { compileStoredAuthoring } from './authoring.js';
 import { createCompiledGatewayDepsFromStore } from './from-store.js';
+import { narrowOperatorDeclarations } from './operator/declarations.js';
 import { finishOperatorQualification, operatorDeclarationRevision, startOperatorQualification } from './operator/qualification-state.js';
+import { createOperatorServing } from './operator/serving.js';
+import { compiledOpenAiChatBinding, compiledResponsesBinding } from './standard-bindings.js';
 
 const ENV = testEnv({ OPENAI_API_KEY: 'router-openai-placeholder', ANTHROPIC_API_KEY: 'router-anthropic-placeholder', TOKEDEX_OBSERVABILITY: '0' });
 const MASTER = 'router-master';
@@ -145,7 +154,7 @@ function gateway(state: StoreState, fetchImpl: typeof fetch, operator?: (deps: D
     return { status: response.status, headers: response.headers, text: await response.text() };
   };
   const customStatus = () => runtime.inventoryView().model_groups.find((row) => row.publicModelId === ROUTER)?.clientDialects[0]?.customMembers;
-  return { chat, runtime, customStatus, close: () => runtime.close() };
+  return { app, chat, runtime, customStatus, close: () => runtime.close() };
 }
 
 const errorOf = (run: () => unknown): string => {
@@ -263,6 +272,141 @@ describe('custom models as router members', () => {
     }
   });
 
+
+  describe('a custom member hosted on a catalogue provider', () => {
+    const GEMINI = 'google.generate-content';
+    const MESSAGES = 'anthropic.messages';
+    type Protocol = typeof CHAT | typeof RESPONSES | typeof MESSAGES | typeof GEMINI;
+    const tools = [{ type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: { city: { type: 'string' } } } } }];
+
+    const gemini = (parts: readonly unknown[]) => ({ responseId: 'gemini-hosted', usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 2, totalTokenCount: 5 },
+      candidates: [{ index: 0, finishReason: 'STOP', content: { role: 'model', parts } }] });
+    const REPLIES: Readonly<Record<Protocol, (text: string) => unknown>> = {
+      [CHAT]: (text) => ({ id: 'chatcmpl-hosted', object: 'chat.completion', created: 1, model: CUSTOM_UPSTREAM,
+        choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: text } }], usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 } }),
+      [RESPONSES]: (text) => ({ id: 'resp_hosted', object: 'response', created_at: 1, model: CUSTOM_UPSTREAM, status: 'completed',
+        output: [{ id: 'msg_hosted', type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text, annotations: [] }] }],
+        usage: { input_tokens: 3, output_tokens: 2, total_tokens: 5 } }),
+      [MESSAGES]: (text) => ({ id: 'msg_hosted', type: 'message', role: 'assistant', model: CUSTOM_UPSTREAM,
+        content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 3, output_tokens: 2 } }),
+      [GEMINI]: (text) => gemini([{ text }]),
+    };
+    const sse = (...events: readonly unknown[]) => new Response(events.map((event) => `data: ${typeof event === 'string' ? event : JSON.stringify(event)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
+    const chatStream = (text: string) => {
+      const chunk = (choices: readonly unknown[], extra = {}) => ({ id: 'chatcmpl-hosted', object: 'chat.completion.chunk', created: 1, model: CUSTOM_UPSTREAM, choices, ...extra });
+      return sse(chunk([{ index: 0, delta: { role: 'assistant', content: text }, finish_reason: null }]), chunk([{ index: 0, delta: {}, finish_reason: 'stop' }]),
+        chunk([], { usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 } }), '[DONE]');
+    };
+
+    /** A gateway whose router tries the hosted custom model first; `reply` answers its calls by index. */
+    function hostedGateway(protocol: Protocol, reply: (index: number) => Response, keys: readonly string[] = ['provider-placeholder']) {
+      const deployments = getInstalledRuntime().compiled.deployments;
+      const provider = [...new Set(deployments.map((deployment) => deployment.providerId))].sort().find((providerId) => (
+        providerHostedProtocols(deployments, providerId).includes(protocol) && providerHostedTemplate(deployments, providerId, protocol).deployment.slots === undefined));
+      assert.ok(provider !== undefined);
+      const sent: string[] = [];
+      const reviewedFetch: typeof fetch = async (_input, init) => {
+        sent.push(String(init?.body));
+        return reply(sent.length - 1);
+      };
+      const declared = { publicModelId: CUSTOM, provider, upstreamModelId: CUSTOM_UPSTREAM, protocol };
+      const authorizer = (key: string) => {
+        const profile = resolveAuthProfile(installedProviderHostedTemplate(provider, protocol).operation);
+        assert.ok(profile.type === 'api-key' || profile.type === 'bearer');
+        return staticRequestAuthorizer(profile, () => key);
+      };
+      const operator = createOperatorServing({
+        models: narrowOperatorDeclarations([declared], { policy: POLICY, reservedCredentialNames: new Set(), custody: false, providerCredential: () => undefined }),
+        reviewedAddresses: [],
+        bindings: [compiledOpenAiChatBinding(), compiledResponsesBinding()],
+        snapshots: {
+          adapterRegistry: getAdapterRegistrySnapshot(), projectionContractRegistry: getProjectionContractRegistrySnapshot(),
+          routingStrategyRegistry: getRoutingStrategyRegistrySnapshot(), behaviorContractRegistry: getBehaviorContractRegistrySnapshot(),
+        },
+        credentials: { reserved: new Set(), state: undefined, baseEnv: ENV },
+        providerAuthentication: () => ({
+          isReady: () => true,
+          resolve: () => authorizer(keys[0]!),
+          ...(keys.length === 1 ? {} : { candidates: () => ({ strategy: 'fill-first' as const, pooled: true, candidates: keys.map((key) => ({
+            candidateId: key, origin: 'global' as const, enabled: true as const, healthGeneration: 0, authorizer: () => authorizer(key),
+          })) }) }),
+        }),
+        ...(keys.length === 1 ? {} : { pooledCredentials: new Set([installedProviderHostedTemplate(provider, protocol).deployment.credentialResolverRef.reference]) }),
+        egress: { policy: POLICY, reviewedFetch },
+      });
+      const base = initializeAdminState({ config: {
+        server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier(MASTER, ENV) },
+        virtualKeys: [{ ...named.entry, allowedModels: [ROUTER, CUSTOM] }],
+      } }, installed, undefined, [declared]);
+      const saved = addresses.putModelGroup(base, ROUTER, router([customMember, { sourceGroupIds: { [CHAT]: CATALOGUE_CHAT, [RESPONSES]: CATALOGUE_RESPONSES } }]));
+      const catalogue = catalogueUpstream();
+      const host = gateway(addresses.editAddresses(saved, [pointAt(ROUTER), pointAt(ROUTER, RESPONSES)]), catalogue.fetchImpl, () => operator);
+      return { host, sent, catalogue };
+    }
+
+    for (const stream of [false, true]) {
+      it(`hands a Gemini model its signed tool call back when the caller answers it, stream=${stream}`, async () => {
+        const call = gemini([{ functionCall: { name: 'lookup', args: { city: 'Paris' } }, thoughtSignature: 'SIG_GEMINI==' }]);
+        const { host, sent, catalogue } = hostedGateway(GEMINI, (index) => {
+          const body = index === 0 ? call : REPLIES[GEMINI]('second answer');
+          return stream ? sse(body) : Response.json(body);
+        });
+        try {
+          const first = await host.chat(named.token, ROUTER, { tools, stream });
+          assert.equal(first.status, 200, first.text);
+          const id = /tokedex_public_tool_[0-9a-f-]{36}_0/u.exec(first.text)?.[0];
+          assert.ok(id !== undefined, first.text);
+          const second = await host.chat(named.token, ROUTER, { tools, stream, messages: [
+            { role: 'user', content: 'ping' },
+            { role: 'assistant', content: null, tool_calls: [{ id, type: 'function', function: { name: 'lookup', arguments: '{"city":"Paris"}' } }] },
+            { role: 'tool', tool_call_id: id, content: 'sunny' },
+          ] });
+          assert.equal(second.status, 200, second.text);
+          assert.match(second.text, /second answer/);
+          assert.equal(sent.length, 2);
+          assert.match(sent[1]!, /SIG_GEMINI==/);
+          assert.deepEqual(catalogue.seen, []);
+        } finally {
+          await host.close();
+        }
+      });
+
+    }
+
+    for (const { protocol, stream = false, model = ROUTER, keys } of [
+      { protocol: CHAT }, { protocol: MESSAGES }, { protocol: GEMINI }, { protocol: CHAT, stream: true }, { protocol: GEMINI, stream: true },
+      // A provider key pool: the stored turn names the key that served it.
+      ...[ROUTER, CUSTOM].flatMap((name) => [false, true].map((streamed) => ({ protocol: GEMINI, stream: streamed, model: name, keys: ['key-one', 'key-two'] } as const))),
+    ] satisfies readonly { readonly protocol: Protocol; readonly stream?: boolean; readonly model?: string; readonly keys?: readonly string[] }[]) {
+      it(`continues a stored Responses turn by previous_response_id, ${protocol}, model=${model}, stream=${stream}, keys=${keys?.length ?? 1}`, async () => {
+        const { host, sent, catalogue } = hostedGateway(protocol, (index) => {
+          const text = index === 0 ? 'first answer' : 'second answer';
+          return !stream ? Response.json(REPLIES[protocol](text)) : protocol === CHAT ? chatStream(text) : sse(REPLIES[protocol](text));
+        }, keys);
+        const respond = async (body: Record<string, unknown>) => {
+          const response = await host.app.request(new Request('http://gateway.test/v1/responses', {
+            method: 'POST', headers: { authorization: `Bearer ${named.token}`, 'content-type': 'application/json' },
+            body: JSON.stringify({ model, max_output_tokens: 256, stream, ...body }),
+          }));
+          return { status: response.status, text: await response.text() };
+        };
+        try {
+          const first = await respond({ input: 'ping' });
+          assert.equal(first.status, 200, first.text);
+          const id = /"id":"(resp_[^"]+)"/u.exec(first.text)?.[1];
+          assert.ok(id !== undefined, first.text);
+          const second = await respond({ input: 'again', previous_response_id: id });
+          assert.equal(second.status, 200, second.text);
+          assert.match(second.text, /second answer/);
+          assert.equal(sent.length, 2);
+          assert.match(sent[1]!, /first answer/);
+          assert.deepEqual(catalogue.seen, []);
+        } finally {
+          await host.close();
+        }
+      });
+    }
+  });
 
   it('reaches the custom member only for a key that names it', async () => {
     const custom = await customUpstream();

@@ -34,6 +34,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "google-generate-content--gemini-3.1-pro-preview--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.google.image_detail_omitted\",\"path\":\"$.input\",\"feature\":\"image detail\",\"action\":\"omit\",\"source\":\"image.detail\",\"target\":\"provider_default\",\"reason\":\"No image detail level is sent to Gemini, so the provider chooses the resolution.\",\"providerProfileId\":\"google:ai-studio:gemini\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"google:ai-studio:gemini\"}",
           "x-tokedex-model": "gemini-3.1-pro-preview",
           "x-tokedex-provider": "google",
           "x-tokedex-strategy": "routing.single.v1"

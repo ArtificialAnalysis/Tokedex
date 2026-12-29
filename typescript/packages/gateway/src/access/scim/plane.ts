@@ -86,7 +86,7 @@ export interface ScimPlane {
 
 type ScimEnv = { Variables: { scimProvider: ScimProvider } };
 
-function scimJson(c: Context, body: unknown, status: 200 | 201 = 200, headers: Record<string, string> = {}): Response {
+function scimJson(body: unknown, status: 200 | 201 = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': SCIM_CONTENT_TYPE, 'cache-control': 'no-store', ...headers } });
 }
 
@@ -273,10 +273,10 @@ export function createScimPlane(options: ScimPlaneOptions): ScimPlane {
     });
   }
 
-  app.get('/v2/:providerId/ServiceProviderConfig', handle('read', (c, provider) => scimJson(c, { ...SERVICE_PROVIDER_CONFIG, meta: { resourceType: 'ServiceProviderConfig', location: `${base(c, provider)}/ServiceProviderConfig` } })));
+  app.get('/v2/:providerId/ServiceProviderConfig', handle('read', (c, provider) => scimJson({ ...SERVICE_PROVIDER_CONFIG, meta: { resourceType: 'ServiceProviderConfig', location: `${base(c, provider)}/ServiceProviderConfig` } })));
   app.get('/v2/:providerId/ResourceTypes', handle('read', (c, provider) => {
     const types = provider.scim.groups === null ? [USER_RESOURCE_TYPE] : [USER_RESOURCE_TYPE, GROUP_RESOURCE_TYPE];
-    return scimJson(c, {
+    return scimJson({
       schemas: [SCHEMA_LIST],
       totalResults: types.length,
       startIndex: 1,
@@ -284,9 +284,9 @@ export function createScimPlane(options: ScimPlaneOptions): ScimPlane {
       Resources: types.map((type) => ({ ...type, meta: { resourceType: 'ResourceType', location: `${base(c, provider)}/ResourceTypes/${type.id}` } })),
     });
   }));
-  app.get('/v2/:providerId/Schemas', handle('read', (c, provider) => {
+  app.get('/v2/:providerId/Schemas', handle('read', (_c, provider) => {
     const schemas = provider.scim.groups === null ? [USER_SCHEMA] : [USER_SCHEMA, GROUP_SCHEMA];
-    return scimJson(c, { schemas: [SCHEMA_LIST], totalResults: schemas.length, startIndex: 1, itemsPerPage: schemas.length, Resources: schemas });
+    return scimJson({ schemas: [SCHEMA_LIST], totalResults: schemas.length, startIndex: 1, itemsPerPage: schemas.length, Resources: schemas });
   }));
 
   app.get('/v2/:providerId/Users', handle('read', (c, provider) => {
@@ -296,7 +296,7 @@ export function createScimPlane(options: ScimPlaneOptions): ScimPlane {
     const matched = liveRecords(provider).filter((record) => filter.every((clause) => (clause.attribute === 'userName'
       ? record.userName.toLowerCase() === clause.value.toLowerCase()
       : record.externalId === clause.value)));
-    return scimJson(c, listResponse(matched, parseWindow(query), (record) => render(c, provider, record)));
+    return scimJson(listResponse(matched, parseWindow(query), (record) => render(c, provider, record)));
   }));
 
   app.post('/v2/:providerId/Users', handle('create', async (c, provider) => {
@@ -304,7 +304,7 @@ export function createScimPlane(options: ScimPlaneOptions): ScimPlane {
     const id = newScimUserId(Date.now());
     const record = await push(provider, 'scim_user.create', id, ['provisioning', 'status', 'displayName'], (tx) => planCreate(tx, provider, input, id));
     const location = `${base(c, provider)}/Users/${record.id}`;
-    return scimJson(c, render(c, provider, record), 201, { location });
+    return scimJson(render(c, provider, record), 201, { location });
   }));
 
   /**
@@ -322,21 +322,21 @@ export function createScimPlane(options: ScimPlaneOptions): ScimPlane {
     const id = resourceId(c);
     const record = liveRecords(provider).find((candidate) => candidate.id === id);
     if (record === undefined) throw new ScimError(404, null, 'no such user');
-    return scimJson(c, render(c, provider, record));
+    return scimJson(render(c, provider, record));
   }));
 
   app.put('/v2/:providerId/Users/:id', handle('replace', async (c, provider) => {
     const id = resourceId(c);
     const input = parseUserResource(await body(c));
     const record = await push(provider, 'scim_user.update', id, ['provisioning', 'status', 'displayName'], (tx) => planReplace(tx, provider, id, input));
-    return scimJson(c, render(c, provider, record));
+    return scimJson(render(c, provider, record));
   }));
 
   app.patch('/v2/:providerId/Users/:id', handle('patch', async (c, provider) => {
     const id = resourceId(c);
     const operations = parsePatch(await body(c));
     const record = await push(provider, 'scim_user.update', id, ['provisioning', 'status', 'displayName'], (tx) => planPatch(tx, provider, id, operations));
-    return scimJson(c, render(c, provider, record));
+    return scimJson(render(c, provider, record));
   }));
 
   app.delete('/v2/:providerId/Users/:id', handle('delete', async (c, provider) => {
@@ -371,7 +371,7 @@ export function createScimPlane(options: ScimPlaneOptions): ScimPlane {
     const matched = scimGroupsIn(service.model().entities, provider.id, provider.issuer).filter((group) => filter.every((clause) => (clause.attribute === 'displayName'
       ? group.displayName.toLowerCase() === clause.value.toLowerCase()
       : group.externalId === clause.value)));
-    return scimJson(c, listResponse(matched, parseWindow(query), (group) => renderGroup(c, provider, group)));
+    return scimJson(listResponse(matched, parseWindow(query), (group) => renderGroup(c, provider, group)));
   }));
 
   function reportKept(provider: ScimProvider, pushed: GroupPush): GroupPush {
@@ -384,21 +384,21 @@ export function createScimPlane(options: ScimPlaneOptions): ScimPlane {
     const input = parseGroupResource(await body(c));
     const id = newScimGroupId(Date.now());
     const { group } = reportKept(provider, await push(provider, 'scim_group.create', id, GROUP_FIELDS, (tx) => planGroupCreate(tx, provider, input, id, bindingWorkspaces(tx))));
-    return scimJson(c, renderGroup(c, provider, group), 201, { location: `${base(c, provider)}/Groups/${group.id}` });
+    return scimJson(renderGroup(c, provider, group), 201, { location: `${base(c, provider)}/Groups/${group.id}` });
   }));
 
   app.get('/v2/:providerId/Groups/:id', groupRoute('read', (c, provider) => {
     const id = groupId(c);
     const group = scimGroupsIn(service.model().entities, provider.id, provider.issuer).find((candidate) => candidate.id === id);
     if (group === undefined) throw new ScimError(404, null, 'no such group');
-    return scimJson(c, renderGroup(c, provider, group));
+    return scimJson(renderGroup(c, provider, group));
   }));
 
   app.put('/v2/:providerId/Groups/:id', groupRoute('replace group', async (c, provider) => {
     const id = groupId(c);
     const input = parseGroupResource(await body(c));
     const { group } = reportKept(provider, await push(provider, 'scim_group.update', id, GROUP_FIELDS, (tx) => planGroupReplace(tx, provider, id, input, bindingWorkspaces(tx))));
-    return scimJson(c, renderGroup(c, provider, group));
+    return scimJson(renderGroup(c, provider, group));
   }));
 
   // 204, as Entra expects of a group PATCH; Okta accepts it too.

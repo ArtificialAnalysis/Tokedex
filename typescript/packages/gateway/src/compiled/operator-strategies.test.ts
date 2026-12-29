@@ -2,7 +2,8 @@ import { validateFixtureCompiled as validateCompiledProviderConfiguration } from
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import { compiledStrategyTree, type StrategyTree, type ModelMetadataArtifact, TenantConfigurationSchema, sealArtifact} from '@tokedex/provider-configuration';
-import { createAdminConfiguration, narrowAdminAliases, narrowAdminModelGroup, type AdminIntent, type AdminModelGroup } from './admin-configuration.js';
+import { createAdminConfiguration, narrowAdminAliases, narrowAdminModelGroup } from './admin-configuration.js';
+import type { AdminIntent, AdminModelGroup } from './admin-intent.js';
 import { initializeAdminState, prepareAdminAliasEdit, prepareAdminUpdate } from './admin-lifecycle.js';
 import { checkAdminStrategyChanges } from './admin-model-groups.js';
 import { compactAdminAuthority } from './admin-authoring.fixtures.js';

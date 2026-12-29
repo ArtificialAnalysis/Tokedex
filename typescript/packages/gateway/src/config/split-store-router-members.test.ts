@@ -27,7 +27,7 @@ test('an operator source edit that changes installed router membership publishes
   const savedOperator = JSON.parse(await readFile(f.path, 'utf8')) as Record<string, unknown>;
   const catalogueBeforePublication = catalogueBefore.storePublicationId;
   assert.deepEqual(savedOperator['detachedPlanApproval'], { cataloguePublicationId: catalogueBeforePublication, planDigest: candidateDigest,
-    exposureSummary: exposureSummaryOf(installed.resolve!(edit), installed.detachedRouters!) });
+    exposureSummary: exposureSummaryOf(installed.resolve(edit), installed.detachedRouters!) });
 
   // A fresh gateway adopts the settings and the approved plan at startup and on reload.
   const restarted = createSplitConfigStore(f.raw, f.env, installed);

@@ -1,0 +1,53 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "togetherai",
+  "responses": {
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast+thinking": {
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "signature": "",
+            "thinking": "We need answer briefly acknowledge codename. Need not repeat? \"Got it — violet-731.\" Ensure no extra.",
+            "type": "thinking"
+          },
+          {
+            "text": "Acknowledged — violet-731.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_8a008e8206fba258",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "not_available",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 24
+          },
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

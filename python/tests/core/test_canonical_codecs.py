@@ -22,6 +22,7 @@ from tokedex.codecs.canonical import (
     decode_invocation,
     decode_response,
     encode_request,
+    messages_thinking,
     to_chat,
 )
 from tokedex.conformance import load_index, vectors_root
@@ -185,6 +186,31 @@ def test_google_prompt_refusal_is_a_metadata_only_canonical_invocation() -> None
     reconstructed = accumulate_model_invocation_stream(events)
     assert reconstructed.responses == [] and reconstructed.coordinates == []
     assert reconstructed.extensions == result.extensions
+
+
+def test_translated_search_keeps_messages_cache_placement() -> None:
+    deployment: Json = {
+        "providerId": "anthropic",
+        "upstreamModelId": "invented",
+        "limits": {"maxOutputTokens": 100},
+        "operation": {"providerDialectId": MESSAGES},
+        "native": {"messagesWire": {"webSearchClient": "cli"}},
+    }
+    facts = load_provider_facts()
+    request: Json = {"input": "Search.", "tools": [{"type": "web_search"}]}
+    body = encode_request(request, deployment, facts)
+    assert "cc_entrypoint" in body["system"][0]["text"]
+    assert "cache_control" not in body["system"][0]
+    request["instructions"] = "stable"
+    body = encode_request(request, deployment, facts)
+    assert body["system"][1]["cache_control"] == {"type": "ephemeral"}
+    assert "cache_control" not in body["tools"][0]
+    caller = encode_request(request, deployment, facts, prompt_cache_placement="caller")
+    assert "cache_control" not in caller["system"][1]
+    request["promptCache"] = {"key": "fixture-cache", "ttl": "5m"}
+    explicit = encode_request(request, deployment, facts)
+    assert "cache_control" not in explicit["system"][1]
+    assert explicit["messages"][0]["content"][0]["cache_control"]["ttl"] == "5m"
 
 
 def test_caller_cache_placement_keeps_explicit_marks_without_automatic_breakpoints() -> None:
@@ -418,6 +444,67 @@ async def test_public_xai_reasoning_state_requires_explicit_include(
                 by_alias=True, exclude_unset=True
             )
         assert ("opaque-private-state" in json.dumps(result)) is include_state
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+@pytest.mark.parametrize(
+    ("field", "value", "sent"),
+    [
+        ("metadata", {"ticket": "a"}, None),
+        ("prompt_cache_retention", "24h", None),
+        ("prompt_cache_options", {"mode": "explicit"}, None),
+        ("store", True, False),
+    ],
+)
+async def test_raw_fields_xai_is_not_sent_stay_out_of_the_http_body(
+    field: str, value: object, sent: object, streaming: bool
+) -> None:
+    import json
+
+    bodies: list[Json] = []
+    native: Json = {
+        "id": "native",
+        "model": "invented",
+        "created_at": 1,
+        "status": "completed",
+        "output": [],
+        "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2},
+    }
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        bodies.append(json.loads(request.content))
+        if not streaming:
+            return httpx2.Response(200, json=native)
+        packets: list[Json] = [
+            {"type": "response.created", "response": {**native, "status": "in_progress"}},
+            {"type": "response.completed", "response": native},
+        ]
+        return httpx2.Response(
+            200,
+            text="".join("data: " + json.dumps(packet) + "\n\n" for packet in packets),
+        )
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
+        provider = tokedex.providers.openai_compatible.xai(
+            api="responses", api_key="obvious-fixture", http_client=client
+        )
+        router = tokedex.core.create_router(
+            routes=[tokedex.core.Route(provider=provider, model="invented")]
+        )
+        request: Json = {
+            "model": "public",
+            "input": "hello",
+            "fidelity": "best_effort",
+            "extensions": {"openai.responses": {field: value}},
+        }
+        if streaming:
+            async for _ in tokedex.core.stream_response(router, request):
+                pass
+        else:
+            await tokedex.core.respond(router, request)
+    assert len(bodies) == 1
+    assert bodies[0]["stream"] is streaming
+    assert bodies[0].get(field) is sent
 
 
 def test_responses_stream_projects_reasoning_summary_addresses() -> None:
@@ -716,6 +803,24 @@ async def test_public_responses_controls_use_native_fields_and_refuse_unsupporte
     assert not {"logprobs", "candidateCount", "streamOptions"}.intersection(sent[0])
 
 
+def test_usage_counters_never_reuse_a_previous_response() -> None:
+    # Only the installed semantics are shared. The provider counts and the
+    # caller's copy of the catalogue must never modify later replies.
+    facts = load_provider_facts()
+    facts["protocolProfiles"][CHAT]["usage"]["inputTokens"] = "invalid"
+    for n in (3, 7, 0):
+        raw = {
+            "id": "native",
+            "model": "upstream",
+            "choices": [
+                {"message": {"role": "assistant", "content": "ready"}, "finish_reason": "stop"}
+            ],
+            "usage": {"prompt_tokens": n, "completion_tokens": 1, "total_tokens": n + 1},
+        }
+        response = decode_response(raw, CHAT, "fixture", "public")
+        assert response.usage == {"inputTokens": n, "outputTokens": 1, "totalTokens": n + 1}
+
+
 def test_chat_native_optional_nulls_and_reviewed_prediction_semantics(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -725,7 +830,7 @@ def test_chat_native_optional_nulls_and_reviewed_prediction_semantics(
     facts["openAiCompatibleHosts"] = [
         {"providerId": "fixture", "predictionTokensNotPredictedOutputs": True}
     ]
-    monkeypatch.setattr(codec, "load_provider_facts", lambda: facts)
+    monkeypatch.setattr(codec, "_usage_facts", lambda: facts)
     raw: Json = {
         "id": "native",
         "model": "upstream",
@@ -1166,14 +1271,12 @@ def test_mistral_tool_turn_keeps_its_content_and_reads_object_arguments_as_json(
         (["bare string"], r"expected object"),
         ([{"type": "text"}], r"\.text: expected string"),
         ([{"type": "text", "text": 7}], r"\.text: expected string"),
-        ([{"type": "text", "text": "ok", "extra": True}], r"\.extra: not a field"),
         ([{"type": "thinking", "thinking": "flat"}], r"\.thinking: expected a chunk list"),
         ([{"type": "thinking"}], r"\.thinking: expected a chunk list"),
         (
             [{"type": "thinking", "thinking": list[Any](), "closed": "yes"}],
             r"\.closed: expected a boolean",
         ),
-        ([{"type": "thinking", "thinking": list[Any](), "extra": 1}], r"\.extra: not a field"),
         (
             [
                 _think("ok"),
@@ -1190,10 +1293,6 @@ def test_mistral_tool_turn_keeps_its_content_and_reads_object_arguments_as_json(
             r'unsupported Mistral thinking chunk "image_url"',
         ),
         (
-            [{"type": "thinking", "thinking": [{"type": "text", "text": "a", "extra": 1}]}],
-            r"\.extra: not a field",
-        ),
-        (
             [{**_think("t"), "signature": "sig-abc"}, _text("a")],
             r"\[0\]\.signature: a signed Mistral thinking chunk cannot be replayed",
         ),
@@ -1206,6 +1305,27 @@ def test_mistral_refuses_unknown_malformed_built_in_tool_and_signed_chunks(
         _mistral_completion({"content": content})
     with pytest.raises(ValueError, match=pattern):
         _mistral_stream([{"content": content}])
+
+
+@pytest.mark.parametrize(
+    ("chunk", "path"),
+    [
+        ({"type": "text", "text": "ok", "extra": True}, "extra"),
+        ({"type": "thinking", "thinking": list[Any](), "extra": 1}, "extra"),
+        (
+            {"type": "thinking", "thinking": [{"type": "text", "text": "a", "extra": 1}]},
+            "thinking[*].extra",
+        ),
+    ],
+)
+def test_mistral_notes_a_chunk_member_nobody_has_named(chunk: Json, path: str) -> None:
+    buffered = _mistral_completion({"content": [chunk]}).extensions
+    streamed = _mistral_stream([{"content": [chunk]}])[-1]["response"]["extensions"]
+    for extensions in (buffered, streamed):
+        assert extensions is not None
+        assert extensions["tokedex.answer"] == {
+            "unknown_members": [f"$.choices[*].message.content[*].{path}"]
+        }
 
 
 def _open(*texts: str) -> Json:
@@ -1436,10 +1556,6 @@ def test_mistral_replays_reasoning_as_a_thinking_chunk_ahead_of_the_text() -> No
             ("$.providerOptions.other.openai.store_hint", "request field store_hint"),
         ),
         (
-            {"input": [{"type": "message", "role": "user", "name": "ana", "content": "Hi"}]},
-            ("$.input[0].name", "message name"),
-        ),
-        (
             {
                 "input": [
                     {
@@ -1451,20 +1567,6 @@ def test_mistral_replays_reasoning_as_a_thinking_chunk_ahead_of_the_text() -> No
                 ]
             },
             ("$.input[0].content", "assistant refusal"),
-        ),
-        (
-            {
-                "input": [
-                    {
-                        "type": "message",
-                        "role": "assistant",
-                        "assistantMessageId": "a1",
-                        "name": "bot",
-                        "content": "ok",
-                    }
-                ]
-            },
-            ("$.input[0].name", "assistant message name"),
         ),
         (
             {
@@ -2036,3 +2138,25 @@ def test_gemini_answer_cut_off_at_the_output_limit_drops_its_continuation_token(
     assert "b3BhcXVl" not in response.model_dump_json()
     with pytest.raises(Exception, match="continuationToken"):
         decode_response(cut_off(7), GOOGLE, "fixture", "public")
+
+
+@pytest.mark.parametrize("effort,maximum,budget", [("max", 4096, 1024), ("xhigh", 32768, 16384)])
+def test_adaptive_thinking_above_the_manual_ladder_preserves_output_effort(
+    effort: str, maximum: int, budget: int
+) -> None:
+    wire = {"adaptiveThinking": "absent", "outputEffort": "accepted", "thinkingBlock": "accepted"}
+    deployment = {"native": {"messagesWire": wire}}
+    request = {"maxOutputTokens": maximum, "reasoning": {"mode": "adaptive", "effort": effort}}
+    facts = load_provider_facts()
+    assert messages_thinking(request, deployment, facts) == {
+        "max_tokens": maximum,
+        "thinking": {"type": "enabled", "budget_tokens": budget},
+        "output_config": {"effort": effort},
+    }
+    for support in ("absent", "unknown", None):
+        if support is None:
+            del wire["outputEffort"]
+        else:
+            wire["outputEffort"] = support
+        with pytest.raises(FidelityError, match="manual-thinking domain"):
+            messages_thinking(request, deployment, facts)

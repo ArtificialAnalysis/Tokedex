@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "custom-provider-custom-tools/chat-to-a-provider-that-mixes-default-and-explicit-approval-follow-up-without-the-tool-strict",
+  "source": "a custom model from a provider carries custom tools as its reviewed models do across all three languages > chat to a provider that mixes default and explicit approval follow-up without the tool strict",
+  "authority": "differential-custom-provider-custom-tools",
+  "reference": "typescript",
+  "credentials": {
+    "AGNES_API_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1",
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "ARCEE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "BITDEER_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "CRUSOE_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_WORKSPACE": "fixture-tenant",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "GMI_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "HYPERBOLIC_API_KEY": "obvious-offline-fixture-key",
+    "MAKORA_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
+    "UPSTAGE_API_KEY": "obvious-offline-fixture-key",
+    "VERDA_API_KEY": "obvious-offline-fixture-key",
+    "VERTEX_SERVICE_ACCOUNT_JSON": "obvious-offline-fixture-key",
+    "VERTEX_PROJECT": "fixture-tenant",
+    "WAFER_API_KEY": "obvious-offline-fixture-key",
+    "ZAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "customModels": [
+      {
+        "model": "fixture-provider-mixed",
+        "provider": "deepseek",
+        "upstreamModel": "fixture-unlisted-upstream",
+        "protocol": "openai.chat-completions"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "fixture-provider-mixed",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_fixture",
+                "type": "custom",
+                "custom": {
+                  "name": "lookup",
+                  "input": "text"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_fixture",
+            "content": "found"
+          },
+          {
+            "role": "user",
+            "content": "again"
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded"
+  ]
+}

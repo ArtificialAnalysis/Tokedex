@@ -106,14 +106,12 @@ export function credentialAad(bindingName: string, credentialVersion: number): E
 /**
  * A sealed credential that is NOT YET LIVE.
  *
- * WHY SEALING AND CACHING ARE TWO STEPS. `seal()` used to install the new
- * plaintext into the resolved cache immediately, which put the cache AHEAD of
- * disk for the whole prepare → persist → activate window. When persistence
- * failed on a REPLACEMENT, disk and the controller kept the old envelope while
- * the cache held the rejected value — and the next unrelated mutation rebuilt
- * the data plane from the old persisted state while resolving the new cached
- * plaintext, presenting a credential that was never committed to a real
- * upstream. The cache must not lead the commit.
+ * WHY SEALING AND CACHING ARE TWO STEPS. The cache must not lead the commit. If
+ * `seal()` cached the new plaintext at once and persisting a REPLACEMENT then
+ * failed, disk and the controller would keep the old envelope while the cache
+ * held the rejected value — and the next unrelated mutation would rebuild the
+ * data plane from the old persisted state while resolving the new cached
+ * plaintext, presenting a credential that was never committed to a real upstream.
  *
  * WHY IT IS STAGED RATHER THAN SIMPLY DEFERRED. `commit` PREPARES the candidate
  * state before persisting it, and preparing builds the data-plane handler, which

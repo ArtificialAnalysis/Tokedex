@@ -30,6 +30,8 @@ _ADVISORY_REASONING = {("reasoning", "summary"), ("reasoning", "mode"), ("reason
 _FORWARD_UNHONOURED_CONTROLS = {
     "provider.degradation.tools.parallel_false_unhonoured": "$.parallelToolCalls",
     "provider.degradation.output.stop_sequences_unhonoured": "$.stop",
+    "provider.degradation.reasoning.thinking_budget_unhonoured": "$.reasoning.budgetTokens",
+    "provider.degradation.reasoning.effort_unhonoured": "$.reasoning.effort",
 }
 
 
@@ -135,7 +137,11 @@ def evaluate_provider_degradations(
     return [
         FidelityDegradation.model_validate(
             {
-                **{key: value for key, value in rule.items() if key not in {"when", "semantic"}},
+                **{
+                    key: value
+                    for key, value in rule.items()
+                    if key not in {"when", "semantic", "namesRelatedPaths"}
+                },
                 "providerProfileId": profile["id"],
             }
         )
@@ -150,17 +156,22 @@ def apply_provider_degradations(
     issues: list[FidelityIssue],
     policy: FidelityPolicy = "strict",
 ) -> Json:
-    degradations = evaluate_provider_degradations(profile, features, policy)
-    approved = [
-        entry
-        for entry in degradations
-        if any(
-            issue.fidelity == "unsupported"
-            and issue.code == entry.code
-            and (issue.path == entry.path or issue.path in (entry.related_paths or []))
-            for issue in issues
-        )
-    ]
+    # What some rules give up is known only from the request, so the report names it.
+    naming = {
+        rule["code"] for rule in profile.get("degradations", []) if rule.get("namesRelatedPaths")
+    }
+    approved: list[FidelityDegradation] = []
+    for entry in evaluate_provider_degradations(profile, features, policy):
+        for issue in issues:
+            if (
+                issue.fidelity == "unsupported"
+                and issue.code == entry.code
+                and (issue.path == entry.path or issue.path in (entry.related_paths or []))
+            ):
+                if entry.code in naming and issue.related_paths is not None:
+                    entry = entry.model_copy(update={"related_paths": issue.related_paths})
+                approved.append(entry)
+                break
     by_code = {entry.code: entry for entry in approved}
     remaining = [
         issue

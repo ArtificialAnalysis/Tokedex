@@ -56,7 +56,7 @@ test('each manual path shows the shared steps, command and complete prompt with 
     assert.match(html, /Copy prompt for your agent/);
     assert.match(html, /Preview prompt/);
     assert.match(html, /Nothing is sent/);
-    assert.match(html, /aria-describedby="([^"]+)"[\s\S]*id="\1"[^>]*role="tooltip"/u);
+    assert.match(html, /aria-expanded="false" aria-controls="([^"]+)"[\s\S]*<pre id="\1"[^>]* hidden=""/u);
     assert.doesNotMatch(html, /Upgrade now|Schedule upgrade|<form|href=/);
   }
 });

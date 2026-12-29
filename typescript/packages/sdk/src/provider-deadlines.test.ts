@@ -41,7 +41,7 @@ function firstText(family: Family): string {
 describe('standalone factory transport deadlines', () => {
   const states = new Map<Family, { dispatches: number; closed?: Promise<unknown> }>();
   let origin = '';
-  const server = createServer(async (incoming, response) => {
+  const server = createServer((incoming, response) => void (async () => {
     for await (const _ of incoming) { /* Consume the complete SDK request. */ }
     const [familyName, phase] = incoming.url!.split('/').slice(1, 3);
     const family = familyName as Family;
@@ -54,7 +54,7 @@ describe('standalone factory transport deadlines', () => {
     response.flushHeaders();
     if (phase === 'json-body') response.write('{');
     if (phase === 'text') response.write(firstText(family));
-  });
+  })());
   function provider(family: Family, phase: string): ProviderClient {
     const options = { apiKey: 'synthetic-key', baseUrl: `${origin}/${family}/${phase}` };
     if (family === 'openai-chat') return openai({ ...options, api: 'chat_completions' });

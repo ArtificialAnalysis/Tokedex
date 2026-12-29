@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, overload
 
 import httpx2
@@ -23,8 +23,6 @@ from tokedex.core.ir import (
     FidelityPolicy,
     ModelInvocationResult,
     ModelStreamEvent,
-    fidelity_decision,
-    fidelity_report,
     request_dict,
 )
 from tokedex.core.provider import Provider, RequestContext, define_provider
@@ -61,7 +59,7 @@ Json = dict[str, Any]
 
 @dataclass(frozen=True, slots=True)
 class CohereOptions:
-    api_key: str | ApiKeyResolver | None = None
+    api_key: str | ApiKeyResolver | None = field(default=None, repr=False)
     authorize: RequestAuthorizer | None = None
     base_url: str | None = None
     headers: Mapping[str, str] | None = None
@@ -104,18 +102,7 @@ class CohereClient(CanonicalClient):
         *,
         flat_chat: bool = False,
     ) -> Json:
-        issues = [
-            FidelityIssue.model_validate(issue) for issue in codec.analyze(request_dict(request))
-        ]
-        report = fidelity_report(issues, policy)
-        return {
-            "issues": [issue.model_dump(by_alias=True, exclude_unset=True) for issue in issues],
-            "decision": fidelity_decision(codec.PROFILE, report, policy).model_dump(
-                by_alias=True, exclude_unset=True
-            )
-            if report["fidelity"] != "unsupported"
-            else None,
-        }
+        return codec.analysis(request_dict(request), policy)
 
     def _url(self, model: str, stream: bool) -> str:
         return self._base_url + "/v2/chat"

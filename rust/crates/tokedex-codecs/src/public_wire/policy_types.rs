@@ -38,7 +38,7 @@ impl<'de> Deserialize<'de> for MessagesFallbacks {
         match Wire::deserialize(deserializer)? {
             Wire::Named(targets) => Ok(Self::Named(targets)),
             Wire::Default(value) if value == "default" => Ok(Self::ProviderDefault),
-            _ => Err(serde::de::Error::custom(
+            Wire::Default(_) => Err(serde::de::Error::custom(
                 "expected fallback targets or default",
             )),
         }

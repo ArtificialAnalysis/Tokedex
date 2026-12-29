@@ -1,0 +1,207 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/minimax/minimax-messages-minimax-m3-default/chat-completions/create-turn-1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "minimax"
+        },
+        "body": {
+          "model": "minimax/minimax-m3",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+            }
+          ],
+          "max_completion_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "description": "Look up the value stored under a key.",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The key to look up."
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "minimax-messages--MiniMax-M3--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "MiniMax-M3",
+          "x-tokedex-provider": "minimax",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "075ae9df89f3302eeadcb7f6fee7780b",
+          "object": "chat.completion",
+          "created": 1767225600,
+          "model": "minimax/minimax-m3",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": null,
+                "tool_calls": [
+                  {
+                    "id": "chatcmpl-tool-8f7a5d4750934501",
+                    "type": "function",
+                    "function": {
+                      "name": "lookup",
+                      "arguments": "{\"key\":\"alpha\"}"
+                    }
+                  },
+                  {
+                    "id": "chatcmpl-tool-b1ee9c5c74bb0c59",
+                    "type": "function",
+                    "function": {
+                      "name": "lookup",
+                      "arguments": "{\"key\":\"beta\"}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": "tool_calls",
+              "logprobs": null
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 478,
+            "completion_tokens": 47,
+            "total_tokens": 525,
+            "prompt_tokens_details": {
+              "cached_tokens": 256,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "MiniMax-M3",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            },
+            "strict": false,
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "thinking": {
+          "type": "adaptive"
+        },
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "tool_calls",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": null,
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"key\":\"alpha\"}",
+                  "name": "lookup"
+                },
+                "id": "chatcmpl-tool-8f7a5d4750934501",
+                "type": "function"
+              },
+              {
+                "function": {
+                  "arguments": "{\"key\":\"beta\"}",
+                  "name": "lookup"
+                },
+                "id": "chatcmpl-tool-b1ee9c5c74bb0c59",
+                "type": "function"
+              }
+            ]
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "075ae9df89f3302eeadcb7f6fee7780b",
+      "model": "minimax/minimax-m3",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 47,
+        "prompt_tokens": 478,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 256
+        },
+        "total_tokens": 525
+      }
+    }
+  },
+  "caseDigest": "0d2a625629901eac306f8eb76b8bba51e11707179fcaeda9e653fe438107babc"
+}

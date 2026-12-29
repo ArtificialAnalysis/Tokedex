@@ -85,6 +85,6 @@ net.Socket.prototype.connect = function guarded(this: net.Socket, ...args: unkno
   const host = dialledHost(args);
   if (host !== undefined && !LOOPBACK.has(host)) throw refuse(host);
   return Reflect.apply(socketConnect, this, args) as net.Socket;
-} as typeof socketConnect;
+};
 
 syncBuiltinESMExports();

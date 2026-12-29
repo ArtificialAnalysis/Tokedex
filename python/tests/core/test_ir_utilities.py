@@ -22,6 +22,7 @@ from tokedex.core.ir import (
     canonical_stringify,
     create_in_memory_continuation_lease_store,
     declared_tool_argument_defaults,
+    echoes_tool_call,
     native_request_preservation,
     parse_continuation_native_witness,
     provider_egress_context,
@@ -154,6 +155,38 @@ def test_public_readers_validate_and_reconstruct_ordered_candidate_output() -> N
     assert ir.continuable_terminal_result(result)
     with pytest.raises(ir.CanonicalValidationError):
         ir.assert_output_item({**call, "arguments": 1}, "$.fixture")
+
+
+def test_a_turn_that_failed_its_schema_is_not_continuable() -> None:
+    call: Json = {
+        "type": "function_call",
+        "id": "item",
+        "assistantMessageId": "turn",
+        "callId": "call",
+        "name": "lookup",
+        "arguments": "{}",
+    }
+
+    def result(native: str) -> Json:
+        response: Json = {
+            "id": "response",
+            "object": "response",
+            "status": "incomplete",
+            "model": "invented",
+            "createdAt": 0,
+            "output": [call],
+            "termination": {"reason": "length", "nativeReason": native},
+        }
+        return {
+            "responses": [response],
+            "coordinates": [{"responseIndex": 0, "inputIndex": 0, "candidateIndex": 0}],
+        }
+
+    assert ir.continuable_terminal_response(result("max_tokens")["responses"][0])
+    assert ir.open_continuation_from_result(result("max_tokens"), "invented") is not None
+    failed = result("schema_enforcement_failed")
+    assert not ir.continuable_terminal_response(failed["responses"][0])
+    assert ir.open_continuation_from_result(failed, "invented") is None
 
 
 def test_public_invocation_validation_keeps_bounds_paths_and_sensitive_custody() -> None:
@@ -451,6 +484,31 @@ def test_degradation_requires_explicit_code_path_and_preserves_mandatory_semanti
         validate_provider_degradations(invalid)
 
 
+@pytest.mark.parametrize("named", [["$.input[*].first", "$.input[*].second"], None])
+@pytest.mark.parametrize("names", [True, False])
+def test_a_rule_that_names_what_was_given_up_takes_the_paths_from_the_request(
+    names: bool, named: list[str] | None
+) -> None:
+    rule: Json = {
+        "code": "provider.degradation.fixture_omitted",
+        "when": {"all": ["fixture"]},
+        "semantic": "advisory",
+        "path": "$.input",
+        "feature": "fixture",
+        "action": "omit",
+        "source": "profile",
+        "reason": "the target has no place for it",
+        **({"namesRelatedPaths": True} if names else {}),
+    }
+    profile: Json = {"id": "profile_fixture", "degradations": [rule]}
+    validate_provider_degradations(profile)
+    issue = FidelityIssue(code=rule["code"], path="$.input", feature="fixture", related_paths=named)
+    report = apply_provider_degradations(profile, {"fixture"}, [issue], "best_effort")
+    (loss,) = report["degradations"]
+    assert loss.related_paths == (named if names else None)
+    assert "namesRelatedPaths" not in loss.model_dump(by_alias=True)
+
+
 def test_profile_analysis_distinguishes_absent_null_and_numeric_effort() -> None:
     profile: Json = {
         "id": "profile_fixture",
@@ -505,6 +563,30 @@ def test_echo_tolerance_only_strips_recorded_optional_defaults() -> None:
     assert same_tool_arguments(stripped, '{"required":1,"rows":[{"x":3}]}')
     assert '"optional":3' in without_echoed_argument_defaults('{"optional":3}', "{}", defaults)
     assert canonical_stringify({"b": 1e-7, "1": 1e21, "a": -0.0}) == '{"1":1e+21,"b":1e-7,"a":0}'
+
+
+def test_a_call_with_declared_defaults_filled_in_is_the_signed_call() -> None:
+    parameters = {
+        "type": "object",
+        "properties": {"key": {"type": "string"}, "all": {"type": "boolean", "default": False}},
+        "required": ["key"],
+    }
+    tools = [
+        {"type": "custom", "name": "lookup"},
+        {"type": "function", "name": "lookup", "parameters": parameters},
+    ]
+    signed = {"name": "lookup", "arguments": '{"key":"a"}'}
+
+    def echoed(arguments: str, name: str = "lookup", tools: Any = tools) -> bool:
+        return echoes_tool_call({"name": name, "arguments": arguments}, signed, tools)
+
+    assert echoed('{"all":false,"key":"a"}')
+    assert echoed('{ "key": "a" }', tools=None)
+    # Another value, another key's default, another name, and a default nobody declares.
+    assert not echoed('{"all":true,"key":"a"}')
+    assert not echoed('{"key":false}')
+    assert not echoed('{"key":"a"}', name="other")
+    assert not echoed('{"all":false,"key":"a"}', tools=None)
 
 
 def test_preservation_permits_are_request_bound_revocable_and_egress_scoped() -> None:

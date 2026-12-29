@@ -22,16 +22,15 @@ import type {
   UsageSeriesInterval,
   UsageSeriesRank,
   UsageSeriesResponse,
-} from '@tokedex/gateway-dashboard/observability';
-import type { UsageGroupBy } from '@tokedex/gateway-dashboard/observability';
+} from '@tokedex/ports/observability-dto';
+import type { UsageGroupBy } from '@tokedex/ports/observability-dto';
 import { GatewayError } from '@tokedex/engine';
 import type { CallRow, ObservabilityAttributionReadModel, ObservabilityReadModel, TraceFilters } from '@tokedex/ports';
 import { csvReply } from '../../access/contract/http.js';
 import { requireMasterKey } from '../../control-plane/router.js';
 import type { EnvSource } from '@tokedex/engine';
 import { callListCsv, usageRollupCsv, usageSeriesCsv } from '../../dashboard/client.js';
-import type { EmbeddedStoreStatus } from '../store/index.js';
-import type { StoredCall } from '../store/records.js';
+import type { EmbeddedStoreStatus, StoredCall } from '../store/records.js';
 import {
   SERIES_DEFAULT_TOP,
   SERIES_INTERVALS,

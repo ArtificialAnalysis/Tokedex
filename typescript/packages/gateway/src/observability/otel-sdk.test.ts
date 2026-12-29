@@ -129,7 +129,7 @@ describe('OpenTelemetry SDK recorder', () => {
   it('exports providerless gateway outcomes as server spans', async () => {
     const exporter = new InMemorySpanExporter();
     const recorder = createManagedOpenTelemetryRecorder({ exporter, spanProcessor: 'simple' });
-    recorder.recordGatewayRequestOutcome?.(
+    await recorder.recordGatewayRequestOutcome?.(
       { endpoint: 'direct', traceEnabled: true, captureText: false },
       {
         kind: 'gateway_request_outcome', requestId: 'outcome-sdk-request', trajectoryId: 'outcome-sdk-trajectory',

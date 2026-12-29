@@ -114,7 +114,7 @@ describe("endpoint integration stop paths settle after bounded process cleanup",
     {
       expected: /was interrupted/,
       name: "abort",
-      start(child, controller) {
+      start(_child, controller) {
         controller.abort();
       },
     },

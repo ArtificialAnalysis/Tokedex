@@ -224,7 +224,7 @@ describe('spend alerts: claiming', () => {
     await settle();
     assert.equal(claims[1]?.limit, 1, 'a freed slot is claimed for at once');
     // That claim answers, and in the same step another row's outcome is recorded, freeing a slot as the round ends.
-    claims[1]!.answer.resolve({ claimed: [row()], gaveUp: [] });
+    claims[1].answer.resolve({ claimed: [row()], gaveUp: [] });
     completions[1]!.resolve();
     await settle();
     assert.equal(claims.length, 3, 'the slot freed as the round ended is claimed for too');

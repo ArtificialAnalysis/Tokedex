@@ -1,4 +1,4 @@
-import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
+import { memberSlice } from "@tokedex/provider-configuration/group-operations";
 import type { JsonValue } from "@tokedex/provider-configuration";
 import type { CatalogueRuntime } from "@tokedex/provider-configuration/catalogue-file";
 import { canonicalJson } from "@tokedex/provider-configuration";
@@ -25,11 +25,6 @@ import {
   type CompiledAuthorityDocument,
   type CompiledAuthorityGroup,
 } from "../targets/compiled-route.ts";
-import {
-  copilotEffortUnadmitted,
-  copilotEffortUnbound,
-  customToolUnadmitted,
-} from "./copilot-admission.ts";
 import {
   classifyExchange,
   requiresToolRoundtrip,
@@ -76,14 +71,10 @@ const postToolKey = classifyExchange("responses", {
 });
 
 function clientProduces(key: string, client: string) {
-  if (codexSeedKeys.has(key)) return client === "codex-cli";
+  if (codexSeedKeys.has(key) || key === textSeedKey) return false;
   const finishes = FINISH_TOOL_CLIENTS.includes(client);
   if (key === finishKey) return finishes;
-  // Codex seeds with a tool; Stirrup embeds filler in the tool prompt. A
-  // finish-tool client finishes after tool output instead of sending a plain
-  // post-tool turn.
-  if (key === textSeedKey)
-    return client !== "codex-cli" && client !== "stirrup-agent";
+  // A finish-tool client finishes after tool output instead of sending a plain post-tool turn.
   return key !== postToolKey || !finishes;
 }
 
@@ -155,34 +146,31 @@ export interface UncoveredGroup {
 export function uncoveredGroups(
   groups: readonly ListedGroupFacts[],
 ): readonly UncoveredGroup[] {
-  return groups
-    .filter(
-      (group) =>
-        listedPublicGroup(group) &&
-        typeof COMPILED_NATIVE_WIRES[
-          singleWireOperation(group).providerDialectId
-        ] !== "string",
-    )
-    .map((group) => ({
-      groupId: group.groupId,
-      providerDialectId: singleWireOperation(group).providerDialectId,
-      reason: "unserved-provider-wire" as const,
-    }));
+  return groups.filter(listedPublicGroup).flatMap((group) =>
+    group.operations
+      .filter(
+        (slice) =>
+          typeof COMPILED_NATIVE_WIRES[slice.providerDialectId] !== "string",
+      )
+      .map((slice) => ({
+        groupId: group.groupId,
+        providerDialectId: slice.providerDialectId,
+        reason: "unserved-provider-wire" as const,
+      })),
+  );
 }
 
 function publicExposures(runtime: CatalogueRuntime) {
   return runtime.compiled.deploymentGroups.flatMap((group) => {
     if (!listedPublicGroup(group)) return [];
-    // Named by uncoveredGroups.
-    if (
-      typeof COMPILED_NATIVE_WIRES[
-        singleWireOperation(group).providerDialectId
-      ] !== "string"
-    )
-      return [];
+    // uncoveredGroups names the slices left out here.
+    const slices = group.operations.filter(
+      (slice) =>
+        typeof COMPILED_NATIVE_WIRES[slice.providerDialectId] === "string",
+    );
+    if (slices.length === 0) return [];
     // Validate even Groups that have no native cover assignment or member.
     nativeWire(group.clientDialectId);
-    nativeWire(singleWireOperation(group).providerDialectId);
     return runtime.compiled.deployments
       .filter(
         (deployment) =>
@@ -190,19 +178,19 @@ function publicExposures(runtime: CatalogueRuntime) {
           deployment.enabled &&
           // Replay leaves a replay-unready member unready, so it records nothing.
           !replayUnready(deployment) &&
-          deployment.operations.some(
-            (operation) =>
-              operation.providerDialectId ===
-                singleWireOperation(group).providerDialectId &&
-              operation.operationId ===
-                singleWireOperation(group).operationId &&
-              operation.nativeOperationId ===
-                singleWireOperation(group).nativeOperationId,
+          deployment.operations.some((operation) =>
+            slices.some(
+              (slice) =>
+                operation.providerDialectId === slice.providerDialectId &&
+                operation.operationId === slice.operationId &&
+                operation.nativeOperationId === slice.nativeOperationId,
+            ),
           ),
       )
       .map((deployment) => ({
         group,
         deployment,
+        slice: memberSlice(group, deployment),
         contextWindowTokens: groupContextWindowTokens(
           runtime.compiled as CompiledAuthorityDocument,
           group as CompiledAuthorityGroup,
@@ -244,7 +232,6 @@ function runnable(
     scenario,
     fidelity: "strict" as const,
   };
-  const bestEffort = { ...cell, fidelity: "best_effort" as const };
   // A tool-free turn may reach a different member than the turn that called a tool.
   // Check the controls on this client's request before requiring that member's recording.
   const needsTools =
@@ -259,19 +246,14 @@ function runnable(
     )
   )
     return false;
-  return (
-    !staticLimitation({
-      ...cell,
-      slug: group.publicModelId,
-    }) &&
-    !customToolUnadmitted(cell, route) &&
-    !copilotEffortUnadmitted(bestEffort, route) &&
-    !copilotEffortUnbound(bestEffort, route)
-  );
+  return !staticLimitation({
+    ...cell,
+    slug: group.publicModelId,
+  });
 }
 
 function exposureServes(
-  { group, deployment }: ReturnType<typeof publicExposures>[number],
+  { group, deployment, slice }: ReturnType<typeof publicExposures>[number],
   witness: RecordingWitness,
   atom: {
     operation: string;
@@ -280,10 +262,9 @@ function exposureServes(
   },
 ) {
   return (
-    group.clientDialectId === group.clientDialectId &&
-    singleWireOperation(group).providerDialectId === witness.dialect &&
-    singleWireOperation(group).operationId === atom.operation &&
-    singleWireOperation(group).nativeOperationId === atom.nativeOperation &&
+    slice.providerDialectId === witness.dialect &&
+    slice.operationId === atom.operation &&
+    slice.nativeOperationId === atom.nativeOperation &&
     deployment.providerId === witness.provider &&
     deployment.upstreamModelId === witness.model &&
     (atom.capabilityId === null ||
@@ -462,12 +443,11 @@ function partitionAssignments(
           candidate.obligationIds.includes(assignment.obligationId),
       ) &&
       exposures.some(
-        ({ group, deployment }) =>
+        ({ group, deployment, slice }) =>
           group.clientDialectId === witness.dialect &&
-          singleWireOperation(group).providerDialectId === witness.dialect &&
-          singleWireOperation(group).operationId === atom.operation &&
-          singleWireOperation(group).nativeOperationId ===
-            atom.nativeOperation &&
+          slice.providerDialectId === witness.dialect &&
+          slice.operationId === atom.operation &&
+          slice.nativeOperationId === atom.nativeOperation &&
           deployment.providerId === witness.provider &&
           deployment.upstreamModelId === witness.model,
       );
@@ -518,16 +498,16 @@ export function addBasicCaptureBindings(
   const initial = proposeRecordingCover(runtime);
   for (const binding of bindings) {
     const exposure = publicExposures(runtime).find(
-      ({ group, deployment }) =>
+      ({ group, deployment, slice }) =>
         group.groupId === binding.groupId &&
         deployment.deploymentId === binding.deploymentId &&
-        group.clientDialectId === singleWireOperation(group).providerDialectId,
+        group.clientDialectId === slice.providerDialectId,
     );
     if (!exposure)
       throw new Error(
         "basic capture binding has no exact enabled native public exposure",
       );
-    const { group, deployment } = exposure;
+    const { group, deployment, slice } = exposure;
     const witness = {
       provider: deployment.providerId,
       dialect: group.clientDialectId,
@@ -540,8 +520,8 @@ export function addBasicCaptureBindings(
       .map((id) => initial.obligations[id]!)
       .find(
         (atom) =>
-          atom.operation === singleWireOperation(group).operationId &&
-          atom.nativeOperation === singleWireOperation(group).nativeOperationId,
+          atom.operation === slice.operationId &&
+          atom.nativeOperation === slice.nativeOperationId,
       );
     if (!obligation)
       throw new Error("basic capture binding has no reviewed basic obligation");
@@ -580,15 +560,7 @@ export function recordingCoverPolicy(
     } as CompiledAuthorityDocument),
   );
   const retainedWorkflowKeys = selectedKeys([
-    // The ordinary matrix samples other Google routes. These two direct
-    // workflows still witness the assigned native tool and history contracts.
-    // They select cover requirements only, not replay cells or new assignments.
-    {
-      slug: "google/gemini-3.5-flash-lite",
-      protocol: "messages",
-      scenario: "agent-tool-turn",
-      client: "claude-cli",
-    },
+    // Keep the direct HTTP transcript workflow even outside the ordinary matrix.
     {
       slug: "google/gemini-3.5-flash-lite",
       protocol: "chat-completions",
@@ -604,10 +576,10 @@ export function recordingCoverPolicy(
   const required = new Set<string>();
   const reports: string[] = [];
   const reasons = new Map<string, string[]>();
-  for (const { group, deployment } of exposures) {
+  for (const { group, deployment, slice } of exposures) {
     const coordinate = coordinateId({
       provider: deployment.providerId,
-      wire: nativeWire(singleWireOperation(group).providerDialectId),
+      wire: nativeWire(slice.providerDialectId),
       key: "one-shot",
       model: deployment.upstreamModelId,
     });

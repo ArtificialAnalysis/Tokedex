@@ -16,7 +16,13 @@ from tests.engine.support import ManagedEngine, grant_degradation, omit_installe
 
 from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.core._ir_preservation import issue_native_request_preservation_marker
-from tokedex.core.ir import CanonicalResponseRequest, FidelityDecision, FidelityError, FidelityIssue
+from tokedex.core.ir import (
+    CanonicalResponseRequest,
+    FidelityDecision,
+    FidelityError,
+    FidelityIssue,
+    FidelityPolicy,
+)
 from tokedex.engine import CompiledEngine, GatewayError
 from tokedex.engine.runtime import CallOptions
 from tokedex.engine.strategy import Basis, Placement, accepted_efforts, placement, select
@@ -128,6 +134,7 @@ def test_ranking_uses_the_efforts_of_selected_members_within_the_group_ceiling()
     def operation(*domains: str) -> Json:
         return {
             "operationId": "fixture",
+            "providerDialectId": "fixture",
             "effectiveBehaviorBindings": [
                 {
                     "parameterBindings": [
@@ -147,10 +154,13 @@ def test_ranking_uses_the_efforts_of_selected_members_within_the_group_ceiling()
         )
     }
     group: Json = {
+        "groupId": "fixture",
         "operations": [operation("ceiling")],
         "deploymentIds": ["first", "second"],
     }
-    deployments: Json = {key: {"operations": [operation(key)]} for key in ("first", "second")}
+    deployments: Json = {
+        key: {"deploymentId": key, "operations": [operation(key)]} for key in ("first", "second")
+    }
     assert accepted_efforts(group, deployments, domains) == {"low", "high", "max"}
     assert accepted_efforts(group, deployments, domains, ["first"]) == {"low", "high"}
     assert accepted_efforts(group, deployments, domains, ["second"]) == {"low", "max"}
@@ -172,6 +182,7 @@ def ranked_runtime(monkeypatch: pytest.MonkeyPatch) -> Json:
         for group in compiled["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "openai.responses"
+        and len(group["operations"]) == 1
         and any(
             binding["parameterId"] == "reasoning.effort"
             and {"low", "high"} <= set(domains[binding["parameterDomainId"]].get("values", []))
@@ -340,6 +351,42 @@ async def test_async_router_selects_and_sends_the_score_slot(
     assert decisions[0].fidelity == "native"
 
 
+@pytest.mark.parametrize("policy", ["strict", "best_effort"])
+def test_ranked_effort_uses_only_the_selected_members_approvals(
+    ranked_runtime: Json, policy: FidelityPolicy
+) -> None:
+    compiled = ranked_runtime["compiled"]
+    group = compiled["deploymentGroups"][0]
+    sibling = copy.deepcopy(compiled["deployments"][0])
+    sibling["deploymentId"] = "fixture-sibling"
+    sibling["credentialResolverRef"]["reference"] = "MISSING_FIXTURE_KEY"
+    compiled["deployments"].append(sibling)
+    # Another host pins effort to none for forced tool choice. The ready host
+    # has no such rule and must send the router's measured effort exactly.
+    group["deploymentIds"] = [sibling["deploymentId"]]
+    grant_degradation(
+        compiled,
+        group,
+        {
+            "degradationId": "pin-reasoning-effort-none-with-forced-tool-choice",
+            "action": "approximate",
+            "when": {"canonicalPath": "$.reasoning.effort"},
+            "resultContract": {"reportCode": "provider.degradation.fixture.forced-choice"},
+        },
+    )
+    group["deploymentIds"].insert(0, "fixture-alpha")
+    sent: list[Json] = []
+
+    def capture(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return upstream(request)
+
+    with httpx2.Client(transport=httpx2.MockTransport(capture)) as client:
+        with Router(credentials={"OPENAI_API_KEY": "fixture"}, http_client=client) as router:
+            router.responses.create(model="ranked", input="prompt", fidelity=policy)
+    assert [(r["model"], r["reasoning"]["effort"]) for r in sent] == [("fixture-alpha", "high")]
+
+
 def test_sync_router_uses_the_same_effort_aware_ranking(ranked_runtime: Json) -> None:
     sent: list[Json] = []
 
@@ -452,7 +499,10 @@ def test_reviewed_drop_reranks_only_after_the_stated_slot_cannot_serve(
     engine = CompiledEngine(credentials={"OPENAI_API_KEY": "fixture"})
     groups, model_group = engine._plan("ranked", ("openai.responses",))
 
+    inspected: list[str] = []
+
     def prepare(group: Json, request: Json) -> Json:
+        inspected.append(group["canonicalModelId"])
         if group["canonicalModelId"] == "alpha":
             raise FidelityError(
                 [
@@ -477,6 +527,7 @@ def test_reviewed_drop_reranks_only_after_the_stated_slot_cannot_serve(
     )
     assert any(g["canonicalModelId"] == "beta" for g in ranked) is effort_only
     assert any(g.get("_rankedEffort") for g in ranked) is effort_only
+    assert inspected == (["alpha", "beta"] if effort_only else ["alpha"])
 
 
 async def test_per_dialect_ranking_respects_default_eligibility_when_dropping_effort(
@@ -915,9 +966,8 @@ async def test_member_provider_limit_applies_to_fallback_and_its_continuation(
     other_group, other = next(
         (group, deployment)
         for group in installed["deploymentGroups"]
-        if group["clientDialectId"]
-        == single_wire_operation(group)["providerDialectId"]
-        == "openai.responses"
+        if group["clientDialectId"] == "openai.responses"
+        and [wire["providerDialectId"] for wire in group["operations"]] == ["openai.responses"]
         for key in group["deploymentIds"]
         if (deployment := installed_deployments[key])["providerId"] != first["providerId"]
         and deployment["enabled"]

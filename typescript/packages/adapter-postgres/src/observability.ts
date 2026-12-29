@@ -14,7 +14,7 @@ import type {
   TraceSummary,
   UsageGroupBy,
   UsageRollupRow,
-} from '@tokedex/gateway-dashboard/observability';
+} from '@tokedex/ports/observability-dto';
 import {
   GROUP_ALL,
   GROUP_UNASSIGNED,
@@ -39,7 +39,6 @@ import {
   type ObservabilityWriteStore,
   type RetentionBounds,
   type StoreStats,
-  type StoredCall,
   type TraceFilters,
   type UsageSeriesInterval,
 } from '@tokedex/ports';

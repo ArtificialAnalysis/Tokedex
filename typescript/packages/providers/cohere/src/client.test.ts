@@ -35,7 +35,7 @@ function canonicalContext(captured: unknown[]): CanonicalRequestContext {
     fidelity: fidelityDecision(COHERE_PROFILE, fidelityReport()),
     captureRaw: (raw: unknown) => captured.push(raw),
     captureRawEvent: (raw: unknown) => captured.push(raw),
-  } as unknown as CanonicalRequestContext;
+  };
 }
 
 const chatContext = { signal: new AbortController().signal } as RequestContext;

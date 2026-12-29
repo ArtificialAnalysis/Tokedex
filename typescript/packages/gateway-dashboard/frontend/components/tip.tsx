@@ -64,7 +64,7 @@ export function Tip({ id, toggle, label, inline = false, children }: {
         if ((event.target as Element).matches(':focus-visible')) setFocused(true);
       }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
       }}
     >
       <button type="button" className="tip-toggle" aria-label={label} aria-describedby={id} onClick={() => setHovered(true)}>

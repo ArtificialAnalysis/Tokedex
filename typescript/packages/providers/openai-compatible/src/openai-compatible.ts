@@ -2,6 +2,7 @@ import type { CompiledRequestGuard } from '@tokedex/codecs/internal/compiled-req
 import { canonicalResponseFault, promptCacheAffinity, throwIfRequestEnded } from '@tokedex/core/provider-utils';
 import { declaredInputModalities, refuseUnsupportedInput, withInputModalityIssues, type InputModality, type InputModalityPolicy } from '@tokedex/codecs/internal/input-admission';
 import { rawEncoding, sentRequest } from '@tokedex/codecs/internal/input-modalities';
+import { REASONING_EFFORTS } from '@tokedex/core';
 import type { CanonicalRequestContext, ChatDelta, ChatRequest, ChatResponse, FidelityPolicy, ProviderClient, RequestContext } from '@tokedex/core';
 import {
   ConfigurationError,
@@ -29,7 +30,7 @@ import {
   type ProviderIngressContext,
   type ProviderProfile,
 } from '@tokedex/core/ir';
-import { isRetainedRedirect, networkErrorSubkind, parseProviderJsonResponse, parseRetryAfterMs, snapshotHeaders, requestAuthorization, staticRequestAuthorizer, nativeRequestUrl, prepareDocumentParts, withFetchedDocumentPlaceholders, type NativeTransport, type RequestAuthorizer, type RequestAuthorization, type ProviderCapability } from '@tokedex/core/provider-utils';
+import { isRetainedRedirect, networkErrorSubkind, parseProviderJsonResponse, notFoundTarget, readNotFoundBody, parseRetryAfterMs, snapshotHeaders, requestAuthorization, staticRequestAuthorizer, nativeRequestUrl, prepareDocumentParts, withFetchedDocumentPlaceholders, type NativeTransport, type RequestAuthorizer, type RequestAuthorization, type ProviderCapability } from '@tokedex/core/provider-utils';
 import {
   analyzeOpenAiChatRequest,
   chatThroughCanonical,
@@ -57,7 +58,7 @@ import { OPENAI_COMPATIBLE_HOSTS, openAiCompatibleHost, reviewedHostConventions,
 // refusing them here would have the gateway answering for an upstream it
 // cannot know. `none` is carried on the same reasoning — asking an upstream to
 // turn reasoning OFF is a request it is entitled to answer for itself.
-const OPENAI_COMPATIBLE_NAMED_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+const OPENAI_COMPATIBLE_NAMED_EFFORTS = REASONING_EFFORTS;
 
 // Declarative-only capabilities that are safe to advertise for OpenAI-
 // compatible providers. `streaming` is always declared (and the stream()
@@ -675,8 +676,14 @@ export async function* classifiedSse(body: ReadableStream<Uint8Array>, provider:
 // scrubbed at construction from every field that lifts upstream data: the
 // message, the upstream's own code, type and request id, and the `upstream`
 // body.
-export async function httpError(res: Response, providerName: string, model: string, secrets: ReadonlyArray<string | undefined>): Promise<ProviderError> {
-  const text = await res.text().catch(() => '');
+export async function httpError(
+  res: Response, providerName: string, model: string, secrets: ReadonlyArray<string | undefined>,
+  normalize?: (text: string) => string,
+): Promise<ProviderError> {
+  const { text: raw, complete } = res.status === 404 ? await readNotFoundBody(res) : { text: await res.text().catch(() => ''), complete: true };
+  // A provider's diagnostic shape can omit routing fields (xAI's flat error).
+  const notFound = res.status === 404 && complete ? notFoundTarget(raw, model) : undefined;
+  const text = normalize ? normalize(raw) : raw;
   let parsedMessage = text;
   let requestId: string | undefined;
   // Upstream's OWN structured error fields (OpenAI-shaped `error.code`/`error.type`)
@@ -712,7 +719,10 @@ export async function httpError(res: Response, providerName: string, model: stri
     provider: providerName,
     model,
     statusCode: res.status,
-    upstream: upstreamErrorBody(res.status, text, secrets),
+    ...(complete ? { upstream: {
+      ...upstreamErrorBody(res.status, text, secrets),
+      ...(notFound !== undefined ? { notFound } : {}),
+    } } : {}),
     message: parsedMessage === '' ? `HTTP ${res.status}` : parsedMessage,
     ...(providerCode !== undefined ? { providerCode } : {}),
     ...(providerType !== undefined ? { providerType } : {}),

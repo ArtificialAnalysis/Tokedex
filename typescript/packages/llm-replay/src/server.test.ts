@@ -595,7 +595,7 @@ test("a slot-bearing reply reaches the gateway scrubbed, buffered or streamed, a
   const synthetic = "0123456789abcdef0123456789abcdef";
   const real = "feedfacefeedfacefeedfacefeedface";
   const perCharacter = [...real].map((character) => `%${character.charCodeAt(0).toString(16)}`).join("");
-  const upstream = createServer(async (request, response) => {
+  const upstream = createServer((request, response) => void (async () => {
     let text = "";
     for await (const chunk of request) text += String(chunk);
     const { stream, encoded } = JSON.parse(text) as { stream?: boolean; encoded?: boolean };
@@ -606,7 +606,7 @@ test("a slot-bearing reply reaches the gateway scrubbed, buffered or streamed, a
     }
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify({ id: "c1", object: "chat.completion", model: "invented/model", choices: [], note: encoded === true ? perCharacter : real }));
-  });
+  })());
   upstream.listen(0, "127.0.0.1");
   await once(upstream, "listening");
   const { PROVIDER_WIRES } = await import("./wires.js");

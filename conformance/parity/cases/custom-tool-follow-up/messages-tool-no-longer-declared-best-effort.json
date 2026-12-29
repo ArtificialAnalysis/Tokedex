@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "custom-tool-follow-up/messages-tool-no-longer-declared-best-effort",
+  "source": "a follow-up turn carries custom tool history to a member that sends it as a function > Messages: tool no longer declared best_effort",
+  "authority": "differential-custom-tool-follow-up",
+  "credentials": {
+    "AZURE_API_KEY": "obvious-custom-follow-up-fixture",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "COHERE_API_KEY": "obvious-custom-follow-up-fixture",
+    "GEMINI_API_KEY": "obvious-custom-follow-up-fixture",
+    "XAI_API_KEY": "obvious-custom-follow-up-fixture"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "anthropic/claude-fable-5.2-fast",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call lookup."
+          },
+          {
+            "type": "custom_tool_call",
+            "id": "ctc_fixture",
+            "call_id": "call_fixture",
+            "name": "lookup",
+            "input": "text"
+          },
+          {
+            "type": "custom_tool_call_output",
+            "call_id": "call_fixture",
+            "output": "found"
+          },
+          {
+            "role": "user",
+            "content": "Call it again."
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-fable-5-2-fast",
+        "content": [
+          {
+            "type": "text",
+            "text": "ready λ"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

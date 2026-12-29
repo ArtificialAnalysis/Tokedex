@@ -8,14 +8,14 @@ import { defaultTestAuthority, testAuthorityOver } from '../compiled/installed-a
 export function without(authoring: CompiledGatewayAuthoring, groupIds: readonly string[]): CompiledGatewayAuthoring {
   const tenant = TenantConfigurationSchema.parse(authoring.tenantConfiguration);
   const { revision: _revision, contentDigest: _digest, ...body } = { ...tenant, deploymentGroups: tenant.deploymentGroups.filter((group) => !groupIds.includes(group.groupId)) };
-  return { ...authoring, tenantConfiguration: sealArtifact('tenant-configuration.v1', body as never) } as CompiledGatewayAuthoring;
+  return { ...authoring, tenantConfiguration: sealArtifact('tenant-configuration.v1', body as never) };
 }
 // The test catalogue with some of its Groups turned off: they stay in the catalogue with enabled false.
 export function disabling(authoring: CompiledGatewayAuthoring, groupIds: readonly string[]): CompiledGatewayAuthoring {
   const tenant = TenantConfigurationSchema.parse(authoring.tenantConfiguration);
   const { revision: _revision, contentDigest: _digest, ...body } = { ...tenant,
     deploymentGroups: tenant.deploymentGroups.map((group) => groupIds.includes(group.groupId) ? { ...group, enabled: false, discovery: { ...group.discovery, listed: false } } : group) };
-  return { ...authoring, tenantConfiguration: sealArtifact('tenant-configuration.v1', body as never) } as CompiledGatewayAuthoring;
+  return { ...authoring, tenantConfiguration: sealArtifact('tenant-configuration.v1', body as never) };
 }
 // The test catalogue without one provider: its deployments, and every Group served on one of them, are gone.
 export function withoutProvider(authoring: CompiledGatewayAuthoring, providerId: string): { readonly authoring: CompiledGatewayAuthoring; readonly removed: CompiledDeployment } {
@@ -25,7 +25,7 @@ export function withoutProvider(authoring: CompiledGatewayAuthoring, providerId:
   const { revision: _revision, contentDigest: _digest, ...body } = { ...tenant,
     deploymentGroups: tenant.deploymentGroups.filter((group) => !group.deploymentIds.some((id) => gone.has(id))),
     deployments: tenant.deployments.filter((deployment) => !gone.has(deployment.deploymentId)) };
-  return { authoring: { ...authoring, tenantConfiguration: sealArtifact('tenant-configuration.v1', body as never) } as CompiledGatewayAuthoring, removed: deployments[0]! };
+  return { authoring: { ...authoring, tenantConfiguration: sealArtifact('tenant-configuration.v1', body as never) }, removed: deployments[0]! };
 }
 // The test catalogue with one Group no longer served by one provider; it keeps its other hosts.
 export function droppingHost(authoring: CompiledGatewayAuthoring, groupId: string, providerId: string): CompiledGatewayAuthoring {
@@ -37,7 +37,7 @@ export function droppingHost(authoring: CompiledGatewayAuthoring, groupId: strin
     const deploymentIds = group.deploymentIds.filter((id) => !gone.has(id));
     return { ...group, deploymentIds, routing: { ...group.routing, maxTotalNativeAttempts: Math.min(group.routing.maxTotalNativeAttempts, deploymentIds.length) } };
   }) };
-  return { ...authoring, tenantConfiguration: sealArtifact('tenant-configuration.v1', body as never) } as CompiledGatewayAuthoring;
+  return { ...authoring, tenantConfiguration: sealArtifact('tenant-configuration.v1', body as never) };
 }
 export function models() {
   const full = defaultTestAuthority().authoring;

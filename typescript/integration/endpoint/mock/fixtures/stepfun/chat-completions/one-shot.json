@@ -3,6 +3,39 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "stepfun",
   "responses": {
+    "step-5": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning": "We need answer. Need understand user: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\" We need identify identifier in message, likely the string itself. Need respond one short sentence. Could say \"The identifier is AA_MATRIX_ONE_SHOT_419.\" No tools. Ensure no extra.",
+              "reasoning_content": "We need answer. Need understand user: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\" We need identify identifier in message, likely the string itself. Need respond one short sentence. Could say \"The identifier is AA_MATRIX_ONE_SHOT_419.\" No tools. Ensure no extra.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_4aa50240854bbc78",
+        "model": "step-5",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "step-5-preview": {
       "body": {
         "choices": [

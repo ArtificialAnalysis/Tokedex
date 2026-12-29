@@ -318,7 +318,7 @@ describe('official Anthropic SDK transport boundary', () => {
 
     await assert.rejects(
       async () => {
-        for await (const _delta of provider.stream!(
+        for await (const _delta of provider.stream(
           { ...request, reasoning: { display: 'summarized' } },
           { signal: new AbortController().signal },
         )) {
@@ -347,7 +347,7 @@ describe('official Anthropic SDK transport boundary', () => {
 
     await assert.rejects(
       async () => {
-        for await (const _delta of provider.stream!(
+        for await (const _delta of provider.stream(
           {
             ...request,
             providerOptions: {

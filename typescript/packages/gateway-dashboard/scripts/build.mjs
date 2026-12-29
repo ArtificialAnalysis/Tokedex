@@ -32,7 +32,7 @@ function fingerprint(root, paths, omit) {
 function inputFingerprint(root, documentationSources) {
   const repository = resolve(root, '../../..');
   const inputs = [
-    'src', 'frontend', 'scripts', 'package.json', 'tsconfig.json',
+    'src', 'frontend', 'scripts', 'package.json', 'tsconfig.json', '../ports/src/observability-dto.ts',
     '../../package.json', '../../pnpm-lock.yaml', '../../tsconfig.base.json',
     relative(root, join(repository, 'docs-website/src/lib/views.mjs')),
     relative(root, join(repository, 'docs-website/src/lib/example-models.mjs')),
@@ -89,8 +89,7 @@ function readState(root) {
 
 export function compileDashboardReferences(root = PACKAGE_ROOT, compile = (args) => run(root, 'tsc', args)) {
   const output = outputFingerprint(root);
-  // The manifest module is loaded below. A damaged dist cannot be trusted even
-  // when tsc's incremental metadata says its source inputs are unchanged.
+  // A damaged dist cannot be trusted even when tsc's incremental metadata says its source inputs are unchanged.
   const verified = output !== undefined && readState(root)?.output === output;
   compile(verified ? ['-b'] : ['-b', '--force']);
 }
@@ -123,9 +122,7 @@ export function buildDashboard({ root = PACKAGE_ROOT, documentationSources, buil
 }
 
 if (isInvokedAsMain(import.meta.url)) {
-  // DTOs compile independently of Next and supply the reviewed documentation
-  // source list even when this is the first build in a clean checkout.
   compileDashboardReferences();
-  const { DOCUMENTATION_MANIFEST } = await import('../dist/documentation.js');
+  const { DOCUMENTATION_MANIFEST } = await import('../src/documentation.ts');
   buildDashboard({ documentationSources: DOCUMENTATION_MANIFEST.map(({ source }) => source) });
 }

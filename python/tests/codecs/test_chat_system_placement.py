@@ -9,11 +9,9 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
-
 from tokedex.catalogue import load_provider_facts
 from tokedex.codecs.canonical import CHAT, encode_request
-from tokedex.core.ir import CanonicalResponseRequest, FidelityError
+from tokedex.core.ir import CanonicalResponseRequest
 from tokedex.providers.request_analysis import RequestAnalysis
 
 Json = dict[str, Any]
@@ -256,12 +254,25 @@ def test_sends_an_instruction_after_the_last_assistant_turn_in_the_leading_syste
     assert _messages({"input": late})[0] == {"role": "system", "content": "Finish the word."}
 
 
-def test_drops_a_blank_later_instruction_and_refuses_a_named_one() -> None:
+def test_marked_instruction_text_reaches_a_chat_host_as_one_string() -> None:
+    parts = [
+        {"type": "input_text", "text": "Be "},
+        {
+            "type": "input_text",
+            "text": "brief.",
+            "promptCacheBreakpoint": {"type": "prompt_cache_breakpoint"},
+        },
+    ]
+    marked = {"type": "message", "role": "system", "content": parts}
+    assert _messages({"input": [marked, _user("Hi")]})[0] == {
+        "role": "system",
+        "content": "Be brief.",
+    }
+
+
+def test_drops_a_blank_later_instruction() -> None:
     blank = _messages({"input": [_user("Hi"), _assistant("Hello"), _system("  "), _user("Bye")]})
     assert blank[-1] == {"role": "user", "content": "Bye"}
-    with pytest.raises(FidelityError) as raised:
-        _messages({"input": [{**_system("Be brief."), "name": "lead"}, _user("Hi")]})
-    assert [issue.feature for issue in raised.value.issues] == ["named system message"]
 
 
 def test_reports_a_later_instruction_as_a_degradation_that_best_effort_admits() -> None:

@@ -320,7 +320,7 @@ describe('control gate: authorization', () => {
     } finally { await root.close(); }
   });
 
-  it('journals correlated endpoint and price intents on one publication and refuses a failed price intent before writing', async (t) => {
+  it('journals correlated endpoint and price intents on one publication and refuses a failed price intent before writing', async () => {
     const declaration = { publicModelId: 'synthetic-audited-endpoint', baseUrl: 'https://custom.example.test/private-path-sentinel', upstreamModelId: 'synthetic-upstream',
       protocol: 'openai.responses', price: { free: true } };
     const root = await accessHarness({ customModels: [{ ...declaration, publicModelId: 'seed-endpoint' }] });

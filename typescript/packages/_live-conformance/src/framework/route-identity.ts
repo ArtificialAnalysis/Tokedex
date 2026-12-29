@@ -1,4 +1,4 @@
-import { contentDigest, type CompiledDeployment, type JsonValue } from '@tokedex/provider-configuration';
+import { contentDigest, type CompiledDeployment } from '@tokedex/provider-configuration';
 import type { RouteContractIdentity } from './types.js';
 
 /** The route identity a scenario seals for one compiled Deployment operation. */
@@ -30,11 +30,11 @@ export function routeContractIdentity(
     maxNativeAttempts: deployment.limits.maxNativeAttempts,
     effectiveBehaviorBindingsDigest: contentDigest(
       'live-conformance-effective-behavior-bindings.v1',
-      operation.effectiveBehaviorBindings as unknown as JsonValue,
+      operation.effectiveBehaviorBindings,
     ),
     fidelityAdmissionDigest: contentDigest(
       'live-conformance-fidelity-admission.v1',
-      operation.fidelityAdmission as unknown as JsonValue,
+      operation.fidelityAdmission,
     ),
   };
 }

@@ -12,6 +12,7 @@ use tokedex_core::provider::RequestContext;
 use tokedex_core::transport::HttpRequest;
 use tokedex_core::transport::HttpResponse;
 use tokedex_core::transport::HttpTransport;
+use tokedex_engine::EngineError;
 use tokedex_engine::EngineOptions as RouterOptions;
 use tokedex_openai_compatible::XaiApi;
 use tokedex_openai_compatible::XaiOptions;
@@ -141,12 +142,88 @@ async fn malformed_custom_wrapper_is_a_terminal_invalid_provider_response() {
 }
 
 #[tokio::test]
-async fn compiled_responses_stream_preserves_custom_only_output_without_a_chat_projection() {
+async fn a_client_of_its_own_sends_no_tool_or_choice_xai_does_not_serve() {
+    let replay = Arc::new(Replay(Mutex::new(vec![]), false));
+    let provider = xai(XaiOptions {
+        api: XaiApi::Responses,
+        api_key: Some("obvious-fixture-key".into()),
+        transport: Some(replay.clone()),
+        ..Default::default()
+    })
+    .unwrap();
+    let function = json!({"type":"function","name":"patch","parameters":{"type":"object"}});
+    let custom = json!({"type":"custom","name":"patch"});
+    for fidelity in ["strict", "best_effort"] {
+        for (tools, choice, path) in [
+            (json!([{"type":"local_shell"}]), json!("auto"), "$.tools[0]"),
+            (json!([function, custom]), json!("auto"), "$.tools[1].name"),
+            (
+                json!([function]),
+                json!({"type":"allowed_tools","mode":"auto","tools":[{"type":"function","name":"patch"}]}),
+                "$.toolChoice",
+            ),
+        ] {
+            let request = json!({"model":"invented","input":"Edit.","fidelity":fidelity,"tools":tools,"toolChoice":choice});
+            let asked = || CanonicalResponseRequest::from_value(request.clone()).unwrap();
+            let buffered = provider.invoke(asked(), Default::default()).await.err();
+            let events = provider
+                .stream_events(asked(), Default::default())
+                .collect::<Vec<_>>()
+                .await;
+            let streamed = events.into_iter().find_map(Result::err);
+            for error in [buffered, streamed] {
+                let Some(RouterError::FidelityError(error)) = error else {
+                    panic!("{path} was sent: {error:?}")
+                };
+                let paths: Vec<_> = error.issues.iter().map(|issue| &issue.path).collect();
+                assert_eq!(paths, [path]);
+            }
+        }
+    }
+    assert!(replay.0.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_client_of_its_own_sends_no_auto_choice_or_parallel_switch_without_tools() {
+    for fidelity in ["strict", "best_effort"] {
+        for declared in [Value::Null, json!([])] {
+            let replay = Arc::new(Replay(Mutex::new(vec![]), false));
+            let provider = xai(XaiOptions {
+                api: XaiApi::Responses,
+                api_key: Some("obvious-fixture-key".into()),
+                transport: Some(replay.clone()),
+                ..Default::default()
+            })
+            .unwrap();
+            let mut request = json!({"model":"invented","input":"Summarise.","fidelity":fidelity,"toolChoice":"auto","parallelToolCalls":false});
+            if !declared.is_null() {
+                request["tools"] = declared.clone();
+            }
+            let asked = || CanonicalResponseRequest::from_value(request.clone()).unwrap();
+            provider.invoke(asked(), Default::default()).await.unwrap();
+            let events = provider
+                .stream_events(asked(), Default::default())
+                .collect::<Vec<_>>()
+                .await;
+            assert!(events.iter().all(Result::is_ok));
+            let sent = replay.0.lock().unwrap();
+            assert_eq!(sent.len(), 2);
+            for request in sent.iter() {
+                assert_eq!(request.body["tools"], declared);
+                assert!(request.body.get("tool_choice").is_none());
+                assert!(request.body.get("parallel_tool_calls").is_none());
+            }
+        }
+    }
+}
+
+/// An installed Responses model that xAI serves and that admits a custom tool.
+fn xai_model() -> String {
     let installed = tokedex_engine::CompiledEngine::new(Default::default()).unwrap();
     let deployments = installed.catalogue().compiled()["deployments"]
         .as_array()
         .unwrap();
-    let model = installed.catalogue().compiled()["deploymentGroups"]
+    installed.catalogue().compiled()["deploymentGroups"]
         .as_array()
         .unwrap()
         .iter()
@@ -180,7 +257,92 @@ async fn compiled_responses_stream_preserves_custom_only_output_without_a_chat_p
         .expect("installed xAI Responses projection")["publicModelId"]
         .as_str()
         .unwrap()
-        .to_owned();
+        .to_owned()
+}
+
+/// What a Router sends xAI for `fields`, and the path and feature of each reason it refuses.
+async fn routed(
+    fidelity: &str,
+    streamed: bool,
+    fields: Value,
+) -> (Vec<Value>, Vec<(String, String)>) {
+    let replay = Arc::new(Replay(Mutex::new(vec![]), false));
+    let router = Router::new(RouterOptions {
+        credentials: Some(Arc::new(|_| Some("obvious-fixture-key".into()))),
+        transport: Some(replay.clone()),
+        ..Default::default()
+    })
+    .unwrap();
+    let mut request =
+        json!({"model": xai_model(), "input": "Edit the fixture.", "fidelity": fidelity});
+    for (field, value) in fields.as_object().unwrap() {
+        request[field] = value.clone();
+    }
+    let request = CanonicalResponseRequest::from_value(request).unwrap();
+    let error = if streamed {
+        let events = router.stream(request).collect::<Vec<_>>().await;
+        events.into_iter().find_map(Result::err)
+    } else {
+        router.respond(request).await.err()
+    };
+    let refused = error.map_or_else(Vec::new, |error| {
+        let EngineError::Router(error) = error else {
+            panic!("{error}")
+        };
+        let RouterError::FidelityError(error) = *error else {
+            panic!("{error}")
+        };
+        let issues = error.issues.into_iter();
+        issues.map(|issue| (issue.path, issue.feature)).collect()
+    });
+    let sent = replay.0.lock().unwrap();
+    (
+        sent.iter().map(|request| request.body.clone()).collect(),
+        refused,
+    )
+}
+
+#[tokio::test]
+async fn the_router_sends_xai_no_choice_among_allowed_tools_and_no_shared_name() {
+    let function =
+        |name: &str| json!({"type":"function","name":name,"parameters":{"type":"object"}});
+    let custom = json!({"type":"custom","name":"patch"});
+    let choice =
+        json!({"type":"allowed_tools","mode":"auto","tools":[{"type":"function","name":"patch"}]});
+    let allowed = json!({"tools":[function("patch"), function("other")],"toolChoice":choice});
+    let refused_choice = ("$.toolChoice", "allowed_tools tool choice");
+    let refused_name = ("$.tools[1].name", "tool name declared twice");
+    let pair = |first: &Value, second: &Value| json!({"tools":[first, second]});
+    let patch = function("patch");
+    for (fidelity, fields, (path, feature)) in [
+        ("strict", allowed.clone(), refused_choice),
+        ("best_effort", allowed, refused_choice),
+        ("strict", pair(&patch, &patch), refused_name),
+        ("best_effort", pair(&patch, &patch), refused_name),
+        ("best_effort", pair(&patch, &custom), refused_name),
+        ("best_effort", pair(&custom, &patch), refused_name),
+        ("best_effort", pair(&custom, &custom), refused_name),
+    ] {
+        for streamed in [false, true] {
+            let (sent, refused) = routed(fidelity, streamed, fields.clone()).await;
+            assert_eq!(refused, [(path.to_owned(), feature.to_owned())], "{fields}");
+            assert!(sent.is_empty());
+        }
+    }
+    for streamed in [false, true] {
+        let named = json!({"tools":[custom, function("other")],"toolChoice":custom});
+        let (sent, refused) = routed("best_effort", streamed, named).await;
+        assert!(refused.is_empty(), "{refused:?}");
+        assert_eq!(
+            sent[0]["tool_choice"],
+            json!({"type":"function","name":"patch"})
+        );
+    }
+}
+
+#[tokio::test]
+async fn compiled_responses_stream_preserves_custom_only_output_without_a_chat_projection() {
+    let model = xai_model();
     let replay = Arc::new(Replay(Mutex::new(vec![]), false));
     let router = Router::new(RouterOptions {
         credentials: Some(Arc::new(|_| Some("obvious-fixture-key".into()))),
@@ -229,4 +391,69 @@ async fn compiled_responses_stream_preserves_custom_only_output_without_a_chat_p
         requests[0].body["tool_choice"],
         json!({"type":"function","name":"patch"})
     );
+}
+
+#[tokio::test]
+async fn raw_fields_xai_is_not_sent_stay_out_of_the_http_body() {
+    let replay = Arc::new(Replay(Mutex::new(vec![]), false));
+    let provider = xai(XaiOptions {
+        api: XaiApi::Responses,
+        api_key: Some("obvious-fixture-key".into()),
+        transport: Some(replay.clone()),
+        ..Default::default()
+    })
+    .unwrap();
+    for (field, value, sent) in [
+        ("metadata", json!({"ticket": "a"}), None),
+        ("prompt_cache_retention", json!("24h"), None),
+        ("prompt_cache_options", json!({"mode": "explicit"}), None),
+        ("store", json!(true), Some(json!(false))),
+    ] {
+        let mut asked = serde_json::to_value(request()).unwrap();
+        asked["fidelity"] = json!("best_effort");
+        asked["extensions"] = json!({"openai.responses": {field: value}});
+        let asked = CanonicalResponseRequest::from_value(asked).unwrap();
+        provider
+            .invoke(asked.clone(), Default::default())
+            .await
+            .unwrap();
+        let events = provider
+            .stream_events(asked, Default::default())
+            .collect::<Vec<_>>()
+            .await;
+        assert!(events.iter().all(Result::is_ok), "{field}");
+        let calls = std::mem::take(&mut *replay.0.lock().unwrap());
+        let streamed: Vec<_> = calls.iter().map(|call| &call.body["stream"]).collect();
+        assert_eq!(streamed, [false, true], "{field}");
+        for call in &calls {
+            assert_eq!(call.body.get(field), sent.as_ref(), "{field}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_router_sends_xai_an_auto_choice_and_the_parallel_switch_only_beside_a_tool() {
+    let function = json!({"type":"function","name":"patch","parameters":{"type":"object"}});
+    for fidelity in ["strict", "best_effort"] {
+        for streamed in [false, true] {
+            for tools in [Value::Null, json!([]), json!([function])] {
+                let mut fields = json!({"toolChoice":"auto","parallelToolCalls":true});
+                if !tools.is_null() {
+                    fields["tools"] = tools.clone();
+                }
+                let (sent, refused) = routed(fidelity, streamed, fields).await;
+                assert!(refused.is_empty(), "{refused:?}");
+                let body = &sent[0];
+                if tools.as_array().is_some_and(|tools| !tools.is_empty()) {
+                    assert_eq!(body["tools"][0]["name"], "patch");
+                    assert_eq!(body["tool_choice"], "auto");
+                    assert_eq!(body["parallel_tool_calls"], true);
+                } else {
+                    assert_eq!(body["tools"], tools);
+                    assert!(body.get("tool_choice").is_none());
+                    assert!(body.get("parallel_tool_calls").is_none());
+                }
+            }
+        }
+    }
 }

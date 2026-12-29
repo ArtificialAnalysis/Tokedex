@@ -69,6 +69,8 @@ pub enum RunTerminationReason {
     Completed,
     /// The caller-selected model-call budget was exhausted.
     MaxSteps,
+    /// The provider discarded the turn before it could produce a valid answer.
+    Incomplete,
 }
 
 /// The complete replayable result of a [`run`].
@@ -115,8 +117,8 @@ fn deserialize_required_output<'de, T: Deserialize<'de>, D: serde::Deserializer<
     T::deserialize(deserializer)
 }
 
-/// A typed-output run that exhausted its model-call budget before finalization.
-/// The enclosing [`OutputRunResult::MaxSteps`] variant supplies the wire
+/// A typed-output run that stopped before finalization.
+/// The enclosing [`OutputRunResult`] variant supplies the wire
 /// `terminationReason`; this payload has neither an output nor a mutable reason.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -125,7 +127,7 @@ pub struct MaxStepsOutputRunResult {
     pub final_response: ChatResponse,
     /// Every completed model step in call order.
     pub steps: Vec<RunStep>,
-    /// The replayable transcript at the model-call budget boundary.
+    /// The replayable transcript when the run stopped.
     pub messages: Vec<Message>,
     /// Provider-reported usage summed across every model call.
     pub usage: crate::types::Usage,
@@ -169,6 +171,8 @@ pub enum OutputRunResult<T> {
     Completed(CompletedOutputRunResult<T>),
     /// The candidate response consumed the final permitted model-call slot.
     MaxSteps(MaxStepsOutputRunResult),
+    /// No output was validated, and the failed turn is absent from history.
+    Incomplete(MaxStepsOutputRunResult),
 }
 
 impl<T> OutputRunResult<T> {
@@ -178,6 +182,7 @@ impl<T> OutputRunResult<T> {
         match self {
             Self::Completed(_) => RunTerminationReason::Completed,
             Self::MaxSteps(_) => RunTerminationReason::MaxSteps,
+            Self::Incomplete(_) => RunTerminationReason::Incomplete,
         }
     }
 }
@@ -297,8 +302,13 @@ pub(crate) fn complete_output_result<T>(
 where
     T: DeserializeOwned,
 {
-    if result.termination_reason == RunTerminationReason::MaxSteps {
-        return Ok(OutputRunResult::MaxSteps(MaxStepsOutputRunResult {
+    if result.termination_reason != RunTerminationReason::Completed {
+        let outcome = if result.termination_reason == RunTerminationReason::Incomplete {
+            OutputRunResult::Incomplete
+        } else {
+            OutputRunResult::MaxSteps
+        };
+        return Ok(outcome(MaxStepsOutputRunResult {
             final_response: result.final_response,
             steps: result.steps,
             messages: result.messages,

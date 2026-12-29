@@ -3,51 +3,6 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "minimax",
   "responses": {
-    "MiniMax-M3": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "tool_calls",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": null,
-              "refusal": null,
-              "role": "assistant",
-              "tool_calls": [
-                {
-                  "function": {
-                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Print required token\"}",
-                    "name": "bash"
-                  },
-                  "id": "call_mock_f791ae2a988cc018_0_0",
-                  "type": "function"
-                }
-              ]
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_f791ae2a988cc018",
-        "model": "MiniMax-M3",
-        "object": "chat.completion",
-        "service_tier": "standard",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "total_characters": 0,
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "MiniMax-M3.1-Flash": {
       "body": {
         "base_resp": {

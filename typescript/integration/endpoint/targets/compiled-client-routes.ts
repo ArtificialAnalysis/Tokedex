@@ -1,4 +1,4 @@
-import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
+import { memberSlice } from "@tokedex/provider-configuration/group-operations";
 import { createHash } from "node:crypto";
 
 import { replayUnready } from "./compiled-route.ts";
@@ -159,8 +159,6 @@ function bindCompiledClientRoute({
     group.discovery?.listed !== true ||
     group.clientDialectId !== route.clientDialectId ||
     group.publicModelId !== route.publicModelId ||
-    singleWireOperation(group).providerDialectId !== route.providerDialectId ||
-    singleWireOperation(group).nativeOperationId !== route.nativeOperationId ||
     recorded.length !== 1
   ) {
     throw new Error(
@@ -170,12 +168,14 @@ function bindCompiledClientRoute({
   const deployment = compiled.deployments.find(
     (candidate) => candidate.deploymentId === recorded[0],
   );
+  const slice = deployment && memberSlice(group, deployment);
   const operation = deployment?.operations.find(
-    (candidate) =>
-      candidate.operationId === singleWireOperation(group).operationId,
+    (candidate) => candidate.operationId === slice?.operationId,
   );
   if (
     deployment?.enabled !== true ||
+    slice?.providerDialectId !== route.providerDialectId ||
+    slice.nativeOperationId !== route.nativeOperationId ||
     operation?.providerDialectId !== route.providerDialectId ||
     operation.nativeOperationId !== route.nativeOperationId ||
     typeof compiled.contentDigest !== "string" ||

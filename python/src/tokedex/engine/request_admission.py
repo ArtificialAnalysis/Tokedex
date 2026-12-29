@@ -152,7 +152,7 @@ def required_input_capabilities(
         if provider_dialect == CHAT and chat_inlined_text_file(part):
             continue
         for capability in input_requirements(part):
-            required["input." + capability] = path
+            required.setdefault("input." + capability, path)
     return required
 
 
@@ -195,8 +195,9 @@ def required_tool_capabilities(
     native_responses: bool,
     capabilities: Set[str],
     translated_search: bool = False,
-) -> tuple[dict[str, str], bool]:
-    """Admit tool families and collect capabilities plus the function-tool requirement."""
+    requires_explicit_choice: bool = False,
+) -> dict[str, str]:
+    """Admit tool families and collect the capabilities the request's tools and controls need."""
     required: dict[str, str] = {}
     declarations = {kind: family for family in families for kind in family["declarationTypes"]}
     input_families = {
@@ -271,6 +272,21 @@ def required_tool_capabilities(
             if item["type"] == "custom_tool_call":
                 required["tools.namespaced-custom-roundtrip"] = f"$.input[{index}]"
     choice = request.get("toolChoice")
+    # A required choice can only cure a missing control on a valid declaration.
+    if (
+        requires_explicit_choice
+        and declared
+        and (
+            choice is None
+            or choice == "auto"
+            or (
+                is_object(choice)
+                and choice.get("type") == "allowed_tools"
+                and choice.get("mode") == "auto"
+            )
+        )
+    ):
+        refuse("$.toolChoice", "Tool declarations require an explicit tool choice")
     named_search = translated_search and choice == {"type": "web_search"}
     if (
         choice is not None
@@ -299,14 +315,15 @@ def required_tool_capabilities(
         and all(is_cached_search(tool) for tool in search_tools)
     ):
         required["tools.cached-web-search"] = required.pop("tools.web-search")
-    with_tools = (
-        "tools.function-roundtrip" in required
-        or request.get("parallelToolCalls") is True
-        or request.get("maxToolCalls") is not None
-        or choice == "required"
-        and not declared
-    )
-    return required, with_tools
+    # These ask for function calling even when nothing is declared.
+    for path, asked in (
+        ("$.parallelToolCalls", request.get("parallelToolCalls") is True),
+        ("$.maxToolCalls", request.get("maxToolCalls") is not None),
+        ("$.toolChoice", choice == "required" and not declared),
+    ):
+        if asked:
+            required.setdefault("tools.function-roundtrip", path)
+    return required
 
 
 def pin_tools_effort(

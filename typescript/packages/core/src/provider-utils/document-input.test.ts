@@ -11,7 +11,7 @@ function pdf(filename?: string): Extract<InputContentPart, { type: 'input_file' 
 }
 
 function request(input: CanonicalResponseRequest['input'], extra: Partial<CanonicalResponseRequest> = {}): CanonicalResponseRequest {
-  return { model: 'synthetic-model', input, ...extra } as CanonicalResponseRequest;
+  return { model: 'synthetic-model', input, ...extra };
 }
 
 
@@ -189,7 +189,7 @@ test('a document input error crosses bundles as typed data and publishes only it
   });
   const data = extractRouterErrorData(error);
   assert.deepEqual(data, error.data);
-  assert.ok(materializeRouterError(data!) instanceof DocumentInputError);
+  assert.ok(materializeRouterError(data) instanceof DocumentInputError);
   assert.equal(clientSafeErrorMessage(error), 'the document at $.input[0].content[0] could not be fetched from its URL (HTTP 404)');
   const forged = new DocumentInputError({ ...error.data, path: '$.input[0]; drop table', statusCode: 9999 });
   assert.equal(clientSafeErrorMessage(forged), 'a document in this request could not be fetched from its URL');

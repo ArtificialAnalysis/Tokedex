@@ -18,11 +18,10 @@ import { isEntityId, newEntityId, type EntityId, type UserId } from '../contract
 import type { FoundationAccessTx } from '../service.js';
 import { allowedIntents, grantAssignments, withdrawAssignments } from '../identity/oidc/role-sync.js';
 import { mapIdentityClaims, type BindingWorkspaces } from '../workspaces/identity.js';
-import type { WorkspacesState } from '../workspaces/state.js';
 import { SUPER_ROLE } from '../workspaces/roles.js';
 import { defaultAlertRecipients, type BudgetDefinition, type BudgetWindow } from '../contract/budgets.js';
 import { applyGroupPatch, badRequest, ScimError, SCHEMA_GROUP, type ScimGroupInput, type ScimPatchOperation } from './protocol.js';
-import { SCIM_KINDS, SCIM_NAMESPACE, scimGroupFromEntity, type ScimGroupBudget, type ScimGroupRecord, type ScimUserRecord } from './records.js';
+import type { ScimGroupBudget, ScimGroupRecord, ScimUserRecord } from './records.js';
 import { assertNoConflict, type ScimProvider } from './users.js';
 
 /** The most groups one provider pushes. */
@@ -30,7 +29,7 @@ export const SCIM_MAX_GROUPS = 1_000;
 
 /** The workspaces whose bindings a commit's recompute reads, as this attempt's snapshot has them. */
 export function bindingWorkspaces(tx: FoundationAccessTx): BindingWorkspaces {
-  return (tx.snapshot().workspaces as WorkspacesState).workspaces;
+  return tx.snapshot().workspaces.workspaces;
 }
 
 export function newScimGroupId(now: number): EntityId<'scg'> {

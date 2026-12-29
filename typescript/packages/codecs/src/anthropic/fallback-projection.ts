@@ -1,8 +1,7 @@
 import { canonicalJson, canonicalStringify, FidelityError, type CanonicalResponse, type JsonObject, type JsonValue, type ModelInvocationResult } from '@tokedex/core/ir';
 import { createFromWire } from '../shared/wire.js';
-import { compiledAnthropicNativeResponseBlocks } from './compiled-native.js';
-import { validateAnthropicMessageResponse } from './response-validation.js';
-import { validateAnthropicStreamEvent } from './stream-validation.js';
+import { compiledAnthropicNativeResponseBlocks } from './native/encode-response.js';
+import { validateAnthropicFallbackMessage, validateAnthropicFallbackStreamEvent } from './fallback-validation.js';
 import { publicStreamRecord, encodePublicStreamRecord, type PublicStreamRecord } from '../shared/public-wire.js';
 
 type NativeFrame = { readonly type: string; readonly value: JsonObject };
@@ -99,9 +98,9 @@ export class CheckedAnthropicNativeProjection {
   assertSupported(): void { const path = this.#issues.values().next().value; if (path !== undefined) unsupported(path); }
 
   snapshot(raw: unknown, stream: boolean): JsonObject | undefined {
-    if (!stream) { validateAnthropicMessageResponse(raw); return this.#message(raw); }
+    if (!stream) { validateAnthropicFallbackMessage(raw); return this.#message(raw); }
     const value = object(raw);
-    validateAnthropicStreamEvent(typeof value.type === 'string' ? value.type : undefined, raw);
+    validateAnthropicFallbackStreamEvent(typeof value.type === 'string' ? value.type : undefined, raw);
     if (value.type === 'message_start') { this.#known(value, ['type', 'message'], '$.stream'); return { type: 'message_start', message: this.#message(value.message) }; }
     if (value.type === 'content_block_start') {
       this.#known(value, ['type', 'index', 'content_block'], '$.stream');
@@ -136,7 +135,7 @@ export class CheckedAnthropicNativeProjection {
     if (value.type === 'content_block_start') {
       const index = value.index as number;
       this.#content[index] = structuredClone(object(value.content_block));
-      if (this.#content[index]!.type === 'tool_use') this.#toolJson.set(index, '');
+      if (this.#content[index].type === 'tool_use') this.#toolJson.set(index, '');
     } else if (value.type === 'content_block_delta') {
       const index = value.index as number;
       const target = this.#content[index];
@@ -151,13 +150,14 @@ export class CheckedAnthropicNativeProjection {
     } else if (value.type === 'content_block_stop') {
       const index = value.index as number;
       const input = this.#toolJson.get(index);
-      if (input !== undefined) { this.#content[index]!.input = canonicalJson(input === '' ? {} : JSON.parse(input)) as JsonObject; this.#toolJson.delete(index); }
+      if (input !== undefined) { this.#content[index]!.input = canonicalJson(input === '' ? {} : JSON.parse(input)); this.#toolJson.delete(index); }
     } else if (value.type === 'message_delta') this.#terminal = object(value.delta);
   }
   validateResponse(response: CanonicalResponse, created = false): void {
     if (created) return;
     if (this.#issues.size > 0) return; // The trusted session owns unsupported-output vetoes.
-    const observed = this.#buffered?.content ?? this.#content;
+    // Tool input is parsed at its block's stop, so what is left here is an interrupted call the decoder leaves out.
+    const observed = this.#buffered?.content ?? this.#content.filter((_block, index) => !this.#toolJson.has(index));
     if (!same(comparableBlocks(observed as readonly JsonObject[]), compiledAnthropicNativeResponseBlocks(response.output))) throw new TypeError('decoded native content differs from observed content');
     const terminal = this.#buffered ?? this.#terminal;
     if (terminal === undefined) throw new TypeError('native projection has no terminal');
@@ -170,7 +170,7 @@ export class CheckedAnthropicNativeProjection {
     const response = result.responses[0]!;
     this.validateResponse(response);
     const wire = { ...structuredClone(this.#buffered), id: response.id, model: servingModel };
-    validateAnthropicMessageResponse(wire);
+    validateAnthropicFallbackMessage(wire);
     return wire;
   }
   encode(result: ModelInvocationResult, servingModel: string): string {
@@ -181,7 +181,7 @@ export class CheckedAnthropicNativeProjection {
     return this.#frames.splice(0).map(({ type, value }) => {
       const fields = type === 'message_start' && responseId !== undefined ? { ...value, message: { ...object(value.message), id: responseId } } : value;
       // Stateless ingress validation is also the native egress grammar check.
-      validateAnthropicStreamEvent(type, fields);
+      validateAnthropicFallbackStreamEvent(type, fields);
       return publicStreamRecord(fields, type);
     });
   }

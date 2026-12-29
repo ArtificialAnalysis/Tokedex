@@ -101,6 +101,52 @@
       "request_parameters": {},
       "status": 200
     },
+    "Qwen/Qwen4-35B-A3B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "reasoning": "As instructed, I executed the command once and obtained the output \"AA_MATRIX_TOOL_731\". Next, I need to call the finish tool specifying the reason including AA_MATRIX_TOOL_731 and an empty paths array.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\":\"AA_MATRIX_TOOL_731\",\"paths\":[]}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_a644ec5e20b495ca_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a644ec5e20b495ca",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "xhigh"
+      },
+      "status": 200
+    },
     "deepseek-ai/DeepSeek-V4-Flash-0731": {
       "body": {
         "choices": [
@@ -459,55 +505,6 @@
             "cached_tokens": 0,
             "created_cache_tokens": 0,
             "multimodal_tokens": null
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
-    "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "tool_calls",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": null,
-              "reasoning": "The command output was \"AA_MATRIX_TOOL_731\". Now I need to call the finish tool with the reason containing AA_MATRIX_TOOL_731 and an empty paths array.",
-              "role": "assistant",
-              "tool_calls": [
-                {
-                  "function": {
-                    "arguments": "{\"reason\":\"AA_MATRIX_TOOL_731\",\"paths\":[]}",
-                    "name": "finish"
-                  },
-                  "id": "call_mock_5521c2350a0d107b_0_0",
-                  "type": "function"
-                }
-              ]
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_5521c2350a0d107b",
-        "model": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B",
-        "object": "chat.completion",
-        "service_tier": null,
-        "system_fingerprint": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "audio_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
           },
           "total_tokens": 0
         }

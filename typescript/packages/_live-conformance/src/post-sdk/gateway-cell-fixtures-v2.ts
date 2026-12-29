@@ -428,7 +428,7 @@ export function assertChatToolPublicTurnV2(wire: string, callNumber: number): 'c
   assert.equal(choice.finish_reason, callNumber === 1 ? 'tool_calls' : 'stop');
   if (callNumber === 1) {
     assert.equal(choice.message.tool_calls?.length, 1);
-    const tool = choice.message.tool_calls![0]!;
+    const tool = choice.message.tool_calls[0]!;
     assert.ok(tool.id.length > 0);
     assert.equal(tool.type, 'function');
     assert.equal(tool.function.name, 'get_weather');
@@ -519,7 +519,7 @@ export function responsesToGoogleToolRequestV2(previous: string | undefined, pub
 export function responsesToGoogleEchoedToolRequestV2(previous: string | undefined, publicKey: string): GatewayRequestV2 {
   const base = { model: RESPONSES_TO_GOOGLE_TOOL_CELL_V2.model, headers: { authorization: `Bearer ${publicKey}`, 'content-type': 'application/json' } };
   if (previous === undefined) return { path: '/v1/responses', headers: base.headers, body: JSON.stringify({ model: base.model, input: 'Weather in Paris?', stream: true, tools: [{ type: 'function', name: 'get_weather', parameters: { type: 'object', properties: { city: { type: 'string' } }, required: ['city'] } }] }) };
-  const completed = completedResponseFromWire(previous) as { id: string; output: readonly Record<string, unknown>[] };
+  const completed: { id: string; output: readonly Record<string, unknown>[] } = completedResponseFromWire(previous);
   const call = completed.output.find((item) => item.type === 'function_call');
   if (typeof call?.id !== 'string' || call.id.length === 0 || typeof call.call_id !== 'string' || call.call_id.length === 0 || call.name !== 'get_weather' || call.arguments !== '{"city":"Paris"}' || JSON.stringify(call.extra_content) !== JSON.stringify({ google: { thought_signature: 'U0lHTkVE' } })) {
     throw new Error('first public Responses wire omitted the exact signed Google function item');

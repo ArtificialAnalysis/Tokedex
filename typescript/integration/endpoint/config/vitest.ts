@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
 
 import { manualVitestOptions } from "../../../vitest.manual.mjs";
+import { sourceAliases } from "../../../vitest.source.ts";
 import EndpointArtifactReporter from "../report/artifact-reporter.ts";
 import { ENDPOINT_CONCURRENCY } from "./concurrency.ts";
 import { nameFilterFromArgv } from "./name-filter.ts";
@@ -23,6 +24,7 @@ export function endpointVitestConfig({ root = INTEGRATION_ROOT } = {}) {
   return defineConfig({
     // Environment is supplied explicitly by the coordinator, never by Vite dotenv loading.
     envDir: false,
+    resolve: { alias: sourceAliases() },
     test: {
       ...manualVitestOptions,
       exclude: ["**/node_modules/**", "**/dist/**", "**/.local/**"],

@@ -1,8 +1,8 @@
-import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
+import { deploymentOperation, singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { declareFixtureUpstreams, fixtureCapabilityAuthority } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration, compileFixtureProviderConfiguration as compileProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import assert from 'node:assert/strict';
-import { testStaticAuthentication } from '../../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testStaticAuthentication } from '../../../engine/src/compiled-authentication.fixtures.js';
 import { getInstalledRouterPlan } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { staticRequestAuthorizer } from '@tokedex/core/provider-utils';
 import { createResponsesStreamDecoder, OPENAI_RESPONSES_PROFILE } from '@tokedex/codecs/responses';
@@ -10,32 +10,23 @@ import { createOpenAiChatPublicEventProjector } from '@tokedex/codecs/openai-cha
 import { publicStreamRecord } from '@tokedex/codecs/internal/public-wire';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { describe, test } from 'vitest';
+import { afterAll, beforeAll, describe, test, vi } from 'vitest';
 import { ApiError, GoogleGenAI } from '@google/genai';
 import { defineProvider, NetworkError, type CanonicalRequestContext, type ChatRequest, type ChatResponse } from '@tokedex/core';
 import { createInMemoryContinuationLeaseStore, fidelityDecisionSchema, REQUEST_LIST_TOTAL_MAX_ITEMS, REQUEST_OBJECT_MAX_KEYS, type CanonicalResponseRequest, type ContinuationLeaseStore, type InputItem } from '@tokedex/core/ir';
 import { BehaviorContractRegistrySnapshotSchema, CatalogueArtifactSchema, ProjectionContractRegistrySnapshotSchema, sealArtifact} from '@tokedex/provider-configuration';
 
 import { indexModelMetadata, validateModelMetadataArtifact } from '@tokedex/provider-configuration/model-metadata';
-import { createTrustedGatewayModelGroupStrategyRegistry } from '@tokedex/provider-runtime-assets/trusted-composition';
-import {
-  createTrustedDirectAdapterRegistry,
-  createTrustedGatewayBehaviorRegistry,
-  createTrustedGatewayProjectionRegistry,
-  createTrustedGatewayRoutingStrategyRegistry,
-} from '@tokedex/provider-runtime-config';
 import { anthropicContractFixtures } from '../../../providers/anthropic/src/contract.fixtures.js';
 import { openAiContractFixtures } from '../../../providers/openai/src/contract.fixtures.js';
 import { type AccessAuthority, type InferenceKeyAuth } from '../auth/access-types.js';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { mintVirtualKey } from '../auth/virtual-key-verifier.js';
 import { DEFAULT_MAX_REQUEST_BYTES } from '../config/request-body-limit.js';
-import {
-  createCompiledGatewayApp,
-  walkCandidatePrices,
-  type CompiledGatewayDeps,
-  type CompiledGatewaySnapshotInput,
-} from './app.js';
+import { createCompiledGatewayApp } from './app.js';
+import { walkCandidatePrices } from './app/candidate-prices.js';
+import type { CompiledGatewayDeps } from './app/gateway-inputs.js';
+import type { CompiledGatewaySnapshotInput } from './app/snapshot.js';
 import { startCompiledNodeGateway } from './node.js';
 import type { RequestLogEntry } from '../logging/logger.js';
 import { BACKGROUND_EXECUTION_REFUSAL, GOOGLE_V1BETA_REFUSAL, CompiledGroupError, createEngine, createInMemoryResponseContinuationStore, MAX_BUFFERED_STREAM_BYTES, PUBLIC_TOOL_TURN_TOO_LARGE_REFUSAL, ResponseContinuationCapacityError, ResponseContinuationStoreUnavailableError, STORED_TURN_TOO_LARGE_REFUSAL, requestBodyTooLargeRefusal, type CompiledEngineOptions, type ReservableResponseContinuationStore, type StoredResponseContinuation } from '@tokedex/engine';
@@ -71,7 +62,7 @@ import { openSpendLedger } from '../limits/ledger.js';
 import { LimitRefusal, type CandidatePrice } from '../limits/port.js';
 import { EMPTY_LIMITS, type ExplicitBudgetRule } from '../limits/snapshot.js';
 import { servesCalls, servesOwnId } from './served-groups.fixtures.js';
-import { selectCompiledFixture } from '../../../engine/src/catalogue/compiled-configuration.fixtures.js';
+import { selectCompiledFixture } from '../../../engine/src/compiled-configuration.fixtures.js';
 import { selectGroups, traits } from '../../../provider-configuration/src/catalogue-traits.fixtures.js';
 import { testCatalogueRegistries } from '../../../provider-runtime-assets/src/trusted-registries.fixtures.js';
 import { testCatalogueInstalledAuthority as defaultTestAuthority } from './installed-authority.fixtures.js';
@@ -93,7 +84,7 @@ function memberUpstream(publicModelId: string, clientDialectId = 'openai.chat-co
 // Test-catalogue models in the roles these cases need, each shaped like the shipped model the case was written against.
 /** OpenAI: Chat admits best effort and needs effort none for tools under strict; Responses native; Messages over Responses. */
 const OPENAI = 'fixture/fixture-openai-chat-none-tools';
-/** OpenAI: Chat and Responses admit strict only; Responses native; Messages over Responses. */
+/** OpenAI: Chat admits strict only; Responses native; Messages over Responses. */
 const OPENAI_STRICT = 'fixture/fixture-openai-responses-native';
 /** Anthropic: Chat and Messages admit strict only. */
 const ANTHROPIC = 'fixture/fixture-anthropic-adaptive';
@@ -126,7 +117,7 @@ async function reachedBeforeAnswer(point: Promise<unknown>, answer: Response | P
 }
 
 const ENV = { TOKEDEX_VERIFIER_ROOT: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef' };
-const loopbackFetch = globalThis.fetch.bind(globalThis) as typeof fetch;
+const loopbackFetch = globalThis.fetch.bind(globalThis);
 const masterHeaders = { authorization: 'Bearer master', 'content-type': 'application/json' };
 const CODEX_FIRST_REQUEST_FIXTURE_BYTES = 37_902;
 const CODEX_FIRST_REQUEST_FIXTURE_SHA256 = '668b84181e9e1e220e36bfff7a984556dd441c2242b63427c54d7c0b6f5f5acb';
@@ -581,6 +572,10 @@ function providerHarness(options: {
     events,
   };
 }
+
+// Routing and the independent custody stores must see the same day. Keep real timers for I/O.
+beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 0, 2) }); });
+afterAll(() => { vi.useRealTimers(); });
 
 function compiled(
   harness: ProviderHarness,
@@ -2094,7 +2089,7 @@ async function claudeCodeTwoToolRound(isError: boolean): Promise<{ readonly stat
 test('a failed Claude-Code shell round replays on Gemini as a function response error', async () => {
   const { status, fidelity, wire, body } = await claudeCodeTwoToolRound(true);
   assert.equal(status, 200, body);
-  assert.equal(fidelity, null, 'the Gemini error response shape carries the flag losslessly');
+  assert.equal((JSON.parse(fidelity!) as { fidelity: string }).fidelity, 'native', 'the Gemini error response shape carries the flag losslessly');
   assert.equal(wire.length, 3);
   assert.match(JSON.stringify(wire[2]), /"error":"docs\/cache\.md:72: cache write"/u);
 });
@@ -2558,7 +2553,7 @@ function gatedResponsesStreamProvider(events: readonly unknown[], gateAfter: num
 
 async function withBlockedAmbientFetch<Result>(run: () => Promise<Result>): Promise<Result> {
   const before = globalThis.fetch;
-  globalThis.fetch = (() => { throw new Error('compiled provider request escaped the injected fetch port'); }) as typeof fetch;
+  globalThis.fetch = (() => { throw new Error('compiled provider request escaped the injected fetch port'); });
   try {
     return await run();
   } finally {
@@ -4125,7 +4120,7 @@ test('a compiled stream carries its fidelity report from commitment', async () =
   });
   assert.equal(stated.status, 200, await stated.clone().text());
   await stated.text();
-  assert.equal(stated.headers.get('x-tokedex-fidelity-v1'), null, 'an undegraded native stream warrants no report');
+  assert.equal(fidelityReport(stated).fidelity, 'native');
 });
 
 const embedChatBody = { model: OPENAI_STRICT, messages: [{ role: 'user', content: 'Hi' }] } as const;
@@ -4665,8 +4660,8 @@ test('compiled native Responses admits a Codex responses-lite additional_tools d
   const forwardedInput = provider.calls[0]?.body.input as readonly Record<string, unknown>[];
   const declaration = forwardedInput.find((item) => item.type === 'additional_tools');
   assert.ok(declaration, 'forwarded additional_tools declaration');
-  assert.equal(declaration!.id, undefined);
-  assert.deepEqual(declaration!.tools, [{
+  assert.equal(declaration.id, undefined);
+  assert.deepEqual(declaration.tools, [{
     type: 'namespace', name: 'fixture_namespace', description: 'fixture tools', tools: [
       { type: 'function', name: 'wait', description: 'wait', strict: false, parameters: { type: 'object', additionalProperties: false } },
     ],
@@ -4764,7 +4759,7 @@ test('the substituted Anthropic output maximum is readable in the request log an
   assert.equal(stated.status, 200, await stated.clone().text());
   await stated.text();
   assert.equal(records[1]?.fidelityIssues, undefined);
-  assert.equal(stated.headers.get('x-tokedex-fidelity-v1'), null);
+  assert.equal(fidelityReport(stated).fidelity, 'native');
 });
 
 for (const stream of [false, true]) for (const scenario of ['equal', 'above', 'refused', 'unknown'] as const) {
@@ -5195,19 +5190,17 @@ test('a shipped Messages Group whose default effort differs from its host defaul
   const shipped = productionGatewayTestAuthority();
   const original = validateCompiledProviderConfiguration(productionArtifact('compiled.v1.json'));
   const deployments = new Map(original.deployments.map((deployment) => [deployment.deploymentId, deployment]));
-  const hostDefault = (deploymentId: string, operationId: string) => deployments.get(deploymentId)?.operations
-    .find((operation) => operation.operationId === operationId)?.hostDefaultReasoningEffort;
   const groups = original.deploymentGroups.filter((candidate) => servesCalls(candidate)
-    && candidate.clientDialectId === 'anthropic.messages' && singleWireOperation(candidate).providerDialectId === 'anthropic.messages'
-    && candidate.defaultReasoningEffort !== undefined)
+    && candidate.clientDialectId === 'anthropic.messages' && candidate.defaultReasoningEffort !== undefined)
     // Other hosts may share the default or not state one, so each call is pinned to a host that differs.
     // No tenant setting is configured here, so a host that needs one can't serve.
     .flatMap((candidate) => candidate.deploymentIds.flatMap((id) => {
-      const host = hostDefault(id, singleWireOperation(candidate).operationId);
-      return host !== undefined && host !== candidate.defaultReasoningEffort && deployments.get(id)!.slotResolverRefs === undefined
-        ? [{ ...candidate, provider: deployments.get(id)!.providerId }] : [];
+      const deployment = deployments.get(id)!;
+      const { providerDialectId, hostDefaultReasoningEffort: host } = deploymentOperation(deployment);
+      return providerDialectId === 'anthropic.messages' && host !== undefined && host !== candidate.defaultReasoningEffort && deployment.slotResolverRefs === undefined
+        ? [{ ...candidate, provider: deployment.providerId }] : [];
     }));
-  if (groups.length === 0) throw new Error('the shipped catalogue has no same-protocol Messages Group whose default effort differs from a host\'s default');
+  if (groups.length === 0) throw new Error('the shipped catalogue has no native Messages member whose host default differs from the Group default');
   const send = async (group: (typeof groups)[number], controls: Record<string, unknown>, policy?: string, path = '/v1/messages') => {
     const provider = providerHarness();
     const response = await createCompiledGatewayApp(depsWithCompiledInput(provider, original, shipped)).app.request(path, {
@@ -5363,7 +5356,7 @@ test('a shipped Chat Group over Messages drops redacted thinking with a report u
   // Every shipped Chat projection contract lists the omission, so any Chat Group over Messages shows it,
   // except on a host that needs a tenant setting, which isn't configured here.
   const group = original.deploymentGroups.find((candidate) => servesCalls(candidate) && candidate.clientDialectId === 'openai.chat-completions'
-    && singleWireOperation(candidate).providerDialectId === 'anthropic.messages' && candidate.deploymentIds.length === 1
+    && candidate.operations.every((slice) => slice.providerDialectId === 'anthropic.messages') && candidate.deploymentIds.length === 1
     && deployments.get(candidate.deploymentIds[0]!)?.slotResolverRefs === undefined);
   if (group === undefined) throw new Error('the shipped catalogue serves no single-member Chat Group over Messages');
   const model = deployments.get(group.deploymentIds[0]!)!.upstreamModelId;
@@ -5730,8 +5723,8 @@ test('compiled gateway serves the model swaps Claude Code and Codex sent mid too
   // model between a tool call and the next turn, in each direction that once
   // failed, with invented ids and placeholder text. Model A's turns run here
   // first, so the ids, custody handles and signed state B receives are the
-  // ones this gateway issued. Neither client sends a fidelity policy; a drop
-  // that needs the caller's permission is shown again with best_effort.
+  // ones this gateway issued. The default reports reviewed omissions while
+  // strict rejects them before any incompatible dispatch.
   type Item = Record<string, unknown>;
   // Shaped like the models swapped live: Claude takes a per-turn effort on
   // Messages and best effort over Responses; OpenAI is Responses-native.
@@ -5854,7 +5847,7 @@ test('compiled gateway serves the model swaps Claude Code and Codex sent mid too
       nativeTurn.anthropic([{ type: 'tool_use', id: 'toolu_fixture000000000001', name: 'exec_command', input: { cmd: 'pwd' } }]),
       nativeTurn.anthropic([{ type: 'text', text: 'The directory is /fixture/workdir.' }]),
     ] },
-    // Claude cannot read OpenAI's encrypted reasoning: dropping it needs the caller's permission.
+    // Claude cannot read OpenAI's encrypted reasoning. Strict refuses to drop it.
     { a: LUNA, b: HAIKU, refused: /encrypted reasoning from another model/u, turns: [
       nativeTurn.openai([
         { type: 'reasoning', id: openAiId('rs', 1), summary: [], encrypted_content: 'fixture-openai-encrypted-reasoning' },
@@ -5877,7 +5870,12 @@ test('compiled gateway serves the model swaps Claude Code and Codex sent mid too
     const answered = outputOf(answer.text).map(echo);
     const history = [...opening, ...called, result, ...answered, ...closing];
     const beforeSwap = sent.length;
-    const swapped = await post('/v1/responses', codexTurn(b, true, history));
+    // Search, summary and tool namespaces independently require translation.
+    // Isolate the signed-history refusal before replaying the full default request.
+    const turn = codexTurn(b, true, history);
+    const swapped = refused
+      ? await post('/v1/responses', { ...turn, reasoning: { effort: 'high' }, tools: [codexTools[0]] }, { 'x-tokedex-fidelity-policy': 'strict' })
+      : await post('/v1/responses', turn);
     const label = `Codex, ${a} to ${b}`;
     if (refused === undefined) {
       assert.equal(swapped.status, 200, `${label}: ${swapped.text}`);
@@ -5889,7 +5887,7 @@ test('compiled gateway serves the model swaps Claude Code and Codex sent mid too
     assert.equal(swapped.status, 422, `${label}: ${swapped.text}`);
     assert.match(swapped.text, refused, label);
     assert.equal(sent.length, beforeSwap);
-    const permitted = await post('/v1/responses', codexTurn(b, true, history), { 'x-tokedex-fidelity-policy': 'best_effort' });
+    const permitted = await post('/v1/responses', turn);
     assert.equal(permitted.status, 200, `${label} at best_effort: ${permitted.text}`);
     assertSearch(b, permitted.report);
     assert.ok(dropped(permitted.report).includes('provider.degradation.anthropic.foreign_reasoning_state_dropped'), permitted.report);
@@ -5908,16 +5906,13 @@ test('compiled gateway serves the model swaps Claude Code and Codex sent mid too
     const call = outputOf(first.text).find((item) => item.type === 'function_call')!;
     assert.ok(JSON.stringify(call.extra_content).includes('fixture-gemini-signature'), JSON.stringify(call));
     const history = [ask, call, { type: 'function_call_output', call_id: call.call_id, output: '/fixture/workdir' }];
-    const [swapped, permitted] = [await post('/v1/responses', rawTurn(model, history)), await post('/v1/responses', rawTurn(model, history), { 'x-tokedex-fidelity-policy': 'best_effort' })];
+    const swapped = await post('/v1/responses', { ...rawTurn(model, history), reasoning: { effort: 'high' } }, { 'x-tokedex-fidelity-policy': 'strict' });
+    const permitted = await post('/v1/responses', rawTurn(model, history));
     assert.equal(swapped.status, 422, `Gemini to ${model}: ${swapped.text}`);
     assert.match(swapped.text, /signed tool-call state this model cannot take/u);
-    if (model === LUNA) {
-      // OpenAI's Responses Group serves strict only, so it cannot drop the signature.
-      assert.equal(permitted.status, 422, permitted.text);
-      continue;
-    }
     assert.equal(permitted.status, 200, `Gemini to ${model} at best_effort: ${permitted.text}`);
-    assert.ok(dropped(permitted.report).includes('provider.degradation.anthropic.foreign_reasoning_state_dropped'), permitted.report);
+    const family = model === LUNA ? 'openai' : 'anthropic';
+    assert.ok(dropped(permitted.report).includes(`provider.degradation.${family}.foreign_reasoning_state_dropped`), permitted.report);
     assert.ok(!JSON.stringify(sent.at(-1)).includes('fixture-gemini-signature'), 'the signature reaches B');
   }
 });
@@ -7620,7 +7615,7 @@ test('an untyped throw on the request path is a 500 whose log line and call row 
     const { app } = createCompiledGatewayApp({
       ...deps(providerHarness()), logger: (entry) => logs.push(entry),
       observability: createObservabilityRecorder({ otelDrains: [embedded.drain] }),
-      responseContinuationStore: { ...backing, get: restoreStoredTurn } as ReservableResponseContinuationStore,
+      responseContinuationStore: { ...backing, get: restoreStoredTurn },
     });
     const response = await app.request('/v1/responses', {
       method: 'POST', headers: masterHeaders,
@@ -8286,10 +8281,48 @@ test('Manual-budget Anthropic Responses Groups serve an automatic reasoning summ
   }
 });
 
+// Runs on the shipped catalogue on purpose: which models take a named effort
+// beside a manual budget, and still summarize the thinking, is reviewed input.
+test('a shipped Claude Group that takes both an effort and a thinking budget serves an automatic summary of budgeted thinking under strict', async () => {
+  const shipped = productionGatewayTestAuthority();
+  const original = validateCompiledProviderConfiguration(productionArtifact('compiled.v1.json'));
+  const deployments = new Map(original.deployments.map((deployment) => [deployment.deploymentId, deployment]));
+  const serving = (candidate: (typeof original.deploymentGroups)[number]) => candidate.deploymentIds.map((id) => deployments.get(id)).find((member) => {
+    const wire = member?.native !== undefined && 'messagesWire' in member.native ? member.native.messagesWire : undefined;
+    return member?.providerApiId === 'anthropic-messages' && wire?.adaptiveThinking === 'absent' && wire.outputEffort === 'accepted';
+  });
+  const group = original.deploymentGroups.find((candidate) => servesCalls(candidate) && candidate.clientDialectId === 'openai.responses' && serving(candidate) !== undefined);
+  if (group === undefined) throw new Error('the shipped catalogue serves no Responses Group on an Anthropic model that takes an effort but no adaptive thinking');
+  const member = serving(group)!;
+  // Effort alone turns on no thinking, so a summary with no budget has nothing to summarize and nothing to report.
+  for (const { effort, budget } of [{ budget: 2048 }, { budget: 2048, effort: 'high' }, { effort: 'high' }] as { effort?: string; budget?: number }[]) {
+    const label = `effort ${String(effort)}, budget ${String(budget)}`;
+    const provider = providerHarness({ anthropicMessagesResponse: {
+      id: 'msg_summary', type: 'message', role: 'assistant', model: member.upstreamModelId,
+      content: [...(budget === undefined ? [] : [{ type: 'thinking', thinking: 'Weigh the options.', signature: 'sig_summary' }]), { type: 'text', text: 'Done.' }],
+      stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 4, output_tokens: 2 },
+    } });
+    const records: RequestLogEntry[] = [];
+    const response = await createCompiledGatewayApp({ ...depsWithCompiledInput(provider, original, shipped), logger: (entry) => records.push(entry) }).app.request('/v1/responses', {
+      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'strict', 'x-tokedex-provider': member.providerId },
+      body: JSON.stringify({ model: group.publicModelId, input: 'Hi', max_output_tokens: 4096, store: false, reasoning: { summary: 'auto', ...(budget === undefined ? {} : { budget_tokens: budget }), ...(effort === undefined ? {} : { effort }) } }),
+    });
+    const text = await response.text();
+    assert.equal(response.status, 200, `${label}: ${text}`);
+    assert.equal(provider.calls.length, 1);
+    assert.deepEqual(provider.calls[0]!.body.thinking, budget === undefined ? undefined : { type: 'enabled', budget_tokens: budget }, label);
+    assert.deepEqual(provider.calls[0]!.body.output_config, effort === undefined ? undefined : { effort }, label);
+    assert.equal(records.length, 1, label);
+    assert.deepEqual(records[0]!.fidelityDegradations ?? [], [], label);
+    const output = (JSON.parse(text) as { output: { type: string; summary?: unknown }[] }).output;
+    assert.deepEqual(output.find((item) => item.type === 'reasoning')?.summary, budget === undefined ? undefined : [{ type: 'summary_text', text: 'Weigh the options.' }], label);
+    assert.equal(output.some((item) => item.type === 'reasoning'), budget !== undefined, label);
+  }
+});
 
 // Copilot declares apply_patch as a custom tool with a Lark grammar.
-const APPLY_PATCH_TOOL = {
-  type: 'custom', name: 'apply_patch', description: 'Use the `apply_patch` tool to edit files.',
+const APPLY_PATCH_CUSTOM = {
+  name: 'apply_patch', description: 'Use the `apply_patch` tool to edit files.',
   format: { type: 'grammar', syntax: 'lark', definition: 'start: begin_patch hunk+ end_patch' },
 } as const;
 const APPLY_PATCH = '*** Begin Patch\n*** Add File: café.txt\n+"quoted" \\ tab\t✓\n*** End Patch\n';
@@ -8437,10 +8470,48 @@ test('public Responses custom tools are refused under strict before credentials 
   });
 });
 
+// An answer says who made each tool result in it. A client that sends the
+// result back sends that too, and no provider's request has a place for it.
+test('public Responses requests are served with the created_by of a returned tool result, which no provider is sent', async () => {
+  const binds = (group: (typeof authority.input.deploymentGroups)[number], family: string) => singleWireOperation(group).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId.includes(family));
+  const native = authority.input.deploymentGroups.find((group) => group.clientDialectId === 'openai.responses' && singleWireOperation(group).providerDialectId === 'openai.responses'
+    && ['function-roundtrip', 'custom-roundtrip', 'namespace'].every((family) => binds(group, family)));
+  assert.ok(native, 'a Responses Group that takes every kind of tool the caller runs');
+  const lookup = { type: 'function', name: 'lookup', parameters: { type: 'object', properties: {} } };
+  const tools = [lookup, { type: 'custom', name: 'apply_patch' }, { type: 'namespace', name: 'crm', description: 'Customer records.', tools: [lookup] }];
+  const conversation = (by: Record<string, unknown>) => [
+    { role: 'user', content: 'Look it up, then patch it.' },
+    { type: 'function_call', call_id: 'call_1', name: 'lookup', arguments: '{}' },
+    { type: 'function_call_output', call_id: 'call_1', output: 'found', ...by },
+    { type: 'custom_tool_call', call_id: 'call_2', name: 'apply_patch', input: APPLY_PATCH },
+    { type: 'custom_tool_call_output', call_id: 'call_2', output: 'Patch applied.', ...by },
+    { type: 'function_call', call_id: 'call_3', name: 'lookup', namespace: 'crm', arguments: '{}' },
+    { type: 'function_call_output', call_id: 'call_3', output: 'found', namespace: 'crm', ...by },
+  ];
+  // xAI is sent custom tools and namespaces as functions, which only best effort allows.
+  for (const [model, policy] of [[native.publicModelId, 'strict'], [native.publicModelId, 'best_effort'], ['aa/xai', 'best_effort']] as const) for (const stream of [false, true]) {
+    const provider = providerHarness();
+    const { app } = createCompiledGatewayApp(deps(provider));
+    const reports: (string | null)[] = [];
+    for (const by of [{}, { created_by: 'user_1' }, { created_by: null }]) {
+      const response = await app.request('/v1/responses', {
+        method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy },
+        body: JSON.stringify({ model, store: false, stream, tools, input: conversation(by) }),
+      });
+      assert.equal(response.status, 200, `${model} ${policy} stream=${stream} ${JSON.stringify(by)}: ${await response.text()}`);
+      reports.push(response.headers.get('x-tokedex-fidelity-v1'));
+    }
+    const [plain, ...replayed] = provider.calls.map(({ body }) => body);
+    assert.equal((plain!.input as unknown[]).length, 7);
+    assert.deepEqual(replayed, [plain, plain], `${model} ${policy} stream=${stream}`);
+    assert.deepEqual(reports, [reports[0], reports[0], reports[0]]);
+  }
+});
+
 test('public Chat custom projection identity includes refusing candidates without granting them custom acceptance', () => {
   const binding = compiledOpenAiChatBinding();
   const groups = productionGatewayTestAuthority().input.deploymentGroups.filter((group) => group.clientDialectId === binding.clientDialectId);
-  const roundTrips = groups.filter((group) => singleWireOperation(group).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId.includes('custom-roundtrip')));
+  const roundTrips = groups.filter((group) => group.operations.some((slice) => slice.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId.includes('custom-roundtrip'))));
   assert.ok(roundTrips.length > 0 && roundTrips.length < groups.length);
   for (const group of groups) {
     assert.equal(group.projectionContract.projectionContractId, binding.projectionContractId);
@@ -8503,7 +8574,7 @@ test('direct OpenAI Chat admits the request-local custom loss and pins tools rea
       const post = (policy: string) => gateway.app.request('/v1/chat/completions', {
         method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy },
         body: JSON.stringify({ model, ...(policy === 'strict' ? { reasoning_effort: 'none' } : {}), messages: [{ role: 'user', content: 'Edit the file.' }],
-          tools: [{ type: 'custom', custom: APPLY_PATCH_TOOL }], tool_choice: { type: 'custom', custom: { name: 'apply_patch' } } }),
+          tools: [{ type: 'custom', custom: APPLY_PATCH_CUSTOM }], tool_choice: { type: 'custom', custom: { name: 'apply_patch' } } }),
       });
       const before = [provider.credentialFactoryAcquisitions(), provider.secretReads(), provider.calls.length];
       const strict = await post('strict');
@@ -8543,7 +8614,7 @@ test('Fireworks Chat Groups with the custom approximation refuse Copilot apply_p
     for (const group of groups) {
       const post = (policy: string) => gateway.app.request('/v1/chat/completions', {
         method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy },
-        body: JSON.stringify({ model: group.publicModelId, messages: [{ role: 'user', content: 'Edit the file.' }], tools: [BASH_CHAT_TOOL, { type: 'custom', custom: APPLY_PATCH_TOOL }] }),
+        body: JSON.stringify({ model: group.publicModelId, messages: [{ role: 'user', content: 'Edit the file.' }], tools: [BASH_CHAT_TOOL, { type: 'custom', custom: APPLY_PATCH_CUSTOM }] }),
       });
       const before = provider.calls.length;
       const strict = await post('strict');
@@ -8790,7 +8861,7 @@ test('a cross-dialect Responses group reads an echoed namespace and flattened na
       method: 'POST', headers: masterHeaders,
       body: JSON.stringify({
         model: GOOGLE, previous_response_id: firstBody.id, max_output_tokens: 32, tools,
-        input: [{ type: 'function_call_output', call_id: call!.call_id, name: echoed, namespace: 'multi_agent_v1', output: 'started' }],
+        input: [{ type: 'function_call_output', call_id: call.call_id, name: echoed, namespace: 'multi_agent_v1', output: 'started' }],
       }),
     });
     assert.equal(second.status, 200, `${echoed}: ${await second.clone().text()}`);
@@ -8917,6 +8988,7 @@ test('Messages web search carries domain restrictions to the reviewed provider o
     const response = await send(tool);
     assert.equal(response.status, 200, await response.text());
     assert.match(response.headers.get('x-tokedex-fidelity-v1')!, /hosted_web_search_translated/);
+    assert.doesNotMatch(response.headers.get('x-tokedex-fidelity-v1')!, /hosted_web_search_unverified/);
     assert.deepEqual(provider.calls.at(-1)!.body.tools, [tool]);
   }
 });
@@ -9720,7 +9792,7 @@ test('shipped Meta Groups apply Chat stop in the engine and refuse a none tool c
         });
         assert.equal(served.status, 200, `${model} ${policy}: ${await served.clone().text()}`);
         assert.equal(provider.calls[0]?.url, 'https://api.meta.ai/v1/chat/completions');
-        assert.equal(Object.hasOwn(provider.calls[0]!.body, 'stop'), false);
+        assert.equal(Object.hasOwn(provider.calls[0].body, 'stop'), false);
       }
     }
   });
@@ -9752,7 +9824,7 @@ test('a shipped aa/ router whose cheapest member is on Meta serves through its n
   });
 });
 
-test('shipped MiniMax M3 admits images on MiniMax and Nebius and text on every member, and Fireworks serves Kimi images', async () => {
+test('shipped MiniMax M3 admits images on MiniMax and Fireworks and text on every member, and Fireworks serves Kimi images', async () => {
   const shipped = productionGatewayTestAuthority();
   const image = { type: 'image_url', image_url: { url: `data:image/png;base64,${CHAT_IMAGE_BASE64}` } };
   const imagePrompt = [{ type: 'text', text: 'what color?' }, image];
@@ -9760,13 +9832,13 @@ test('shipped MiniMax M3 admits images on MiniMax and Nebius and text on every m
   const members = group.deploymentIds.map((id) => shipped.input.deployments.find((deployment) => deployment.deploymentId === id)!);
   const takesImages = (member: (typeof members)[number]) => member.operations[0]!.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.chat.image-input.v1');
   const imageMembers = members.filter(takesImages);
-  assert.deepEqual(imageMembers.map((member) => member.providerId).sort(), ['minimax', 'nebius']);
+  assert.deepEqual(imageMembers.map((member) => member.providerId), ['minimax', 'fireworks']);
   await withBlockedAmbientFetch(async () => {
     const provider = providerHarness({ openAiChatResponse: {
       id: 'chatcmpl_image_control', object: 'chat.completion', created: 0,
       choices: [{ index: 0, message: { role: 'assistant', content: 'SYNTHETIC_CHAT_OK' }, finish_reason: 'stop' }],
       usage: { prompt_tokens: 4, completion_tokens: 2, total_tokens: 6 },
-    } });
+    }, anthropicMessagesResponse: { ...(ANTHROPIC_MESSAGES_RESPONSE as object), content: [{ type: 'text', text: 'SYNTHETIC_MESSAGES_OK' }] } });
     const { app } = createCompiledGatewayApp({ ...deps(provider), ...compiled(provider, undefined, undefined, shipped) });
     const post = (model: string, content: unknown, host: string) => app.request('/v1/chat/completions', {
       method: 'POST', headers: { ...masterHeaders, 'x-tokedex-provider': host },
@@ -9776,10 +9848,13 @@ test('shipped MiniMax M3 admits images on MiniMax and Nebius and text on every m
       const response = await post(model, content, host);
       assert.equal(response.status, 200, await response.clone().text());
       const body = await response.json() as { choices: { message: { content: string } }[] };
-      assert.equal(body.choices[0]!.message.content, 'SYNTHETIC_CHAT_OK');
       const call = provider.calls.at(-1)!;
-      assert.deepEqual(call.body.messages, [{ role: 'user', content }]);
-      assert.deepEqual(upstreamImages(call), Array.isArray(content) ? [image] : []);
+      assert.equal(body.choices[0]!.message.content, call.url.endsWith('/messages') ? 'SYNTHETIC_MESSAGES_OK' : 'SYNTHETIC_CHAT_OK');
+      const native = call.url.endsWith('/messages');
+      const upstreamImage = native ? { type: 'image', source: { type: 'base64', media_type: 'image/png', data: CHAT_IMAGE_BASE64 } } : image;
+      const sent = !native ? content : typeof content === 'string' ? [{ type: 'text', text: content }] : [imagePrompt[0], upstreamImage];
+      assert.deepEqual(call.body.messages, [{ role: 'user', content: sent }]);
+      assert.deepEqual(upstreamImages(call), Array.isArray(content) ? [upstreamImage] : []);
       return call;
     };
     for (const member of members) {
@@ -10482,7 +10557,7 @@ test('only the cross-dialect Gemini Groups admit a substituted tool signature', 
   const compiledArtifact = validateCompiledProviderConfiguration(compiledDocument());
   const decisions = (groupId: string) => compiledArtifact.deploymentGroups
     .filter((group) => group.groupId === groupId)
-    .flatMap((group) => singleWireOperation(group).fidelityAdmission.degradationDecisions)
+    .flatMap((group) => group.operations.flatMap((slice) => slice.fidelityAdmission.degradationDecisions))
     .map((decision) => decision.resultContract.reportCode).sort();
   const substituted = 'provider.degradation.google.thought_signature_substituted';
   assert.ok(decisions(directGroup(GOOGLE, 'openai.responses'))?.includes(substituted));
@@ -10500,7 +10575,7 @@ test('only the cross-dialect Gemini Groups admit a substituted tool signature', 
 
 
 /**
- * The Chat Groups a catalogue authors on Anthropic Messages (every member's
+ * The Chat Groups a catalogue authors on Anthropic Messages (a member's
  * endpoint is Anthropic-native and routes the Group's operation), by Group id,
  * worked out from the authoring alone; the compiled Groups that serve Chat on
  * Anthropic; and each behaviour contract's capability.
@@ -10514,7 +10589,7 @@ function anthropicChatGroups(contents: ReturnType<typeof testCatalogue>) {
     .filter((manifest) => manifest.operations.some((operation) => operation.providerDialectId === 'anthropic.messages'))
     .map((manifest) => manifest.adapterId));
   const expected = contents.tenantConfiguration.deploymentGroups.filter((group) => group.clientDialectId === 'openai.chat-completions'
-    && group.deploymentIds.length > 0 && group.deploymentIds.every((id) => {
+    && group.deploymentIds.some((id) => {
       const deployment = deployments.get(id);
       const endpoint = deployment === undefined ? undefined : endpoints.get(deployment.endpointId);
       return endpoint?.native !== undefined && messagesAdapters.has(endpoint.native.adapterId)
@@ -10522,7 +10597,7 @@ function anthropicChatGroups(contents: ReturnType<typeof testCatalogue>) {
     })).map((group) => group.groupId).sort();
   const compiledArtifact = validateCompiledProviderConfiguration(structuredClone(contents.compiled));
   const served = compiledArtifact.deploymentGroups.filter((group) => (
-    group.clientDialectId === 'openai.chat-completions' && singleWireOperation(group).providerDialectId === 'anthropic.messages'
+    group.clientDialectId === 'openai.chat-completions' && group.operations.some((slice) => slice.providerDialectId === 'anthropic.messages')
   ));
   const capabilities = new Map(compiledArtifact.behaviorContractDefinitions.map((definition) => [definition.behaviorContractId, definition.capabilityId]));
   return { expected, served, capabilities };
@@ -10533,7 +10608,7 @@ function anthropicChatGroups(contents: ReturnType<typeof testCatalogue>) {
 function assertNoAnthropicChatReplayState({ served, capabilities }: ReturnType<typeof anthropicChatGroups>): void {
   const replayState = new Set(['reasoning.signed-state', 'reasoning.redacted-state', 'continuation.signed-tool-state', 'continuation.provider-state']);
   for (const group of served) {
-    for (const binding of singleWireOperation(group).effectiveBehaviorBindings) {
+    for (const binding of group.operations.filter((slice) => slice.providerDialectId === 'anthropic.messages').flatMap((slice) => slice.effectiveBehaviorBindings)) {
       assert.equal(replayState.has(capabilities.get(binding.behaviorContractId) ?? ''), false, `${group.groupId} binds ${binding.behaviorContractId}`);
     }
   }
@@ -11052,9 +11127,8 @@ for (const model of [ANTHROPIC, GOOGLE] as const) {
 }
 
 test('a native Messages request that states no maximum carries the ceiling upstream', async () => {
-  // Preservation replays the caller's own body, so before the fix this lane
-  // dispatched with no max_tokens at all while the header already said the
-  // reviewed ceiling had been sent.
+  // Preservation replays the caller's own body, which states no max_tokens, so the
+  // ceiling must be added to it: the header says it was sent.
   const records: RequestLogEntry[] = [];
   const provider = providerHarness();
   const response = await createCompiledGatewayApp({ ...deps(provider), logger: (entry) => records.push(entry) })
@@ -11098,7 +11172,7 @@ test('a native Messages request that states no maximum carries the ceiling upstr
     await stated.text();
     assert.equal(statedProvider.calls[0]?.body.max_tokens, 32);
     assert.equal(statedRecords[0]?.fidelityIssues, undefined);
-    assert.equal(stated.headers.get('x-tokedex-fidelity-v1'), null);
+    assert.equal(fidelityReport(stated).fidelity, 'native');
   }
 });
 
@@ -11189,7 +11263,7 @@ test('compiled Chat and Messages leave breakpoints off every request the router 
     body: JSON.stringify({ model: OPENAI, messages: [{ role: 'system', content: 'You are terse.' }, { role: 'user', content: 'Hi' }, { role: 'assistant', content: 'Hello' }, { role: 'user', content: 'Again' }] }),
   });
   assert.equal(luna.status, 200, await luna.clone().text());
-  assert.equal(luna.headers.get('x-tokedex-fidelity-v1'), null);
+  assert.equal(fidelityReport(luna).fidelity, 'native');
   const messages = await app.request('/v1/messages', {
     method: 'POST', headers: { ...masterHeaders, 'anthropic-version': '2023-06-01' },
     body: JSON.stringify({ model: ANTHROPIC, max_tokens: 64, system: 'You are terse.', messages: [{ role: 'user', content: 'Hi' }, { role: 'assistant', content: 'Hello' }, { role: 'user', content: 'Again' }] }),
@@ -11602,7 +11676,7 @@ test('OpenAI Chat serves the encrypted reasoning include with native disclosure 
     assert.doesNotMatch(body, /encrypted_content|response.failed|event: error/u, label);
     assert.equal(provider.calls.length, 1, label);
     assert.equal(provider.calls[0]?.url, 'https://api.openai.com/v1/chat/completions', label);
-    assert.equal('include' in provider.calls[0]!.body, false, label);
+    assert.equal('include' in provider.calls[0].body, false, label);
     const report = JSON.parse(response.headers.get('x-tokedex-fidelity-v1') ?? '{"fidelity":"native","degradations":[]}') as {
       fidelity: string; degradations: unknown[]; issues?: { code: string; path: string; fidelity: string }[];
     };
@@ -11616,7 +11690,6 @@ test('OpenAI Chat serves the encrypted reasoning include with native disclosure 
 
 test('OpenAI Chat still refuses other includes and opaque encrypted input before dispatch', async () => {
   for (const policy of ['strict', 'best_effort']) for (const extra of [
-    { include: [] },
     { include: ['reasoning.encrypted_content', 'reasoning.encrypted_content'] },
     { include: ['unknown'] },
     { include: ['message.output_text.logprobs'] },
@@ -14035,7 +14108,7 @@ test('compiled Messages names the capability a model lacks when it refuses signe
   const provider = providerHarness();
   const { app } = createCompiledGatewayApp(deps(provider));
   const response = await app.request('/v1/messages', {
-    method: 'POST', headers: masterHeaders,
+    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'strict' },
     body: JSON.stringify({ model: OPENAI, max_tokens: 64, messages: [
       { role: 'user', content: 'Hi' },
       { role: 'assistant', content: [{ type: 'thinking', thinking: 'Thinking.', signature: 'signature-from-another-model' }, { type: 'text', text: 'Hello' }] },

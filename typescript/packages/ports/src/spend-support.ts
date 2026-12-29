@@ -217,7 +217,7 @@ export function assertSpendSettlementShape(settlement: SpendSettlement): void {
     if (typeof settlement.usage !== 'object' || settlement.usage === null || Array.isArray(settlement.usage)) fail('usage must be an object when present');
     for (const [field, value] of Object.entries(settlement.usage)) {
       if (!SPEND_TOKEN_FIELDS.includes(field as keyof SpendTokenSums)) fail('usage has an unknown token field');
-      if (!Number.isSafeInteger(value) || (value as number) < 0) throw new SpendAmountError(id, `${field} is not a non-negative safe integer`);
+      if (!Number.isSafeInteger(value) || value < 0) throw new SpendAmountError(id, `${field} is not a non-negative safe integer`);
     }
   }
 }

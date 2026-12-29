@@ -243,7 +243,7 @@ export function parseBudgetBody(id: string, body: unknown): BudgetDefinition {
     throw new LimitsEntityError('createdAt', 'a budget carries its creation and update times');
   }
   return {
-    budgetId: id as EntityId<'bud'>,
+    budgetId: id,
     target,
     window,
     limitNanoUsd: assertBudgetLimit(body['limitNanoUsd'], 'limitNanoUsd', target),
@@ -543,7 +543,7 @@ export function parseAlertChannelBody(id: string, body: unknown): AlertChannel {
   const name = body['name'];
   if (!isAlertChannelName(name)) throw new LimitsEntityError('name', `name is 1 to ${ALERT_CHANNEL_NAME_MAX} characters of visible text, without surrounding spaces`);
   const base = {
-    channelId: id as EntityId<'ach'>,
+    channelId: id,
     name,
     enabled: boolean(body['enabled'], 'enabled'),
     filter: parseAlertChannelFilter(body['filter']),

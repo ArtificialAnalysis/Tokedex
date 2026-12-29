@@ -37,6 +37,7 @@ import {
   accessEndsAt,
   accessEndsInitial,
   accessEntriesOf,
+  keepAccessEdits,
   accessOrgRoleOf,
   assignmentsWithEnd,
   adjustmentsBanner,
@@ -163,7 +164,6 @@ function recordedMe(reader: string): MeView {
 
 const DAN = 'usr_01J9ZX0000000000000000DAN1';
 const GRACE = 'usr_01J9ZX0000000000000000GRAC';
-const TARIQ = 'usr_01J9ZX0000000000000000TAR1';
 
 /** A person as one recorded reader reads them (`GET /users/:id`), through the dashboard's own parser. */
 function recordedUser(name: string): UserView {
@@ -430,12 +430,10 @@ describe("a workspace's Settings", () => {
 });
 
 describe('what the reader may do in a workspace', () => {
-  const all = () => true;
   const team = workspaceDisclosure(parseWorkspaceFlags(TEAM_FLAGS), 'team');
   const scoped = workspaceDisclosure(parseWorkspaceFlags({ stage: 'scoped' }), 'team');
   const access = (reader: string) => recordedWorkspace(reader).detail!.access;
   // What the reader holds in the workspace on screen: a scoped admin key read there, or nothing.
-  const holds = (permissions: readonly string[]) => (permission: string) => permissions.includes(permission);
 
   it('meters a budgeted workspace with the budget meter only for a reader of its own spend, never a developer, who reads their own keys\'', () => {
     assert.equal(showsWorkspaceBudgetMeter(access('viewerWhoAdministersAnother')), true, 'a viewer');
@@ -1266,6 +1264,16 @@ describe("when a member's access ends", () => {
     assert.equal(accessEditUnsaved(grace, 'member', [...entries, { workspaceId: 'ws_sandbox', role: 'developer', expiresAt: null, assignmentId: null }], NOW), true, 'a row added');
   });
 
+  it('keeps what is edited while the person is read again after a save, and takes the rest as read', () => {
+    const entry = (workspaceId: string, role: AccessEntry['role'], assignmentId: string | null = `rol_${workspaceId}`): AccessEntry => ({ workspaceId, role, expiresAt: null, assignmentId });
+    const from = { startedAt: 1, orgRole: 'member', entries: [entry('a', 'viewer'), entry('b', 'developer'), entry('c', 'admin', null)] } as const;
+    const read = { startedAt: 2, orgRole: 'viewer', entries: [entry('a', 'viewer', 'rol_a2'), entry('b', 'developer'), entry('c', 'admin')] } as const;
+    assert.deepEqual(keepAccessEdits(from, from, read), read, 'nothing was edited since');
+    const shown = { ...from, orgRole: 'admin' as const, entries: [entry('a', 'admin'), entry('c', 'admin', null), entry('d', 'viewer', null)] };
+    assert.deepEqual(keepAccessEdits(shown, from, read), { startedAt: 2, orgRole: 'admin', entries: [entry('a', 'admin', 'rol_a2'), entry('c', 'admin'), entry('d', 'viewer', null)] }, 'a role changed, a workspace removed, one saved and one added');
+    assert.deepEqual(keepAccessEdits(shown, from, { ...read, entries: [entry('d', 'developer')] }).entries, [entry('d', 'viewer')], 'a workspace they were taken out of goes, and one they were given meanwhile keeps the role chosen');
+  });
+
 
 
   it('takes never, a window or a real day after today, from midnight UTC', () => {
@@ -1283,7 +1291,7 @@ describe("when a member's access ends", () => {
     assert.deepEqual(start, { choice: 'date', date: '2026-10-29' });
     const kept = accessEndChosen(start.choice, start.date, NOW, set);
     assert.deepEqual(kept, { expiresAt: set });
-    assert.equal(accessEndChange(set, kept!.expiresAt, NOW), 'same');
+    assert.equal(accessEndChange(set, kept.expiresAt, NOW), 'same');
     assert.deepEqual(accessEndChosen('date', '2026-10-30', NOW, set), { expiresAt: '2026-10-30T00:00:00.000Z' }, 'another day is from midnight');
     assert.equal(accessEndChange(set, accessEndChosen('date', '2026-10-28', NOW, set)!.expiresAt, NOW), 'earlier');
     // A role that ends later today opens on today, which is no day to pick but keeps its end.
@@ -1753,10 +1761,10 @@ describe('the user drawer and offboarding', () => {
     // Scoped to Support: named there, since a mint that named none would land in Default and be refused.
     const support = firstKeyDefaultsFor(admin({ workspaceIds: ['ws_support'] }), team, 'ws_search');
     assert.deepEqual(support, { owner: { kind: 'none', userId: null, workspaceId: 'ws_support' } }, 'no template: the Coding agent one is a person\'s own');
-    const mint = JSON.parse(controlRequests.createInferenceKey(firstKeyDraft({ name: 'Claude Code', now: NOW, owner: support.owner! })).body!);
+    const mint = JSON.parse(controlRequests.createInferenceKey(firstKeyDraft({ name: 'Claude Code', now: NOW, owner: support.owner })).body!);
     assert.deepEqual(mint.owner, { kind: 'none', userId: null, workspaceId: 'ws_support' });
     // Previewed as a workspace key, which the same policy holds, at the one-click 30 days.
-    const nobody = firstKeyPreview(support.owner!)!;
+    const nobody = firstKeyPreview(support.owner)!;
     assert.equal(nobody.url, '/control/v1/workspaces/ws_support/key-preview');
     assert.deepEqual(JSON.parse(nobody.body!), { owner: 'workspace', allowedModels: null, expiresIn: '30d' });
     // Reaching Default, or every workspace, it mints there.

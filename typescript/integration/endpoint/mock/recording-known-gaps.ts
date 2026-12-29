@@ -9,11 +9,11 @@ import { notReQualified } from "./not-re-qualified.ts";
 import {
   decodeOpenAiChatResponse,
   OPENAI_CHAT_PROFILE,
-} from "../../../packages/codecs/dist/openai-chat/index.js";
+} from "@tokedex/codecs/openai-chat";
 import {
   openAiCompatibleHost,
   reviewedHostConventions,
-} from "../../../packages/providers/openai-compatible/dist/hosts.js";
+} from "../../../packages/providers/openai-compatible/src/hosts.ts";
 import {
   coordinateId,
   type RecordingCoordinate,

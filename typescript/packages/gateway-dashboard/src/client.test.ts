@@ -43,6 +43,7 @@ import {
   addProviderModelRequest,
   replaceProviderModelRequest,
   parseCustomModelProviders,
+  providerModelProtocol,
   customModelStatusRequest,
   deleteCustomModelRequest,
   deleteCustomModelEntryRequest,
@@ -61,7 +62,6 @@ import {
   parseStatus,
   parseTestCallText,
   parseVirtualKeys,
-  parseMintedVirtualKey,
   parseKeys,
   credentialNotice,
   credentialProviderNames,
@@ -557,6 +557,13 @@ describe('control-plane request builders', () => {
       assert.throws(() => addCustomModelRequest({ ...messages, messages: { ...messages.messages, maxOutputTokens } }, 'AA_OPERATOR_KEY_'), /explicit maximum/);
     }
     assert.throws(() => addCustomModelRequest({ ...messages, protocol: CHAT }, 'AA_OPERATOR_KEY_'), /Messages profile/);
+    const withHeaders = JSON.parse(addCustomModelRequest({ ...form, headers: '\nUser-Agent: example-gateway/1.0\n X-Site : https://example.test ', sessionHeader: ' x-upstream-session ' }, 'AA_OPERATOR_KEY_').body ?? '');
+    assert.deepEqual(withHeaders.headers, { 'user-agent': 'example-gateway/1.0', 'x-site': 'https://example.test' });
+    assert.equal(withHeaders.sessionHeader, 'x-upstream-session');
+    const withoutHeaders = JSON.parse(addCustomModelRequest({ ...form, headers: ' \n', sessionHeader: ' ' }, 'AA_OPERATOR_KEY_').body ?? '');
+    assert.equal('headers' in withoutHeaders || 'sessionHeader' in withoutHeaders, false);
+    for (const headers of ['no colon', 'x-empty:', ': value']) assert.throws(() => addCustomModelRequest({ ...form, headers }, 'AA_OPERATOR_KEY_'), /Name: value/);
+    assert.throws(() => addCustomModelRequest({ ...form, headers: 'X-Team: a\nx-team: b' }, 'AA_OPERATOR_KEY_'), /listed twice/);
     const priced = { ...form, price: { input: '2', output: '9' } };
     assert.deepEqual(JSON.parse(addCustomModelRequest(priced, 'AA_OPERATOR_KEY_').body ?? '').price, { input: '2', output: '9' });
     assert.throws(() => addCustomModelRequest({ ...priced, price: { input: '', output: '9' } }, 'AA_OPERATOR_KEY_'), /input USD/);
@@ -566,6 +573,18 @@ describe('control-plane request builders', () => {
     assert.deepEqual(JSON.parse(edit.body ?? ''), { revision: 'semantic-revision', declaration: JSON.parse(addCustomModelRequest(priced, 'AA_OPERATOR_KEY_').body ?? '') });
     assert.equal('price' in JSON.parse(replaceCustomModelRequest(unpriced, 'AA_OPERATOR_KEY_', 'semantic-revision').body!).declaration, false);
     assert.throws(() => replaceCustomModelRequest(priced, 'AA_OPERATOR_KEY_', ''), /declaration revision/);
+  });
+
+  it('defaults the provider form to Messages when offered and keeps an explicit Chat selection', () => {
+    const choice = { providerId: 'synthetic-provider', label: 'Synthetic provider', protocols: [MESSAGES, CHAT], workspaceDependent: false };
+    const [withDefault, withoutDefault] = parseCustomModelProviders({ providers: [{ ...choice, defaultProtocol: MESSAGES }, choice] });
+    const protocol = providerModelProtocol(withDefault, '');
+    assert.equal(protocol, MESSAGES);
+    const request = addProviderModelRequest({ protocol, publicModelId: 'team/next', provider: choice.providerId, upstreamModelId: 'next', inputs: [], price: { free: true } });
+    assert.equal(JSON.parse(request.body!).protocol, MESSAGES);
+    assert.equal(providerModelProtocol(withDefault, CHAT), CHAT);
+    assert.equal(providerModelProtocol(withoutDefault, ''), '');
+    assert.throws(() => parseCustomModelProviders({ providers: [{ ...choice, protocols: [MESSAGES], defaultProtocol: CHAT }] }), ClientError);
   });
 
   it('parses provider choices without copying extra credential fields and scopes metadata reads by workspace', () => {
@@ -651,6 +670,8 @@ describe('control-plane request builders', () => {
     const messages = parseCustomModels({ customModels: [{ ...declaration, protocol: MESSAGES, qualification: { status: 'pending' },
       messages: { apiVersion: '2023-06-01', maxOutputTokens: 900 } }] }, { customModels: [] })[0]!;
     assert.deepEqual(messages.messages, { apiVersion: '2023-06-01', maxOutputTokens: 900 }, 'an edit keeps the declared Messages ceiling, not an inferred model fact');
+    const headered = parseCustomModels({ customModels: [{ ...declaration, headers: { 'x-team': 'research' }, sessionHeader: 'x-upstream-session' }] }, { customModels: [] })[0]!;
+    assert.deepEqual([headered.headers, headered.sessionHeader], [{ 'x-team': 'research' }, 'x-upstream-session'], 'an edit re-enters both');
     assert.equal(messages.status, 'pending');
     assert.equal(Object.hasOwn(messages, 'baseUrl'), false, 'a complete edit must re-enter the private base rather than silently replace it with its origin');
   });
@@ -711,7 +732,7 @@ describe('control-plane request builders', () => {
     assert.equal(explained[0]!.reason, `Stored declaration is invalid: ${declarationReason}; remove it, then declare it again with a protocol.`);
     assert.equal(explained[1]!.status, 'served');
     assert.doesNotMatch(JSON.stringify(explained), /untrusted raw sentinel|private\.fixture|private-base-sentinel|inline-secret-sentinel|secret-field-sentinel/);
-    assert.equal(parseCustomModels({ customModels: [{ ...invalid, problem: { ...invalid.problem, declarationReason: 7 } }] }, status)[0]!.reason, isolated[0]!.reason);
+    assert.equal(parseCustomModels({ customModels: [{ ...invalid, problem: { ...invalid.problem, declarationReason: 7 } }] }, status)[0]!.reason, isolated[0].reason);
   });
 
   it('parses the flat compiled inventory shape and rejects malformed entries', () => {
@@ -737,11 +758,7 @@ describe('control-plane request builders', () => {
   });
 
   it('addVirtualKeyRequest -> POST /control/virtual-keys carrying POLICY ONLY', () => {
-    // WHAT THIS USED TO ASSERT, recorded so the change reads as a decision:
-    // `deepEqual(JSON.parse(open.body), { key: 'vk-1' })` — it pinned a body the
-    // server now REJECTS with a 400. The old assertion passed happily against a
-    // contract that no longer existed, because nothing tested the two sides
-    // together. That test is the reason this drift shipped.
+    // The server answers a body that carries `key` with a 400.
     const open = addVirtualKeyRequest({});
     assert.equal(open.url, '/control/virtual-keys');
     assert.ok(open.body !== undefined);
@@ -1392,17 +1409,13 @@ describe('extractAssistantMessage', () => {
     );
   });
 
-  // REGRESSION (streaming): a BUFFERED send that receives a streamed SSE body
-  // JSON.parses it to `null` (SSE frames are not a single JSON object). Feeding
-  // that null here is exactly the shape that surfaced the red "response did not
-  // contain an assistant message" error to users when the #test-stream toggle
-  // leaked `stream:true` into the conversation / tool-loop buffered sends. The
-  // fix is upstream (bufferedExtra strips stream); this pins the failing shape so
-  // the parser's typed rejection of a null body stays intentional.
+  // A streamed SSE reply to a buffered send parses to `null`: SSE frames are not
+  // one JSON object. `bufferedExtra` strips `stream` so that never happens, and
+  // this keeps the parser's rejection typed if it does.
   it('rejects a null body (SSE-parsed-to-null) with the typed error', () => {
     assert.throws(
       () => extractAssistantMessage(null),
-      (err: unknown) => err instanceof ClientError && /did not contain an assistant message/.test((err as Error).message)
+      (err: unknown) => err instanceof ClientError && /did not contain an assistant message/.test(err.message)
     );
   });
 });
@@ -1523,8 +1536,8 @@ describe('parseVirtualKeys', () => {
       () => parseVirtualKeys([{ allowedModels: ['x'] }]),
       (err: unknown) => err instanceof ClientError
     );
-    // The OLD shape must not parse. Were it tolerated, a server regression that
-    // started returning bearers again would render them without complaint.
+    // A reply that carries the bearer must not parse. Were it tolerated, a server
+    // that returned bearers would have them rendered without complaint.
     assert.throws(
       () => parseVirtualKeys([{ key: 'vk-a', allowedModels: [] }]),
       (err: unknown) => err instanceof ClientError
@@ -2269,7 +2282,7 @@ describe('display formatters', () => {
 // CONTROL EVENTS (/control/v1/*) — request builders + parsers, golden-driven
 // ---------------------------------------------------------------------------
 
-// The OBS0 golden vectors are the conformance canon; the Events tab parses the
+// The control-event golden vectors are the conformance canon; the Events tab parses the
 // exact wire shape a conformant producer emits. Load them from the repo-root
 // conformance directory so the dashboard parser is pinned to the same fixtures
 // as the schema/validator.
@@ -2288,7 +2301,7 @@ const CONTROL_GOLDENS = JSON.parse(
 function goldenEvent(name: string): Record<string, unknown> {
   const hit = CONTROL_GOLDENS.valid.find((v) => v.name === name);
   assert.ok(hit, `golden vector "${name}" exists`);
-  return hit!.event;
+  return hit.event;
 }
 
 describe('control-event request builders', () => {

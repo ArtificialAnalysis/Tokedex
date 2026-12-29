@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import { fidelityDecision, providerEgressContext, type CanonicalResponse, type ModelStreamEvent } from '@tokedex/core/ir';
-import { analyzeGeminiRequest, encodeGeminiRequest, GEMINI_PROFILE } from './canonical.js';
+import { fidelityDecision, providerEgressContext, type CanonicalResponse, type ModelStreamEvent, type OutputItem } from '@tokedex/core/ir';
+import { analyzeGeminiRequest } from './provider/analyze-request.js';
+import { encodeGeminiRequest } from './provider/encode-request.js';
+import { GEMINI_PROFILE } from './provider/profile.js';
 import { createGoogleGenerateContentPublicStreamProjector, decodeCompiledGoogleCountTokensRequest, decodeCompiledGoogleGenerateContentRequest, encodeCompiledGoogleGenerateContentResponse } from './compiled-native.js';
 
 function providerBody(request: ReturnType<typeof decodeCompiledGoogleGenerateContentRequest>) {
@@ -124,12 +126,12 @@ describe('compiled native Google GenerateContent codec', () => {
     assert.ok(Array.isArray(request.input));
     const input = request.input;
     assert.equal(input[0]?.type, 'reasoning');
-    assert.deepEqual((input[0] as Extract<typeof input[number], { type: 'reasoning' }>).content[0], {
+    assert.deepEqual(input[0].content[0], {
       type: 'reasoning_text', text: '', providerState: [{ type: 'google.thought_signature', signature: 'signed-empty', encoding: 'base64' }],
     });
-    const call = input[1] as Extract<typeof input[number], { type: 'function_call' }>;
+    const call = input[1];
     assert.equal(input[2]?.type, 'function_call_output');
-    assert.equal((input[2] as Extract<typeof input[number], { type: 'function_call_output' }>).callId, call.callId);
+    assert.equal(input[2].callId, call.callId);
     assert.throws(() => decodeCompiledGoogleGenerateContentRequest({
       contents: [
         { role: 'model', parts: [{ functionCall: { name: 'lookup', args: {} } }, { functionCall: { name: 'lookup', args: {} } }] },
@@ -260,5 +262,28 @@ describe('compiled native Google GenerateContent codec', () => {
     const projector = createGoogleGenerateContentPublicStreamProjector();
     projector.project({ responseIndex: 0, inputIndex: 0, candidateIndex: 0, event: { type: 'response.created', sequenceNumber: 0, responseId: 'r', response: { ...response, status: 'in_progress', output: [] } } });
     assert.equal(projector.project({ responseIndex: 0, inputIndex: 0, candidateIndex: 0, event: { type: 'response.completed', sequenceNumber: 1, responseId: 'r', response } })[0], 'data: {"candidates":[{"index":0,"finishReason":"STOP","citationMetadata":{"citations":[{"startIndex":0}]},"finishMessage":"safe","groundingMetadata":{"groundingChunks":[{"web":{"uri":"https://example.invalid"}}]},"urlContextMetadata":{"urlMetadata":[{"urlRetrievalStatus":"URL_RETRIEVAL_STATUS_SUCCESS"}]},"avgLogprobs":-0.2,"logprobsResult":{"chosenCandidates":[{"token":"safe"}]},"tokenCount":5}]}\n\n');
+  });
+
+  it('refuses an item no Gemini Part can say, buffered and streamed', () => {
+    const call = { type: 'function_call', id: 'fc', idSource: 'provider', assistantMessageId: 'm', callId: 'c', callIdSource: 'router', name: 'lookup', arguments: '{}' } as const;
+    const base: CanonicalResponse = { id: 'r', object: 'response', provider: 'openai', model: 'm', createdAt: 1, status: 'completed', output: [], termination: { reason: 'tool_calls' } };
+    const at = { responseIndex: 0, inputIndex: 0, candidateIndex: 0 };
+    const buffered = (item: OutputItem) => encodeCompiledGoogleGenerateContentResponse({ responses: [{ ...base, output: [item] }], coordinates: [at] });
+    const streamed = (item: OutputItem) => {
+      const projector = createGoogleGenerateContentPublicStreamProjector();
+      projector.project({ ...at, event: { type: 'response.created', sequenceNumber: 0, responseId: 'r', response: { ...base, status: 'in_progress' } } });
+      return projector.project({ ...at, event: { type: 'response.output_item.added', sequenceNumber: 1, responseId: 'r', outputIndex: 0, item } });
+    };
+    const direct = { ...call, caller: { type: 'direct' } } as const;
+    assert.deepEqual(buffered(direct).candidates, [{ index: 0, content: { role: 'model', parts: [{ functionCall: { name: 'lookup', args: {} } }] }, finishReason: 'STOP' }]);
+    assert.deepEqual(streamed(direct), []);
+    for (const [item, feature] of [
+      [{ ...call, caller: { type: 'program', caller_id: 'p' } }, /function-call metadata/u],
+      [{ ...call, namespace: 'crm' }, /function-call metadata/u],
+      [{ type: 'custom_tool_call', id: 'ct', idSource: 'provider', assistantMessageId: 'm', callId: 'c', callIdSource: 'router', name: 'run', input: 'x' }, /custom_tool_call output/u],
+    ] as const) {
+      assert.throws(() => buffered(item), feature);
+      assert.throws(() => streamed(item), feature);
+    }
   });
 });

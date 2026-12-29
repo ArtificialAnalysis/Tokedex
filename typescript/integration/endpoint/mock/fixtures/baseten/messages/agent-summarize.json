@@ -3,6 +3,30 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "baseten",
   "responses": {
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast": {
+      "body": {
+        "content": [
+          {
+            "text": "## Conversation Summary\n\n**1. Task Overview**\nThe user instructed a simple, deterministic procedure:\n- Call `exec_command` exactly once with the command `printf AA_MATRIX_TOOL_731`.\n- Read its output, then call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason and an **empty** `paths` array (since the command creates/modifies no files).\n- The message also contained a large amount of harmless repeated filler text (\"context-filler-731 ...\") that was to be retained until native compaction occurred.\n\n**2. Progress Made**\n- Called `exec_command` exactly once with `cmd: \"printf AA_MATRIX_TOOL_731\"`.\n- Tool output returned: `AA_MATRIX_TOOL_731`\n- No files were created or modified. No other tools were used.\n\n**3. Current State**\n- The single required `exec_command` call has been completed successfully and its output confirmed to be exactly `AA_MATRIX_TOOL_731`.\n- The only remaining action is the `finish` tool call.\n\n**4. Next Steps**\n- Call the `finish` tool with:\n  - `reason`: a string containing `AA_MATRIX_TOOL_731` (e.g., noting the printf command was executed and produced `AA_MATRIX_TOOL_731`).\n  - `paths`: `[]` (empty array).\n- Do **not** invoke `exec_command` again — the task requires it be used exactly once.\n\n**5. Important Context**\n- Constraint: `exec_command` must be used exactly once; that budget is now spent.\n- The `finish` tool requires both `reason` (string) and `paths` (array of file paths, no directories) — use an empty array.\n- There are no dependencies, configurations, variables, or files involved; the task is purely a single shell invocation plus a termination signal.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_81a054cd867a32b5",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "zai-org/GLM-5.4": {
       "body": {
         "content": [

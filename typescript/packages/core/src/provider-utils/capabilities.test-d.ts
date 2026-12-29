@@ -30,7 +30,6 @@ defineProvider({
   chat: mockChat,
 });
 
-// ❌ `streaming` declared but `stream()` missing.
 // @ts-expect-error - stream() required when streaming capability declared
 defineProvider({
   name: 'missing-stream',
@@ -38,7 +37,6 @@ defineProvider({
   chat: mockChat,
 });
 
-// ❌ `cacheControlHints` declared but `applyCacheBreakpoints()` missing.
 // @ts-expect-error - applyCacheBreakpoints() required by cacheControlHints
 defineProvider({
   name: 'missing-cache',

@@ -12,6 +12,7 @@ import type {
 } from "@tokedex/core/ir";
 import { isAnthropicCitation } from "../shared/anthropic-document.js";
 import { withoutBreakpointParts } from "../shared/foreign-cache-breakpoint.js";
+import { isInstruction } from "../shared/instruction-order.js";
 
 // A provider-neutral request is often written for several routes. What it
 // addresses to another provider or dialect is routing, not a loss for this
@@ -60,7 +61,7 @@ function scopedProviderOptions(options: ProviderOptions, family: Family, profile
   }
   if (Object.keys(other).length > 0) kept["other"] = other;
   if (options.extensions !== undefined) kept["extensions"] = options.extensions;
-  return Object.keys(kept).length > 0 ? kept as ProviderOptions : undefined;
+  return Object.keys(kept).length > 0 ? kept : undefined;
 }
 
 function withoutBreakpoint<T extends object>(value: T): T {
@@ -80,8 +81,9 @@ function itemWithoutBreakpoints(item: InputItem): InputItem {
     return { ...item, content: partsWithoutBreakpoints(content) } as InputItem;
   }
   if (item.type === "function_call_output" || item.type === "custom_tool_call_output") {
-    return { ...withoutBreakpoint(item), output: partsWithoutBreakpoints(item.output) } as InputItem;
+    return { ...withoutBreakpoint(item), output: partsWithoutBreakpoints(item.output) };
   }
+  if (item.type === "function_call" || item.type === "custom_tool_call") return withoutBreakpoint(item);
   return item;
 }
 
@@ -125,13 +127,12 @@ function scopedReasoning(reasoning: ReasoningConfig, family: Family, profile: Pr
       issues.push(dropped("$.reasoning.effort", "reasoning effort none", `${model} cannot switch thinking off, so it keeps its default`, LEGACY_CHAT_SHAPE));
     }
   }
-  return Object.keys(kept).length > 0 ? kept as ReasoningConfig : undefined;
+  return Object.keys(kept).length > 0 ? kept : undefined;
 }
 
 // Gemini takes every instruction in one leading systemInstruction; its
 // translator moved a later system message there.
 function hoistedInstructions(input: readonly InputItem[], issues: FidelityIssue[]): readonly InputItem[] {
-  const isInstruction = (item: InputItem) => item.type === "message" && (item.role === "system" || item.role === "developer");
   const firstConversation = input.findIndex((item) => !isInstruction(item));
   if (firstConversation === -1 || !input.slice(firstConversation).some(isInstruction)) return input;
   issues.push(dropped("$.input", "system message after the conversation began", "hoisted into Gemini's leading system instruction", LEGACY_CHAT_SHAPE));
@@ -153,7 +154,7 @@ function replayedTextOnly(input: readonly InputItem[], issues: FidelityIssue[]):
       const { logprobs: _logprobs, ...rest } = part;
       return { ...rest, annotations };
     });
-    return changed ? { ...item, content } as InputItem : item;
+    return changed ? { ...item, content } : item;
   });
   if (!changed) return input;
   issues.push(dropped("$.input", "replayed annotations and logprobs", "only a replayed answer's text and Anthropic citations are sent back", LEGACY_CHAT_SHAPE));

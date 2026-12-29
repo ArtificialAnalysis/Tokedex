@@ -76,7 +76,7 @@ test('a custom model is published through the admin configuration and verified l
   assert.deepEqual(added.adminConfiguration?.customModels, [{ ...qwen, listed: true, qualification: { status: 'pending' } }]);
   assert.doesNotThrow(() => verifyAdminPublication(added.adminConfiguration!, added.compiledAuthoring, installed.authoring));
   assert.deepEqual(narrowAdminConfiguration(JSON.parse(JSON.stringify(added.adminConfiguration))), added.adminConfiguration, 'the saved shape reloads exactly');
-  const tampered = { ...added.adminConfiguration!, customModels: [{ ...qwen, baseUrl: 'https://elsewhere.example.com', listed: true }] };
+  const tampered = { ...added.adminConfiguration, customModels: [{ ...qwen, baseUrl: 'https://elsewhere.example.com', listed: true }] };
   assert.throws(() => verifyAdminPublication(tampered, added.compiledAuthoring, installed.authoring), /binding digest/u, 'an edit outside the admin API breaks the publication');
   assert.deepEqual(initial().adminConfiguration?.customModels, undefined, 'a store without custom models keeps its existing digests');
 });
@@ -335,7 +335,7 @@ test('an operator ModelGroup\'s address is claimed like any other address, at wr
       sourceEdits: {},
       addresses: { [CHAT]: { 'my-qwen': { target: { modelGroupId: 'team' }, replaces: null } } },
       modelGroups: { team },
-    } as Parameters<typeof createAdminConfiguration>[1], upstream.port);
+    }, upstream.port);
     const disabled: OperatorModelProblem[] = [];
     const gateway = served(claimed, PRIVATE_ON, disabled);
     assert.deepEqual(disabled.map((problem) => [problem.publicModelId, problem.code]), [['my-qwen', 'reviewed_address_collision']]);

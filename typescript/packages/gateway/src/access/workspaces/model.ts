@@ -183,7 +183,7 @@ const TEMPLATE_IDS = {
   contractor: seededEntityId('tpl', 3),
 } as const;
 
-/** Code constants with fixed ids, so every install has them and none can be edited in this slice. */
+/** Code constants with fixed ids, so every install has them and none can be edited. */
 export const SEEDED_TEMPLATES: readonly KeyTemplate[] = [
   {
     id: TEMPLATE_IDS['coding-agent'],
@@ -265,7 +265,7 @@ export function parseProviders(raw: unknown, param: string): readonly string[] {
   if (!Array.isArray(raw) || raw.length === 0 || !raw.every(isUpstreamProviderId) || !isDistinct(raw)) {
     throw invalid(param, `${param} must list distinct, non-empty upstream provider ids; omit it for every provider`);
   }
-  return raw as string[];
+  return raw;
 }
 
 function parseInteger(raw: unknown, param: string, min: number, max: number): number {

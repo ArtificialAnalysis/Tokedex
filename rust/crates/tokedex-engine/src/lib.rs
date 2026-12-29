@@ -2,9 +2,13 @@
 //! No gateway, persistence driver or SDK enters this crate's dependency graph.
 
 mod admission;
+mod answer_report;
+pub use answer_report::reports_answer;
 mod catalogue;
 mod response_projection;
 pub use response_projection::has_output_omission;
+mod unrequested_output;
+pub use unrequested_output::RequestedTools;
 mod resources;
 pub use resources::{BatchDriver, BatchTarget};
 mod aws_sigv4;
@@ -17,6 +21,15 @@ mod continuation;
 mod count;
 mod custom_models;
 mod engine;
+
+#[cfg(feature = "parity-fixtures")]
+tokio::task_local! {
+    /// Narrow availability within one embedded parity trial. Multiple members
+    /// can share a key, so a credential lookup alone cannot exercise each path.
+    /// The normal credential and endpoint checks still have to pass.
+    #[doc(hidden)]
+    pub static PARITY_READY: std::collections::BTreeSet<String>;
+}
 mod error;
 mod follow_up;
 mod lifecycle;
@@ -28,11 +41,14 @@ mod provider_pin;
 mod punycode_label;
 mod reasoning_admission;
 mod routing;
+mod schema_failure;
+mod search_replay;
 mod serving;
 mod snowflake_hosts;
 mod snowflake_keypair;
 mod stop_emulation;
 mod strategy;
+mod stream_failure;
 mod tenant_slots;
 mod tool_admission;
 mod tool_custody;
@@ -48,6 +64,8 @@ mod aws_sigv4_engine_tests;
 mod bedrock_converse_engine_tests;
 #[cfg(test)]
 mod bedrock_invoke_engine_tests;
+#[cfg(test)]
+mod classified_loss_tests;
 #[cfg(test)]
 mod cohere_engine_tests;
 #[cfg(test)]

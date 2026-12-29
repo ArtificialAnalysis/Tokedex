@@ -1,6 +1,8 @@
+import { reportsSchemaFailure, schemaFailureMessage } from '../anthropic/schema-failure.js';
 import { publicStreamRecord, encodePublicStreamRecord, type PublicStreamRecord } from '../shared/public-wire.js';
 import {
   CanonicalUsageSchema,
+  FidelityError,
   canonicalJson,
   createCanonicalIdGenerator,
   type CanonicalResponse,
@@ -18,8 +20,10 @@ import {
   type Usage,
   isCandidateModelStreamEvent,
 } from '@tokedex/core/ir';
+import { REASONING_EFFORTS } from '@tokedex/core';
 import { assertWireRequestBounds, WireParseError } from '../shared/errors.js';
-import { GEMINI_GENERATION_CONFIG_EXTENSION } from './canonical.js';
+import { namesCaller } from '../shared/tool-caller.js';
+import { GEMINI_GENERATION_CONFIG_EXTENSION } from './provider/request-options.js';
 import { videoMetadataProblem } from './video-metadata.js';
 import {
   GEMINI_BUILT_IN_TOOLS,
@@ -58,6 +62,9 @@ function only(value: ObjectValue, path: string, allowed: readonly string[]): voi
   if (unexpected !== undefined) bad(`${path}.${unexpected}: parameter is not installed on this gateway`);
 }
 
+/** Gemini names no level for no thinking, or for more than `xhigh`. */
+const THINKING_LEVELS = REASONING_EFFORTS.filter((effort) => effort !== 'none' && effort !== 'max');
+const isThinkingLevel = (value: string): value is (typeof THINKING_LEVELS)[number] => THINKING_LEVELS.some((level) => level === value);
 const MEDIA_RESOLUTION_LEVELS = ['MEDIA_RESOLUTION_UNSPECIFIED', 'MEDIA_RESOLUTION_LOW', 'MEDIA_RESOLUTION_MEDIUM', 'MEDIA_RESOLUTION_HIGH', 'MEDIA_RESOLUTION_ULTRA_HIGH'];
 
 // A Part's own `mediaResolution` is Gemini's per-medium tokenization control.
@@ -361,8 +368,8 @@ export function decodeCompiledGoogleGenerateContentRequest(
       const level = rawLevel === undefined ? undefined : (() => {
         if (typeof rawLevel !== 'string') bad('$.generationConfig.thinkingConfig.thinkingLevel: expected an official level string');
         const normalized = rawLevel === rawLevel.toUpperCase() ? rawLevel.toLowerCase() : rawLevel;
-        if (!['minimal', 'low', 'medium', 'high', 'xhigh'].includes(normalized) || (rawLevel !== normalized && rawLevel !== rawLevel.toUpperCase())) bad('$.generationConfig.thinkingConfig.thinkingLevel: expected lower-case REST or upper-case SDK enum level');
-        return normalized as 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+        if (!isThinkingLevel(normalized) || (rawLevel !== normalized && rawLevel !== rawLevel.toUpperCase())) bad('$.generationConfig.thinkingConfig.thinkingLevel: expected lower-case REST or upper-case SDK enum level');
+        return normalized;
       })();
       if (budget !== undefined && level !== undefined) bad('$.generationConfig.thinkingConfig: thinkingBudget and thinkingLevel are mutually exclusive');
       if (thinking.includeThoughts !== undefined && typeof thinking.includeThoughts !== 'boolean') bad('$.generationConfig.thinkingConfig.includeThoughts: expected a boolean');
@@ -558,9 +565,22 @@ function finishReason(response: CanonicalResponse): string | undefined {
   const reason = response.termination?.reason;
   return reason === undefined ? undefined : ({ stop: 'STOP', length: 'MAX_TOKENS', tool_calls: 'STOP', content_filter: 'SAFETY', error: 'OTHER', cancelled: 'OTHER', pause: 'OTHER', unknown: 'OTHER' } as const)[reason];
 }
+/**
+ * Refuses an item no Gemini Part can say. A function call has no field for the
+ * program that made it or for its namespace, and the client could not send
+ * either back. A hosted search is told of in the text and its grounding.
+ */
+function assertHasPart(item: OutputItem, path: string): void {
+  const feature = item.type === 'function_call'
+    ? item.namespace !== undefined || namesCaller(item) ? 'function-call metadata outside Gemini functionCall' : undefined
+    : item.type === 'message' || item.type === 'reasoning' || item.type === 'web_search_call' || isGeminiServerToolItem(item) ? undefined
+      : `${item.type} output`;
+  if (feature !== undefined) throw new FidelityError([{ path, feature, fidelity: 'unsupported', reason: `Gemini public projection cannot represent ${feature}.` }]);
+}
 function outputParts(items: readonly OutputItem[]): readonly ObjectValue[] {
   const parts: ObjectValue[] = [];
-  for (const item of items) {
+  for (const [index, item] of items.entries()) {
+    assertHasPart(item, `$.output[${index}]`);
     if (item.type === 'function_call') {
       let args: JsonObject;
       try { args = jsonObject(JSON.parse(item.arguments === '' ? '{}' : item.arguments), '$.function_call.arguments'); } catch { bad('$.function_call.arguments: expected a JSON object'); }
@@ -578,12 +598,15 @@ function outputParts(items: readonly OutputItem[]): readonly ObjectValue[] {
       const signature = part.providerState?.[0]?.type === 'google.thought_signature' ? part.providerState[0].signature : undefined;
       if (part.type === 'output_text') parts.push({ text: part.text, ...(signature === undefined ? {} : { thoughtSignature: signature }) });
       else if (part.type === 'reasoning_text') parts.push({ text: part.text, thought: true, ...(signature === undefined ? {} : { thoughtSignature: signature }) });
-      else if (part.type === 'output_media' && part.source.type === 'base64') parts.push({ inlineData: { mimeType: part.source.mediaType, data: part.source.data } });
-      else if (part.type === 'output_media' && part.source.type === 'url') parts.push({ fileData: { ...(part.source.mediaType === undefined ? {} : { mimeType: part.source.mediaType }), fileUri: part.source.url } });
-      else bad(`$.output: unsupported Google public output part ${part.type}`);
+      else parts.push(mediaPart(part));
     }
   }
   return parts;
+}
+function mediaPart(part: OutputContentPart): ObjectValue {
+  if (part.type === 'output_media' && part.source.type === 'base64') return { inlineData: { mimeType: part.source.mediaType, data: part.source.data } };
+  if (part.type === 'output_media' && part.source.type === 'url') return { fileData: { ...(part.source.mediaType === undefined ? {} : { mimeType: part.source.mediaType }), fileUri: part.source.url } };
+  return bad(`$.output: unsupported Google public output part ${part.type}`);
 }
 const GOOGLE_CANDIDATE_METADATA_FIELDS = [
   'citationMetadata', 'finishMessage', 'groundingMetadata', 'urlContextMetadata',
@@ -596,13 +619,14 @@ function candidateMetadata(ext: ObjectValue): ObjectValue {
     ),
   );
 }
-function candidate(response: CanonicalResponse, index: number): ObjectValue {
+function candidate(response: CanonicalResponse, index: number, failed: boolean): ObjectValue {
   const ext = googleExtensions(response);
   return {
     index, content: { role: 'model', parts: outputParts(response.output) },
     ...(finishReason(response) === undefined ? {} : { finishReason: finishReason(response) }),
     ...(ext.safetyRatings === undefined ? {} : { safetyRatings: ext.safetyRatings }),
     ...candidateMetadata(ext),
+    ...(failed ? { finishMessage: schemaFailureMessage } : {}),
   };
 }
 
@@ -613,7 +637,7 @@ export function encodeCompiledGoogleGenerateContentResponse(result: ModelInvocat
   const responseExt = response === undefined ? {} : googleExtensions(response);
   const usage = result.invocation?.usage ?? (result.responses.length === 1 ? response?.usage : undefined);
   return {
-    ...(result.responses.length === 0 ? {} : { candidates: result.responses.map((response, index) => candidate(response, result.coordinates[index]?.candidateIndex ?? index)) }),
+    ...(result.responses.length === 0 ? {} : { candidates: result.responses.map((response, index) => candidate(response, result.coordinates[index]?.candidateIndex ?? index, reportsSchemaFailure(result.fidelity))) }),
     ...(responseExt.modelVersion === undefined ? (result.invocation?.model === undefined ? {} : { modelVersion: result.invocation.model }) : { modelVersion: responseExt.modelVersion }),
     ...(response?.providerResponseId === undefined || response.providerResponseId === null ? (result.invocation?.providerInvocationId === undefined ? {} : { responseId: result.invocation.providerInvocationId }) : { responseId: response.providerResponseId }),
     ...(usageMetadata(usage, responseExt.usageMetadata === undefined ? ext : responseExt) === undefined ? {} : { usageMetadata: usageMetadata(usage, responseExt.usageMetadata === undefined ? ext : responseExt) }),
@@ -655,12 +679,15 @@ export function createGoogleGenerateContentPublicEventProjector() {
       }
       if (state === undefined || state.terminal) bad('Google stream event is outside its candidate lifecycle');
       const frame = (part: ObjectValue): readonly PublicStreamRecord[] => Object.freeze([publicEvent({ candidates: [{ index: state.candidateIndex, content: { role: 'model', parts: [part] } }] })]);
+      if (event.type === 'response.output_item.added') assertHasPart(event.item, `$.output[${event.outputIndex}]`);
       if (event.type === 'response.output_item.added' && event.item.type === 'function_call') {
         state.output.set(event.outputIndex, event.item);
         return Object.freeze([]);
       }
       // A built-in tool's Part arrives whole, so it is sent as its item closes.
       if (event.type === 'response.output_item.done' && isGeminiServerToolItem(event.item)) return frame(event.item.data);
+      // Media arrives whole. Text and thoughts open empty and follow as deltas.
+      if (event.type === 'response.content_part.added' && event.part.type === 'output_media') return frame(mediaPart(event.part));
       const signatureKey = `${wrapped.responseIndex}:${event.type === 'response.output_text.delta' || event.type === 'response.reasoning_text.delta' ? event.itemId : ''}`;
       if (event.type === 'response.output_text.delta') {
         const signature = signatures.get(signatureKey); signatures.delete(signatureKey);
@@ -685,7 +712,7 @@ export function createGoogleGenerateContentPublicEventProjector() {
       }
       if (event.type !== 'response.completed' && event.type !== 'response.incomplete' && event.type !== 'response.failed') return Object.freeze([]);
       state.terminal = true;
-      const terminalCandidate = candidate(event.response, state.candidateIndex);
+      const terminalCandidate = candidate(event.response, state.candidateIndex, reportsSchemaFailure(wrapped.fidelity));
       delete terminalCandidate.content;
       const usage = wrapped.invocation?.usage ?? event.response.usage;
       const responseExt = googleExtensions(event.response);

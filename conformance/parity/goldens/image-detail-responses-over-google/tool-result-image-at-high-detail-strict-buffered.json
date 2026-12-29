@@ -1,0 +1,87 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "image-detail-responses-over-google/tool-result-image-at-high-detail-strict-buffered",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "fixture/image-detail",
+          "input": [
+            {
+              "role": "user",
+              "content": "Look it up."
+            },
+            {
+              "type": "function_call",
+              "call_id": "call_one",
+              "name": "lookup",
+              "arguments": "{\"key\":\"value\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_one",
+              "output": [
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+                  "detail": "high"
+                }
+              ]
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 64,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.input[1].providerState, $.input; an image asks for low or high detail, which the router cannot send to this model's provider; send x-tokedex-fidelity-policy: best_effort to have the image sent without it, or leave detail out",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.input[1].providerState, $.input; an image asks for low or high detail, which the router cannot send to this model's provider; send x-tokedex-fidelity-policy: best_effort to have the image sent without it, or leave detail out",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "216eea5fe3ba8d2a9d933a5f3ad958bad8e8f3a97c822d382f41d1d63fe9529e"
+}

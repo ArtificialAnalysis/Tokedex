@@ -328,7 +328,7 @@ describe('spend ledger: spend the store has not taken', () => {
     await crashed.close();
   });
 
-  it('keeps behind a hung write at the first tick past the wait, however long a tick is', async (t) => {
+  it('keeps behind a hung write at the first tick past the wait, however long a tick is', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     // node:test put its mock timers back after each case; so does this.
     onTestFinished(() => { vi.useRealTimers(); });
@@ -351,7 +351,7 @@ describe('spend ledger: spend the store has not taken', () => {
     await ledger.close();
   });
 
-  it('removes no file a keep wrote before the disk filled, while the store has not taken its spend', async (t) => {
+  it('removes no file a keep wrote before the disk filled, while the store has not taken its spend', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     // node:test put its mock timers back after each case; so does this.
     onTestFinished(() => { vi.useRealTimers(); });

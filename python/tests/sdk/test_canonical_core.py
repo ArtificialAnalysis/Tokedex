@@ -52,7 +52,7 @@ async def test_google_prompt_refusal_stream_preserves_valid_invocation_metadata(
     assert result["responses"] == result["coordinates"] == []
     assert result["extensions"] == {"google.gemini": {"promptFeedback": {"blockReason": "SAFETY"}}}
     assert result["invocation"]["providerInvocationId"] == "google_fixture"
-    assert result["invocation"]["fidelity"]["policy"] == "strict"
+    assert result["invocation"]["fidelity"]["policy"] == "best_effort"
 
 
 async def test_preaborted_call_never_dispatches() -> None:
@@ -188,7 +188,7 @@ async def test_public_chat_lane_and_admission_veto_preserve_the_dispatch_boundar
         decision = tokedex.core.admit_provider_request(
             provider, {"model": "upstream", "input": "hello"}
         )
-        assert decision.policy == "strict" and decision.provider_profile_id
+        assert decision.policy == "best_effort" and decision.provider_profile_id
 
         def veto(value: tokedex.core.ir.FidelityDecision) -> None:
             raise tokedex.core.FidelityAdmissionVeto(value)

@@ -66,22 +66,10 @@ impl CompiledEngine {
         deadline: RequestDeadline,
     ) -> Result<InputTokenCount, EngineError> {
         let mut value = serde_json::to_value(&request).expect("typed request");
-        if let Some(policy) = options.fidelity {
-            value["fidelity"] = json!(policy);
-        }
-        if request.fidelity == Some(tokedex_core::ir::FidelityPolicy::Strict) {
-            value["fidelity"] = json!("strict");
-        }
-        if value.get("fidelity").is_none()
-            && self
-                .inner
-                .catalogue
-                .model_groups()
-                .iter()
-                .any(|group| group["publicModelId"] == request.model)
-        {
-            value["fidelity"] = json!("strict");
-        }
+        value["fidelity"] = json!(crate::preparation::requested_fidelity(
+            request.fidelity,
+            options.fidelity
+        ));
         let order = self.call_provider_order(&request.model, options.provider_order.as_deref())?;
         let targets =
             if let Some(route) = self.unlisted_route(&request.model, false, &options, false)? {
@@ -95,7 +83,7 @@ impl CompiledEngine {
                 )?
             };
         // Counting runs on the first ready target of the caller's order.
-        let targets = crate::provider_pin::order_targets(targets, order.as_deref());
+        let targets = crate::provider_pin::order_targets(targets, order.as_deref(), self.now_ms());
         // The admission the count's own native request applies, below.
         let preserved = options.messages_request.as_ref().is_some_and(|snapshot| {
             snapshot.fallback_intent().is_some() || snapshot.has_message_effort()
@@ -134,8 +122,7 @@ impl CompiledEngine {
                 .await
             {
                 Ok(result) => result,
-                Err(error) if matches!(&error, EngineError::Router(error) if matches!(error.as_ref(), RouterError::FidelityError(_)) && !error.is_fidelity_admission_veto()) =>
-                {
+                Err(error) if error.candidate_refusal() => {
                     refusal.get_or_insert(error);
                     continue;
                 }
@@ -193,6 +180,7 @@ impl CompiledEngine {
                 _ => return Ok(fallback),
             };
             let counted: Result<Value, RouterError> = async {
+                deadline.check(&options.context, &native.provider, &native.model)?;
                 let response = self
                     .inner
                     .transport

@@ -1,15 +1,7 @@
-const STOP_REASONS = new Set([
-  'end_turn',
-  'max_tokens',
-  'stop_sequence',
-  'tool_use',
-  'pause_turn',
-  'refusal',
-  'model_context_window_exceeded',
-]);
+import { isUnknownStopReason } from './terminal-reason.js';
 
-const EMPTY_CONTENT_STOP_REASONS = new Set(['refusal', 'stop_sequence', 'end_turn', 'max_tokens']);
-const REFUSAL_CATEGORIES = new Set(['cyber', 'bio', 'frontier_llm', 'reasoning_extraction', 'general_harms']);
+const EMPTY_CONTENT_STOP_REASONS = new Set(['refusal', 'stop_sequence', 'end_turn', 'max_tokens', 'schema_enforcement_failed']);
+const REFUSAL_CATEGORIES = new Set(['cyber', 'cryptanalysis', 'bio', 'frontier_llm', 'reasoning_extraction', 'general_harms']);
 const CREDIT_NOT_APPLIED_REASONS = new Set([
   'body_mismatch', 'continuation_excluded', 'continuation_only', 'expired',
   'invalid_target_model', 'not_enabled', 'reprice_unavailable', 'temporarily_unavailable',
@@ -19,9 +11,11 @@ const CREDIT_NOT_APPLIED_REASONS = new Set([
 // A turn legitimately ends with no content blocks when it was refused, when a
 // stop sequence matched the first tokens, or when end_turn arrives with nothing
 // emitted (tool_choice none over a tool-only turn). A small output budget can
-// also be exhausted before the provider emits a visible content block.
+// also be exhausted before the provider emits a visible content block, and
+// output that never matched the caller's schema is left out. Nobody knows what
+// a new stop reason leaves out, so it may come with no content either.
 export function allowsEmptyAnthropicContent(stopReason: unknown): boolean {
-  return typeof stopReason === 'string' && EMPTY_CONTENT_STOP_REASONS.has(stopReason);
+  return typeof stopReason === 'string' && (EMPTY_CONTENT_STOP_REASONS.has(stopReason) || isUnknownStopReason(stopReason));
 }
 
 // These are the response block discriminators published by the stable Messages
@@ -42,6 +36,10 @@ export const OPAQUE_CONTENT_BLOCK_TYPES: ReadonlySet<string> = new Set([
   'fallback',
 ]);
 
+/**
+ * A stop reason nobody has named and an answer with no usage are served: the
+ * reader reports the first and leaves the second unknown.
+ */
 export function validateAnthropicMessageResponse(raw: unknown): void {
   const value = record(raw);
   nonEmptyString(value['id']);
@@ -52,8 +50,8 @@ export function validateAnthropicMessageResponse(raw: unknown): void {
 
   const content = value['content'];
   const stopReason = value['stop_reason'];
-  if (typeof stopReason !== 'string' || !STOP_REASONS.has(stopReason)) {
-    throw new TypeError('Anthropic buffered response stop reason is unsupported');
+  if (typeof stopReason !== 'string' || stopReason === '') {
+    throw new TypeError('Anthropic buffered response stop reason is missing');
   }
   if (!Array.isArray(content) || (content.length === 0 && !allowsEmptyAnthropicContent(stopReason))) {
     throw new TypeError('Anthropic response content must be a non-empty array except for a terminal turn with no output');
@@ -74,11 +72,22 @@ export function validateAnthropicMessageResponse(raw: unknown): void {
     throw new TypeError('Anthropic response tool_use blocks and stop reason are inconsistent');
   }
 
-  validateUsage(record(value['usage']));
+  if (hasAnthropicUsage(value['usage'])) validateUsage(record(value['usage']));
+}
+
+/** Absent, null and empty all say that nothing was reported. Anything else is a report, and must be a whole one. */
+export function hasAnthropicUsage(usage: unknown): boolean {
+  if (typeof usage === 'object' && usage !== null && !Array.isArray(usage)) return Object.keys(usage).length > 0;
+  return usage !== undefined && usage !== null;
 }
 
 export function validateRefusalStopDetails(details: unknown, stopReason: unknown): void {
   if (details === undefined || details === null) return;
+  // The details of a reason nobody has named are its own. They are kept as sent.
+  if (isUnknownStopReason(stopReason)) {
+    record(details, 'Anthropic stop_details');
+    return;
+  }
   if (stopReason !== 'refusal') throw new TypeError('Anthropic response stop details require a refusal');
   const value = record(details, 'Anthropic stop_details');
   if (value['type'] !== 'refusal') throw new TypeError('Anthropic refusal stop details have an invalid type');

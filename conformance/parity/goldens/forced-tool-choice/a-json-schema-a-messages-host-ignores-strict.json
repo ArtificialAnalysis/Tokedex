@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "forced-tool-choice/a-json-schema-a-messages-host-ignores-strict",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "bitdeer"
+        },
+        "body": {
+          "model": "qwen/qwen4-35b-a3b",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Name a city."
+            }
+          ],
+          "max_tokens": 64,
+          "output_config": {
+            "format": {
+              "type": "json_schema",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "provider_not_served",
+            "type": "invalid_request_error",
+            "message": "None of the requested providers (bitdeer) can serve this request. Providers that can serve it here: alibaba. $.output_config.format.schema: Choose a provider that enforces JSON schemas or remove the schema.",
+            "providers": [
+              "alibaba"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "type": "invalid_request_error",
+      "message": "None of the requested providers (bitdeer) can serve this request. Providers that can serve it here: alibaba. $.output_config.format.schema: Choose a provider that enforces JSON schemas or remove the schema.",
+      "providers": [
+        "alibaba"
+      ]
+    }
+  },
+  "caseDigest": "5cc141aae2acf9347d00cae9d88107c7b6b17381db054f364529a8a882c5d0b9"
+}

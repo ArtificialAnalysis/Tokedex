@@ -142,10 +142,9 @@ pub fn open_continuation_from_response(
 pub fn continuable_terminal_response(response: &CanonicalResponse) -> bool {
     response.status == ResponseStatus::Completed
         || (response.status == ResponseStatus::Incomplete
-            && response
-                .controls
-                .get("termination")
-                .is_some_and(|v| v["reason"] == "length"))
+            && response.controls.get("termination").is_some_and(|v| {
+                v["reason"] == "length" && !crate::schema_failure::is_schema_failure(v)
+            }))
 }
 pub fn continuable_terminal_result(result: &ModelInvocationResult) -> bool {
     !result.responses.is_empty() && result.responses.iter().all(continuable_terminal_response)

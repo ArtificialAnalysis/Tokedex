@@ -8,7 +8,8 @@ import {
 } from './tool-call-signature.js';
 import { encodeResponse as encodeOpenAiChat } from '../openai-chat/encode.js';
 import { decodeRequest as decodeOpenAiChat } from '../openai-chat/decode-request.js';
-import { decodeOpenAiChatResponse, OPENAI_CHAT_PROFILE } from '../openai-chat/provider-canonical.js';
+import { decodeOpenAiChatResponse } from '../openai-chat/provider/decode-response.js';
+import { OPENAI_CHAT_PROFILE } from '../openai-chat/provider/profile.js';
 import { encodeResponse as encodeResponses } from '../responses/encode.js';
 import { decodeRequest as decodeResponses } from '../responses/decode-request.js';
 import { encodeResponse as encodeAnthropic } from '../anthropic/encode.js';

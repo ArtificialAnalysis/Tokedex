@@ -29,7 +29,7 @@ test('publication spreads reuse the exact installed admission, with no persisted
   assert.deepEqual(Object.keys(published).sort(), [...Object.keys(f.candidate), 'storeGeneration', 'storePublicationId'].sort());
   const copied = JSON.parse(JSON.stringify(published));
   assert.equal(preparedAdminConfiguration(copied, f.installed), undefined, 'deserialization carries no preparation capability');
-  assert.deepEqual(resolveAdminState(copied, f.installed).input, f.admitted!.input);
+  assert.deepEqual(resolveAdminState(copied, f.installed).input, f.admitted.input);
   assert.equal(f.resolutions(), resolutions + 2, 'an unowned state still reaches the installed resolver');
   const unrelated = { ...published, get catalogueAuthoring(): never { throw new Error('resolver must read only its two authority inputs'); } };
   assert.equal(resolveAdminState(unrelated, f.installed), f.admitted);
@@ -46,11 +46,14 @@ test('a publication this process derived or verified is verified again only when
   (altered.adminConfiguration!.aliases.sourceEdits as Record<string, unknown>)[f.groupId] = { listed: true };
   assert.throws(() => verifyAdminState(altered, f.installed), /publication binding digest does not match saved intent/);
   assert.equal(publicationsVerifiedInFull(), verified + 1);
-  // The objects it verified, changed in place afterwards, are verified in full too.
-  const group = (f.candidate.compiledAuthoring as unknown as { tenantConfiguration: { deploymentGroups: { enabled: boolean }[] } }).tenantConfiguration.deploymentGroups[0]!;
-  group.enabled = !group.enabled;
-  assert.throws(() => verifyAdminState(f.candidate, f.installed));
-  group.enabled = !group.enabled;
+  // The objects it verified, changed in place afterwards, are verified in full too; the closure it derived cannot be changed.
+  const groupOf = (state: typeof f.candidate) => (state.compiledAuthoring as unknown as { tenantConfiguration: { deploymentGroups: { enabled: boolean }[] } }).tenantConfiguration.deploymentGroups[0]!;
+  assert.throws(() => { groupOf(f.candidate).enabled = !groupOf(f.candidate).enabled; }, TypeError);
+  const owned = { ...f.candidate, compiledAuthoring: structuredClone(f.candidate.compiledAuthoring!) };
+  verifyAdminState(owned, f.installed);
+  assert.equal(publicationsVerifiedInFull(), verified + 1);
+  groupOf(owned).enabled = !groupOf(owned).enabled;
+  assert.throws(() => verifyAdminState(owned, f.installed));
   (f.candidate.adminConfiguration!.aliases.sourceEdits as Record<string, unknown>)[f.groupId] = { listed: true };
   assert.throws(() => verifyAdminState(f.candidate, f.installed), /publication binding digest does not match saved intent/);
   assert.equal(publicationsVerifiedInFull(), verified + 3);
@@ -96,7 +99,7 @@ test('a cold check proves the closure text it keeps, not a later read of the cal
   const forged = { ...admin, publication: { ...digests, outputDigest, bindingDigest: publicationBindingDigest({ ...digests, outputDigest, aliases: admin.aliases }) } };
   // Canonical JSON reads the tampered section; every later read sees the honest one.
   let reads = 0;
-  const shifting = new Proxy(saved, {
+  const shifting = new Proxy(structuredClone(saved), {
     getOwnPropertyDescriptor: (target, key) => key === 'tenantConfiguration' ? { value: tampered.tenantConfiguration, writable: true, enumerable: true, configurable: true } : Reflect.getOwnPropertyDescriptor(target, key),
     get: (target, key, receiver) => key === 'tenantConfiguration' && reads++ === 0 ? tampered.tenantConfiguration : Reflect.get(target, key, receiver),
   });
@@ -172,10 +175,13 @@ test('a publication checked against member roots is verified again once they cha
 test('a copy of a replica\'s derivation carries what was admitted, whatever happens to the derivation afterwards', () => {
   const f = fixture();
   const derived = deriveAdmittedAdminConfiguration(f.installed, f.installed.authoring, f.candidate.adminConfiguration!.aliases, []);
-  const admitted = structuredClone(derived.generated.compiledAuthoring);
+  const admitted = structuredClone(derived.generated);
   const group = (derived.generated.compiledAuthoring as unknown as { tenantConfiguration: { deploymentGroups: { enabled: boolean }[] } }).tenantConfiguration.deploymentGroups[0]!;
-  group.enabled = !group.enabled;
-  assert.deepEqual(derived.copy().compiledAuthoring, admitted);
+  assert.throws(() => { group.enabled = !group.enabled; }, TypeError);
+  Object.assign(derived.generated.adminConfiguration.publication, { bindingDigest: 'altered-derivation' });
+  const copied = derived.copy();
+  assert.deepEqual(copied, { adminConfiguration: admitted.adminConfiguration, compiledAuthoring: admitted.compiledAuthoring });
+  assert.equal(copied.compiledAuthoring, derived.generated.compiledAuthoring, 'an immutable closure is shared, not cloned');
 });
 
 test('a custom resolver rejects owned and copied candidates equally', () => {
@@ -215,7 +221,7 @@ test('altered prepared inputs fail closed and readers cannot poison the private 
   const f = fixture();
   const read = preparedAdminConfiguration(f.candidate, f.installed)!;
   Object.assign(read.adminConfiguration.publication, { bindingDigest: 'altered-copy' });
-  Object.assign(read.compiledAuthoring, { schemaVersion: 'altered-copy' });
+  assert.throws(() => Object.assign(read.compiledAuthoring, { schemaVersion: 'altered-copy' }), TypeError);
   assert.equal(resolveAdminState(f.candidate, f.installed), f.admitted);
 
   const authoring = structuredClone(f.candidate.compiledAuthoring!);

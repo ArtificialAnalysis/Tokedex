@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/best-effort-sends-a-messages-caller-s-effort-low-with-thinking-on-unchanged-to-a-member-that-ignores-levels-and-reports-",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-provider": "minimax"
+        },
+        "body": {
+          "model": "fixture/two-wires",
+          "max_tokens": 64,
+          "output_config": {
+            "effort": "low"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "minimax-messages--MiniMax-M3--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.reasoning.effort_unhonoured\",\"path\":\"$.reasoning.effort\",\"feature\":\"a named reasoning effort\",\"action\":\"forward_unhonoured\",\"source\":\"reasoning.effort_ignored\",\"target\":\"unchanged\",\"reason\":\"The model takes this control on the wire but does not honour it, so it is sent unchanged without its guarantee. Requested effort=low. Effective mode=adaptive, effort=low.\",\"providerProfileId\":\"anthropic:messages\",\"reasoning\":{\"requested\":{\"effort\":\"low\"},\"effective\":{\"mode\":\"adaptive\",\"effort\":\"low\"}}}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "MiniMax-M3",
+          "x-tokedex-provider": "minimax",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "fixture/two-wires",
+          "content": [
+            {
+              "type": "text",
+              "text": "ready λ"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "MiniMax-M3",
+        "max_tokens": 64,
+        "output_config": {
+          "effort": "low"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ],
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "ready λ",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "fixture/two-wires",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "7a8e62f6121b04179e2f627e11217294608dbcc4693c172011045212f839e5cd"
+}

@@ -16,7 +16,7 @@ import { AdminCliError, errorEnvelope, usageError, type AdminExitCode } from './
 import { readBody, readCredential } from './inputs.js';
 import { gatewayAdminLauncher } from './launcher.js';
 import { formatAdminFailure, formatAdminOperation, hasAdminView } from './terminal.js';
-import type { AdminFailure, AdminInput, AdminOperation, AdminResult } from './operations.js';
+import type { AdminFailure, AdminOperation, AdminResult } from './operations.js';
 
 export interface AdminIo {
   readonly env: EnvSource;
@@ -311,7 +311,7 @@ async function execute(command: AdminCommand, parsed: Parsed, input: Record<stri
   if (typeof body === 'string') prepared['body'] = readBody(body);
   const secrets = knownSecrets(io.env, extra);
   const terminal = id === 'master-key.rotate' && parsed.json === undefined ? { terminal: { stdin: io.stdin, stdout: io.stdout } } : {};
-  const result: AdminResult = await operation(prepared as AdminInput, {
+  const result: AdminResult = await operation(prepared, {
     env: io.env, ...terminal,
     warn: (message) => { io.stderr.write(`${maskedText(String(message), secrets, 'warning')}\n`); },
   });
@@ -350,7 +350,7 @@ function project(value: unknown, shape: Shape, applied: boolean): unknown {
   }
   if (Array.isArray(shape)) {
     if (!Array.isArray(value)) throw invalid(applied);
-    return value.map((entry: unknown) => project(entry, shape[0]!, applied));
+    return value.map((entry: unknown) => project(entry, shape[0], applied));
   }
   if (!record(value)) throw invalid(applied);
   const fields: Record<string, unknown> = {};

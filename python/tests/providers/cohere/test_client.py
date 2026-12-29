@@ -341,3 +341,31 @@ async def test_a_stalled_failed_body_is_classified_at_its_read_deadline() -> Non
     with pytest.raises(ProviderError) as caught:
         await cohere(api_key=KEY, http_client=client).chat(chat_request(), ctx())
     assert caught.value.data.subkind == "ServiceUnavailable"
+
+
+@pytest.mark.parametrize(
+    ("fields", "loss"),
+    [
+        ({"metadata": {"trace": "fixture"}}, "request_metadata_omitted"),
+        ({"promptCache": {"key": "fixture"}}, "prompt_cache_hint_omitted"),
+        (
+            {"providerOptions": {"anthropic": {"betas": ["fixture-2026-01-01"]}}},
+            "public_beta_omitted",
+        ),
+        (
+            {"input": [{"type": "message", "role": "user", "name": "ana", "content": "Hi"}]},
+            "message_name_omitted",
+        ),
+    ],
+    ids=["metadata", "cache-hint", "beta", "name"],
+)
+def test_the_direct_client_says_what_cohere_is_never_sent(
+    fields: dict[str, Any], loss: str
+) -> None:
+    client = lanes(api_key=KEY)
+    request = CanonicalResponseRequest.model_validate({"model": MODEL, "input": "Hi", **fields})
+    assert client.analyze_request(request, "strict")["decision"] is None
+    decision = client.analyze_request(request, "best_effort")["decision"]
+    assert [entry["code"] for entry in decision["degradations"]] == [
+        f"provider.degradation.cohere.{loss}"
+    ]

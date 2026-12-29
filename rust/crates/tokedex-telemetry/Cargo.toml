@@ -7,6 +7,9 @@ license.workspace = true
 repository.workspace = true
 description = "Telemetry sink and OTLP observability for Tokedex."
 
+[lints]
+workspace = true
+
 [dependencies]
 tokedex-core = { workspace = true }
 serde = { workspace = true }

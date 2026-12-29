@@ -5,7 +5,7 @@ import { test } from 'vitest';
 import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
 import { createRequestAuthorizerRegistry } from '@tokedex/core/provider-utils';
 import { resolveAuthProfile } from './trusted-adapters.js';
-import { testStaticAuthentication } from '../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testStaticAuthentication } from '../../engine/src/compiled-authentication.fixtures.js';
 import { CompiledGroupConfiguration } from '@tokedex/engine';
 
 import { sealArtifact } from '@tokedex/provider-configuration/artifact-digests';
@@ -306,7 +306,7 @@ test('the Chat projection cannot borrow echo omission permission from a signatur
     action: 'omit', source: 'anthropic.thinking', reason: 'declared',
   } as never;
   const prepare = (ingress: Record<string, true>, declaredDegradations: readonly never[]) => implementation.prepareCanonicalRequest({
-    tenantId: 'production', group, operation: singleWireOperation(group), request: request(ingress) as never, declaredDegradations,
+    tenantId: 'production', group, operation: singleWireOperation(group), request: request(ingress), declaredDegradations,
   });
   assert.throws(() => prepare({ unsignedReasoningEcho: true }, []), /\$\.messages|represent/u, 'nothing declared: refused');
   assert.throws(() => prepare({ unsignedReasoningEcho: true }, [omission]), /\$\.messages|represent/u, 'the output-signature declaration is not input-omission authority');
@@ -329,6 +329,15 @@ test('thinking signature output omission permission is unique, dialect-bound, an
   assert.throws(() => ProjectionContractSchema.parse({ ...contract, responseOutputOmissions: [signature, signature] }));
   assert.throws(() => ProjectionContractSchema.parse({ ...contract, responseOutputOmissions: [{ ...signature, providerDialectId: 'google.generate-content' }] }));
   assert.throws(() => ProjectionContractSchema.parse({ ...contract, requestInputOmissions: undefined, clientDialectId: 'anthropic.messages', responseOutputOmissions: [signature] }));
+});
+
+test('block order permission is unique for each reviewed provider dialect, and Chat-only', () => {
+  const contract = PROJECTION_CONTRACT_REGISTRY_SNAPSHOT.contracts.find((candidate) => candidate.projectionContractId === 'gateway.openai-chat.v5')!;
+  const rule = (providerDialectId: string) => ({ kind: 'chat-block-order', providerDialectId, reportCarrierId: 'fidelity-report-header-and-terminal-metadata' });
+  assert.doesNotThrow(() => ProjectionContractSchema.parse({ ...contract, responseOutputOmissions: ['anthropic.messages', 'openai.responses', 'google.generate-content', 'bedrock.converse'].map(rule) }));
+  assert.throws(() => ProjectionContractSchema.parse({ ...contract, responseOutputOmissions: [rule('anthropic.messages'), rule('anthropic.messages')] }));
+  assert.throws(() => ProjectionContractSchema.parse({ ...contract, responseOutputOmissions: [rule('openai.chat-completions')] }));
+  assert.throws(() => ProjectionContractSchema.parse({ ...contract, requestInputOmissions: undefined, clientDialectId: 'anthropic.messages', responseOutputOmissions: [rule('openai.responses')] }));
 });
 
 test('sealed Chat input omission prepares plain echoes at either policy without effort and retains Google call signatures', () => {
@@ -389,7 +398,7 @@ test('the Chat projection replays an unsigned reasoning echo only for a Group wh
   const onDomain = (continuationDomainId: string) => ({ ...group, operations: [{ ...singleWireOperation(group), continuationDomainId }] });
   const echo = { type: 'reasoning' as const, content: [{ type: 'reasoning_text' as const, text: 'I will read page 1.' }], summary: [], extensions: { 'tokedex.chat-public': { reasoningContentEcho: true } } };
   const prepare = (continuationDomainId: string, ingress: Record<string, true>) => implementation.prepareCanonicalRequest({
-    tenantId: 'production', group: onDomain(continuationDomainId) as never, operation: singleWireOperation(onDomain(continuationDomainId)) as never, declaredDegradations: [],
+    tenantId: 'production', group: onDomain(continuationDomainId), operation: singleWireOperation(onDomain(continuationDomainId)), declaredDegradations: [],
     request: {
       model: group.publicModelId, fidelity: 'strict',
       input: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Read it.' }] }, echo, { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Again?' }] }],
@@ -420,7 +429,7 @@ test('on a target that takes unsigned reasoning back, the Chat projection omits 
   const prepare = (assistant: Record<string, unknown>) => {
     const chat = { model: group.publicModelId, messages: [{ role: 'user', content: 'Read it.' }, { role: 'assistant', content: 'Page 1.', ...assistant }, { role: 'user', content: 'Again?' }] };
     const request = { ...withChatPublicIngress(decodeChatSdkRequest(decodeRequest(chat).request), chat), fidelity: 'strict' as const };
-    return implementation.prepareCanonicalRequest({ tenantId: 'production', group: group as never, operation: singleWireOperation(group) as never, request, declaredDegradations: [] });
+    return implementation.prepareCanonicalRequest({ tenantId: 'production', group, operation: singleWireOperation(group), request, declaredDegradations: [] });
   };
   // Copilot echoes the text it was sent as reasoning_text and names the field it came in.
   const omitted = prepare({ reasoning_text: 'I will read page 1.', reasoning_wire_field: 'reasoning_content' });

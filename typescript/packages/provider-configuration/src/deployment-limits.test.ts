@@ -51,6 +51,18 @@ test('request-capability fallback relaxation retains fidelity, replay and delega
   }
 });
 
+test('endpoint and compiled deployment deprecations accept only calendar dates', () => {
+  const input = testFallbackFixture();
+  const endpoint = input.catalogue.endpoints[0]!;
+  const deployment = compileFallbackFixture(input).deployments[0]!;
+  for (const [schema, value] of [[EndpointSchema, endpoint], [CompiledDeploymentSchema, deployment]] as const) {
+    assert.equal(schema.parse({ ...value, deprecatedAt: '2028-02-29' }).deprecatedAt, '2028-02-29');
+    for (const deprecatedAt of ['2027-02-29', '2028-02-29T00:00:00Z', null]) {
+      assert.equal(schema.safeParse({ ...value, deprecatedAt }).success, false);
+    }
+  }
+});
+
 test('endpoint-wide image permission is rejected at catalogue and compiled boundaries', () => {
   const input = testFallbackFixture();
   const endpoint = input.catalogue.endpoints[0]!;

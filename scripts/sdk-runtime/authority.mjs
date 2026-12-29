@@ -2,17 +2,19 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { compileProviderConfiguration, deriveGroupOperationFidelity, sealArtifact, validateCompiledProviderConfiguration } from '../../typescript/packages/provider-configuration/dist/index.js';
-import { validateCatalogueFile } from '../../typescript/packages/provider-configuration/dist/catalogue-file.js';
-import { assertWireApprovals } from '../../typescript/packages/provider-configuration/dist/endpoint-native.js';
-import { placeholderSlotValue } from '../../typescript/packages/provider-configuration/dist/tenant-slots.js';
-import { validateCompiledAuthority } from '../../typescript/packages/provider-runtime-assets/dist/compiled-runtime-authority.js';
-import { companionReferences } from '../../typescript/packages/core/dist/provider-utils/index.js';
+import { compileProviderConfiguration, deriveGroupOperationFidelity, retiringLast, sealArtifact, validateCompiledProviderConfiguration } from '@tokedex/provider-configuration';
+import { validateCatalogueFile } from '@tokedex/provider-configuration/catalogue-file';
+import { assertWireApprovals } from '@tokedex/provider-configuration/endpoint-native';
+import { placeholderSlotValue } from '@tokedex/provider-configuration/tenant-slots';
+import { validateCompiledAuthority } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
+import { companionReferences } from '@tokedex/core/provider-utils';
 import { HANDOFF_REASONING } from './live-agent.mjs';
 
 export const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
 export const cataloguePath = new URL('../../typescript/catalogue/production/expected/compiled.v1.json', import.meta.url);
 const authorities = new Map();
+// Replay the authored order before the shipped retirement windows.
+export const REPLAY_TIME_MS = Date.UTC(2026, 0, 2);
 
 /** Independent singleton proofs retain exact dependencies; global workflows keep full authority. */
 export function singletonQualificationAuthority(authority, cell, capabilityAuthority) {
@@ -70,12 +72,17 @@ export function pinnedCells(authority, cells) {
  * members, so one Group stands for the model: the one in its first member's
  * own API format, else the first by API format. A cell is its expected first
  * member's own cell, so a pass means that member served the call: the
- * Group's first member by default, and the first member of the provider the
- * Group lists last for the reversed order.
+ * first member of the current default order, and the first member of its
+ * last provider for the reversed order.
  */
-export function orderedCells(authority, cells) {
+export function orderedCells(authority, cells, now) {
+  assert.ok(Number.isFinite(now), 'ordered cells require a routing time');
   const deployments = new Map(authority.deployments.map((deployment) => [deployment.deploymentId, deployment]));
-  const membersOf = (group) => group.deploymentIds.map((id) => deployments.get(id)).filter((deployment) => deployment?.enabled);
+  const membersOf = (group) => {
+    const members = group.deploymentIds.map((id) => deployments.get(id)).filter((deployment) => deployment?.enabled);
+    return group.routingStrategy?.routingStrategyId === 'routing.ordered.v1'
+      ? retiringLast(members, now, (deployment) => deployment.deprecatedAt) : members;
+  };
   const byModel = Map.groupBy(authority.deploymentGroups.filter((group) => group.enabled && group.addressable !== false
     && !group.publicModelId.startsWith('sdk-qualification-') && new Set(membersOf(group).map((deployment) => deployment.providerId)).size >= 2),
   (group) => group.publicModelId);
@@ -148,9 +155,27 @@ export function agenticCells(authority, cells) {
   return agentic;
 }
 
-/** Every live cell: each deployment on its own, each provider of a multi-provider model pinned, each such model unpinned in two orders, and the agentic cells. */
-export function liveCells(authority, cells) {
-  return [...cells, ...pinnedCells(authority, cells), ...orderedCells(authority, cells), ...agenticCells(authority, cells)];
+export function schemaCells(authority, cells) {
+  const honoring = (cell) => cell.behaviorBindings.filter((binding) => authority.behaviorContractDefinitions.some((definition) =>
+    definition.behaviorContractId === binding.behaviorContractId && definition.capabilityId === 'output.json-schema'))
+    .flatMap((binding) => binding.parameterBindings).filter((parameter) => parameter.parameterId === 'control.honoring')
+    .map((parameter) => authority.parameterDomainDefinitions.find((row) => row.parameterDomainId === parameter.parameterDomainId)?.domain.values ?? []);
+  return cells.filter((cell) => cell.key === undefined).flatMap((cell) => {
+    const domains = honoring(cell);
+    const honoured = domains.length > 0 && domains.every((values) => values.join() === 'EXACT');
+    if (!honoured && (domains.length === 0 || domains.some((values) => values.includes('EXACT')))) return [];
+    return [{ ...cell, key: `schema/${cell.deploymentId}`, scenario: 'json-schema', schemaHonoured: honoured, operations: ['create'] }];
+  });
+}
+
+export function budgetCells(cells) {
+  // Claude's budget is Anthropic's own documented contract, and its long answers are the costly ones.
+  return cells.filter((cell) => cell.key === undefined && cell.thinkingBudget !== undefined && cell.continuationDomainId !== 'anthropic.messages.conversation')
+    .map((cell) => ({ ...cell, key: `budget/${cell.deploymentId}`, scenario: 'thinking-budget', operations: ['create'] }));
+}
+
+export function liveCells(authority, cells, now) {
+  return [...cells, ...pinnedCells(authority, cells), ...orderedCells(authority, cells, now), ...agenticCells(authority, cells), ...schemaCells(authority, cells), ...budgetCells(cells)];
 }
 
 /** A pinned cell's authority: its Group with every member and dependency, as the catalogue serves it. */
@@ -159,6 +184,34 @@ export function pinnedQualificationAuthority(authority, cell) {
   const retained = retainAuthorityClosure(authority, [cell.pin.groupId]);
   assert.ok(retained.deploymentGroups.find((group) => group.groupId === cell.pin.groupId).deploymentIds.includes(cell.deploymentId));
   return retained;
+}
+
+/** Keep the planned address and API even when the default host changes while a job waits. */
+export function orderedDispatch(authority, cells, cell, now) {
+  if (cell.order === undefined || cell.order.providers !== undefined) return cell;
+  const deploymentGroups = authority.deploymentGroups.filter((group) => group.groupId === cell.order.groupId);
+  const current = orderedCells({ deployments: authority.deployments, deploymentGroups }, cells, now)
+    .find((candidate) => candidate.key === cell.key);
+  assert.ok(current, `missing default order for ${cell.key}`);
+  return { ...current, routingTimeMs: now };
+}
+
+/**
+ * Live SDK clocks also sign requests. Keep them running and omit only dates
+ * whose 14-day windows had not opened at dispatch. Windows already open stay
+ * open, so the SDK still orders the original Group on every retry.
+ */
+export function liveDispatchAuthority(authority, now) {
+  const cutoff = now + 14 * 86_400_000;
+  const pending = (row) => row.deprecatedAt !== undefined && Date.parse(row.deprecatedAt) > cutoff;
+  if (!authority.deployments.some(pending)) return authority;
+  const { revision: _revision, contentDigest: _digest, ...fields } = authority;
+  const deployments = authority.deployments.map((row) => {
+    if (!pending(row)) return row;
+    const { deprecatedAt: _date, ...current } = row;
+    return current;
+  });
+  return validateCompiledAuthority(sealArtifact('compiled-provider-configuration.v1', { ...fields, deployments }));
 }
 
 /** An ordered cell's authority: its Group with every member and dependency, in the order the catalogue gives them. */
@@ -379,7 +432,7 @@ export async function qualificationAuthority({ allResponsesControls = false, cat
         try {
           assertWireApprovals([{
             ...responseGroup,
-            operations: [responseFidelity],
+            operations: [{ providerDialectId: operation.providerDialectId, ...responseFidelity }],
           }], [deployment]);
         } catch (error) {
           if (!(error instanceof Error) || !error.message.startsWith(`Deployment Group ${responseGroup.groupId} serves ${deployment.deploymentId}, whose wire lacks `)) throw error;
@@ -402,6 +455,7 @@ export async function qualificationAuthority({ allResponsesControls = false, cat
         responsesAlias: responsesAlias ?? alias,
         behaviorBindings: behaviorSelections,
         limits: deployment.limits,
+        ...(deployment.native?.messagesWire?.thinkingBlock === 'accepted' ? { thinkingBudget: deployment.native.messagesWire.thinkingBudget ?? 'accepted' } : {}),
       });
     }
   }

@@ -22,6 +22,11 @@ export const MessagesWireSchema = z.strictObject({
   toolChoice: z.enum(['ignored', 'refused', 'unsupported']).optional(),
   parallelToolUse: z.literal('ignored').optional(),
   stopSequences: z.literal('ignored').optional(),
+  // Omitted means honoured, which the reviewed input must back with provenance. Absent means no evidence, held like ignored.
+  thinkingBudget: z.enum(['ignored', 'absent']).optional(),
+  // The model takes a named output effort but does not honour it.
+  reasoningEffort: z.literal('ignored').optional(),
+  thinkingBudgetField: z.literal('extra_params.thinking_token_budget').optional(),
   // Refused: the host refuses a thinking budget beside an output effort, so
   // the pair is sent as adaptive thinking at that effort and the loss reported.
   budgetWithEffort: z.literal('refused').optional(),
@@ -37,6 +42,9 @@ const rules = [
   { capability: 'outputEffort', lacking: 'absent', clientDialectIds: EVERY_DIALECT, degradationId: 'approximate-reasoning-effort-manual-budget' },
   { capability: 'parallelToolUse', lacking: 'ignored', clientDialectIds: EVERY_DIALECT, degradationId: 'forward-unhonoured-parallel-false' },
   { capability: 'stopSequences', lacking: 'ignored', clientDialectIds: EVERY_DIALECT, degradationId: 'forward-unhonoured-stop-sequences' },
+  { capability: 'thinkingBudget', lacking: 'ignored', clientDialectIds: EVERY_DIALECT, degradationId: 'forward-unhonoured-thinking-budget' },
+  { capability: 'thinkingBudget', lacking: 'absent', clientDialectIds: EVERY_DIALECT, degradationId: 'forward-unhonoured-thinking-budget' },
+  { capability: 'reasoningEffort', lacking: 'ignored', clientDialectIds: ['anthropic.messages'], degradationId: 'forward-unhonoured-reasoning-effort' },
   { capability: 'budgetWithEffort', lacking: 'refused', clientDialectIds: ['anthropic.messages'], degradationId: 'omit-thinking-budget-beside-effort' },
 ] as const;
 

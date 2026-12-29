@@ -1,0 +1,26 @@
+{
+  "followUp": {
+    "max_tokens": 64,
+    "tools": [{ "name": "lookup", "input_schema": { "type": "object", "properties": {} } }],
+    "messages": [
+      { "role": "user", "content": "lookup" },
+      { "role": "assistant", "content": [{ "type": "tool_use", "name": "lookup", "id": "call_fixture", "input": {} }] },
+      { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "call_fixture", "content": "found" }] }
+    ]
+  },
+  "signed": {
+    "max_tokens": 64,
+    "messages": [
+      { "role": "user", "content": "hi" },
+      { "role": "assistant", "content": [
+        { "type": "thinking", "thinking": "step", "signature": "Zm9yZWlnbg==" },
+        { "type": "text", "text": "ok" }
+      ] },
+      { "role": "user", "content": "again" }
+    ]
+  },
+  "schema": {
+    "type": "object", "properties": { "x": { "type": "string" } },
+    "required": ["x"], "additionalProperties": false
+  }
+}

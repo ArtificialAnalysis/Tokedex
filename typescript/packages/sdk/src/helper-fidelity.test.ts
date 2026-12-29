@@ -1,5 +1,5 @@
 import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
-import { FidelityError, type FidelityDecision, type FidelityPolicy } from '@tokedex/core/ir';
+import { FidelityError, type FidelityDecision } from '@tokedex/core/ir';
 import { CompiledGroupError } from '@tokedex/engine';
 import { sealArtifact, type CompiledProviderConfiguration } from '@tokedex/provider-configuration';
 import type { CatalogueContents } from '@tokedex/provider-configuration/catalogue-file';
@@ -43,7 +43,6 @@ type Group = CompiledProviderConfiguration['deploymentGroups'][number];
 interface Served {
   readonly model: string;
   readonly credentials: Readonly<Record<string, string>>;
-  readonly defaultMode: FidelityPolicy;
   /** A sealed authority serving only this Group; absent, the bundled one serves it. */
   readonly authority?: unknown;
 }
@@ -72,15 +71,15 @@ function fixtures(source?: CatalogueContents) {
   // structured output and function tools, either policy on request.
   const chatGroup = (accept: (group: Group, members: readonly Deployment[]) => boolean): Served | undefined => {
     for (const group of groups.values()) {
+      if (!group.enabled || group.operations.length !== 1 || group.clientDialectId !== CHAT || chatModelGroups.has(group.publicModelId)) continue;
       const admission = singleWireOperation(group).fidelityAdmission;
-      if (!group.enabled || group.clientDialectId !== CHAT || chatModelGroups.has(group.publicModelId)) continue;
       // An explicit authority may not serve the Router's own reserved addresses.
       if (source !== undefined && group.publicModelId.startsWith('aa/')) continue;
       if (!admission.requestModes.includes('strict') || !admission.requestModes.includes('best_effort')) continue;
       if (!group.capabilities.includes('output.json-schema') || !group.capabilities.includes('tools.function-roundtrip')) continue;
       const members = membersOf(group);
       if (!members.every(stubbable) || !accept(group, members)) continue;
-      return { model: group.publicModelId, credentials: credentialsOf(members), defaultMode: admission.defaultMode, ...(source === undefined ? {} : { authority: alone(source, group, members) }) };
+      return { model: group.publicModelId, credentials: credentialsOf(members), ...(source === undefined ? {} : { authority: alone(source, group, members) }) };
     }
     return undefined;
   };
@@ -92,7 +91,7 @@ function fixtures(source?: CatalogueContents) {
       if (!modelGroup.enabled || chat === undefined || chat.candidates.length < 2) continue;
       const candidates = chat.candidates.map((candidate) => groups.get(candidate.groupId));
       if (!candidates.every((group) => group?.enabled === true && group.capabilities.includes('output.json-schema') && membersOf(group).every(stubbable))) continue;
-      return { model: modelGroup.publicModelId, credentials: credentialsOf(candidates.flatMap((group) => membersOf(group!) as Deployment[])), defaultMode: 'strict' };
+      return { model: modelGroup.publicModelId, credentials: credentialsOf(candidates.flatMap((group) => membersOf(group!) as Deployment[])) };
     }
     return undefined;
   };
@@ -274,15 +273,6 @@ describe('Router helper fidelity admission', () => {
 
   for (const [name, helper] of HELPERS) {
 
-    // [fixture, call policy]: an omitted policy keeps the Group's own default.
-    const POLICIES: readonly (readonly [string, Served | undefined, FidelityPolicy | undefined])[] = [
-      ['best-effort Group, omitted', LOSSY, undefined],
-      ['strict Group, omitted', MEMBERS, undefined],
-      ['strict Group, explicit best_effort', MEMBERS, 'best_effort'],
-    ];
-    for (const [label, served, policy] of POLICIES) {
-    }
-
     for (const timing of ['synchronous', 'asynchronous'] as const) {
       it.skipIf(skip(LOSSY, 'best-effort Chat Group'))(`${name}: a ${timing} veto dispatches nothing and rejects with the caller's error`, async () => {
         const server = upstream();
@@ -300,11 +290,13 @@ describe('Router helper fidelity admission', () => {
       const restated = admission((decision) => structuredClone(decision));
       const same = await helper(routerFor(LOSSY!, server), LOSSY!.model, { admitFidelity: restated.admitFidelity }, { form: 'prompt' });
       assert.deepEqual(same.fidelity, restated.seen[0]);
+      const explicit = await helper(routerFor(LOSSY!, server), LOSSY!.model, { fidelity: 'best_effort' }, { form: 'prompt' });
+      assert.deepEqual(same.fidelity, explicit.fidelity);
       const raised = admission((decision) => ({ ...decision, policy: 'strict' }));
       const strict = await helper(routerFor(LOSSY!, server), LOSSY!.model, { admitFidelity: raised.admitFidelity }, { form: 'prompt' });
       assert.equal(raised.seen[0]!.policy, 'best_effort');
       assert.deepEqual(strict.fidelity, { ...raised.seen[0], policy: 'strict' });
-      assert.equal(server.bodies.length, 2);
+      assert.equal(server.bodies.length, 3);
     });
 
     it.skipIf(skip(LOSSY, 'best-effort Chat Group'))(`${name}: a returned decision that weakens the policy or changes the decision is refused before dispatch`, async () => {
@@ -340,7 +332,7 @@ describe('Router helper fidelity admission', () => {
       const shape: HelperCall = { form: 'prompt', tools: [lookup] };
       const served = upstream();
       const admit = admission();
-      const response = await helper(routerFor(PINNED!, served), PINNED!.model, { admitFidelity: admit.admitFidelity }, shape);
+      const response = await helper(routerFor(PINNED, served), PINNED.model, { admitFidelity: admit.admitFidelity }, shape);
       assert.equal(served.bodies.length, 1);
       assert.equal(served.bodies[0]!['reasoning_effort'], 'none');
       assert.equal(response.fidelity?.policy, 'best_effort');
@@ -348,7 +340,7 @@ describe('Router helper fidelity admission', () => {
       assert.deepEqual(response.fidelity, admit.seen[0]);
 
       const strict = upstream();
-      await assert.rejects(helper(routerFor(PINNED!, strict), PINNED!.model, { fidelity: 'strict' }, shape), lossRefusal);
+      await assert.rejects(helper(routerFor(PINNED, strict), PINNED.model, { fidelity: 'strict' }, shape), lossRefusal);
       assert.equal(strict.bodies.length, 0);
     });
 

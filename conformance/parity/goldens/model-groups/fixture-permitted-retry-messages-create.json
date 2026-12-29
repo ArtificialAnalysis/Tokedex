@@ -27,6 +27,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "siliconflow-chat-completions--google/gemma-4-26B-A4B-it--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"siliconflow:openai-chat\"}",
           "x-tokedex-model": "google/gemma-4-26B-A4B-it",
           "x-tokedex-provider": "siliconflow",
           "x-tokedex-strategy": "fixture-policy-permitted-retry"
@@ -119,5 +120,5 @@
       }
     }
   },
-  "caseDigest": "af57f676a192b8f0772fce8dc38f455c896cffe40732194f59c1648c4a7e1b0a"
+  "caseDigest": "5ed1e607d70b5fb2ed9a19baf48098654eb893e7879e24424eefe6ccdc1277cc"
 }

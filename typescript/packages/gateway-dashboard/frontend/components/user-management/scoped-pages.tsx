@@ -147,7 +147,7 @@ export function SettingsPage() {
           </div>
         ) : (
           <WorkspacePolicy
-            // Each card draws itself afresh when what it shows changes, so one card's save leaves another's unsaved edits alone.
+            // Another workspace is another form. Within one, each card keeps its unsaved edits while any card is saved (`useDraft`).
             key={chosen.workspace.id}
             data={chosen.data}
             workspace={chosen.workspace}

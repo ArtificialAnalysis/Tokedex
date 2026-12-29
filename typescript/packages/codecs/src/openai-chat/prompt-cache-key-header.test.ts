@@ -3,11 +3,9 @@ import { test } from 'vitest';
 
 import { type CanonicalResponseRequest } from '@tokedex/core/ir';
 
-import {
-  analyzeOpenAiChatRequest,
-  promptCacheHeaderKey,
-  type OpenAiChatHostConventions,
-} from './provider-canonical.js';
+import { analyzeOpenAiChatRequest } from './provider/analyze-request.js';
+import { promptCacheHeaderKey } from './provider/prompt-cache-key.js';
+import type { OpenAiChatHostConventions } from './provider/host-conventions.js';
 
 const KEY_ONLY: CanonicalResponseRequest = { model: 'host-model', input: 'Hi', promptCache: { key: 'conversation-1' } };
 const OMITS: OpenAiChatHostConventions = { omitPromptCacheHint: true };

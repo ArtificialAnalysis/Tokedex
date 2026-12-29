@@ -4,10 +4,15 @@ import { test } from 'vitest';
 import { deploymentOperation, memberSlice, singleWireOperation } from './group-operations.js';
 
 test('a member reads its slice and a deployment its one operation, and each refuses what it cannot name', () => {
-  const slice = { operationId: 'chat' };
-  const group = { groupId: 'g', deploymentIds: ['a', 'b'], operations: [slice] };
-  assert.equal(memberSlice(group, 'b'), slice);
-  assert.throws(() => memberSlice(group, 'c'), { message: 'Deployment c is not a member of Deployment Group g' });
+  const slice = { operationId: 'chat', providerDialectId: 'chat' };
+  const messages = { operationId: 'chat', providerDialectId: 'messages' };
+  const member = (deploymentId: string, providerDialectId: string) => ({ deploymentId, operations: [{ providerDialectId }] });
+  const group = { groupId: 'g', deploymentIds: ['a', 'b'], operations: [slice, messages] };
+  assert.equal(memberSlice(group, member('a', 'chat')), slice);
+  assert.equal(memberSlice(group, member('b', 'messages')), messages);
+  assert.throws(() => memberSlice(group, member('c', 'chat')), { message: 'Deployment c is not a member of Deployment Group g' });
+  assert.throws(() => memberSlice(group, member('b', 'google')), { message: 'Deployment Group g has 0 wire slices for google; each member is served from exactly one' });
+  assert.throws(() => memberSlice({ ...group, operations: [slice, slice] }, member('a', 'chat')), { message: 'Deployment Group g has 2 wire slices for chat; each member is served from exactly one' });
   assert.throws(() => singleWireOperation({ groupId: 'g', operations: [slice, slice] }), { message: 'Deployment Group g has 2 wire slices; it is served from exactly one' });
   assert.throws(() => singleWireOperation({ groupId: 'g', operations: [null] }), { message: 'expected a wire slice without deploymentIds' });
   assert.throws(() => singleWireOperation({ groupId: 'g', operations: [[]] }), { message: 'expected a wire slice without deploymentIds' });

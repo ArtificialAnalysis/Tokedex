@@ -50,7 +50,9 @@
       "response": {
         "status": 400,
         "headers": {
-          "content-type": "application/json"
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"openai:responses\"}"
         },
         "body": {
           "error": {
@@ -122,5 +124,5 @@
       "type": "invalid_request_error"
     }
   },
-  "caseDigest": "1b3c2bc09b61c480d10482ecac82dbe666e50d99d605c20dd502af51626a3eb4"
+  "caseDigest": "ec0aa85b262fc99370e90c0e21e8a898aea5c293aa71af4430f7910821fa09c4"
 }

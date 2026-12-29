@@ -102,7 +102,7 @@ function preflight(input: {
     sourceRevision: SourceRevisionSchema,
   }).parse(input.runIdentity);
   try {
-    assertSecretFreeArtifact(runIdentity as unknown as JsonValue);
+    assertSecretFreeArtifact(runIdentity);
   } catch {
     throw new ControlRejection('evidence-input-invalid');
   }

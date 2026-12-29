@@ -1,8 +1,8 @@
-import { anthropic } from '../../typescript/packages/providers/anthropic/dist/index.js';
-import { google } from '../../typescript/packages/providers/google/dist/index.js';
-import { openai } from '../../typescript/packages/providers/openai/dist/index.js';
-import { openAiCompatible, xai } from '../../typescript/packages/providers/openai-compatible/dist/index.js';
-import { chat, createRouter, respond, stream, streamResponse } from '../../typescript/packages/core/dist/index.js';
+import { anthropic } from '@tokedex/anthropic';
+import { google } from '@tokedex/google';
+import { openai } from '@tokedex/openai';
+import { openAiCompatible, xai } from '@tokedex/openai-compatible';
+import { chat, createRouter, respond, stream, streamResponse } from '@tokedex/core';
 import { createEngineClient } from './engine-client.mjs';
 import { createScenarioConsumer } from './consumer-runner.mjs';
 

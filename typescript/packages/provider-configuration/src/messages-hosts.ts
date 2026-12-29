@@ -218,8 +218,7 @@ const HOST_ROWS = Object.freeze([
   }),
   // Databricks serves the Messages API through its AI gateway at
   // /ai-gateway/anthropic on the workspace's own host, with the workspace token as
-  // a bearer and the Unity Catalog name (system.ai.<model>) as the model. The
-  // serving-endpoints route of its Chat row has no Messages API.
+  // a bearer and the Unity Catalog name (system.ai.<model>) as the model.
   Object.freeze({
     implementationId: 'databricks.messages',
     providerId: 'databricks',
@@ -278,12 +277,30 @@ const HOST_ROWS = Object.freeze([
     continuationDomainId: 'alibaba.messages.conversation',
     reportsUnhonouredControls: true,
   }),
+  Object.freeze({
+    implementationId: 'togetherai.messages',
+    providerId: 'togetherai',
+    providerApiId: 'togetherai-messages',
+    displayName: 'Together',
+    origin: 'https://api.together.ai',
+    providerTenantId: 'togetherai-default',
+    credential: 'TOGETHERAI_API_KEY',
+    authProfileId: 'togetherai.bearer',
+    continuationDomainId: 'zai.messages.conversation',
+  }),
 ] as const) satisfies readonly MessagesHost[];
 
 export const MESSAGES_HOSTS: readonly MessagesHost[] = HOST_ROWS;
 
 /** Each row's adapter id, kept literal so the native registry can tell the adapters apart. */
 export const MESSAGES_HOST_IMPLEMENTATION_IDS = HOST_ROWS.map((host) => host.implementationId);
+
+/**
+ * The continuation domains whose hosts take thinking back under any key: they
+ * return it unsigned, or check no signature on it. The hosts of a domain read
+ * each other's thinking, so this holds for the domain, not for one host.
+ */
+export const KEYLESS_THINKING_DOMAINS: readonly string[] = Object.freeze(['alibaba.messages.conversation', 'zai.messages.conversation']);
 
 export function messagesHost(implementationId: string): MessagesHost | undefined {
   return MESSAGES_HOSTS.find((host) => host.implementationId === implementationId);

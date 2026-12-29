@@ -1,7 +1,7 @@
 {
   "schemaVersion": "parity-case.v1",
   "id": "custom-responses-reasoning/reasoning-summary-null",
-  "source": "nullable Responses reasoning fields cannot disappear before custom capability admission > reasoning summary null",
+  "source": "a null Responses reasoning field asks nothing of a custom model > reasoning summary null",
   "authority": "differential-custom-responses-reasoning",
   "reference": "typescript",
   "credentials": {},
@@ -62,8 +62,8 @@
     }
   ],
   "expect": {
-    "accepted": false,
-    "dispatches": 0
+    "accepted": true,
+    "dispatches": 1
   },
   "generatedClocks": [
     "completed_at",

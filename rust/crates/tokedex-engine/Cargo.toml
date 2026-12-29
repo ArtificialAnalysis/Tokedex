@@ -7,6 +7,13 @@ license.workspace = true
 repository.workspace = true
 description = "In-process serving of the compiled Tokedex catalogue: routing, admission, health and continuation."
 
+[lints]
+workspace = true
+
+[features]
+# Used only by the SDK's offline parity tests.
+parity-fixtures = []
+
 [dependencies]
 tokedex-core = { workspace = true, features = ["provider-http"] }
 tokedex-codecs.workspace = true

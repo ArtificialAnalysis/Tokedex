@@ -1,5 +1,6 @@
 import { serve } from '@hono/node-server';
-import { createCompiledGatewayApp, type CompiledGatewayApp, type CompiledGatewayDeps } from './app.js';
+import { createCompiledGatewayApp, type CompiledGatewayApp } from './app.js';
+import type { CompiledGatewayDeps } from './app/gateway-inputs.js';
 import { createProviderTransport } from '../runtime/provider-transport.js';
 import { resourceCleanup } from '../runtime/resource-cleanup.js';
 

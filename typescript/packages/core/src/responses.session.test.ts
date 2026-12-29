@@ -8,7 +8,7 @@ const request = { model: 'public', input: 'hello' } as const;
 function fixture(status: CanonicalResponse['status'] = 'completed', afterTerminal?: Error) {
   const response: CanonicalResponse = { id: 'response', object: 'response', provider: 'test', model: 'model', createdAt: 1, completedAt: 2, status, output: [{ type: 'function_call', id: 'item', assistantMessageId: 'assistant', status: 'completed', callId: 'call', callIdSource: 'provider', name: 'lookup', arguments: '{}' }], usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 }, termination: { reason: status === 'incomplete' ? 'length' : status === 'failed' ? 'error' : 'tool_calls' } };
   const result: ModelInvocationResult = { responses: [response], coordinates: [{ responseIndex: 0, inputIndex: 0, candidateIndex: 0 }] };
-  const terminal: ModelStreamEvent = { responseIndex: 0, inputIndex: 0, candidateIndex: 0, event: { type: status === 'completed' ? 'response.completed' : status === 'incomplete' ? 'response.incomplete' : 'response.failed', sequenceNumber: 0, responseId: response.id, response } } as ModelStreamEvent;
+  const terminal: ModelStreamEvent = { responseIndex: 0, inputIndex: 0, candidateIndex: 0, event: { type: status === 'completed' ? 'response.completed' : status === 'incomplete' ? 'response.incomplete' : 'response.failed', sequenceNumber: 0, responseId: response.id, response } };
   let calls = 0;
   const provider = defineProvider({ name: 'test', capabilities: [] as const, profile: { id: 'test:profile', provider: 'test', dialect: 'test', continuationDomain: 'domain', capabilities: {}, usage: { inputTokens: 'cache_inclusive', outputTokens: 'reasoning_inclusive', streaming: 'cumulative' } }, async chat() { throw new Error('not used'); }, async invoke() { calls += 1; return result; }, async *streamEvents() { calls += 1; yield terminal; if (afterTerminal !== undefined) throw afterTerminal; } });
   const first = { deploymentId: 'first', provider, model: 'model' };
@@ -18,7 +18,7 @@ function fixture(status: CanonicalResponse['status'] = 'completed', afterTermina
   let completed = 0;
   let discarded = 0;
   const target: ProviderContinuationTarget = { originDeploymentId: 'second', providerProfileId: 'test:profile', provider: 'test', continuationDomain: 'domain', model: 'model' };
-  const session = { resolveDispatchTarget: (): ProviderContinuationTarget | undefined => target, beginAttempt: () => ({ validateResult() {}, validateEvent() {}, stage(open: OpenContinuation, _path: string, original: ModelInvocationResult | ModelStreamEvent) { stages.push({ open, original }); }, complete() { completed += 1; }, discard() { discarded += 1; } }) };
+  const session = { resolveDispatchTarget: (): ProviderContinuationTarget | undefined => target, beginAttempt: () => ({ validateResult() {}, validateEvent() {}, stage(open: OpenContinuation, _path: string, original: ModelInvocationResult | ModelStreamEvent) { stages.push({ open, original }); }, complete(): void | Promise<void> { completed += 1; }, discard() { discarded += 1; } }) };
   // Structural options let the red baseline exercise behavior before the new
   // neutral session is wired, rather than fail on a missing exported symbol.
   const options = { continuationSession: session } as ResponseCallOptions & ResponseStreamOptions;

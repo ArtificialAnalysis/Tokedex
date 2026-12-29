@@ -10,10 +10,10 @@
           "content-type": "application/json",
           "authorization": "Bearer $api-key",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-provider": "openai"
+          "x-tokedex-provider": "azure"
         },
         "body": {
-          "model": "openai/gpt-5.5",
+          "model": "x-ai/grok-4.20",
           "input": "Call lookup.",
           "store": false,
           "max_output_tokens": 64,
@@ -43,10 +43,10 @@
         "headers": {
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
-          "x-tokedex-deployment": "openai-responses--gpt-5.5--default",
+          "x-tokedex-deployment": "azure-responses--grok-4-20-reasoning--default",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "gpt-5.5",
-          "x-tokedex-provider": "openai",
+          "x-tokedex-model": "grok-4-20-reasoning",
+          "x-tokedex-provider": "azure",
           "x-tokedex-strategy": "routing.ordered.v1"
         },
         "events": [
@@ -59,7 +59,7 @@
                 "id": "$identity-0",
                 "object": "response",
                 "created_at": 1,
-                "model": "openai/gpt-5.5",
+                "model": "x-ai/grok-4.20",
                 "status": "in_progress",
                 "output": []
               }
@@ -127,7 +127,7 @@
                 "id": "$identity-0",
                 "object": "response",
                 "created_at": 1,
-                "model": "openai/gpt-5.5",
+                "model": "x-ai/grok-4.20",
                 "status": "completed",
                 "output": [
                   {
@@ -161,9 +161,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.openai.com/v1/responses",
+      "url": "https://fixture-tenant.services.ai.azure.com/openai/v1/responses",
       "body": {
-        "model": "gpt-5.5",
+        "model": "grok-4-20-reasoning",
         "input": "Call lookup.",
         "stream": true,
         "tools": [
@@ -203,7 +203,7 @@
         "response": {
           "created_at": 1,
           "id": "$identity-0",
-          "model": "openai/gpt-5.5",
+          "model": "x-ai/grok-4.20",
           "object": "response",
           "output": [],
           "status": "in_progress"
@@ -256,7 +256,7 @@
         "response": {
           "created_at": 1,
           "id": "$identity-0",
-          "model": "openai/gpt-5.5",
+          "model": "x-ai/grok-4.20",
           "object": "response",
           "output": [
             {
@@ -287,5 +287,5 @@
       }
     ]
   },
-  "caseDigest": "edcd844cf31ab856bd5b19269687a35f15b8585f4b58abf001b13b45cfd8a33d"
+  "caseDigest": "75b45933931076a5f24c37bc3543e7129c393913ec15e858cdfc262c5535700b"
 }

@@ -7,6 +7,7 @@ from typing import Any
 from tokedex.core._internal.json import is_array, is_object
 from tokedex.core.ir import FidelityError, FidelityIssue
 
+MESSAGES_SEARCH_TOOL = "web_search_20250305"
 UNSUPPORTED_SEARCH = (
     "This route cannot preserve the requested web search. Choose a compatible model or turn "
     "off web search in your client if it supports that option."

@@ -19,7 +19,6 @@ import {
   type TargetAnswer,
 } from "../run/request-budget.ts";
 import { admissionDigest } from "../run/model-group-admissions.ts";
-import { preservationFailure } from "../run/search-preservation.ts";
 import {
   budgetExhausted,
   cellTiming,
@@ -398,42 +397,43 @@ test("the budget proxy marks a refusal of the provider's answer, compressed or n
   }
 });
 
-test("the replay proxy witnesses an ordinary cached search declaration without retaining the request", async () => {
+test("the budget proxy records strict reasoning echoes only on linked Chat tool results", async () => {
   const target = await stubTarget();
   onTestFinished(target.close);
-  const search = { type: "web_search", external_web_access: false };
-  const cases = [
-    [{ tools: [search] }, true],
-    [
-      {
-        input: [
-          { type: "additional_tools", role: "developer", tools: [search] },
-        ],
-      },
-      true,
-    ],
-    [{ tools: [{ type: "function", name: "web_search" }] }, false],
-    [{ tools: [{ ...search, external_web_access: true }] }, false],
-    [{ tools: [search], tool_choice: "none" }, false],
-    [{ tools: [search, search] }, false],
-  ] as const;
-  const budget = await openRequestBudget(target.origin, cases.length);
+  const budget = await openRequestBudget(target.origin, 4);
   onTestFinished(budget.close);
-  for (const [body, expected] of cases) {
-    await (
-      await fetch(`${budget.baseUrl}/v1/responses`, {
-        method: "POST",
-        body: JSON.stringify(body),
-      })
-    ).arrayBuffer();
-    const answer = budget.answers().at(-1);
-    assert.equal(
-      answer?.cachedWebSearch === true,
-      expected,
-      JSON.stringify(body),
-    );
-    assert.equal(answer?.agentRequest, undefined);
+  for (const [policy, reasoning, id] of [
+    ["strict", "thought", "call"],
+    ["best_effort", "thought", "call"],
+    ["strict", "", "call"],
+    ["strict", "thought", "other"],
+  ] as const) {
+    const response = await fetch(`${budget.baseUrl}/v1/chat/completions`, {
+      method: "POST",
+      headers: { "x-tokedex-fidelity-policy": policy },
+      body: JSON.stringify({
+        messages: [
+          {
+            role: "assistant",
+            reasoning_content: reasoning,
+            tool_calls: [{ id: "call", function: { name: "exec_command" } }],
+          },
+          {
+            role: "tool",
+            name: "exec_command",
+            tool_call_id: id,
+            content: "done",
+          },
+          { role: "user", content: "Continue" },
+        ],
+      }),
+    });
+    await response.text();
   }
+  assert.deepEqual(
+    budget.answers().map((answer) => answer.strictChatToolEcho),
+    [true, undefined, undefined, undefined],
+  );
 });
 
 test("the budget proxy forwards a cell's requests unchanged and counts them", async () => {
@@ -499,164 +499,6 @@ test("a provider-pinned cell's budget proxy sends its pin on every request, what
     "fixture-host, other-host",
     undefined,
   ]);
-});
-
-test("agent evidence pairs each request with its serving deployment in submission order", async () => {
-  const gotFirst = Promise.withResolvers<void>();
-  const finishFirst = Promise.withResolvers<void>();
-  const server = createServer((request, response) => {
-    const first = request.url === "/v1/responses";
-    response.setHeader("x-tokedex-request-id", first ? "one" : "two");
-    response.setHeader("x-tokedex-deployment", first ? "first" : "second");
-    if (first) {
-      gotFirst.resolve();
-      void finishFirst.promise.then(() => response.end("{}"));
-    } else response.end("{}");
-  });
-  const origin = await listenLoopback(server);
-  onTestFinished(() => closeServer(server));
-  const budget = await openRequestBudget(
-    origin,
-    2,
-    undefined,
-    undefined,
-    "codex",
-  );
-  onTestFinished(budget.close);
-  const send = async (path: string, input: unknown[] = []) =>
-    (
-      await fetch(budget.baseUrl + path, {
-        method: "POST",
-        body: JSON.stringify({ input }),
-      })
-    ).text();
-  const first = send("/v1/responses", [
-    {
-      type: "additional_tools",
-      role: "developer",
-      tools: [
-        {
-          type: "namespace",
-          name: "functions",
-          tools: [{ type: "custom", name: "exec" }],
-        },
-        { type: "web_search", external_web_access: false },
-      ],
-    },
-    { type: "additional_tools", role: "user", tools: [{ type: "web_search" }] },
-  ]);
-  await gotFirst.promise;
-  await send("/v1/messages");
-  finishFirst.resolve();
-  await first;
-  assert.deepEqual(
-    budget
-      .answers()
-      .map(({ agentRequest: turn }) => [
-        turn?.requestId,
-        turn?.deployment,
-        turn?.api,
-        turn?.tools,
-        turn?.search,
-      ]),
-    [
-      ["one", "first", "responses", 2, "cached"],
-      ["two", "second", "messages", 0, "absent"],
-    ],
-  );
-});
-
-test("search diagnostics report filter direction without recording the domains", async () => {
-  const target = await stubTarget();
-  onTestFinished(target.close);
-  const budget = await openRequestBudget(
-    target.origin,
-    2,
-    undefined,
-    undefined,
-    "codex",
-  );
-  onTestFinished(budget.close);
-  for (const key of ["allowed_domains", "blocked_domains"]) {
-    await (
-      await fetch(budget.baseUrl + "/v1/messages", {
-        method: "POST",
-        body: JSON.stringify({
-          tools: [
-            {
-              type: "web_search_20250305",
-              name: "web_search",
-              [key]: ["private.example"],
-            },
-          ],
-        }),
-      })
-    ).text();
-  }
-  const requests = budget.answers().map((turn) => turn.agentRequest);
-  assert.deepEqual(
-    requests.map((item) => item?.domainFilter),
-    ["allow", "block"],
-  );
-  assert.doesNotMatch(JSON.stringify(requests), /private/u);
-});
-
-test("nested search loss cannot be hidden by a retry or successful fallback", async () => {
-  const target = await stubTarget();
-  onTestFinished(target.close);
-  const cached = { type: "web_search", external_web_access: false };
-  const namespace = {
-    type: "namespace",
-    name: "research",
-    config: { tools: [cached] },
-  };
-  const cases = [
-    { tools: [namespace] },
-    { tools: [{ ...namespace, tools: [cached], config: { tools: [] } }] },
-    { tools: [{ type: "tool_search", config: { tools: [namespace] } }] },
-    { tools: [{ type: "deferred", tools: [namespace] }] },
-    {
-      input: [
-        { type: "additional_tools", role: "developer", tools: [namespace] },
-      ],
-    },
-    { instructions: [{ type: "tool_search_output", tools: [namespace] }] },
-    { tool_choice: { type: "allowed_tools", config: { tools: [cached] } } },
-    {
-      tool_choice: {
-        type: "allowed_tools",
-        tools: [cached],
-        config: { tools: [] },
-      },
-    },
-  ];
-  const budget = await openRequestBudget(
-    target.origin,
-    cases.length,
-    undefined,
-    undefined,
-    "codex",
-  );
-  onTestFinished(budget.close);
-  for (const body of cases) {
-    await (
-      await fetch(budget.baseUrl + "/v1/responses", {
-        method: "POST",
-        body: JSON.stringify(body),
-      })
-    ).text();
-    const request = budget.answers().at(-1)?.agentRequest;
-    assert.ok(request);
-    assert.equal(request.search, "cached");
-    const turn = { ...request, requestId: "turn", deployment: "example" };
-    const retry = { ...turn, requestId: "retry", search: "absent" };
-    for (const outgoingSearch of [["absent"], ["absent", "cached"]] as const) {
-      assert.match(
-        preservationFailure([{ ...turn, outgoingSearch }, retry]) ?? "",
-        /did not preserve/u,
-      );
-    }
-  }
 });
 
 test("the budget proxy records each forwarded request's admission digest and answer", async () => {
@@ -792,14 +634,14 @@ test("a client that keeps re-sending is stopped at its budget with a named reaso
   assert.match(await refused.text(), /request budget exhausted/u);
 
   const cell = {
-    client: "codex-cli",
+    client: "stirrup-agent",
     scenario: "agent-native-compaction",
   } as MatrixCell;
   const failure = budgetExhausted(cell, budget, caught);
   assert.match(
     failure.message,
     new RegExp(
-      `^request budget exhausted: codex-cli sent \\d+ requests to the target; agent-native-compaction allows ${String(limit)} per cell$`,
+      `^request budget exhausted: stirrup-agent sent \\d+ requests to the target; agent-native-compaction allows ${String(limit)} per cell$`,
       "u",
     ),
   );
@@ -1232,7 +1074,7 @@ test("an answer the client leaves on its success terminal is complete, and one i
       while (received < Buffer.byteLength(body)) {
         const { done, value } = await reader.read();
         assert.equal(done, false);
-        received += value!.length;
+        received += value.length;
       }
       controller.abort();
       await closed;

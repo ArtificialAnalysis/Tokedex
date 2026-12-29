@@ -21,15 +21,19 @@ from urllib.parse import quote
 
 import httpx2
 import pytest
+from pydantic import BaseModel
 from tests.engine.support import ManagedEngine, omit_installed_router_rows
 
 from tokedex.catalogue import content_digest, load_runtime, single_wire_operation
+from tokedex.codecs.public import chat_completions_response
 from tokedex.core.errors import NetworkError, ProviderError, RouterError
-from tokedex.core.ir import FidelityError
+from tokedex.core.ir import FidelityDecision, FidelityError, FidelityPolicy
+from tokedex.core.tools import tool
 from tokedex.engine.errors import GatewayError
 from tokedex.engine.runtime import CallOptions, load_provider_facts
 from tokedex.providers import bedrock_converse as host
 from tokedex.providers import error_body
+from tokedex.sdk import AsyncRouter, run_tools
 
 Json = dict[str, Any]
 
@@ -219,6 +223,7 @@ async def _run(
     request: Json | None = None,
     env: dict[str, str] | None = None,
     reads: list[str] | None = None,
+    options: CallOptions | None = None,
 ) -> tuple[list[httpx2.Request], list[Any], BaseException | None]:
     sent: list[httpx2.Request] = []
 
@@ -239,10 +244,10 @@ async def _run(
         async with ManagedEngine(credentials=credential, http_client=client) as router:
             try:
                 if streamed:
-                    async for event in router.stream(request or _request(), CallOptions()):
+                    async for event in router.stream(request or _request(), options):
                         events.append(event)
                 else:
-                    events.append(await router.create(request or _request(), CallOptions()))
+                    events.append(await router.create(request or _request(), options))
             except (RouterError, FidelityError, GatewayError) as caught:
                 error = caught
     return sent, events, error
@@ -752,8 +757,38 @@ async def test_signed_reasoning_replays_unchanged_on_the_next_turn(authority: Js
     }
 
 
+async def test_text_around_a_tool_call_reaches_a_chat_caller_before_the_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runtime, _ = _converse_runtime(lane="openai.chat-completions", replay=False)
+    _install(monkeypatch, runtime)
+    call: Json = {"toolUseId": "native-call", "name": "lookup", "input": {}}
+    content: list[Json] = [{"text": "Looking. "}, {"toolUse": call}, {"text": "One moment."}]
+    reply: Json = {
+        **NATIVE,
+        "output": {"message": {"role": "assistant", "content": content}},
+        "stopReason": "tool_use",
+    }
+    tool: Json = {"type": "function", "name": "lookup", "parameters": {"type": "object"}}
+    reports: list[FidelityDecision] = []
+    _, answers, error = await _run(
+        httpx2.Response(200, json=reply),
+        streamed=False,
+        request=_request(tools=[tool]),
+        options=CallOptions(on_response_projection_report=reports.append),
+    )
+    assert error is None, error
+    message = chat_completions_response(answers[0], MODEL)["choices"][0]["message"]
+    assert message["content"] == "Looking. One moment."
+    assert [entry["function"]["name"] for entry in message["tool_calls"]] == ["lookup"]
+    assert [loss.code for report in reports for loss in report.degradations] == [
+        "provider.degradation.chat.block_order_changed"
+    ]
+
+
 async def test_foreign_reasoning_is_refused_before_any_request(authority: Json) -> None:
     follow_up = _request(
+        fidelity="strict",
         input=[
             {"type": "message", "role": "user", "content": "hi"},
             {
@@ -765,7 +800,7 @@ async def test_foreign_reasoning_is_refused_before_any_request(authority: Json) 
                 "providerState": [{"type": "anthropic.thinking", "signature": "Zm9yZWlnbg=="}],
             },
             {"type": "message", "role": "user", "content": "again"},
-        ]
+        ],
     )
     sent, _, error = await _run(
         httpx2.Response(200, json=NATIVE), streamed=False, request=follow_up
@@ -775,3 +810,42 @@ async def test_foreign_reasoning_is_refused_before_any_request(authority: Json) 
     assert [issue.code for issue in error.issues] == [
         "provider.fidelity.bedrock.foreign_reasoning_replay"
     ]
+
+
+class _Lookup(BaseModel):
+    key: str
+
+
+@pytest.mark.parametrize("policy", ["strict", "best_effort"])
+async def test_a_tool_that_only_the_helper_marked_strict_is_served_with_a_note(
+    authority: Json, policy: FidelityPolicy
+) -> None:
+    made = tool(name="lookup", description="Look it up.", parameters=_Lookup, execute=str)
+    assert made.strict_compatible is True
+    sent: list[Json] = []
+    decisions: list[FidelityDecision] = []
+
+    def upstream(outgoing: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(outgoing.content))
+        return httpx2.Response(200, json=NATIVE)
+
+    async with (
+        httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client,
+        AsyncRouter(credentials=ENV.get, http_client=client) as router,
+    ):
+        answer = await run_tools(
+            router,
+            "hi",
+            model=MODEL,
+            tools=[made],
+            client_dialect_id="openai.responses",
+            fidelity=policy,
+            on_fidelity_decision=decisions.append,
+        )
+    assert answer.final_response.text == "ready"
+    (decision,) = decisions
+    assert decision.degradations == []
+    assert [(issue.code, issue.path) for issue in decision.issues or []] == [
+        ("request.legacy_chat_shape", "$.strictTools")
+    ]
+    assert "strict" not in json.dumps(sent[0]["toolConfig"])

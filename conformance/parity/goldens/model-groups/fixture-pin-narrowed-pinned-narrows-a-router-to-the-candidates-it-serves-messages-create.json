@@ -28,6 +28,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "coreweave-chat-completions--google/gemma-4-26B-A4B-it--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"coreweave:openai-chat\"}",
           "x-tokedex-model": "google/gemma-4-26B-A4B-it",
           "x-tokedex-provider": "coreweave",
           "x-tokedex-strategy": "fixture-policy-pin-narrowed"
@@ -98,5 +99,5 @@
       }
     }
   },
-  "caseDigest": "488c4e9c343dbba5d7eea7fbba5b8e28ca15b2de87adff9582feca39ae7694b5"
+  "caseDigest": "b89de67c9e6aa33218ef219199365c7756766b46d49d8035a6447c68ef5c12c3"
 }

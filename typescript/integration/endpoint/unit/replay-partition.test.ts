@@ -6,7 +6,7 @@ import {
   CONTINUATION_LOSS_MODES,
 } from "../matrix/continuation-loss-cells.ts";
 import { buildMatrix } from "../matrix/cells.ts";
-import { selectShard, type ReplayShard } from "../matrix/shards.ts";
+import { selectShard } from "../matrix/shards.ts";
 import {
   REPLAY_PARTITION_SCOPES,
   cellRoute,
@@ -192,7 +192,7 @@ for (const targetKind of TARGETS) {
 
   test(`the replay scopes compare exactly the ${targetKind} cells of all, each once and judged the same`, async () => {
     const { all, parts } = await scopes(targetKind);
-    const matrixNames = (await buildMatrix({ contract: "mocked-phased" })).map(
+    const matrixNames = (await buildMatrix()).map(
       (cell) => `representative endpoint matrix ${cell.id}`,
     );
     const union = parts.flatMap((part) => [...part.cellIds]);
@@ -216,7 +216,7 @@ for (const targetKind of TARGETS) {
           Array.from({ length: total }, (_, index) =>
             resolveScope(part.name, {
               targetKind,
-              shard: `${index + 1}/${total}` as ReplayShard,
+              shard: `${index + 1}/${total}`,
             }),
           ),
         );

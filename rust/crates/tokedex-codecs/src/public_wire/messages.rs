@@ -1,5 +1,6 @@
 use super::*;
-use crate::canonical::MessagesThinkingOrigin;
+use crate::canonical::{MessagesThinkingOrigin, names_caller};
+use crate::shared::{termination::named_reason, unknown_event::leave_out_event};
 use base64::Engine as _;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -23,6 +24,80 @@ const CANONICAL_REQUEST_KEYS: &[&str] = &[
 ];
 const MINIMAX_THINKING_PREFIX: &str = "tokedex.minimax-thinking.v1:";
 const ANTHROPIC_THINKING_PREFIX: &str = "tokedex.anthropic-thinking.v1:";
+const MESSAGES_PREFIX: &str = "tokedex.messages-thinking.v1:";
+const ORIGIN: &str = "tokedex.reasoning-origin";
+
+fn carried_thinking(value: &Value, field: &str) -> Result<Option<(Value, Value)>, RouterError> {
+    let Some(raw) = value
+        .as_str()
+        .filter(|s| s.starts_with("tokedex.messages-thinking."))
+    else {
+        return Ok(None);
+    };
+    let invalid = || {
+        bad(
+            "$.messages.content",
+            "invalid Messages thinking origin envelope",
+        )
+    };
+    let mut body: Value =
+        serde_json::from_str(raw.strip_prefix(MESSAGES_PREFIX).ok_or_else(invalid)?)
+            .map_err(|_| invalid())?;
+    let allowed = if field == "data" {
+        body["kind"] == "anthropic.redacted_thinking"
+    } else {
+        body["kind"] == "anthropic.thinking" || body["kind"] == "minimax.thinking"
+    };
+    if !allowed
+        || !body.as_object().is_some_and(|o| o.len() == 5)
+        || !["provider", "continuationDomain", "model", "bytes"]
+            .iter()
+            .all(|k| body[*k].as_str().is_some_and(|s| !s.is_empty()))
+    {
+        return Err(invalid());
+    }
+    let obj = body.as_object_mut().unwrap();
+    let state = json!({"type":obj.remove("kind"),field:obj.remove("bytes")});
+    Ok(Some((state, body)))
+}
+
+const REDACTED_ESCAPE: &str = "tokedex.anthropic-redacted-thinking.v1:";
+
+fn redacted_data(data: &Value) -> Result<Value, RouterError> {
+    if let Some(inner) = data.as_str().and_then(|s| s.strip_prefix(REDACTED_ESCAPE)) {
+        let bytes = serde_json::from_str::<String>(inner)
+            .ok()
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| {
+                bad(
+                    "$.messages.content",
+                    "invalid Messages redacted thinking escape",
+                )
+            })?;
+        return Ok(json!(bytes));
+    }
+    Ok(data.clone())
+}
+
+fn labelled(origin: &Value, state: &Value, field: &str) -> Value {
+    if origin.is_null() {
+        if field == "data"
+            && state[field].as_str().is_some_and(|s| {
+                s.starts_with("tokedex.messages-thinking.")
+                    || s.starts_with("tokedex.anthropic-redacted-thinking.")
+                    || s.starts_with("tokedex.bedrock-redacted-reasoning.")
+            })
+        {
+            return json!(format!("{REDACTED_ESCAPE}{}", state[field]));
+        }
+        return state[field].clone();
+    }
+    let mut value = origin.clone();
+    value["kind"] = state["type"].clone();
+    value["bytes"] = state[field].clone();
+    json!(format!("{MESSAGES_PREFIX}{value}"))
+}
+
 fn thinking_state(signature: &str) -> Result<Option<Value>, RouterError> {
     if signature.is_empty() {
         return Ok(None);
@@ -53,10 +128,16 @@ fn thinking_state(signature: &str) -> Result<Option<Value>, RouterError> {
         "invalid Messages thinking origin envelope",
     ))
 }
-fn thinking_signature(state: &Value) -> Result<String, RouterError> {
+fn thinking_signature(state: &Value, origin: &Value) -> Result<String, RouterError> {
     let signature = state["signature"]
         .as_str()
         .ok_or_else(|| bad("$.providerState.signature", "expected a signature string"))?;
+    if !origin.is_null() && !signature.is_empty() {
+        return Ok(labelled(origin, state, "signature")
+            .as_str()
+            .unwrap()
+            .to_owned());
+    }
     if state["type"] == "minimax.thinking" {
         return Ok(format!(
             "{MINIMAX_THINKING_PREFIX}{}",
@@ -66,7 +147,8 @@ fn thinking_signature(state: &Value) -> Result<String, RouterError> {
     if state["type"] != "anthropic.thinking" {
         return Err(bad("$.providerState", "not a Messages thinking state"));
     }
-    if signature.starts_with("tokedex.minimax-thinking.")
+    if signature.starts_with("tokedex.messages-thinking.")
+        || signature.starts_with("tokedex.minimax-thinking.")
         || signature.starts_with("tokedex.anthropic-thinking.")
     {
         return Ok(format!(
@@ -85,8 +167,27 @@ fn restore_thinking_signatures(
             continue;
         }
         for block in message["content"].as_array_mut().into_iter().flatten() {
+            if block["type"] == "thinking" || block["type"] == "redacted_thinking" {
+                let field = if block["type"] == "thinking" {
+                    "signature"
+                } else {
+                    "data"
+                };
+                if let Some((state, _)) = carried_thinking(&block[field], field)? {
+                    if field == "signature" && state["type"] != origin.state_type()
+                        || field == "data" && origin != MessagesThinkingOrigin::Anthropic
+                    {
+                        return Err(bad("$.input", "foreign Messages thinking state"));
+                    }
+                    block[field] = state[field].clone();
+                    continue;
+                }
+            }
             if block["type"] == "redacted_thinking" && origin != MessagesThinkingOrigin::Anthropic {
                 return Err(bad("$.input", "foreign redacted thinking state"));
+            }
+            if block["type"] == "redacted_thinking" {
+                block["data"] = redacted_data(&block["data"])?;
             }
             if block["type"] == "thinking"
                 && let Some(signature) = block["signature"].as_str()
@@ -110,8 +211,22 @@ fn only_keys(value: &Value, path: &str, keys: &[&str]) -> Result<(), RouterError
     }
     Ok(())
 }
+/// A block's or tool's cache marker. Null asks for no cache.
+pub(super) fn cache_marker(block: &Value) -> Option<&Value> {
+    block
+        .get("cache_control")
+        .filter(|marker| !marker.is_null())
+}
+/// Keep the breakpoint of a block or tool whose canonical form has no field for one.
+fn block_cache(block: &Value, item: &mut Value) -> Result<(), RouterError> {
+    if let Some(marker) = cache_marker(block) {
+        cache(block, &mut json!({}))?;
+        item["extensions"][DIALECT]["cache_control"] = marker.clone();
+    }
+    Ok(())
+}
 fn cache(block: &Value, part: &mut Value) -> Result<(), RouterError> {
-    if let Some(marker) = block.get("cache_control") {
+    if let Some(marker) = cache_marker(block) {
         if marker["type"] != "ephemeral"
             || marker
                 .as_object()
@@ -277,15 +392,19 @@ fn content_parts(value: &Value) -> Result<Value, RouterError> {
         .ok_or_else(|| bad("$.content", "expected text or blocks"))?;
     if parts.iter().all(|part| part["type"] == "text") {
         let mut text = String::new();
+        let mut kept = Vec::new();
         for part in parts {
-            let _ = user_part(part)?;
+            kept.push(user_part(part)?);
             text.push_str(
                 part["text"]
                     .as_str()
                     .ok_or_else(|| bad("$.text", "expected string"))?,
             );
         }
-        return Ok(json!(text));
+        let marked = kept
+            .iter()
+            .any(|part| part.get("promptCacheBreakpoint").is_some());
+        return Ok(if marked { json!(kept) } else { json!(text) });
     }
     Ok(Value::Array(
         parts
@@ -350,6 +469,9 @@ fn add_messages(
         if role == "assistant" {
             if block["type"] == "web_search_call" {
                 let mut item = block.clone();
+                for native in ["call", "result"] {
+                    cache(&item["extensions"][DIALECT][native], &mut json!({}))?;
+                }
                 item["assistantMessageId"] = json!(group);
                 item["idSource"] = json!("provider");
                 input.push(item);
@@ -376,7 +498,7 @@ fn add_messages(
             let mut item = match block["type"].as_str() {
                 Some("text") => {
                     let annotations = block["citations"].as_array().into_iter().flatten().map(|citation| {
-                        if has_search && citation["type"] == "web_search_result_location" {
+                        if has_search && citation["type"] == "web_search_result_location" && citation["encrypted_index"].as_str().is_none_or(str::is_empty) {
                             crate::search_results::message_annotation(citation, &block["text"])
                         } else {
                             Ok(json!({"type":"provider_citation","dialect":DIALECT,"citation":citation}))
@@ -394,7 +516,7 @@ fn add_messages(
                     item
                 }
                 Some("redacted_thinking") => {
-                    json!({"type":"reasoning","content":[],"summary":[],"providerState":[{"type":"anthropic.redacted_thinking","data":block["data"]}]})
+                    json!({"type":"reasoning","content":[],"summary":[],"providerState":[{"type":"anthropic.redacted_thinking","data":redacted_data(&block["data"])?}]})
                 }
                 Some("tool_use") => {
                     super::messages_policy::validate_tool_use_metadata(
@@ -424,6 +546,18 @@ fn add_messages(
                 }
                 _ => return Err(bad("$.messages.content", "unsupported assistant block")),
             };
+            if item["type"] == "reasoning" {
+                let field = if block["type"] == "thinking" {
+                    "signature"
+                } else {
+                    "data"
+                };
+                if let Some((state, origin)) = carried_thinking(&block[field], field)? {
+                    item["providerState"] = json!([state]);
+                    item["extensions"][ORIGIN] = origin;
+                }
+            }
+            block_cache(block, &mut item)?;
             item["id"] = json!(ids.next("item"));
             item["idSource"] = json!("router");
             item["assistantMessageId"] = json!(group);
@@ -447,6 +581,7 @@ fn add_messages(
             }
             let mut item = json!({"type":"function_call_output","callId":block["tool_use_id"],"output":content_parts(&block["content"])?});
             fields(block, &mut item, &[("is_error", "isError")]);
+            cache(block, &mut item)?;
             input.push(item);
         } else {
             user.extend(user_parts(block)?);
@@ -495,6 +630,9 @@ fn decode_native_messages_with_references(
     object(value, "$")?;
     super::web_search::validate_search(value, DIALECT)?;
     super::messages_policy::validate_controls(value)?;
+    // The snapshot keeps the body as sent.
+    let asked = super::messages_policy::asked(value);
+    let value = asked.as_ref();
     let ids = tokedex_core::ir::create_canonical_id_generator();
     let mut input = Vec::new();
     if let Some(system) = value.get("system").filter(|s| !s.is_null()) {
@@ -568,6 +706,7 @@ fn decode_native_messages_with_references(
                         search["extensions"][DIALECT][k] = v.clone();
                     }
                 }
+                block_cache(tool, &mut search)?;
                 converted.push(search);
                 continue;
             }
@@ -584,11 +723,10 @@ fn decode_native_messages_with_references(
                     "defer_loading",
                 ],
             )?;
-            if tool
-                .get("defer_loading")
-                .is_some_and(|value| !value.is_boolean())
-            {
-                return Err(bad("$.tools.defer_loading", "expected a boolean"));
+            for key in ["eager_input_streaming", "defer_loading"] {
+                if tool.get(key).is_some_and(|value| !value.is_boolean()) {
+                    return Err(bad(&format!("$.tools.{key}"), "expected a boolean"));
+                }
             }
             if tool["input_schema"]["type"] != "object" {
                 return Err(bad("$.tools.input_schema", "expected object schema"));
@@ -601,10 +739,11 @@ fn decode_native_messages_with_references(
                 &[("description", "description"), ("strict", "strict")],
             );
             cache(tool, &mut mapped)?;
-            for key in ["eager_input_streaming", "defer_loading"] {
-                if let Some(v) = tool.get(key) {
-                    mapped["extensions"][DIALECT][key] = v.clone();
-                }
+            if tool["eager_input_streaming"] == true {
+                mapped["extensions"][DIALECT]["eager_input_streaming"] = json!(true);
+            }
+            if let Some(deferred) = tool.get("defer_loading") {
+                mapped["extensions"][DIALECT]["defer_loading"] = deferred.clone();
             }
             converted.push(mapped);
         }
@@ -707,11 +846,7 @@ fn decode_native_messages_with_references(
         }
     }
     if let Some(context) = value.get("context_management") {
-        request["contextManagement"] = if context.is_null() {
-            Value::Null
-        } else {
-            context["edits"].clone()
-        };
+        request["contextManagement"] = context["edits"].clone();
     }
     if let Some(servers) = value.get("mcp_servers") {
         let servers = servers
@@ -807,6 +942,12 @@ fn usage(value: &Value, output: bool) -> Result<Value, RouterError> {
     }
     Ok(result)
 }
+fn assert_call_metadata(item: &Value) -> Result<(), RouterError> {
+    if item.get("namespace").is_some() || names_caller(item) {
+        return Err(bad("$.output", "function metadata has no Messages carrier"));
+    }
+    Ok(())
+}
 /// Reconstruct native Anthropic blocks for checking selected-attempt projection and custody.
 pub fn messages_native_blocks(response: &CanonicalResponse) -> Result<Vec<Value>, RouterError> {
     let value = serial(response)?;
@@ -879,7 +1020,7 @@ fn blocks(value: &Value) -> Result<Vec<Value>, RouterError> {
             Some("reasoning") => {
                 let state = &item["providerState"][0];
                 if state["type"] == "anthropic.redacted_thinking" {
-                    blocks.push(json!({"type":"redacted_thinking","data":state["data"]}));
+                    blocks.push(json!({"type":"redacted_thinking","data":labelled(&item["extensions"][ORIGIN],state,"data")}));
                     continue;
                 }
                 if !state.is_null()
@@ -910,14 +1051,13 @@ fn blocks(value: &Value) -> Result<Vec<Value>, RouterError> {
                 }
                 let mut block = json!({"type":"thinking","thinking":text});
                 if state.get("signature").is_some() {
-                    block["signature"] = json!(thinking_signature(state)?);
+                    block["signature"] =
+                        json!(thinking_signature(state, &item["extensions"][ORIGIN])?);
                 }
                 blocks.push(block);
             }
             Some("function_call") => {
-                if item.get("namespace").is_some() || item.get("caller").is_some() {
-                    return Err(bad("$.output", "function metadata has no Messages carrier"));
-                }
+                assert_call_metadata(item)?;
                 let args = item["arguments"].as_str().unwrap_or("");
                 let input = if args.is_empty() {
                     json!({})
@@ -951,8 +1091,20 @@ fn blocks(value: &Value) -> Result<Vec<Value>, RouterError> {
     }
     Ok(blocks)
 }
+/// The details of a refusal, or those of a reason nobody has named as they were sent.
+fn stop_details(value: &Value) -> Option<Value> {
+    let termination = &value["termination"];
+    let details = termination.get("details")?;
+    if termination["nativeReason"] == "refusal" {
+        Some(crate::canonical::snake(details))
+    } else {
+        // A native reason is still here only when the provider speaks Messages too.
+        (termination["reason"] == "unknown" && termination["nativeReason"].is_string())
+            .then(|| details.clone())
+    }
+}
 fn terminal(value: &Value) -> Result<Value, RouterError> {
-    let reason = value["termination"]["reason"].as_str();
+    let reason = named_reason(value);
     let native = value["termination"]["nativeReason"].as_str();
     let sequence = value["termination"]
         .get("stopSequence")
@@ -968,17 +1120,15 @@ fn terminal(value: &Value) -> Result<Value, RouterError> {
             _ => None,
         },
     };
-    if sequence.is_some() && reason != Some("stop") {
+    if sequence.is_some() && value["termination"]["reason"] != "stop" {
         return Err(bad("$.termination", "incoherent stop sequence"));
     }
     if native == Some("stop_sequence") && sequence.is_none() {
         return Err(bad("$.termination", "stop_sequence requires its sequence"));
     }
     let mut terminal = json!({"stop_reason":if sequence.is_some(){Some("stop_sequence")}else{stop},"stop_sequence":sequence});
-    if native == Some("refusal")
-        && let Some(details) = value["termination"].get("details")
-    {
-        terminal["stop_details"] = crate::canonical::snake(details);
+    if let Some(details) = stop_details(value) {
+        terminal["stop_details"] = details;
     }
     Ok(terminal)
 }
@@ -990,10 +1140,8 @@ pub fn encode_messages_response(
     let value = serial(response)?;
     let terminal = terminal(&value)?;
     let mut out = json!({"id":format!("msg_{}", uuid::Uuid::new_v4()),"type":"message","role":"assistant","model":model,"content":blocks(&value["output"] )?,"stop_reason":terminal["stop_reason"],"stop_sequence":terminal["stop_sequence"],"usage":response_usage(&value,true,"effective")?});
-    if value["termination"]["nativeReason"] == "refusal"
-        && let Some(details) = value["termination"].get("details")
-    {
-        out["stop_details"] = crate::canonical::snake(details);
+    if let Some(details) = stop_details(&value) {
+        out["stop_details"] = details;
     }
     decode(out)
 }
@@ -1006,6 +1154,7 @@ pub struct MessagesProjector {
     next: u64,
     blocks: BTreeMap<String, (u64, String, String)>,
     pending: BTreeMap<String, Value>,
+    origins: BTreeMap<String, Value>,
 }
 impl MessagesProjector {
     /// Create a new projector for one operation.
@@ -1017,6 +1166,7 @@ impl MessagesProjector {
             next: 0,
             blocks: BTreeMap::new(),
             pending: BTreeMap::new(),
+            origins: BTreeMap::new(),
         }
     }
     fn open(&mut self, key: String, block: Value, out: &mut Vec<Value>) -> Result<(), RouterError> {
@@ -1074,17 +1224,42 @@ impl MessagesProjector {
                     let item = &value["item"];
                     let key = format!("item:{}", item["id"].as_str().unwrap_or(""));
                     match item["type"].as_str() {
-                        Some("function_call") => self.open(key, json!({"type":"tool_use","id":item["callId"],"name":item["name"],"input":{}}), &mut out)?,
-                        Some("reasoning") => {self.pending.insert(key, item.clone());}
-                        Some("message"|"web_search_call") => {}
-                        Some("opaque") if item["dialect"] == "anthropic.messages" && item["nativeType"] == "fallback" => {
+                        Some("function_call") => {
+                            assert_call_metadata(item)?;
+                            self.open(key, json!({"type":"tool_use","id":item["callId"],"name":item["name"],"input":{}}), &mut out)?;
+                        }
+                        Some("reasoning") => {
+                            self.origins
+                                .insert(key.clone(), item["extensions"][ORIGIN].clone());
+                            if let Some(state) = item["providerState"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .find(|state| state["type"] == "anthropic.redacted_thinking")
+                            {
+                                self.open(key,json!({"type":"redacted_thinking","data":labelled(&item["extensions"][ORIGIN],state,"data")}),&mut out)?;
+                            } else {
+                                self.pending.insert(key, item.clone());
+                            }
+                        }
+                        Some("message" | "web_search_call") => {}
+                        Some("opaque")
+                            if item["dialect"] == "anthropic.messages"
+                                && item["nativeType"] == "fallback" =>
+                        {
                             super::validate_messages_fallback_block(&item["data"])?;
                             self.open(key, item["data"].clone(), &mut out)?;
                         }
-                        _ => return Err(bad("$.stream.item", "item has no Messages stream carrier")),
+                        _ => {
+                            return Err(bad(
+                                "$.stream.item",
+                                "item has no Messages stream carrier",
+                            ));
+                        }
                     }
                 }
                 "response.content_part.added" => {
+                    refuse_media(&value["part"])?;
                     if value["part"]["type"] == "output_text" {
                         self.open(
                             part_key.clone(),
@@ -1143,7 +1318,7 @@ impl MessagesProjector {
                         self.pending.remove(&key);
                         self.open(
                             key.clone(),
-                            json!({"type":"redacted_thinking","data":state["data"]}),
+                            json!({"type":"redacted_thinking","data":labelled(self.origins.get(&key).unwrap_or(&Value::Null),state,"data")}),
                             &mut out,
                         )?;
                     } else if matches!(
@@ -1166,7 +1341,10 @@ impl MessagesProjector {
                         let signature = if state["type"] == "google.thought_signature" {
                             state["signature"].as_str().unwrap_or("").to_owned()
                         } else {
-                            thinking_signature(state)?
+                            thinking_signature(
+                                state,
+                                self.origins.get(&key).unwrap_or(&Value::Null),
+                            )?
                         };
                         out.push(json!({"type":"content_block_delta","index":block.0,"delta":{"type":"signature_delta","signature":signature}}));
                     } else {
@@ -1191,6 +1369,7 @@ impl MessagesProjector {
                     out.push(json!({"type":"content_block_delta","index":block.0,"delta":{"type":"citations_delta","citation":citation}}));
                 }
                 "response.content_part.done" => {
+                    refuse_media(&value["part"])?;
                     if value["part"]["type"] == "output_text" {
                         self.close(&part_key, &mut out);
                     }
@@ -1209,8 +1388,21 @@ impl MessagesProjector {
                 }
                 "response.completed" | "response.incomplete" => {
                     let response = &value["response"];
+                    if ended_unsuccessfully(kind, response) {
+                        self.terminal = true;
+                        return Err(projection_error(
+                            "$.stream",
+                            "unsuccessful Messages response",
+                        ));
+                    }
                     let terminal = terminal(response)?;
-                    if !self.blocks.is_empty() {
+                    // Anthropic sent an interrupted call without a stop, so the caller gets none.
+                    let interrupted = self.blocks.len() == 1
+                        && self.blocks.values().all(|(_, kind, _)| kind == "tool_use")
+                        && response["termination"]["nativeReason"]
+                            .as_str()
+                            .is_some_and(tokedex_core::schema_failure::can_leave_call_open);
+                    if !self.blocks.is_empty() && !interrupted {
                         return Err(bad("$.stream", "terminal with active content blocks"));
                     }
                     out.push(json!({"type":"message_delta","delta":terminal,"usage":response_usage(response,true,"message_delta")?}));
@@ -1219,7 +1411,10 @@ impl MessagesProjector {
                 }
                 "response.failed" | "error" => {
                     self.terminal = true;
-                    return Err(bad("$.stream", "unsuccessful Messages response"));
+                    return Err(projection_error(
+                        "$.stream",
+                        "unsuccessful Messages response",
+                    ));
                 }
                 "response.in_progress"
                 | "response.output_text.done"
@@ -1228,6 +1423,7 @@ impl MessagesProjector {
                 | "response.reasoning_summary_part.added"
                 | "response.reasoning_summary_part.done"
                 | "response.function_call_arguments.done" => {}
+                "opaque" => leave_out_event(&value)?,
                 _ => return Err(bad("$.stream", "event has no Messages carrier")),
             }
         }
@@ -1318,13 +1514,17 @@ impl MessagesRequestSnapshot {
     }
     /// Admit the top-level Messages fields that the gateway can translate across dialects.
     pub fn assert_cross_dialect_controls(&self) -> Result<(), RouterError> {
-        only_keys(&self.body, "$", CANONICAL_REQUEST_KEYS)?;
+        only_keys(
+            &super::messages_policy::asked(&self.body),
+            "$",
+            CANONICAL_REQUEST_KEYS,
+        )?;
         let issues: Vec<_> = self.body["tools"]
             .as_array()
             .into_iter()
             .flatten()
             .enumerate()
-            .filter(|(_, tool)| tool.get("eager_input_streaming").is_some())
+            .filter(|(_, tool)| tool["eager_input_streaming"] == true)
             .map(|(index, _)| {
                 tokedex_core::ir::unsupported(
                     &format!("$.tools[{index}].eager_input_streaming"),
@@ -1492,10 +1692,11 @@ impl MessagesRequestSnapshot {
         let effort = actual.pointer("/reasoning/effort")?;
         let mut unstated = actual.clone();
         unstated.as_object_mut()?.remove("reasoning");
+        let asked = super::messages_policy::asked(&self.body);
         // Any other output control, such as a format, stays beside the stated effort.
         let plain = ["thinking", "fallbacks", "fallback_credit_token"]
             .iter()
-            .all(|key| self.body.get(*key).is_none_or(Value::is_null))
+            .all(|key| asked.get(*key).is_none_or(Value::is_null))
             && self.body.get("output_config").is_none_or(|config| {
                 config.is_null()
                     || config
@@ -1512,6 +1713,93 @@ impl MessagesRequestSnapshot {
             && !self.has_message_effort())
         .then(|| effort.clone())
     }
+    /// Rebind the native snapshot after an approved foreign reasoning omission.
+    /// Every retained block and every other control must still match admission.
+    pub fn without_foreign_reasoning(
+        &self,
+        origin: MessagesThinkingOrigin,
+    ) -> Result<Self, RouterError> {
+        self.retain_reasoning(origin, None)
+    }
+
+    /// Rebind the original snapshot to exactly the reasoning items retained by admission.
+    pub fn retain_reasoning(
+        &self,
+        origin: MessagesThinkingOrigin,
+        admitted: Option<&Value>,
+    ) -> Result<Self, RouterError> {
+        use tokedex_core::ir::{CanonicalInput, InputItemKind, ProviderReplayState};
+        if !self.body["fallback_credit_token"].is_null() {
+            return Err(bad(
+                "$.input",
+                "reasoning omission changes a fallback-credit matched field",
+            ));
+        }
+        let mut copy = self.clone();
+        let invalid = || bad("$.input", "native reasoning rewrite integrity");
+        let CanonicalInput::Items(items) = &mut copy.request.input else {
+            return Err(invalid());
+        };
+        // Messages emits one reasoning item per signed block in native order.
+        let mut slots = Vec::new();
+        items.retain(|item| {
+            let InputItemKind::Reasoning(value) = &item.item else {
+                return true;
+            };
+            if let Some(request) = admitted {
+                let keep = request["input"].as_array().is_some_and(|input| {
+                    input
+                        .iter()
+                        .any(|i| i["type"] == "reasoning" && i["id"].as_str() == item.id.as_deref())
+                });
+                slots.push(keep);
+                return keep;
+            }
+            let Some([state]) = &value.provider_state else {
+                slots.push(true);
+                return true;
+            };
+            let keep = matches!(
+                (origin, state),
+                (
+                    MessagesThinkingOrigin::Anthropic,
+                    ProviderReplayState::AnthropicThinking { .. }
+                        | ProviderReplayState::AnthropicRedactedThinking { .. }
+                ) | (
+                    MessagesThinkingOrigin::MiniMax,
+                    ProviderReplayState::MiniMaxThinking { .. }
+                )
+            );
+            slots.push(keep);
+            keep
+        });
+        let mut position = 0;
+        let messages = copy.body["messages"].as_array_mut().ok_or_else(invalid)?;
+        messages.retain_mut(|message| {
+            if message["role"] != "assistant" {
+                return true;
+            }
+            let Some(blocks) = message["content"]
+                .as_array_mut()
+                .filter(|items| !items.is_empty())
+            else {
+                return true;
+            };
+            blocks.retain(|block| {
+                if block["type"] == "redacted_thinking" || block["type"] == "thinking" {
+                    position += 1;
+                    return slots.get(position - 1).copied().unwrap_or(false);
+                }
+                true
+            });
+            !blocks.is_empty()
+        });
+        if position != slots.len() {
+            return Err(invalid());
+        }
+        Ok(copy)
+    }
+
     /// Restore syntax only when admission retained this request's meaning.
     pub fn restore(
         &self,
@@ -1613,6 +1901,7 @@ impl MessagesRequestSnapshot {
                 body[key] = value.clone();
             }
         }
+        crate::canonical::set_thinking_budget_field(&mut body, messages_wire);
         if self
             .body
             .get("fallback_credit_token")

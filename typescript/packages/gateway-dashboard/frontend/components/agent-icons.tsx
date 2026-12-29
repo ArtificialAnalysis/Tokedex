@@ -40,6 +40,7 @@ const INITIALS: Readonly<Partial<Record<CodingAgentId, string>>> = {
   'deepseek-harness': 'DS',
   mirror: 'Mi',
   cline: 'Cl',
+  stirrup: 'St',
 };
 
 /** A coding agent's mark, decorative: its name is always written beside it. */

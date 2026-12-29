@@ -27,12 +27,9 @@ import type { GatewayConfig } from '../config/types.js';
 import { testEnv } from '../test-env.fixtures.js';
 
 const MASTER = 'master-key-under-test-9f3a';
-// ONE env for the whole suite, carrying the pinned verifier root. Every
-// verifier computed below and every check against it resolves this map — the
-// `process.env` appendages this file used to carry were the same root by luck of
-// the preload, not by construction.
+// ONE env for the whole suite, carrying the pinned verifier root: every
+// verifier computed below and every check against it resolves this map.
 const ENV = testEnv();
-const MODELS = [{ name: 'fast', provider: 'openai' as const, model: 'gpt-4o-mini', apiKey: 'OPENAI_API_KEY' }];
 
 function configWith(verifier: string): GatewayConfig {
   return {  server: { port: 0, masterKeyVerifier: verifier } };

@@ -367,9 +367,9 @@ describe('validateAad', () => {
   });
 
   it('REJECTS an unknown property rather than dropping it', () => {
-    // This used to drop. Dropping carries nothing unauthenticated — and leaves a
-    // caller who added a field believing it is bound when it is not, which is
-    // the failure that matters for an AAD.
+    // Dropping would carry nothing unauthenticated — and leave a caller who added
+    // a field believing it is bound when it is not, which is the failure that
+    // matters for an AAD.
     const withExtra = { ...AAD, notAField: 'ignored' } as EnvelopeAad;
     assert.throws(() => validateAad(withExtra), EnvelopeSchemaError);
     assert.throws(() => canonicalizeAad(withExtra), EnvelopeSchemaError);

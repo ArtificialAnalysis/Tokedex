@@ -17,6 +17,34 @@ from tokedex.providers.openai_compatible import openai_compatible
 Json = dict[str, Any]
 
 
+@pytest.mark.parametrize(
+    ("dialect", "provider"),
+    [
+        ("openai.chat-completions", "fixture"),
+        ("openai.chat-completions", "openai"),
+        ("openai.responses", "fixture"),
+        ("openai.responses", "xai"),
+        ("anthropic.messages", "fixture"),
+        ("google.generate-content", "fixture"),
+        ("cohere.chat", "fixture"),
+        ("bedrock.converse", "fixture"),
+    ],
+)
+def test_admission_and_continuation_use_the_unmodified_profile_id(
+    dialect: str, provider: str
+) -> None:
+    from tokedex.catalogue import load_provider_facts
+    from tokedex.providers.request_analysis import protocol_profile, protocol_profile_id
+
+    facts = load_provider_facts()
+    profile = protocol_profile(facts, dialect, provider)
+    expected = profile["id"]
+    profile["capabilities"].clear()
+    profile["id"] = "mutated"
+    assert protocol_profile_id(facts, dialect, provider) == expected
+    assert protocol_profile(facts, dialect, provider)["capabilities"]
+
+
 @pytest.mark.parametrize("streaming", [False, True])
 @pytest.mark.parametrize("admitted", [False, True])
 async def test_document_preparation_precedes_credentials_and_preserves_defaults(

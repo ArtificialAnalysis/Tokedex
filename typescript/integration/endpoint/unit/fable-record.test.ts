@@ -5,12 +5,10 @@ import {
   FABLE_RECORD_ENV,
   FABLE_RECORD_MODEL,
   FABLE_RECORD_SCOPE,
-  FABLE_AGENT_RECORD_SCOPE,
 } from "../matrix/fable-record-cells.ts";
 import { buildDirectGroupCells } from "../matrix/direct-group-cells.ts";
 import { buildMatrix, manifestHash } from "../matrix/cells.ts";
 import {
-  cellFixtureKeys,
   cellRoute,
   requiredFixtures,
   requiredRecordCredentials,
@@ -29,17 +27,14 @@ import {
 const EXPECTED_IDS = [
   "non-agent-one-shot::curl::messages::anthropic/claude-fable-5.1::strict",
   "non-agent-transcript-replay::curl::messages::anthropic/claude-fable-5.1::strict",
-  "agent-tool-turn::claude-cli::messages::anthropic/claude-fable-5.1::strict",
 ];
 const EXPECTED_KEYS = [
   "one-shot",
   "transcript-replay-turn1",
   "transcript-replay-turn2",
-  "agent-tool",
-  "agent-post-tool",
 ];
 
-test("Fable recording binds exactly three strict native cells and five keys with six requests", async () => {
+test("Fable recording binds the two strict HTTP scenarios and three requests", async () => {
   assert.deepEqual(
     buildFableRecordCells().map((cell) => cell.id),
     EXPECTED_IDS,
@@ -51,12 +46,11 @@ test("Fable recording binds exactly three strict native cells and five keys with
       environment: {},
     });
     assert.deepEqual(scope.cellIds, EXPECTED_IDS);
-    assert.equal(scope.clientRequestCeiling, 6);
-    assert.deepEqual(scope.exchangeRange, { plannedMin: 5, max: 6 });
+    assert.equal(scope.clientRequestCeiling, 3);
+    assert.deepEqual(scope.exchangeRange, { plannedMin: 3, max: 3 });
     assert.deepEqual(scope.requestBudgets, {
       "non-agent-one-shot": 1,
       "non-agent-transcript-replay": 2,
-      "agent-tool-turn": 3,
     });
     assert.deepEqual(await requiredRecordCredentials(scope), [
       "ANTHROPIC_API_KEY",
@@ -102,7 +96,7 @@ test("Fable recording leaves the ordinary manifest and expanded replay family in
     replay.filter(
       (cell) => cell.scenario !== ENCRYPTED_REASONING_INCLUDE_SCENARIO,
     ).length,
-    26,
+    16,
   );
   assert.deepEqual(
     replay
@@ -120,11 +114,7 @@ test("Fable recording leaves the ordinary manifest and expanded replay family in
   );
   assert.equal(
     replay.filter((cell) => cell.slug === FABLE_RECORD_MODEL).length,
-    6,
-  );
-  assert.deepEqual(
-    cellFixtureKeys({ client: "claude-cli", scenario: "agent-tool-turn" }),
-    ["agent-tool", "agent-post-tool"],
+    4,
   );
 });
 
@@ -166,14 +156,6 @@ test("Fable recording rejects other gateway variants, gates and the replay entry
   }
   await assert.rejects(
     resolveScope(FABLE_RECORD_SCOPE, {
-      targetKind: "compiled-client",
-      record: true,
-      environment: {},
-    }),
-    /not the endpoint matrix/u,
-  );
-  await assert.rejects(
-    resolveScope(FABLE_RECORD_SCOPE, {
       targetKind: "gateway",
       gate: true,
       environment: {},
@@ -185,40 +167,5 @@ test("Fable recording rejects other gateway variants, gates and the replay entry
   assert.throws(
     () => assertReplayableScope(FABLE_RECORD_SCOPE),
     /recording-only; replay these cells with the direct-groups scope/u,
-  );
-});
-
-test("agent-only Fable retry resolves one cell, two raw keys and three requests", async () => {
-  for (const record of [false, true]) {
-    const scope = await resolveScope(FABLE_AGENT_RECORD_SCOPE, {
-      targetKind: "gateway",
-      record,
-      environment: {},
-    });
-    assert.deepEqual(scope.cellIds, [EXPECTED_IDS[2]]);
-    assert.equal(scope.clientRequestCeiling, 3);
-    assert.deepEqual(scope.exchangeRange, { plannedMin: 2, max: 3 });
-    assert.deepEqual(requiredFixtureKeys(scope).sort(), [
-      "agent-post-tool",
-      "agent-tool",
-    ]);
-    assert.deepEqual(await requiredRecordCredentials(scope), [
-      "ANTHROPIC_API_KEY",
-    ]);
-    assert.deepEqual(recordOutputs(scope), {
-      recordingRoot: MOCKGEN_ROOT,
-      writesFixtures: false,
-    });
-    assert.ok(
-      (await requiredFixtures(scope)).every(
-        (tuple) => tuple.provider === "anthropic" && tuple.wire === "messages",
-      ),
-    );
-  }
-  // A replay refuses a recording-only scope by name, before it resolves
-  // the scope or starts anything.
-  assert.throws(
-    () => assertReplayableScope(FABLE_AGENT_RECORD_SCOPE),
-    /fable-agent-record is recording-only/u,
   );
 });

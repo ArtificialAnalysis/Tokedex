@@ -32,7 +32,8 @@ throughout — patching adds ``required`` but never strips a property's ``defaul
 from __future__ import annotations
 
 import copy
-from typing import Any, cast
+from collections.abc import Sequence
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel
 
@@ -40,6 +41,7 @@ __all__ = [
     "normalize_generated_schema",
     "pydantic_to_strict_json_schema",
     "strict_patch",
+    "accepts_closed_schema",
 ]
 
 _DEFS_KEYS = ("$defs", "definitions")
@@ -376,3 +378,101 @@ def _has_internal_ref(node: Any) -> bool:
     if isinstance(node, list):
         return any(_has_internal_ref(v) for v in _arr(node))
     return False
+
+
+# The keywords and string formats that hosts take in a strict schema. A host may refuse
+# any other one once ``strict`` is set, though it takes the same schema without the flag.
+# The catalogue names the hosts that take fewer.
+_STRICT_KEYWORDS = frozenset(
+    (
+        *("type", "properties", "required", "additionalProperties", "items", "anyOf"),
+        *("enum", "const", "$ref", "title", "description", "default", "examples"),
+        *("pattern", "format", "minLength", "maxLength", "minItems", "maxItems"),
+        *("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"),
+    )
+)
+_STRICT_FORMATS = (
+    *("date-time", "time", "date", "duration", "email"),
+    *("hostname", "ipv4", "ipv6", "uuid"),
+)
+
+
+def accepts_closed_schema(
+    raw: Any,
+    fields: Literal["required", "optional"],
+    *,
+    responses: bool = False,
+    refuses: Sequence[str] = (),
+) -> bool:
+    """Whether a caller's schema already fits this host's strict mode, exactly as written.
+
+    Every object is closed and, unless ``fields`` is ``optional``, requires every property.
+    A Responses host also takes ``multipleOf`` and definitions that refer to themselves, which
+    many Chat hosts refuse. ``refuses`` names the keywords and string formats this host refuses.
+    """
+    if not isinstance(raw, dict):
+        return False
+    schema = _obj(raw)
+    if schema.get("type") != "object" or "anyOf" in schema:
+        return False
+    keywords = (_STRICT_KEYWORDS | {"multipleOf"} if responses else _STRICT_KEYWORDS) - {*refuses}
+    formats = [name for name in _STRICT_FORMATS if name not in refuses]
+    targets: _Obj = {}
+    for key in _DEFS_KEYS:
+        definitions = schema.get(key, {})
+        if not isinstance(definitions, dict):
+            return False
+        targets.update({f"#/{key}/{name}": node for name, node in _obj(definitions).items()})
+    # False while a definition is being read, so meeting it again is a recursion.
+    # ``#`` is the schema itself.
+    read = {"#": False}
+
+    def follow(reference: Any) -> bool:
+        if not isinstance(reference, str):
+            return False
+        if reference in read:
+            return read[reference] or responses
+        read[reference] = False
+        if not fits(targets.get(reference)):
+            return False
+        read[reference] = True
+        return True
+
+    def fits(value: Any) -> bool:
+        if not isinstance(value, dict):
+            return False
+        node = _obj(value)
+        if not node.keys() <= keywords:
+            return False
+        if "$ref" in node:
+            return len(node) == 1 and follow(node["$ref"])
+        if not any(key in node for key in ("type", "anyOf", "enum", "const")):
+            return False
+        if "format" in node and node["format"] not in formats:
+            return False
+        kind = node.get("type")
+        types = _arr(kind) if isinstance(kind, list) else [kind]
+        if "object" in types or "properties" in node:
+            properties = node.get("properties", {})
+            required = node.get("required", [])
+            if (
+                node.get("additionalProperties") is not False
+                or not isinstance(properties, dict)
+                or not isinstance(required, list)
+            ):
+                return False
+            known = _obj(properties)
+            names = {name for name in _arr(required) if isinstance(name, str)}
+            if len(names) != len(_arr(required)) or not names <= known.keys():
+                return False
+            if fields == "required" and len(names) != len(known):
+                return False
+            if not all(fits(child) for child in known.values()):
+                return False
+        if ("array" in types or "items" in node) and not fits(node.get("items")):
+            return False
+        branches = node.get("anyOf", [])
+        return isinstance(branches, list) and all(fits(branch) for branch in _arr(branches))
+
+    root = {key: value for key, value in schema.items() if key not in _DEFS_KEYS}
+    return fits(root) and all(follow(reference) for reference in targets)

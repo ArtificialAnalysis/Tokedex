@@ -13,12 +13,14 @@ import {
   type ToolChoice,
   type ToolDef,
 } from '@tokedex/core';
-import type { CanonicalResponseRequest, JsonObject, WebSearchTool } from '@tokedex/core/ir';
+import type { CanonicalResponseRequest, InputContentPart, JsonObject, OutputContentPart, OutputTextPart, PromptCacheBreakpoint, WebSearchTool } from '@tokedex/core/ir';
 import { assertWireRequestBounds, parseWireRequestEnvelope, WireParseError } from '../shared/errors.js';
-import { CHAT_REASONING_ECHO_EXTENSION } from './provider-canonical.js';
+import { withoutInertFields, type InertFields } from '../shared/inert-fields.js';
+import { UNKNOWN_FIELDS_EXTENSION, unknownFieldPath } from '../shared/unknown-fields.js';
+import { CHAT_REASONING_ECHO_EXTENSION } from './provider/reasoning-replay.js';
 import { chatReasoningDetailItems } from './reasoning-details.js';
 import { chatCitationEcho } from './web-search.js';
-import { chatMessageItems } from './canonical.js';
+import { chatMessageItems } from './sdk/decode-messages.js';
 import { reasoningOrigin } from '../shared/reasoning-origin.js';
 import { createCanonicalIdGenerator, type InputItem } from '@tokedex/core/ir';
 import { extractToolCallSignature } from '../shared/tool-call-signature.js';
@@ -26,10 +28,8 @@ import { AUDIO_FORMATS, audioFormatMediaType } from '../shared/audio-format.js';
 import { parseBase64DataUrl } from '../shared/data-url.js';
 
 // Server direction (3): OpenAI Chat Completions wire request → IR ChatRequest
-// (+ the provider_params collection lane). Moved verbatim from the gateway's
-// `ingress/chat-completions.ts`; the only behavioral change is the thrown
-// error type — `WireParseError` (codecs-owned) instead of the gateway's
-// `GatewayError`, which the gateway re-maps at the edge with the SAME message.
+// (+ the provider_params collection lane). A malformed body throws
+// `WireParseError`.
 
 // OpenAI-Chat carries no decode side-band (no previous_response_id / store) —
 // just the IR request + the provider_params lane. So the dialect's `Extra` is
@@ -115,8 +115,16 @@ const CANONICAL_KEYS: ReadonlySet<string> = new Set([
   'target_provider',
 ]);
 
+/** Chat's own defaults, which many clients send with every request. */
+const INERT_FIELDS: InertFields = {
+  audio: [null], frequency_penalty: [null, 0], logit_bias: [null, {}], metadata: [null, {}], modalities: [null, ['text']], n: [null, 1],
+  prediction: [null], presence_penalty: [null, 0], safety_identifier: [null], service_tier: [null, 'auto'], stop: [null], store: [null, false],
+  user: [null], verbosity: [null],
+};
+
 export function decodeRequest(value: unknown): OpenAiChatDecoded {
-  const { body, model } = parseWireRequestEnvelope(value);
+  const { body: sent, model } = parseWireRequestEnvelope(value);
+  const body = withoutInertFields(sent, INERT_FIELDS);
   const rawMessages = body['messages'];
   if (!Array.isArray(rawMessages) || rawMessages.length === 0) {
     bad('"messages" is required and must be a non-empty array');
@@ -166,46 +174,88 @@ export function decodeRequest(value: unknown): OpenAiChatDecoded {
   return {
     request,
     ...(providerParams !== undefined ? { providerParams } : {}),
-    rawRequest: body,
+    rawRequest: sent,
     extra: {},
   };
 }
 
+// What a Chat host adds to its answer and a client sends back: reasoning, a
+// signature over it, or part of the answer itself. The next turn can depend on
+// it, so it is never left out as an unknown field is.
+const ASSISTANT_STATE_FIELDS: ReadonlySet<string> = new Set([
+  'reasoning', 'reasoning_content', 'reasoning_text', 'reasoning_wire_field', 'reasoning_details', 'reasoning_opaque',
+  'thinking', 'thinking_blocks', 'signature', 'thought_signature', 'encrypted_content', 'tool_plan', 'extra_content', 'provider_specific_fields',
+  'annotations', 'citations', 'audio', 'function_call',
+]);
+
 /**
- * Returns whether public Chat history contains an assistant field outside the
- * exact wire subset admitted by the legacy ChatRequest decoder. Compiled
- * cross-dialect bindings retain this fact as trusted ingress provenance rather
- * than silently dropping unknown assistant state; same-native decoding remains
- * unchanged.
+ * Whether an assistant message in public Chat history holds state this decoder
+ * has no place for. A compiled Group keeps that fact as trusted ingress
+ * provenance rather than dropping the state without a word. A null or empty
+ * field, which SDKs write out for everything an answer did not have, holds none.
  */
 export function hasUnrepresentableAssistantFields(body: unknown): boolean {
   if (!isObject(body) || !Array.isArray(body['messages'])) return false;
-  const admitted = new Set(['role', 'content', 'refusal', 'tool_calls']);
-  const admittedToolCall = new Set(['id', 'type', 'function', 'extra_content']);
-  const admittedFunction = new Set(['name', 'arguments']);
+  const holdsState = (node: unknown): boolean => isObject(node)
+    && Object.keys(node).some((key) => ASSISTANT_STATE_FIELDS.has(key) && !holdsNothing(node[key]));
   return body['messages'].some((message) => {
     if (!isObject(message) || message['role'] !== 'assistant') return false;
-    if (Object.keys(message).some((key) => !admitted.has(key)
-      && !(key === 'annotations' && chatCitationEcho(message[key], message['content'])))) return true;
+    const { annotations, ...rest } = message;
+    if (holdsState(rest) || (!holdsNothing(annotations) && !chatCitationEcho(annotations, message['content']))) return true;
     const content = message['content'];
-    if (Array.isArray(content) && content.some((part) => {
-      if (!isObject(part)) return true;
-      const keys = part['type'] === 'text' ? ['type', 'text'] : part['type'] === 'refusal' ? ['type', 'refusal'] : [];
-      return Object.keys(part).some((key) => !keys.includes(key));
-    })) return true;
+    if (Array.isArray(content) && content.some((part) => !isObject(part) || holdsState(part))) return true;
     const toolCalls = message['tool_calls'];
     if (!Array.isArray(toolCalls)) return false;
-    // A streamed function call's index is redundant when it matches its position in the completed message.
-    return toolCalls.some((call, position) => isObject(call) && (
-      Object.keys(call).some((key) => call['type'] === 'custom'
-        ? !['id', 'type', 'custom'].includes(key)
-        : !admittedToolCall.has(key) && !(key === 'index' && call['type'] === 'function' && call['index'] === position))
-      || (call['extra_content'] !== undefined && !isExactGoogleToolCallSignature(call['extra_content']))
-      || (isObject(call['function']) && Object.keys(call['function']).some((key) => !admittedFunction.has(key)))
-      || (isObject(call['custom']) && Object.keys(call['custom']).some((key) => !['name', 'input'].includes(key)))
-    ));
+    return toolCalls.some((call, position) => {
+      if (!isObject(call)) return false;
+      const { extra_content: signature, index, ...own } = call;
+      return holdsState(own) || holdsState(call['function']) || holdsState(call['custom'])
+        || (signature !== undefined && (call['type'] === 'custom' ? !holdsNothing(signature) : !isExactGoogleToolCallSignature(signature)))
+        // A streamed function call's index is redundant when it matches its position in the completed message.
+        || (index !== undefined && !(call['type'] === 'function' && index === position));
+    });
   });
 }
+
+const MESSAGE_FIELDS: Readonly<Record<string, readonly string[]>> = { assistant: ['refusal', 'tool_calls'], tool: ['tool_call_id'] };
+const PART_FIELDS: Readonly<Record<string, readonly string[]>> = { image_url: ['url', 'detail'], input_audio: ['data', 'format'], file: ['file_data', 'file_id', 'filename'] };
+
+/** The path of each field in the conversation that Chat Completions has no name for. */
+function unknownConversationFields(messages: readonly unknown[]): readonly string[] {
+  const paths = new Set<string>();
+  messages.forEach((message, index) => {
+    if (!isObject(message)) return;
+    const role = message['role'];
+    const answered = role === 'assistant';
+    const list = (node: unknown, path: string, known: readonly string[]) => {
+      if (!isObject(node)) return;
+      for (const [key, value] of Object.entries(node)) {
+        if (!known.includes(key) && !holdsNothing(value) && !(answered && ASSISTANT_STATE_FIELDS.has(key))) paths.add(unknownFieldPath(path, key));
+      }
+    };
+    const path = `$.messages[${index}]`;
+    list(message, path, ['role', 'content', 'name', 'cache_control', ...(isString(role) ? MESSAGE_FIELDS[role] : undefined) ?? []]);
+    const content: readonly unknown[] = Array.isArray(message['content']) ? message['content'] : [];
+    content.forEach((part, position) => {
+      const type = isObject(part) && isString(part['type']) ? part['type'] : '';
+      list(part, `${path}.content[${position}]`, ['type', 'cache_control', type]);
+      const fields = PART_FIELDS[type];
+      if (isObject(part) && fields !== undefined) list(part[type], `${path}.content[${position}].${type}`, fields);
+    });
+    const calls: readonly unknown[] = answered && Array.isArray(message['tool_calls']) ? message['tool_calls'] : [];
+    calls.forEach((call, position) => {
+      if (!isObject(call)) return;
+      const at = `${path}.tool_calls[${position}]`;
+      const custom = call['type'] === 'custom';
+      list(call, at, ['id', 'type', 'index', custom ? 'custom' : 'function']);
+      if (custom) list(call['custom'], `${at}.custom`, ['name', 'input']);
+      else list(call['function'], `${at}.function`, ['name', 'arguments']);
+    });
+  });
+  return [...paths];
+}
+
+const holdsNothing = (value: unknown): boolean => value == null || (Array.isArray(value) && value.length === 0);
 
 // A client sends back, as bare text, the reasoning a Chat response carried;
 // Copilot also names the field it came in.
@@ -248,35 +298,139 @@ function routerReasoningDetails(message: Record<string, unknown>): boolean {
 }
 
 /**
+ * The items each message decoded to. An assistant's share one group id, or are
+ * none; every other message is one item. `named` is for an input
+ * `withMessageFields` has given each assistant's name an item to ride.
+ */
+function itemsByMessage(input: readonly InputItem[], messages: readonly unknown[], named = false): readonly (readonly InputItem[])[] {
+  const group = (item: InputItem | undefined) => item !== undefined && 'assistantMessageId' in item ? item.assistantMessageId : undefined;
+  let end = 0;
+  const owned = messages.map((message) => {
+    const start = end;
+    if (!isObject(message) || message['role'] !== 'assistant') end += 1;
+    else if ((named && message['name'] != null) || chatMessageItems(parseAssistantMessage(message)).length > 0) {
+      const id = group(input[start]);
+      do end += 1; while (end < input.length && group(input[end]) === id);
+    }
+    return input.slice(start, end);
+  });
+  if (end !== input.length) bad('the decoded history does not align with its messages');
+  return owned;
+}
+
+/**
  * Restores the reasoning items each assistant message carried in the router's
  * `reasoning_details`, in place of any visible echo, before the message's
- * answer. Each message's share of the input is the item count the decoder
- * itself produced for it, so a message that decoded to nothing takes no
- * other message's items.
+ * answer.
  */
 function withChatReasoningDetails(request: CanonicalResponseRequest, body: unknown): CanonicalResponseRequest {
   if (!isObject(body) || !Array.isArray(body['messages']) || !Array.isArray(request.input)) return request;
   const messages = body['messages'];
   if (!messages.some((message) => isObject(message) && message['role'] === 'assistant' && routerReasoningDetails(message))) return request;
-  const decoded = decodeRequest(body).request.messages;
-  if (decoded.length !== messages.length) bad('reasoning_details: history does not align with its messages');
-  const input = request.input;
-  const output: InputItem[] = [];
-  let cursor = 0;
-  messages.forEach((message, index) => {
-    const own = input.slice(cursor, cursor + chatMessageItems(decoded[index]!).length);
-    cursor += own.length;
-    if (!isObject(message) || message['role'] !== 'assistant' || !routerReasoningDetails(message)) {
-      output.push(...own);
-      return;
-    }
+  const input = itemsByMessage(request.input, messages, true).flatMap((own, index) => {
+    const message: unknown = messages[index];
+    if (!isObject(message) || message['role'] !== 'assistant' || !routerReasoningDetails(message)) return own;
     const first = own.find((item) => 'assistantMessageId' in item);
     const groupId = first !== undefined && 'assistantMessageId' in first ? first.assistantMessageId : createCanonicalIdGenerator().next('message');
     const carried = chatReasoningDetailItems(message['reasoning_details'], `$.messages[${index}].reasoning_details`, groupId);
-    output.push(...(carried ?? []), ...(carried === undefined ? own : own.filter((item) => item.type !== 'reasoning')));
+    return [...(carried ?? []), ...(carried === undefined ? own : own.filter((item) => item.type !== 'reasoning'))];
   });
-  if (cursor !== input.length) bad('reasoning_details: history does not align with its messages');
-  return { ...request, input: output };
+  return { ...request, input };
+}
+
+/** The `cache_control` on a content part, a message or a tool, as the canonical mark a Messages caller's becomes. */
+function cacheMark(carrier: unknown, path: string): PromptCacheBreakpoint | undefined {
+  const control = isObject(carrier) ? carrier['cache_control'] : undefined;
+  if (control == null) return undefined;
+  if (!isObject(control) || control['type'] !== 'ephemeral' || Object.keys(control).some((key) => key !== 'type' && key !== 'ttl')
+    || (control['ttl'] !== undefined && !isString(control['ttl']))) bad(`"${path}.cache_control" must be an object with type "ephemeral" and an optional string "ttl"`);
+  return { type: 'prompt_cache_breakpoint', ...(isString(control['ttl']) ? { ttl: control['ttl'] } : {}) };
+}
+
+/** `carrier` with `mark`, which must agree with one already at that place. */
+function marked<T extends { readonly promptCacheBreakpoint?: PromptCacheBreakpoint }>(carrier: T, mark: PromptCacheBreakpoint | undefined, path: string): T {
+  if (mark === undefined) return carrier;
+  const held = carrier.promptCacheBreakpoint;
+  if (held !== undefined && held.ttl !== mark.ttl) bad(`"${path}.cache_control" and the one inside it mark the same place with a different "ttl"`);
+  return { ...carrier, promptCacheBreakpoint: mark };
+}
+
+/**
+ * `content` with the marks its wire parts carry, and the message's own after
+ * the last. Text the decoder joined comes back as its parts, which hold them.
+ */
+function withCacheMarks(content: string | readonly InputContentPart[], wire: unknown, path: string, last?: PromptCacheBreakpoint): string | readonly InputContentPart[] {
+  const wireParts: readonly unknown[] = Array.isArray(wire) ? wire : [{ text: wire }];
+  const marks = wireParts.map((part, index) => cacheMark(part, `${path}.content[${index}]`));
+  if (last === undefined && marks.every((mark) => mark === undefined)) return content;
+  const parts = typeof content === 'string'
+    ? wireParts.map((part): InputContentPart => ({ type: 'input_text', text: isObject(part) && isString(part['text']) ? part['text'] : '' }))
+    : content;
+  if (parts.length === 0) bad(`"${path}.cache_control" has no content to follow`);
+  return parts.map((part, index) => {
+    const own = marks[index];
+    const message = index === parts.length - 1 ? last : undefined;
+    if (own === undefined && message === undefined) return part;
+    if (part.type === 'input_audio' || part.type === 'input_video') bad(`"${own === undefined ? path : `${path}.content[${index}]`}.cache_control" is not supported on an audio or video part`);
+    return marked(marked(part, own, path), message, path);
+  });
+}
+
+/** An assistant's items with the marks on its text parts, and the message's own after its last tool call or text. */
+function withAssistantCacheMarks(own: readonly InputItem[], message: Record<string, unknown>, path: string): readonly InputItem[] {
+  const texts = (Array.isArray(message['content']) ? message['content'] as readonly unknown[] : []).flatMap((part, index): OutputTextPart[] => {
+    const text = isObject(part) && isString(part['text']) ? part['text'] : '';
+    const mark = cacheMark(part, `${path}.content[${index}]`);
+    if (text === '' && mark !== undefined) bad(`"${path}.content[${index}].cache_control" has no text to follow`);
+    return text === '' ? [] : [marked<OutputTextPart>({ type: 'output_text', text, annotations: [] }, mark, path)];
+  });
+  const marksText = texts.some((part) => part.promptCacheBreakpoint !== undefined);
+  const last = cacheMark(message, path);
+  if (!marksText && last === undefined) return own;
+  const items = own.map((item): InputItem => item.type === 'message' && item.role === 'assistant' && marksText
+    ? { ...item, content: [...texts, ...(item.content as readonly OutputContentPart[]).filter((part) => part.type !== 'output_text')] } : item);
+  if (last === undefined) return items;
+  const end = items.at(-1);
+  if (end?.type === 'function_call') return [...items.slice(0, -1), marked(end, last, path)];
+  const content = end?.type === 'message' && end.role === 'assistant' && typeof end.content !== 'string' ? end.content : [];
+  const position = content.findLastIndex((part) => part.type === 'output_text');
+  if (end?.type !== 'message' || end.role !== 'assistant' || position < 0) bad(`"${path}.cache_control" has no text or tool call to follow`);
+  return [...items.slice(0, -1), { ...end, content: content.map((part, index) => index === position && part.type === 'output_text' ? marked(part, last, path) : part) }];
+}
+
+/**
+ * What the flat Chat messages have no field for: a message's `name`, and the
+ * cache marks on it and its content parts. An assistant's name with no text
+ * beside it rides an empty message.
+ */
+function withMessageFields(request: CanonicalResponseRequest, messages: readonly unknown[]): CanonicalResponseRequest {
+  const carries = (message: unknown) => isObject(message) && (message['name'] != null || message['cache_control'] != null
+    || (Array.isArray(message['content']) && message['content'].some((part) => isObject(part) && part['cache_control'] != null)));
+  if (!messages.some(carries) || !Array.isArray(request.input)) return request;
+  const input = itemsByMessage(request.input, messages).flatMap((own, index): readonly InputItem[] => {
+    const message: unknown = messages[index];
+    if (!isObject(message)) return own;
+    const path = `$.messages[${index}]`;
+    const wireName = message['name'] ?? undefined;
+    if (wireName !== undefined && !isString(wireName)) bad(`"${path}.name" must be a string`);
+    const name = wireName === undefined ? {} : { name: wireName };
+    if (message['role'] !== 'assistant') {
+      const last = cacheMark(message, path);
+      return own.map((item) => {
+        // The result as a whole has a place of its own for the message's mark.
+        if (item.type === 'function_call_output') return marked({ ...item, output: withCacheMarks(item.output, message['content'], path), ...name }, last, path);
+        return item.type === 'message' && item.role !== 'assistant' ? { ...item, content: withCacheMarks(item.content, message['content'], path, last), ...name } : item;
+      });
+    }
+    const items = withAssistantCacheMarks(own, message, path);
+    if (wireName === undefined) return items;
+    if (items.some((item) => item.type === 'message')) return items.map((item) => item.type === 'message' ? { ...item, ...name } : item);
+    const [first] = items;
+    const assistantMessageId = first !== undefined && 'assistantMessageId' in first ? first.assistantMessageId : createCanonicalIdGenerator().next('message');
+    return [...items.filter((item) => item.type === 'reasoning'), { type: 'message', role: 'assistant', assistantMessageId, name: wireName, content: [] },
+      ...items.filter((item) => item.type !== 'reasoning')];
+  });
+  return { ...request, input };
 }
 
 /** Chat nests a grammar's syntax and definition under `grammar`; the canonical format, like Responses, holds them itself. */
@@ -320,6 +474,9 @@ export function withChatPublicIngress(request: CanonicalResponseRequest, body: u
     const duplicateCalls = new Set<string>();
     const messages = body['messages'];
     if (Array.isArray(messages)) {
+      request = withMessageFields(request, messages);
+      const unknown = unknownConversationFields(messages);
+      if (unknown.length > 0) request = { ...request, extensions: { ...request.extensions, [UNKNOWN_FIELDS_EXTENSION]: { paths: unknown } } };
       for (const message of messages) {
         if (!isObject(message) || message['role'] !== 'assistant' || !Array.isArray(message['tool_calls'])) continue;
         for (const call of message['tool_calls']) {
@@ -356,13 +513,16 @@ export function withChatPublicIngress(request: CanonicalResponseRequest, body: u
       request = { ...request, tools: request.tools.map((tool, index) => {
         const raw: unknown = tools[index];
         if (!isObject(raw)) return tool;
-        if (tool.type === 'function' && raw['type'] === 'function' && isObject(raw['function']) && typeof raw['function']['strict'] === 'boolean') {
-          return { ...tool, strict: raw['function']['strict'] };
+        // Some clients mark the function rather than the tool that holds it.
+        const path = `$.tools[${index}]`;
+        const mark = marked(marked({}, cacheMark(raw['function'], `${path}.function`), path), cacheMark(raw, path), path);
+        if (tool.type === 'function' && raw['type'] === 'function') {
+          return { ...tool, ...(isObject(raw['function']) && typeof raw['function']['strict'] === 'boolean' ? { strict: raw['function']['strict'] } : {}), ...mark };
         }
         if (raw['type'] !== 'custom' || !isObject(raw['custom'])) return tool;
         const custom = raw['custom'];
         if (!isString(custom['name'])) return tool;
-        return { type: 'custom' as const, name: custom['name'],
+        return { type: 'custom' as const, name: custom['name'], ...mark,
           ...(isString(custom['description']) ? { description: custom['description'] } : {}),
           ...(isObject(custom['format']) ? { format: customToolFormat(jsonObject(custom['format'], `$.tools[${index}].custom.format`)) } : {}) };
       }) };
@@ -398,9 +558,7 @@ function withEchoMarkers(input: CanonicalResponseRequest['input']): CanonicalRes
  * Key, in the Chat ingress extension, of the request as the router's
  * `reasoning_details` would make it: the input with each carried reasoning
  * item restored, and the ingress fact of the remaining history; or why the
- * carrier is invalid. The request itself stays what it is without a carrier.
- * Only a Group whose sealed bindings admit the carried replay state adopts
- * it, so every other Group serves the request as before.
+ * carrier is invalid. The Engine reads it in place of the request.
  */
 export const CHAT_REASONING_DETAILS_KEY = 'reasoningDetails';
 
@@ -521,7 +679,10 @@ function contentToString(content: unknown): string {
   if (isString(content)) return content;
   // Array-of-text-parts (system/tool can arrive this way) → joined text.
   if (Array.isArray(content)) {
-    return content.map((part) => (isObject(part) && isString(part['text']) ? part['text'] : '')).join('');
+    return content.map((part) => {
+      if (!isObject(part) || part['type'] !== 'text' || !isString(part['text'])) bad('a system, developer or tool message takes only text content parts, each with a string "text"');
+      return part['text'];
+    }).join('');
   }
   bad('message content must be a string or array of content parts');
 }
@@ -680,9 +841,8 @@ function parseWireToolCall(raw: unknown): ToolCall {
   if (!isString(id)) bad('tool_call requires a string "id"');
   if (raw['type'] === 'custom') {
     const custom = raw['custom'];
-    if (Object.keys(raw).some((key) => !['id', 'type', 'custom'].includes(key))
-      || !isObject(custom) || Object.keys(custom).some((key) => !['name', 'input'].includes(key))
-      || !isString(custom['name']) || !isString(custom['input'])) bad('custom tool_call requires only name and string input');
+    if (!isObject(custom) || !isString(custom['name']) || !isString(custom['input'])) bad('custom tool_call requires a "custom" object with string "name" and "input"');
+    if (raw['extra_content'] != null) bad('custom tool_call takes no "extra_content": only a function call carries a signature');
     return { id, name: custom['name'], arguments: custom['input'] };
   }
   if (!isObject(fn) || !isString(fn['name'])) bad('tool_call requires a "function" with a string "name"');
@@ -717,11 +877,34 @@ function describeWireValue(value: unknown): string {
   return Array.isArray(value) ? 'an array' : 'an object';
 }
 
+const FIELD_KINDS = {
+  'a string': isString,
+  'a boolean': (value: unknown): boolean => typeof value === 'boolean',
+  'an object': isObject,
+} as const;
+
+/**
+ * Refuses a setting's field that Chat Completions has no name for, or takes in
+ * another form: it may ask for a capability, so it is never left out. One set
+ * to null asks for nothing.
+ */
+function onlyFields(setting: Record<string, unknown>, known: Readonly<Record<string, keyof typeof FIELD_KINDS>>, path: string): void {
+  for (const [key, value] of Object.entries(setting)) {
+    if (value == null) continue;
+    const kind = Object.hasOwn(known, key) ? known[key] : undefined;
+    if (kind === undefined) bad(`"${path}.${key.slice(0, MAX_ECHOED_STRING)}" is not a field of the Chat Completions API`);
+    if (!FIELD_KINDS[kind](value)) bad(`"${path}.${key}" must be ${kind} or null`);
+  }
+}
+
 function parseTool(raw: unknown, index: number): ToolDef {
   if (!isObject(raw)) bad('each tool must be an object');
+  const path = `tools[${index}]`;
   if (raw['type'] === 'custom') {
     const custom = raw['custom'];
     if (!isObject(custom) || !isString(custom['name'])) bad('tool.custom requires a string "name"');
+    onlyFields(raw, { type: 'a string', custom: 'an object', cache_control: 'an object' }, path);
+    onlyFields(custom, { name: 'a string', description: 'a string', format: 'an object' }, `${path}.custom`);
     const description = isString(custom['description']) ? custom['description'] : '';
     return {
       name: custom['name'],
@@ -743,11 +926,10 @@ function parseTool(raw: unknown, index: number): ToolDef {
   }
   const fn = raw['function'];
   if (!isObject(fn) || !isString(fn['name'])) bad('tool.function requires a string "name"');
+  onlyFields(raw, { type: 'a string', function: 'an object', cache_control: 'an object' }, path);
+  onlyFields(fn, { name: 'a string', description: 'a string', parameters: 'an object', strict: 'a boolean', cache_control: 'an object' }, `${path}.function`);
   const description = isString(fn['description']) ? fn['description'] : '';
   const parameters = fn['parameters'];
-  if (parameters !== undefined && parameters !== null && !isObject(parameters)) {
-    bad('tool.function "parameters" must be an object or null');
-  }
   return {
     name: fn['name'],
     description,
@@ -761,13 +943,14 @@ function parseTool(raw: unknown, index: number): ToolDef {
 function parseToolChoice(value: unknown): ToolChoice | undefined {
   if (value === undefined) return undefined;
   if (value === 'auto' || value === 'none' || value === 'required') return value;
-  if (isObject(value) && value['type'] === 'function') {
-    const fn = value['function'];
-    if (isObject(fn) && isString(fn['name'])) return { type: 'tool', name: fn['name'] };
-  }
-  if (isObject(value) && value['type'] === 'custom') {
-    const custom = value['custom'];
-    if (isObject(custom) && isString(custom['name'])) return { type: 'tool', name: custom['name'] };
+  const type = isObject(value) ? value['type'] : undefined;
+  if (isObject(value) && (type === 'function' || type === 'custom')) {
+    const named = value[type];
+    if (isObject(named) && isString(named['name'])) {
+      onlyFields(value, { type: 'a string', [type]: 'an object' }, 'tool_choice');
+      onlyFields(named, { name: 'a string' }, `tool_choice.${type}`);
+      return { type: 'tool', name: named['name'] };
+    }
   }
   return bad('"tool_choice" must be "auto" | "none" | "required" | a named function/custom tool choice');
 }
@@ -776,6 +959,7 @@ function parseResponseFormat(value: unknown): ResponseFormat | undefined {
   if (value === undefined) return undefined;
   if (!isObject(value)) bad('"response_format" must be an object');
   const type = value['type'];
+  if (type === 'text' || type === 'json_object') onlyFields(value, { type: 'a string' }, 'response_format');
   if (type === 'text') return 'text';
   if (type === 'json_object') return 'json';
   if (type === 'json_schema') {
@@ -783,6 +967,8 @@ function parseResponseFormat(value: unknown): ResponseFormat | undefined {
     if (!isObject(js) || !isObject(js['schema'])) {
       bad('json_schema response_format requires a "json_schema" object with a "schema"');
     }
+    onlyFields(value, { type: 'a string', json_schema: 'an object' }, 'response_format');
+    onlyFields(js, { name: 'a string', description: 'a string', schema: 'an object', strict: 'a boolean' }, 'response_format.json_schema');
     return {
       jsonSchema: jsonObject(js['schema'], '$.response_format.json_schema.schema'),
       ...(isString(js['name']) ? { name: js['name'] } : {}),

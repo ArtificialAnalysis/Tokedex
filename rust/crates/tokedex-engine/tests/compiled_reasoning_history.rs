@@ -103,18 +103,15 @@ async fn native_responses_accumulates_independent_reference_issues() {
         .find(|group| {
             group["enabled"] == true
                 && group["clientDialectId"] == "openai.responses"
-                && group["operations"][0]["providerDialectId"] == "openai.responses"
+                && group["operations"][0]["continuationDomainId"] == "openai.responses.conversation"
                 && group["deploymentIds"].as_array().unwrap().len() == 1
-                && !group["operations"][0]["fidelityAdmission"]["degradationDecisions"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .any(|rule| rule["degradationId"] == "drop-foreign-reasoning-replay")
         })
         .unwrap();
     let replay = Arc::new(Replay::default());
     let router = Router::new(RouterOptions {
-        credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        })),
         transport: Some(replay.clone()),
         ..Default::default()
     })
@@ -131,7 +128,6 @@ async fn native_responses_accumulates_independent_reference_issues() {
                 if instructions == "array" {
                     request["instructions"] =
                         json!([{"type":"message","role":"developer","content":"Be concise."}]);
-                    expected.push(json!({"path":"$.instructions","feature":"item instructions","fidelity":"unsupported"}));
                 } else if instructions == "string" {
                     request["instructions"] = json!("Be concise.");
                 }
@@ -140,7 +136,7 @@ async fn native_responses_accumulates_independent_reference_issues() {
                 }
                 let decisions = Arc::new(Mutex::new(Vec::new()));
                 let observed = decisions.clone();
-                let error = router
+                let output = router
                     .with_options(RequestOptions {
                         on_fidelity_decision: Some(Arc::new(move |decision| {
                             observed.lock().unwrap().push(decision)
@@ -148,8 +144,15 @@ async fn native_responses_accumulates_independent_reference_issues() {
                         ..Default::default()
                     })
                     .respond(CanonicalResponseRequest::from_value(request).unwrap())
-                    .await
-                    .unwrap_err();
+                    .await;
+                if policy == "best_effort" {
+                    output.unwrap();
+                    let sent = std::mem::take(&mut *replay.0.lock().unwrap());
+                    assert!(!json!(sent).to_string().contains("rs_xai_"));
+                    assert_drops_foreign_state(&decisions.lock().unwrap());
+                    continue;
+                }
+                let error = output.unwrap_err();
                 let description = expected
                     .iter()
                     .map(|issue| {
@@ -178,6 +181,20 @@ async fn native_responses_accumulates_independent_reference_issues() {
             }
         }
     }
+}
+
+fn assert_drops_foreign_state(decisions: &[tokedex_core::ir::FidelityDecision]) {
+    let codes: Vec<_> = decisions
+        .iter()
+        .flat_map(|decision| &decision.degradations)
+        .map(|loss| json!(loss.code))
+        .collect();
+    assert_eq!(
+        codes,
+        [json!(
+            "provider.degradation.openai.foreign_reasoning_state_dropped"
+        )]
+    );
 }
 
 #[async_trait]
@@ -397,22 +414,19 @@ async fn native_responses_signed_state_admission_precedes_fidelity_observation()
         .find(|group| {
             group["enabled"] == true
                 && group["clientDialectId"] == "openai.responses"
-                && group["operations"][0]["providerDialectId"] == "openai.responses"
+                && group["operations"][0]["continuationDomainId"] == "openai.responses.conversation"
                 && group["deploymentIds"].as_array().unwrap().len() == 1
                 && !group["capabilities"]
                     .as_array()
                     .unwrap()
                     .contains(&json!("reasoning.signed-state"))
-                && !group["operations"][0]["fidelityAdmission"]["degradationDecisions"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .any(|rule| rule["degradationId"] == "drop-foreign-reasoning-replay")
         })
         .expect("installed native Responses without signed reasoning admission");
     let replay = Arc::new(Replay::default());
     let router = Router::new(RouterOptions {
-        credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        })),
         transport: Some(replay.clone()),
         ..Default::default()
     })
@@ -432,7 +446,7 @@ async fn native_responses_signed_state_admission_precedes_fidelity_observation()
             }
             let decisions = Arc::new(Mutex::new(Vec::new()));
             let observed = decisions.clone();
-            let error = router
+            let output = router
                 .with_options(RequestOptions {
                     on_fidelity_decision: Some(Arc::new(move |decision| {
                         observed.lock().unwrap().push(decision)
@@ -440,8 +454,19 @@ async fn native_responses_signed_state_admission_precedes_fidelity_observation()
                     ..Default::default()
                 })
                 .respond(CanonicalResponseRequest::from_value(request).unwrap())
-                .await
-                .unwrap_err();
+                .await;
+            if policy == "best_effort" {
+                output.unwrap();
+                let sent = std::mem::take(&mut *replay.0.lock().unwrap());
+                assert_eq!(sent.len(), 1);
+                assert_eq!(
+                    json!(sent[0])["input"],
+                    json!([{"type":"message","role":"user","content":"Continue."}])
+                );
+                assert_drops_foreign_state(&decisions.lock().unwrap());
+                continue;
+            }
+            let error = output.unwrap_err();
             assert_eq!(
                 error.to_string(),
                 format!(

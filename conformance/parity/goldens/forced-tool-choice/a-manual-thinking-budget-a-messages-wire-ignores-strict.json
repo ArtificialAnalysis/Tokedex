@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "forced-tool-choice/a-manual-thinking-budget-a-messages-wire-ignores-strict",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "deepinfra"
+        },
+        "body": {
+          "model": "qwen/qwen4-35b-a3b",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call lookup."
+            }
+          ],
+          "max_tokens": 2048,
+          "thinking": {
+            "type": "enabled",
+            "budget_tokens": 1024
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request cannot be represented by this deployment without losing required state: $.reasoning.budgetTokens"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request cannot be represented by this deployment without losing required state: $.reasoning.budgetTokens"
+    }
+  },
+  "caseDigest": "3d6b150433c64fb72f3df08533cabc7d81842ee0bf0dfa598663cee2d092f03b"
+}

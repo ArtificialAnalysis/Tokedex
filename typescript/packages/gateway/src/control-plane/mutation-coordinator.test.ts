@@ -183,10 +183,9 @@ describe('mutation coordinator: off mode is read-only by policy (QA-F1)', () => 
     }
   });
 
-  // With no journal open the coordinator used to fall back to a bare
-  // sha256 of the actor principal. An unsalted digest of a live key is
-  // offline-verifiable, so the fallback now HMACs under the same install-local
-  // `fingerprint.key` the journal uses.
+  // An unsalted digest of a live key is offline-verifiable, so with no journal
+  // open the coordinator still HMACs under the install-local `fingerprint.key`
+  // the journal uses.
   it('still fingerprints the actor principal with a KEYED digest, never a bare sha256', async () => {
     const coord = createMutationCoordinator({ journalDir: freshDir(), mode: 'off' });
     try {
@@ -409,7 +408,7 @@ describe('revisionHash', () => {
   });
 
   it('is stable regardless of property order', () => {
-    const reordered: GatewayConfig = { server: { masterKeyVerifier: computeMasterKeyVerifier('secret-a', ROOT_ENV), port: 0 }, } as GatewayConfig;
+    const reordered: GatewayConfig = { server: { masterKeyVerifier: computeMasterKeyVerifier('secret-a', ROOT_ENV), port: 0 }, };
     assert.equal(revisionHash(base), revisionHash(reordered));
   });
 
@@ -419,8 +418,7 @@ describe('revisionHash', () => {
   describe('with virtual keys', () => {
     // Real minted entries: `keyId` + `verifier`, with the token
     // held here so the "no secret reaches the digest" assertions have something
-    // real to look for. The plaintext-`key` shape they used to use no longer
-    // exists in the type OR the store.
+    // real to look for.
     const alpha = mintVirtualKey(undefined, ROOT_ENV);
     const beta = mintVirtualKey(undefined, ROOT_ENV);
     const withKeys: GatewayConfig = {
@@ -807,18 +805,14 @@ describe('revisionHash: v2 entries contribute their real keyId', () => {
   });
 
   it('moves the revision when a v2 key is rotated', () => {
-    // The property the docstring used to call impossible "full stop".
     const before = withKeys([{ keyId: '01AAAAAAAAAAAAAAAAAAAAAAAA', verifier: `hmac1:v1:${'0'.repeat(64)}` }]);
     const after = withKeys([{ keyId: '01BBBBBBBBBBBBBBBBBBBBBBBB', verifier: `hmac1:v1:${'1'.repeat(64)}` }]);
     assert.notEqual(revisionHash(before), revisionHash(after));
   });
 
   it('keeps a secret-only rotation invisible', () => {
-    // The other half, still true — re-minting the secret under the SAME keyId
-    // changes nothing public, so the revision cannot move. The previous version
-    // of this case made the point with two opaque legacy keys; verifier-only keys removed that
-    // shape, and the property survives it unchanged because it was never about
-    // the shape.
+    // Re-minting the secret under the SAME keyId changes nothing public, so the
+    // revision cannot move.
     //
     // DO NOT HARMONISE THIS WITH THE ROTATION TEST ABOVE. The two are
     // deliberately contradictory — one says a rotation moves the revision, this

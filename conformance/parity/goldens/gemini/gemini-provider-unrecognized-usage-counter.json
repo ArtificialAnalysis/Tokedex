@@ -24,15 +24,37 @@
         }
       },
       "response": {
-        "status": 502,
+        "status": 200,
         "headers": {
-          "content-type": "application/json"
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "google-generate-content--gemini-3.1-pro-preview--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"strict\",\"providerProfileId\":\"google:ai-studio:gemini\"}",
+          "x-tokedex-model": "gemini-3.1-pro-preview",
+          "x-tokedex-provider": "google",
+          "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
-          "error": {
-            "code": 502,
-            "status": "UNAVAILABLE",
-            "message": "upstream returned an invalid response"
+          "candidates": [
+            {
+              "index": 0,
+              "content": {
+                "role": "model",
+                "parts": [
+                  {
+                    "text": "ready λ"
+                  }
+                ]
+              },
+              "finishReason": "STOP"
+            }
+          ],
+          "modelVersion": "gemini-3.1-pro-preview",
+          "responseId": "google_fixture",
+          "usageMetadata": {
+            "promptTokenCount": 3,
+            "candidatesTokenCount": 2,
+            "totalTokenCount": 5
           }
         }
       }
@@ -64,13 +86,30 @@
     }
   ],
   "outcome": {
-    "accepted": false,
-    "status": 502,
-    "error": {
-      "code": 502,
-      "status": "UNAVAILABLE",
-      "message": "upstream returned an invalid response"
+    "accepted": true,
+    "result": {
+      "candidates": [
+        {
+          "content": {
+            "parts": [
+              {
+                "text": "ready λ"
+              }
+            ],
+            "role": "model"
+          },
+          "finishReason": "STOP",
+          "index": 0
+        }
+      ],
+      "modelVersion": "gemini-3.1-pro-preview",
+      "responseId": "google_fixture",
+      "usageMetadata": {
+        "candidatesTokenCount": 2,
+        "promptTokenCount": 3,
+        "totalTokenCount": 5
+      }
     }
   },
-  "caseDigest": "37755ed301753e98615706eacdfbeef57dd8d772e53fa3ae64111790e3e266dc"
+  "caseDigest": "157bfb84115ac79e56ae599932bfc508c37faf6e3900bc8ac18d3b3d7ea1fca0"
 }

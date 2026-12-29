@@ -82,7 +82,7 @@ test("compiled refusals match only on the same witnessed refusal contract", asyn
     assert.equal(classOf(rejected), "DIFFER");
     assert.equal(allowed(classOf(rejected)), false);
     const witnessed = {
-      ...compiled!,
+      ...compiled,
       refusal: "public reason thinking-unadmitted",
     };
     const same = { ...rejected, refusal: witnessed.refusal };
@@ -106,7 +106,7 @@ test("compiled refusals match only on the same witnessed refusal contract", asyn
     assert.equal(classOf(served), "DIFFER");
     assert.equal(allowed(classOf(served)), false);
     // A compiled refusal without the proxy's evidence is not excused.
-    const { refused_unserved: _flag, ...unproven } = compiled!;
+    const { refused_unserved: _flag, ...unproven } = compiled;
     assert.equal(classOf(rejected, unproven), "DIFFER");
     assert.equal(allowed(classOf(rejected, unproven)), false);
   } finally {

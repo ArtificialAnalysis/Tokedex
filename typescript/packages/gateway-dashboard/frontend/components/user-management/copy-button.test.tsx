@@ -27,6 +27,8 @@ function clipboard(t: TestContext, options: {
     navigator: { clipboard: options.write === undefined ? undefined : { writeText: options.write } },
     window: { isSecureContext: options.secure ?? true },
     document: {
+      activeElement: null,
+      getSelection: () => null,
       createElement: (tag: string) => {
         assert.equal(tag, 'textarea');
         areasCreated += 1;

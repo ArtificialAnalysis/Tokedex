@@ -277,7 +277,7 @@ describe('observability recorder', () => {
     globalThis.fetch = (async (url, init) => {
       posts.push({ url: String(url), body: String(init?.body), headers: init?.headers });
       return new Response('{}', { status: 200 });
-    }) as typeof fetch;
+    });
     try {
       const recorder = createObservabilityRecorderFromEnv({
         TOKEDEX_CONSOLE_URL: 'http://console.test',
@@ -303,7 +303,7 @@ describe('observability recorder', () => {
       assert.equal(posts.length, 1);
       assert.equal(posts[0]?.url, 'http://console.test/v1/traces');
       assert.equal((posts[0]?.headers as Record<string, string>)['x-tokedex-console-otlp-ingest-token'], 'console-token');
-      const payload = JSON.parse(posts[0]!.body) as OtelExportPayload;
+      const payload = JSON.parse(posts[0].body) as OtelExportPayload;
       assert.equal(attrMap(resourceAttributesAt(payload))['service.name']?.stringValue, 'tokedex-gateway');
       assert.equal(spanAt(payload).name, 'llm openai/gpt-4o-mini');
     } finally {
@@ -417,7 +417,7 @@ describe('observability recorder', () => {
 
     assert.equal(posts.length, 1);
     assert.equal(posts[0]?.includes(sentinel), false);
-    const exported = JSON.parse(posts[0]!) as OtelExportPayload;
+    const exported = JSON.parse(posts[0]) as OtelExportPayload;
     const span = spanAt(exported);
     const attributes = attrMap(span.attributes);
     assert.equal(attributes['gen_ai.input.messages'], undefined);
@@ -463,7 +463,7 @@ describe('observability recorder', () => {
     assert.match(warnings[0]!.message, /braintrust/);
     assert.match(warnings[0]!.message, /span dropped/);
     assert.ok(warnings[0]!.error instanceof Error);
-    assert.match((warnings[0]!.error as Error).message, /403/);
+    assert.match(warnings[0]!.error.message, /403/);
   });
 
   it('exports the usage a failed call reported with its error', async () => {

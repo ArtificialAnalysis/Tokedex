@@ -3,7 +3,7 @@ import * as z from 'zod';
 
 import { assertArtifactDigest } from './artifact-digests.js';
 import { canonicalJson, type JsonValue } from './canonical-json.js';
-import { validateCompiledProviderConfiguration, type CompiledValidationOptions } from './compiler.js';
+import { validateCompiledProviderConfiguration, type CompiledValidationOptions } from './compiler/validate.js';
 import { validateRuntimeCompiledConfiguration } from '#runtime-compiled-validation';
 import { readSealedCompiledConfiguration } from './sealed-compiled-configuration.js';
 import { reviewedModelGroupStrategyIdentity } from './strategy.js';
@@ -274,7 +274,7 @@ function hydrateApprovals<T extends { reviewedDegradationApprovalRefs?: Approval
 
 function groupApprovalResolver(deployments: CompiledProviderConfiguration['deployments'], resolve: ReturnType<typeof approvalResolver>) {
   const index = indexOnce(deployments, (deployment) => deployment.deploymentId, 'deployment');
-  return (memberIds: readonly string[], slice: { operationId: string }, ref: ApprovalRef, active = false): Approval => {
+  return (memberIds: readonly string[], slice: { operationId: string; providerDialectId: string }, ref: ApprovalRef, active = false): Approval => {
     // A wire slice's decisions and approvals are the union of its members',
     // so each reference resolves against the members that declare it. Where
     // they differ only in default eligibility, the eligible one is the
@@ -283,6 +283,7 @@ function groupApprovalResolver(deployments: CompiledProviderConfiguration['deplo
     const declaring = memberIds.flatMap((memberId) => {
       const member = lookup(index, memberId, 'static member');
       const operation = lookup(indexOnce(member.operations, (operation) => operation.operationId, 'member operation'), slice.operationId, 'member operation');
+      if (operation.providerDialectId !== slice.providerDialectId) return [];
       const declared = active ? operation.fidelityAdmission.degradationDecisions : operation.reviewedDegradationApprovals ?? [];
       const decision = declared.find((candidate) => approvalKey(candidate) === key);
       return decision === undefined ? [] : [{ member, decision }];

@@ -17,17 +17,13 @@ import {
 } from "../mock/scope.ts";
 import type { CompiledProviderConfiguration } from "@tokedex/provider-configuration";
 
-const compiled: CompiledProviderConfiguration = readCatalogue()
-  .compiled as never;
+const compiled: CompiledProviderConfiguration = readCatalogue().compiled;
 
-test("each refreshed direct model gets a one-shot per dialect and a native tool turn, at both fidelities", () => {
+test("each refreshed direct model gets a one-shot per dialect at both fidelities", () => {
   const cells = buildDirectRecordCells();
-  assert.equal(cells.length, 40);
+  assert.equal(cells.length, 30);
   for (const slug of DIRECT_RECORD_MODELS) {
     const own = cells.filter((cell) => cell.slug === slug);
-    const native = slug.startsWith("anthropic/")
-      ? "agent-tool-turn::claude-cli::messages"
-      : "agent-tool-turn::codex-cli::responses";
     assert.deepEqual(
       own.map((cell) => cell.id).sort(),
       ["best_effort", "strict"]
@@ -36,7 +32,6 @@ test("each refreshed direct model gets a one-shot per dialect and a native tool 
             (protocol) =>
               `non-agent-one-shot::curl::${protocol}::${slug}::${fidelity}`,
           ),
-          `${native}::${slug}::${fidelity}`,
         ])
         .sort(),
       slug,
@@ -74,12 +69,11 @@ test("the direct-record scope records on the compiled gateway alone, on tight bu
     targetKind: "gateway",
     record: true,
   });
-  assert.equal(scope.cells.length, 40);
+  assert.equal(scope.cells.length, 30);
   assert.deepEqual(scope.requestBudgets, {
     "non-agent-one-shot": 2,
-    "agent-tool-turn": 6,
   });
-  assert.equal(scope.clientRequestCeiling, 120);
+  assert.equal(scope.clientRequestCeiling, 60);
   assert.equal(recordOutputs(scope).writesFixtures, false);
   assert.deepEqual(await requiredRecordCredentials(scope), [
     "ANTHROPIC_API_KEY",

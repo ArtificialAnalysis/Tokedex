@@ -174,7 +174,7 @@ test('never reads the key token_uri, ambient credentials, the environment or the
   const previousFetch = globalThis.fetch;
   const globalCalls: string[] = [];
   process.env.GOOGLE_APPLICATION_CREDENTIALS = '/nonexistent/fixture-application-default-credentials.json';
-  globalThis.fetch = (async (input: RequestInfo | URL) => { globalCalls.push(String(input)); throw new Error('global fetch is not the exchange transport'); }) as typeof fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => { globalCalls.push(String(input)); throw new Error('global fetch is not the exchange transport'); });
   try {
     const exchanger = createOAuth2JwtBearerExchanger({ fetch: endpoint.fetchImpl, now: clock().now });
     const headers = await exchanger.authorizer(PROFILE, SCOPE, candidate(material()))(REQUEST, context());
@@ -385,8 +385,8 @@ test('concurrent requests share one exchange, and a failed exchange is not cache
   pending[0]!.resolve(new Response('{}', { status: 503 }));
   for (const outcome of await Promise.allSettled(failing)) {
     assert.equal(outcome.status, 'rejected');
-    assert.ok(isCredentialExchangeError((outcome as PromiseRejectedResult).reason));
-    assert.equal(((outcome as PromiseRejectedResult).reason as CredentialExchangeError).reason, 'http-status');
+    assert.ok(isCredentialExchangeError(outcome.reason));
+    assert.equal(outcome.reason.reason, 'http-status');
   }
 
   const succeeding = [authorize(REQUEST, context()), authorize(REQUEST, context())];

@@ -164,34 +164,6 @@ async function invoke(args: string[], env?: Readonly<Record<string, string | und
   return { code, stdout, stderr };
 }
 
-const globals = `Global flags:
-  -h, --help  boolean; default false; Show help; runs nothing
-  --version  boolean; default false; Print the CLI version; reads no profile, credential or host
-  --host <url>  url; no default; Gateway address: an HTTPS origin, or HTTP on localhost, 127.0.0.1 or [::1]
-  --profile <string>  string; default default; Profile: 1-64 lowercase ASCII letters, digits, dots, underscores or hyphens; start with a letter or digit
-  --json [fields]  field-list; no default; Print versioned JSON; optionally keep only these comma-separated fields of data
-  --jq <string>  string; no default; Filter the masked JSON with your installed jq; requires --json. A command that is not a read checks that the filter compiles before it sends anything. A filter that fails after a write exits 1 with CHANGE_APPLIED_JQ_FAILED and the unfiltered JSON on stdout: the change was applied. Under --dry-run the same failure is PREVIEW_JQ_FAILED, with nothing applied
-  --dry-run  boolean; default false; Show what a write would send without sending it; reads still run
-`;
-const footer = `Environment:
-  TOKEDEX_HOST  Gateway address; --host takes precedence
-  TOKEDEX_PROFILE  Profile name; --profile takes precedence
-  TOKEDEX_TOKEN  Token for this run only, such as an admin key; requires --host or TOKEDEX_HOST; never printed, and saved only by auth login
-  XDG_CONFIG_HOME  Existing absolute directory whose tokedex/ folder holds saved profiles; unset, $HOME/.config is used (HOME must exist)
-  HTTP_PROXY  Always honored for HTTP and as HTTPS fallback without Node proxy opt-in; lowercase http_proxy takes precedence
-  HTTPS_PROXY  Always honored for HTTPS regardless of NODE_USE_ENV_PROXY or NODE_OPTIONS; lowercase https_proxy takes precedence
-  NO_PROXY  Direct-host exclusions for CLI transport, independent of Node proxy opt-in; lowercase no_proxy takes precedence
-
-Exit codes:
-  0 success; 1 internal; 2 usage; 3 authentication; 4 forbidden; 5 not_found; 6 conflict; 7 unavailable
-
-${globals}`;
-
-
-
-
-
-
 test('usage errors name the flag or argument at fault and what its value needs, never the value', async () => {
   const hint = async (args: string[]) => {
     const result = await invoke([...args, '--dry-run', '--json'], { HOME: '/unavailable/home' });
@@ -440,10 +412,6 @@ test('release authority refuses a first label that reads as a hex or Unicode esc
     }
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
-
-
-for (const config of [{ account_id: 'docs.example.test' }, { routes: [{ pattern: 'docs.example.test/*', zone_name: 'example.test' }] }]) {
-}
 
 test('release plain-text scan refuses backslash-continued identities at every JSON depth', () => {
   const root = mkdtempSync(join(tmpdir(), 'cli-continuation-'));

@@ -12,6 +12,8 @@ import { holdsSlotValue } from "./slot-evidence.js";
 import { synthesizeStream } from "./sse.js";
 import {
   AWS_EVENT_STREAM_CONTENT_TYPE,
+  awsEventStreamToConverse,
+  converseToAwsEventStream,
   awsEventStreamToSse,
   sseToAwsEventStream,
 } from "./aws-event-stream.js";
@@ -223,8 +225,8 @@ function replyFixture(
     if (!isRecord(templated.body))
       throw new Error("a streamed fixture body must be a JSON object");
     const stream = synthesizeStream(entry.wire, templated.body);
-    const framed = (events: string) =>
-      eventStream ? sseToAwsEventStream(events) : events;
+    const frame = entry.wire === "converse" ? converseToAwsEventStream : sseToAwsEventStream;
+    const framed = (events: string) => (eventStream ? frame(events) : events);
     if (fault?.kind === "reset-after-first-content") {
       response.write(framed(throughFirstContent(stream)), () =>
         request.socket.destroy(),
@@ -766,7 +768,7 @@ async function startMockProxy(options: MockProxyOptions): Promise<MockProxy> {
           // Everything a signer sent is secret on every surface, even echoed back.
           if (sign !== undefined) {
             for (const name of ["authorization", "x-amz-date", "x-amz-security-token"]) {
-              const value = (headers as Readonly<Record<string, string>>)[name];
+              const value = headers[name];
               if (value !== undefined && value !== "") sensitive.push(value);
             }
           }
@@ -833,7 +835,9 @@ async function startMockProxy(options: MockProxyOptions): Promise<MockProxy> {
                     passThrough,
                     contentType,
                   )
-                : awsEventStreamToSse(frames);
+                : entry.wire === "converse"
+                  ? awsEventStreamToConverse(frames)
+                  : awsEventStreamToSse(frames);
             // Frames are handed on as they came, so nothing may be cut from them.
             if (
               frames !== undefined &&

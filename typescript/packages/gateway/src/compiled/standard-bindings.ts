@@ -48,7 +48,7 @@ export function dialectErrorEncodings(bindings: readonly GatewayDialectBinding[]
     const captured: DialectErrorEncoding = Object.freeze({
       ...(encode === undefined ? {} : { encode: Object.freeze((error: CompiledPublicError) => Reflect.apply(encode, errors, [error])) }),
       ...(stream === undefined ? {} : {
-        stream: Object.freeze((error: CompiledPublicError, context?: { readonly sequenceNumber: number; readonly responseProjectionReport?: FidelityDecision }) => Reflect.apply(stream, errors, [error, context]) as readonly string[]),
+        stream: Object.freeze((error: CompiledPublicError, context?: { readonly sequenceNumber: number; readonly responseProjectionReport?: FidelityDecision }) => Reflect.apply(stream, errors, [error, context])),
       }),
     });
     encodings.set(binding.clientDialectId, { source: errors, captured });

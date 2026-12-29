@@ -137,19 +137,19 @@ test("the Snowflake wire replays by its resolved account's host and refuses to r
   assert.throws(() => entry.authHeaders("fixture-key", {}), /recording it is not supported/u);
 });
 
-test("the Databricks wire keeps its workspace instance name templated and serves Chat under /serving-endpoints with a bearer key", () => {
+test("the Databricks wire keeps its workspace instance name templated and serves Chat under /ai-gateway/mlflow/v1 with a bearer key", () => {
   const entry = PROVIDER_WIRES.find((wire) => wire.provider === "databricks")!;
   assert.equal(entry.wire, "chat-completions");
   assert.equal(entry.credential, "DATABRICKS_API_KEY");
   assert.ok(new URL(entry.upstreamBase).host.includes("instance"));
-  assert.notEqual(entry.match(new URL("https://fixture-workspace.cloud.databricks.com/serving-endpoints/chat/completions")), undefined);
+  assert.notEqual(entry.match(new URL("https://fixture-workspace.cloud.databricks.com/ai-gateway/mlflow/v1/chat/completions")), undefined);
   assert.equal(entry.match(new URL("https://fixture-workspace.cloud.databricks.com/serving-endpoints/fixture-endpoint/invocations")), undefined);
   assert.deepEqual(entry.authHeaders("fixture-databricks-token-0123456789", {}), { authorization: "Bearer fixture-databricks-token-0123456789" });
   assert.equal(entry.credentialLike({ authorization: "Bearer local-provider-stub" }), false);
   const messages = PROVIDER_WIRES.find((wire) => wire.provider === "databricks" && wire.wire === "messages")!;
   assert.ok(new URL(messages.upstreamBase).host.includes("instance"));
   assert.notEqual(messages.match(new URL("https://fixture-workspace.cloud.databricks.com/ai-gateway/anthropic/v1/messages")), undefined);
-  assert.equal(messages.match(new URL("https://fixture-workspace.cloud.databricks.com/serving-endpoints/chat/completions")), undefined);
+  assert.equal(messages.match(new URL("https://fixture-workspace.cloud.databricks.com/ai-gateway/mlflow/v1/chat/completions")), undefined);
 });
 
 const PEM = (der: ArrayBuffer) => `-----BEGIN PRIVATE KEY-----\n${Buffer.from(der).toString("base64")}\n-----END PRIVATE KEY-----\n`;

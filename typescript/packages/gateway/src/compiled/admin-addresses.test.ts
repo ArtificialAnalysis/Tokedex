@@ -13,9 +13,8 @@ import {
   publicationBindingDigest,
   publicationInputsDigest,
   verifyAdminPublication,
-  type AdminAddressEntry,
-  type AdminIntent,
 } from './admin-configuration.js';
+import type { AdminAddressEntry, AdminIntent } from './admin-intent.js';
 import { compileStoredAuthoring, type CompiledGatewayAuthoring } from './authoring.js';
 import { withXaiFileRoute, XAI_CHAT_GROUP, XAI_FILE_GROUP, XAI_FILE_ROUTE } from '../../../provider-configuration/src/capability-routes.fixtures.js';
 import { createAdminAddressManager } from './admin-addresses.js';
@@ -49,7 +48,7 @@ function intent(clientDialectId: string, entries: Record<string, AdminAddressEnt
 
 describe('admin address table', () => {
   it('re-points a reviewed id to another Group, which keeps the compiled Group id with the address', () => {
-    const installed = structuredClone(defaultTestAuthority().authoring) as CompiledGatewayAuthoring;
+    const installed = structuredClone(defaultTestAuthority().authoring);
     const created = createAdminConfiguration(installed, intent('anthropic.messages', {
       [ANTHROPIC_MODEL]: { target: { sourceGroupId: TARGET_MESSAGES }, replaces: ANTHROPIC_MESSAGES },
     }));

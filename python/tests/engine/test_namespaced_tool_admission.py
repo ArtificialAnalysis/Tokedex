@@ -52,3 +52,9 @@ def test_a_namespace_without_a_name_is_refused() -> None:
     item["tools"][0]["config"]["name"] = 7
     with pytest.raises(FidelityError):
         admit_namespaced_responses_tools({"input": [item]}, same_native=True)
+
+
+def test_a_namespaced_result_may_say_who_made_it() -> None:
+    result = {"type": "function_call_output", "callId": "call_1", "output": "found"}
+    named = {**result, "name": "lookup", "namespace": "functions", "createdBy": "user_1"}
+    admit_namespaced_responses_tools({"input": [named]}, same_native=True)

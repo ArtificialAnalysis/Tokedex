@@ -27,7 +27,7 @@ from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from datetime import UTC, datetime
 from functools import lru_cache
-from typing import Any, TypeVar, cast
+from typing import Any, Literal, TypeVar, cast
 from urllib.parse import quote, urlsplit, urlunsplit
 
 import httpx2
@@ -38,15 +38,17 @@ from tokedex.catalogue import (
     content_digest,
     deployment_operation,
     group_member_ids,
+    group_slices,
     load_provider_facts,
     load_runtime,
     member_slice,
     read_runtime,
     runtime_assets,
-    single_wire_operation,
 )
 from tokedex.catalogue.resolved_routers import load_installed_resolved_router_rows
 from tokedex.codecs import bedrock_converse as converse_codec
+from tokedex.codecs import cohere as cohere_codec
+from tokedex.codecs.anthropic.thinking_origin import messages_origin, thinking_label
 from tokedex.codecs.canonical import (
     CHAT,
     COHERE,
@@ -62,6 +64,8 @@ from tokedex.codecs.canonical import (
     decode_invocation,
     decode_response,
     encode_request,
+    encrypted_reasoning_requested,
+    image_detail_paths,
     items,
     refuse,
     reviewed_chat_implementation,
@@ -71,25 +75,43 @@ from tokedex.codecs.custom_tools import (
     restore_custom_calls,
     xai_custom_tool_names,
 )
-from tokedex.codecs.hosted_search import UNSUPPORTED_SEARCH, refuse_hosted_search
+from tokedex.codecs.hosted_search import (
+    MESSAGES_SEARCH_TOOL,
+    UNSUPPORTED_SEARCH,
+    refuse_hosted_search,
+)
 from tokedex.codecs.input_sources import (
+    file_references,
     inline_data_urls,
     input_requirements,
     provider_file_url_owner,
     source_parts,
 )
 from tokedex.codecs.public import (
+    NativeMessagesControls,
+    admit_messages_rewrite,
     admit_native_messages,
     messages_request,
     native_messages_betas,
     native_messages_body,
+    native_messages_controls,
     native_messages_snapshot,
-    requested_messages_betas,
 )
+from tokedex.codecs.shared.answer_report import AnswerReport, answer_report, reports_answer
 from tokedex.codecs.shared.errors import anthropic_stream_failure
+from tokedex.codecs.shared.inert_fields import asked_messages_body
 from tokedex.codecs.xai import normalized_xai_error_body
-from tokedex.core._internal.json import is_array, is_json_object_text, is_object
+from tokedex.core._internal.json import is_array, is_json_object_text, is_object, object_value
+from tokedex.core._internal.reported_failure import failed_without_answer, reported_failure
 from tokedex.core._internal.runner_shared import BackoffAborted, admitted_error, default_sleep
+from tokedex.core._internal.schema_failure import (
+    SCHEMA_FAILURE,
+    failed_report,
+    has_call,
+    is_schema_failure,
+    reports_failure,
+    schema_failure_error,
+)
 from tokedex.core._internal.sensitive import resolve_sensitive_values
 from tokedex.core._internal.streams import closing_stream
 from tokedex.core._ir_preservation import (
@@ -107,6 +129,7 @@ from tokedex.core.errors import (
     ServerError,
     is_credential_fault,
     materialize_router_error,
+    not_found_target,
 )
 from tokedex.core.ir import (
     CanonicalResponse,
@@ -126,11 +149,11 @@ from tokedex.core.ir import (
     assert_native_request_preservation_permit,
     continuation_lookup_references,
     create_in_memory_continuation_lease_store,
-    fidelity_decision,
     native_request_preservation,
     native_request_preservation_capability,
     request_dict,
 )
+from tokedex.core.json_schema import accepts_closed_schema
 from tokedex.core.provider import CancelToken, RequestContext
 from tokedex.core.types import REASONING_EFFORTS
 from tokedex.engine import aws_sigv4, aws_sts, snowflake_keypair
@@ -141,6 +164,7 @@ from tokedex.engine.credentials import CredentialSource
 from tokedex.engine.custom import (
     HOSTED_CUSTOM_PROTOCOLS,
     SERVER_CUSTOM_PROTOCOLS,
+    CustomProtocol,
     admit_custom_request,
     hosted_price_blend,
 )
@@ -152,12 +176,17 @@ from tokedex.engine.errors import (
     ResponseContinuationInputTooLargeError,
 )
 from tokedex.engine.fidelity import (
+    NATIVE_REPLAY_STATE_TYPES,
     admit_losses,
+    chat_member_keeps_echo,
+    gate_carried_reasoning,
+    holds_provider_state,
     prepare_chat_history,
     project_request,
+    sent_keyed_replay_state,
     translates_search,
 )
-from tokedex.engine.file_affinity import bind_file_references
+from tokedex.engine.file_affinity import bind_file_references, refuse_file_route
 from tokedex.engine.follow_up import (
     MAX_NATIVE_CALLS_PER_REQUEST,
     RetryFailure,
@@ -195,6 +224,8 @@ from tokedex.engine.request_admission import (
     required_tool_capabilities,
 )
 from tokedex.engine.response_projection import ResponseProjection
+from tokedex.engine.schema_failure import CompletedCallHold, RefusedTurn, holds_completed_calls
+from tokedex.engine.search_replay import check_search_origin, raw_signed_search, search_ids
 from tokedex.engine.snowflake_hosts import AUTH_PROFILE as SNOWFLAKE_AUTH_PROFILE
 from tokedex.engine.snowflake_hosts import AUTH_PROFILE_ID as SNOWFLAKE_AUTH_PROFILE_ID
 from tokedex.engine.snowflake_hosts import ROW as SNOWFLAKE_ROW
@@ -226,7 +257,7 @@ from tokedex.engine.strategy import (
 from tokedex.engine.strategy import rank as rank_strategy
 from tokedex.engine.token_count import estimate_input_tokens, prefer_context_fits
 from tokedex.engine.tool_admission import admit_namespaced_responses_tools
-from tokedex.engine.tool_custody import ToolCustody
+from tokedex.engine.tool_custody import ToolCustody, comparable_history
 from tokedex.engine.tool_custody import has_handles as has_public_tool_handles
 from tokedex.engine.tool_custody import restore as restore_tool_custody
 from tokedex.engine.tool_custody import supports as supports_tool_custody
@@ -259,7 +290,7 @@ from tokedex.providers.cohere import compiled as cohere_host
 from tokedex.providers.error_body import bounded_failure
 from tokedex.providers.request_analysis import (
     RequestAnalysis,
-    protocol_profile,
+    protocol_profile_id,
     refused_beta_issues,
 )
 
@@ -270,21 +301,194 @@ LifecycleObserver = Callable[[Json], Any]
 _RouteKey = tuple[str, ...]
 
 
-def _pre_commit_stream_error(
-    projected: CanonicalStreamEvent, deployment: Json, group: Json
-) -> RouterError:
-    """A provider's stream error event, classified as its dialect documents it."""
-    detail = projected.error or {}
-    fields: Json = {
-        "subkind": "ServerError",
-        "provider": deployment["providerId"],
-        "model": deployment["upstreamModelId"],
-        "message": detail.get("message", "provider response failed"),
-        **({"provider_code": detail["code"]} if "code" in detail else {}),
+def _hides_failed_response(group: Json) -> bool:
+    """Whether the client's API has no failed response of its own, so a provider's failed
+    response is raised as the provider's failure. Responses returns one as it is, and Gemini
+    ends the candidate with its finish reason."""
+    return group["clientDialectId"] in {CHAT, MESSAGES}
+
+
+def _stream_failure(event: Json, deployment: Json, group: Json) -> RouterError | None:
+    """The failure a stream event reports, classified as the member's dialect documents it."""
+    if event["type"] == "error":
+        error = object_value(event.get("error"))
+    elif event["type"] == "response.failed" and _hides_failed_response(group):
+        error = object_value(event["response"].get("error"))
+    else:
+        return None
+    return reported_failure(
+        deployment["providerId"],
+        deployment["upstreamModelId"],
+        error,
+        anthropic_stream_failure(error.get("code"))
+        if member_slice(group, deployment)["providerDialectId"] == MESSAGES
+        else None,
+    )
+
+
+def _has_container(value: Any) -> bool:
+    return isinstance(value, str) or (
+        is_object(value)
+        and (
+            any(value.get(key) is not None for key in ("id", "containerId", "container_id"))
+            or any(is_array(ids) and ids for ids in (value.get("fileIds"), value.get("file_ids")))
+            or any(
+                skill.get("skill_id") is not None or skill.get("skillId") is not None
+                for skill in _entries(value.get("skills"))
+            )
+        )
+    )
+
+
+def _entries(value: Any) -> list[Json]:
+    return [entry for entry in value if is_object(entry)] if is_array(value) else []
+
+
+def _tools_reference_resource(tools: Any) -> bool:
+    for tool in _entries(tools):
+        config = tool.get("config")
+        config = config if is_object(config) else {}
+        match tool.get("type"):
+            case "code_interpreter":
+                if _has_container(tool.get("container")):
+                    return True
+            case "image_generation":
+                extension = (tool.get("extensions") or Json()).get("openai.responses") or Json()
+                masks = (
+                    tool.get("inputImageMask"),
+                    tool.get("input_image_mask"),
+                    extension.get("input_image_mask"),
+                )
+                if any(is_object(mask) and _has_file_id(mask) for mask in masks):
+                    return True
+            case "file_search":
+                if (
+                    tool.get("vectorStoreIds") is not None
+                    or tool.get("vector_store_ids") is not None
+                ):
+                    return True
+            case "shell" | "function_shell":
+                if _has_container(tool.get("environment")) or _has_container(
+                    config.get("environment")
+                ):
+                    return True
+            case "namespace" | "tool_search" | "deferred":
+                if _tools_reference_resource(tool.get("tools")) or _tools_reference_resource(
+                    config.get("tools")
+                ):
+                    return True
+            case _:
+                pass
+    return False
+
+
+def _has_file_id(value: Json) -> bool:
+    return value.get("fileId") is not None or value.get("file_id") is not None
+
+
+def _item_references_resource(item: Json) -> bool:
+    match item.get("type"):
+        case "item_reference" | "code_interpreter_call":
+            return True
+        case "shell_call":
+            return _has_container(item.get("environment"))
+        case "file_search_call":
+            return any(_has_file_id(result) for result in _entries(item.get("results")))
+        case "additional_tools" | "tool_search_output":
+            return _tools_reference_resource(item.get("tools"))
+        case "message":
+            return any(
+                _has_file_id(annotation)
+                for part in _entries(item.get("content"))
+                if part.get("type") == "output_text"
+                for annotation in _entries(part.get("annotations"))
+            )
+        case _:
+            return False
+
+
+def _references_resource(request: Json) -> bool:
+    options = request.get("providerOptions") or Json()
+    other = options.get("other") or Json()
+    extensions = request.get("extensions") or Json()
+    if (
+        file_references(request)
+        or _has_container((options.get("anthropic") or Json()).get("container"))
+        or _has_container((other.get("anthropic") or Json()).get("container"))
+        or _has_container((extensions.get("anthropic.messages") or Json()).get("container"))
+        or (options.get("google") or Json()).get("cachedContent") is not None
+        or (other.get("google") or Json()).get("cachedContent") is not None
+        or (extensions.get("google.gemini") or Json()).get("cachedContent") is not None
+    ):
+        return True
+    extension = extensions.get("openai.responses")
+    return any(
+        any(
+            root.get(key) is not None
+            for key in (
+                "previousResponseId",
+                "previous_response_id",
+                "conversation",
+                "prompt",
+                "batch",
+                "batchId",
+                "batch_id",
+            )
+        )
+        or any(
+            _item_references_resource(item)
+            for field in ("input", "instructions")
+            for item in _entries(root.get(field))
+        )
+        or _tools_reference_resource(root.get("tools"))
+        for root in (request, extension)
+        if is_object(root)
+    )
+
+
+def _private_model(model: str) -> bool:
+    return (
+        model.startswith(("ft:", "ft-", "tunedModels/", "arn:"))
+        or ":ft-" in model
+        or ".ft-" in model
+        or ":peft:" in model
+        or (model.startswith("accounts/") and not model.startswith("accounts/fireworks/models/"))
+    )
+
+
+def _can_fail_over_404(data: ProviderErrorData, request: Json, deployment: Json | None) -> bool:
+    if not data.model or _private_model(data.model) or _private_model(request.get("model", "")):
+        return False
+    custom_server = deployment is not None and _server_custom(deployment)
+    return _matches_missing_model(data, request, allow_unspecified=not custom_server)
+
+
+def _matches_missing_model(
+    data: ProviderErrorData, request: Json, *, allow_unspecified: bool = False
+) -> bool:
+    if (
+        data.status_code != 404
+        or data.credential_fault
+        or data.invalid_response
+        or not data.model
+        or _references_resource(request)
+    ):
+        return False
+    upstream = data.upstream
+    if not upstream or (upstream.get("truncated") and not upstream.get("notFound")):
+        return False
+    target = upstream.get("notFound") or not_found_target(upstream["body"], data.model)
+    return target == "model" or (allow_unspecified and target == "unspecified")
+
+
+def _observed_event(event: CanonicalStreamEvent, decision: FidelityDecision) -> Json:
+    return {
+        "responseIndex": 0,
+        "inputIndex": 0,
+        "candidateIndex": 0,
+        "event": event.model_dump(by_alias=True, exclude_unset=True),
+        "fidelity": decision.model_dump(by_alias=True, exclude_unset=True),
     }
-    if member_slice(group, deployment["deploymentId"])["providerDialectId"] == MESSAGES:
-        fields.update(anthropic_stream_failure(detail.get("code")) or {})
-    return materialize_router_error(ProviderErrorData(**fields))
 
 
 def _route_key(group: Json) -> _RouteKey:
@@ -376,12 +580,7 @@ def _narrowed_admission(admission: Json, ceiling: Json) -> Json:
     )
     if "best_effort" in modes and not decisions:
         return {"defaultMode": "strict", "requestModes": ["strict"], "degradationDecisions": []}
-    default = (
-        admission["defaultMode"]
-        if admission["defaultMode"] in modes
-        and any(decision.get("defaultEligible") is not False for decision in decisions)
-        else "strict"
-    )
+    default = "best_effort" if "best_effort" in modes else "strict"
     return {"defaultMode": default, "requestModes": modes, "degradationDecisions": decisions}
 
 
@@ -409,6 +608,12 @@ def _merge_member_decisions(decisions: list[Json]) -> list[Json]:
         if decision.get("defaultEligible") is not False:
             merged[key] = decision
     return [merged[key] for key in sorted(merged)]
+
+
+def _same_rule(left: Json, right: Json) -> bool:
+    return {k: v for k, v in left.items() if k != "defaultEligible"} == {
+        k: v for k, v in right.items() if k != "defaultEligible"
+    }
 
 
 # Classified Chat controls and the request feature each one governs.
@@ -507,6 +712,54 @@ def _holds_classified_controls(operation: Json) -> bool:
     )
 
 
+def _held_classified_controls(deployment: Json) -> frozenset[str]:
+    if _holds_classified_controls(deployment["operation"]):
+        return frozenset(_CHAT_CONTROL_SEMANTIC_FEATURES)
+    return frozenset() if deployment.get("_custom") else frozenset({"output.json-schema"})
+
+
+_SCHEMA_PATHS = {
+    MESSAGES: "$.output_config.format.schema",
+    GOOGLE: "$.generationConfig.responseJsonSchema",
+}
+
+
+def _fits_strict_mode(
+    schema: Json, fields: Literal["required", "optional"], operation: Json
+) -> bool:
+    return accepts_closed_schema(
+        schema,
+        fields,
+        responses=operation["providerDialectId"] == RESPONSES,
+        refuses=operation.get("strictSchemaRefuses", ()),
+    )
+
+
+def _schema_delivery(
+    request: Json, client: str, operation: Json, *, exact: bool
+) -> Literal["unchanged", "strict", "loss"]:
+    """Messages and GenerateContent imply enforcement. Use the member's own wire proof."""
+    text: Json = request.get("text") or {}
+    fmt: Json = text.get("format") or {}
+    if (
+        fmt.get("type") != "json_schema"
+        or "strict" in fmt
+        or client not in _SCHEMA_PATHS
+        or operation["providerDialectId"] not in (CHAT, RESPONSES)
+    ):
+        return "unchanged"
+    schema: Json = fmt["schema"]
+    if _fits_strict_mode(schema, "required", operation):
+        return "strict"
+    optional = operation.get("optionalSchemaProperties")
+    if exact and optional is not None and _fits_strict_mode(schema, "optional", operation):
+        if optional == "with-strict":
+            return "strict"
+        if optional == "without-strict":
+            return "unchanged"
+    return "loss"
+
+
 def _refused_controls(error: FidelityError) -> list[str]:
     """The paths of the classified controls a member refused, when the refusal is theirs alone.
 
@@ -530,7 +783,9 @@ def _without_controls(request: Json, paths: Sequence[str]) -> Json:
     if "$.toolChoice" in paths:
         rest.pop("toolChoice", None)
     text = rest.get("text")
-    if "$.text.format.type" in paths and is_object(text):
+    if is_object(text) and any(
+        path in paths for path in ("$.text.format.type", *_SCHEMA_PATHS.values())
+    ):
         rest["text"] = {key: value for key, value in text.items() if key != "format"}
     return rest
 
@@ -816,18 +1071,71 @@ def _provider_hosted_degradations(template: Json, siblings: list[tuple[Json, Jso
     every reviewed model on its provider's API is approved for. The catalogue approves losses
     model by model, so one approved for only some of the provider's models is never taken for
     a model nobody reviewed."""
-    approved = [
-        {
-            _decision_key(decision)
-            for decision in operation["fidelityAdmission"]["degradationDecisions"]
-        }
-        for _, operation in siblings
+    decisions_of = [
+        operation["fidelityAdmission"]["degradationDecisions"] for _, operation in siblings
     ]
+    offered = {
+        _decision_key(decision): decision
+        for decision in [
+            *template["fidelityAdmission"]["degradationDecisions"],
+            *(d for decisions in decisions_of for d in decisions if _explicit_custom_tool(d)),
+        ]
+        # Custom models receive adaptive thinking and manual budgets unchanged.
+        if decision["degradationId"]
+        not in (
+            "approximate-adaptive-thinking-manual-budget",
+            "forward-unhonoured-thinking-budget",
+        )
+    }
+    shared = [
+        decision
+        for decision in offered.values()
+        if all(
+            any(
+                _decision_key(candidate) == _decision_key(decision)
+                or (
+                    _explicit_custom_tool(decision)
+                    and candidate.get("defaultEligible") is not False
+                    and _same_loss(candidate, decision)
+                )
+                for candidate in decisions
+            )
+            for decisions in decisions_of
+        )
+    ]
+    # A reviewed model can hold a custom tool back to explicit best effort; a model the operator
+    # chose takes it unless the caller asks for strict.
     return [
-        copy.deepcopy(decision)
-        for decision in template["fidelityAdmission"]["degradationDecisions"]
-        if all(_decision_key(decision) in keys for keys in approved)
+        {
+            field: copy.deepcopy(value)
+            for field, value in decision.items()
+            if field != "defaultEligible" or not _explicit_custom_tool(decision)
+        }
+        for decision in shared
+        if not _explicit_custom_tool(decision)
+        or not any(
+            other.get("defaultEligible") is not False and _same_loss(other, decision)
+            for other in shared
+        )
     ]
+
+
+def _explicit_custom_tool(decision: Json) -> bool:
+    """A reviewed model approving a custom tool's string function by default also approves it
+    on explicit request."""
+    return (
+        decision.get("defaultEligible") is False
+        and decision["when"].get("semanticFeatureId") == "operational.custom-tool"
+    )
+
+
+def _same_loss(left: Json, right: Json) -> bool:
+    return all(
+        left[field] == right[field] for field in ("clientDialectId", "reportCarrierId", "action")
+    ) and all(
+        left["when"].get(field) == right["when"].get(field)
+        for field in ("semanticFeatureId", "canonicalPath")
+    )
 
 
 def _provider_hosted_admission(shared: list[Json]) -> Json:
@@ -851,42 +1159,35 @@ def _provider_hosted_admission(shared: list[Json]) -> Json:
     }
 
 
-def _group_default_mode(group: Json) -> FidelityPolicy:
-    """The mode a Group request takes when the caller names none: its root Group's default."""
-    return (
-        group.get("_rootDefaultMode")
-        or single_wire_operation(group)["fidelityAdmission"]["defaultMode"]
-    )
+def _hosted_replay_requires_lease(
+    request: Json, targets: list[Json], keyless_domains: list[str]
+) -> bool:
+    """Whether a tool result with no lease on record is refused for what its history holds.
 
-
-def _route_fidelity(
-    group: Json, request: Json, fidelity: FidelityPolicy | None
-) -> tuple[FidelityPolicy, bool]:
-    """The policy a Group or router candidate serves a request under.
-
-    A request naming no policy takes the Group's own default, whether it was
-    addressed directly or reached through a router; a named policy applies as given.
+    Whether a provider takes the state a client held under another key is unproven, so it is
+    refused when more than one key among the hosted ``targets`` would be sent it.
     """
-    explicit = request.get("fidelity")
-    policy = requested_policy(explicit, fidelity, _group_default_mode(group))
-    return policy, explicit is None and fidelity is None
-
-
-def _hosted_replay_requires_lease(request: Json) -> bool:
     history = [*items(request)]
     instructions = request.get("instructions")
     if isinstance(instructions, list):
         history.extend(cast(list[Json], instructions))
-    return has_public_tool_handles(history) or any(
-        item["type"] == "item_reference"
-        or item.get("providerState") is not None
-        or bool(item.get("encryptedContent"))
-        or any(
-            is_object(part) and part.get("providerState") is not None
-            for field in ("content", "summary")
-            if isinstance(parts := item.get(field), list)
-            for part in cast(list[Json], parts)
+    if has_public_tool_handles(history) or any(
+        item["type"] == "item_reference" for item in history
+    ):
+        return True
+    include_requested = encrypted_reasoning_requested(request)
+    return any(
+        holds_provider_state(item)
+        and len(
+            {
+                target["credentialResolverRef"]["reference"]
+                for target in targets
+                if sent_keyed_replay_state(
+                    target["_replayWire"], item, include_requested, keyless_domains
+                )
+            }
         )
+        > 1
         for item in history
     )
 
@@ -902,60 +1203,49 @@ def _scoped_group(group: Json, deployment: Json) -> Json:
     operation = deployment["operation"]
     if _server_custom(deployment) or "requestModes" not in operation.get("fidelityAdmission", {}):
         return group
-    own = _member_admission(
-        operation, group["projectionContract"]["fidelityCeiling"], defaulted=False
+    own = _narrowed_admission(
+        operation["fidelityAdmission"], group["projectionContract"]["fidelityCeiling"]
     )
-    return {**group, "operations": [{**single_wire_operation(group), "fidelityAdmission": own}]}
-
-
-def _refuse_undefaulted(losses: list[Any], group: Json, deployment: Json) -> None:
-    """A request naming no mode takes a loss only through a decision its member serves by default:
-    one it would otherwise report is refused as strict refuses it, under the loss's own code."""
-    operation = deployment["operation"]
-    if _server_custom(deployment) or "requestModes" not in operation.get("fidelityAdmission", {}):
-        return
-    allowed = _member_admission(
-        operation, group["projectionContract"]["fidelityCeiling"], defaulted=True
-    )["degradationDecisions"]
-    admit_losses(
-        [
-            loss
-            for loss in losses
-            if not any(
-                rule["resultContract"]["reportCode"] == loss.code
-                and rule["when"]["canonicalPath"] in (loss.path, *(loss.related_paths or []))
-                and rule["action"] == loss.action
-                for rule in allowed
-            )
-        ],
-        "strict",
-    )
+    wire = member_slice(group, deployment)
+    return {**group, "operations": [{**wire, "fidelityAdmission": own}]}
 
 
 class _UnstableDegradationReport(Exception):
-    """A candidate would report other degradations than the request's first admitted attempt."""
+    """A candidate would lose other things than the request's first admitted attempt."""
 
 
-def _degradation_set(degradations: list[Any]) -> tuple[tuple[str, str, str], ...]:
-    return tuple(sorted({(loss.code, loss.path, loss.action) for loss in degradations}))
-
-
-def _member_admission(operation: Json, ceiling: Json, *, defaulted: bool) -> Json:
-    """What one member serves for a request. A caller who named no mode gets best effort only
-    from a member that defaults to it, and only through its default-eligible decisions."""
-    own = _narrowed_admission(operation["fidelityAdmission"], ceiling)
-    if not defaulted:
-        return own
-    if own["defaultMode"] != "best_effort":
-        return {**own, "degradationDecisions": []}
-    return {
-        **own,
-        "degradationDecisions": [
-            decision
-            for decision in own["degradationDecisions"]
-            if decision.get("defaultEligible") is not False
-        ],
+# Hints one API carries and another has no field for: losing one never keeps a fallback away.
+_HINT_LOSSES = frozenset(
+    {
+        "cache_control_omitted",
+        "context_management_noop",
+        "image_detail_omitted",
+        "message_name_omitted",
+        "metadata_omitted",
+        "prompt_cache_hint_omitted",
+        "prompt_cache_options_omitted",
+        "public_beta_omitted",
+        "reasoning_control_omitted",
+        "reasoning_display_noop",
+        "unknown_field_omitted",
+        "reasoning_display_omitted",
+        "request_metadata_omitted",
+        "tool_deferral_omitted",
     }
+)
+
+
+def _degradation_set(degradations: list[Any]) -> tuple[tuple[str, str], ...]:
+    # Each API has its own code for one loss, so only the code's last segment is compared. A setting
+    # left out and one sent but ignored are the same loss: the host runs at its own default.
+    losses: set[tuple[str, str]] = set()
+    for loss in degradations:
+        name = loss.code.rpartition(".")[2]
+        if name in _HINT_LOSSES:
+            continue
+        ignored = loss.action in {"provider_default", "forward_unhonoured"}
+        losses.add((loss.path, "unhonoured" if ignored else name))
+    return tuple(sorted(losses))
 
 
 @dataclass(frozen=True)
@@ -990,6 +1280,11 @@ class CallOptions:
     provider that cannot serve is skipped. An id that is no provider here is refused."""
     on_served: Callable[[Served], Any] | None = None
     """Hears which provider served the call, once, before its result or first event."""
+    on_response_projection_report: FidelityAdmission | None = None
+    """Observe what a buffered reply lost or what was unusual about it, separately from admission.
+    The report can hold only a note, so check `degradations` before you treat it as a loss. A
+    stream carries its report on the terminal event or error. Only a Gemini stream has no field
+    for it, so its report comes here too."""
 
 
 @dataclass(frozen=True)
@@ -1012,6 +1307,7 @@ class _PreparedAttempt:
     request_betas: list[str]
     cache_headers: dict[str, str]
     preservation: _PreservedRequest | None
+    lease_ttl: float
     chat_echo_omitted: bool = False
     endpoint_origin: str | None = None
     account_digest: str | None = None
@@ -1309,9 +1605,9 @@ class CompiledEngine:
         for group in self.authority["deploymentGroups"]:
             # Converse signs its reasoning, and a Group that replays signed state is
             # reviewed on Responses alone. One that admits none may serve Chat and Messages.
-            if single_wire_operation(group).get("providerDialectId") == CONVERSE and group[
-                "clientDialectId"
-            ] not in (
+            if any(
+                wire.get("providerDialectId") == CONVERSE for wire in group["operations"]
+            ) and group["clientDialectId"] not in (
                 (RESPONSES,)
                 if _SIGNED_REPLAY_CAPABILITIES.intersection(group["capabilities"])
                 else (RESPONSES, CHAT, MESSAGES)
@@ -1365,6 +1661,7 @@ class CompiledEngine:
             now=lambda: now() * 1000
         )
         self._owner = options.owner_key or "sdk_" + secrets.token_hex(16)
+        self._search_scope: tuple[str, str] = (self.authority["tenantId"], self._owner)
         self._ttl = options.ttl_ms / 1000
         self._deployments: dict[str, Json] = {
             entry["deploymentId"]: entry for entry in self.authority["deployments"]
@@ -1389,7 +1686,28 @@ class CompiledEngine:
         # Every private Group of a custom model, its own API's first.
         self._custom: dict[str, list[Json]] = {}
         self._hosted_model_groups: dict[str, Json] = {}
-        self._install_custom_models(custom_models or [])
+        # Compile the alternate routes separately. Calls with and without an output
+        # limit can run concurrently and neither retries a refusal on another API.
+        self._without_limit: CompiledEngine | None = None
+        self._api_choices: dict[tuple[str, str], CustomProtocol] = {}
+        models = custom_models or []
+        alternate = copy.copy(self)
+        alternate._deployments = self._deployments.copy()
+        alternate._groups = self._groups.copy()
+        self._install_custom_models(models)
+        if self._api_choices:
+            alternate._custom = {}
+            alternate._hosted_model_groups = {}
+            alternate._analyses = {}
+            alternate._install_custom_models(
+                [
+                    replace(model, protocol=self._api_choices[(model.model, model.provider)])
+                    if model.provider and (model.model, model.provider) in self._api_choices
+                    else model
+                    for model in models
+                ]
+            )
+            self._without_limit = alternate
 
     @staticmethod
     def _assert_installed_authority(authority: Json, installed: Json, registries: Json) -> None:
@@ -1503,90 +1821,93 @@ class CompiledEngine:
                 or maximum > group["routingStrategy"]["maximumNativeAttempts"]
             ):
                 raise ValueError("Group native-attempt ceiling exceeds its members or strategy")
-            operation = single_wire_operation(group)
             if projection["clientDialectId"] != group["clientDialectId"]:
                 raise ValueError("authority changes a projection's protocol binding")
-            bindings = operation["effectiveBehaviorBindings"]
             if set(group["capabilities"]) != {
-                behaviors[binding["behaviorContractId"]] for binding in bindings
+                behaviors[binding["behaviorContractId"]]
+                for wire in group_slices(group)
+                for binding in wire["effectiveBehaviorBindings"]
             }:
                 raise ValueError("authority widens a compiled capability ceiling")
             ceiling = {binding["behaviorContractId"] for binding in projection["behaviorCeiling"]}
-            if any(binding["behaviorContractId"] not in ceiling for binding in bindings):
-                raise ValueError("authority exceeds an installed projection behavior ceiling")
-            members: list[Json] = []
-            for deployment_id in member_ids:
-                member = selected_deployments[deployment_id]
-                native = next(
-                    (
-                        entry
-                        for entry in member["operations"]
-                        if entry["operationId"] == operation["operationId"]
-                    ),
-                    None,
-                )
-                if native is None:
-                    raise ValueError("authority selects an uninstalled provider operation")
-                members.append(native)
-                # A Group on a dialect whose hosts refuse each other's signed state may span
-                # continuation domains: the engine retries that refusal on another member.
-                mixed = mixes_continuation_domains(operation["providerDialectId"])
-                if group.get("continuationPolicyId") != native.get("continuationPolicyId"):
-                    raise ValueError("operation tuple is not derived from its members")
-                for field in (
-                    *(() if mixed else ("continuationDomainId",)),
-                    "errorContractId",
-                    "nativeOperationId",
-                    "providerDialectId",
-                    "replayContractId",
-                    "replayRetentionMs",
-                    "requestContractId",
-                    "responseContractId",
-                    "streamContractId",
-                ):
-                    if operation.get(field) != native.get(field):
-                        raise ValueError("operation tuple is not derived from its members")
-            fidelity, approvals = _group_operation_fidelity(
-                members,
-                projection,
-                _exact_control_features(
-                    operation["effectiveBehaviorBindings"], contracts, parameter_domains
-                ),
-            )
-            if (
-                operation["operationId"]
-                not in [
-                    projection["semanticOperationId"],
-                    *projection.get("targetOperationIds", []),
-                ]
-                or operation["fidelityAdmission"] != fidelity
-                or operation.get("reviewedDegradationApprovals") != approvals
-            ):
+            natives = {key: deployment_operation(selected_deployments[key]) for key in member_ids}
+            dialects = [wire["providerDialectId"] for wire in group["operations"]]
+            if len(set(dialects)) != len(dialects) or set(dialects) != {
+                native["providerDialectId"] for native in natives.values()
+            }:
                 raise ValueError("operation tuple is not derived from its members")
-            available = {
-                binding["behaviorContractId"]
-                for deployment_id in member_ids
-                for native in reviewed_deployments[deployment_id]["operations"]
-                if native["operationId"] == operation["operationId"]
-                for binding in native["effectiveBehaviorBindings"]
-            }
-            if any(binding["behaviorContractId"] not in available for binding in bindings):
-                raise ValueError("authority selects an unreviewed provider behavior binding")
-            reviewed_losses = [
-                decision
-                for deployment_id in member_ids
-                for native in reviewed_deployments[deployment_id]["operations"]
-                if native["operationId"] == operation["operationId"]
-                for decision in [
-                    *native["fidelityAdmission"]["degradationDecisions"],
-                    *native.get("reviewedDegradationApprovals", []),
+            for operation in group["operations"]:
+                bindings = operation["effectiveBehaviorBindings"]
+                if any(binding["behaviorContractId"] not in ceiling for binding in bindings):
+                    raise ValueError("authority exceeds an installed projection behavior ceiling")
+                slice_ids = [
+                    key
+                    for key in member_ids
+                    if natives[key]["providerDialectId"] == operation["providerDialectId"]
                 ]
-            ]
-            if any(
-                decision not in reviewed_losses
-                for decision in operation["fidelityAdmission"]["degradationDecisions"]
-            ):
-                raise ValueError("authority introduces an unreviewed degradation")
+                members = [natives[key] for key in slice_ids]
+                for native in members:
+                    if native["operationId"] != operation["operationId"]:
+                        raise ValueError("authority selects an uninstalled provider operation")
+                    # A Group on a dialect whose hosts refuse each other's signed state may span
+                    # continuation domains: the engine retries that refusal on another member.
+                    mixed = mixes_continuation_domains(operation["providerDialectId"])
+                    if group.get("continuationPolicyId") != native.get("continuationPolicyId"):
+                        raise ValueError("operation tuple is not derived from its members")
+                    for field in (
+                        *(() if mixed else ("continuationDomainId",)),
+                        "errorContractId",
+                        "nativeOperationId",
+                        "providerDialectId",
+                        "replayContractId",
+                        "replayRetentionMs",
+                        "requestContractId",
+                        "responseContractId",
+                        "streamContractId",
+                    ):
+                        if operation.get(field) != native.get(field):
+                            raise ValueError("operation tuple is not derived from its members")
+                fidelity, approvals = _group_operation_fidelity(
+                    members,
+                    projection,
+                    _exact_control_features(
+                        operation["effectiveBehaviorBindings"], contracts, parameter_domains
+                    ),
+                )
+                if (
+                    operation["operationId"]
+                    not in [
+                        projection["semanticOperationId"],
+                        *projection.get("targetOperationIds", []),
+                    ]
+                    or operation["fidelityAdmission"] != fidelity
+                    or operation.get("reviewedDegradationApprovals") != approvals
+                ):
+                    raise ValueError("operation tuple is not derived from its members")
+                available = {
+                    binding["behaviorContractId"]
+                    for deployment_id in slice_ids
+                    for native in reviewed_deployments[deployment_id]["operations"]
+                    if native["operationId"] == operation["operationId"]
+                    for binding in native["effectiveBehaviorBindings"]
+                }
+                if any(binding["behaviorContractId"] not in available for binding in bindings):
+                    raise ValueError("authority selects an unreviewed provider behavior binding")
+                reviewed_losses = [
+                    decision
+                    for deployment_id in slice_ids
+                    for native in reviewed_deployments[deployment_id]["operations"]
+                    if native["operationId"] == operation["operationId"]
+                    for decision in [
+                        *native["fidelityAdmission"]["degradationDecisions"],
+                        *native.get("reviewedDegradationApprovals", []),
+                    ]
+                ]
+                if any(
+                    decision not in reviewed_losses
+                    for decision in operation["fidelityAdmission"]["degradationDecisions"]
+                ):
+                    raise ValueError("authority introduces an unreviewed degradation")
 
         groups = {group["groupId"]: group for group in authority["deploymentGroups"]}
         capacities: dict[str, int] = {}
@@ -1846,7 +2167,7 @@ class CompiledEngine:
         return row is None or row.get("origin") == deployment.get("providerApiOrigin")
 
     def _provider_hosted_templates(
-        self, provider: str, *, passthrough: bool = False
+        self, provider: str, *, passthrough: bool = False, requested: str | None = None
     ) -> dict[str, list[tuple[Json, Json]]]:
         """The reviewed APIs of a provider that can host a custom model, by protocol."""
         protocols: dict[str, list[tuple[Json, Json]]] = {}
@@ -1884,9 +2205,11 @@ class CompiledEngine:
                     MESSAGES: ("api-key", "x-api-key"),
                     GOOGLE: ("api-key", "x-goog-api-key"),
                 }.get(dialect)
-                if (profile.get("type"), profile.get("header")) != expected and (
-                    passthrough or profile.get("type") not in {"aws-sigv4", "oauth2-jwt-bearer"}
-                ):
+                auth = (profile.get("type"), profile.get("header"))
+                declared_only = profile.get("type") in {"aws-sigv4", "oauth2-jwt-bearer"} or (
+                    dialect == MESSAGES and auth == ("bearer", "authorization")
+                )
+                if auth != expected and (passthrough or not declared_only):
                     continue
                 protocols.setdefault(dialect, []).append((deployment, operation))
 
@@ -1911,11 +2234,15 @@ class CompiledEngine:
                 sort_keys=True,
             )
 
-        return {
-            dialect: entries
-            for dialect, entries in protocols.items()
-            if len({identity(entry) for entry in entries}) == 1
-        }
+        offered: dict[str, list[tuple[Json, Json]]] = {}
+        for dialect, entries in protocols.items():
+            if len({identity(entry) for entry in entries}) == 1:
+                offered[dialect] = entries
+            elif dialect == requested:
+                raise ValueError(
+                    f"provider {provider} has ambiguous API or credential bindings for {requested}"
+                )
+        return offered
 
     def _bind_hosted_reasoning(
         self, template: Json, operation: Json, identifier: str, projections: dict[str, Json]
@@ -2071,29 +2398,34 @@ class CompiledEngine:
         """
         assert model.provider is not None and model.upstream_model is not None
         provider = model.provider
-        templates = self._provider_hosted_templates(provider)
+        templates = self._provider_hosted_templates(provider, requested=model.protocol)
         offered = [dialect for dialect in HOSTED_CUSTOM_PROTOCOLS if dialect in templates]
+        if not offered and model.protocol is not None:
+            raise ValueError(f"provider {provider} cannot serve a custom model on {model.protocol}")
         if not offered:
             raise ValueError(
                 f"provider {provider} has no API that can serve a custom model "
                 "through a reviewed binding"
             )
-        protocol = model.protocol or (offered[0] if len(offered) == 1 else None)
-        if protocol is None:
-            raise ValueError(
-                f"provider {provider} serves {', '.join(offered)}; choose the protocol"
-            )
+        protocol = model.protocol or next(
+            (dialect for dialect in (MESSAGES, RESPONSES, CHAT) if dialect in templates), offered[0]
+        )
         if protocol not in templates:
             raise ValueError(
                 f"provider {provider} cannot serve a custom model on {protocol}; "
                 f"it can on {', '.join(offered)}"
             )
-        if (protocol == MESSAGES) != (model.messages is not None):
+        if model.protocol is None and protocol == MESSAGES and model.messages is None:
+            for alternative in (RESPONSES, CHAT):
+                if alternative in templates:
+                    self._api_choices[model.model, provider] = alternative
+                    break
+        if model.protocol == MESSAGES and model.messages is None:
             raise ValueError(
                 "a custom model on a Messages provider needs messages max_output_tokens"
-                if protocol == MESSAGES
-                else "messages configuration requires the anthropic.messages protocol"
             )
+        if protocol != MESSAGES and model.messages is not None:
+            raise ValueError("messages configuration requires the anthropic.messages protocol")
         shadowed = self._provider_model_ids.get((provider, model.upstream_model))
         if shadowed is not None:
             raise ValueError(
@@ -2157,9 +2489,7 @@ class CompiledEngine:
                 [
                     model,
                     template["providerId"],
-                    template["providerApiId"],
                     template["providerTenantId"],
-                    protocol,
                     upstream_model,
                 ],
             )
@@ -2170,9 +2500,11 @@ class CompiledEngine:
         elif protocol == CONVERSE:
             clients = (RESPONSES,)
         else:
+            # Keep the unsuffixed Group on the same client API across both routes.
+            primary = MESSAGES if (model, template["providerId"]) in self._api_choices else protocol
             clients = (
-                protocol,
-                *(dialect for dialect in SERVER_CUSTOM_PROTOCOLS if dialect != protocol),
+                primary,
+                *(dialect for dialect in SERVER_CUSTOM_PROTOCOLS if dialect != primary),
             )
         projections = {
             dialect: self._installed_projection(*_HOSTED_PROJECTIONS[dialect])
@@ -2194,12 +2526,19 @@ class CompiledEngine:
             and contract.get("semanticOperationId") == template_operation["operationId"]
             and not contract.get("parameterRequirements")
         ]
-        # The opaque transport proof carries only state already returned by the provider.
-        if protocol == GOOGLE and all(
-            _GOOGLE_TOOL_PROOF in operation["effectiveBehaviorBindings"]
-            for _, operation in siblings
-        ):
-            input_bindings.append(copy.deepcopy(_GOOGLE_TOOL_PROOF))
+        # A signed turn needs the function binding as well as its opaque
+        # transport proof. Carry only bindings shared by every reviewed sibling.
+        if protocol == GOOGLE:
+            signed_bindings: tuple[Json, ...] = (
+                _GOOGLE_TOOL_PROOF,
+                {
+                    "behaviorContractId": "behavior.google.generate-content.function-roundtrip.v1",
+                    "parameterBindings": [],
+                },
+            )
+            for binding in signed_bindings:
+                if all(binding in op["effectiveBehaviorBindings"] for _, op in siblings):
+                    input_bindings.append(copy.deepcopy(binding))
         shared = _provider_hosted_degradations(template_operation, siblings)
         excluded_facts = {
             "effectiveBehaviorBindings",
@@ -2209,6 +2548,8 @@ class CompiledEngine:
             "stopSequencesAnswerOnly",
             "maxToolDefinitions",
             "requiresExplicitToolChoice",
+            "optionalSchemaProperties",
+            "strictSchemaRefuses",
         }
         if protocol in _NATIVE_REASONING_PARAMETERS:
             excluded_facts.update(("hostDefaultReasoningEffort", "thinkingBudgetLevels"))
@@ -2253,6 +2594,11 @@ class CompiledEngine:
             },
             "_custom": True,
             "_providerHosted": True,
+            # Its own domain names this target, so the provider's says what state it reads.
+            "_replayWire": {
+                "providerDialectId": protocol,
+                "continuationDomainId": template_operation["continuationDomainId"],
+            },
             "operations": [operation],
         }
         if protocol == MESSAGES:
@@ -2301,7 +2647,6 @@ class CompiledEngine:
             }
             groups.append(
                 {
-                    # The own API's Group keeps the model's id, so stored turns keep matching.
                     "groupId": identifier
                     if index == 0
                     else f"{identifier}:{_HOSTED_GROUP_SUFFIX[dialect]}",
@@ -2331,8 +2676,18 @@ class CompiledEngine:
             )
         return deployment, groups
 
-    def _request_host(self, model: str, dialect: str, options: CallOptions) -> CompiledEngine:
-        """Build a call-local set of routes for an exact model id that no model claims."""
+    def _request_host(
+        self, request: Json, dialect: str, options: CallOptions, *, count: bool = False
+    ) -> CompiledEngine:
+        """Choose the declared API before admission, or build an unlisted call-local route."""
+        model = request.get("model", "")
+        if (
+            not count
+            and model in self._custom
+            and request.get("maxOutputTokens") is None
+            and self._without_limit
+        ):
+            return self._without_limit
         if (
             options.providers is None
             or dialect not in _PASSTHROUGH_PROTOCOLS
@@ -2646,9 +3001,9 @@ class CompiledEngine:
             raise GatewayError("NotFound", "Invalid Gemini model path")
         groups, _ = self._plan(model, (GOOGLE,))
         return any(
-            single_wire_operation(group).get("requestContractId")
-            == "google.generate-content.request.v2"
+            wire.get("requestContractId") == "google.generate-content.request.v2"
             for group in groups
+            for wire in group["operations"]
         )
 
     def provider_order_for(
@@ -2696,7 +3051,7 @@ class CompiledEngine:
         routing: Json = {"strategy": strategy, "set_by": "catalogue"}
         if strategy == "routing.ordered.v1":
             order: dict[str, None] = {}
-            for deployment_id in group["deploymentIds"]:
+            for deployment_id in self._default_order(group):
                 deployment = self._deployments.get(deployment_id)
                 if deployment is not None and self.deployment_ready(deployment):
                     order[deployment["providerId"]] = None
@@ -2763,28 +3118,18 @@ class CompiledEngine:
             efforts: dict[str, None] = {}
             batch = False
             for deployment, group in served:
-                operation = next(
-                    (
-                        entry
-                        for entry in deployment["operations"]
-                        if entry["operationId"] == single_wire_operation(group)["operationId"]
-                    ),
-                    None,
-                )
-                if operation is None:
-                    continue
+                operation = deployment_operation(deployment)
+                wire = member_slice(group, deployment)
                 from tokedex.engine.reasoning_admission import accepts_disabled_thinking
 
                 if accepts_disabled_thinking(
                     deployment
                 ) and "reasoning.control" in self._member_capabilities(
-                    single_wire_operation(group), {**deployment, "operation": operation}
+                    wire, {**deployment, "operation": operation}
                 ):
                     efforts["none"] = None
                 # The efforts the Group's operation admits that this deployment's also does.
-                admitted = self._effort_values(
-                    single_wire_operation(group).get("effectiveBehaviorBindings", [])
-                )
+                admitted = self._effort_values(wire.get("effectiveBehaviorBindings", []))
                 own = self._effort_values(operation.get("effectiveBehaviorBindings", []))
                 for effort in admitted:
                     if effort in own:
@@ -2806,13 +3151,11 @@ class CompiledEngine:
 
     def _address_members(self, groups: list[Json]) -> list[Json]:
         return [
-            {**member, "operation": operation}
+            {**member, "operation": deployment_operation(member)}
             for group in groups
             if group["enabled"]
             for identifier in group["deploymentIds"]
             for member in (self._deployments[identifier],)
-            for operation in member["operations"]
-            if operation["operationId"] == single_wire_operation(group)["operationId"]
         ]
 
     def model_addresses(self) -> list[tuple[str, str, list[Json], int | None]]:
@@ -2942,7 +3285,16 @@ class CompiledEngine:
         under ``fidelity`` and ``preserved`` as the walk admits it.
         """
         model_group = self._model_group(model)
-        if request is not None and model in self._custom and model_group is None:
+        if (
+            request is not None
+            and model in self._custom
+            and model_group is None
+            and any(
+                _server_custom(self._deployments[key])
+                for group in self._custom[model]
+                for key in group["deploymentIds"]
+            )
+        ):
             refuse_hosted_search(request)
         if order is not None:
             if model in self._custom and model_group is None:
@@ -2967,6 +3319,21 @@ class CompiledEngine:
                 and model not in self._hosted_model_groups
             ]
             if matching:
+                if raw_signed_search(request):
+                    providers = frozenset(pin) if pin is not None else None
+                    roots = [self._confined_group(group, providers) for group in matching]
+                    for group in matching:
+                        routing = group["routing"]
+                        targets = [
+                            route.get("targetGroupId") or route["groupId"]
+                            for route in routing.get("capabilityRoutes", [])
+                        ]
+                        if "whenUnavailableGroupId" in routing:
+                            targets.append(routing["whenUnavailableGroupId"])
+                        roots.extend(
+                            self._confined_group(self._groups[key], providers) for key in targets
+                        )
+                    check_search_origin(self._reachable_groups(roots), self._deployments)
                 matching = [self._available_transport(group, pinned, pin) for group in matching]
                 if pin is None:
                     return [self._confined_group(group, None, order) for group in matching], None
@@ -3003,10 +3370,30 @@ class CompiledEngine:
                             fidelity=fidelity,
                             preserved=preserved,
                         )
-                    return self._model_group_candidates(
+                    roots = self._model_group_candidates(
                         candidates, model_group, pinned=pinned, pin=pin, order=order
-                    ), model_group
+                    )
+                    if raw_signed_search(request):
+                        check_search_origin(self._reachable_groups(roots), self._deployments)
+                    return roots, model_group
         raise GatewayError("NotFound", f"model {model} is not served by this Router")
+
+    def _default_order(self, group: Json) -> list[str]:
+        members: list[str] = group["deploymentIds"]
+        if (
+            len(members) < 2
+            or group.get("routingStrategy", {}).get("routingStrategyId") != "routing.ordered.v1"
+        ):
+            return members
+        cutoff = self._now() + 14 * 86_400
+
+        def retiring(key: str) -> bool:
+            day = self._deployments[key].get("deprecatedAt")
+            return bool(
+                day and datetime.fromisoformat(day).replace(tzinfo=UTC).timestamp() <= cutoff
+            )
+
+        return sorted(members, key=retiring)
 
     def _confined_group(
         self,
@@ -3019,10 +3406,10 @@ class CompiledEngine:
         Both travel with the Group, so its capability-routed and fallback Groups are
         ordered and confined the same way. The order never reorders Groups.
         """
-        if providers is None and not order:
+        members = self._default_order(group)
+        if providers is None and not order and members is group["deploymentIds"]:
             return group
         routed: Json = {**group}
-        members: list[str] = group["deploymentIds"]
         if order:
             routed["_providerOrder"] = order
             members = order_by_providers(
@@ -3204,27 +3591,15 @@ class CompiledEngine:
         for deployment, group in ready:
             if deployment["providerId"] in serving:
                 continue
-            wire = single_wire_operation(group)
-            operation = next(
-                (
-                    row
-                    for row in deployment["operations"]
-                    if row["operationId"] == wire["operationId"]
-                ),
-                None,
-            )
-            if operation is None:
-                continue
-            policy, defaulted = _route_fidelity(group, request, fidelity)
+            policy = requested_policy(request.get("fidelity"), fidelity)
             try:
                 self._admit(
                     request,
-                    {**deployment, "operation": operation},
+                    {**deployment, "operation": deployment_operation(deployment)},
                     group,
-                    wire,
+                    member_slice(group, deployment),
                     policy,
                     preserved=preserved,
-                    defaulted=defaulted,
                 )
             except (FidelityError, GatewayError) as error:
                 # Any other failure is the walk's to report, not the pin's: the member is
@@ -3245,9 +3620,6 @@ class CompiledEngine:
             **group,
             "_routePath": path,
             "_rootProjection": root.get("projectionContract"),
-            # A request's mode is fixed once, from the root Group: a fallback
-            # Group never flips a mode the caller left unset.
-            "_rootDefaultMode": _group_default_mode(root),
             "_rankedEffort": root.get("_rankedEffort"),
             "_rankedEffortNote": root.get("_rankedEffortNote"),
         }
@@ -3309,28 +3681,16 @@ class CompiledEngine:
         refusal: Exception | None = None
         # Call-level overrides are already on the ranking request. Use the same
         # Group default and member permissions as dispatch when it has none.
-        policy, defaulted = _route_fidelity(group, request, None)
-        wire = single_wire_operation(group)
+        policy = requested_policy(request.get("fidelity"), None)
         for key in group["deploymentIds"]:
             member = self._deployments[key]
-            operation = next(
-                (
-                    operation
-                    for operation in member["operations"]
-                    if operation["operationId"] == wire["operationId"]
-                ),
-                None,
-            )
-            if operation is None:
-                continue
             try:
                 candidate, decision, _ = self._admit(
                     request,
-                    {**member, "operation": operation},
+                    {**member, "operation": deployment_operation(member)},
                     group,
-                    wire,
+                    member_slice(group, member),
                     policy,
-                    defaulted=defaulted,
                 )
                 admitted.append({**candidate, "fidelity": decision.policy})
             except Exception as error:
@@ -3541,8 +3901,8 @@ class CompiledEngine:
         policy: FidelityPolicy,
         *,
         preserved: bool = False,
-        defaulted: bool = False,
-        betas: tuple[list[str], list[str]] = ([], []),
+        native_messages: bool = False,
+        native_controls: NativeMessagesControls = NativeMessagesControls(),
     ) -> tuple[Json, FidelityDecision, bool]:
         """One member's admission of a request: what it sends, and what that loses.
 
@@ -3559,8 +3919,8 @@ class CompiledEngine:
                 wire,
                 policy,
                 preserved=preserved,
-                defaulted=defaulted,
-                betas=betas,
+                native_messages=native_messages,
+                native_controls=native_controls,
             )
         except FidelityError as error:
             paths = _refused_controls(error)
@@ -3575,8 +3935,8 @@ class CompiledEngine:
                     wire,
                     policy,
                     preserved=preserved,
-                    defaulted=defaulted,
-                    betas=betas,
+                    native_messages=native_messages,
+                    native_controls=native_controls,
                 )
             except Exception as other:  # noqa: BLE001 - any other failure leaves the refusal as it was
                 # A refusal only of what leaving the controls out changed (such as a member that
@@ -3599,24 +3959,20 @@ class CompiledEngine:
         policy: FidelityPolicy,
         *,
         preserved: bool,
-        defaulted: bool,
-        betas: tuple[list[str], list[str]],
+        native_messages: bool = False,
+        native_controls: NativeMessagesControls,
     ) -> tuple[Json, FidelityDecision, bool]:
         request = copy.deepcopy(request)
-        # The router keeps canonical history by default. The explicit Responses
-        # default must not ask a stateless upstream to persist the turn too.
-        if (
-            request.get("store") is True
-            and group["clientDialectId"] == RESPONSES
-            and (
-                group["continuationPolicyId"] == "canonical-history"
-                or self._model_group(request["model"]) is not None
-            )
+        # The router keeps canonical history by default. Asking for it explicitly
+        # must not ask a stateless upstream to persist the turn too.
+        if request.get("store") is True and (
+            group["continuationPolicyId"] == "canonical-history"
+            or self._model_group(request["model"]) is not None
         ):
             request.pop("store")
         # The mode is the Group's; the degradations a member may serve are its own.
         own = _scoped_group(group, deployment)
-        own_wire = single_wire_operation(own)
+        own_wire = member_slice(own, deployment)
         group_default = group.get("defaultReasoningEffort")
         host_default = deployment["operation"].get("hostDefaultReasoningEffort")
         apply_default = (
@@ -3641,12 +3997,11 @@ class CompiledEngine:
                 deployment["operation"]["providerDialectId"],
                 hosted=bool(deployment.get("_providerHosted")),
             )
-        # The policy is the root Group's; a member's own admission only vetoes losses.
+        # Narrow the policy for an exact-only projection without rewriting the native request.
         modes = wire["fidelityAdmission"].get("requestModes")
         if policy == "best_effort" and modes is not None and "best_effort" not in modes:
             if "strict" in modes:
                 policy = "strict"
-                request["fidelity"] = policy
         # The Group's own projection, before any history item is dropped.
         namespaces = flatten_tool_namespaces(request, group, wire, policy)
         maximum = deployment["limits"].get("maxOutputTokens")
@@ -3666,6 +4021,17 @@ class CompiledEngine:
             if deployment.get("_custom")
             else self._member_capabilities(wire, deployment)
         )
+        if group["clientDialectId"] == CHAT:
+            gate_carried_reasoning(
+                request,
+                wire,
+                caps,
+                (
+                    self._deployments[key]
+                    for key in self._groups[group["groupId"]]["deploymentIds"]
+                    if not deployment.get("_custom")
+                ),
+            )
         request, losses = project_request(
             request,
             deployment,
@@ -3673,31 +4039,19 @@ class CompiledEngine:
             wire,
             caps,
             policy,
-            defaulted=defaulted,
             member_admission=own_wire["fidelityAdmission"],
-            preserved=preserved,
-            betas=betas,
+            search_scope=self._search_scope,
+            native_messages=native_messages,
+            # Every provider of the Group, not only those this call may use: a pin or
+            # missing key decides who serves the turn, not who issued its thinking.
+            messages_providers=frozenset(
+                self._deployments[key]["providerId"]
+                for key in self._groups[group["groupId"]]["deploymentIds"]
+            )
+            if native_messages and not deployment.get("_custom")
+            else frozenset(),
+            native_controls=native_controls,
         )
-        if deployment["operation"].get("requiresExplicitToolChoice") and request.get("tools"):
-            choice = request.get("toolChoice")
-            if (
-                choice is None
-                or choice == "auto"
-                or (
-                    is_object(choice)
-                    and choice.get("type") == "allowed_tools"
-                    and choice.get("mode") == "auto"
-                )
-            ):
-                raise FidelityError(
-                    [
-                        FidelityIssue(
-                            path="$.toolChoice",
-                            feature="Tool declarations require an explicit tool choice",
-                        )
-                    ],
-                    "request",
-                )
         tool_limit = deployment["operation"].get("maxToolDefinitions")
         if tool_limit is not None and len(request.get("tools") or []) > tool_limit:
             raise FidelityError(
@@ -3708,30 +4062,56 @@ class CompiledEngine:
                 ],
                 "request",
             )
-        admit_replay_capabilities(
-            request, deployment["operation"]["providerDialectId"], group["groupId"], caps
-        )
         required = required_input_capabilities(
             request, group["clientDialectId"], deployment["operation"]["providerDialectId"]
         )
-        admit_provider_state(
-            request,
-            deployment["operation"]["providerDialectId"],
-            deployment["providerId"],
-            deployment.get("trustedImplementationId"),
-        )
-        if request.get("stream"):
+        # A member without streaming cannot reach reasoning replay. Keep
+        # the delivery issue alongside the other unmet input requirements.
+        if request.get("stream") and "streaming.lifecycle" not in caps:
             required["streaming.lifecycle"] = "$.stream"
+        else:
+            admit_replay_capabilities(
+                request,
+                deployment["operation"]["providerDialectId"],
+                group["groupId"],
+                caps | _SIGNED_REPLAY_CAPABILITIES
+                if native_messages
+                and deployment.get("_custom")
+                and group["clientDialectId"]
+                == deployment["operation"]["providerDialectId"]
+                == MESSAGES
+                and any(
+                    thinking_label(cast(Json, item))
+                    for item in request.get("input", [])
+                    if isinstance(item, dict)
+                )
+                else caps,
+            )
+            admit_provider_state(
+                request,
+                deployment["operation"]["providerDialectId"],
+                deployment["providerId"],
+                deployment.get("trustedImplementationId"),
+            )
         try:
-            tool_capabilities, with_tools = required_tool_capabilities(
+            tool_capabilities = required_tool_capabilities(
                 request,
                 self.facts["toolFamilies"],
+                requires_explicit_choice=deployment["operation"].get(
+                    "requiresExplicitToolChoice", False
+                ),
                 capabilities=caps,
                 native_responses=group["clientDialectId"] == RESPONSES
                 and deployment["operation"]["providerDialectId"] == RESPONSES,
                 translated_search=translates_search(losses)
                 or (group["clientDialectId"] == GOOGLE and "tools.web-search" in caps),
             )
+            # A valid declaration first owes the host's required choice.
+            # Chat can carry a custom tool only after an approved conversion.
+            if deployment["operation"]["providerDialectId"] == CHAT:
+                for index, tool in enumerate(request.get("tools") or []):
+                    if tool["type"] == "custom":
+                        refuse(f"$.tools[{index}]", "unadmitted custom tool")
         except FidelityError as error:
             raise namespaces.caller_position(error, request.get("tools"))
         required.update(tool_capabilities)
@@ -3739,15 +4119,16 @@ class CompiledEngine:
         # `_admit` then judges the rest of the request without them.
         control_issues: list[FidelityIssue] = []
         control_losses: list[FidelityDegradation] = []
-        if _holds_classified_controls(deployment["operation"]):
-            control_issues, control_losses = self._classified_controls(
-                request, deployment, wire, own_wire, policy
-            )
+        control_issues, control_losses = self._classified_controls(
+            request, deployment, wire, own_wire, policy, group["clientDialectId"]
+        )
         if control_issues:
             raise namespaces.caller_position(
                 FidelityError(control_issues, "request"), request.get("tools")
             )
-        effort_loss = pin_tools_effort(request, deployment, own_wire, with_tools)
+        effort_loss = pin_tools_effort(
+            request, deployment, own_wire, "tools.function-roundtrip" in tool_capabilities
+        )
         if effort_loss is not None:
             admit_losses([effort_loss], policy)
             losses.append(effort_loss)
@@ -3759,21 +4140,40 @@ class CompiledEngine:
         seed_loss = omit_unsupported_seed(request, deployment, own_wire, policy)
         if seed_loss is not None:
             losses.append(seed_loss)
-        fmt = request.get("text", {}).get("format", {}) if request.get("text") else Json()
+        fmt = object_value(object_value(request.get("text")).get("format"))
         if deployment["operation"]["providerDialectId"] == CHAT and fmt.get("type") in {
             "json_object",
             "json_schema",
         }:
             required["output." + fmt["type"].replace("_", "-")] = "$.text.format"
+
+        def unsupported_feature(capability: str, path: str) -> str:
+            if capability == "tools.web-search":
+                return UNSUPPORTED_SEARCH
+            # An untyped file needs both image and file support. Report the
+            # failed requirement together with the carrier the caller sent.
+            if capability in {"input.image", "input.file"} and any(
+                ref["kind"] == "file" and ref["path"] == path + ".source"
+                for ref in file_references(request)
+            ):
+                return f"{capability} for a file reference"
+            return capability
+
         issues = [
             FidelityIssue(
                 path=path,
-                feature=UNSUPPORTED_SEARCH if capability == "tools.web-search" else capability,
+                feature=unsupported_feature(capability, path),
                 code=capability.replace(".", "-") + "-unsupported",
             )
             for capability, path in required.items()
             if capability not in caps
         ]
+        # Strict refuses a changed tool or dropped history at the Group. The
+        # member must accept the input and delivery before selecting an effort.
+        if any(issue.path == "$.stream" for issue in issues):
+            namespaces.admit(policy, group, own_wire)
+            admit_losses([loss for loss in losses if loss.path in {"$.tools", "$.input"}], policy)
+            raise namespaces.caller_position(FidelityError(issues, "request"), request.get("tools"))
         reasoning_losses = prepare_reasoning(
             request,
             own,
@@ -3782,11 +4182,10 @@ class CompiledEngine:
             self._behaviors,
             self._domains,
             policy,
-            defaulted=defaulted,
             custom_model=bool(deployment.get("_custom")),
         )
         losses.extend(reasoning_losses)
-        chat_echo_omitted = prepare_chat_history(request, group, wire)
+        chat_echo_omitted = prepare_chat_history(request, group, wire, policy)
         if apply_default and (
             (request.get("reasoning") or Json()).get("effort") != group_default
             or any(loss.path == "$.reasoning.effort" for loss in losses)
@@ -3815,6 +4214,10 @@ class CompiledEngine:
             )
         # A control best effort forwards unhonoured is reported after the reasoning losses.
         losses.extend(control_losses)
+        # The gateway reports tool deferral after reasoning and control losses.
+        # Projection checks it earlier, so move only that disclosure to the end.
+        if len(losses) > 1:
+            losses.sort(key=lambda loss: loss.path == "$.publicDialect.anthropicToolDeferral")
         if issues:
             raise namespaces.caller_position(FidelityError(issues, "request"), request.get("tools"))
         if group["clientDialectId"] == RESPONSES:
@@ -3831,14 +4234,12 @@ class CompiledEngine:
             and choice.get("name") not in tools
         ):
             refuse("$.toolChoice", "tool choice does not name a declared tool")
-        profile_id = protocol_profile(
+        profile_id = protocol_profile_id(
             self.facts, deployment["operation"]["providerDialectId"], deployment["providerId"]
-        )["id"]
+        )
         native_issues = native_admission_issues(
             request, deployment["operation"]["providerDialectId"], profile_id
         )
-        if defaulted:
-            _refuse_undefaulted(losses, group, deployment)
         admit_losses(losses, policy)
         decision = FidelityDecision(
             policy=policy,
@@ -3850,11 +4251,16 @@ class CompiledEngine:
         return request, decision, chat_echo_omitted
 
     def _classified_controls(
-        self, request: Json, deployment: Json, wire: Json, own: Json, policy: FidelityPolicy
+        self,
+        request: Json,
+        deployment: Json,
+        operation: Json,
+        own: Json,
+        policy: FidelityPolicy,
+        client: str,
     ) -> tuple[list[FidelityIssue], list[FidelityDegradation]]:
         """Classified controls on a route that binds them: honoured exactly, forwarded unhonoured
         at best effort with the member's own reviewed decision, or refused."""
-        operation = wire
         ceiling: list[Json] = operation.get("effectiveBehaviorBindings", [])
         selected = {binding["behaviorContractId"] for binding in ceiling}
         member = [
@@ -3868,27 +4274,51 @@ class CompiledEngine:
         )
         issues: list[FidelityIssue] = []
         losses: list[FidelityDegradation] = []
+        held = _held_classified_controls(deployment)
         for capability, (feature, path) in _requested_chat_controls(request).items():
+            if capability not in held:
+                continue
             code = _CONTROL_REPORT_CODES[capability]
+            shortfalls = _control_shortfalls(
+                capability, ceiling, member, self._behaviors, self._domains
+            )
+            schema_path = _SCHEMA_PATHS.get(client) if capability == "output.json-schema" else None
+            schema_loss = False
+            if schema_path:
+                delivery = _schema_delivery(
+                    request, client, deployment["operation"], exact=not shortfalls
+                )
+                if delivery == "strict":
+                    request["text"]["format"]["strict"] = True
+                elif delivery == "loss" and not shortfalls:
+                    schema_loss = True
+                    feature = "operational.json-schema-enforcement"
+                    path = "$.text.format.schema"
+                    shortfalls.append("domain-mismatch")
             decision = next(
                 (
                     candidate
                     for candidate in own["fidelityAdmission"].get("degradationDecisions", [])
                     if candidate.get("operationId") == operation["operationId"]
+                    and (
+                        not schema_loss
+                        or (
+                            candidate.get("degradationId") == "forward-unverified-json-schema"
+                            and candidate.get("clientDialectId") == client
+                        )
+                    )
                     and candidate["when"].get("semanticFeatureId") == feature
                     and candidate["when"].get("canonicalPath") == path
                     and candidate.get("semanticClass") == "operational"
                     and candidate["action"] == "forward_unhonoured"
                     and candidate["resultContract"].get("kind") == "reported-degradation"
                     and candidate["resultContract"].get("reportCode") == code
-                    and candidate in group_approvals
+                    and any(_same_rule(candidate, approval) for approval in group_approvals)
                     and candidate in member_approvals
                 ),
                 None,
             )
-            for shortfall in _control_shortfalls(
-                capability, ceiling, member, self._behaviors, self._domains
-            ):
+            for shortfall in shortfalls:
                 if shortfall == "domain-mismatch" and policy == "best_effort" and decision:
                     losses.append(
                         FidelityDegradation(
@@ -3903,17 +4333,67 @@ class CompiledEngine:
                         )
                     )
                     continue
+                if schema_loss:
+                    reason = (
+                        "This provider cannot guarantee this schema. Set additionalProperties "
+                        "to false and list every property in required on each object, or choose "
+                        "another provider."
+                    )
+                elif schema_path:
+                    reason = "Choose a provider that enforces JSON schemas or remove the schema."
+                elif shortfall == "domain-mismatch":
+                    reason = "The target requires an approved loss of this control guarantee."
+                else:
+                    reason = "This control has no reviewed exact authority."
                 issues.append(
                     FidelityIssue(
                         code=code,
-                        path=path,
-                        feature=capability,
-                        reason="The target requires an approved loss of this control guarantee."
-                        if shortfall == "domain-mismatch"
-                        else "This control has no reviewed exact authority.",
+                        path=schema_path or path,
+                        feature=reason if schema_path else capability,
+                        reason=reason,
                     )
                 )
+        fmt: Json = (request.get("text") or Json()).get("format") or Json()
+        if (
+            fmt.get("type") == "json_schema"
+            and "strict" not in fmt
+            and deployment["operation"]["providerDialectId"] == RESPONSES
+            and client != RESPONSES
+            and not _fits_strict_mode(fmt["schema"], "required", deployment["operation"])
+        ):
+            # A Responses host reads an omitted flag as true and refuses a schema that does
+            # not fit. No other client API means that by leaving the flag out.
+            fmt["strict"] = False
         return issues, losses
+
+    def _honouring_first(self, request: Json, members: list[Json], group: Json) -> list[Json]:
+        client = group["clientDialectId"]
+        text_format: Json = (request.get("text") or Json()).get("format") or Json()
+        schema = text_format.get("type") == "json_schema"
+        budget = (request.get("reasoning") or Json()).get("budgetTokens") is not None
+        echo = chat_member_keeps_echo(request, group)
+        detail = bool(image_detail_paths(request))
+        if not schema and not budget and not echo and not detail:
+            return members
+
+        def honoured(member: Json) -> tuple[bool, bool, bool, bool]:
+            wire = (member.get("native") or Json()).get("messagesWire") or Json()
+            return (
+                schema
+                and _schema_delivery(request, client, member["operation"], exact=True) != "loss"
+                and "operational.json-schema-format"
+                in _exact_control_features(
+                    member["operation"].get("effectiveBehaviorBindings", []),
+                    self._behaviors,
+                    self._domains,
+                ),
+                budget and wire.get("thinkingBudget") not in ("ignored", "absent"),
+                echo and member_slice(group, member)["providerDialectId"] == CHAT,
+                detail
+                and member_slice(group, member)["providerDialectId"] not in (MESSAGES, GOOGLE),
+            )
+
+        return sorted(members, key=honoured, reverse=True)
 
     async def _notify(self, event: Json) -> None:
         if self._observer is not None:
@@ -4123,9 +4603,9 @@ class CompiledEngine:
         identifier = deployment["deploymentId"]
         return {
             "originDeploymentId": identifier,
-            "providerProfileId": protocol_profile(
+            "providerProfileId": protocol_profile_id(
                 self.facts, operation["providerDialectId"], deployment["providerId"]
-            )["id"],
+            ),
             "provider": deployment["providerId"],
             "continuationDomain": operation.get("continuationDomainId", identifier),
             "model": deployment["upstreamModelId"],
@@ -4161,14 +4641,12 @@ class CompiledEngine:
                 "PreviousResponseNotFound", "stored response belongs to another provider account"
             )
         request = copy.deepcopy(request)
-        operation = next(
-            entry
+        # Hosted declarations replay canonical history. Their previous operation
+        # may belong to another API and need not exist on this turn's deployment.
+        if stored.provider_response_id is not None and any(
+            entry["operationId"] == stored.operation_id
+            and entry["continuationPolicyId"] == "preserve-provider-state"
             for entry in deployment["operations"]
-            if entry["operationId"] == stored.operation_id
-        )
-        if (
-            operation["continuationPolicyId"] == "preserve-provider-state"
-            and stored.provider_response_id is not None
         ):
             request["previousResponseId"] = stored.provider_response_id
         else:
@@ -4184,9 +4662,14 @@ class CompiledEngine:
         )
         return request, stored, reservation
 
-    def _lease_ttl(self, operation: Json) -> float:
-        retention = operation.get("replayRetentionMs")
-        return self._ttl if retention is None else min(self._ttl, retention / 1000)
+    def _lease_ttl(self, group: Json) -> float:
+        # Stored before the turn that replays it picks a member, so the shortest applies.
+        retentions = [
+            wire["replayRetentionMs"] / 1000
+            for wire in group["operations"]
+            if wire.get("replayRetentionMs") is not None
+        ]
+        return min([self._ttl, *retentions])
 
     async def _persist_calls(
         self, request: Json, calls: list[Json], attempt: _PreparedAttempt
@@ -4195,7 +4678,7 @@ class CompiledEngine:
             return False
         deployment = attempt.deployment
         assert attempt.account_digest is not None
-        expiration = self._now() + self._lease_ttl(deployment["operation"])
+        expiration = self._now() + attempt.lease_ttl
         target = self._continuation_target(deployment)
         replay = [
             {key: item[key] for key in ("type", "callId", "name", "arguments", "providerState")}
@@ -4236,13 +4719,21 @@ class CompiledEngine:
         chat_lane: bool = False,
         retain_tool_leases: bool = False,
     ) -> None:
-        if response.status not in {"completed", "incomplete"}:
+        # Anthropic requires a turn that never matched its schema to stay out of the history.
+        if response.status not in {"completed", "incomplete"} or (
+            is_schema_failure(response)
+            and not reports_failure(getattr(response, "_fidelity", None))
+        ):
             return
         deployment = attempt.deployment
         assert attempt.account_digest is not None
         created_at = int(self._now() * 1000)
         expiration = created_at / 1000 + self._ttl
-        output: list[Json] = [dict(item) for item in response.output]
+        output: list[Json] = (
+            []
+            if reports_failure(getattr(response, "_fidelity", None))
+            else [dict(item) for item in response.output]
+        )
         record: StoredContinuation | None = None
         if request.get("store") is not False and (
             not chat_lane or group["clientDialectId"] == RESPONSES
@@ -4277,7 +4768,9 @@ class CompiledEngine:
                 authority["nativeResponseId"] = response.provider_response_id
             else:
                 authority.update(
-                    continuationDomainId=single_wire_operation(root)["continuationDomainId"],
+                    continuationDomainId="+".join(
+                        wire["continuationDomainId"] for wire in root["operations"]
+                    ),
                     continuationPolicyId="canonical-history",
                 )
             wire = {
@@ -4334,10 +4827,9 @@ class CompiledEngine:
         # The first refusal from a member this call can dispatch to.
         ready_refusal: tuple[int, Exception] | None = None
         ready_groups: list[Json] = []
-        admitted_any = too_large = False
+        admitted_any = too_large = file_excluded = False
         for group in groups:
-            policy, defaulted = _route_fidelity(group, request, fidelity)
-            wire = single_wire_operation(group)
+            policy = requested_policy(request.get("fidelity"), fidelity)
             ready_ids: list[str] = []
             for member in self._address_members([group]):
                 try:
@@ -4345,10 +4837,9 @@ class CompiledEngine:
                         request,
                         member,
                         group,
-                        wire,
+                        member_slice(group, member),
                         policy,
                         preserved=native_preservation,
-                        defaulted=defaulted,
                     )
                 except (FidelityError, GatewayError) as error:
                     if not _admission_refusal(error):
@@ -4366,17 +4857,25 @@ class CompiledEngine:
                     too_large = True
                     continue
                 key = member["deploymentId"]
-                if (file_carriers is None or key in file_carriers) and self.deployment_ready(
-                    member
-                ):
-                    ready_ids.append(key)
+                if self.deployment_ready(member):
+                    if file_carriers is not None and key not in file_carriers:
+                        file_excluded = True
+                    else:
+                        ready_ids.append(key)
             if ready_ids:
                 ready_groups.append({**group, "deploymentIds": ready_ids})
         if not ready_groups:
             if too_large:
                 raise ResponseContinuationInputTooLargeError()
             if not admitted_any and refusal:
+                # Keep the first authored candidate. Within that Group,
+                # report the refusal of the first member this call can use.
+                if ready_refusal and ready_refusal[0] == refusal[0]:
+                    raise ready_refusal[1]
                 raise refusal[1]
+            # Ranking can leave an otherwise available file owner out.
+            if file_excluded:
+                refuse_file_route(request)
             # The members this call can dispatch to refused the request, so the
             # first of them answers for it, not the missing keys of the members
             # that admit it.
@@ -4431,7 +4930,13 @@ class CompiledEngine:
                 if key["type"] == "tool_call"
             }
             missing = any(key["callId"] not in held for key in lookup["keys"])
-            if missing and (leases or resume is not None or _hosted_replay_requires_lease(request)):
+            targets = [self._deployments[key] for group in groups for key in group["deploymentIds"]]
+            keyless_domains = self.facts["anthropic"]["keylessThinkingDomains"]
+            if missing and (
+                leases
+                or resume is not None
+                or _hosted_replay_requires_lease(request, targets, keyless_domains)
+            ):
                 refuse(
                     "$.input",
                     "no owned continuation lease for the hosted model",
@@ -4477,14 +4982,16 @@ class CompiledEngine:
             )
         groups = [self._capability_group(group, request, model_group, affinity) for group in groups]
         file_carriers = bind_file_references(
-            request, self._reachable_groups(groups), self._deployments, affinity
+            request,
+            self._reachable_groups(groups),
+            self._deployments,
+            affinity,
+            self.deployment_ready,
         )
-        ranking_request = request
-        if fidelity is not None:
-            ranking_request = {
-                **request,
-                "fidelity": requested_policy(request.get("fidelity"), fidelity, fidelity),
-            }
+        ranking_request = {
+            **request,
+            "fidelity": requested_policy(request.get("fidelity"), fidelity),
+        }
         groups = self._rank(
             groups,
             model_group,
@@ -4566,17 +5073,18 @@ class CompiledEngine:
                 # As in TypeScript, only a resolved lease pins; unleased tool results are fitted.
                 if affinity is None and not native_preservation:
                     policy: FidelityPolicy
-                    policy, defaulted = _route_fidelity(group, request, fidelity)
-                    wire = single_wire_operation(group)
+                    policy = requested_policy(request.get("fidelity"), fidelity)
 
                     def admits(member: Json) -> bool:
                         try:
-                            self._admit(request, member, group, wire, policy, defaulted=defaulted)
+                            self._admit(request, member, group, member_slice(group, member), policy)
                             return True
                         except FidelityError:
                             return False
 
                     prefer_context_fits(request, members, admits)
+                    if policy == "best_effort":
+                        members = self._honouring_first(request, members, group)
                 # A follow-up retries a deployment in place under its strategy's policy.
                 retry_policy: Json | None = (
                     group.get("routingStrategy", {}).get("followUpRetry") if follow_up else None
@@ -4618,7 +5126,9 @@ class CompiledEngine:
                                     remaining_ms=(
                                         None if deadline is None else deadline.remaining_ms()
                                     ),
-                                    failure=self._retry_failure(attempts.last_error, member),
+                                    failure=self._retry_failure(
+                                        attempts.last_error, member, request
+                                    ),
                                 )
                             )
                             if wait is None:
@@ -4634,14 +5144,14 @@ class CompiledEngine:
 
         return candidates()
 
-    def _retry_failure(self, error: Exception, deployment: Json) -> RetryFailure:
+    def _retry_failure(self, error: Exception, deployment: Json, request: Json) -> RetryFailure:
         """What the follow-up retry decision reads from one failed native call."""
         data = getattr(error, "data", None)
         if isinstance(data, AllRoutesFailedErrorData) and data.attempts:
             data = data.attempts[-1].error
         provider = data if isinstance(data, ProviderErrorData) else None
         return RetryFailure(
-            failure_class=self._failure(error, deployment),
+            failure_class=self._failure(error, deployment, request),
             status_code=provider.status_code if provider else None,
             subkind=getattr(data, "subkind", None),
             credential_fault=bool(provider and provider.credential_fault),
@@ -4654,16 +5164,30 @@ class CompiledEngine:
         beside Vertex). Each host refuses the other's signature, and such a Group retries
         that refusal on a member of another domain."""
         approved = self._groups.get(group["groupId"], group)
-        operation = single_wire_operation(approved)
-        if not mixes_continuation_domains(operation["providerDialectId"]):
-            return False
-        domains = {
-            native.get("continuationDomainId")
-            for key in approved["deploymentIds"]
-            for native in self._deployments[key]["operations"]
-            if native["operationId"] == operation["operationId"]
-        }
-        return len(domains) > 1
+        natives = [
+            deployment_operation(self._deployments[key]) for key in approved["deploymentIds"]
+        ]
+        return any(
+            mixes_continuation_domains(wire["providerDialectId"])
+            and len(
+                {
+                    native.get("continuationDomainId")
+                    for native in natives
+                    if native["providerDialectId"] == wire["providerDialectId"]
+                }
+            )
+            > 1
+            for wire in approved["operations"]
+        )
+
+    def _chat_wire_host(self, deployment: Json) -> Json | None:
+        if deployment["operation"]["providerDialectId"] != CHAT:
+            return None
+        # Bedrock Runtime and Mantle share a provider ID. Only Mantle owns the
+        # compatible host's instruction role and reasoning replay field.
+        if not self._on_compatible_host_origin(deployment, CHAT):
+            return {}
+        return chat_wire_host(self.facts, deployment["providerId"])
 
     def _chat_cache_host(self, deployment: Json) -> Json:
         if deployment["operation"]["providerDialectId"] != CHAT or not reviewed_chat_implementation(
@@ -4702,6 +5226,7 @@ class CompiledEngine:
                 {k: v for k, v in request.items() if not k.startswith("_")},
                 decision.policy,
                 converse_host.converse_wire(deployment.get("native")),
+                flat_chat=chat_lane,
             )
             return self._projected(analysis, decision, group)
         identity = (deployment["deploymentId"], dialect)
@@ -4731,9 +5256,7 @@ class CompiledEngine:
                 ),
                 prompt_cache_placement="caller" if dialect == MESSAGES else None,
                 # Analysed with the host wire the dispatched request is encoded with.
-                chat_host=chat_wire_host(self.facts, deployment["providerId"])
-                if dialect == CHAT
-                else None,
+                chat_host=self._chat_wire_host(deployment),
                 # A beta the host answers with a 400 is unsupported here: a Group routes around it.
                 refused_betas=refused_betas(deployment),
             )
@@ -4746,7 +5269,7 @@ class CompiledEngine:
             image_url_requires_fetch=lambda url: provider_file_url_owner(url) is None,
         )
         analysis = (
-            _cohere_analysis(
+            cohere_codec.analysis(
                 {k: v for k, v in request.items() if not k.startswith("_")}, decision.policy
             )
             if dialect == COHERE
@@ -4761,6 +5284,8 @@ class CompiledEngine:
                 flat_chat=chat_lane,
                 native_messages=native_messages,
                 native_betas=native_betas,
+                count_tokens=bool(deployment.get("_countTokens")),
+                custom_names=request.get("_customToolNames", ()),
             )
         )
         return self._projected(analysis, decision, group)
@@ -4782,9 +5307,8 @@ class CompiledEngine:
                 rule["resultContract"]["reportCode"] == loss.code
                 and rule["when"]["canonicalPath"] in (loss.path, *(loss.related_paths or []))
                 and rule["action"] == loss.action
-                for rule in single_wire_operation(group)["fidelityAdmission"][
-                    "degradationDecisions"
-                ]
+                for wire in group["operations"]
+                for rule in wire["fidelityAdmission"]["degradationDecisions"]
             ):
                 refuse(loss.path, loss.feature, loss.code)
 
@@ -4798,8 +5322,13 @@ class CompiledEngine:
                     result.append(value)
             return result
 
-        losses = unique([*decision.degradations, *projected.degradations])
-        issues = unique([*(decision.issues or []), *(projected.issues or [])])
+        # A group may already have reported the same adjustment that the
+        # codec sees. Keep the caller-facing entry for each code and path.
+        changes: dict[tuple[str, str], FidelityDegradation] = {}
+        for loss in [*decision.degradations, *projected.degradations]:
+            changes.setdefault((loss.code, loss.path), loss)
+        losses = list(changes.values())
+        issues = unique([*(projected.issues or []), *(decision.issues or [])])
         return FidelityDecision(
             policy=decision.policy,
             provider_profile_id=decision.provider_profile_id,
@@ -4820,10 +5349,20 @@ class CompiledEngine:
         *,
         chat_lane: bool,
         stream: bool,
-        defaulted: bool = False,
-        fixed_degradations: tuple[tuple[str, str, str], ...] | None = None,
+        fixed_degradations: tuple[tuple[str, str], ...] | None = None,
     ) -> _PreparedAttempt:
-        wire = single_wire_operation(group)
+        if (
+            not deployment.get("_countTokens")
+            and deployment.get("_providerHosted")
+            and not self._passthrough
+            and deployment["operation"]["providerDialectId"] == MESSAGES
+            and request.get("maxOutputTokens") is None
+            and deployment["limits"].get("maxOutputTokens") is None
+        ):
+            raise GatewayError(
+                "BadRequest", "Messages needs max_tokens on this call or a declared output limit"
+            )
+        wire = member_slice(group, deployment)
         native_messages = admit_native_messages(
             value,
             deployment,
@@ -4839,9 +5378,29 @@ class CompiledEngine:
             wire,
             policy,
             preserved=native_request_preservation(value) is not None,
-            defaulted=defaulted,
-            betas=requested_messages_betas(value),
+            native_messages=native_messages,
+            native_controls=native_messages_controls(value),
         )
+        # The canonical tool omits the version. Only the original Messages
+        # declaration can show that the basic search tool went through unchanged.
+        if (
+            native_messages
+            and deployment.get("_providerHosted")
+            and deployment["operation"]["providerDialectId"] == MESSAGES
+            and any(tool.get("type") == "web_search" for tool in request.get("tools", []))
+            and (snapshot := native_messages_snapshot(value)) is not None
+            and any(tool.get("type") == MESSAGES_SEARCH_TOOL for tool in snapshot.get("tools", []))
+        ):
+            decision.degradations[:] = [
+                loss
+                for loss in decision.degradations
+                if loss.path != "$.tools"
+                or loss.code != "provider.degradation.hosted_web_search_translated"
+            ]
+        if deployment["operation"]["providerDialectId"] == MESSAGES and translates_search(
+            decision.degradations, include_history=True
+        ):
+            admit_messages_rewrite(value)
         native_fallback = await self._native_fallback(value, request, deployment, group)
         if native_fallback is not None and decision.degradations:
             refuse("$.fallbacks", "protected native fallback requires unmodified primary controls")
@@ -4862,10 +5421,13 @@ class CompiledEngine:
                     "conflicts with its tool admission",
                 )
             admitted.setdefault("reasoning", {})["effort"] = selected_effort
+            # Recheck the router's effort under the same member approvals
+            # as the original request. The Group may include other hosts' pins.
+            own = _scoped_group(group, deployment)
             selected_losses = prepare_reasoning(
                 admitted,
-                group,
-                wire,
+                own,
+                member_slice(own, deployment),
                 deployment,
                 self._behaviors,
                 self._domains,
@@ -4919,26 +5481,7 @@ class CompiledEngine:
             group=_scoped_group(group, deployment),
             native_betas=native_messages_betas(value) if refused_betas(deployment) else (),
         )
-        if native_messages and deployment["operation"]["providerDialectId"] != MESSAGES:
-            # Cross-dialect Messages reports name the caller's cache_control field,
-            # not the internal breakpoint the target codec sees after decoding.
-            for index, loss in enumerate(decision.degradations):
-                if loss.source == "prompt_cache.breakpoint" and loss.action == "omit":
-                    decision.degradations[index] = FidelityDegradation(
-                        code=loss.code,
-                        path=loss.path,
-                        feature="Anthropic prompt-cache breakpoint",
-                        action=loss.action,
-                        source="anthropic.messages.cache_control",
-                        target="provider_default",
-                        reason=(
-                            "The target dialect has no per-block cache breakpoint, "
-                            "so the caller-chosen boundaries are not forwarded."
-                        ),
-                    )
-        if defaulted:
-            _refuse_undefaulted(decision.degradations, group, deployment)
-        # A retry or fallback serves only the degradations the first admitted attempt reported.
+        # A retry or fallback loses only what the first admitted attempt lost.
         # It is compared on the final projection, before any caller hook sees it.
         if (
             fixed_degradations is not None
@@ -4978,7 +5521,7 @@ class CompiledEngine:
                 fidelity=decision.policy,
                 responses_cache_policy=self._responses_cache_policy(deployment),
                 prompt_cache_placement="caller" if group["clientDialectId"] == MESSAGES else None,
-                chat_host=chat_wire_host(self.facts, deployment["providerId"]),
+                chat_host=self._chat_wire_host(deployment),
             ),
             options,
             opened,
@@ -4993,12 +5536,22 @@ class CompiledEngine:
                 body,
                 stream=stream,
                 stop_emulated=emulates_stop_sequences(deployment["operation"]),
+                replay_types=(
+                    NATIVE_REPLAY_STATE_TYPES.get(wire["continuationDomainId"], ())
+                    if any(
+                        loss.target == "provider_history_without_reasoning"
+                        and loss.action == "omit"
+                        for loss in decision.degradations
+                    )
+                    else None
+                ),
             )
         )
         if native_body is not None:
             # The native body may omit the required upstream maximum. Reuse the
             # same admitted ceiling resolved by the canonical encoder.
-            native_body.setdefault("max_tokens", body["max_tokens"])
+            if "max_tokens" in body:
+                native_body.setdefault("max_tokens", body["max_tokens"])
             body = self._resolve_secrets(native_body, options, opened)
         if dialect == RESPONSES and (
             deployment.get("_custom") or group["clientDialectId"] != RESPONSES
@@ -5044,6 +5597,7 @@ class CompiledEngine:
             request_betas=request_betas,
             cache_headers=cache_headers,
             preservation=preservation,
+            lease_ttl=self._lease_ttl(group),
             native_fallback=native_fallback,
             stop_sequences=stop_sequences(request)
             if emulates_stop_sequences(deployment["operation"])
@@ -5053,9 +5607,10 @@ class CompiledEngine:
     async def _native_fallback(
         self, value: Any, request: Json, deployment: Json, group: Json
     ) -> NativeFallback | None:
-        body = native_messages_snapshot(value)
-        if body is None:
+        sent = native_messages_snapshot(value)
+        if sent is None:
             return None
+        body = asked_messages_body(sent)
         selected = body.get("fallbacks")
         kind = (
             "credit"
@@ -5066,6 +5621,7 @@ class CompiledEngine:
             return None
         if deployment.get("_custom") or deployment["operation"]["providerDialectId"] != MESSAGES:
             refuse("$.fallbacks", "provider-managed fallback requires a compiled native target")
+        wire = member_slice(group, deployment)
         # The provider applies a stop to whichever model serves, and a model whose host matches
         # one in its reasoning ends the answer there; a delegated reply is published as the
         # provider sent it, so the Router cannot cut it instead. A named chain keeps the stop
@@ -5099,16 +5655,13 @@ class CompiledEngine:
         # refused only when no member offers it.
         if kind == "default" and any(
             "routing.provider-managed-fallback.default" not in self._capabilities(operation, {})
-            for operation in (single_wire_operation(group), deployment["operation"])
+            for operation in (wire, deployment["operation"])
         ):
             refuse(
                 "$.fallbacks", "provider-managed default policy is not reviewed for this dispatch"
             )
         offered = authority_targets(deployment["operation"], self._behaviors, self._domains)
-        allowed = (
-            authority_targets(single_wire_operation(group), self._behaviors, self._domains)
-            & offered
-        )
+        allowed = authority_targets(wire, self._behaviors, self._domains) & offered
         targets: list[Json] = []
         seen = {deployment["upstreamModelId"]}
         named_targets: list[Json] = selected if is_array(selected) else []
@@ -5172,16 +5725,22 @@ class CompiledEngine:
                 refuse(path + ".model", "this member does not offer the native fallback target")
             candidates: dict[str, tuple[Json, Json]] = {}
             for candidate_group in self._groups.values():
-                operation = single_wire_operation(candidate_group)
                 if not candidate_group["enabled"] or candidate_group["clientDialectId"] != MESSAGES:
                     continue
-                if any(
-                    operation.get(key) != single_wire_operation(group).get(key)
+                operation = next(
+                    (
+                        slice
+                        for slice in candidate_group["operations"]
+                        if slice["providerDialectId"] == wire["providerDialectId"]
+                    ),
+                    None,
+                )
+                if operation is None or any(
+                    operation.get(key) != wire.get(key)
                     for key in (
                         "nativeOperationId",
                         "requestContractId",
                         "replayContractId",
-                        "providerDialectId",
                     )
                 ):
                     continue
@@ -5198,6 +5757,7 @@ class CompiledEngine:
                             item
                             for item in candidate["operations"]
                             if item["operationId"] == operation["operationId"]
+                            and item["providerDialectId"] == operation["providerDialectId"]
                         ),
                         None,
                     )
@@ -5270,7 +5830,7 @@ class CompiledEngine:
             if effective_body.pop("speed", "standard") != "standard":
                 refuse(path + ".speed", "effective fallback speed lacks installed capability")
             effective = messages_request(effective_body)
-            candidate_wire = single_wire_operation(candidate_group)
+            candidate_wire = member_slice(candidate_group, candidate)
             caps = self._member_capabilities(candidate_wire, candidate)
             admit_native_messages(effective, candidate, caps)
             admitted, decision, _ = self._admit(
@@ -5293,7 +5853,7 @@ class CompiledEngine:
             encode_request(admitted, candidate, self.facts, stream=False, fidelity="strict")
             targets.append(candidate)
         plan = NativeFallback(
-            body,
+            sent,
             deployment,
             targets,
             kind,
@@ -5302,7 +5862,7 @@ class CompiledEngine:
             request["model"],
             self.authority["contentDigest"],
             self._now,
-            self._lease_ttl(deployment["operation"]),
+            self._lease_ttl(group),
             self._continuation_target,
         )
         await plan.admit_history()
@@ -5316,7 +5876,7 @@ class CompiledEngine:
         """Admit a Messages count without generation, retries, or continuation writes."""
         options = _call_options(options, self._default_providers)
         original = inline_data_urls(request_dict(value))
-        host = self._request_host(original["model"], MESSAGES, options)
+        host = self._request_host(original, MESSAGES, options, count=True)
         return await host._count_tokens(value, options, original)
 
     async def _count_tokens(
@@ -5344,12 +5904,16 @@ class CompiledEngine:
                 qualifying = {group["groupId"] for group in self._rank(groups, model_group)}
                 groups = [group for group in groups if group["groupId"] in qualifying]
             carriers = bind_file_references(
-                original, self._reachable_groups(groups), self._deployments, None
+                original,
+                self._reachable_groups(groups),
+                self._deployments,
+                None,
+                self.deployment_ready,
             )
             issues: list[FidelityIssue] = []
             accounts: AccountCache = {}
             for group in groups:
-                policy, defaulted = _route_fidelity(group, original, options.fidelity)
+                policy = requested_policy(original.get("fidelity"), options.fidelity)
                 for key in group["deploymentIds"]:
                     member = self._deployments[key]
                     if (
@@ -5358,17 +5922,8 @@ class CompiledEngine:
                         and key not in carriers
                     ):
                         continue
-                    operation = next(
-                        (
-                            row
-                            for row in member["operations"]
-                            if row["operationId"] == single_wire_operation(group)["operationId"]
-                        ),
-                        None,
-                    )
-                    if operation is None:
-                        continue
-                    deployment = {**member, "operation": operation}
+                    operation = deployment_operation(member)
+                    deployment: Json = {**member, "operation": operation, "_countTokens": True}
                     native = native_messages_snapshot(value)
                     if operation["providerDialectId"] == MESSAGES and native is not None:
                         for field in ("fallbacks", "fallback_credit_token"):
@@ -5387,7 +5942,6 @@ class CompiledEngine:
                             options,
                             chat_lane=False,
                             stream=False,
-                            defaulted=defaulted,
                         )
                     except FidelityError as error:
                         issues.extend(error.issues)
@@ -5396,7 +5950,7 @@ class CompiledEngine:
                     report = (
                         decision
                         if (
-                            (not defaulted and policy == "best_effort")
+                            policy == "best_effort"
                             or decision.fidelity != "native"
                             or decision.degradations
                             or decision.issues
@@ -5445,6 +5999,7 @@ class CompiledEngine:
                                 }
                             }
                             field = "totalTokens"
+                        deadline.check(deployment["providerId"], deployment["upstreamModelId"])
                         with self._preservation_permit(attempt.preservation) as permit:
                             response = await send_json(
                                 self._client,
@@ -5512,10 +6067,10 @@ class CompiledEngine:
         options = _call_options(options, self._default_providers)
         original = inline_data_urls(request_dict(value))
         self._refuse_background(original)
-        if original.get("candidateCount", 1) != 1:
+        if original.get("candidateCount") not in (None, 1):
             refuse("$.candidateCount", "A single-response operation requires one candidate")
         deadline = deadline or CallDeadline(options.timeout_ms, options.cancel)
-        host = self._request_host(original.get("model", ""), next(iter(dialects), ""), options)
+        host = self._request_host(original, next(iter(dialects), ""), options)
 
         async def receive() -> CanonicalResponse:
             async with closing_stream(
@@ -5534,17 +6089,18 @@ class CompiledEngine:
         *,
         dialects: tuple[str, ...] = (RESPONSES, CHAT, MESSAGES, GOOGLE),
         commits_public_output: Callable[[Json], bool] | None = None,
-        stream_projection: Callable[[], Callable[[CanonicalStreamEvent], list[Any]]] | None = None,
+        stream_projection: Callable[[str], Callable[[CanonicalStreamEvent], list[Any]]]
+        | None = None,
         chat_lane: bool = False,
     ) -> AsyncIterator[CanonicalStreamEvent]:
         options = _call_options(options, self._default_providers)
         source = inline_data_urls(request_dict(value))
         original = {**source, "stream": True}
         self._refuse_background(original)
-        if original.get("candidateCount", 1) != 1:
+        if original.get("candidateCount") not in (None, 1):
             refuse("$.candidateCount", "A single-response operation requires one candidate")
         deadline = CallDeadline(options.timeout_ms, options.cancel)
-        host = self._request_host(source.get("model", ""), next(iter(dialects), ""), options)
+        host = self._request_host(source, next(iter(dialects), ""), options)
         async with closing_stream(
             host._execute(
                 value,
@@ -5571,14 +6127,14 @@ class CompiledEngine:
         options: CallOptions,
         dialect: str,
         *,
-        projection: Callable[[], Callable[[ModelStreamEvent], list[Json]]] | None = None,
+        projection: Callable[[str], Callable[[ModelStreamEvent], list[Json]]] | None = None,
     ) -> AsyncIterator[ModelInvocationResult | ModelStreamEvent]:
         """Serve an invocation whose results have zero, one, or multiple candidates."""
         options = _call_options(options, self._default_providers)
         original = inline_data_urls(request_dict(value))
         self._refuse_background(original)
         deadline = CallDeadline(options.timeout_ms, options.cancel)
-        host = self._request_host(original["model"], dialect, options)
+        host = self._request_host(original, dialect, options)
         async with closing_stream(
             host._execute(
                 value,
@@ -5639,13 +6195,13 @@ class CompiledEngine:
             if restored is not None:
                 refuse("$.input", "public tool custody is outside the selected route")
             return None, None, options
-        expires = self._now() + self._lease_ttl(single_wire_operation(group))
+        expires = self._now() + self._lease_ttl(group)
         ancestry: list[str] = []
         if restored is not None:
             expires = min(expires, restored.expires_at)
             ancestry = [*(restored.tool_custody or {}).get("ancestry", []), restored.response_id]
         custody = ToolCustody(
-            public_input,
+            comparable_history(public_input),
             request,
             dialects[0],
             self._owner,
@@ -5680,10 +6236,12 @@ class CompiledEngine:
         *,
         stream: bool,
         commits_public_output: Callable[[Json], bool] | None = None,
-        stream_projection: Callable[[], Callable[[CanonicalStreamEvent], list[Any]]] | None = None,
+        stream_projection: Callable[[str], Callable[[CanonicalStreamEvent], list[Any]]]
+        | None = None,
         chat_lane: bool = False,
         invocation: bool = False,
-        invocation_projection: Callable[[], Callable[[ModelStreamEvent], list[Json]]] | None = None,
+        invocation_projection: Callable[[str], Callable[[ModelStreamEvent], list[Json]]]
+        | None = None,
     ) -> AsyncGenerator[
         CanonicalResponse | CanonicalStreamEvent | ModelInvocationResult | ModelStreamEvent
     ]:
@@ -5708,7 +6266,7 @@ class CompiledEngine:
                 self.authority["contentDigest"],
                 self._store,
                 self._now,
-                options.fidelity or request.get("fidelity"),
+                requested_policy(request.get("fidelity"), options.fidelity),
             )
             if tool_resume is not None:
                 member = self._deployments.get(tool_resume.deployment_id)
@@ -5748,12 +6306,18 @@ class CompiledEngine:
                 if model_group is not None
                 else group.get("routingStrategy", {}).get("routingStrategyId")
             )
+            alternative = self._api_choices.get((request["model"], deployment["providerId"]))
             options.on_served(
                 Served(
                     provider=deployment["providerId"],
                     upstream_model=deployment["upstreamModelId"],
                     deployment=deployment["deploymentId"],
                     strategy=strategy,
+                    api_selection=(
+                        f"{alternative} because Messages requires an output limit"
+                        if alternative and self._without_limit is None
+                        else None
+                    ),
                 )
             )
 
@@ -5772,7 +6336,7 @@ class CompiledEngine:
         refused_storage = False
         # The first admitted attempt fixes the degradations the caller is told about; a retry or
         # fallback goes only to a member that reports exactly the same set.
-        degradation_set: tuple[tuple[str, str, str], ...] | None = None
+        degradation_set: tuple[tuple[str, str], ...] | None = None
         try:
             candidates = await self._candidates(
                 request,
@@ -5798,7 +6362,7 @@ class CompiledEngine:
                 route = _route_key(group)
                 if attempts.pending_wait_ms is not None:
                     await self._retry_wait(attempts, deployment, group, token, options, deadline)
-                policy, defaulted = _route_fidelity(group, request, options.fidelity)
+                policy = requested_policy(request.get("fidelity"), options.fidelity)
                 if large_stored_input and group["continuationPolicyId"] == "canonical-history":
                     refused_storage = True
                     continue
@@ -5811,9 +6375,8 @@ class CompiledEngine:
                         group,
                         policy,
                         options,
-                        chat_lane=chat_lane,
+                        chat_lane=chat_lane is True,
                         stream=stream,
-                        defaulted=defaulted,
                         fixed_degradations=degradation_set,
                     )
                 except _UnstableDegradationReport:
@@ -5829,8 +6392,14 @@ class CompiledEngine:
                     if refusal is None or position < refusal[0]:
                         refusal = position, error
                     continue
-                admitted, decision = attempt.admitted, attempt.decision
+                admitted = attempt.admitted
+                decision: FidelityDecision = attempt.decision
                 translate_search = translates_search(decision.degradations)
+                search_id = (
+                    search_ids(self._search_scope, deployment["deploymentId"], request.get("tools"))
+                    if translate_search and deployment["operation"]["providerDialectId"] == MESSAGES
+                    else None
+                )
                 if model_group is None and degradation_set is None:
                     degradation_set = _degradation_set(decision.degradations)
                 custody, custody_reservation, execution_options = await self._open_tool_custody(
@@ -5842,7 +6411,8 @@ class CompiledEngine:
                 omissions = {
                     rule["kind"]
                     for rule in contract.get("responseOutputOmissions", [])
-                    if custody is None
+                    # Custody replays a stream's own events, with the state it keeps taken out.
+                    if (custody is None or not stream)
                     and rule["providerDialectId"] == deployment["operation"]["providerDialectId"]
                 }
                 output_projection = (
@@ -5851,6 +6421,19 @@ class CompiledEngine:
                     )
                     if not chat_lane and not invocation and (omissions or attempt.chat_echo_omitted)
                     else None
+                )
+                # A caller on another API than the Messages wire serving this attempt.
+                translated = deployment["operation"]["providerDialectId"] == MESSAGES and (
+                    group["clientDialectId"] != MESSAGES or chat_lane
+                )
+                saw_call = False
+                # Types of the stream events nobody has named, as the provider wrote them.
+                unknown_events: list[str] = []
+                holds = stream and holds_completed_calls(
+                    group["clientDialectId"],
+                    request,
+                    deployment["operation"]["providerDialectId"],
+                    chat_lane=chat_lane,
                 )
                 deadline.check(deployment["providerId"], deployment["upstreamModelId"])
                 attempts.begin(route)
@@ -5864,10 +6447,11 @@ class CompiledEngine:
                         deployment["operation"]["providerDialectId"],
                         deployment["providerId"],
                         deployment["upstreamModelId"],
-                        chat_host=chat_wire_host(self.facts, deployment["providerId"]),
+                        chat_host=self._chat_wire_host(deployment),
                         exact_reasoning_aliases=_exact_reasoning_aliases(deployment),
                         serving_google=stream_projection is not None and not chat_lane,
                         translate_search=translate_search,
+                        search_id=search_id,
                         native_observer=attempt.native_fallback.observe_stream
                         if attempt.native_fallback is not None
                         else None,
@@ -5877,9 +6461,12 @@ class CompiledEngine:
                         self._custom_projection(admitted, deployment)
                     )
                     public_projection = (
-                        stream_projection() if stream_projection is not None else None
+                        stream_projection(deployment["providerId"])
+                        if stream_projection is not None
+                        else None
                     )
                 final_response: CanonicalResponse | None = None
+                refused_turn = False
                 completed_invocation: Json | None = None
                 attempt_error: Exception | None = None
                 provider_boundary = True
@@ -5892,7 +6479,7 @@ class CompiledEngine:
                         hosted_invocation = request["model"] in self._hosted_model_groups
                         dialect = deployment["operation"]["providerDialectId"]
                         provider, model = deployment["providerId"], deployment["upstreamModelId"]
-                        host = chat_wire_host(self.facts, provider)
+                        host = self._chat_wire_host(deployment)
                         if invocation_projection is not None:
                             model_stream = NativeModelStream(
                                 dialect,
@@ -5902,7 +6489,8 @@ class CompiledEngine:
                                 chat_host=host,
                                 exact_reasoning_aliases=_exact_reasoning_aliases(deployment),
                             )
-                            project = invocation_projection()
+                            project = invocation_projection(deployment["providerId"])
+                            held_packets = CompletedCallHold[ModelStreamEvent]()
                             observed: Json = {
                                 "responses": [],
                                 "coordinates": [],
@@ -5919,6 +6507,15 @@ class CompiledEngine:
                                 async for packet in packets:
                                     event = packet.model_copy(update={"fidelity": decision})
                                     inner = event.event
+                                    if isinstance(inner, CanonicalStreamEvent) and (
+                                        inner.type == "opaque"
+                                    ):
+                                        unknown_events.append(str(inner.native_type))
+                                    if isinstance(inner, CanonicalStreamEvent) and inner.item:
+                                        saw_call |= inner.item["type"] in {
+                                            "function_call",
+                                            "custom_tool_call",
+                                        }
                                     if (
                                         hosted_invocation
                                         and isinstance(inner, CanonicalStreamEvent)
@@ -5948,12 +6545,50 @@ class CompiledEngine:
                                     }:
                                         response = CanonicalResponse.model_validate(inner.response)
                                         self._validate_terminal(response)
-                                        if hosted_invocation:
-                                            provider_boundary = False
-                                            await self._persist(
-                                                request, response, attempt, group, chat_lane=True
+                                        if (
+                                            translated
+                                            and is_schema_failure(response)
+                                            and not saw_call
+                                            and not has_call(response)
+                                        ):
+                                            decision = failed_report(decision)
+                                            event = event.model_copy(update={"fidelity": decision})
+                                        elif translated and is_schema_failure(response):
+                                            await self._lifecycle(
+                                                "chunk",
+                                                deployment,
+                                                group,
+                                                token,
+                                                event=event.model_dump(
+                                                    by_alias=True, exclude_unset=True
+                                                ),
                                             )
-                                            provider_boundary = True
+                                            raise RefusedTurn(response)
+                                        if inner.type != "response.failed":
+                                            unusual = answer_report(
+                                                group["clientDialectId"],
+                                                dialect,
+                                                [response],
+                                                unknown_events=unknown_events,
+                                                # The first candidate's ending carries the usage
+                                                # of the whole call.
+                                                usage_reported=bool(event.response_index)
+                                                or response.usage is not None
+                                                or (event.invocation or Json()).get("usage")
+                                                is not None,
+                                            )
+                                            if unusual:
+                                                decision = unusual.on(decision)
+                                                event = event.model_copy(
+                                                    update={"fidelity": decision}
+                                                )
+                                                if options.on_response_projection_report:
+                                                    options.on_response_projection_report(decision)
+                                        provider_boundary = False
+                                        await self._persist(
+                                            request, response, attempt, group, chat_lane=True
+                                        )
+                                        provider_boundary = True
                                         if self._observer is not None:
                                             observed["responses"].append(
                                                 response.model_dump(
@@ -5991,10 +6626,16 @@ class CompiledEngine:
                                             )
                                     visible = project(public_event)
                                     setattr(event, "_public_events", visible)
+                                    provider_boundary = False
+                                    ready = held_packets.next(inner.type, event, holds=holds)
+                                    provider_boundary = True
+                                    if not ready:
+                                        continue
                                     committed = committed or bool(visible)
                                     if committed:
                                         announce(deployment, group)
-                                    yield event
+                                    for released in ready:
+                                        yield released
                             completed_invocation = observed
                         else:
                             raw = await self._send(attempt, execution_options, deadline, accounts)
@@ -6020,12 +6661,28 @@ class CompiledEngine:
                                 AttributeError,
                             ) as error:
                                 raise invalid_response(provider, model, error) from error
-                            if hosted_invocation:
-                                provider_boundary = False
-                                for response in result.responses:
-                                    await self._persist(
-                                        request, response, attempt, group, chat_lane=True
-                                    )
+                            for response in result.responses:
+                                if translated and is_schema_failure(response):
+                                    if has_call(response):
+                                        raise RefusedTurn(response)
+                                    decision = failed_report(decision)
+                            unusual = answer_report(
+                                group["clientDialectId"],
+                                dialect,
+                                result.responses,
+                                usage_reported=(result.invocation or Json()).get("usage")
+                                is not None
+                                or any(row.usage is not None for row in result.responses),
+                            )
+                            if unusual:
+                                decision = unusual.on(decision)
+                                if options.on_response_projection_report:
+                                    options.on_response_projection_report(decision)
+                            provider_boundary = False
+                            for response in result.responses:
+                                await self._persist(
+                                    request, response, attempt, group, chat_lane=True
+                                )
                             result = result.model_copy(
                                 update={
                                     "responses": [
@@ -6057,17 +6714,27 @@ class CompiledEngine:
                                 deployment["operation"]["providerDialectId"],
                                 deployment["providerId"],
                                 deployment["upstreamModelId"],
-                                chat_host=chat_wire_host(self.facts, deployment["providerId"]),
+                                chat_host=self._chat_wire_host(deployment),
                                 exact_reasoning_aliases=_exact_reasoning_aliases(deployment),
                                 translate_search=translate_search,
+                                search_id=search_id,
                             )
                             if attempt.stop_sequences:
                                 response = stopped_response(response, attempt.stop_sequences)
+                            # The public view below drops the native reason this reads.
+                            schema_failed = is_schema_failure(response)
+                            unusual = self._answer_report(response, deployment, group, attempt)
                             response = self._public_response(
                                 scrubbed_response(response, attempt.sensitive_values),
                                 deployment,
                                 group,
                             )
+                            if _hides_failed_response(group) and failed_without_answer(response):
+                                raise reported_failure(
+                                    deployment["providerId"],
+                                    deployment["upstreamModelId"],
+                                    response.error,
+                                )
                             if deployment["providerId"] == "xai":
                                 response = CanonicalResponse.model_validate(
                                     project_response_include(
@@ -6100,6 +6767,16 @@ class CompiledEngine:
                             raise invalid_response(
                                 deployment["providerId"], deployment["upstreamModelId"], error
                             ) from error
+                        if translated and schema_failed:
+                            if has_call(response):
+                                raise RefusedTurn(response)
+                            decision = failed_report(decision)
+                            if output_projection:
+                                output_projection.record(SCHEMA_FAILURE)
+                        if unusual:
+                            decision = unusual.on(decision)
+                            if output_projection:
+                                output_projection.add(unusual)
                         setattr(response, "_fidelity", decision)
                         provider_boundary = False
                         if isinstance(reservation, ResponseReservation):
@@ -6123,13 +6800,26 @@ class CompiledEngine:
                         if output_projection is not None:
                             committed = True
                             public_response = output_projection.response(public_response)
+                        setattr(
+                            public_response, "_messages_origin", messages_origin(deployment, group)
+                        )
                         await self._attempt_completed(
                             response, decision, deployment, group, token, started
                         )
                         announce(deployment, group)
+                        projected_report = (
+                            output_projection.report
+                            if output_projection is not None and output_projection.report
+                            else decision
+                            if reports_answer(decision)
+                            else None
+                        )
+                        if projected_report is not None and options.on_response_projection_report:
+                            options.on_response_projection_report(projected_report)
                         yield public_response
                         return
                     assert decoder is not None and projection is not None
+                    held_events = CompletedCallHold[CanonicalStreamEvent]()
                     native_events = self._stream_native(
                         attempt, execution_options, deadline, decoder, accounts
                     )
@@ -6137,12 +6827,24 @@ class CompiledEngine:
                         native_events = stopped_stream(native_events, attempt.stop_sequences)
                     async with closing_stream(native_events) as active_stream:
                         async for native_event in active_stream:
+                            if native_event["type"] == "opaque":
+                                unknown_events.append(native_event["nativeType"])
+                            if native_event["type"] == "response.output_item.added":
+                                saw_call |= native_event["item"]["type"] in {
+                                    "function_call",
+                                    "custom_tool_call",
+                                }
                             event = projection.project(native_event)
                             if event is None:
                                 continue
                             event = project_response_include(
                                 event, deployment["providerId"], admitted.get("include")
                             )
+                            failure = _stream_failure(event, deployment, group)
+                            if failure is not None and not committed:
+                                # A failure the provider reports before anything reached the
+                                # caller is not output, so retry and failover apply to it.
+                                raise failure
                             if event["type"] == "response.output_item.done" and event["item"][
                                 "type"
                             ] in {"function_call", "custom_tool_call"}:
@@ -6163,7 +6865,7 @@ class CompiledEngine:
                                     )
                                 )
                                 provider_boundary = True
-                            if event["type"] in {
+                            if failure is None and event["type"] in {
                                 "response.completed",
                                 "response.incomplete",
                                 "response.failed",
@@ -6175,9 +6877,42 @@ class CompiledEngine:
                                 self._validate_terminal(response)
                                 response = response.model_copy(update={"id": response_id})
                                 setattr(response, "_fidelity", decision)
+                                # Keep explicit nullable provider fields on the terminal event
+                                # just as on the opening event and buffered reply.
                                 event["response"] = response.model_dump(
-                                    by_alias=True, exclude_none=True
+                                    by_alias=True, exclude_unset=True
                                 )
+                                if (
+                                    translated
+                                    and is_schema_failure(response)
+                                    and not saw_call
+                                    and not has_call(response)
+                                ):
+                                    decision = failed_report(decision)
+                                    setattr(response, "_fidelity", decision)
+                                    if output_projection:
+                                        output_projection.record(SCHEMA_FAILURE)
+                                elif translated and is_schema_failure(response):
+                                    event["responseId"] = response_id
+                                    await self._lifecycle(
+                                        "chunk",
+                                        deployment,
+                                        group,
+                                        token,
+                                        event=_observed_event(
+                                            CanonicalStreamEvent.model_validate(event), decision
+                                        ),
+                                    )
+                                    raise RefusedTurn(response)
+                                if event["type"] != "response.failed" and (
+                                    unusual := self._answer_report(
+                                        response, deployment, group, attempt, unknown_events
+                                    )
+                                ):
+                                    decision = unusual.on(decision)
+                                    setattr(response, "_fidelity", decision)
+                                    if output_projection:
+                                        output_projection.add(unusual)
                                 if reservation is not None:
                                     reservation.check()
                                 deadline.check(
@@ -6205,11 +6940,8 @@ class CompiledEngine:
                                 event["response"]["id"] = response_id
                             projected = CanonicalStreamEvent.model_validate(event)
                             setattr(projected, "_fidelity", decision)
-                            if not committed and projected.type == "error":
-                                # A provider error event before anything reached the caller is the
-                                # provider's error, not output, so retry and failover apply to it.
-                                provider_boundary = True
-                                raise _pre_commit_stream_error(projected, deployment, group)
+                            if reports_answer(decision):
+                                setattr(projected, "_response_projection_report", decision)
                             if custody is not None:
                                 provider_boundary = False
                                 await self._lifecycle(
@@ -6217,17 +6949,7 @@ class CompiledEngine:
                                     deployment,
                                     group,
                                     token,
-                                    event={
-                                        "responseIndex": 0,
-                                        "inputIndex": 0,
-                                        "candidateIndex": 0,
-                                        "event": projected.model_dump(
-                                            by_alias=True, exclude_unset=True
-                                        ),
-                                        "fidelity": decision.model_dump(
-                                            by_alias=True, exclude_unset=True
-                                        ),
-                                    },
+                                    event=_observed_event(projected, decision),
                                 )
                                 custody.buffer(projected)
                                 if event["type"] not in {
@@ -6266,7 +6988,10 @@ class CompiledEngine:
                                     if output_projection
                                     else projected
                                 )
-                                if attempt.native_fallback is not None:
+                                if failure is not None:
+                                    # The exception below is the one error the caller gets.
+                                    public_events = []
+                                elif attempt.native_fallback is not None:
                                     public_events = attempt.native_fallback.drain(
                                         response_id,
                                         terminal=event["type"]
@@ -6282,52 +7007,32 @@ class CompiledEngine:
                                     )
                                 else:
                                     public_events = []
-                                committed = committed or bool(public_events)
                                 setattr(projected, "_public_events", public_events)
+                                commits = bool(public_events)
                             else:
-                                committed = (
+                                commits = (
                                     committed
                                     or commits_public_output is None
                                     or commits_public_output(event)
                                 )
+                            ready = held_events.next(projected.type, projected, holds=holds)
+                            committed = committed or (commits and bool(ready))
                             await self._lifecycle(
                                 "chunk",
                                 deployment,
                                 group,
                                 token,
-                                event={
-                                    "responseIndex": 0,
-                                    "inputIndex": 0,
-                                    "candidateIndex": 0,
-                                    "event": projected.model_dump(
-                                        by_alias=True, exclude_unset=True
-                                    ),
-                                    "fidelity": decision.model_dump(
-                                        by_alias=True, exclude_unset=True
-                                    ),
-                                },
+                                event=_observed_event(projected, decision),
                             )
                             if reservation is not None:
                                 reservation.check()
                             if committed:
                                 announce(deployment, group)
-                            yield projected
+                            for released in ready:
+                                yield released
                             provider_boundary = True
-                            if projected.type == "error":
-                                detail = projected.error or {}
-                                raise ServerError(
-                                    ProviderErrorData(
-                                        subkind="ServerError",
-                                        provider=deployment["providerId"],
-                                        model=deployment["upstreamModelId"],
-                                        message=detail.get("message", "provider response failed"),
-                                        **(
-                                            {"provider_code": detail["code"]}
-                                            if "code" in detail
-                                            else {}
-                                        ),
-                                    )
-                                )
+                            if failure is not None:
+                                raise failure
                 except asyncio.CancelledError:
                     # The budget ended this attempt; any other cancellation is not its failure.
                     if deadline.expired():
@@ -6339,9 +7044,34 @@ class CompiledEngine:
                                 attempt_error, deployment, group, token, started
                             )
                     raise
+                except RefusedTurn as refusal_of_turn:
+                    # The turn was billed and can fail the same way again, so it ends as served,
+                    # with its usage observed, and no other attempt follows.
+                    final_response, refused_turn = refusal_of_turn.response, True
                 except Exception as error:
+                    data = getattr(error, "data", None)
+                    if (
+                        deployment.get("_providerHosted")
+                        and not self._passthrough
+                        and isinstance(data, ProviderErrorData)
+                        and (
+                            data.provider_code == "model_not_found"
+                            or _matches_missing_model(data, original)
+                        )
+                    ):
+                        api = deployment["operation"]["providerDialectId"]
+                        error = materialize_router_error(
+                            data.model_copy(
+                                update={
+                                    "message": (
+                                        f"The provider refused this model on {api}. "
+                                        "Set protocol on the custom model to choose another API."
+                                    )
+                                }
+                            )
+                        )
                     error = admitted_error(error, decision if provider_boundary else None)
-                    if output_projection is not None and not provider_boundary:
+                    if (output_projection is not None or holds) and not provider_boundary:
                         # Reprojecting a provider result cannot start another paid attempt.
                         committed = True
                     if output_projection and output_projection.report and committed:
@@ -6354,7 +7084,9 @@ class CompiledEngine:
                     attempts.dispatched_failures.append((route, group["publicModelId"], error))
                     # A provider running its own fallback chain is not retried in place.
                     attempts.retry_in_place = attempt.native_fallback is None
-                    classification = self._failure(error, deployment if provider_boundary else None)
+                    classification = self._failure(
+                        error, deployment if provider_boundary else None, original
+                    )
                     attempts.last_failure = route
                     attempts.failures[route] = classification
                     data = getattr(error, "data", None)
@@ -6400,19 +7132,28 @@ class CompiledEngine:
                         await self._attempt_completed(
                             final_response, decision, deployment, group, token, started
                         )
+                    if refused_turn:
+                        failure = schema_failure_error()
+                        if output_projection is not None:
+                            failure.response_projection_report = output_projection.report
+                        raise failure
                     return
             if last:
-                raise self._with_earlier_failure(last, attempts) if model_group else last
+                raise self._with_earlier_failure(last, attempts, original) if model_group else last
             if refused_storage:
                 raise ResponseContinuationInputTooLargeError()
             if refusal:
+                # The walk already considered the configured members in order.
+                # A sibling without credentials cannot explain this refusal.
                 raise refusal[1]
             raise GatewayError("NotFound", "no enabled deployment has its required credentials")
         finally:
             if isinstance(reservation, ResponseReservation):
                 await reservation.release()
 
-    def _with_earlier_failure(self, error: Exception, attempts: _RouteAttempts) -> Exception:
+    def _with_earlier_failure(
+        self, error: Exception, attempts: _RouteAttempts, request: Json
+    ) -> Exception:
         """A later ModelGroup member's own failure, such as a provider 400, still decides
         the answer when it ends the walk; the earlier member's failure is reported beside
         it, not hidden. One of the same kind adds nothing the answer does not say."""
@@ -6431,7 +7172,11 @@ class CompiledEngine:
             or attempts.last_failure is None
             or attempts.failures.get(attempts.last_failure) not in attempts.fallback_classes
         )
-        if not ended or earlier is None or self._failure(earlier[1]) == self._failure(error):
+        if (
+            not ended
+            or earlier is None
+            or self._failure(earlier[1], request=request) == self._failure(error, request=request)
+        ):
             return error
         model, cause = earlier
         error.args = (f"{error}; an earlier model, {model}, failed first: {cause}", *error.args[1:])
@@ -6454,22 +7199,24 @@ class CompiledEngine:
     ) -> Json:
         if model_group is not None:
             return group
-        requested = {
-            "input." + capability
-            for part, _ in source_parts(request)
-            if not (
-                single_wire_operation(group)["providerDialectId"] == CHAT
-                and chat_inlined_text_file(part)
-            )
-            for capability in input_requirements(part)
-        }
-        admitted = self._capabilities(single_wire_operation(group), group)
+        # Each wire's own missing inputs: one that lacks none can serve the request here.
+        missing = [
+            {
+                "input." + capability
+                for part, _ in source_parts(request)
+                if not (wire["providerDialectId"] == CHAT and chat_inlined_text_file(part))
+                for capability in input_requirements(part)
+            }
+            - self._capabilities(wire, {})
+            for wire in group["operations"]
+        ]
+        unserved = set[str]().union(*missing) if all(missing) else set[str]()
         for route in group.get("routing", {}).get("capabilityRoutes", []):
             target = self._groups[route.get("targetGroupId") or route["groupId"]]
             if target["enabled"] and (
                 affinity is not None
                 and affinity in target["deploymentIds"]
-                or route.get("capabilityId") in requested - admitted
+                or route.get("capabilityId") in unserved
             ):
                 # The routed Group keeps the providers the request was confined to, and a
                 # pin that leaves it nothing names the providers that can serve the input.
@@ -6489,7 +7236,9 @@ class CompiledEngine:
         return group
 
     @staticmethod
-    def _failure(error: Exception, deployment: Json | None = None) -> str:
+    def _failure(
+        error: Exception, deployment: Json | None = None, request: Json | None = None
+    ) -> str:
         data = getattr(error, "data", None)
         if isinstance(data, AllRoutesFailedErrorData) and data.attempts:
             data = data.attempts[-1].error
@@ -6503,7 +7252,9 @@ class CompiledEngine:
         # A refused credential or account is the operator's to fix, and another
         # member's account may still serve.
         if isinstance(data, ProviderErrorData) and (
-            is_credential_fault(data) or data.status_code in {402, 412}
+            is_credential_fault(data)
+            or data.status_code in {402, 412}
+            or (request is not None and _can_fail_over_404(data, request, deployment))
         ):
             return "provider-unavailable"
         if isinstance(error, httpx2.TimeoutException) or subkind == "Timeout":
@@ -6556,6 +7307,7 @@ class CompiledEngine:
     def _public_stream_event(
         event: CanonicalStreamEvent, deployment: Json, group: Json
     ) -> CanonicalStreamEvent:
+        setattr(event, "_messages_origin", messages_origin(deployment, group))
         if (
             event.type in {"response.completed", "response.incomplete"}
             and event.response is not None
@@ -6583,6 +7335,25 @@ class CompiledEngine:
                     if key != "nativeReason"
                 }
             }
+        )
+
+    @staticmethod
+    def _answer_report(
+        response: CanonicalResponse,
+        deployment: Json,
+        group: Json,
+        attempt: _PreparedAttempt,
+        unknown_events: Sequence[str] = (),
+    ) -> AnswerReport:
+        # Claude's own fallback checks its answer whole, so nothing in it is unknown.
+        if attempt.native_fallback is not None:
+            return AnswerReport()
+        return answer_report(
+            group["clientDialectId"],
+            deployment["operation"]["providerDialectId"],
+            [response],
+            usage_reported=response.usage is not None,
+            unknown_events=unknown_events,
         )
 
     @staticmethod
@@ -6913,18 +7684,15 @@ class CompiledEngine:
                 timeout_ms=deadline.remaining_ms(),
                 native_request_preservation_permit=permit,
             )
-            # Converse's failed body is read bounded, so its response stays unread until then.
+            # Keep failed responses unread until their status-specific bound is known.
             dialect = deployment["operation"]["providerDialectId"]
-            # Converse's and Cohere's failed bodies are read bounded, so their responses
-            # stay unread until then.
-            bounded = dialect in (CONVERSE, COHERE)
             response = await send_json(
                 self._client,
                 self._url(attempt, False),
                 headers,
                 attempt.body,
                 context,
-                stream=bounded,
+                stream=True,
                 sign_request=attempt.signer,
                 isolated=attempt.federated,
             )
@@ -6936,11 +7704,10 @@ class CompiledEngine:
                         deployment["upstreamModelId"],
                         request_secrets(response.request.headers, attempt.sensitive_values),
                     )
-                if dialect == COHERE and not response.is_success:
+                if response.status_code == 404 or (dialect == COHERE and not response.is_success):
                     failed, complete = await bounded_failure(response)
                     self._http_error(failed, attempt, complete=complete)
-                if bounded:
-                    await read_response(response, context)
+                await read_response(response, context)
                 if not response.is_success:
                     self._http_error(response, attempt)
                 try:
@@ -7035,23 +7802,6 @@ __all__ = [
     "CustomModel",
     "LifecycleObserver",
 ]
-
-
-def _cohere_analysis(request: Json, policy: FidelityPolicy) -> Json:
-    """Cohere's own fidelity analysis, as its TypeScript client declares it."""
-    from tokedex.codecs import cohere
-
-    report = cohere.analyze_report(request, policy)
-    return {
-        "issues": [
-            issue.model_dump(by_alias=True, exclude_unset=True) for issue in report["issues"]
-        ],
-        "decision": fidelity_decision(cohere.PROFILE, report, policy).model_dump(
-            by_alias=True, exclude_unset=True
-        )
-        if report["fidelity"] != "unsupported"
-        else None,
-    }
 
 
 _EFFORT_ORDER = ("none", "minimal", "low", "medium", "high", "xhigh", "max")

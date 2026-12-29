@@ -38,10 +38,10 @@ async function writeCompiledStore(home: string): Promise<void> {
 }
 
 async function writeCompiledStoreDocuments(home: string): Promise<void> {
-  const { computeMasterKeyVerifier } = await import(new URL("../../../gateway/dist/auth/master-key.js", import.meta.url).href);
-  const { createFileDocumentPairStore } = await import(new URL("../../../gateway/dist/config/file-document-pair.js", import.meta.url).href);
-  const { createSplitConfigStore } = await import(new URL("../../../gateway/dist/config/split-store.js", import.meta.url).href);
-  const { createInstalledCompiledGatewayAuthority } = await import(new URL("../../../gateway/dist/compiled/installed-authority.js", import.meta.url).href);
+  const { computeMasterKeyVerifier } = await import("../../../gateway/src/auth/master-key.js");
+  const { createFileDocumentPairStore } = await import("../../../gateway/src/config/file-document-pair.js");
+  const { createSplitConfigStore } = await import("../../../gateway/src/config/split-store.js");
+  const { createInstalledCompiledGatewayAuthority } = await import("../../../gateway/src/compiled/installed-authority.js");
   const installed = createInstalledCompiledGatewayAuthority();
   // One frozen value shared by every reader of the installed authority; the store only serializes it.
   const generated = installed.initialAdminConfiguration;
@@ -51,8 +51,6 @@ async function writeCompiledStoreDocuments(home: string): Promise<void> {
 
       server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier(MASTER_KEY, { TOKEDEX_VERIFIER_ROOT: VERIFIER_ROOT }) },
     },
-    keys: {},
-
     catalogueAuthoring: COMPILED_GATEWAY_AUTHORING,
       compiledAuthoring: generated.compiledAuthoring,
     adminConfiguration: generated.adminConfiguration,

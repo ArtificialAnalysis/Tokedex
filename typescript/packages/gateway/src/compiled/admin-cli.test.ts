@@ -8,7 +8,7 @@ import { onTestFinished, test } from 'vitest';
 import { runBuiltCli } from './built-cli.fixtures.js';
 
 
-test('built administration help precedes store, environment and shared-backend initialization', async (t) => {
+test('built administration help precedes store, environment and shared-backend initialization', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'aa-admin-help-'));
   const invalidHome = join(dir, 'not-a-directory');
   await writeFile(invalidHome, 'unchanged');

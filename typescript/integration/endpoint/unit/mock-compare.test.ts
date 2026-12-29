@@ -2,7 +2,7 @@ import { fixtureValue } from "./fixture-values.ts";
 import assert from "node:assert/strict";
 import { access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { test } from "vitest";
 
 import { resolveScope, scopeStamp } from "../mock/scope.ts";

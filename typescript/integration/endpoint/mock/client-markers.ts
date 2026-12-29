@@ -3,9 +3,8 @@
  * from the harness's own scenario markers. These literals ship inside the
  * locked stirrup package (integration/endpoint/python/pyproject.toml pins
  * stirrup==0.2.0; the strings live in stirrup/prompts/message_summarizer.txt
- * and message_summarizer_bridge.txt) and inside the pinned Claude Code,
- * Codex and Copilot (clients/pins.json), so they change only with a deliberate dependency
- * bump - at which point the mock-classify tests fail loudly.
+ * and message_summarizer_bridge.txt). Historical recordings may also
+ * contain client-specific compaction markers.
  */
 
 export const STIRRUP_SUMMARIZER_MARKER =

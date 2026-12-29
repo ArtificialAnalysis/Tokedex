@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-tool-follow-up/google-history-in-instructions-strict",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "google/gemini-3.8-flash",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call it again."
+            }
+          ],
+          "instructions": [
+            {
+              "type": "custom_tool_call",
+              "id": "ctc_fixture",
+              "call_id": "call_fixture",
+              "name": "lookup",
+              "input": "text"
+            },
+            {
+              "type": "custom_tool_call_output",
+              "call_id": "call_fixture",
+              "output": "found"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.instructions[0]",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.instructions[0]",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "3bbcb4c0a0c4564bbc19420fc9ae7825e6c4331cc10661b927cc1c35085a0cf1"
+}

@@ -10,8 +10,8 @@ export const COOLDOWN = { cooldownMs: 30000, shared: { cooldownMs: 30000, minCon
 /** An invented catalogue as builds before ordered routing stored it: its multi-host Groups route least-busy. */
 export function leastBusyAuthoring(current: CompiledGatewayAuthoring, cooldown: object = COOLDOWN) {
   const unseal = ({ revision: _revision, contentDigest: _digest, ...body }: Record<string, unknown>) => body;
-  const routing = structuredClone(current.routingStrategyRegistry) as unknown as Record<string, unknown> & { strategies: Record<string, unknown>[] };
-  const modelGroups = structuredClone(current.modelGroupStrategyRegistry) as unknown as Record<string, unknown> & { strategies: Record<string, unknown>[] };
+  const routing = structuredClone(current.routingStrategyRegistry) as Record<string, unknown> & { strategies: Record<string, unknown>[] };
+  const modelGroups = structuredClone(current.modelGroupStrategyRegistry) as Record<string, unknown> & { strategies: Record<string, unknown>[] };
   routing.strategies = [...routing.strategies.filter((entry) => entry['routingStrategyId'] !== 'routing.ordered.v1'), {
     cooldown, fallbackEligibleFailureClasses: FAILURE_CLASSES, maximumNativeAttempts: 2,
     routingStrategyId: 'routing.least-busy.v1', routingStrategyVersion: '1.0.0', withinGroupRetryableFailureClasses: FAILURE_CLASSES,
@@ -97,7 +97,7 @@ export function forwardedForcedChoiceAuthoring(current: CompiledGatewayAuthoring
  * builds before the rename stored it.
  */
 export function measuredSpeedAuthoring(current: CompiledGatewayAuthoring, names: readonly string[]): CompiledGatewayAuthoring {
-  const { revision: _revision, contentDigest: _digest, ...metadata } = structuredClone(current.modelMetadata) as unknown as Record<string, unknown> & { models: { variants: Record<string, unknown>[] }[] };
+  const { revision: _revision, contentDigest: _digest, ...metadata } = structuredClone(current.modelMetadata) as Record<string, unknown> & { models: { variants: Record<string, unknown>[] }[] };
   for (const variant of metadata.models.flatMap((model) => model.variants)) for (const name of names) variant[name] = 100;
-  return { ...current, modelMetadata: sealArtifact('model-metadata.v3', metadata as never) } as unknown as CompiledGatewayAuthoring;
+  return { ...current, modelMetadata: sealArtifact('model-metadata.v3', metadata as never) };
 }

@@ -28,6 +28,7 @@
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "openai-responses--chat-latest--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"openai:responses\"}",
           "x-tokedex-model": "chat-latest",
           "x-tokedex-provider": "openai",
           "x-tokedex-strategy": "routing.single.v1"
@@ -84,9 +85,9 @@
           {
             "data": {
               "error": {
-                "code": "unsupported",
-                "message": "response cannot be represented without losing required state",
-                "type": "invalid_request_error"
+                "code": "provider_unavailable",
+                "message": "upstream unavailable",
+                "type": "api_error"
               },
               "x-tokedex-fidelity-v1": {
                 "policy": "best_effort",
@@ -142,9 +143,9 @@
     "accepted": false,
     "status": 200,
     "error": {
-      "code": "unsupported",
-      "message": "response cannot be represented without losing required state",
-      "type": "invalid_request_error",
+      "code": "provider_unavailable",
+      "message": "upstream unavailable",
+      "type": "api_error",
       "projectionReport": {
         "policy": "best_effort",
         "providerProfileId": "openai:responses",

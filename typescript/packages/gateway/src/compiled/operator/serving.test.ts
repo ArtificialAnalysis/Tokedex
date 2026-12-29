@@ -146,7 +146,7 @@ test('operator serving disables the operator tier, without throwing, when handed
     await control.close();
   }
   const reseal = <Snapshot extends { revision: string; contentDigest: string }>(domain: Parameters<typeof sealArtifact>[0], installed: Snapshot, edit: (body: any) => void) => {
-    const { revision: _revision, contentDigest: _digest, ...body } = structuredClone(installed) as any;
+    const { revision: _revision, contentDigest: _digest, ...body }: any = structuredClone(installed);
     edit(body);
     return sealArtifact(domain, body) as unknown as Snapshot;
   };

@@ -151,7 +151,7 @@ test('saves a provider order under the Group a repointed address serves, not the
   const deployments = ['alpha', 'beta'].map((provider) => deployment(provider, [holder]));
   const [order] = modelProviderRouting(row, { deployments }).orders;
   assert.equal(order?.sourceGroupId, source);
-  assert.deepEqual(edits([providerOrderEdit(order!, ['beta', 'alpha'])]), [
+  assert.deepEqual(edits([providerOrderEdit(order, ['beta', 'alpha'])]), [
     [`/control/compiled/source-edits/${source}`, { routing: { providerOrder: ['beta', 'alpha'] } }],
   ]);
   // Once the served Group is down to one provider, the order kept for it is the served Group's, never the holder's.

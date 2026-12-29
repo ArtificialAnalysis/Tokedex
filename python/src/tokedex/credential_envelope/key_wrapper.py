@@ -33,7 +33,7 @@ path) is the awkward direction.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
 __all__ = [
@@ -56,7 +56,7 @@ class GeneratedDataKey:
     #: non-extractable ``CryptoKey`` here for implementations that can avoid
     #: exposing raw material; Python has no equivalent handle, so raw bytes are
     #: the only form. This value must never be logged, stored, or serialized.
-    plaintext_key: bytearray
+    plaintext_key: bytearray = field(repr=False)
     #: ``Encrypt_KEK(DEK)`` — ciphertext, safe to store beside the record.
     wrapped_key: bytes
     #: Which key wrapped it (an AWS key ARN in the KMS implementation).

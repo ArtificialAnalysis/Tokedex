@@ -1,8 +1,8 @@
 {
   "schemaVersion": "canonical-ir.v1",
   "revisionInputs": {
-    "runtimeDigest": "sha256:e4d1a6680b2d261f232fc89d2d866890f1bc207af20e6bea6f57a57ad2790dbc",
-    "schemaSourceDigest": "sha256:d3f78e3a8fea42608cd262ecc3e94b784284d5e3778cd560e493ab41f1af2fd2"
+    "runtimeDigest": "sha256:c07dd19fb0416744bf0a9dcdbca8f9d2e0d56cbf581a9ff4a1b26a6c1971aa53",
+    "schemaSourceDigest": "sha256:18ea6d8b3c0d16a4e7ba0f08c8efc34f091f0684700153a87c566d3f0bfe017c"
   },
   "jsonSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -276,6 +276,31 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "promptCacheBreakpoint": {
+                          "type": "object",
+                          "properties": {
+                            "extensions": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "$ref": "#/$defs/JsonObjectSchema"
+                              }
+                            },
+                            "type": {
+                              "type": "string",
+                              "const": "prompt_cache_breakpoint"
+                            },
+                            "ttl": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -1936,6 +1961,31 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "promptCacheBreakpoint": {
+                          "type": "object",
+                          "properties": {
+                            "extensions": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "$ref": "#/$defs/JsonObjectSchema"
+                              }
+                            },
+                            "type": {
+                              "type": "string",
+                              "const": "prompt_cache_breakpoint"
+                            },
+                            "ttl": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -3899,6 +3949,31 @@
                         "items": {
                           "$ref": "#/$defs/__shared_schema0"
                         }
+                      },
+                      "promptCacheBreakpoint": {
+                        "type": "object",
+                        "properties": {
+                          "extensions": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "$ref": "#/$defs/JsonObjectSchema"
+                            }
+                          },
+                          "type": {
+                            "type": "string",
+                            "const": "prompt_cache_breakpoint"
+                          },
+                          "ttl": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -6092,6 +6167,31 @@
                                   "items": {
                                     "$ref": "#/$defs/__shared_schema0"
                                   }
+                                },
+                                "promptCacheBreakpoint": {
+                                  "type": "object",
+                                  "properties": {
+                                    "extensions": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {
+                                        "$ref": "#/$defs/JsonObjectSchema"
+                                      }
+                                    },
+                                    "type": {
+                                      "type": "string",
+                                      "const": "prompt_cache_breakpoint"
+                                    },
+                                    "ttl": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -6780,6 +6880,31 @@
               },
               "caller": {
                 "$ref": "#/$defs/JsonObjectSchema"
+              },
+              "promptCacheBreakpoint": {
+                "type": "object",
+                "properties": {
+                  "extensions": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/JsonObjectSchema"
+                    }
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "prompt_cache_breakpoint"
+                  },
+                  "ttl": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -7397,6 +7522,9 @@
               "caller": {
                 "$ref": "#/$defs/JsonObjectSchema"
               },
+              "createdBy": {
+                "type": "string"
+              },
               "promptCacheBreakpoint": {
                 "type": "object",
                 "properties": {
@@ -7492,6 +7620,31 @@
               },
               "caller": {
                 "$ref": "#/$defs/JsonObjectSchema"
+              },
+              "promptCacheBreakpoint": {
+                "type": "object",
+                "properties": {
+                  "extensions": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/JsonObjectSchema"
+                    }
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "prompt_cache_breakpoint"
+                  },
+                  "ttl": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -8094,8 +8247,39 @@
                   }
                 ]
               },
+              "name": {
+                "type": "string"
+              },
               "caller": {
                 "$ref": "#/$defs/JsonObjectSchema"
+              },
+              "createdBy": {
+                "type": "string"
+              },
+              "promptCacheBreakpoint": {
+                "type": "object",
+                "properties": {
+                  "extensions": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/JsonObjectSchema"
+                    }
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "prompt_cache_breakpoint"
+                  },
+                  "ttl": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -8429,6 +8613,9 @@
                 "items": {
                   "$ref": "#/$defs/JsonObjectSchema"
                 }
+              },
+              "createdBy": {
+                "type": "string"
               }
             },
             "required": [
@@ -9064,7 +9251,10 @@
                 }
               },
               "maxOutputLength": {
-                "type": "number"
+                "type": [
+                  "number",
+                  "null"
+                ]
               },
               "caller": {
                 "$ref": "#/$defs/JsonObjectSchema"
@@ -9476,6 +9666,31 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "promptCacheBreakpoint": {
+                          "type": "object",
+                          "properties": {
+                            "extensions": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "$ref": "#/$defs/JsonObjectSchema"
+                              }
+                            },
+                            "type": {
+                              "type": "string",
+                              "const": "prompt_cache_breakpoint"
+                            },
+                            "ttl": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -10153,6 +10368,31 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "promptCacheBreakpoint": {
+                              "type": "object",
+                              "properties": {
+                                "extensions": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "$ref": "#/$defs/JsonObjectSchema"
+                                  }
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "const": "prompt_cache_breakpoint"
+                                },
+                                "ttl": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "type"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -10714,6 +10954,31 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "promptCacheBreakpoint": {
+                              "type": "object",
+                              "properties": {
+                                "extensions": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "$ref": "#/$defs/JsonObjectSchema"
+                                  }
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "const": "prompt_cache_breakpoint"
+                                },
+                                "ttl": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "type"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -11129,6 +11394,9 @@
                 "const": "compaction"
               },
               "encryptedContent": {
+                "type": "string"
+              },
+              "createdBy": {
                 "type": "string"
               }
             },
@@ -11852,6 +12120,31 @@
                               "items": {
                                 "$ref": "#/$defs/__shared_schema0"
                               }
+                            },
+                            "promptCacheBreakpoint": {
+                              "type": "object",
+                              "properties": {
+                                "extensions": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "$ref": "#/$defs/JsonObjectSchema"
+                                  }
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "const": "prompt_cache_breakpoint"
+                                },
+                                "ttl": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "type"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -12542,6 +12835,31 @@
               },
               "caller": {
                 "$ref": "#/$defs/JsonObjectSchema"
+              },
+              "promptCacheBreakpoint": {
+                "type": "object",
+                "properties": {
+                  "extensions": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/JsonObjectSchema"
+                    }
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "prompt_cache_breakpoint"
+                  },
+                  "ttl": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -13161,6 +13479,9 @@
               "caller": {
                 "$ref": "#/$defs/JsonObjectSchema"
               },
+              "createdBy": {
+                "type": "string"
+              },
               "promptCacheBreakpoint": {
                 "type": "object",
                 "properties": {
@@ -13258,6 +13579,31 @@
               },
               "caller": {
                 "$ref": "#/$defs/JsonObjectSchema"
+              },
+              "promptCacheBreakpoint": {
+                "type": "object",
+                "properties": {
+                  "extensions": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/JsonObjectSchema"
+                    }
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "prompt_cache_breakpoint"
+                  },
+                  "ttl": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -13862,8 +14208,39 @@
                   }
                 ]
               },
+              "name": {
+                "type": "string"
+              },
               "caller": {
                 "$ref": "#/$defs/JsonObjectSchema"
+              },
+              "createdBy": {
+                "type": "string"
+              },
+              "promptCacheBreakpoint": {
+                "type": "object",
+                "properties": {
+                  "extensions": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/JsonObjectSchema"
+                    }
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "prompt_cache_breakpoint"
+                  },
+                  "ttl": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -14205,6 +14582,9 @@
                 "items": {
                   "$ref": "#/$defs/JsonObjectSchema"
                 }
+              },
+              "createdBy": {
+                "type": "string"
               }
             },
             "required": [
@@ -14860,7 +15240,10 @@
                 }
               },
               "maxOutputLength": {
-                "type": "number"
+                "type": [
+                  "number",
+                  "null"
+                ]
               },
               "caller": {
                 "$ref": "#/$defs/JsonObjectSchema"
@@ -15280,6 +15663,31 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "promptCacheBreakpoint": {
+                          "type": "object",
+                          "properties": {
+                            "extensions": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "$ref": "#/$defs/JsonObjectSchema"
+                              }
+                            },
+                            "type": {
+                              "type": "string",
+                              "const": "prompt_cache_breakpoint"
+                            },
+                            "ttl": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -15963,6 +16371,31 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "promptCacheBreakpoint": {
+                              "type": "object",
+                              "properties": {
+                                "extensions": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "$ref": "#/$defs/JsonObjectSchema"
+                                  }
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "const": "prompt_cache_breakpoint"
+                                },
+                                "ttl": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "type"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -16526,6 +16959,31 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "promptCacheBreakpoint": {
+                              "type": "object",
+                              "properties": {
+                                "extensions": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "$ref": "#/$defs/JsonObjectSchema"
+                                  }
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "const": "prompt_cache_breakpoint"
+                                },
+                                "ttl": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "type"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -16943,6 +17401,9 @@
                 "const": "compaction"
               },
               "encryptedContent": {
+                "type": "string"
+              },
+              "createdBy": {
                 "type": "string"
               }
             },
@@ -17927,6 +18388,6 @@
     "controlMaxItems": 4096,
     "tokenIdsMaxLength": 1048576
   },
-  "revision": "sha256:cf23026520d125ac91e42d30f030f7c5054da3fac946bc361f114a3a61b9929b",
-  "contentDigest": "sha256:46bf0cedd94d2e7c6d383a9a4d8e5902f19b31b66b0d207bc79fa855e727e7c3"
+  "revision": "sha256:17600d145ae70a396ba2f7873c77bee1b382071eb0ff190861036b9de3722f41",
+  "contentDigest": "sha256:b05c98c0869d770b1198c206215b860e03c8f9fcfe1af3113f193115a46f3279"
 }

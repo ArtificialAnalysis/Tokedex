@@ -1,3 +1,4 @@
+import { replayNow } from "./replay-clock.ts";
 import assert from "node:assert/strict";
 import { serve } from "@hono/node-server";
 import { createInMemoryContinuationLeaseStore } from "@tokedex/core/ir";
@@ -20,11 +21,11 @@ import {
 import {
   createCompiledGatewayApp,
   createCompiledGatewayDepsFromStore,
-} from "./compiled-gateway-dist.ts";
+} from "./compiled-gateway.ts";
 import { closeServer } from "./http.ts";
 import { startDirectGroupControl } from "./direct-group-control.ts";
 import { DIRECT_GROUP_RETENTION_MS } from "../matrix/direct-group-cells.ts";
-import type { createInstalledCompiledGatewayAuthority } from "./compiled-gateway-dist.ts";
+import type { createInstalledCompiledGatewayAuthority } from "./compiled-gateway.ts";
 import type { ContinuationLookupObservation } from "./continuation-loss-control.ts";
 import type { ContinuationLeaseLookup } from "@tokedex/core/ir";
 
@@ -44,7 +45,7 @@ export async function startContinuationLossGateway({
   port: number;
   directGroups?: boolean;
 }) {
-  let clock = 1_800_000_000_000;
+  let clock = replayNow();
   const now = () => clock;
   let lastLookup: ContinuationLookupObservation | undefined;
   function freshStore() {
@@ -237,7 +238,7 @@ export async function startContinuationLossGateway({
           } else if (cell.loss === "config-change") {
             authority = await revisedContinuationAuthority(
               installed,
-              options.state!,
+              options.state,
               `fixture-revision-${serial}`,
             );
             deps = compose();

@@ -1,11 +1,11 @@
-import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
+import { memberSlice, singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { canonicalJson, type JsonValue, type CompiledOperationContract, type ParameterDomainDefinition } from '@tokedex/provider-configuration';
 import type { CatalogueRuntime } from '@tokedex/provider-configuration/catalogue-file';
 import { inParameterDomain } from '@tokedex/provider-configuration/behavior-coverage';
 import { SHARED_FALLBACK_TARGET_PARAMETERS } from '@tokedex/provider-configuration/provider-managed-fallback';
 import { memberProofRoute } from '../../integration/endpoint/targets/member-proof-authority.ts';
 import { compiledRequestBehaviorBindings, TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID } from '@tokedex/engine';
-import { decodeChatSdkRequest, decodeRequest } from '../../packages/codecs/dist/openai-chat/index.js';
+import { decodeChatSdkRequest, decodeRequest } from '@tokedex/codecs/openai-chat';
 
 // These are witnessed by execution lanes, not assignments supplied by a caller.
 const codeOwnedParameters = new Set<string>([
@@ -245,9 +245,8 @@ export function capabilityObligations(runtime: CatalogueRuntime, definitions: Re
   }
   function proofGroup(target: ObligationTarget, operation: Operation, group: CatalogueRuntime['compiled']['deploymentGroups'][number] | undefined) {
     if (!group) return undefined;
-    if (target.dialect !== 'openai.chat-completions' || singleWireOperation(group).operationId !== operation.operationId) return undefined;
     const member = runtime.compiled.deployments.find((entry) => entry.operations.includes(operation));
-    if (!member) return undefined;
+    if (!member || target.dialect !== 'openai.chat-completions' || memberSlice(group, member).operationId !== operation.operationId) return undefined;
     try { return memberProofRoute(runtime, member.deploymentId, target.dialect, group.groupId); }
     catch { return undefined; }
   }
@@ -280,10 +279,12 @@ export function capabilityObligations(runtime: CatalogueRuntime, definitions: Re
   function capabilityAdmitted(requested: readonly Operation['effectiveBehaviorBindings'][number][], group: CatalogueRuntime['compiled']['deploymentGroups'][number], publicGroup: CatalogueRuntime['compiled']['deploymentGroups'][number], capability: string, parameters: ObjectValue, toolScenario: boolean): boolean {
     if (!group.capabilities.includes(capability)) return false;
     const bindings = requested.filter((binding) => contracts.get(binding.behaviorContractId)?.capabilityId === capability);
+    const slice = singleWireOperation(group);
+    const publicSlice = publicGroup.operations.find((entry) => entry.providerDialectId === slice.providerDialectId);
     return bindings.length > 0 && bindings.every((binding) => {
       const find = (entries: Operation['effectiveBehaviorBindings']) => entries.find((entry) => entry.behaviorContractId === binding.behaviorContractId);
-      const ceiling = find(singleWireOperation(group).effectiveBehaviorBindings);
-      const publicCeiling = find(singleWireOperation(publicGroup).effectiveBehaviorBindings);
+      const ceiling = find(slice.effectiveBehaviorBindings);
+      const publicCeiling = find(publicSlice?.effectiveBehaviorBindings ?? []);
       if (!ceiling || !publicCeiling) return false;
       if (toolScenario && capability === 'tools.function-roundtrip') return true;
       return [binding, ceiling].every((entry) => bindingAdmitsParameters(entry, parameters)) && publicCeilingAdmits(publicCeiling, parameters);

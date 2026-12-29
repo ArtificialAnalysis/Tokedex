@@ -12,6 +12,7 @@ import {
   CONTROL_TERMINAL_OUTCOMES,
   USER_MANAGEMENT_VOCABULARY,
 } from "../../src/control-events-validate.js";
+import { replaceQuery, useAddressText } from "./address.js";
 import { useGateway } from "./gateway.js";
 import { DocumentationLink } from "./documentation-link.js";
 import { soloVocabularyViolations } from "../../src/user-management/shared.js";
@@ -132,13 +133,8 @@ export function Events() {
     q("resourceId"),
     q("operationId"),
   ]);
-  function query(changes: Record<string, string>) {
-    const next = { ...router.query, ...changes };
-    for (const key of Object.keys(next)) if (!next[key]) delete next[key];
-    void router.replace({ pathname: "/events/", query: next }, undefined, {
-      shallow: true,
-    });
-  }
+  const query = (changes: Record<string, string>) => void replaceQuery(changes);
+  const resourceId = useAddressText(q("resourceId"));
   const reload = () => setRevision((v) => v + 1);
   useEffect(() => {
     setCursor(undefined);
@@ -288,8 +284,11 @@ export function Events() {
               className="input input-narrow"
               aria-label="Resource ID"
               placeholder="Resource ID"
-              value={q("resourceId")}
-              onChange={(e) => query({ resourceId: e.target.value })}
+              value={resourceId.value}
+              onChange={(e) => {
+                resourceId.change(e.target.value);
+                resourceId.wrote(e.target.value, replaceQuery({ resourceId: e.target.value }));
+              }}
             />
             <button
               className="btn btn-ghost"
@@ -463,9 +462,9 @@ function EventDrawer({ id, onClose }: { id: string; onClose: () => void }) {
         if (!abort.signal.aborted)
           setDetail({ status: "success", data: value });
       })
-      .catch((e) => {
+      .catch((e: unknown) => {
         if (!abort.signal.aborted)
-          setDetail({ status: "error", error: e.message });
+          setDetail({ status: "error", error: e instanceof Error ? e.message : 'The request failed.' });
       });
     return () => abort.abort();
   }, [id, request, revision]);
@@ -491,9 +490,9 @@ function EventDrawer({ id, onClose }: { id: string; onClose: () => void }) {
             data: [...view.data].sort((a, b) => a.sequence - b.sequence),
           });
       })
-      .catch((e) => {
+      .catch((e: unknown) => {
         if (!abort.signal.aborted)
-          setTimeline({ status: "error", error: e.message });
+          setTimeline({ status: "error", error: e instanceof Error ? e.message : 'The request failed.' });
       });
     return () => abort.abort();
   }, [event, tab, timeline.status, request]);

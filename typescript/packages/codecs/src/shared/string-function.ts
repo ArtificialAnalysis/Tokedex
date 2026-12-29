@@ -1,5 +1,6 @@
 import { FidelityError, fidelityReport, type CanonicalResponse, type CanonicalResponseRequest, type InputItem, type ModelInvocationResult, type ModelStreamEvent, type OutputItem, type ProviderRequestFeature, type ToolChoiceTarget, type ToolDefinition } from '@tokedex/core/ir';
 import type { ProviderClient } from '@tokedex/core';
+import { duplicateToolNames } from './tool-names.js';
 
 const CUSTOM_TOOL_INPUT = 'input';
 
@@ -20,6 +21,7 @@ export function customToolAsFunction(tool: Extract<ToolDefinition, { type: 'cust
       required: [CUSTOM_TOOL_INPUT],
       additionalProperties: false,
     },
+    ...(tool.promptCacheBreakpoint !== undefined ? { promptCacheBreakpoint: tool.promptCacheBreakpoint } : {}),
   };
 }
 
@@ -40,7 +42,7 @@ function isCustomCarrier(item: OutputItem, names: ReadonlySet<string> | undefine
 export function withCustomCall(item: OutputItem, customToolNames: ReadonlySet<string> | undefined): OutputItem {
   if (!isCustomCarrier(item, customToolNames)) return item;
   const { arguments: args, argumentsMalformed: _malformed, providerState: _state, type: _type, ...call } = item;
-  return { ...call, type: 'custom_tool_call', input: customToolInput(args, item.name) } as OutputItem;
+  return { ...call, type: 'custom_tool_call', input: customToolInput(args, item.name) };
 }
 
 function withEvent(packet: ModelStreamEvent, event: Record<string, unknown>): ModelStreamEvent {
@@ -75,7 +77,7 @@ function unsupported(path: string, feature: string): never {
 
 function lower(request: CanonicalResponseRequest, bestEffort: boolean): CanonicalResponseRequest {
   const custom = request.tools?.filter((tool) => tool.type === 'custom') ?? [];
-  const items: readonly InputItem[] = Array.isArray(request.input) ? request.input : [];
+  const items: readonly InputItem[] = [request.input, request.instructions].flatMap((field) => Array.isArray(field) ? field : []);
   const choice = request.toolChoice;
   const customChoice = typeof choice === 'object' && choice !== null && (
     choice.type === 'custom' || choice.type === 'allowed_tools' && choice.tools.some((target) => target.type === 'custom')
@@ -83,7 +85,8 @@ function lower(request: CanonicalResponseRequest, bestEffort: boolean): Canonica
   if (!custom.length && !customChoice && !items.some((item) => item.type === 'custom_tool_call' || item.type === 'custom_tool_call_output')) return request;
   if (!bestEffort) unsupported('$.tools', 'custom tool approximation');
   const names = new Set(custom.map((tool) => tool.name));
-  if (names.size !== custom.length || request.tools?.some((t) => t.type === 'function' && names.has(t.name))) unsupported('$.tools', 'duplicate custom tool name');
+  const duplicates = duplicateToolNames(request.tools, names);
+  if (duplicates.length > 0) throw new FidelityError(duplicates, 'request');
   function lowerTarget(target: ToolChoiceTarget, path: string): ToolChoiceTarget {
     if (target.type !== 'custom') return target;
     if (!target.name || !names.has(target.name)) unsupported(path, 'undeclared custom tool');
@@ -94,14 +97,14 @@ function lower(request: CanonicalResponseRequest, bestEffort: boolean): Canonica
     if (tool.format != null && tool.format['type'] !== 'text') unsupported(`$.tools[${index}].format`, 'custom tool grammar');
     return customToolAsFunction(tool);
   });
-  const input = !Array.isArray(request.input) ? request.input : items.map((item, index): InputItem => {
+  const history = (field: 'input' | 'instructions') => !Array.isArray(request[field]) ? {} : { [field]: request[field].map((item: InputItem, index: number): InputItem => {
     if (item.type !== 'custom_tool_call' && item.type !== 'custom_tool_call_output') return item;
-    if (item.caller !== undefined || (item.type === 'custom_tool_call' && item.namespace !== undefined)) unsupported(`$.input[${index}]`, 'custom tool metadata');
+    if (item.type === 'custom_tool_call' && item.namespace !== undefined) unsupported(`$.${field}[${index}]`, 'custom tool metadata');
     if (item.type === 'custom_tool_call_output') return { ...item, type: 'function_call_output' };
     const { input: value, ...rest } = item;
     return { ...rest, type: 'function_call', arguments: JSON.stringify({ input: value }) };
-  });
-  const lowered = { ...request, input, ...(tools === undefined ? {} : { tools }) };
+  }) };
+  const lowered = { ...request, ...history('input'), ...history('instructions'), ...(tools === undefined ? {} : { tools }) };
   if (!customChoice) return lowered;
   const toolChoice = choice.type === 'allowed_tools'
     ? { ...choice, tools: choice.tools.map((target, index) => lowerTarget(target, `$.toolChoice.tools[${index}]`)) }

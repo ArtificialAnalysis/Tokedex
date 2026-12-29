@@ -8,7 +8,6 @@ import { initializeAdminState } from '../compiled/admin-lifecycle.js';
 // Every case pins the store path inside a temp dir: a default-ON boot must never
 // be allowed to touch the real `~/.tokedex`.
 
-import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';

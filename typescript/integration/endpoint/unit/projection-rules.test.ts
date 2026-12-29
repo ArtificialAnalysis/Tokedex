@@ -232,9 +232,9 @@ test("selected exception snapshot supplies persisted refusal signatures without 
       [],
       [
         {
-          ...scope.parityExceptions[0]!,
+          ...scope.parityExceptions[0],
           compiledOutcome: {
-            ...scope.parityExceptions[0]!.compiledOutcome,
+            ...scope.parityExceptions[0].compiledOutcome,
             refusedPaths: ["$.different"],
             publicReason: "chat-tools-require-effort-none" as const,
           },
@@ -575,10 +575,7 @@ test("every router row names its current runtime and legacy Worker refusals stay
         context: {
           apiKey: "synthetic-unused-key",
           baseUrl: "http://127.0.0.1:1",
-          claudeBin: "claude",
-          codexBin: "codex",
           contextWindow: 64_000,
-          copilotBin: "copilot",
           requestHeaders: {},
           stirrupPython: "python",
           temporaryRoot: root,

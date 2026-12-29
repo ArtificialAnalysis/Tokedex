@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createInMemoryContinuationLeaseStore } from "@tokedex/core/ir";
-import { CompiledGroupEngine } from "@tokedex/engine";
 import {
+  CompiledGroupEngine,
   anthropicMessagesDialectBinding,
   openAiChatDialectBinding,
   openAiResponsesDialectBinding,
-} from "../../../packages/engine/dist/serving/standard-bindings.js";
-import { inspectAdmittedRouterRankings } from "../../../packages/engine/dist/catalogue/compiled-groups.js";
-import { getInstalledRouterPlan } from "../../../packages/provider-runtime-assets/dist/trusted-composition.js";
-import { getCompiledProviderConfiguration } from "../../../packages/provider-runtime-assets/dist/compiled-runtime-authority.js";
+} from "@tokedex/engine";
+import { inspectAdmittedRouterRankings } from "../../../packages/engine/src/loading/group-loading.ts";
+import { getInstalledRouterPlan } from "@tokedex/provider-runtime-assets/trusted-composition";
+import { getCompiledProviderConfiguration } from "@tokedex/provider-runtime-assets/compiled-runtime-authority";
 
 const plan = getInstalledRouterPlan();
 const authority = getCompiledProviderConfiguration();

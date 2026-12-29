@@ -111,7 +111,7 @@ A request that sends its own [`x-tokedex-provider-order`](/gateway/models#prefer
 
 :::when interface=dashboard
 
-Open the model in **Models & Routing**. Under **Provider routing**, each client API with more than one provider lists its providers in the order a request tries them, with each one's catalogue list price. The list is labelled **Default: cheapest, then first-party, then A–Z**, or **Custom · set by an operator** once an order is set.
+Open the model in **Models & Routing**. Under **Provider routing**, each client API with more than one provider lists its providers in the order a request tries them, with each one's catalogue list price. The list is labelled **Default: cheapest, then first-party, then A–Z. Providers retiring within 14 days go last.**, or **Custom · set by an operator** once an order is set.
 
 To reorder a client API's providers where they are listed:
 
@@ -299,13 +299,13 @@ The gateway refuses a strategy it cannot read with `400` `invalid_model_group_st
 
 :::when interface=dashboard
 
-A new router falls back on rate limits, timeouts, provider outages and connection errors. You can add **Prompt too long**; add it when your models have different context windows, so a long prompt moves to one that can take it. Any other error goes straight back to the client.
+A new router falls back on rate limits, timeouts, provider outages and connection errors. A provider's HTTP 404 counts as a provider outage even if the body is empty or gives no model ID. The call ends if the request uses a private model or a provider resource such as a stored response, file or container. It also ends if the 404 response names a different model in `model` or `model_id`, or a parameter other than `model` in `param`. A structured route or path error, malformed JSON or an unreadable body also ends the call. On a server URL you supply, fallback requires a structured model-not-found signal. Message text alone never decides fallback. You can add **Prompt too long**; add it when your models have different context windows, so a long prompt moves to one that can take it. Any other error goes straight back to the client.
 
 :::
 
 :::when interface=http
 
-`fallbackEligibleFailureClasses` lists any of `rate-limited`, `timeout`, `provider-unavailable`, `transport-error` and `context-length-exceeded` (a prompt too long for the model). Add `context-length-exceeded` when your models have different context windows, so a long prompt moves to one that can take it. Any other error goes straight back to the client.
+`fallbackEligibleFailureClasses` lists any of `rate-limited`, `timeout`, `provider-unavailable`, `transport-error` and `context-length-exceeded` (a prompt too long for the model). A provider's HTTP 404 counts as `provider-unavailable` even if the body is empty or gives no model ID. The call ends if the request uses a private model or a provider resource such as a stored response, file or container. It also ends if the 404 response names a different model in `model` or `model_id`, or a parameter other than `model` in `param`. A structured route or path error, malformed JSON or an unreadable body also ends the call. On a server URL you supply, fallback requires a structured model-not-found signal. Message text alone never decides fallback. Add `context-length-exceeded` when your models have different context windows, so a long prompt moves to one that can take it. Any other error goes straight back to the client.
 
 :::
 
@@ -327,6 +327,10 @@ For a self-contained text request where every provider's context window is known
 | `aa/cheapest-50-intelligence` | Candidates with an Intelligence Index of at least 50, by benchmarked cost per task, cheapest first |
 | `aa/cheapest-40-intelligence` | The same, at an Intelligence Index of at least 40 |
 | `aa/cheapest-30-intelligence` | The same, at an Intelligence Index of at least 30 |
+| `aa/fastest-40-intelligence` | Candidates with an Intelligence Index of at least 40, by benchmarked time per task, fastest first |
+| `aa/most-intelligent-under-5-dollars-per-task` | Candidates with a benchmarked cost per task of $5 or less, by Intelligence Index, highest first |
+| `aa/most-intelligent-under-1-dollars-per-task` | The same, at a benchmarked cost per task of $1 or less |
+| `aa/fastest-under-1-dollars-per-task` | Candidates with a benchmarked cost per task of $1 or less, by benchmarked time per task, fastest first |
 
 Each built-in router chooses candidates separately for OpenAI Responses, OpenAI Chat Completions and Anthropic Messages from the verified, benchmarked models on that API across your connected providers.
 

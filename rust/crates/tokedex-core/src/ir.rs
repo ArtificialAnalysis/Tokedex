@@ -73,8 +73,8 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Presence<T> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FidelityPolicy {
-    #[default]
     Strict,
+    #[default]
     BestEffort,
 }
 
@@ -377,6 +377,12 @@ pub enum ContentPart {
             skip_serializing_if = "Option::is_none"
         )]
         provider_state: Option<[ProviderReplayState; 1]>,
+        #[serde(
+            default,
+            rename = "promptCacheBreakpoint",
+            skip_serializing_if = "Option::is_none"
+        )]
+        prompt_cache_breakpoint: Option<Box<PromptCacheBreakpoint>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         extensions: Option<WireExtensions>,
     },
@@ -595,6 +601,8 @@ pub struct FunctionCallItem {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider_state: Option<[ProviderReplayState; 1]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_cache_breakpoint: Option<Box<PromptCacheBreakpoint>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extensions: Option<WireExtensions>,
 }
 
@@ -615,6 +623,8 @@ pub struct FunctionCallOutputItem {
     pub namespace: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub caller: Option<JsonObject>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_by: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt_cache_breakpoint: Option<PromptCacheBreakpoint>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -637,6 +647,8 @@ pub struct CustomToolCallItem {
     pub namespace: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub caller: Option<JsonObject>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_cache_breakpoint: Option<Box<PromptCacheBreakpoint>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extensions: Option<WireExtensions>,
 }
@@ -911,6 +923,8 @@ pub struct CustomTool {
     pub description: Presence<String>,
     #[serde(default, skip_serializing_if = "Presence::is_absent")]
     pub format: Presence<JsonObject>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_cache_breakpoint: Option<PromptCacheBreakpoint>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extensions: Option<WireExtensions>,
 }

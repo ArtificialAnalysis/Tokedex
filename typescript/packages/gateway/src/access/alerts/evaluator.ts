@@ -206,7 +206,7 @@ export function alertSubject(budget: BudgetDefinition, scope: SpendScope, model:
   const workspaceId = scope.kind === 'workspace' ? scope.id : within !== undefined ? within : record?.owner.workspaceId ?? null;
   const workspace = workspaceId === null ? undefined : model.snapshot.workspaces.workspaces.get(workspaceId);
   return {
-    target: budget.target as unknown as SpendAlertSubject['target'],
+    target: budget.target,
     appliesVia: budget.target.kind === 'each' ? 'default' : 'explicit',
     workspaceId,
     budgetWorkspaceId: budgetResource(budget.target).workspaceId ?? null,

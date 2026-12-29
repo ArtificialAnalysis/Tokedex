@@ -1,6 +1,5 @@
-// Shared utilities between the chat runner (`run-call.ts`) and the
-// stream runner (`run-stream-call.ts`). DRY's their previously-duplicated
-// error classification, ctx construction, and request-id minting.
+// Error classification, ctx construction and request-id minting shared by the
+// chat runner (`run-call.ts`) and the stream runner (`run-stream-call.ts`).
 
 import type { TokedexRouter, Route } from '../router.js';
 import type { HookCtx } from './hooks.js';

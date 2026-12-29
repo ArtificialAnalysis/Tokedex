@@ -31,6 +31,7 @@ import {
   type ProjectionContractRegistrySnapshot,
   type RoutingStrategyRegistrySnapshot,
 } from '@tokedex/provider-configuration';
+import { sendsCustomToolAsStringFunction } from '@tokedex/provider-configuration/group-operations';
 import { assertArtifactDigest } from '@tokedex/provider-configuration/artifact-digests';
 import { blendedTokenPrice } from '@tokedex/provider-configuration/model-metadata';
 import { validateCompiledAuthority } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
@@ -78,6 +79,7 @@ export interface OperatorModel {
     readonly publicModelId: string;
     readonly upstreamModelId: string;
     readonly protocol: ProviderHostedProtocol;
+    readonly implicitProtocol?: boolean;
     /** Messages wire version and output ceiling. Required for server-URL models. */
     readonly messages?: { readonly apiVersion: string; readonly maxOutputTokens: number };
     /**
@@ -121,6 +123,7 @@ export interface OperatorDeployment<M extends OperatorModel = OperatorModel> {
 }
 
 export interface OperatorAuthority<M extends OperatorModel = OperatorModel> {
+  readonly scope: ProviderHostedScope;
   readonly compiled: CompiledProviderConfiguration;
   readonly capabilityAuthority: UpstreamCapabilityAuthority;
   readonly adapterRegistry: AdapterRegistrySnapshot;
@@ -184,9 +187,18 @@ function operatorAdapterRegistry(registries: OperatorRegistries, serverProfiles:
         operations: [operatorOperation(registries.reviewedAdapterRegistry, protocol, profile)],
       })),
       // A provider-hosted model runs its provider's reviewed adapter, under its reviewed manifest.
-      ...reviewed,
+      ...reviewed.map(customToolsByDefault),
     ],
   }));
+}
+
+/** A reviewed model can hold a custom tool back to explicit best effort; a model the operator chose takes it unless the caller asks for strict. */
+function customToolsByDefault(manifest: AdapterManifest): AdapterManifest {
+  return { ...manifest, operations: manifest.operations.map((operation) => ({ ...operation, degradationRules: operation.degradationRules.map((rule) => {
+    if (rule.when.semanticFeatureId !== 'operational.custom-tool') return rule;
+    const { defaultEligible: _explicitOnly, ...applied } = rule;
+    return applied;
+  }) })) };
 }
 
 /** How one admitted model is served: by the operator adapter, or through its provider's reviewed API. */
@@ -285,6 +297,19 @@ function servingPlan(model: OperatorModel, registries: OperatorRegistries, serve
   };
 }
 
+/** The compiler refuses a Group that advertises these, so the model drops them instead of failing to load. */
+export function withReviewedCustomTools(
+  bindings: readonly BehaviorContractBinding[],
+  hosted: NonNullable<ServingPlan['hosted']>,
+  clientDialectId: string,
+  registry: OperatorRegistries['behaviorContractRegistry'],
+): readonly BehaviorContractBinding[] {
+  if (!sendsCustomToolAsStringFunction({ ...hosted.template.operation, effectiveBehaviorBindings: bindings }) || hosted.degradations.some((decision) => decision.clientDialectId === clientDialectId
+    && decision.when.semanticFeatureId === 'operational.custom-tool' && decision.when.canonicalPath === '$.tools')) return bindings;
+  const custom = new Set(registry.behaviorContracts.filter((contract) => contract.capabilityId === 'tools.custom-roundtrip').map((contract) => contract.behaviorContractId));
+  return bindings.filter((binding) => !custom.has(binding.behaviorContractId));
+}
+
 function degradationIdsOf(decisions: readonly CompiledDegradationDecision[]): readonly string[] {
   return Object.freeze([...new Set(decisions.map(({ degradationId }) => degradationId))].sort());
 }
@@ -337,7 +362,12 @@ export function compileOperatorAuthority<M extends OperatorModel>(
       if (!isOperatorProtocol(declaration.protocol)) throw new Error('unsupported server-URL protocol');
       return [declaration.protocol];
     }
-    return providerHostedClientDialects(declaration.protocol).filter((protocol) => bindings.some((binding) => binding.clientDialectId === protocol));
+    // The first client Group owns the unsuffixed id. Keep it stable when an
+    // automatic declaration switches upstream API between Responses turns.
+    const primary = declaration.implicitProtocol
+      ? providerHostedTemplate(getInstalledRuntime().compiled.deployments, declaration.provider).protocol
+      : declaration.protocol;
+    return providerHostedClientDialects(primary).filter((protocol) => bindings.some((binding) => binding.clientDialectId === protocol));
   };
   for (const model of models) {
     const protocols = clientProtocols(model);
@@ -391,7 +421,8 @@ export function compileOperatorAuthority<M extends OperatorModel>(
     const projection = installedProjection(bindingOn(protocol));
     const plan = planOf(model);
     const behaviors = plan.hosted === undefined ? plan.behaviors
-      : withinProjection(plan.behaviors, projection.behaviorCeiling, registries.behaviorContractRegistry);
+      : withReviewedCustomTools(withinProjection(plan.behaviors, projection.behaviorCeiling, registries.behaviorContractRegistry),
+        plan.hosted, bindingOn(protocol).clientDialectId, registries.behaviorContractRegistry);
     return [protocol, { projection, behaviors }] as const;
   }))]));
   const hostedManifests = [...new Map([...plans.values()].flatMap((plan) => plan.hosted === undefined ? []
@@ -570,5 +601,5 @@ export function compileOperatorAuthority<M extends OperatorModel>(
     routingStrategyRegistry: registries.routingStrategyRegistry,
     ...(modelGroups.length === 0 ? {} : { modelGroupStrategyRegistry: strategyRegistry }),
   }, capabilityAuthority, undefined, nativeOutputLimitExemptions.size === 0 ? undefined : { nativeOutputLimitExemptions });
-  return Object.freeze({ compiled, capabilityAuthority, adapterRegistry, deployments: new Map(deployments.map((deployment) => [deployment.deploymentId, deployment])) });
+  return Object.freeze({ scope, compiled, capabilityAuthority, adapterRegistry, deployments: new Map(deployments.map((deployment) => [deployment.deploymentId, deployment])) });
 }

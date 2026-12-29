@@ -1,15 +1,14 @@
-// The local control-event journal — FILE LAYER (OBS1).
+// The local control-event journal — FILE LAYER.
 //
-// SCOPE: this module is the CONTRACT-INDEPENDENT half of OBS1 — the append-only
+// SCOPE: this module is the CONTRACT-INDEPENDENT half — the append-only
 // JSONL journal beside the config store: directory layout, owner-only perms, a
 // per-install HMAC `fingerprint.key`, sequence allocation, newline-as-commit with
 // fsync, size/day rotation, age/byte retention, and truncated-tail recovery +
 // interior-corruption quarantine. It deliberately does NOT know the event
-// ENVELOPE or the audit/operational event shapes — those are pinned by the OBS0
-// contract (task #16) and layered on top by the mutation coordinator later. A
-// record here is an opaque JSON object; the journal only stamps the three
-// journal-OWNED plumbing fields (`journalId`, `sequence`, `recordedAt`) and
-// writes the rest verbatim.
+// ENVELOPE or the audit/operational event shapes, which the mutation
+// coordinator layers on top. A record here is an opaque JSON object; the
+// journal only stamps the three journal-OWNED plumbing fields (`journalId`,
+// `sequence`, `recordedAt`) and writes the rest verbatim.
 //
 // The writer never opens a socket. Appends are serialized (Node is single
 // threaded here) and synced before returning, so a returned AppendResult means
@@ -70,7 +69,7 @@ export interface JournalOptions {
   // sequence / recordedAt already applied) immediately BEFORE the line is
   // written; throwing REJECTS the append so nothing unvalidated ever hits JSONL
   // and the sequence is NOT consumed. The journal stays contract-independent —
-  // the coordinator injects the OBS0 `validateControlEvent` + forbidden-key guard
+  // the coordinator injects the `validateControlEvent` + forbidden-key guard
   // here. Absent → no validation (the file layer accepts any JSON record).
   readonly validate?: (stampedRecord: Record<string, unknown>) => void;
   // Single-writer ownership. A `writer` open (default) claims the exclusive owner
@@ -274,10 +273,10 @@ export function openControlEventJournal(options: JournalOptions): ControlEventJo
   }
   if (isWriter && owned) startHeartbeat();
 
-  // Lazy reacquire: ownership used to be reclaimable only at open, so a
-  // non-owner kept reporting a phantom conflict after the real owner released
-  // or went stale. A conflicted writer re-checks the on-disk marker on demand
-  // (mutation attempts and status polls) and takes over when it's free/stale.
+  // Lazy reacquire: were ownership reclaimable only at open, a non-owner would
+  // keep reporting a phantom conflict after the real owner released or went stale.
+  // So a conflicted writer re-checks the on-disk marker on demand (mutation
+  // attempts and status polls) and takes over when it's free/stale.
   function tryReacquire(): boolean {
     if (!isWriter || owned) return owned;
     const onDisk = loadOrCreateManifest(dir, now).owner ?? null;

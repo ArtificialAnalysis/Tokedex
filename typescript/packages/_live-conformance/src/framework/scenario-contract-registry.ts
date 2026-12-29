@@ -42,7 +42,7 @@ export function validateExecutionContractDefinition(input: unknown): ExecutionCo
       if (requiredPosition >= index) throw new Error('Evidence predicate dependencies must precede dependents');
     }
   }
-  assertSecretFreeArtifact(definition as unknown as JsonValue);
+  assertSecretFreeArtifact(definition);
   return deepFreeze(definition);
 }
 

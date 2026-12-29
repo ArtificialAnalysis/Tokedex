@@ -122,7 +122,7 @@ test("the sidecar listens on its supplied nonzero port and refuses an occupied p
 });
 
 test("the typed sidecar relays HTTP bytes and sealed headers without forwarding provider authorization", async () => {
-  const upstream = createServer(async (request, response) => {
+  const upstream = createServer((request, response) => void (async () => {
     let body = "";
     for await (const chunk of request) body += String(chunk);
     assert.equal(body, "fixture body");
@@ -134,7 +134,7 @@ test("the typed sidecar relays HTTP bytes and sealed headers without forwarding 
     assert.equal(request.headers["anthropic-version"], "fixture-version");
     response.writeHead(201, { "content-type": "text/plain" });
     response.end("fixture reply");
-  });
+  })());
   const origin = await listen(upstream);
   const sidecar = await relaySidecar({
     upstream: origin,

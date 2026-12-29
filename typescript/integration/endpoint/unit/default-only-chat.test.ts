@@ -7,19 +7,19 @@ import { createInMemoryContinuationLeaseStore } from "@tokedex/core/ir";
 import {
   compileProviderConfiguration,
   sealArtifact,
+  validateCompiledProviderConfiguration,
 } from "@tokedex/provider-configuration";
 import {
   decodeRequest,
   decodeChatSdkRequest,
-} from "../../../packages/codecs/dist/openai-chat/index.js";
-import { validateCompiledProviderConfiguration } from "../../../packages/provider-configuration/dist/compiler.js";
+} from "@tokedex/codecs/openai-chat";
 import {
   buildDirectAdapterRegistry,
   buildProjectionRegistry,
   buildRoutingStrategyRegistry,
   buildModelGroupStrategyRegistry,
   buildBehaviorRegistry,
-} from "../../../packages/provider-runtime-assets/dist/trusted-registries.js";
+} from "../../../packages/provider-runtime-assets/src/trusted-registries.ts";
 import { readCatalogue } from "../config/catalogue.ts";
 import { TEST_CATALOGUE_PATH } from "../config/paths.ts";
 import {
@@ -163,13 +163,16 @@ function fixture(effortPermission = true) {
   const compiledGroup = compiled.deploymentGroups.find(
     (entry) => entry.groupId === group.groupId,
   )!;
-  assert.deepEqual(
-    singleWireOperation(compiledGroup)
-      .fidelityAdmission.degradationDecisions.filter(
-        (entry) => entry.clientDialectId === "openai.chat-completions",
-      )
-      .map((entry) => entry.degradationId),
-    effortPermission ? ["drop-unbound-reasoning-effort"] : [],
+  // The Group's own policy approves losses that have nothing to do with effort.
+  assert.equal(
+    singleWireOperation(
+      compiledGroup,
+    ).fidelityAdmission.degradationDecisions.some(
+      (entry) =>
+        entry.clientDialectId === "openai.chat-completions" &&
+        entry.degradationId === "drop-unbound-reasoning-effort",
+    ),
+    effortPermission,
   );
   const compiledMember = compiled.deployments.find(
     (entry) => entry.deploymentId === member.deploymentId,

@@ -35,7 +35,7 @@ test('reports built CLI stderr when startup never announces readiness', async ()
   const child = spawn(process.execPath, ['-e', "console.error('still starting'); setInterval(() => {}, 1000);"]);
   const cli = observeBuiltCli(child);
   try {
-    await once(child.stderr!, 'data');
+    await once(child.stderr, 'data');
     await assert.rejects(cli.waitForListening({ timeoutMs: 10 }), /did not listen within 10ms[\s\S]*stderr:\nstill starting/u);
   } finally {
     const closed = once(child, 'close');

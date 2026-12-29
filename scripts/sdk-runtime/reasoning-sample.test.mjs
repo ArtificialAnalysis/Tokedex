@@ -1,7 +1,7 @@
-import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { CanonicalResponseRequestSchema, ProviderReplayStateSchema } from '../../typescript/packages/core/dist/ir/index.js';
+import { CanonicalResponseRequestSchema, ProviderReplayStateSchema } from '@tokedex/core/ir';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

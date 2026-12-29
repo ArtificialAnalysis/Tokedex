@@ -117,7 +117,7 @@ export function deriveCallId(input: {
   readonly globalCallNumber: number;
   readonly providerCallNumber: number;
 }): string {
-  const digest = contentDigest('live-conformance-call-reservation.v1', input as unknown as JsonValue);
+  const digest = contentDigest('live-conformance-call-reservation.v1', input);
   return FrameworkIdSchema.parse(`call.${digest.slice('sha256:'.length)}`);
 }
 
@@ -206,7 +206,7 @@ export function createCallBudget(input: {
     evidenceId: authorization.evidenceId,
     evidenceDestinationId: authorization.evidenceDestinationId,
   }));
-  assertSecretFreeArtifact(identity as unknown as JsonValue);
+  assertSecretFreeArtifact(identity);
   if (budgetedAuthorizations.has(input.authorization)) throw new ControlRejection('authorization-already-budgeted');
   let budget: CallBudget;
   budget = Object.freeze({
@@ -249,7 +249,7 @@ export function validateConstructedCallBudget(input: unknown): CallBudget {
   }
   const budget = input as CallBudget;
   BudgetIdentitySchema.parse(budget.identity);
-  assertSecretFreeArtifact(budget.identity as unknown as JsonValue);
+  assertSecretFreeArtifact(budget.identity);
   return budget;
 }
 

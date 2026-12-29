@@ -161,3 +161,11 @@ export async function readBoundedResponseBody(
     reader.releaseLock();
   }
 }
+
+/** A cut response cannot establish that a 404 can move to another provider. */
+export async function readNotFoundBody(response: Response): Promise<BoundedResponseBody> {
+  const limit = 64 * 1024;
+  const body = await readBoundedResponseBody(response, { maximumBytes: limit + 1, deadlineMs: 250 });
+  // The reader counts bytes before decoding. Reaching limit + 1 never returns complete.
+  return body.complete ? body : { text: '', complete: false };
+}

@@ -2,7 +2,9 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 
 import type { ChatResponse, EncodeMeta } from '@tokedex/core';
-import { canonicalizeCompiledOpenAiChatRequest, decodeChatSdkRequest, encodeChatSdkResponse } from './canonical.js';
+import { canonicalizeCompiledOpenAiChatRequest } from './sdk/reasoning-echo.js';
+import { decodeChatSdkRequest } from './sdk/decode-request.js';
+import { encodeChatSdkResponse } from './sdk/encode-response.js';
 import { encodeResponse } from './encode.js';
 import { decodeRequest } from './decode-request.js';
 
@@ -115,12 +117,11 @@ describe('openai-chat decodeRequest: thought-signature ingress', () => {
 
 
 
-  // CANON: `extra_content` is the ONE ingress carrier. `provider_specific_fields`
-  // (LiteLLM's prior art, and this design's own earlier draft) is NOT a second
-  // accept lane — a signature spelled there is invisible, exactly like any other
-  // unknown key. The ports must not widen this: an accept-superset in one
-  // language means the same request body produces a DIFFERENT provider egress
-  // depending on which runtime serves it.
+  // CANON: `extra_content` is the ONE ingress carrier. The same nested object
+  // under a tool call's `provider_specific_fields` is NOT a second accept lane —
+  // a signature there is invisible, exactly like any other unknown key. The ports
+  // must not widen this: an accept-superset in one language means the same request
+  // body produces a DIFFERENT provider egress depending on which runtime serves it.
   it('ignores a signature under provider_specific_fields (extra_content is the only carrier)', () => {
     const decoded = decodeRequest({
       model: 'm',

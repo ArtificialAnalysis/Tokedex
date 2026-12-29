@@ -1,7 +1,7 @@
 import { createCanonicalIdGenerator, type Annotation, type CanonicalResponse, type JsonObject, type OutputItem } from '@tokedex/core/ir';
 import { isPublicSearchUrl as webUrl } from '../shared/public-wire.js';
 import { webSearchUsage } from '../shared/web-search-usage.js';
-import type { OpenAiChatHostConventions } from './provider-canonical.js';
+import type { OpenAiChatHostConventions } from './provider/host-conventions.js';
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

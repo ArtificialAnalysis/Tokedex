@@ -48,6 +48,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"togetherai:openai-chat\"}",
           "x-tokedex-model": "deepseek-ai/DeepSeek-V4.1-Flash",
           "x-tokedex-provider": "togetherai",
           "x-tokedex-strategy": "routing.ordered.v1"
@@ -162,6 +163,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"togetherai:openai-chat\"}",
           "x-tokedex-model": "deepseek-ai/DeepSeek-V4.1-Flash",
           "x-tokedex-provider": "togetherai",
           "x-tokedex-strategy": "routing.ordered.v1"

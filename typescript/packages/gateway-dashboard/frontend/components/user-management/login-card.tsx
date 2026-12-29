@@ -285,7 +285,7 @@ export function LoginCard({
               className="disclosure"
               open={keyOpen}
               onToggle={(event) => {
-                const open = (event.currentTarget as HTMLDetailsElement).open;
+                const open = event.currentTarget.open;
                 setKeyOpen(open);
                 if (open) requestAnimationFrame(() => keyInput.current?.focus());
               }}

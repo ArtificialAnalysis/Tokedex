@@ -27,7 +27,8 @@
         "status": 200,
         "headers": {
           "content-type": "application/json",
-          "x-tokedex-fidelity-policy": "strict"
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"strict\",\"providerProfileId\":\"google:ai-studio:gemini\"}"
         },
         "body": {
           "totalTokens": 5

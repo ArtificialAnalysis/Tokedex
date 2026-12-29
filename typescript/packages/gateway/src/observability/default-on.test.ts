@@ -77,10 +77,8 @@ function textColumns(emb: EmbeddedObservability): {
   events: ReadonlyArray<Record<string, unknown>>;
 } {
   return {
-    spans: emb.store.db.prepare('SELECT request_json, response_json, error_message FROM spans').all() as Array<
-      Record<string, unknown>
-    >,
-    events: emb.store.db.prepare('SELECT data_json FROM trace_events').all() as Array<Record<string, unknown>>,
+    spans: emb.store.db.prepare('SELECT request_json, response_json, error_message FROM spans').all(),
+    events: emb.store.db.prepare('SELECT data_json FROM trace_events').all(),
   };
 }
 

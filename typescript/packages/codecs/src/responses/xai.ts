@@ -1,3 +1,4 @@
+import { REASONING_EFFORTS } from '@tokedex/core';
 import {
   applyProviderDegradations,
   FidelityError,
@@ -21,24 +22,24 @@ import {
 } from '@tokedex/core/ir';
 import {
   analyzeResponsesRequest,
-  createResponsesStreamDecoder,
-  decodeResponsesResponse,
-  encodeResponsesRequest,
-  OPENAI_RESPONSES_PROFILE,
-  RESPONSES_DOCUMENT_ISSUE_CODES,
   RESPONSES_FILE_NAME_OMITTED,
   responsesDocumentIssues,
   responsesOmittedFileNameIssues,
-  type OpenAiResponsesBody,
-  type ResponsesStreamDecoder,
-} from './canonical.js';
+} from './provider/analyze-request.js';
+import { createResponsesStreamDecoder, type ResponsesStreamDecoder } from './provider/stream-decoder.js';
+import { decodeResponsesResponse } from './provider/decode-response.js';
+import { encodeResponsesRequest, type OpenAiResponsesBody } from './provider/encode-request.js';
+import { analyzedWithInstructionItems, withInstructionItemsInInput } from './provider/instruction-items.js';
+import { OPENAI_RESPONSES_PROFILE, RESPONSES_DOCUMENT_ISSUE_CODES } from './provider/profile.js';
 import { upstreamXaiReasoningId, xaiReasoningReference, xaiReasoningSegmentId } from './xai-origin.js';
 import { customArgumentEvents, customToolAsFunction, withCustomCall } from '../shared/string-function.js';
 import { documentCitationFeatures } from '../shared/anthropic-document.js';
 import { unsupportedPdfDetailIssues } from '../shared/file-detail.js';
 import { isImageFile } from '../shared/file-name.js';
 import { inputParts } from '../shared/input-parts.js';
-import { originalImageDetailIssues } from '../shared/original-image-detail.js';
+import { originalImageDetailIssues } from '../shared/image-detail.js';
+import { rawSettingIssues } from '../shared/unknown-fields.js';
+import { namesCaller, withoutCaller } from '../shared/tool-caller.js';
 
 // xAI serves the OpenAI Responses wire with its own differences, observed
 // directly against api.x.ai: it rejects custom and namespace tools (a custom
@@ -164,7 +165,7 @@ export const XAI_RESPONSES_PROFILE: ProviderProfile = {
   capabilities: { ...OPENAI_RESPONSES_PROFILE.capabilities, hosted_tools: 'unsupported', state: 'unsupported' },
   // xAI's Responses wire takes none (a reviewed live probe on 1 Dec turned grok-4.3's reasoning off
   // with it); which efforts a model admits is its deployment's catalogue domain.
-  reasoningEffort: { named: ['none', 'low', 'medium', 'high', 'xhigh'] },
+  reasoningEffort: { named: REASONING_EFFORTS.filter((effort) => effort !== 'minimal' && effort !== 'max') },
   degradations: [...(OPENAI_RESPONSES_PROFILE.degradations ?? []), ...XAI_DEGRADATIONS],
 };
 
@@ -309,6 +310,8 @@ export function prepareXaiResponsesRequest(request: CanonicalResponseRequest): P
       issues.push(refusal(`$.tools[${index}]`, `${tool.type} tool`, 'xAI Responses here serves functions, translated custom tools and automatic web search at best effort.'));
       return;
     }
+    // A custom tool is sent as a function, so a field the caller added to one has nowhere to go.
+    if (tool.type === 'custom') issues.push(...rawSettingIssues(tool, `$.tools[${index}]`, 'xAI is sent a custom tool as a function, which has no place for this field.'));
     // A custom tool's calls come back as function calls, told apart by name.
     if (toolNames.has(tool.name)) issues.push(refusal(`$.tools[${index}].name`, 'tool name declared twice', 'xAI tells a custom tool\'s calls from a function\'s by name alone.'));
     toolNames.add(tool.name);
@@ -338,18 +341,20 @@ export function prepareXaiResponsesRequest(request: CanonicalResponseRequest): P
 
   if (Array.isArray(request.input)) {
     const input: InputItem[] = [];
-    request.input.forEach((item, index) => {
-      if (!SUPPORTED_INPUT_ITEMS.has(item.type) && !FOREIGN_STATE_ITEMS.has(item.type)) {
-        issues.push(refusal(`$.input[${index}]`, `${item.type} item`, 'xAI Responses here replays messages, reasoning and function calls only.'));
+    request.input.forEach((entry, index) => {
+      if (!SUPPORTED_INPUT_ITEMS.has(entry.type) && !FOREIGN_STATE_ITEMS.has(entry.type)) {
+        issues.push(refusal(`$.input[${index}]`, `${entry.type} item`, 'xAI Responses here replays messages, reasoning and function calls only.'));
         return;
       }
+      if (namesCaller(entry)) issues.push(refusal(`$.input[${index}].caller`, 'tool caller', 'xAI Responses has no field for what made a tool call.'));
+      const item = withoutCaller(entry);
       if (item.type === 'custom_tool_call') {
         const { input: value, type: _type, ...call } = item;
-        input.push({ ...call, type: 'function_call', arguments: JSON.stringify({ [CUSTOM_TOOL_INPUT]: value }) } as InputItem);
+        input.push({ ...call, type: 'function_call', arguments: JSON.stringify({ [CUSTOM_TOOL_INPUT]: value }) });
         return;
       }
       if (item.type === 'custom_tool_call_output') {
-        input.push({ ...item, type: 'function_call_output' } as InputItem);
+        input.push({ ...item, type: 'function_call_output' });
         return;
       }
       if (foreignState(item)) {
@@ -390,8 +395,8 @@ export function prepareXaiResponsesRequest(request: CanonicalResponseRequest): P
   if (request.logprobs?.enabled === true || request.include?.includes('message.output_text.logprobs') === true) notice(NOTICES.logprobs);
   if (request.serviceTier === 'flex' || request.serviceTier === 'auto') notice(NOTICES.serviceTier);
   if (request.promptCache != null) {
-    const { key, retention, mode, ttl } = request.promptCache;
-    if (retention != null || mode != null || ttl != null) drop(DROPS.promptCacheOptions);
+    const { key, retention, mode, ttl, extensions } = request.promptCache;
+    if ([retention, mode, ttl, ...Object.values(extensions?.['openai.responses'] ?? {})].some((value) => value != null)) drop(DROPS.promptCacheOptions);
     if (key == null) delete next.promptCache;
     else next.promptCache = { key };
   }
@@ -416,6 +421,10 @@ export function analyzeXaiResponsesRequest(
   profile: ProviderProfile = XAI_RESPONSES_PROFILE,
   policy: FidelityPolicy = 'strict',
 ): ProviderRequestAnalysis {
+  return analyzedWithInstructionItems(request, (sent) => analyzeSentXaiRequest(sent, profile, policy));
+}
+
+function analyzeSentXaiRequest(request: CanonicalResponseRequest, profile: ProviderProfile, policy: FidelityPolicy): ProviderRequestAnalysis {
   const prepared = prepareXaiResponsesRequest(request);
   const issues = [
     ...prepared.issues.map((issue) => issue.fidelity === 'native' ? { ...issue, providerProfileId: profile.id } : issue),
@@ -442,7 +451,7 @@ export function analyzeXaiResponsesRequest(
 export function encodeXaiResponsesRequest(request: CanonicalResponseRequest, context: ProviderEgressContext): OpenAiResponsesBody {
   const report = analyzeXaiResponsesRequest(request, context.profile, context.fidelity.policy);
   if (report.fidelity === 'unsupported') throw new FidelityError(report.issues, 'request');
-  return encodeResponsesRequest(prepareXaiResponsesRequest(request).request, context, 'base64-with-mime-type');
+  return encodeResponsesRequest(prepareXaiResponsesRequest(withInstructionItemsInInput(request)).request, context, 'base64-with-mime-type');
 }
 
 /** Whether the request asked for encrypted reasoning, which xAI returns either way. */

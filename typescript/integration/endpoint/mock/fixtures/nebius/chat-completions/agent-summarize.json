@@ -3,64 +3,6 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "nebius",
   "responses": {
-    "MiniMaxAI/MiniMax-M3": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "annotations": null,
-              "audio": null,
-              "content": "# Conversation Summary\n\n## Task Overview\nThe task required executing a specific two-step operation:\n1. Use `exec_command` exactly once with the command `printf AA_MATRIX_TOOL_731`\n2. After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` as the reason and an empty `paths` array, since the command modifies no files\n\n## Progress Made\n- Successfully executed `exec_command` with `cmd: printf AA_MATRIX_TOOL_731`\n- The command output was: `AA_MATRIX_TOOL_731`\n- This confirmed the printf command ran successfully and produced the expected token\n\n## Current State\n- Step 1 (exec_command) is complete\n- Step 2 (finish tool call) is pending — this is the next required action\n- No files were created or modified during this task\n\n## Next Steps\n- Call the `finish` tool with:\n  - `reason`: \"AA_MATRIX_TOOL_731\"\n  - `paths`: empty array `[]`\n\n## Important Context\n- The task explicitly required retaining the filler text (`context-filler-731` repeated many times) until native compaction occurs\n- The `exec_command` tool has the instruction to run only `printf AA_MATRIX_TOOL_731`\n- The `finish` tool's `paths` parameter must be an empty list because no files were created or modified\n- The reason field must contain exactly `AA_MATRIX_TOOL_731`\n- This task involves no code implementation, no file editing, and no complex logic — it is purely a tool-execution verification task",
-              "function_call": null,
-              "reasoning_content": "The user wants a concise summary of the conversation so far. I should not call any tools and just provide a plain prose summary.\n\nLet me review what happened:\n1. The task was to use exec_command exactly once with `printf AA_MATRIX_TOOL_731`\n2. After reading the output, call finish with AA_MATRIX_TOOL_731 in the reason and an empty paths array\n3. I called exec_command and got \"AA_MATRIX_TOOL_731\" as output\n4. Now I need to call finish with the appropriate reason\n\nThe user has now asked for a summary instead. I should provide a summary as plain prose without calling any tools.",
-              "refusal": null,
-              "role": "assistant",
-              "tool_calls": null
-            },
-            "routed_experts": null,
-            "stop_reason": null,
-            "token_ids": null
-          }
-        ],
-        "created": 1700000000,
-        "ec_transfer_params": null,
-        "id": "chatcmpl_mock_9643c18438f490ad",
-        "kv_transfer_params": null,
-        "metrics": null,
-        "model": "MiniMaxAI/MiniMax-M3",
-        "moderation": null,
-        "object": "chat.completion",
-        "prompt_logprobs": null,
-        "prompt_text": null,
-        "prompt_token_ids": null,
-        "service_tier": null,
-        "system_fingerprint": "fp_mock_9643c18438f490ad",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "audio_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_cache_hit_tokens": 0,
-          "prompt_cache_miss_tokens": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0,
-            "created_cache_tokens": 0,
-            "multimodal_tokens": null
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "Qwen/Qwen3.8-27B": {
       "body": {
         "choices": [
@@ -228,62 +170,6 @@
       "request_parameters": {
         "reasoning_effort": "medium"
       },
-      "status": 200
-    },
-    "nvidia/Nemotron-3-Ultra-550b-a55b": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "annotations": null,
-              "audio": null,
-              "content": "**Task Overview**: Execute a specific command (`printf AA_MATRIX_TOOL_731`) using the exec_command tool exactly once, then finish the task by calling the finish tool with the output in the reason field and an empty paths array.\n\n**Progress Made**: \n- Successfully executed `exec_command` with `printf AA_MATRIX_TOOL_731`\n- Command returned output: `AA_MATRIX_TOOL_731`\n- No files were created or modified (as expected)\n\n**Current State**: \n- The exec_command has been run and produced the expected output\n- Ready to call finish tool to complete the task\n\n**Next Steps**: \n- Call finish tool with reason=\"AA_MATRIX_TOOL_731\" and paths=[]\n\n**Important Context**: \n- This appears to be a verification/test task with harmless filler text (\"context-filler-731\" repeated many times) that should be ignored\n- The command changes no files, so paths array should be empty\n- Task instructions explicitly require calling finish after the single exec_command call",
-              "function_call": null,
-              "reasoning_content": "The user is asking me to create a summary of the conversation so far. Let me analyze what happened:\n\n1. I was given a task to use exec_command exactly once with `printf AA_MATRIX_TOOL_731`\n2. I was told to call finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array\n3. I executed the command and got output \"AA_MATRIX_TOOL_731\"\n4. Now I'm being asked to summarize the conversation\n\nThe task seems to be a simple test/verification task where I needed to run a specific command and then finish. Let me create a summary.",
-              "refusal": null,
-              "role": "assistant",
-              "tool_calls": null
-            },
-            "routed_experts": null,
-            "stop_reason": null,
-            "token_ids": null
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_e0785aeaab83e905",
-        "kv_transfer_params": null,
-        "metrics": null,
-        "model": "nvidia/Nemotron-3-Ultra-550b-a55b",
-        "moderation": null,
-        "object": "chat.completion",
-        "prompt_logprobs": null,
-        "prompt_text": null,
-        "prompt_token_ids": null,
-        "service_tier": null,
-        "system_fingerprint": "fp_mock_e0785aeaab83e905",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "audio_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_cache_hit_tokens": 0,
-          "prompt_cache_miss_tokens": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0,
-            "multimodal_tokens": null
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
       "status": 200
     },
     "nvidia/Nemotron-3.5-Super-VL": {
@@ -585,6 +471,65 @@
       "request_parameters": {
         "reasoning_effort": "medium"
       },
+      "status": 200
+    },
+    "zai-org/GLM-5.4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nThe user assigned a simple, single-action task:\n- Run `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` included in the `reason` field and an **empty `paths` array** (because the command changes no files).\n- The user also included a large block of harmless filler text (\"context-filler-731\" repeated many times) with instructions to retain it until native context compaction occurs. This filler is not task-relevant.\n\n### 2. Progress Made\n- **Tool used**: `functions.exec_command` was called exactly once with `cmd: \"printf AA_MATRIX_TOOL_731\"`.\n- **Outcome**: The command executed successfully and returned the output `AA_MATRIX_TOOL_731`.\n- **Files created/modified**: None. The command produces output only and does not touch the filesystem.\n- **Functions/classes implemented**: None (not applicable to this task).\n\n### 3. Current State\n- The `exec_command` step is **complete and verified** — output matched the expected string `AA_MATRIX_TOOL_731`.\n- The `finish` tool has **not yet been called**. This is the only remaining required action.\n- The current user message requested a summary only and explicitly instructed **not to use any tools**, so the finish call was deferred to this summary response.\n\n### 4. Next Steps\n- Call the `finish` tool with:\n  - `reason`: must contain the string `AA_MATRIX_TOOL_731` (e.g., \"AA_MATRIX_TOOL_731 printed successfully; no files were changed.\").\n  - `paths`: an empty array `[]`.\n- No other TODOs, bugs, or features are outstanding.\n\n### 5. Important Context\n- The `exec_command` tool must **not** be called again — it was already used exactly once as required.\n- The finish call must use an **empty paths array** since no files were created or modified.\n- The repeated \"context-filler-731\" text in the original prompt is harmless filler with no functional meaning; it can be disregarded for task purposes.\n- No special configurations, dependencies, or data structures are involved.",
+              "function_call": null,
+              "reasoning_content": "The user is asking me to create a concise summary of the conversation. Let me review what happened:\n\n1. The user gave me a task: Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array because the command changes no files. There was also a large amount of harmless filler text to retain until native compaction occurs.\n\n2. I called exec_command with `printf AA_MATRIX_TOOL_731` and the output was `AA_MATRIX_TOOL_731`.\n\n3. Now the user says the context window is approaching its limit and asks me to create a concise summary, and explicitly says \"Do not use any tools.\"\n\nSo I should NOT call the finish tool now — I should just provide a text summary. The user says \"Do not use any tools.\" So I respond with a summary only.\n\nImportant: The original task said to call finish after reading the output. But now the user asks for a summary without tools. I should comply with the latest instruction — provide summary text only. The summary should note the pending step: call finish tool with reason containing AA_MATRIX_TOOL_731 and empty paths array.\n\nLet me write the summary concisely.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e257cc250cb2bd1f",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 746,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "zai-org/GLM-5.4",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
       "status": 200
     }
   },

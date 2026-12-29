@@ -1,5 +1,5 @@
 //! Provider-managed Messages admission, selected-attempt observation and owned history custody.
-use crate::catalogue::single_wire_operation;
+use crate::catalogue::member_slice;
 use crate::{
     config::CallOptions,
     engine::CompiledEngine,
@@ -24,6 +24,7 @@ use tokedex_core::{
         ProviderContinuationTarget, continuation_key_id,
     },
     ir::CanonicalResponse,
+    schema_failure::can_leave_call_open,
 };
 
 const MAX_BYTES: usize = 8 * crate::continuation::MAX_RESPONSE_CONTINUATION_RECORD_BYTES;
@@ -61,6 +62,8 @@ pub(super) struct MessagesPolicy {
     observed: BTreeSet<String>,
     boundaries: usize,
     blocks: BTreeMap<u64, Value>,
+    /// The block started last, until it stops.
+    open: Option<u64>,
     usage: Value,
     usage_history: Vec<Value>,
     buffered: Option<Value>,
@@ -288,10 +291,17 @@ impl CompiledEngine {
                             && group["addressable"] != false
                             && group["tenantId"] == target.group["tenantId"]
                             && group["clientDialectId"] == "anthropic.messages"
-                            && single_wire_operation(group).is_ok_and(|other| {
-                                ["nativeOperationId", "requestContractId", "replayContractId"]
+                            && group["operations"].as_array().is_some_and(|slices| {
+                                slices.iter().any(|other| {
+                                    [
+                                        "providerDialectId",
+                                        "nativeOperationId",
+                                        "requestContractId",
+                                        "replayContractId",
+                                    ]
                                     .iter()
                                     .all(|key| other[*key] == slice[*key])
+                                })
                             })
                     })
                 {
@@ -307,6 +317,9 @@ impl CompiledEngine {
                         if deployment["enabled"] == true
                             && deployment["upstreamModelId"] == model
                             && same_account(&target.deployment, deployment)
+                            && member_slice(group, deployment).is_ok_and(|other| {
+                                other["providerDialectId"] == slice["providerDialectId"]
+                            })
                         {
                             matches.entry(id.to_owned()).or_insert(Target {
                                 deployment: deployment.clone(),
@@ -420,6 +433,7 @@ impl CompiledEngine {
             observed: BTreeSet::new(),
             boundaries: 0,
             blocks: BTreeMap::new(),
+            open: None,
             usage: json!({}),
             usage_history: Vec::new(),
             buffered: None,
@@ -752,6 +766,7 @@ impl MessagesPolicy {
                 if self.blocks.insert(index, block.clone()).is_some() {
                     return Err(refusal("$.index", "repeated block coordinate"));
                 }
+                self.open = Some(index);
             }
             "content_block_delta" => {
                 let index = raw["index"]
@@ -798,6 +813,7 @@ impl MessagesPolicy {
                 ));
             }
             "content_block_stop" => {
+                self.open = None;
                 if let Some(block) = raw["index"]
                     .as_u64()
                     .and_then(|index| self.blocks.get_mut(&index))
@@ -810,6 +826,13 @@ impl MessagesPolicy {
             "message_delta" => {
                 if let Some(reason) = raw["delta"]["stop_reason"].as_str() {
                     self.stop_reason = Some(reason.into());
+                    // The decoded response leaves an interrupted call out.
+                    if can_leave_call_open(reason)
+                        && let Some(index) = self.open.take()
+                        && self.blocks[&index]["type"] == "tool_use"
+                    {
+                        self.blocks.remove(&index);
+                    }
                 }
                 if self.start.is_none() {
                     return Err(refusal("$.event", "usage before message start"));
@@ -1045,6 +1068,24 @@ fn bounded_lease(lease: &ProviderContinuationLease) -> Result<(), EngineError> {
         ));
     }
     Ok(())
+}
+
+pub(crate) fn binds_capability(catalogue: &Catalogue, slice: &Value, capability: &str) -> bool {
+    let contracts = &catalogue.registries()["behaviorContract"]["behaviorContracts"];
+    slice["effectiveBehaviorBindings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|binding| {
+            contracts
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|definition| {
+                    definition["behaviorContractId"] == binding["behaviorContractId"]
+                        && definition["capabilityId"] == capability
+                })
+        })
 }
 
 fn supports_capability(

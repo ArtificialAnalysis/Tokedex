@@ -20,11 +20,9 @@
 // propagate into the user's call.
 
 import type { ChatDelta, ChatRequest, ChatResponse } from './types.js';
-import type {
-  CanonicalResponseRequest,
-  ModelInvocationResult,
-  ModelStreamEvent,
-} from './ir/types.js';
+import type { CanonicalResponseRequest } from './ir/request.js';
+import type { ModelInvocationResult } from './ir/response.js';
+import type { ModelStreamEvent } from './ir/stream-events.js';
 import type { Route } from './router.js';
 import type { RouterErrorData } from './errors.js';
 

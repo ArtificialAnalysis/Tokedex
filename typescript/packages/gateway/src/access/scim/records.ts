@@ -102,7 +102,7 @@ export function scimGroupFromEntity(entity: StoredEntity): ScimGroupRecord {
   if (!isEntityId('scg', entity.id) || typeof body['providerId'] !== 'string' || typeof body['issuer'] !== 'string' || typeof body['displayName'] !== 'string' || !nullableString(body['externalId'])) {
     throw new Error(`the scim_group record ${entity.id} is corrupt`);
   }
-  return { id: entity.id as EntityId<'scg'>, providerId: body['providerId'], issuer: body['issuer'], displayName: body['displayName'], externalId: body['externalId'] as string | null };
+  return { id: entity.id, providerId: body['providerId'], issuer: body['issuer'], displayName: body['displayName'], externalId: body['externalId'] };
 }
 
 export function scimGroupBody(record: ScimGroupRecord): StoredEntity['body'] {
@@ -155,7 +155,7 @@ export function scimUserFromEntity(entity: StoredEntity): ScimUserRecord {
   const budgets = (groupBudgets as unknown[]).map((entry) => {
     if (!isRecord(entry) || typeof entry['workspaceId'] !== 'string' || !isBudgetWindow(entry['window']) || typeof entry['budgetId'] !== 'string' || !isEntityId('bud', entry['budgetId'])
       || typeof entry['limitNanoUsd'] !== 'number' || !Number.isSafeInteger(entry['limitNanoUsd'])) return fail('groupBudgets');
-    return { workspaceId: entry['workspaceId'], window: entry['window'], budgetId: entry['budgetId'] as EntityId<'bud'>, limitNanoUsd: entry['limitNanoUsd'] };
+    return { workspaceId: entry['workspaceId'], window: entry['window'], budgetId: entry['budgetId'], limitNanoUsd: entry['limitNanoUsd'] };
   });
   return {
     id: entity.id as EntityId<'scu'>,

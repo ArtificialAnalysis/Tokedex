@@ -109,6 +109,21 @@ for (const stream of [false, true]) {
       }
     });
 
+    it('takes back a signed call with declared defaults filled in, and sends the signed arguments', async () => {
+      const f = fixture();
+      const store = createInMemoryContinuationLeaseStore({ now: () => 1_000 });
+      const providerState = [{ type: 'google.thought_signature' as const, signature: 'fixture-signature', encoding: 'base64' as const }] as const;
+      await store.put({ ...lease(responseContinuationTarget(f.router.routes[1]!)), replayItems: [{ type: 'function_call' as const, callId: 'caller', name: 'lookup', arguments: '{"key":"a"}', providerState }] });
+      const tools = [{ type: 'function' as const, name: 'lookup', parameters: { type: 'object', properties: { key: { type: 'string' }, all: { type: 'boolean', default: false } }, required: ['key'] } }];
+      const echoed = (args: string, declared = true): CanonicalResponseRequest => ({ ...request, ...(declared ? { tools } : {}), input: [{ ...input[0]!, arguments: args } as InputItem, input[1]!] });
+      await run(f, echoed('{"all":false,"key":"a"}'), store);
+      const [sent] = f.dispatched[0]!.input as readonly InputItem[];
+      assert.deepEqual(sent, { ...input[0]!, arguments: '{"key":"a"}', providerState });
+      // Another value, another key's default, and a default this request does not declare are changes to the call.
+      const conflict = (error: unknown) => error instanceof FidelityError && error.issues[0]?.code === 'router.continuation.affinity_conflict';
+      for (const changed of [echoed('{"all":true,"key":"a"}'), echoed('{"key":false}'), echoed('{"all":false,"key":"a"}', false)]) await assert.rejects(run(f, changed, store), conflict);
+      assert.deepEqual(f.calls, ['B']);
+    });
 
     it('refuses partial hits and provider handles under both explicit modes', async () => {
       const f = fixture();

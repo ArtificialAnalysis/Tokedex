@@ -28,7 +28,7 @@ function rotatingResolver(): { resolve: () => string; calls: () => number } {
 
 /** A 401 quoting back the credential the request actually presented. */
 function echoingUnauthorized(seen: { key?: string | undefined }): typeof fetch {
-  return (async (_input: unknown, init?: RequestInit) => {
+  return async (_input: unknown, init?: RequestInit) => {
     seen.key = (init?.headers as Record<string, string> | undefined)?.['x-goog-api-key'];
     return new Response(
       JSON.stringify({
@@ -36,7 +36,7 @@ function echoingUnauthorized(seen: { key?: string | undefined }): typeof fetch {
       }),
       { status: 401, headers: { 'Content-Type': 'application/json' } }
     );
-  }) as unknown as typeof fetch;
+  };
 }
 
 async function drain(iterable: AsyncIterable<ChatDelta>): Promise<unknown> {

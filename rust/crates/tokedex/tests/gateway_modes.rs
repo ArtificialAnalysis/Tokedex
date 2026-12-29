@@ -115,6 +115,58 @@ async fn gateway_helpers_discover_messages_and_generate_without_provider_credent
 }
 
 #[tokio::test]
+async fn gateway_tool_runs_end_on_a_messages_turn_that_never_matched_its_schema() {
+    use tokedex::{ClientDialect, RunEvent, StreamExt};
+    let http = mock(|request| {
+        let usage = json!({"input_tokens":2,"output_tokens":1});
+        if request.body["stream"] != true {
+            return json_response(
+                200,
+                json!({"type":"message","id":"msg_fixture","role":"assistant","model":"model-served","content":[{"type":"text","text":"partial"}],"stop_reason":"schema_enforcement_failed","usage":usage}),
+            );
+        }
+        let events = [
+            json!({"type":"message_start","message":{"type":"message","id":"msg_fixture","role":"assistant","model":"model-served","content":[],"usage":usage}}),
+            json!({"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"call-fixture","name":"lookup","input":{}}}),
+            json!({"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{"}}),
+            json!({"type":"message_delta","delta":{"stop_reason":"schema_enforcement_failed"},"usage":usage}),
+            json!({"type":"message_stop"}),
+        ];
+        let body: String = events
+            .iter()
+            .map(|event| {
+                format!(
+                    "event: {}\ndata: {event}\n\n",
+                    event["type"].as_str().unwrap()
+                )
+            })
+            .collect();
+        let mut response = HttpResponse::bytes(200, body);
+        response
+            .headers
+            .insert("content-type".into(), "text/event-stream".into());
+        response
+    });
+    let mut options = GatewayOptions::new("https://gateway.invalid", "fixture-key");
+    options.transport = Some(http.clone());
+    let router = Router::new(options).unwrap();
+    let request =
+        || RunRequest::new("local-model", "hello").client_dialect_id(ClientDialect::Messages);
+    let result = tokedex::run_tools(&router, request()).await.unwrap();
+    assert!(
+        json!(result.final_response)
+            .to_string()
+            .contains("schema_enforcement_failed")
+    );
+    let events: Vec<_> = tokedex::stream_tools(&router, request()).collect().await;
+    let Some(RunEvent::RunFailed { error }) = events.last() else {
+        panic!("{:?}", events.last());
+    };
+    assert_eq!(json!(error)["issues"][0]["path"], "$.termination");
+    assert_eq!(http.requests.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
 async fn gateway_refusals_keep_the_wire_code_message_and_parameter() {
     use tokedex::{StreamExt, wire::ResponsesRequest};
     let http = mock(|request| {
@@ -458,6 +510,66 @@ async fn embedded_google_batch_pending_inline_results_are_a_conflict() {
         matches!(result, Err(BatchClientError::Response { status: 409, code: Some(code), message })
             if code == "batch_results_unavailable" && message == "Batch results are unavailable.")
     );
+}
+
+#[tokio::test]
+async fn gateway_native_calls_forward_the_strictest_explicit_fidelity_policy() {
+    use tokedex::{
+        FidelityPolicy::{BestEffort, Strict},
+        RequestOptions, StreamExt, wire,
+    };
+
+    let transport = mock(|_| json_response(422, json!({"error":{"message":"fixture refusal"}})));
+    let router = Router::new(GatewayOptions {
+        transport: Some(transport.clone()),
+        ..GatewayOptions::new("https://gateway.invalid", "fixture-key")
+    })
+    .unwrap();
+
+    // Omission delegates the default to the gateway. Neither per-call control can relax strict.
+    for (typed, raw, expected) in [
+        (None, None, None),
+        (Some(Strict), None, Some("strict")),
+        (Some(BestEffort), None, Some("best_effort")),
+        (None, Some("strict"), Some("strict")),
+        (None, Some("best_effort"), Some("best_effort")),
+        (Some(Strict), Some("best_effort"), Some("strict")),
+        (Some(BestEffort), Some("strict"), Some("strict")),
+    ] {
+        let mut options = RequestOptions::default();
+        if let Some(policy) = typed {
+            options = options.fidelity(policy);
+        }
+        if let Some(header) = raw {
+            options = options.headers([("X-Tokedex-Fidelity-Policy".into(), header.into())]);
+        }
+        let client = router.with_options(options);
+        let responses = client.responses();
+        let chat = client.chat().completions();
+        let messages = client.messages();
+        let input = || wire::ResponsesRequest::new("fixture", "check");
+        let user = || vec![wire::Message::user("check")];
+        let prompt = || wire::ChatCompletionsRequest::new("fixture", user());
+        let turn = || wire::MessagesRequest::new("fixture", user());
+        assert!(responses.create(input()).await.is_err());
+        assert!(responses.stream(input()).next().await.unwrap().is_err());
+        assert!(chat.create(prompt()).await.is_err());
+        assert!(chat.stream(prompt()).next().await.unwrap().is_err());
+        assert!(messages.create(turn()).await.is_err());
+        assert!(messages.stream(turn()).next().await.unwrap().is_err());
+
+        let sent = std::mem::take(&mut *transport.requests.lock().unwrap());
+        let policies: Vec<_> = sent
+            .iter()
+            .map(|request| {
+                request
+                    .headers
+                    .get("x-tokedex-fidelity-policy")
+                    .map(String::as_str)
+            })
+            .collect();
+        assert_eq!(policies, [expected; 6], "typed={typed:?} raw={raw:?}");
+    }
 }
 
 #[tokio::test]

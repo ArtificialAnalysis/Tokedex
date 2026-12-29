@@ -71,7 +71,9 @@ const group = compiledAuthority.deploymentGroups.find(
     group.enabled &&
     group.discovery.listed &&
     group.clientDialectId === "openai.responses" &&
-    singleWireOperation(group).providerDialectId === group.clientDialectId &&
+    group.operations.every(
+      (slice) => slice.providerDialectId === group.clientDialectId,
+    ) &&
     group.deploymentIds.length === 1 &&
     group.routing.fallbackRules.length === 0 &&
     group.totalNativeAttemptCeiling === 1 &&
@@ -881,7 +883,7 @@ function testScope(
 }
 const agentIds = ["strict", "best_effort"].map(
   (fidelity) =>
-    `agent-tool-turn::codex-cli::responses::${agentSlugs[0]}::${fidelity}`,
+    `agent-tool-turn::stirrup-agent::responses::${agentSlugs[0]}::${fidelity}`,
 );
 // Room for the tool lists the plan's fixtures echo, which the dry run screens.
 const BOUNDS = { maxOutputTokens: 100, maxRequestBytes: 8_000 };
@@ -940,17 +942,9 @@ const providers = (scope: Scope) => [
     ),
   ),
 ];
-// Stirrup's recorded tool lists carry only client tools; Codex's carry a
-// hosted web_search, so the dry run refuses every bounded Codex cell.
 const stirrupScope = testScope([
   `agent-tool-turn::stirrup-agent::responses::${agentSlugs[0]}::strict`,
 ]);
-// Room for Codex's largest recorded tool list, so its hosted tool, not its
-// size, is what the dry run refuses.
-const CODEX_ROOM = {
-  recordBounds: { ...BOUNDS, maxRequestBytes: 32_000 },
-  requestBudgets: { "agent-tool-turn": 2 },
-};
 const boundedApproval = async (
   scope: Scope,
   {
@@ -1086,15 +1080,6 @@ test("approved runner admits bounded agent cells without a known first body and 
       "an admitted plan claims its approval",
     );
     await assert.rejects(run(unbounded, "unbounded"), /supports only/);
-    // Codex's own recordings advertise web_search, refused before the claim.
-    await assert.rejects(
-      run({ ...agentScope, ...CODEX_ROOM }, "codex"),
-      /dry run refuses .*hosted tool/,
-    );
-    assert.equal(
-      (await readdir(root)).includes("codex.json.record-scope-approval.json"),
-      false,
-    );
     assert.equal(
       (await readdir(root)).includes(
         "unbounded.json.record-scope-approval.json",
@@ -1127,7 +1112,7 @@ async function boundedGate(
   prior: number,
   root: string,
   {
-    recordBounds = BOUNDS as Scope["recordBounds"],
+    recordBounds = BOUNDS,
     limits = undefined as Limits | undefined,
     prices,
   }: {
@@ -1645,12 +1630,7 @@ test("fixture-shaped agent bodies pass the bounded screen, except a Responses to
     ).map((entry) => entry.body);
   const each = async (paths: string[]) =>
     (await Promise.all(paths.map(fixture))).flat();
-  const keys = [
-    "agent-seed",
-    "agent-tool",
-    "agent-post-tool",
-    "agent-summarize",
-  ];
+  const keys = ["agent-tool", "agent-summarize"];
   const responses = await each(
     keys.map((key) => `openai/responses/${key}.json`),
   );
@@ -1677,7 +1657,7 @@ test("fixture-shaped agent bodies pass the bounded screen, except a Responses to
       ? [body.tools as { type?: string }[]]
       : [],
   );
-  // The top-level fields the gateway's Responses encoder sends for a Codex turn.
+  // The top-level fields the gateway's Responses encoder sends for a tool turn.
   const responsesFields = {
     model: "fixture-model",
     instructions: "x",
@@ -1693,10 +1673,14 @@ test("fixture-shaped agent bodies pass the bounded screen, except a Responses to
   };
   const hosted = (tools: { type?: string }[]) =>
     tools.some((tool) => tool.type === "web_search");
-  assert.ok(toolLists.some(hosted), "a Codex tool list echoes web_search");
-  assert.ok(
-    toolLists.some((tools) => tools.some((tool) => tool.type === "namespace")),
-    "a Codex tool list echoes a namespace",
+  assert.ok(toolLists.length > 0);
+  assert.equal(
+    unboundedBilling(
+      "responses",
+      { ...responsesFields, input, tools: [{ type: "web_search" }] },
+      cap,
+    ),
+    "hosted tool",
   );
   for (const tools of toolLists) {
     assert.equal(
@@ -1867,37 +1851,10 @@ test("the dry run refuses a bounded plan whose request shapes pass a bound befor
   }
 });
 
-test("the dry run attributes shapes to the client, refusing a cross-dialect Codex cell and a client with no recorded shape before the claim", async () => {
-  const scope = {
-    ...testScope([
-      `agent-tool-turn::codex-cli::responses::${crossGroup.publicModelId}::strict`,
-    ]),
-    ...CODEX_ROOM,
-  };
+test("the dry run refuses a bounded client without a recorded request shape", async () => {
+  const scope = { ...stirrupScope, recordBounds: BOUNDS };
   const plan = await testPlan(scope);
-  const [cell] = plan.cells;
-  assert.ok(cell!.requestShapes!.length > 0, "Codex's own shapes, any wire");
-  assert.ok(cell!.requestShapes!.every((shape) => shape.wire === "responses"));
-  const root = await mkdtemp(join(tmpdir(), "scope-dry-run-client-"));
-  try {
-    const ledgerPath = join(root, "ledger.json");
-    const { raw } = await boundedApproval(scope, { ledgerPath });
-    const file = join(root, "approval.json");
-    await writeFile(file, raw);
-    await assert.rejects(
-      withApprovedTestScope(
-        scope,
-        file,
-        raw,
-        async () => assert.fail("no run past a refused dry run"),
-        { [SPEND_LEDGER_ENV]: ledgerPath, [SPEND_STOP_ENV]: "5" },
-      ),
-      /dry run refuses .*hosted tool/,
-    );
-    assert.deepEqual(await readdir(root), ["approval.json"]);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
+  assert.ok(plan.cells[0]!.requestShapes!.length);
   // A bounded cell whose plan carries no shape for its client is refused.
   assert.throws(
     () =>
@@ -1908,7 +1865,7 @@ test("the dry run attributes shapes to the client, refusing a cross-dialect Code
         },
         agentPrices,
       ),
-    /no bounded request shape for codex-cli/,
+    /no bounded request shape for stirrup-agent/,
   );
 });
 
@@ -2159,27 +2116,6 @@ test("a bounded plan whose worst case passes its stop is refused before any clai
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-});
-
-test("the dry run admits a Codex plan whose search is declared, priced and bounded, and refuses it without the max output", async () => {
-  const base = agentScope;
-  const run = async (limits: Limits) => {
-    const scope: Scope = {
-      ...withLimits(base, limits),
-      ...CODEX_ROOM,
-      recordBounds: {
-        ...CODEX_ROOM.recordBounds,
-        hostedCalls: { web_search: 1 },
-      },
-    };
-    const plan = await testPlan(scope);
-    return () => assertRecordScopeDryRun(scope, plan, searchPrices);
-  };
-  (await run(LIMITS))();
-  assert.throws(
-    await run({ contextWindowTokens: 10_000 }),
-    /dry run refuses .*max output/,
-  );
 });
 
 test("the dry run refuses a bounded Gemini cell whose deployment states no max output before any claim or ledger is written", async () => {

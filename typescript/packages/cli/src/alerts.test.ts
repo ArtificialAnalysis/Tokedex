@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, it, test } from 'vitest';
 import { MockAgent } from 'undici';
-import { run } from '../dist/main.js';
+import { run } from './main.js';
 import { DEFAULT_WORKSPACE_ID, PROJECT_WORKSPACE, accessHarness, mintManagementKey } from '../../gateway/src/access/control-plane.fixtures.js';
 import type { AccessHarness } from '../../gateway/src/access/control-plane.fixtures.js';
 import { mintInferenceKey } from '../../gateway/src/access/access.fixtures.js';
@@ -1015,7 +1015,7 @@ describe('the alert inbox through the binary against an assembled loopback gatew
       }
       assert.deepEqual(calls, { recordCrossing: 0, markRead: 0, claimDeliveries: 0, completeDelivery: 0, prune: 0, listAlerts: 0 });
       assert.deepEqual(await snapshot(), seeded);
-      assert.ok(calls.listAlerts! > 0, 'the counters see the inbox\'s own store calls');
+      assert.ok(calls.listAlerts > 0, 'the counters see the inbox\'s own store calls');
       assert.equal(calls.markRead, 0);
     } finally {
       for (const name of counted) store[name] = originals[name]!;

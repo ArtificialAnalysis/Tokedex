@@ -379,10 +379,10 @@ describe('user management over Postgres', () => {
       const { keyId, token } = await mintInferenceKey(runtimeA.service);
       assert.ok(runtimeA.holder.current().keys.has(keyId), 'at once on the replica that wrote it');
       assert.equal(runtimeB.holder.current().keys.has(keyId), false);
-      await runtimeB.replication!.poll();
+      await runtimeB.replication.poll();
       assert.ok(runtimeB.holder.current().keys.has(keyId), 'on the other replica after its next poll');
       assert.equal(runtimeB.holder.current().revision, runtimeA.holder.current().revision);
-      assert.equal(runtimeB.replication!.snapshotAgeMs() < 1_000, true);
+      assert.equal(runtimeB.replication.snapshotAgeMs() < 1_000, true);
 
       // The direction that matters: a key replica B already serves is
       // disabled, then revoked, on replica A.
@@ -396,7 +396,7 @@ describe('user management over Postgres', () => {
       assert.equal(await onB(), 200);
       await act('disable');
       assert.equal(await onA(), 403);
-      await runtimeB.replication!.poll();
+      await runtimeB.replication.poll();
       assert.equal(await onB(), 403, 'disabled on B after one poll');
       await act('revoke');
       // B writes without having polled: nothing it commits lands over A's
@@ -415,7 +415,6 @@ describe('user management over Postgres', () => {
   it('is not ready once another build rebuilds the stored catalogue, while a replica on that build is, and is ready again restarted on it', async () => {
     const env = shared({}, `${schema}_rebuild`);
     // Two builds, neither of which loads the catalogue the other stores.
-    const older = defaultTestAuthority();
     const newer = testCatalogueInstalledAuthority();
     const status = async (replica: StandaloneServer, route: string) => {
       const response = await fetch(`http://127.0.0.1:${replica.port}${route}`);

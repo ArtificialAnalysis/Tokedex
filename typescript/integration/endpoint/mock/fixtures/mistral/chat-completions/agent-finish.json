@@ -355,6 +355,67 @@
         "reasoning_effort": "high"
       },
       "status": 200
+    },
+    "zai-glm-5-4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": [
+                {
+                  "thinking": [
+                    {
+                      "text": "I need finish now with reason containing AA_MATRIX_TOOL_731, empty paths. Exactly once done.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"paths\": [], \"reason\": \"AA_MATRIX_TOOL_731\"}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_3310d43793850461_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            },
+            "prompt_logprobs": null,
+            "response_error": {
+              "content_validation": ["valid_think_chunk"],
+              "extra_tags": [],
+              "format_error": null,
+              "tool_calls_validation": ["valid_tool_call"]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_3310d43793850461",
+        "model": "zai-glm-5-4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

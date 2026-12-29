@@ -3,6 +3,51 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "stepfun",
   "responses": {
+    "step-5": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning": "We need need finish now. Must be last step call finish. Include reason AA... paths empty.",
+              "reasoning_content": "We need need finish now. Must be last step call finish. Include reason AA... paths empty.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"paths\":[],\"reason\":\"Completed the requested command exactly once and verified its output: AA_MATRIX_TOOL_731. No files were created or modified.\"}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_638f539eefab2d05_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_638f539eefab2d05",
+        "model": "step-5",
+        "object": "chat.completion",
+        "usage": {
+          "cached_tokens": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "step-5-preview": {
       "body": {
         "choices": [

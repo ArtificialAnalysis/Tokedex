@@ -12,7 +12,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll as after, beforeAll as before, describe, it, vi, onTestFinished } from 'vitest';
-import type { TestContext } from 'vitest';
 import {
   ADMIN_USER,
   MEMBER_USER,
@@ -279,8 +278,8 @@ describe('single sign-on', () => {
     const user = userByEmail(harness, 'jit@northwind.test');
     assert.equal(user?.via, 'jit');
     assert.equal(user?.emailVerified, true);
-    assert.deepEqual(assignmentsOf(harness, user!.id), ['member@mock']);
-    const page = await pageFor(harness, trip.session!);
+    assert.deepEqual(assignmentsOf(harness, user.id), ['member@mock']);
+    const page = await pageFor(harness, trip.session);
     assert.equal((await json(await harness.request('/control/v1/me', { headers: page })))['id'], user?.id);
     const signedIn = await journaled(harness, (record) => record['eventType'] === 'control.auth.succeeded' && (record['data'] as { providerId?: string }).providerId === 'mock');
     assert.equal(signedIn.length >= 1, true);
@@ -311,7 +310,7 @@ describe('single sign-on', () => {
     assert.ok(jit.session !== undefined, jit.target);
     const person = userByEmail(harness, 'hd@subsidiary.test');
     assert.equal(person?.via, 'jit');
-    assert.deepEqual(assignmentsOf(harness, person!.id), ['member@hosted']);
+    assert.deepEqual(assignmentsOf(harness, person.id), ['member@hosted']);
 
     // Another organisation's hd, no hd, and an address the provider did not prove.
     for (const [identity, code] of [
@@ -343,7 +342,7 @@ describe('single sign-on', () => {
     assert.equal(userByEmail(harness, 'hd-invited@subsidiary.test')?.via, 'invite');
 
     // Linking is held to the same rule.
-    const page = await pageFor(harness, jit.session!);
+    const page = await pageFor(harness, jit.session);
     const entities = () => harness.runtime.service.model().entities.size;
     const before = entities();
     const unhosted = await roundTrip(harness, hosted, 'hosted', { sub: 'hd-jit-unhosted', email: 'hd.home@gmail.test' }, { intent: 'link', headers: page, returnTo: '/account/' });
@@ -463,7 +462,7 @@ describe('single sign-on', () => {
     const first = await roundTrip(harness, idp, 'mock', { ...identity, groups: ['devs'] });
     const userId = userByEmail(harness, identity.email)!.id;
     const page = await pageFor(harness, first.session!);
-    const stale = await signIn(harness, userId as `usr_${string}`, harness.now - STEP_UP_WINDOW_MS - 1);
+    const stale = await signIn(harness, userId, harness.now - STEP_UP_WINDOW_MS - 1);
     const mint = () => harness.request('/control/v1/management-keys', { method: 'POST', headers: stale, body: JSON.stringify({ name: 'stepper token', personal: true, grants: [{ permissions: ['management_keys.read'], scope: { self: true } }], expiresIn: '30d' }) });
     const withoutGroups = (url: string) => {
       const edited = new URL(url);
@@ -557,7 +556,7 @@ describe('single sign-on', () => {
     // The tombstone is cleared deliberately, and then JIT makes a new account.
     const identity = (await json(await harness.request(`/control/v1/users/${leaver.id}`, { headers: master })))['identities'] as { id: string; status: string }[];
     assert.equal(identity[0]?.status, 'deprovisioned');
-    const cleared = await harness.request(`/control/v1/users/${leaver.id}/identities/${identity[0]!.id}`, { method: 'DELETE', headers: master });
+    const cleared = await harness.request(`/control/v1/users/${leaver.id}/identities/${identity[0].id}`, { method: 'DELETE', headers: master });
     assert.equal(cleared.status, 200, await cleared.clone().text());
     const again = await roundTrip(harness, idp, 'mock', { sub: 'leaver-1', email: 'leaver@northwind.test', groups: ['devs'] });
     assert.ok(again.session !== undefined);
@@ -619,9 +618,9 @@ describe('single sign-on', () => {
       assertRefusedAtCallback(await finish({ sub: 'raced-sub', email: 'raced@northwind.test' }), 'raced-sub');
       // An SSO account would hold a provider-verified copy of the address, which
       // the password account's unverified one does not block.
-      assert.deepEqual(usersByEmail(harness, 'raced@northwind.test').map((user) => user.id), [byPassword!.id]);
-      assert.deepEqual(assignmentsOf(harness, byPassword!.id), ['member@invite']);
-      assert.equal((await harness.plane.identity.readInvite(id))?.consumedBy, byPassword!.id);
+      assert.deepEqual(usersByEmail(harness, 'raced@northwind.test').map((user) => user.id), [byPassword.id]);
+      assert.deepEqual(assignmentsOf(harness, byPassword.id), ['member@invite']);
+      assert.equal((await harness.plane.identity.readInvite(id))?.consumedBy, byPassword.id);
     });
 
     it('refuses an invite revoked after /start, and makes nobody', async () => {
@@ -722,7 +721,7 @@ describe('single sign-on', () => {
     ['disabled', 'disabled', (userId: string, admin: Record<string, string>) => harness.request(`/control/v1/users/${userId}/disable`, { method: 'POST', headers: admin, body: '{}' })],
     ['signed out everywhere', 'signed-out', (userId: string, admin: Record<string, string>) => harness.request(`/control/v1/users/${userId}/sessions`, { method: 'DELETE', headers: admin })],
   ] as const) {
-    it(`lands a linked person's sign-in on sso_failed, with no session, when they are ${what} after the commit that synchronised their roles`, async (t) => {
+    it(`lands a linked person's sign-in on sso_failed, with no session, when they are ${what} after the commit that synchronised their roles`, async () => {
       const email = `overtaken-${slug}@northwind.test`;
       const identity: MockIdentity = { sub: `overtaken-${slug}`, email, groups: ['devs'] };
       assert.ok((await roundTrip(harness, idp, 'mock', identity)).session !== undefined);
@@ -757,7 +756,7 @@ describe('single sign-on', () => {
    * between the callback's decision and the commit that synchronises their
    * roles, as a commit another replica made reaches a replica a poll behind.
    */
-  async function overtakenBeforeRoleSync(t: TestContext, slug: string, change: (userId: string, admin: Record<string, string>) => Promise<Response>): Promise<{ readonly userId: string; readonly trip: RoundTrip }> {
+  async function overtakenBeforeRoleSync(slug: string, change: (userId: string, admin: Record<string, string>) => Promise<Response>): Promise<{ readonly userId: string; readonly trip: RoundTrip }> {
     const email = `resynced-${slug}@northwind.test`;
     const identity: MockIdentity = { sub: `resynced-${slug}`, email, groups: ['devs'] };
     assert.ok((await roundTrip(harness, idp, 'mock', identity)).session !== undefined);
@@ -781,15 +780,15 @@ describe('single sign-on', () => {
     return { userId: user.id, trip };
   }
 
-  it('signs a linked person in, bound to the epoch a sign-out everywhere wrote, when that sign-out commits before the commit that synchronises their roles', async (t) => {
-    const { trip } = await overtakenBeforeRoleSync(t, 'signed-out', (userId, admin) => harness.request(`/control/v1/users/${userId}/sessions`, { method: 'DELETE', headers: admin }));
+  it('signs a linked person in, bound to the epoch a sign-out everywhere wrote, when that sign-out commits before the commit that synchronises their roles', async () => {
+    const { trip } = await overtakenBeforeRoleSync('signed-out', (userId, admin) => harness.request(`/control/v1/users/${userId}/sessions`, { method: 'DELETE', headers: admin }));
     assert.equal(trip.target, '/');
     assert.ok(trip.session !== undefined);
     assert.equal((await harness.request('/control/v1/me', { headers: { cookie: trip.session } })).status, 200);
   });
 
-  it('lands a linked person\'s sign-in on user_disabled, with no session, when they are disabled before the commit that synchronises their roles', async (t) => {
-    const { userId, trip } = await overtakenBeforeRoleSync(t, 'disabled', (id, admin) => harness.request(`/control/v1/users/${id}/disable`, { method: 'POST', headers: admin, body: '{}' }));
+  it('lands a linked person\'s sign-in on user_disabled, with no session, when they are disabled before the commit that synchronises their roles', async () => {
+    const { userId, trip } = await overtakenBeforeRoleSync('disabled', (id, admin) => harness.request(`/control/v1/users/${id}/disable`, { method: 'POST', headers: admin, body: '{}' }));
     assert.equal(trip.target, '/#auth_error=user_disabled');
     assert.equal(trip.session, undefined);
     assert.deepEqual(await harness.plane.sessions.list(userId), [], 'no session was written');
@@ -1015,7 +1014,7 @@ describe('single sign-on', () => {
       assert.ok(jit.session !== undefined, jit.target);
       const user = userByEmail(harness, 'contractor@northwind.test');
       assert.equal(user?.via, 'jit');
-      assert.deepEqual(assignmentsOf(harness, user!.id), ['member@mock']);
+      assert.deepEqual(assignmentsOf(harness, user.id), ['member@mock']);
     } finally {
       harness.now = began;
     }
@@ -1040,7 +1039,7 @@ describe('single sign-on', () => {
     // archive (written while it was in flight), and it is refused all the same.
     const stored = await harness.store.getEntity('identity', 'invite', String(created['id']));
     assert.equal(stored?.status, 'revoked');
-    const { recordRevision, ...entity } = stored!;
+    const { recordRevision, ...entity } = stored;
     await harness.store.commit(randomUUID(), [{ op: 'put_entity', entity: { ...entity, status: 'pending' }, expectedRevision: recordRevision }]);
     // The accept under way comes back to the invite refused, not its role.
     assert.equal((await callback(harness, `${redirect.pathname}${redirect.search}`, txCookie)).target, '/#auth_error=invalid_link');
@@ -1050,7 +1049,7 @@ describe('single sign-on', () => {
     assert.ok(jit.session !== undefined, jit.target);
     const user = userByEmail(harness, 'attic@northwind.test');
     assert.equal(user?.via, 'jit');
-    assert.deepEqual(assignmentsOf(harness, user!.id), ['member@mock']);
+    assert.deepEqual(assignmentsOf(harness, user.id), ['member@mock']);
   });
 });
 

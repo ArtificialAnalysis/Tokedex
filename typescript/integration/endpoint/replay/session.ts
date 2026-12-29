@@ -6,17 +6,13 @@ import { readCatalogue } from "../config/catalogue.ts";
 import { ARTIFACT_ROOT, RUNTIME_ROOT } from "../config/paths.ts";
 import { gitSha } from "../clients/versions.ts";
 import { DIRECT_RECORD_SCOPE } from "../matrix/direct-record-cells.ts";
-import {
-  FABLE_AGENT_RECORD_SCOPE,
-  FABLE_RECORD_SCOPE,
-} from "../matrix/fable-record-cells.ts";
+import { FABLE_RECORD_SCOPE } from "../matrix/fable-record-cells.ts";
 import { INDEX_GROUPS_RECORD_SCOPE } from "../matrix/index-groups-record-cells.ts";
 import { createFaultPlan } from "../mock/faults.ts";
 import { checkRequalification } from "../mock/not-re-qualified.ts";
 import { withoutReplayDebt } from "../mock/recording-known-gaps.ts";
 import { replayProviderBindings } from "../mock/replay-bindings.ts";
 import { replayUnready, replayUnreadyLine } from "../targets/compiled-route.ts";
-import { PROVIDER_PIN_SCOPE } from "../matrix/provider-pin-cells.ts";
 import {
   approvedCoverageDebt,
   assertScopeCells,
@@ -89,7 +85,7 @@ function assertReplayableScope(scopeName: string) {
     throw new Error(
       `${scopeName} is recording-only and requires its own approved runner`,
     );
-  if ([FABLE_RECORD_SCOPE, FABLE_AGENT_RECORD_SCOPE].includes(scopeName)) {
+  if (scopeName === FABLE_RECORD_SCOPE) {
     throw new Error(
       `${scopeName} is recording-only; replay these cells with the direct-groups scope`,
     );
@@ -260,7 +256,6 @@ async function openReplaySession(
         requestBudgets: scope.requestBudgets,
         reasoningEffort: scope.reasoningEffort,
         directGroups: scope.name === "direct-groups",
-        providerPins: scope.name === PROVIDER_PIN_SCOPE,
       }),
     );
     return replaySession({

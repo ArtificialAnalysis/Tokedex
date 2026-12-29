@@ -11,9 +11,11 @@ import pytest
 from tests.engine.support import omit_installed_router_rows
 
 from tokedex import Router
-from tokedex.catalogue import load_runtime, single_wire_operation
-from tokedex.core.ir import FidelityError
+from tokedex.catalogue import load_runtime, member_slice
+from tokedex.core.ir import FidelityError, create_in_memory_continuation_lease_store
 from tokedex.engine.native_fallback import authority_targets, same_account
+from tokedex.engine.runtime import ContinuationOptions
+from tokedex.engine.state import create_in_memory_response_continuation_store
 from tokedex.sdk.wire import Message, MessageParam
 
 Json = dict[str, Any]
@@ -30,41 +32,43 @@ def native_authority(monkeypatch: pytest.MonkeyPatch) -> tuple[Json, Json, Json]
         entry["parameterDomainId"]: entry for entry in compiled["parameterDomainDefinitions"]
     }
     deployments = {entry["deploymentId"]: entry for entry in compiled["deployments"]}
-    source = next(
-        group
+    # Delegation stays on a native Messages API, even when a Group also carries Chat.
+    native = [
+        (group, deployments[key], wire)
         for group in compiled["deploymentGroups"]
-        if group["enabled"]
-        and group["clientDialectId"] == "anthropic.messages"
-        and authority_targets(single_wire_operation(group), contracts, domains)
+        if group["enabled"] and group["clientDialectId"] == "anthropic.messages"
+        for key in group["deploymentIds"]
+        if (wire := member_slice(group, deployments[key]))["providerDialectId"]
+        == "anthropic.messages"
+    ]
+    source, primary, source_wire = next(
+        (group, member, wire)
+        for group, member, wire in native
+        if authority_targets(wire, contracts, domains)
         and any(
             contracts[binding["behaviorContractId"]]["capabilityId"]
             == "reasoning.per-message-effort"
-            for binding in single_wire_operation(group)["effectiveBehaviorBindings"]
+            for binding in wire["effectiveBehaviorBindings"]
         )
     )
-    primary = deployments[source["deploymentIds"][0]]
-    allowed = authority_targets(single_wire_operation(source), contracts, domains)
-    destination = next(
-        group
-        for group in compiled["deploymentGroups"]
-        if group["enabled"]
-        and group["clientDialectId"] == "anthropic.messages"
-        and any(
-            deployments[key]["modelId"] in allowed
-            and same_account(primary, deployments[key])
-            and deployments[key]["upstreamModelId"] != primary["upstreamModelId"]
-            for key in group["deploymentIds"]
-        )
+    allowed = authority_targets(source_wire, contracts, domains)
+    destination, target, target_wire = next(
+        (group, member, wire)
+        for group, member, wire in native
+        if member["modelId"] in allowed
+        and same_account(primary, member)
+        and member["upstreamModelId"] != primary["upstreamModelId"]
     )
-    target = next(
-        deployments[key]
-        for key in destination["deploymentIds"]
-        if deployments[key]["modelId"] in allowed
-        and same_account(primary, deployments[key])
-        and deployments[key]["upstreamModelId"] != primary["upstreamModelId"]
+    source.update(
+        publicModelId="fixture-messages",
+        deploymentIds=[primary["deploymentId"]],
+        operations=[source_wire],
     )
-    source.update(publicModelId="fixture-messages", deploymentIds=[primary["deploymentId"]])
-    destination.update(publicModelId="fixture-target", deploymentIds=[target["deploymentId"]])
+    destination.update(
+        publicModelId="fixture-target",
+        deploymentIds=[target["deploymentId"]],
+        operations=[target_wire],
+    )
     compiled["deploymentGroups"] = [source, destination]
     compiled["deployments"] = [primary, target]
     compiled["modelGroups"] = []
@@ -121,6 +125,18 @@ def stream(response: Json) -> str:
         ]
     )
     return "".join(f"event: {event['type']}\ndata: {json.dumps(event)}\n\n" for event in events)
+
+
+def test_a_cryptanalysis_refusal_can_trigger_a_fallback() -> None:
+    from tokedex.codecs.anthropic.fallback import validate_boundary
+
+    block = {
+        "type": "fallback",
+        "from": {"model": "fixture-primary"},
+        "to": {"model": "fixture-target"},
+        "trigger": {"type": "refusal", "category": "cryptanalysis"},
+    }
+    assert validate_boundary(block) == block
 
 
 @pytest.mark.parametrize("streaming", [False, True])
@@ -181,6 +197,69 @@ def test_native_named_fallback_preserves_observed_handoff(
             assert result.model_dump(exclude_unset=True)["content"][0] == boundary(primary, target)
     assert len(sent) == 1
     assert sent[0]["fallbacks"] == [{"model": target["upstreamModelId"]}]
+
+
+@pytest.mark.parametrize(
+    ("stop", "witnessed"), [("max_tokens", ["toolu_first"]), ("schema_enforcement_failed", [])]
+)
+def test_native_fallback_passes_an_interrupted_call_on_and_never_witnesses_it(
+    native_authority: tuple[Json, Json, Json], stop: str, witnessed: list[str]
+) -> None:
+    _, primary, target = native_authority
+    leases = create_in_memory_continuation_lease_store()
+    kept: list[Json] = []
+    put = leases.put
+
+    async def record(lease: Json) -> None:
+        kept.append(lease)
+        await put(lease)
+
+    setattr(leases, "put", record)
+    head, _, ending = stream(message(primary["upstreamModelId"], [], stop=stop)).partition(
+        "event: message_delta"
+    )
+    blocks: list[Json] = []
+    for index, identity, arguments in ((0, "toolu_first", "{}"), (1, "toolu_cut", '{"ke')):
+        block: Json = {"type": "tool_use", "id": identity, "name": "lookup", "input": {}}
+        delta = {"type": "input_json_delta", "partial_json": arguments}
+        blocks.append({"type": "content_block_start", "index": index, "content_block": block})
+        blocks.append({"type": "content_block_delta", "index": index, "delta": delta})
+        if index == 0:
+            blocks.append({"type": "content_block_stop", "index": index})
+    body = "".join(f"event: {event['type']}\ndata: {json.dumps(event)}\n\n" for event in blocks)
+    text = f"{head}{body}event: message_delta{ending}"
+
+    with (
+        httpx2.Client(
+            transport=httpx2.MockTransport(
+                lambda _: httpx2.Response(
+                    200, text=text, headers={"content-type": "text/event-stream"}
+                )
+            )
+        ) as client,
+        Router(
+            credentials={primary["credentialResolverRef"]["reference"]: "obvious-fixture-key"},
+            http_client=client,
+            continuation=ContinuationOptions(
+                store=create_in_memory_response_continuation_store(),
+                lease_store=leases,
+                owner_key="fixture",
+            ),
+        ) as router,
+        router.messages.stream(
+            model="fixture-messages",
+            messages=[{"role": "user", "content": "hello"}],
+            max_tokens=64,
+            tools=[{"name": "lookup", "input_schema": {"type": "object"}}],
+            fallbacks=[{"model": target["upstreamModelId"]}],
+        ) as source,
+    ):
+        events = [event.model_dump(exclude_unset=True) for event in source]
+    assert [event["index"] for event in events if event["type"] == "content_block_stop"] == [0]
+    assert events[-2]["delta"]["stop_reason"] == stop
+    assert [
+        key["callId"] for lease in kept for key in lease["keys"] if key["type"] == "tool_call"
+    ] == witnessed
 
 
 @pytest.mark.parametrize("streaming", [False, True])
@@ -364,6 +443,42 @@ def test_fallback_refuses_unadmitted_targets_and_effective_controls_before_dispa
     assert sent == []
 
 
+def test_a_named_fallback_takes_fields_that_ask_for_nothing_and_sends_them_on(
+    native_authority: tuple[Json, Json, Json],
+) -> None:
+    _, primary, target = native_authority
+    options: Json = {
+        "messages": [
+            {
+                "role": "user",
+                "content": [{"type": "text", "text": "hello", "cache_control": None}],
+            }
+        ],
+        "max_tokens": 64,
+        "fallbacks": [{"model": target["upstreamModelId"]}],
+        "container": None,
+        "mcp_servers": [],
+        "service_tier": "auto",
+        "speed": "standard",
+        "top_k": None,
+    }
+    sent: list[Json] = []
+
+    def dispatch(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json=message(primary["upstreamModelId"]))
+
+    with (
+        httpx2.Client(transport=httpx2.MockTransport(dispatch)) as client,
+        Router(
+            credentials={primary["credentialResolverRef"]["reference"]: "obvious-fixture-key"},
+            http_client=client,
+        ) as router,
+    ):
+        router.messages.create(model="fixture-messages", **options)
+    assert sent == [{**options, "model": primary["upstreamModelId"]}]
+
+
 def test_per_message_effort_uses_compiled_capability_and_automatic_beta(
     native_authority: tuple[Json, Json, Json],
 ) -> None:
@@ -394,7 +509,16 @@ def test_per_message_effort_uses_compiled_capability_and_automatic_beta(
 
 
 @pytest.mark.parametrize(
-    "invalid", ["fractional-count", "negative-count", "applied-context", "server-caller"]
+    "invalid",
+    [
+        "fractional-count",
+        "negative-count",
+        "no-usage",
+        "null-usage",
+        "unknown-stop-reason",
+        "applied-context",
+        "server-caller",
+    ],
 )
 def test_fallback_native_projection_refuses_unrepresentable_provider_evidence(
     native_authority: tuple[Json, Json, Json], invalid: str
@@ -405,6 +529,12 @@ def test_fallback_native_projection_refuses_unrepresentable_provider_evidence(
     response = message(primary["upstreamModelId"])
     if invalid in {"fractional-count", "negative-count"}:
         response["usage"]["input_tokens"] = 1.5 if invalid == "fractional-count" else -1
+    elif invalid == "no-usage":
+        del response["usage"]
+    elif invalid == "null-usage":
+        response["usage"] = None
+    elif invalid == "unknown-stop-reason":
+        response["stop_reason"] = "new_reason"
     elif invalid == "applied-context":
         response["context_management"] = {"applied_edits": [{"type": "fixture"}]}
     else:
@@ -434,6 +564,47 @@ def test_fallback_native_projection_refuses_unrepresentable_provider_evidence(
                     messages=[{"role": "user", "content": "hello"}],
                     fallbacks=[{"model": target["upstreamModelId"]}],
                 )
+
+
+@pytest.mark.parametrize("usage", [None, {}])
+@pytest.mark.parametrize("event", ["message_start", "message_delta"])
+def test_a_native_fallback_stream_without_usage_is_refused(
+    native_authority: tuple[Json, Json, Json], event: str, usage: Json | None
+) -> None:
+    from tokedex.core.errors import ServerError
+
+    _, primary, target = native_authority
+    text = stream(message(primary["upstreamModelId"]))
+    counted = {"message_start": {"input_tokens": 2, "output_tokens": 0}}.get(
+        event, {"output_tokens": 1}
+    )
+    sent = f'"usage": {json.dumps(counted)}'
+    assert text.count(sent) == 1
+    text = text.replace(sent, f'"usage": {json.dumps(usage)}')
+    with (
+        httpx2.Client(
+            transport=httpx2.MockTransport(
+                lambda _: httpx2.Response(
+                    200, headers={"content-type": "text/event-stream"}, text=text
+                )
+            )
+        ) as client,
+        Router(
+            credentials=lambda name: (
+                None if name.endswith("_WORKLOAD_IDENTITY") else "obvious-fixture-key"
+            ),
+            http_client=client,
+        ) as router,
+        pytest.raises(ServerError),
+    ):
+        list(
+            router.messages.stream(
+                model="fixture-messages",
+                max_tokens=64,
+                messages=[{"role": "user", "content": "hello"}],
+                fallbacks=[{"model": target["upstreamModelId"]}],
+            )
+        )
 
 
 def test_a_member_on_another_account_that_offers_no_named_target_is_passed_over(

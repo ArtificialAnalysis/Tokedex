@@ -1,6 +1,6 @@
 import { contentDigest, type CompiledDeployment, type CompiledOperationContract } from '@tokedex/provider-configuration';
 import { resolveCompiledEndpoint, type CompiledAuthenticationResolver, type CompiledBindingIdentity, type CompiledCredentialCandidates, type CompiledSlotResolver } from '@tokedex/engine';
-import { installedProviderHostedTemplate, OPERATOR_TENANT_ID, ProviderHostedError, providerHostedProtocols, providerHostedTemplate, providerHostedTemplateIdentity, providerHostedUnavailableReason, type OperatorAuthority, type ProviderHostedProtocol } from '@tokedex/custom-models';
+import { defaultHostedProtocol, installedProviderHostedTemplate, OPERATOR_TENANT_ID, ProviderHostedError, providerHostedProtocols, providerHostedTemplate, providerHostedTemplateIdentity, providerHostedUnavailableReason, type OperatorAuthority, type ProviderHostedProtocol } from '@tokedex/custom-models';
 import { resolveAuthProfile } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { OperatorCredentialError } from './credentials.js';
 import { narrowOperatorDeclaration, operatorDeclarationProvider } from './declarations.js';
@@ -16,6 +16,8 @@ export interface CustomModelProviderChoice {
    * ready, or, when none is, every API it could use once one is. Empty when it can host none.
    */
   readonly protocols: readonly ProviderHostedProtocol[];
+  /** The gateway's default when several ready APIs are offered and the caller omits the protocol. */
+  readonly defaultProtocol?: ProviderHostedProtocol;
   readonly workspaceDependent: boolean;
   /** Why no model can be added on this provider now: it can host none, or its key is not ready. */
   readonly unavailableReason?: string;
@@ -196,7 +198,8 @@ export function customModelProviderChoices(input: unknown, tenantId: string, aut
     });
     const ready = checked.filter((entry) => entry.reason === undefined).map((entry) => entry.protocol);
     const workspaceDependent = checked.some((entry) => entry.workspaceDependent);
-    return ready.length > 0 ? { providerId, label, protocols: ready, workspaceDependent }
+    const defaultProtocol = ready.length > 1 ? defaultHostedProtocol(ready) : undefined;
+    return ready.length > 0 ? { providerId, label, protocols: ready, ...(defaultProtocol === undefined ? {} : { defaultProtocol }), workspaceDependent }
       : { providerId, label, protocols, workspaceDependent, unavailableReason: checked[0]!.reason! };
   }).sort((left, right) => left.label.localeCompare(right.label));
 }

@@ -144,6 +144,61 @@
       "request_parameters": {},
       "status": 200
     },
+    "Kimi-K3.1-Pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "I need simply finish. Should trust summary command done. User says continue finish. Must call finish reason contains AA_MATRIX_TOOL_731 paths empty. Do that.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"AA_MATRIX_TOOL_731: The command completed successfully, its output was read and verified, and no files were created or modified.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_c1e1665e607f7122_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c1e1665e607f7122",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 116,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "Kimi-K3.1-Pro",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen3.8-27B": {
       "body": {
         "choices": [

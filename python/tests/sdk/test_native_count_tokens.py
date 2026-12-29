@@ -11,7 +11,7 @@ import pytest
 from tests.engine.support import omit_installed_router_rows
 
 from tokedex import AsyncRouter, Router
-from tokedex.catalogue import load_runtime, single_wire_operation
+from tokedex.catalogue import load_runtime
 from tokedex.codecs.public import messages_request
 from tokedex.core.errors import ProviderError
 from tokedex.core.ir import FidelityDecision, FidelityError, request_dict
@@ -27,7 +27,7 @@ def authority(monkeypatch: pytest.MonkeyPatch, dialect: str) -> str:
         for row in compiled["deploymentGroups"]
         if row["enabled"]
         and row["clientDialectId"] == "anthropic.messages"
-        and single_wire_operation(row)["providerDialectId"] == dialect
+        and [wire["providerDialectId"] for wire in row["operations"]] == [dialect]
         and any(deployments[key].get("nativeTransport") is None for key in row["deploymentIds"])
         # Anthropic's own Group: another host's Group may state a default
         # effort its host lacks, which the native body then carries.
@@ -73,7 +73,7 @@ async def test_native_count_sends_counter_body_without_generation_fields(
                 temperature=0.3,
             )
             assert count.input_tokens == 17 and count.estimated is False
-            assert count.fidelity is None
+            assert count.fidelity is not None and count.fidelity.degradations == []
     assert len(sent) == 1
     body = json.loads(sent[0].content)
     if dialect == "anthropic.messages":

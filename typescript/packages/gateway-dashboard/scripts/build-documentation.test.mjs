@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'vitest';
 import matter from 'gray-matter';
-import { DOCUMENTATION_MANIFEST } from '../dist/documentation.js';
+import { DOCUMENTATION_MANIFEST } from '../src/documentation.ts';
 import { NAV } from '../../../../docs-website/src/lib/nav-data.mjs';
 import { isPublishedMarkdown } from '../../../../docs-website/src/lib/publication.mjs';
 import { buildDocumentation, documentationContent, renderDocumentationArticle, rewriteDocumentationLink, validateDocumentationLinks } from './build-documentation.mjs';

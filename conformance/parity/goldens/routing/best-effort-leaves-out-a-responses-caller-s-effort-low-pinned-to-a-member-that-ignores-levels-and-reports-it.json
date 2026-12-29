@@ -1,0 +1,213 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/best-effort-leaves-out-a-responses-caller-s-effort-low-pinned-to-a-member-that-ignores-levels-and-reports-it",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-provider": "minimax"
+        },
+        "body": {
+          "model": "fixture/responses-signer-first",
+          "input": "Hello",
+          "store": false,
+          "reasoning": {
+            "effort": "low"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "minimax-messages--MiniMax-M3--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.anthropic.reasoning_effort_omitted\",\"path\":\"$.reasoning.effort\",\"feature\":\"unbound reasoning control reasoning.effort\",\"action\":\"provider_default\",\"source\":\"reasoning.effort\",\"target\":\"provider_default\",\"reason\":\"This Group selects no reviewed authority for the control, so the target decides for itself. Requested effort=low. Effective mode=adaptive.\",\"reasoning\":{\"requested\":{\"effort\":\"low\"},\"effective\":{\"mode\":\"adaptive\"}}}],\"fidelity\":\"lossy_transform\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "MiniMax-M3",
+          "x-tokedex-provider": "minimax",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "fixture/responses-signer-first",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "anthropic:messages",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.anthropic.reasoning_effort_omitted",
+                "path": "$.reasoning.effort",
+                "feature": "unbound reasoning control reasoning.effort",
+                "action": "provider_default",
+                "source": "reasoning.effort",
+                "target": "provider_default",
+                "reason": "This Group selects no reviewed authority for the control, so the target decides for itself. Requested effort=low. Effective mode=adaptive.",
+                "reasoning": {
+                  "requested": {
+                    "effort": "low"
+                  },
+                  "effective": {
+                    "mode": "adaptive"
+                  }
+                }
+              }
+            ],
+            "issues": [
+              {
+                "code": "provider.max_output_tokens.provider_default",
+                "path": "$.maxOutputTokens",
+                "feature": "maximum output tokens",
+                "fidelity": "native",
+                "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent",
+                "providerProfileId": "anthropic:messages"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "MiniMax-M3",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Hello"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 524288,
+        "thinking": {
+          "type": "adaptive"
+        },
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "completed_at": "$clock",
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "fixture/responses-signer-first",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [
+          {
+            "action": "provider_default",
+            "code": "provider.degradation.anthropic.reasoning_effort_omitted",
+            "feature": "unbound reasoning control reasoning.effort",
+            "path": "$.reasoning.effort",
+            "reason": "This Group selects no reviewed authority for the control, so the target decides for itself. Requested effort=low. Effective mode=adaptive.",
+            "reasoning": {
+              "effective": {
+                "mode": "adaptive"
+              },
+              "requested": {
+                "effort": "low"
+              }
+            },
+            "source": "reasoning.effort",
+            "target": "provider_default"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "issues": [
+          {
+            "code": "provider.max_output_tokens.provider_default",
+            "feature": "maximum output tokens",
+            "fidelity": "native",
+            "path": "$.maxOutputTokens",
+            "providerProfileId": "anthropic:messages",
+            "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent"
+          }
+        ],
+        "policy": "best_effort",
+        "providerProfileId": "anthropic:messages"
+      }
+    }
+  },
+  "caseDigest": "49eca9d809cc59f29bd7dbb44ad282d0bbee59af55dff304c6ae1a71f10ec392"
+}

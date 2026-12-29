@@ -1,11 +1,13 @@
+import { carriesContent } from '../shared/unknown-event.js';
 import {
+  hasAnthropicUsage,
   OPAQUE_CONTENT_BLOCK_TYPES,
   validateAnthropicFallbackBlock,
   validateAnthropicFallbackUsage,
   validateRefusalStopDetails,
 } from './response-validation.js';
 
-const EVENT_TYPES = new Set([
+const EVENT_TYPES: ReadonlySet<string> = new Set([
   'message_start',
   'content_block_start',
   'content_block_delta',
@@ -16,15 +18,13 @@ const EVENT_TYPES = new Set([
   'error',
 ]);
 
-const STOP_REASONS = new Set([
-  'end_turn',
-  'max_tokens',
-  'stop_sequence',
-  'tool_use',
-  'pause_turn',
-  'refusal',
-  'model_context_window_exceeded',
-]);
+/**
+ * Whether nobody has named this event yet. Content arrives in the block events,
+ * so a new one says something beside the answer and is not refused.
+ */
+export function isUnknownAnthropicEvent(type: string): boolean {
+  return !EVENT_TYPES.has(type);
+}
 
 /** Reviewed differences from the standard Messages stream. */
 export interface AnthropicStreamHost {
@@ -35,8 +35,7 @@ export interface AnthropicStreamHost {
 
 export function validateAnthropicStreamEvent(eventName: string | undefined, raw: unknown, host: AnthropicStreamHost = {}): void {
   const value = record(raw);
-  const payloadType = requiredString(value['type']);
-  if (!EVENT_TYPES.has(payloadType)) throw new TypeError('Anthropic stream event type is unsupported');
+  const payloadType = nonEmptyString(value['type']);
   if (eventName === undefined) throw new TypeError('Anthropic SSE event name is required');
   if (eventName !== payloadType) {
     throw new TypeError('Anthropic SSE event name does not match its payload type');
@@ -60,7 +59,7 @@ export function validateAnthropicStreamEvent(eventName: string | undefined, raw:
       if (message['stop_sequence'] !== null && !absent('stop_sequence')) {
         throw new TypeError('Anthropic message_start stop sequence must be null');
       }
-      validateUsage(record(message['usage']), { requireInput: true, requireOutput: true }, host);
+      if (hasAnthropicUsage(message['usage'])) validateUsage(record(message['usage']), { requireOutput: false }, host);
       return;
     }
     case 'content_block_start': {
@@ -139,8 +138,8 @@ export function validateAnthropicStreamEvent(eventName: string | undefined, raw:
     case 'message_delta': {
       const delta = record(value['delta']);
       const stopReason = delta['stop_reason'];
-      if (stopReason !== null && (typeof stopReason !== 'string' || !STOP_REASONS.has(stopReason))) {
-        throw new TypeError('Anthropic stream stop reason is unsupported');
+      if (stopReason !== null && (typeof stopReason !== 'string' || stopReason === '')) {
+        throw new TypeError('Anthropic stream stop reason is malformed');
       }
       const stopSequence = delta['stop_sequence'];
       if (stopReason === 'stop_sequence') {
@@ -151,7 +150,7 @@ export function validateAnthropicStreamEvent(eventName: string | undefined, raw:
         throw new TypeError('Anthropic stream stop sequence is inconsistent with stop reason');
       }
       validateRefusalStopDetails(delta['stop_details'], stopReason);
-      validateUsage(record(value['usage']), { requireInput: false, requireOutput: true }, host);
+      if (hasAnthropicUsage(value['usage'])) validateUsage(record(value['usage']), { requireOutput: true }, host);
       return;
     }
     case 'error': {
@@ -160,8 +159,11 @@ export function validateAnthropicStreamEvent(eventName: string | undefined, raw:
       requiredString(error['message']);
       return;
     }
-    case 'message_stop':
-    case 'ping':
+    default:
+      // A new kind of block event is content that no reader can place.
+      if (isUnknownAnthropicEvent(payloadType) && carriesContent('anthropic.messages', payloadType)) {
+        throw new TypeError('Anthropic stream content block event is unsupported');
+      }
       return;
   }
 }
@@ -225,14 +227,14 @@ export function streamReasoningCount(details: Record<string, unknown>, host?: An
   return details[field];
 }
 
+/** The output isn't known when a stream starts, and the input can come later. The decoder checks that it came. */
 function validateUsage(
   value: Record<string, unknown>,
-  requirements: { readonly requireInput: boolean; readonly requireOutput: boolean },
+  { requireOutput }: { readonly requireOutput: boolean },
   host: AnthropicStreamHost,
 ): void {
-  if (requirements.requireInput) requiredCount(value['input_tokens']);
-  else if ('input_tokens' in value) optionalCount(value['input_tokens']);
-  if (requirements.requireOutput) requiredCount(value['output_tokens']);
+  if ('input_tokens' in value) optionalCount(value['input_tokens']);
+  if (requireOutput) requiredCount(value['output_tokens']);
   else if ('output_tokens' in value) optionalCount(value['output_tokens']);
   if ('cache_read_input_tokens' in value) optionalCount(value['cache_read_input_tokens']);
   if ('cache_creation_input_tokens' in value) optionalCount(value['cache_creation_input_tokens']);

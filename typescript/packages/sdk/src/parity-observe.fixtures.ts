@@ -1,12 +1,11 @@
-// The TypeScript SDK's half of a parity case, shared by its driver
-// (parity.test.ts) and by the gateway reference, which writes the golden of a
-// case marked `"reference": "typescript"` from this SDK instead of from curl.
+// The TypeScript SDK driver, shared by the committed cases, the catalogue
+// comparisons and the gateway reference for TypeScript-only goldens.
 import { inspect } from 'node:util';
 
 import { z } from 'zod';
 
-import type { Router } from './index.js';
-import { nativeCallId, nativeCallIds, responseId, streamError, substituteStep, type Json, type JsonObject, type ParityCase, type ParityStep } from './parity.fixtures.js';
+import type { Router, RouterNativeCallOptions } from './index.js';
+import { nativeCallIds, responseId, streamError, substituteStep, type Json, type JsonObject, type ParityCase, type ParityStep } from './parity.fixtures.js';
 
 const collect = async (events: AsyncIterable<unknown>): Promise<unknown[]> => {
   const list: unknown[] = [];
@@ -50,15 +49,35 @@ export interface Observation {
   readonly exposed?: string;
 }
 
+type Previous = Parameters<typeof substituteStep>[1];
+type Observers = Pick<RouterNativeCallOptions, 'onFidelityDecision' | 'onResponseProjectionReport' | 'onServed'>;
+
+/** Resolve continuation markers with IDs returned by this SDK, including streamed calls. */
+export async function observeStep(router: Router, step: ParityStep, previous: Previous, observers: Observers = {}) {
+  const body = substituteStep(step.body, previous);
+  const raw = await methods[step.operation]!(router, body, {
+    ...(step.fidelity === undefined ? {} : { fidelity: step.fidelity }),
+    ...(step.providers === undefined ? {} : { providers: step.providers }),
+    ...(step.providerOrder === undefined ? {} : { providerOrder: step.providerOrder }),
+    ...(step.headers === undefined ? {} : { headers: step.headers }),
+    ...observers,
+  });
+  const result = JSON.parse(JSON.stringify(raw ?? null)) as Json;
+  // A stream can report a refusal after the call succeeded. Keep its events for exposure checks.
+  const reported = Array.isArray(result)
+    ? result.map((data) => streamError({ data })).find((error) => error !== undefined) as JsonObject | undefined
+    : undefined;
+  const callIds = reported === undefined ? nativeCallIds(step.operation, result) : [];
+  return { result, reported, callIds };
+}
+
 /** Run a case's steps through one Router, as an application would. */
 export async function observe(router: Router, kase: ParityCase): Promise<Observation> {
   const results: unknown[] = [];
-  let previous: { responseId?: string; nativeCallId?: string; batchId?: string } = {};
+  let previous: Previous = {};
   try {
     for (const step of kase.steps) {
-      const result = JSON.parse(JSON.stringify(await methods[step.operation]!(router, substituteStep(step.body, previous), callOptions(step)) ?? null)) as Json;
-      // A stream that reports an error event refuses, as the reference reads the gateway's stream.
-      const reported = Array.isArray(result) ? result.map((data) => streamError({ data })).find((error) => error !== undefined) as JsonObject | undefined : undefined;
+      const { result, reported, callIds } = await observeStep(router, step, previous);
       if (reported !== undefined) {
         return { ok: false, results, error: { kind: 'StreamError', message: String(reported.message ?? ''),
           ...(typeof reported.code === 'string' || typeof reported.code === 'number' ? { code: reported.code } : {}),
@@ -67,10 +86,11 @@ export async function observe(router: Router, kase: ParityCase): Promise<Observa
           exposed: JSON.stringify(result) };
       }
       results.push(result);
+      const id = responseId(result);
       previous = {
         ...previous,
-        ...(responseId(result) === undefined ? {} : { responseId: responseId(result)! }),
-        ...(nativeCallId(step.operation, result) === undefined ? {} : { nativeCallId: nativeCallId(step.operation, result)!, nativeCallIds: nativeCallIds(step.operation, result) }),
+        ...(id === undefined ? {} : { responseId: id }),
+        ...(callIds[0] === undefined ? {} : { nativeCallId: callIds[0], nativeCallIds: callIds }),
         ...(step.operation.startsWith('batches.') && typeof (result as JsonObject | null)?.id === 'string' ? { batchId: (result as JsonObject).id as string } : {}),
       };
     }
@@ -94,17 +114,9 @@ export function refusal(thrown: unknown, results: unknown[] = []): Observation {
   }, exposed: inspect(thrown, { depth: null }) };
 }
 
-// No deadline of its own: the Vitest case timeout bounds a hung call.
 /** The fidelity report a refusal carries: an embedded error's own, or the one in a gateway error body. */
 function projectionReportOf(error: Record<string, unknown>): { projectionReport?: unknown } {
   const body = error.body as Record<string, unknown> | undefined;
   const report = error.responseProjectionReport ?? body?.['x-tokedex-fidelity-v1'];
   return report === undefined ? {} : { projectionReport: JSON.parse(JSON.stringify(report)) as unknown };
 }
-
-export const callOptions = (step: ParityStep): Record<string, unknown> => ({
-  ...(step.fidelity === undefined ? {} : { fidelity: step.fidelity }),
-  ...(step.providers === undefined ? {} : { providers: step.providers }),
-  ...(step.providerOrder === undefined ? {} : { providerOrder: step.providerOrder }),
-  ...(step.headers === undefined ? {} : { headers: step.headers }),
-});

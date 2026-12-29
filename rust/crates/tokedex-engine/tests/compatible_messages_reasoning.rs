@@ -549,3 +549,89 @@ async fn public_messages_chat_admits_effective_native_tool_choice_before_manual_
         }
     }
 }
+
+#[tokio::test]
+async fn manual_thinking_discloses_the_group_approximation_once() {
+    use tokedex_engine::{CallOptions, CompiledEngine};
+    let catalogue = Catalogue::bundled().unwrap();
+    let compiled = catalogue.compiled();
+    let deployment = compiled["deployments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| {
+            d["trustedImplementationId"] == "anthropic.direct"
+                && d["native"]["messagesWire"]["thinkingBlock"] == "accepted"
+                && d["native"]["messagesWire"]["adaptiveThinking"] == "absent"
+        })
+        .unwrap();
+    let credential = deployment["credentialResolverRef"]["reference"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let model = &compiled["deploymentGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|g| {
+            g["enabled"] == true
+                && g["addressable"] != false
+                && g["clientDialectId"] == "anthropic.messages"
+                && g["deploymentIds"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&deployment["deploymentId"])
+        })
+        .unwrap()["publicModelId"];
+    let recorded = Arc::new(Recorded(Mutex::new(vec![])));
+    let engine = CompiledEngine::new(RouterOptions {
+        transport: Some(recorded.clone()),
+        credentials: Some(Arc::new(move |name| {
+            (name == credential).then(|| "obvious-fixture-key".into())
+        })),
+        ..Default::default()
+    })
+    .unwrap();
+    let mut request = CanonicalResponseRequest::from_value(json!({
+        "model":model,"input":"ordinary","maxOutputTokens":4096,"store":false,
+        "reasoning":{"mode":"adaptive","effort":"medium"}
+    }))
+    .unwrap();
+    request.fidelity = Some(FidelityPolicy::BestEffort);
+    let (_, decision) = engine
+        .respond_with_fidelity(
+            request,
+            CallOptions {
+                client_dialect: Some("anthropic.messages".into()),
+                ..Default::default()
+            },
+            false,
+        )
+        .await
+        .unwrap();
+    let sent = recorded.0.lock().unwrap();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(
+        sent[0]["thinking"],
+        json!({"type":"enabled","budget_tokens":1024})
+    );
+    assert_eq!(decision.degradations.len(), 2);
+    assert_eq!(
+        decision.degradations[1].code,
+        "provider.degradation.anthropic.reasoning_effort_manual_budget"
+    );
+    assert_eq!(decision.degradations[1].path, "$.reasoning.effort");
+    assert_eq!(decision.degradations[0].path, "$.reasoning.mode");
+    let loss = &decision.degradations[0];
+    assert_eq!(
+        loss.code,
+        "provider.degradation.anthropic.adaptive_thinking_manual_budget"
+    );
+    assert_eq!(
+        serde_json::to_value(loss).unwrap()["reasoning"],
+        json!({
+            "requested":{"mode":"adaptive","effort":"medium"},
+            "effective":{"mode":"manual","budgetTokens":1024}
+        })
+    );
+}

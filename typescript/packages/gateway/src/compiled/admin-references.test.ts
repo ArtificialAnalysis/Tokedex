@@ -8,7 +8,8 @@ import { createCompiledGatewayApp } from './app.js';
 import { createCompiledGatewayDepsFromStore } from './from-store.js';
 import { compactAdminAuthority } from './admin-authoring.fixtures.js';
 import { builtInRouterTestAuthority, testAuthorityOver } from './installed-authority.fixtures.js';
-import { createAdminConfiguration, type AdminIntent, type AdminModelGroup } from './admin-configuration.js';
+import { createAdminConfiguration } from './admin-configuration.js';
+import type { AdminIntent, AdminModelGroup } from './admin-intent.js';
 import { resolveAdminReferences, disabledKeyScopes } from './admin-references.js';
 import { disabledAdminEntries, initializeAdminState, prepareAdminUpdate, prepareAdminAliasEdit } from './admin-lifecycle.js';
 import { createAdminAddressManager } from './admin-addresses.js';
@@ -83,7 +84,7 @@ test('catalogue removal disables and reports a member and its dependants, while 
   const next = nextAuthority();
   const update = prepareAdminUpdate(state, next);
   assert.equal(update.changed, true);
-  assert.deepEqual(update.candidate.adminConfiguration!.aliases, aliases);
+  assert.deepEqual(update.candidate.adminConfiguration.aliases, aliases);
   assert.deepEqual(new Set(disabledAdminEntries(update.candidate, next).map((entry) => entry.kind)),
     new Set(['model-group-member', 'model-group', 'address']));
   assert.equal(createAdminAddressManager(next).view(update.candidate).modelGroups.find((group) => group.modelGroupId === 'chain')?.enabled, false);
@@ -140,7 +141,7 @@ test('a missing strategy disables ModelGroups and addresses without treating ran
 });
 
 
-test('CLI activation and status report disabled entries without writing operator records, and repairs restore routing', async (t) => {
+test('CLI activation and status report disabled entries without writing operator records, and repairs restore routing', async () => {
   const dir = await mkdtemp('/tmp/catalogue-disabled-');
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const env = testEnv();
@@ -195,7 +196,7 @@ test('an explicitly enabled default-disabled Group can become an operator ModelG
     isGatewayError(error) && error.kind === 'BadRequest' && error.message.includes(NAMESPACE_RESPONSES) && error.message.includes('chain'));
 });
 
-test('catalogue default disable retains an operator ModelGroup with a saved enable override on reopen', async (t) => {
+test('catalogue default disable retains an operator ModelGroup with a saved enable override on reopen', async () => {
   const dir = await mkdtemp('/tmp/catalogue-enabled-member-');
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const env = testEnv();
@@ -261,14 +262,14 @@ test('catalogue activation disables an operator strategy after its metric disapp
   }
   for (const kind of ['model-group-strategy', 'model-group', 'address']) assert.ok(resolved.disabled.some((entry) => entry.kind === kind), kind);
   const update = prepareAdminUpdate(state, next);
-  assert.deepEqual(update.candidate.adminConfiguration!.aliases, aliases);
+  assert.deepEqual(update.candidate.adminConfiguration.aliases, aliases);
   assert.equal(JSON.stringify(aliases), original);
   assert.ok(!createAdminConfiguration(next.authoring, aliases).compiled.modelGroups?.some((entry) => entry.publicModelId === 'team-chain'));
   assert.ok(createAdminConfiguration(next.authoring, aliases).compiled.deploymentGroups.some((entry) => entry.publicModelId === 'fixture/fixture-openai-chat-none-tools'));
   assert.throws(() => prepareAdminAliasEdit(update.candidate, next, { ...aliases, modelGroupStrategies: { ...aliases.modelGroupStrategies, 'new-definition': tree } }), /unknown-metric/);
 });
 
-test('operator read paths count a key scoped to a resolved installed router as served', async (t) => {
+test('operator read paths count a key scoped to a resolved installed router as served', async () => {
   const real = builtInRouterTestAuthority();
   const plan = real.authority.composition.admittedPlan!;
   const router = plan.installedRouters.find((entry) => entry.unavailableReason === undefined

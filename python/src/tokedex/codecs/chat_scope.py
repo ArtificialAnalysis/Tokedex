@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+from tokedex.codecs.request_issues import strict_tool_issues
 from tokedex.core._internal.json import array_value, is_array, is_object
 from tokedex.core.ir import FidelityError, FidelityIssue, FidelityPolicy
 
@@ -161,6 +162,11 @@ def scope_chat_request(
     else:
         value.pop("reasoning", None)
     if family == "google":
+        if unasked := strict_tool_issues(value, dialect, flat_chat=True):
+            for tool in value["tools"]:
+                if tool["type"] == "function":
+                    tool.pop("strict", None)
+            issues.extend(unasked)
         has_tools = any(
             tool.get("type") in {"function", "custom"} for tool in array_value(value.get("tools"))
         )
@@ -371,13 +377,15 @@ def refuse_unbounded_max_tokens(value: Json, provider: str, host: Json) -> None:
     """Refuse a native max_tokens before it is lifted or sent where it does not bound reasoning."""
     if host.get("maxTokensDoesNotBoundReasoning") is not True:
         return
-    for _, namespace, bag in chat_passthrough_bags(value, "openai.chat-completions", provider):
+    for location, namespace, bag in chat_passthrough_bags(
+        value, "openai.chat-completions", provider
+    ):
         if "max_tokens" in bag:
             raise FidelityError(
                 [
                     FidelityIssue(
                         code="provider.constraint.openai_compatible.max_tokens_does_not_bound_reasoning",
-                        path=f"$.providerOptions.other.{namespace}.max_tokens",
+                        path=f"$.{location}.{namespace}.max_tokens",
                         related_paths=["$.maxOutputTokens"],
                         feature="max_tokens passthrough",
                         reason=(
@@ -396,13 +404,15 @@ def refuse_host_refused_options(value: Json, provider: str, host: Json) -> None:
     none_refused = host.get("noneToolChoiceRefused") is True
     if not stop_refused and not none_refused:
         return
-    for _, namespace, bag in chat_passthrough_bags(value, "openai.chat-completions", provider):
+    for location, namespace, bag in chat_passthrough_bags(
+        value, "openai.chat-completions", provider
+    ):
         if stop_refused and "stop" in bag:
             raise FidelityError(
                 [
                     FidelityIssue(
                         code="provider.constraint.openai_compatible.stop_refused",
-                        path=f"$.providerOptions.other.{namespace}.stop",
+                        path=f"$.{location}.{namespace}.stop",
                         feature="stop sequences",
                         reason="This host refuses stop sequences.",
                     )
@@ -414,7 +424,7 @@ def refuse_host_refused_options(value: Json, provider: str, host: Json) -> None:
                 [
                     FidelityIssue(
                         code="provider.constraint.openai_compatible.none_tool_choice_refused",
-                        path=f"$.providerOptions.other.{namespace}.tool_choice",
+                        path=f"$.{location}.{namespace}.tool_choice",
                         feature="none tool choice",
                         reason=(
                             'This host refuses a "none" tool_choice; '
@@ -440,6 +450,11 @@ def chat_passthrough_bags(
         result: list[tuple[str, str, Json]] = []
         for location, namespace, value in [
             ("providerOptions.other", "google", other.get("google")),
+            *(
+                [("providerOptions.other", provider, other.get(provider))]
+                if provider != "google"
+                else []
+            ),
             (
                 "extensions",
                 "google.gemini",

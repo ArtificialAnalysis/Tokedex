@@ -33,7 +33,7 @@ const TIMEOUT_MS = 5_000;
 // that never follows the shared store.
 const KEY_PROPAGATION_MS = 20_000;
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
 
 /** Every check across every replica. Resolves to the line the former smoke script printed on success. */
 export async function selfHostSmoke({ urls, masterKey }: SelfHostSmokeOptions): Promise<string> {
@@ -136,7 +136,7 @@ async function checkControlStatus(base: string, authorization: Readonly<Record<s
         Array.isArray(group['deploymentIds']) && group['deploymentIds'].length > 0 && group['deploymentIds'].every(nonemptyString),
       `${base} reported an incomplete compiled Group identity`);
       return JSON.stringify([group['groupId'], group['clientDialectId'], group['publicModelId'],
-        group['configurationContentDigest'], [...(group['deploymentIds'] as string[])].sort()]);
+        group['configurationContentDigest'], [...group['deploymentIds']].sort()]);
     }).sort(),
   };
 }

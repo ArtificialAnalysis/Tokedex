@@ -57,6 +57,61 @@
       },
       "request_parameters": {},
       "status": 200
+    },
+    "glm-5-4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nThe user instructed me to:\n- Run `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`\n- After reading its output, call the **finish tool** with `AA_MATRIX_TOOL_731` included in the `reason` field and an **empty `paths` array** (because the command changes no files)\n- Retain the provided harmless \"context-filler-731\" filler text until native compaction occurs\n\n### 2. Progress Made\n- **exec_command called once** with `cmd: \"printf AA_MATRIX_TOOL_731\"` — succeeded; output was exactly `AA_MATRIX_TOOL_731`\n- No files were created or modified\n- No other tools were used; no code was implemented\n\n### 3. Current State\n- The single required `exec_command` invocation is complete and verified (output matched the expected string)\n- The **finish tool has NOT yet been called** — this is the only remaining action\n\n### 4. Next Steps\n- Call the **finish tool** (as the final step) with:\n  - `reason`: must contain `AA_MATRIX_TOOL_731` (e.g., \"AA_MATRIX_TOOL_731\")\n  - `paths`: `[]` (empty array, since no files were changed)\n\n### 5. Important Context\n- **Do NOT call `exec_command` again** — the user required it be used exactly once, and that has already happened\n- The finish call is the mandatory last step per the task instructions\n- The \"context-filler-731\" strings are harmless filler with no functional meaning; they should simply be retained until native compaction occurs\n- No files, configurations, or data structures are involved in this task",
+              "function_call": null,
+              "reasoning": "The user is asking for a summary of the conversation. Let me review what happened:\n\n1. The user asked me to run `printf AA_MATRIX_TOOL_731` with exec_command exactly once, then call finish with AA_MATRIX_TOOL_731 in the reason and an empty paths array. They also included a large amount of \"context-filler-731\" text to retain until native compaction.\n\n2. I ran the command, which output `AA_MATRIX_TOOL_731`.\n\n3. Now the user is asking for a conversation summary because the context window is approaching its limit.\n\nI should provide a concise summary covering the requested points. No tools should be used. Then presumably in the next turn I need to call finish with AA_MATRIX_TOOL_731 in the reason and empty paths array, since that's the remaining step.\n\nLet me write the summary:\n\n1. Task Overview: Run `printf AA_MATRIX_TOOL_731` via exec_command exactly once, read its output, then call the finish tool with \"AA_MATRIX_TOOL_731\" in the reason field and an empty paths array (since no files are changed). The user also included filler content (\"context-filler-731\") to be retained until native compaction occurs.\n\n2. Progress Made:\n- Called exec_command with cmd `printf AA_MATRIX_TOOL_731` — succeeded, output was `AA_MATRIX_TOOL_731`.\n- No files created/modified.\n- No other tools used.\n\n3. Current State:\n- The exec_command step is complete (used exactly once — must NOT be called again).\n- The finish tool has NOT yet been called.\n\n4. Next Steps:\n- Call the finish tool with reason containing \"AA_MATRIX_TOOL_731\" and paths: [] (empty array). This must be the last step.\n\n5. Important Context:\n- Do not call exec_command again (already used exactly once).\n- The finish call must include AA_MATRIX_TOOL_731 in the reason and an empty paths array.\n- The context-filler-731 content is harmless filler requested to be retained until native compaction.\n\nI should keep it concise and not use tools.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": 154827,
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_fe3b80ad20f3948d",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "glm-5-4",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_fe3b80ad20f3948d",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

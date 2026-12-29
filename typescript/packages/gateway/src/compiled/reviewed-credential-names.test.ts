@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'vitest';
@@ -7,10 +7,6 @@ import type { CompiledProviderConfiguration } from '@tokedex/provider-configurat
 import { workspacesComposition } from '../access/access.fixtures.js';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { createTestFileStore } from '../config/file-store.fixtures.js';
-import { createStoreDocumentCodec } from '../config/store-document.js';
-import { createFileDocumentPairStore } from '../config/file-document-pair.js';
-import { nextStoreState } from '../config/store-state.js';
-import { unchangedStoreStateGuard } from '../config/store.js';
 import { testCredentialCustody } from '../control-plane/credential-custody.fixtures.js';
 import { startStandaloneServer } from '../runtime/standalone.js';
 import { testEnv } from '../test-env.fixtures.js';
@@ -45,7 +41,7 @@ function authorityBinding(name: string): InstalledCompiledGatewayAuthority {
     authoring: installed.authoring,
     initialAdminConfiguration: installed.initialAdminConfiguration,
     authority: { ...installed.authority, input: { ...input, deployments: [...input.deployments, extra] } },
-  } as InstalledCompiledGatewayAuthority;
+  };
 }
 
 const declaration = (credential: string) => ({ publicModelId: 'local-qwen', baseUrl: 'https://models.example.com', upstreamModelId: 'qwen2.5', protocol: 'openai.chat-completions', credential: { environment: credential }, price: { free: true } });

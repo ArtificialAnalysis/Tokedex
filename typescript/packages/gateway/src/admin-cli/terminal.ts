@@ -17,6 +17,8 @@ function object(value: unknown): Data {
 }
 const list = (value: unknown): Data[] => Array.isArray(value) ? value.map(object) : [];
 const names = (value: unknown): string[] => Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+/** One value as text: a string, a number, or what to say without one. */
+const text = (value: unknown, missing = 'unknown'): string => typeof value === 'string' ? value : typeof value === 'number' ? String(value) : missing;
 function rows(data: Data, fields: readonly Row[]): Row[] {
   return fields.flatMap(([label, key]) => {
     const value = data[key];
@@ -42,7 +44,7 @@ const views: Readonly<Record<string, View>> = {
     title: 'Catalogue report acknowledged', check: checkCatalogue,
     next: 'Check the acknowledgement time for the report. Acknowledgement records that you reviewed it.',
     details: (data) => summary(list(object(data['outcome'])['reports']), 'Report', (row) =>
-      `${row['id']} · ${row['acknowledgedAt'] === null ? 'pending' : 'acknowledged ' + String(row['acknowledgedAt'])}`),
+      `${text(row['id'])} · ${row['acknowledgedAt'] === null ? 'pending' : 'acknowledged ' + String(row['acknowledgedAt'])}`),
   },
   'keys.list': {
     title: 'Provider credential bindings',
@@ -66,7 +68,7 @@ const views: Readonly<Record<string, View>> = {
   'addresses.list': {
     title: 'Address bindings',
     details: (data) => summary(list(data['addresses']), 'Address', (row) =>
-      `${row['clientDialect']} ${row['address']} → ${row['modelGroup'] ?? row['group'] ?? 'unbound'} (${row['origin']})`),
+      `${text(row['clientDialect'])} ${text(row['address'])} → ${text(row['modelGroup'] ?? row['group'], 'unbound')} (${text(row['origin'])})`),
   },
   'addresses.set': {
     title: 'Address binding saved', check: checkAddresses, next: activate,
@@ -79,9 +81,9 @@ const views: Readonly<Record<string, View>> = {
   'model-groups.list': {
     title: 'Model groups',
     details: (data) => summary(list(data['modelGroups']), 'Group', (row) => {
-      const addresses = list(row['addresses']).map((address) => `${address['clientDialect']} ${address['address']}`);
-      const state = `${row['origin']}, ${row['enabled'] === true ? 'enabled' : 'disabled'}, ${row['listed'] === true ? 'listed' : 'unlisted'}`;
-      return `${row['id']} (${state})${addresses.length === 0 ? '' : ' · ' + addresses.join(', ')}`;
+      const addresses = list(row['addresses']).map((address) => `${text(address['clientDialect'])} ${text(address['address'])}`);
+      const state = `${text(row['origin'])}, ${row['enabled'] === true ? 'enabled' : 'disabled'}, ${row['listed'] === true ? 'listed' : 'unlisted'}`;
+      return `${text(row['id'])} (${state})${addresses.length === 0 ? '' : ' · ' + addresses.join(', ')}`;
     }),
   },
   'model-groups.put': {
@@ -100,18 +102,18 @@ const views: Readonly<Record<string, View>> = {
     title: 'Operator model group strategies',
     details: (data) => summary(list(object(data['strategies'])['definitions']), 'Strategy', (row) => {
       const groups = list(row['modelGroups']).map((group) => String(group['id']));
-      return `${row['id']} · groups: ${groups.join(', ') || 'none'}`;
+      return `${text(row['id'])} · groups: ${groups.join(', ') || 'none'}`;
     }),
   },
   'model-group-strategies.explain': {
     title: 'Model group strategy explanation',
     next: 'Add --json to inspect the full ranking and its reasons.',
     details: (data) => summary(list(data['explanations']), 'Group', (row) => {
-      if (row['available'] !== true) return `${row['id']} · ${row['problem'] ?? 'ranking unavailable'}`;
+      if (row['available'] !== true) return `${text(row['id'])} · ${text(row['problem'], 'ranking unavailable')}`;
       const members = list(object(row['explanation'])['members']);
       const ranked = members.filter((member) => member['outcome'] === 'ranked');
       const leading = ranked.slice().sort((a, b) => Number(a['position']) - Number(b['position'])).slice(0, 3).map((member) => member['model']);
-      return `${row['id']} · ${ranked.length} ranked, ${members.length - ranked.length} excluded${leading.length === 0 ? '' : ' · first: ' + leading.join(', ')}`;
+      return `${text(row['id'])} · ${ranked.length} ranked, ${members.length - ranked.length} excluded${leading.length === 0 ? '' : ' · first: ' + leading.join(', ')}`;
     }),
   },
   'model-group-strategies.put': {

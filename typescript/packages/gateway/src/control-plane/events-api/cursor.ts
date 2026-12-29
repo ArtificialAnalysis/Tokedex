@@ -1,7 +1,7 @@
 // Opaque keyset cursor for `GET /control/v1/events` (+ the SSE stream id).
 //
 // The control cursor is based on `(journalId, sequence)` — the ONLY local total
-// order (OBS0) — NOT startedAt/id. Sequence-keyset is stable across segment
+// order — NOT startedAt/id. Sequence-keyset is stable across segment
 // ROTATION and PRUNING: a strict `<`/`>` seek steps over any pruned gap, so no
 // event is served twice or skipped. It is OPAQUE to the client: a base64url
 // token echoed back verbatim, carrying no offset and no client-parseable meaning.

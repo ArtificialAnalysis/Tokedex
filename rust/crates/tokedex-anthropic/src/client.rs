@@ -483,6 +483,7 @@ mod tests {
         // The wire carried the synthetic forced tool.
         let body = first_request_body(&server).await;
         assert_eq!(body["tools"][0]["name"], json!("city_info"));
+        assert_eq!(body["tools"][0]["strict"], json!(true));
         assert_eq!(
             body["tool_choice"],
             json!({ "type": "tool", "name": "city_info", "disable_parallel_tool_use": true })

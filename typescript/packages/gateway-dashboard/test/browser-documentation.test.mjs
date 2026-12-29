@@ -1,27 +1,24 @@
 // The embedded manual against a disposable, built gateway, never Next dev.
 // Public-reading tests use fresh browser contexts and no credentials. The one
-// signed-in test exchanges the supplied master key through the real auth plane.
+// signed-in test exchanges the gateway's master key through the real auth plane.
 // The shared harness refuses model writes and other origins, so no provider is
-// reached. Run after a build with TOKEDEX_TEST_URL, TOKEDEX_TEST_MASTER_KEY,
-// and optionally TOKEDEX_TEST_CHROMIUM, like the other dashboard suites.
+// reached.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { test } from './node-test-context.mjs';
-import { chromium } from 'playwright';
-import { chooseTheme, cspViolations, detectUserManagement, masterKeySession, openPage, themeControl } from './user-management-harness.mjs';
+import { expect, readOnlyTest as test, test as isolatedTest } from './node-test-context.mjs';
+import { settled } from './settled.mjs';
+import { chooseTheme, cspViolations, masterKeySession, openPage, themeControl } from './user-management-harness.mjs';
 
-const base = process.env.TOKEDEX_TEST_URL_DOCUMENTATION;
-if (!base) throw new Error('TOKEDEX_TEST_URL_DOCUMENTATION is unset: run this suite with Playwright (playwright.config.mjs), which starts the disposable built gateway');
-const key = process.env.TOKEDEX_TEST_MASTER_KEY;
-if (!key) throw new Error('Set TOKEDEX_TEST_MASTER_KEY to its master key');
-const config = await detectUserManagement(base);
 const operationalPath = /^\/(?:auth|control|observability|v1)(?:\/|$)/;
 
+// The test's gateway, which it shares unless it changes something there, and its browser.
+let base;
+let key;
 let browser;
-test.beforeAll(async () => {
-  browser = await chromium.launch({ executablePath: process.env.TOKEDEX_TEST_CHROMIUM });
+test.beforeEach(({ gateway, browser: launched }) => {
+  ({ base, masterKey: key } = gateway);
+  browser = launched;
 });
-test.afterAll(async () => browser?.close());
 
 async function publicPage(t) {
   const page = await openPage(t, browser, base);
@@ -37,8 +34,8 @@ async function openGuide(page, slug, title) {
   const response = await page.goto(new URL(`/docs/${slug}/`, base).href);
   assert.equal(response.status(), 200, 'an article is directly reachable without sign-in');
   await page.getByRole('heading', { name: title, exact: true, level: 1 }).waitFor();
-  await page.waitForLoadState('networkidle');
-  assert.equal(await page.getByRole('heading', { name: /Sign in/, level: 1 }).count(), 0);
+  await settled(page);
+  await expect(page.getByRole('heading', { name: /Sign in/, level: 1 })).toHaveCount(0);
   return response;
 }
 
@@ -54,13 +51,13 @@ test('a Node upgrade link opens the matching instructions without changing the s
   await page.goto(new URL('/docs/upgrades/?platform=npm#with-the-cli-on-node', base).href);
   await npm.waitFor();
   await page.locator('#with-the-cli-on-node').waitFor();
-  assert.ok(await page.locator('.docs-prose pre').filter({ hasText: 'gateway_admin catalogue check' }).count() > 0);
+  await expect(page.locator('.docs-prose pre').filter({ hasText: 'gateway_admin catalogue check' })).not.toHaveCount(0);
   await runWith.getByRole('radio', { name: 'Docker' }).click();
   await runWith.getByRole('radio', { name: 'Docker', checked: true }).waitFor();
   await page.goto(new URL('/docs/upgrades/?platform=npm#approve-a-catalogue-change', base).href);
   await npm.waitFor();
   await page.locator('#approve-a-catalogue-change').waitFor();
-  assert.equal(await page.locator('.docs-prose pre').filter({ hasText: 'helm upgrade' }).count(), 0);
+  await expect(page.locator('.docs-prose pre').filter({ hasText: 'helm upgrade' })).toHaveCount(0);
   await page.goto(new URL('/docs/upgrades/', base).href);
   await runWith.getByRole('radio', { name: 'Docker', checked: true }).waitFor();
 });
@@ -68,11 +65,9 @@ test('a Node upgrade link opens the matching instructions without changing the s
 test('public direct articles retain gateway security headers, local links and heading anchors', async ({ t }) => {
   const page = await publicPage(t);
   const response = await openGuide(page, 'quickstart', 'Gateway quickstart');
-  if (config !== null) {
-    assert.match(response.headers()['content-security-policy'] ?? '', /script-src 'self'/);
-    assert.match(response.headers()['content-security-policy'], /frame-ancestors 'none'/);
-    assert.equal(response.headers()['x-content-type-options'], 'nosniff');
-  }
+  assert.match(response.headers()['content-security-policy'] ?? '', /script-src 'self'/);
+  assert.match(response.headers()['content-security-policy'], /frame-ancestors 'none'/);
+  assert.equal(response.headers()['x-content-type-options'], 'nosniff');
   assert.deepEqual(await page.context().cookies(), [], 'the public manual establishes no session');
 
   const links = await page.locator('.docs-prose a').evaluateAll((entries) => entries.map((entry) => entry.getAttribute('href')));
@@ -87,11 +82,11 @@ test('public direct articles retain gateway security headers, local links and he
   const headingLink = page.getByRole('navigation', { name: 'On this page', exact: true }).locator('a').first();
   const target = await headingLink.getAttribute('href');
   assert.ok(target?.startsWith('#'));
-  assert.equal(await page.locator(target).count(), 1, 'the table of contents names an existing heading');
+  await expect(page.locator(target), 'the table of contents names an existing heading').toHaveCount(1);
   await headingLink.click();
   await page.waitForURL((url) => url.hash === target);
 
-  const control = await page.context().request.get(new URL(config === null ? '/control/status' : '/control/v1/me', base).href);
+  const control = await page.context().request.get(new URL('/control/v1/me', base).href);
   assert.equal(control.status(), 401, 'public help grants no management access');
   await page.locator('.docs-prose a[href="/docs/deploy/"]').first().click();
   await page.getByRole('heading', { name: 'Deploy to production', exact: true, level: 1 }).waitFor();
@@ -107,57 +102,57 @@ test('a page in views shows one view at a time and remembers each choice across 
   const bar = page.getByRole('group', { name: 'Page view', exact: true });
   const language = bar.getByRole('radiogroup', { name: 'Language', exact: true });
   const client = bar.getByRole('radiogroup', { name: 'Client', exact: true });
-  assert.deepEqual(await client.getByRole('radio').allTextContents(), ['OpenAI SDK', 'Anthropic SDK', 'curl', 'Tokedex SDK']);
-  assert.equal(await client.getByRole('radio', { checked: true }).textContent(), 'OpenAI SDK', 'the page\'s first client is its default');
-  assert.equal(await language.getByRole('radio', { checked: true }).textContent(), 'TypeScript');
+  await expect.poll(() => client.getByRole('radio').allTextContents()).toEqual(['OpenAI SDK', 'Anthropic SDK', 'curl', 'Tokedex SDK']);
+  await expect.poll(() => client.getByRole('radio', { checked: true }).textContent(), 'the page\'s first client is its default').toBe('OpenAI SDK');
+  await expect.poll(() => language.getByRole('radio', { checked: true }).textContent()).toBe('TypeScript');
   const prose = page.locator('.docs-prose');
   const baseUrl = prose.locator('td').filter({ hasText: /^The gateway's address/ });
-  assert.match(await baseUrl.textContent(), /followed by \/v1, such as https:\/\/gateway\.example\.com\/v1$/);
+  await expect(baseUrl).toHaveText(/followed by \/v1, such as https:\/\/gateway\.example\.com\/v1$/);
   const tabs = prose.getByRole('tablist').first();
-  assert.deepEqual(await tabs.getByRole('tab').allTextContents(), ['TypeScript', 'Python']);
-  assert.match(await prose.getByRole('tabpanel').first().textContent(), /from 'openai'/);
+  await expect.poll(() => tabs.getByRole('tab').allTextContents()).toEqual(['TypeScript', 'Python']);
+  await expect(prose.getByRole('tabpanel').first()).toHaveText(/from 'openai'/);
 
   await client.getByRole('radio', { name: 'curl', exact: true }).click();
-  assert.equal(await prose.getByRole('tablist').count(), 0, 'the curl view has no SDK tabs');
-  assert.match(await prose.locator('pre').first().textContent(), /^curl /);
-  assert.match(await baseUrl.textContent(), /followed by \/v1/);
+  await expect(prose.getByRole('tablist'), 'the curl view has no SDK tabs').toHaveCount(0);
+  await expect(prose.locator('pre').first()).toHaveText(/^curl /);
+  await expect(baseUrl).toHaveText(/followed by \/v1/);
   await page.keyboard.press('ArrowRight');
-  assert.equal(await client.getByRole('radio', { checked: true }).textContent(), 'Tokedex SDK', 'arrow keys move the choice');
-  assert.match(await baseUrl.textContent(), /without \/v1, such as https:\/\/gateway\.example\.com$/);
+  await expect.poll(() => client.getByRole('radio', { checked: true }).textContent(), 'arrow keys move the choice').toBe('Tokedex SDK');
+  await expect(baseUrl).toHaveText(/without \/v1, such as https:\/\/gateway\.example\.com$/);
 
   // A code tab in a language sets the Language choice, and the bar follows.
   await prose.getByRole('tab', { name: 'Rust', exact: true }).first().click();
-  assert.equal(await language.getByRole('radio', { checked: true }).textContent(), 'Rust');
-  assert.match(await prose.getByRole('tabpanel').first().textContent(), /use tokedex|tokedex::/);
+  await expect.poll(() => language.getByRole('radio', { checked: true }).textContent()).toBe('Rust');
+  await expect(prose.getByRole('tabpanel').first()).toHaveText(/use tokedex|tokedex::/);
   await client.getByRole('radio', { name: 'OpenAI SDK', exact: true }).click();
-  assert.equal(await prose.getByRole('tab', { selected: true }).first().textContent(), 'TypeScript', 'a group without the chosen language shows its first tab');
-  assert.ok(await prose.getByText(/choose Tokedex SDK/).count() > 0, 'a block for Rust on the OpenAI SDK shows');
+  await expect.poll(() => prose.getByRole('tab', { selected: true }).first().textContent(), 'a group without the chosen language shows its first tab').toBe('TypeScript');
+  await expect(prose.getByText(/choose Tokedex SDK/), 'a block for Rust on the OpenAI SDK shows').not.toHaveCount(0);
 
   await page.reload();
   await page.getByRole('heading', { name: 'Connect your app', exact: true, level: 1 }).waitFor();
-  assert.equal(await client.getByRole('radio', { checked: true }).textContent(), 'OpenAI SDK');
+  await expect.poll(() => client.getByRole('radio', { checked: true }).textContent()).toBe('OpenAI SDK');
   await page.waitForFunction(() => document.querySelector('.docs-view-option[aria-checked="true"]')?.textContent === 'Rust');
 
   await openGuide(page, 'budgets', 'Budgets');
   const using = bar.getByRole('radiogroup', { name: 'Using', exact: true });
-  assert.equal(await bar.getByRole('radiogroup').count(), 1, 'a page with interfaces and shell samples has no Language switch');
-  assert.equal(await using.getByRole('radio', { checked: true }).textContent(), 'Dashboard');
-  assert.equal(await prose.locator('pre').filter({ hasText: '/control/v1/budgets' }).count(), 0, 'the HTTP requests are hidden in the dashboard view');
+  await expect(bar.getByRole('radiogroup'), 'a page with interfaces and shell samples has no Language switch').toHaveCount(1);
+  await expect.poll(() => using.getByRole('radio', { checked: true }).textContent()).toBe('Dashboard');
+  await expect(prose.locator('pre').filter({ hasText: '/control/v1/budgets' }), 'the HTTP requests are hidden in the dashboard view').toHaveCount(0);
   await using.getByRole('radio', { name: 'HTTP API', exact: true }).click();
-  assert.ok(await prose.locator('pre').filter({ hasText: '/control/v1/budgets' }).count() > 0);
+  await expect(prose.locator('pre').filter({ hasText: '/control/v1/budgets' })).not.toHaveCount(0);
   await openGuide(page, 'quickstart', 'Gateway quickstart');
-  assert.equal(await bar.getByRole('radiogroup', { name: 'Run with', exact: true }).getByRole('radio', { checked: true }).textContent(), 'Docker');
-  assert.match(await prose.locator('pre').first().textContent(), /^docker context inspect /);
-  assert.equal(await prose.locator('pre').filter({ hasText: 'docker run --rm --name tokedex-gateway' }).count(), 1);
+  await expect.poll(() => bar.getByRole('radiogroup', { name: 'Run with', exact: true }).getByRole('radio', { checked: true }).textContent()).toBe('Docker');
+  await expect(prose.locator('pre').first()).toHaveText(/^docker context inspect /);
+  await expect(prose.locator('pre').filter({ hasText: 'docker run --rm --name tokedex-gateway' })).toHaveCount(1);
   await bar.getByRole('radio', { name: 'npm', exact: true }).click();
   await page.reload();
   await prose.getByText('npx @tokedex/cli gateway run', { exact: true }).waitFor();
-  assert.equal(await bar.getByRole('radio', { checked: true }).textContent(), 'npm');
+  await expect.poll(() => bar.getByRole('radio', { checked: true }).textContent()).toBe('npm');
   await openGuide(page, 'budgets', 'Budgets');
-  assert.equal(await using.getByRole('radio', { checked: true }).textContent(), 'HTTP API', 'the choice applies on the next visit');
-  assert.equal(await page.locator('.docs-view-bar').count(), 1);
+  await expect.poll(() => using.getByRole('radio', { checked: true }).textContent(), 'the choice applies on the next visit').toBe('HTTP API');
+  await expect(page.locator('.docs-view-bar')).toHaveCount(1);
   await openGuide(page, 'migrations', 'Migrations with several replicas');
-  assert.equal(await page.locator('.docs-view-bar').count(), 0, 'a page with one view has no bar');
+  await expect(page.locator('.docs-view-bar'), 'a page with one view has no bar').toHaveCount(0);
 });
 
 test('every bundled article renders in every view without errors', async ({ t }) => {
@@ -171,9 +166,9 @@ test('every bundled article renders in every view without errors', async ({ t })
     for (const view of article.views) {
       for (const option of view.options) {
         await bar.getByRole('radiogroup', { name: view.label, exact: true }).getByRole('radio', { name: option.label, exact: true }).click();
-        assert.ok((await page.locator('.docs-prose').innerText()).trim().length > 200, `${article.slug} shows text with ${view.label} ${option.label}`);
+        await expect(async () => assert.ok((await page.locator('.docs-prose').innerText()).trim().length > 200, `${article.slug} shows text with ${view.label} ${option.label}`)).toPass();
         for (const href of await page.locator('.docs-toc nav a').evaluateAll((links) => links.map((link) => link.getAttribute('href')))) {
-          assert.equal(await page.locator(`[id="${href.slice(1)}"]`).count(), 1, `${article.slug} lists ${href} only where it is shown`);
+          await expect(page.locator(`[id="${href.slice(1)}"]`), `${article.slug} lists ${href} only where it is shown`).toHaveCount(1);
         }
       }
     }
@@ -200,14 +195,14 @@ test('search finds article body and code, reports no results, and supports keybo
   const dialog = page.getByRole('dialog', { name: 'Search documentation', exact: true });
   await dialog.waitFor();
   const input = dialog.getByRole('searchbox', { name: 'Search documentation', exact: true });
-  assert.equal(await input.evaluate((element) => document.activeElement === element), true);
+  await expect(input).toBeFocused();
 
   await input.fill('key');
   const results = dialog.locator('.docs-search-result');
   await results.nth(8).waitFor();
   const reported = Number((await dialog.getByRole('status').textContent()).match(/^(\d+) guides found$/)?.[1]);
   assert.ok(reported > 8, 'a broad query finds more than eight articles');
-  assert.equal(await results.count(), reported, 'every reported match is available to open');
+  await expect(results, 'every reported match is available to open').toHaveCount(reported);
   const lastResult = results.last();
   const lastTitle = await lastResult.locator('strong').textContent();
   await lastResult.scrollIntoViewIfNeeded();
@@ -228,18 +223,18 @@ test('search finds article body and code, reports no results, and supports keybo
   await trigger.focus();
   await page.keyboard.press('/');
   await dialog.waitFor();
-  assert.equal(await input.evaluate((element) => document.activeElement === element), true);
+  await expect(input).toBeFocused();
   await input.fill('zzzz-no-matching-guide-zzzz');
   await dialog.getByRole('heading', { name: 'No guides found', exact: true }).waitFor();
-  assert.equal(await dialog.getByRole('status').textContent(), '0 guides found');
+  await expect.poll(() => dialog.getByRole('status').textContent()).toBe('0 guides found');
   await dialog.getByRole('button', { name: 'Clear search', exact: true }).click();
   await dialog.getByText('Suggested articles', { exact: true }).waitFor();
-  assert.equal(await input.inputValue(), '');
+  await expect(input).toHaveValue('');
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
-  assert.equal(await trigger.evaluate((element) => document.activeElement === element), true, 'closing search restores its initiating focus');
+  await expect(trigger, 'closing search restores its initiating focus').toBeFocused();
 
-  await page.keyboard.press('Control+k');
+  await page.keyboard.press('ControlOrMeta+k');
   await dialog.waitFor();
   await input.fill('Gateway quickstart');
   await dialog.locator('a[href="/docs/quickstart/"]').waitFor();
@@ -255,13 +250,13 @@ test('article code copies its visible text without running a request', async ({ 
   for (const command of ['docker run --rm --name tokedex-gateway', 'npx @tokedex/cli gateway run']) {
     if (command.startsWith('npx')) await page.getByRole('radio', { name: 'npm', exact: true }).click();
     const block = page.locator('.docs-code-block').filter({ hasText: command });
+    await expect(block.locator('.syntax-code .token'), 'copyable documentation is highlighted').not.toHaveCount(0);
+    await expect.poll(async () => (await block.locator('code').textContent()).split(' \\\n')[0]).toBe(command);
     const text = await block.locator('code').textContent();
-    assert.equal(text.split(' \\\n')[0], command);
-    assert.ok(await block.locator('.syntax-code .token').count() > 0, 'copyable documentation is highlighted');
     await block.getByRole('button', { name: 'Copy code', exact: true }).click();
     await page.getByRole('status').filter({ hasText: 'Code copied to clipboard.' }).waitFor();
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), text);
-    assert.equal(await block.getByRole('button', { name: 'Copy code', exact: true }).textContent(), 'Copied');
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+    await expect.poll(() => block.getByRole('button', { name: 'Copy code', exact: true }).textContent()).toBe('Copied');
   }
 });
 
@@ -274,7 +269,7 @@ test('documentation highlighting preserves code across themes and narrow screens
     const original = await blocks.locator('code').allTextContents();
     // The guide also shows responses as plain text, which has nothing to colour.
     const shell = blocks.filter({ has: page.getByRole('region', { name: 'bash code example', exact: true }) });
-    assert.ok(await shell.count() > 1, 'the guide includes shell setup and a request');
+    await expect.poll(() => shell.count(), 'the guide includes shell setup and a request').toBeGreaterThan(1);
     for (const viewport of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
       for (const theme of ['Light', 'Dark']) {
@@ -287,7 +282,7 @@ test('documentation highlighting preserves code across themes and narrow screens
           for (const color of blockColors) colors.add(color);
         }
         assert.ok(colors.size > 1, `shell code has distinct colors in ${theme}`);
-        assert.deepEqual(await blocks.locator('code').allTextContents(), original, 'theme and width never change the code');
+        await expect.poll(() => blocks.locator('code').allTextContents(), 'theme and width never change the code').toEqual(original);
         await noHorizontalOverflow(page);
       }
     }
@@ -312,18 +307,40 @@ test('code copy falls back to selection and shows a manual recovery when copying
   const text = await first.locator('code').textContent();
   await first.getByRole('button', { name: 'Copy code', exact: true }).click();
   await first.getByRole('status').filter({ hasText: 'Code copied to clipboard.' }).waitFor();
-  assert.deepEqual(await page.evaluate(() => window.__fallbackCopies), [text]);
-  assert.equal(await page.locator('textarea.sr-only').count(), 0, 'temporary copy text is removed');
+  await expect.poll(() => page.evaluate(() => window.__fallbackCopies)).toStrictEqual([text]);
+  await expect(page.locator('textarea.sr-only'), 'temporary copy text is removed').toHaveCount(0);
 
   await page.evaluate(() => { window.__copyAllowed = false; });
   const second = blocks.nth(1);
   const secondText = await second.locator('code').textContent();
   await second.getByRole('button', { name: 'Copy code', exact: true }).click();
   await second.getByRole('status').filter({ hasText: 'Could not copy.' }).waitFor();
-  assert.equal(await second.getByRole('status').isVisible(), true, 'copy failure is visible beside the affected code');
+  await expect(second.getByRole('status'), 'copy failure is visible beside the affected code').toBeVisible();
   await second.getByRole('button', { name: 'Select code', exact: true }).click();
-  assert.equal(await page.evaluate(() => window.getSelection()?.toString()), secondText);
-  assert.equal(await second.getByRole('region').evaluate((element) => document.activeElement === element), true, 'manual recovery leaves keyboard focus at the code');
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(secondText);
+  await expect(second.getByRole('region'), 'manual recovery leaves keyboard focus at the code').toBeFocused();
+});
+
+test('a copy without clipboard access leaves the focus and the selected text where they were, copied or not', async ({ t }) => {
+  const page = await publicPage(t);
+  await openGuide(page, 'quickstart', 'Gateway quickstart');
+  const block = page.locator('.docs-code-block').first();
+  const copy = block.getByRole('button', { name: 'Copy code', exact: true });
+  for (const [copied, feedback] of [[true, 'Code copied to clipboard.'], [false, 'Could not copy.']]) {
+    const selected = await page.evaluate((copied) => {
+      // As over plain HTTP from another machine.
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+      document.execCommand = () => copied;
+      window.getSelection().selectAllChildren(document.querySelector('h1'));
+      return window.getSelection().toString();
+    }, copied);
+    assert.equal(selected, 'Gateway quickstart');
+    await copy.focus();
+    await page.keyboard.press('Enter');
+    await block.getByRole('status').filter({ hasText: feedback }).waitFor();
+    await expect(copy, 'the button that copied keeps the focus').toBeFocused();
+    await expect.poll(() => page.evaluate(() => window.getSelection().toString()), 'the selected text stays selected').toBe(selected);
+  }
 });
 
 test('failed search can retry in place while preserving the query and returning focus', async ({ t }) => {
@@ -331,7 +348,7 @@ test('failed search can retry in place while preserving the query and returning 
   let attempts = 0;
   await page.route('**/docs-search.json', (route) => {
     attempts += 1;
-    return attempts === 1 ? route.fulfill({ status: 503, json: { error: 'Index unavailable' } }) : route.continue();
+    return attempts === 1 ? route.fulfill({ status: 503, json: { error: 'Index unavailable' } }) : route.fallback();
   });
   await page.goto(new URL('/docs/', base).href);
   await page.getByRole('heading', { name: 'Gateway documentation', exact: true }).waitFor();
@@ -342,17 +359,17 @@ test('failed search can retry in place while preserving the query and returning 
   await dialog.getByRole('alert').waitFor();
   await dialog.getByRole('button', { name: 'Retry search', exact: true }).click();
   await dialog.locator('a[href="/docs/recover-access/"]').waitFor();
-  assert.equal(await input.inputValue(), 'pepper');
-  assert.equal(await input.evaluate((element) => document.activeElement === element), true);
+  await expect(input).toHaveValue('pepper');
+  await expect(input).toBeFocused();
   assert.equal(attempts, 2);
-  assert.equal(await dialog.getByRole('alert').count(), 0);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
 });
 
 test('long articles expose the same headings on desktop, tablet and mobile', async ({ t }) => {
   const page = await publicPage(t);
   await openGuide(page, 'recording-and-retention', 'What the gateway records');
   const current = page.locator('.docs-sidebar a[aria-current="page"]');
-  assert.equal(await current.isVisible(), true, 'the current article is revealed in its category');
+  await expect(current, 'the current article is revealed in its category').toBeVisible();
   const category = current.locator('..');
   await category.locator('summary').click();
   await current.waitFor({ state: 'hidden' });
@@ -362,22 +379,22 @@ test('long articles expose the same headings on desktop, tablet and mobile', asy
   assert.ok(headings.length >= 6, 'the article exercises a long contents list');
   const publicLink = await page.locator('.docs-public-link').boundingBox();
   assert.ok(publicLink && publicLink.y >= 72 && publicLink.y + publicLink.height <= 860, 'the public-site link stays visible beside a long article menu');
-  assert.equal(await page.locator('.docs-prose').evaluate((element) => getComputedStyle(element).fontSize), '16px');
+  await expect.poll(() => page.locator('.docs-prose').evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px');
   for (const width of [1024, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const contents = page.locator('.docs-mobile-toc');
     await contents.locator('summary').click();
-    assert.deepEqual(await contents.locator('nav a').evaluateAll((links) => links.map((link) => link.getAttribute('href'))), headings);
+    await expect.poll(() => contents.locator('nav a').evaluateAll((links) => links.map((link) => link.getAttribute('href')))).toStrictEqual(headings);
     const target = headings[Math.floor(headings.length / 2)];
     await contents.locator(`a[href="${target}"]`).click();
     await page.waitForURL((url) => url.hash === target);
-    assert.equal(await contents.evaluate((element) => element.open), false);
+    await expect.poll(() => contents.evaluate((element) => element.open)).toBe(false);
     const selected = page.locator(`[id="${decodeURIComponent(target.slice(1))}"]`);
-    assert.equal(await selected.evaluate((element) => document.activeElement === element), true, 'closing contents moves focus to the selected heading');
+    await expect(selected, 'closing contents moves focus to the selected heading').toBeFocused();
     const heading = await selected.boundingBox();
     assert.ok(heading && heading.y >= 64 && heading.y < 250, 'the selected heading clears the fixed reader controls');
     await noHorizontalOverflow(page);
-    assert.equal(await page.locator('.docs-prose').evaluate((element) => getComputedStyle(element).fontSize), '16px');
+    await expect.poll(() => page.locator('.docs-prose').evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px');
   }
 });
 
@@ -392,38 +409,38 @@ test('mobile navigation, article code and search fit the screen and remember dar
   await openGuide(page, 'deploy', 'Deploy to production');
   const menu = page.getByRole('button', { name: 'Browse documentation', exact: true });
   await menu.waitFor();
-  assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
   await page.evaluate(() => window.scrollTo(0, 1000));
   await page.waitForFunction(() => window.scrollY >= 900);
   await menu.click();
-  assert.equal(await menu.getAttribute('aria-expanded'), 'true');
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
   const publicDocs = page.getByRole('link', { name: 'Public documentation', exact: true });
-  assert.equal(await publicDocs.isVisible(), true, 'the public site is reachable from mobile documentation navigation');
-  assert.equal(await publicDocs.getAttribute('href'), 'https://tokedex.artificialanalysis.ai/');
-  assert.equal(await publicDocs.getAttribute('target'), '_blank');
-  assert.equal(await page.locator('#docs-main').evaluate((element) => element.inert), true, 'the page behind mobile navigation is inert');
+  await expect(publicDocs, 'the public site is reachable from mobile documentation navigation').toBeVisible();
+  await expect(publicDocs).toHaveAttribute('href', 'https://tokedex.artificialanalysis.ai/');
+  await expect(publicDocs).toHaveAttribute('target', '_blank');
+  await expect.poll(() => page.locator('#docs-main').evaluate((element) => element.inert), 'the page behind mobile navigation is inert').toBe(true);
   const navigation = page.getByRole('navigation', { name: 'Documentation', exact: true });
   const currentCategory = navigation.locator('details').filter({ has: page.locator('a[aria-current="page"]') });
-  assert.equal(await currentCategory.getAttribute('open'), '', 'the current article category is revealed');
+  await expect(currentCategory, 'the current article category is revealed').toHaveAttribute('open', '');
   const bounds = await navigation.boundingBox();
   assert.ok(bounds && bounds.y >= 64 && bounds.y < 844, 'navigation opens below the sticky header after scrolling');
   await noHorizontalOverflow(page);
   await page.keyboard.press('Escape');
-  assert.equal(await menu.getAttribute('aria-expanded'), 'false');
-  assert.equal(await menu.evaluate((element) => document.activeElement === element), true, 'closing mobile navigation returns focus to its button');
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await expect(menu, 'closing mobile navigation returns focus to its button').toBeFocused();
   await menu.click();
   await navigation.locator('summary').filter({ hasText: 'Get started with the gateway' }).click();
   await navigation.getByRole('link', { name: 'Gateway quickstart', exact: true }).click();
   await page.getByRole('heading', { name: 'Gateway quickstart', exact: true, level: 1 }).waitFor();
-  assert.equal(await menu.getAttribute('aria-expanded'), 'false', 'choosing an article closes mobile navigation');
-  assert.equal(await page.locator('#docs-main').evaluate((element) => element.inert), false);
+  await expect(menu, 'choosing an article closes mobile navigation').toHaveAttribute('aria-expanded', 'false');
+  await expect.poll(() => page.locator('#docs-main').evaluate((element) => element.inert)).toBe(false);
   await noHorizontalOverflow(page);
 
   await chooseTheme(page, 'Dark');
   await page.locator('.docs-shell.theme-dark').waitFor();
   await page.reload();
   await page.locator('.docs-shell.theme-dark').waitFor();
-  assert.equal(await themeControl(page).getAttribute('title'), 'Theme: Dark. Switch to System');
+  await expect(themeControl(page)).toHaveAttribute('title', 'Theme: Dark. Switch to System');
   await page.getByRole('button', { name: 'Search documentation', exact: true }).click();
   await page.getByRole('dialog', { name: 'Search documentation', exact: true }).waitFor();
   await noHorizontalOverflow(page);
@@ -432,12 +449,11 @@ test('mobile navigation, article code and search fit the screen and remember dar
 
 test('sign-in help opens separately while the original form keeps its draft', async ({ t }) => {
 
-  test.skip(config === null);
+
   const page = await openPage(t, browser, base);
   await page.goto(base);
   await page.getByRole('heading', { name: 'Sign in to Tokedex', exact: true }).waitFor();
   const keyInput = page.getByLabel('Master key', { exact: true });
-  if (!(await keyInput.isVisible())) await page.locator('details').getByText('Use the master key', { exact: true }).click();
   await keyInput.fill('documentation-draft-key');
   const originalUrl = page.url();
   const requests = [];
@@ -452,18 +468,17 @@ test('sign-in help opens separately while the original form keeps its draft', as
   const errors = [];
   guide.on('pageerror', (error) => errors.push(error.message));
   await guide.getByRole('heading', { name: 'Gateway quickstart', exact: true, level: 1 }).waitFor();
-  await guide.waitForLoadState('networkidle');
+  await settled(guide);
   assert.deepEqual(errors, [], 'the help tab has no uncaught errors');
   assert.deepEqual(await cspViolations(guide), [], 'the help tab obeys the gateway CSP');
   assert.deepEqual(requests, [], 'opening help neither submits the draft nor loads authenticated APIs');
   await guide.close();
-  assert.equal(page.url(), originalUrl, 'the form stays at the sign-in page');
-  assert.equal(await keyInput.inputValue(), 'documentation-draft-key', 'the unsent key draft remains available when help closes');
+  await expect.poll(() => page.url(), 'the form stays at the sign-in page').toBe(originalUrl);
+  await expect(keyInput, 'the unsent key draft remains available when help closes').toHaveValue('documentation-draft-key');
 });
 
-test('signed-in Help opens both documentation sites separately and preserves the draft on desktop and mobile', async ({ t }) => {
-
-  test.skip(config === null);
+// The Playground it opens makes a key.
+isolatedTest('signed-in Help opens both documentation sites separately and preserves the draft on desktop and mobile', async ({ t }) => {
   const page = await openPage(t, browser, base);
   await masterKeySession(page.context(), base, key);
   await page.goto(new URL('/playground/', base).href);
@@ -480,11 +495,11 @@ test('signed-in Help opens both documentation sites separately and preserves the
     const help = page.getByRole('navigation', { name: 'Help', exact: true });
     const docs = help.getByRole('link', { name: 'Gateway documentation', exact: true });
     const publicDocs = help.getByRole('link', { name: 'Public documentation', exact: true });
-    assert.equal(await docs.getAttribute('href'), '/docs/');
-    assert.equal(await publicDocs.getAttribute('href'), 'https://tokedex.artificialanalysis.ai/');
+    await expect(docs).toHaveAttribute('href', '/docs/');
+    await expect(publicDocs).toHaveAttribute('href', 'https://tokedex.artificialanalysis.ai/');
     for (const link of [docs, publicDocs]) {
-      assert.equal(await link.getAttribute('target'), '_blank');
-      assert.match(await link.getAttribute('rel'), /noopener/);
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', /noopener/);
       await link.scrollIntoViewIfNeeded();
       const box = await link.boundingBox();
       const footerBox = await page.locator('.sb-footer').boundingBox();
@@ -494,16 +509,16 @@ test('signed-in Help opens both documentation sites separately and preserves the
     await docs.click();
     const guide = await localPopup;
     await guide.getByRole('heading', { name: 'Gateway documentation', exact: true, level: 1 }).waitFor();
-    assert.equal(await guide.locator('.docs-public-link').getAttribute('href'), 'https://tokedex.artificialanalysis.ai/');
-    assert.equal(await guide.evaluate(() => window.opener), null);
+    await expect(guide.locator('.docs-public-link')).toHaveAttribute('href', 'https://tokedex.artificialanalysis.ai/');
+    await expect.poll(() => guide.evaluate(() => window.opener)).toBe(null);
     await guide.close();
     const publicPopup = page.waitForEvent('popup');
     await publicDocs.click();
     const website = await publicPopup;
     await website.getByRole('heading', { name: 'Public documentation', exact: true }).waitFor();
-    assert.equal(await website.evaluate(() => window.opener), null);
+    await expect.poll(() => website.evaluate(() => window.opener)).toBe(null);
     await website.close();
-    assert.equal(page.url(), originalUrl);
-    assert.equal(await prompt.inputValue(), 'Keep this unfinished prompt while reading the documentation.');
+    await expect.poll(() => page.url()).toBe(originalUrl);
+    await expect(prompt).toHaveValue('Keep this unfinished prompt while reading the documentation.');
   }
 });

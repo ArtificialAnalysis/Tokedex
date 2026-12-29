@@ -9,7 +9,7 @@ clock — so the driver and reducer stay deterministic and testable.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 import httpx2
@@ -35,7 +35,7 @@ class TokedexTelemetryOptions:
 
     # Optional token for your collector, sent as ``Authorization: Bearer <token>``
     # to ``endpoint`` only. Leave it ``None`` and no ``Authorization`` header is sent.
-    collector_token: str | None = None
+    collector_token: str | None = field(default=None, repr=False)
     # Collector URL that receives event batches. Required: there is no default
     # receiver, so point it at a collector you run that accepts the published
     # ``EventBatch`` schema. ``telemetry_config`` rejects ``None`` or blank.
@@ -55,7 +55,7 @@ class TokedexTelemetryOptions:
 @dataclass(frozen=True)
 class TelemetryConfig:
     endpoint: str
-    collector_token: str | None
+    collector_token: str | None = field(repr=False)
     max_batch: int
     sample_rate: float
     # Injected transport — the only network IO the driver performs.

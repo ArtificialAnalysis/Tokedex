@@ -1,7 +1,7 @@
 // Folds a red record run offline: keeps only the recordings a green cell
 // made, then generates fixtures from them. No keys, no network.
 //
-//   node mock/fold-red-run.ts --run <run dir> --recordings <recordings.jsonl>
+//   node --import tsx mock/fold-red-run.ts --run <run dir> --recordings <recordings.jsonl>
 //     (--scope <name> | --cells <file>) [--fixtures <dir>] [--ledger <spend ledger>]
 //
 // README.md ("A red record run can still be folded offline") states the rule.
@@ -148,7 +148,7 @@ function jsonLines<T>(text: string): T[] {
 }
 
 const USAGE =
-  "usage: node mock/fold-red-run.ts --run <run dir> --recordings <recordings.jsonl> (--scope <name> | --cells <file>) [--fixtures <dir>] [--ledger <spend ledger>]";
+  "usage: node --import tsx mock/fold-red-run.ts --run <run dir> --recordings <recordings.jsonl> (--scope <name> | --cells <file>) [--fixtures <dir>] [--ledger <spend ledger>]";
 
 /** The options, or undefined when they do not name exactly one of a scope or a cell list. */
 function foldOptions(argv: readonly string[]) {

@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/databricks/databricks-chat-completions-system-ai-glm-5-3-flash-default/chat-completions-create",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > databricks-chat-completions--system.ai.glm-5-3-flash--default chat.completions.create",
+  "authority": "catalogue-databricks",
+  "credentials": {
+    "DATABRICKS_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_WORKSPACE": "fixture-tenant"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "sdk-qualification-b42a20c9fb7c3a48bae48149c31722f8",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "system.ai.glm-5-3-flash",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "system.ai.glm-5-3-flash"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -316,7 +316,6 @@ export async function* runStreamCall(
         try {
           await hook(state, ctx);
         } catch (hookError) {
-          // eslint-disable-next-line no-console
           console.warn('[tokedex] onStreamEnd hook threw — suppressed:', hookError);
         }
       }

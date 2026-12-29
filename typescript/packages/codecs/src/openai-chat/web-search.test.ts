@@ -9,19 +9,18 @@ import {
   type OutputItem,
   type ProviderIngressContext,
 } from '@tokedex/core/ir';
-import {
-  analyzeOpenAiChatRequest,
-  createOpenAiChatStreamDecoder,
-  decodeOpenAiChatResponse,
-  encodeOpenAiChatRequest,
-  OPENAI_CHAT_PROFILE,
-  type OpenAiChatHostConventions,
-} from './provider-canonical.js';
-import { decodeChatSdkRequest } from './canonical.js';
+import { analyzeOpenAiChatRequest } from './provider/analyze-request.js';
+import { createOpenAiChatStreamDecoder } from './provider/stream-decoder.js';
+import { decodeOpenAiChatResponse } from './provider/decode-response.js';
+import { encodeOpenAiChatRequest } from './provider/encode-request.js';
+import { OPENAI_CHAT_PROFILE } from './provider/profile.js';
+import type { OpenAiChatHostConventions } from './provider/host-conventions.js';
+import { decodeChatSdkRequest } from './sdk/decode-request.js';
 import { chatCitationEcho } from './web-search.js';
+import { answerReport } from '../shared/answer-report.js';
 import { decodeRequest, withChatPublicIngress } from './decode-request.js';
 import { createOpenAiChatPublicEventProjector, encodeOpenAiChatPublicResponse } from './public-canonical.js';
-import { encodeCanonicalResponsesEvent } from '../responses/public-canonical.js';
+import { encodeCanonicalResponsesEvent } from '../responses/public/encode-event.js';
 import { createAnthropicPublicEventProjector } from '../anthropic/public-canonical.js';
 
 const decodePublic = (fields: Record<string, unknown>) => {
@@ -38,7 +37,7 @@ test('Chat search options declare a hosted tool independently of client tool nam
   const functions = decodePublic(body);
   assert.deepEqual(functions.tools?.map((tool) => tool.type), ['function', 'custom']);
   const both = decodePublic({ ...body, web_search_options: {} });
-  assert.deepEqual(both.tools, [...functions.tools!, { type: 'web_search' }]);
+  assert.deepEqual(both.tools, [...functions.tools, { type: 'web_search' }]);
   assert.deepEqual(both.toolChoice, { type: 'function', name: 'web_search' });
   assert.deepEqual(decodePublic({ web_search_options: {} }).tools, [{ type: 'web_search' }]);
   assert.equal(decodePublic({ web_search_options: null }).tools, undefined);
@@ -185,7 +184,12 @@ test('MiMo reports search calls independently of pages and citations, without ch
   }));
   assert.doesNotMatch(JSON.stringify([events, encodeOpenAiChatPublicResponse(buffered, completion)]), /tokedex\.usage|web_search_usage/);
   assert.equal(publicChatAnnotations(stream).length, 1);
-  assert.equal(decodeOpenAiChatResponse(raw, ingress).responses[0]!.extensions, undefined);
+  // Without the convention nothing is counted, and the report names the citations as lost.
+  const unread = decodeOpenAiChatResponse(raw, ingress);
+  assert.equal(unread.responses[0]!.extensions?.['tokedex.usage'], undefined);
+  const { losses, notes } = answerReport({ clientDialectId: 'openai.chat-completions', providerDialectId: 'openai.chat-completions', responses: unread.responses, usageReported: true });
+  assert.deepEqual([losses.map(({ code, relatedPaths }) => [code, relatedPaths]), notes], [[['provider.degradation.answer.content_omitted', ['$.choices[*].message.annotations']]], []]);
+  assert.doesNotMatch(JSON.stringify(encodeOpenAiChatPublicResponse(unread, completion)), /tokedex|undelivered|annotations/);
 });
 
 test('MiMo preserves zero and ignores absent or malformed search counts', () => {

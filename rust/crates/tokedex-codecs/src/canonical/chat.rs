@@ -5,8 +5,8 @@ use tokedex_core::{
     errors::RouterError,
     ir::{
         CanonicalResponse, CanonicalResponseRequest, CanonicalStreamEvent, ContentPart,
-        FidelityDecision, ItemStatus, OutputItemKind, Presence, ProviderReplayState,
-        ResponseStatus, StreamEvent,
+        FidelityDecision, FunctionCallItem, ItemStatus, OutputItemKind, Presence,
+        ProviderReplayState, ResponseStatus, StreamEvent,
     },
     types::{
         AssistantMessage, ChatDelta, ChatRequest, ChatResponse, FinishReason, MessageContent,
@@ -14,7 +14,8 @@ use tokedex_core::{
     },
 };
 
-use super::unsupported;
+use super::{names_caller, unsupported};
+use crate::shared::{termination::name_reason, unknown_event::leave_out_event};
 
 /// Normalize Chat input through the shared history and provider-option admission boundary.
 pub fn request(request: &ChatRequest) -> Result<CanonicalResponseRequest, RouterError> {
@@ -26,6 +27,20 @@ pub fn response(
     response: &CanonicalResponse,
     fidelity: Option<FidelityDecision>,
 ) -> Result<ChatResponse, RouterError> {
+    let mut fidelity = fidelity;
+    if tokedex_core::schema_failure::ended(response) {
+        if response
+            .output
+            .iter()
+            .any(tokedex_core::schema_failure::caller_runs)
+        {
+            return Err(tokedex_core::schema_failure::error());
+        }
+        match &mut fidelity {
+            Some(report) => tokedex_core::schema_failure::disclose(report),
+            None => fidelity = Some(tokedex_core::schema_failure::report(Default::default())),
+        }
+    }
     let mut text = String::new();
     let mut refusal = String::new();
     let mut reasoning = String::new();
@@ -95,6 +110,7 @@ pub fn response(
                 (item.assistant_message_id.as_str(), item.status)
             }
             OutputItemKind::FunctionCall(item) => {
+                assert_call_metadata(item)?;
                 let arguments: Value = serde_json::from_str(&item.arguments)
                     .map_err(|_| unsupported("$.arguments", "tool arguments are not JSON"))?;
                 if !arguments.is_object() {
@@ -127,14 +143,17 @@ pub fn response(
         .get("termination")
         .and_then(|termination| termination.get("reason"))
         .and_then(Value::as_str);
-    let finish_reason = match reason.unwrap_or("stop") {
+    let named = name_reason(
+        reason.unwrap_or("stop"),
+        response.status == ResponseStatus::Incomplete,
+        !calls.is_empty(),
+    );
+    let finish_reason = match named {
         "stop" => FinishReason::Stop,
         "length" => FinishReason::Length,
         "tool_calls" => FinishReason::ToolCalls,
         "content_filter" => FinishReason::ContentFilter,
         "error" => FinishReason::Error,
-        "unknown" if calls.is_empty() => FinishReason::Stop,
-        "unknown" => FinishReason::ToolCalls,
         _ => {
             return Err(unsupported(
                 "$",
@@ -210,6 +229,14 @@ pub fn response(
                 .flatten()
         }),
     })
+}
+
+/// Chat has no field for a call's namespace, or for a program as what made it.
+fn assert_call_metadata(call: &FunctionCallItem) -> Result<(), RouterError> {
+    if call.namespace.is_some() || names_caller(&json!({"caller": call.caller})) {
+        return Err(unsupported("$.output", "function call metadata"));
+    }
+    Ok(())
 }
 
 fn part_text(part: &ContentPart) -> Option<&str> {
@@ -293,6 +320,7 @@ pub fn delta(event: &CanonicalStreamEvent) -> Result<Option<ChatDelta>, RouterEr
 #[derive(Default)]
 pub struct ChatProjection {
     decision_sent: bool,
+    saw_call: bool,
     initial_usage: Option<Usage>,
     completion: Option<ChatResponse>,
 }
@@ -312,9 +340,25 @@ impl ChatProjection {
                 .filter(|usage| usage.input_tokens > 0)
                 .map(usage);
         }
+        self.saw_call |= matches!(&event.event, StreamEvent::OutputItemAdded(item) if tokedex_core::schema_failure::caller_runs(&item.item));
+        if self.saw_call
+            && event
+                .response()
+                .is_some_and(tokedex_core::schema_failure::ended)
+        {
+            return Err(tokedex_core::schema_failure::error());
+        }
         let (mut delta, completion) = project(event)?;
         if let Some(mut response) = completion {
-            response.fidelity = Some(fidelity.clone());
+            let mut report = fidelity.clone();
+            if response
+                .fidelity
+                .as_ref()
+                .is_some_and(tokedex_core::schema_failure::reported)
+            {
+                tokedex_core::schema_failure::disclose(&mut report);
+            }
+            response.fidelity = Some(report);
             self.completion = Some(response);
         }
         if let Some(delta) = &mut delta
@@ -388,21 +432,28 @@ fn project(
             ..Default::default()
         }),
         StreamEvent::OutputItemAdded(added) => match &added.item.item {
-            OutputItemKind::FunctionCall(call) => Some(ChatDelta {
-                tool_call_delta: Some(ToolCallDelta {
-                    index: added.output_index as u32,
-                    id: Some(call.call_id.clone()),
-                    name: Some(call.name.clone()),
-                    arguments_chunk: None,
-                    signature: match &call.provider_state {
-                        Some([ProviderReplayState::GoogleThoughtSignature { signature, .. }]) => {
-                            Some(signature.clone())
-                        }
-                        _ => None,
-                    },
-                }),
-                ..Default::default()
-            }),
+            OutputItemKind::FunctionCall(call) => {
+                assert_call_metadata(call)?;
+                Some(ChatDelta {
+                    tool_call_delta: Some(ToolCallDelta {
+                        index: added.output_index as u32,
+                        id: Some(call.call_id.clone()),
+                        name: Some(call.name.clone()),
+                        arguments_chunk: None,
+                        signature: match &call.provider_state {
+                            Some(
+                                [
+                                    ProviderReplayState::GoogleThoughtSignature {
+                                        signature, ..
+                                    },
+                                ],
+                            ) => Some(signature.clone()),
+                            _ => None,
+                        },
+                    }),
+                    ..Default::default()
+                })
+            }
             _ => None,
         },
         StreamEvent::FunctionCallArgumentsDelta(arguments) => Some(ChatDelta {
@@ -433,6 +484,10 @@ fn project(
                 completion = Some(response);
             }
             Some(delta)
+        }
+        StreamEvent::Opaque(_) => {
+            leave_out_event(&json!(event))?;
+            None
         }
         _ => None,
     };

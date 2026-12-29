@@ -9,10 +9,8 @@ import {
   adminAddressTable,
   operatorModelGroupId,
   previewAdminTransition,
-  type AdminAddressEntry,
-  type AdminIntent,
-  type AdminModelGroup,
 } from './admin-configuration.js';
+import type { AdminAddressEntry, AdminIntent, AdminModelGroup } from './admin-intent.js';
 import { resolveAdminReferences } from './admin-references.js';
 import type { CompiledGatewayAuthoring } from './authoring.js';
 import { compactAdminAuthoring } from './admin-authoring.fixtures.js';

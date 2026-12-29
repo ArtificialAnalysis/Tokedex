@@ -6,13 +6,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { onTestFinished, test } from 'vitest';
-import { agenticCells, fixtureCredentials, orderedCells, orderedQualificationAuthority, pinnedQualificationAuthority, qualificationAuthority, singletonQualificationAuthority } from './authority.mjs';
+import { REPLAY_TIME_MS, agenticCells, budgetCells, fixtureCredentials, liveDispatchAuthority, orderedCells, orderedDispatch, schemaCells, orderedQualificationAuthority, pinnedQualificationAuthority, qualificationAuthority, singletonQualificationAuthority } from './authority.mjs';
 import { agentDelivered, agentFixtures, agentKeys, agentPrompt, agentRequest, agentValues } from './live-agent.mjs';
 import { retryAfterMs, retryInfoMs } from './consumer-runner.mjs';
 import { nativeFixture } from './fixtures.mjs';
 import { consumeGateway } from './gateway-consumer.mjs';
 import {
-  ANSWER, PROMPT, CAPACITY_WAITS_MS, SURFACES, assertPackagesUnchanged, cellId, describeOutcome, followUpAttempts, interleaveByProvider, isCapacity, isTransient, liveJobs, liveOutcome, missingCredentials, streams, nativeRequest, providerLimiter, replyOutcome, usageOutcome, retriedMiss, retryDelay, retryHintMs, runLiveCell, selectJobs, slotPool,
+  ANSWER, PROMPT, CAPACITY_WAITS_MS, SURFACES, assertPackagesUnchanged, cellId, describeOutcome, followUpAttempts, interleaveByProvider, isCapacity, isProviderOutage, isTransient, liveJobs, liveOutcome, maxAttempts, missingCredentials, streams, nativeRequest, providerLimiter, replyOutcome, usageOutcome, retriedMiss, retryDelay, retryHintMs, runLiveCell, selectJobs, slotPool,
 } from './live-cell.mjs';
 import { assertLiveDispatch, resolvedOrigin } from './live-support.mjs';
 import { providerSignal } from './live-provider-errors.mjs';
@@ -51,6 +51,179 @@ test('every API format passes through every SDK and the gateway, buffered and st
   }
 });
 
+test('a JSON schema cell passes on a prose answer and fails as a stale fact when the host honours the schema', async () => {
+  onTestFinished(closeConsumers);
+  const schema = schemaCells(authority, cells);
+  const cell = schema.find((candidate) => candidate.dialect === 'anthropic.messages' && !candidate.schemaHonoured);
+  assert.ok(cell, 'a Messages deployment whose route binds a JSON schema only with a loss');
+  for (const [answer, disposition] of [[ANSWER, 'passed'], ['{"greeting":"Hello."}', 'stale-fact']]) {
+    const job = { id: cellId('typescript', 'create', cell.key), surface: 'typescript', operation: 'create', cell };
+    const record = await runLiveCell(job, context(cell, { recorded: replayed(answer) }));
+    assert.equal(record.disposition, disposition, JSON.stringify(record.error));
+    assert.equal(record.attempts.length, disposition === 'passed' ? 1 : 3, 'only a reply that disagrees is asked for again');
+    if (disposition === 'stale-fact') assert.match(describeOutcome(record), /^stale-fact: .* on 3 of 3 calls: review the fact/u);
+  }
+});
+
+test('a JSON schema cell on a host recorded as honouring it passes on a schema answer and fails as a stale fact on prose', async () => {
+  onTestFinished(closeConsumers);
+  const cell = schemaCells(authority, cells).find((candidate) => candidate.dialect === 'anthropic.messages' && candidate.schemaHonoured);
+  assert.ok(cell, 'a Messages deployment whose route honours a JSON schema');
+  for (const [answer, disposition] of [['{"greeting":"Hello."}', 'passed'], [ANSWER, 'stale-fact']]) {
+    const job = { id: cellId('typescript', 'create', cell.key), surface: 'typescript', operation: 'create', cell };
+    const record = await runLiveCell(job, context(cell, { recorded: replayed(answer) }));
+    assert.equal(record.disposition, disposition, JSON.stringify(record.error));
+    assert.equal(record.attempts.length, disposition === 'passed' ? 1 : 3, 'only a reply that disagrees is asked for again');
+    if (disposition === 'stale-fact') assert.match(describeOutcome(record), /^stale-fact: .* on 3 of 3 calls: review the fact/u);
+  }
+});
+
+test('a thinking budget cell fails as a stale fact when the thinking contradicts the fact, and passes when it proves nothing', async () => {
+  onTestFinished(closeConsumers);
+  const budgets = budgetCells(cells);
+  for (const honoured of [true, false]) {
+    const cell = budgets.find((candidate) => (candidate.thinkingBudget === 'accepted') === honoured);
+    assert.ok(cell, `a Messages deployment whose budget is ${honoured ? '' : 'not '}recorded as honoured`);
+    const [kept, past] = honoured ? ['passed', 'stale-fact'] : ['stale-fact', 'passed'];
+    // A long answer after bounded thinking still kept to the budget, and a model that thought briefly by itself shows nothing.
+    for (const [thinkingTokens, outputTokens, disposition, text = '109'] of [[1024, 4000, kept], [4000, 4096, past], [4096, 4096, past, ''], [300, 400, 'passed']]) {
+      const job = { id: cellId('typescript', 'create', cell.key), surface: 'typescript', operation: 'create', cell };
+      const fixture = nativeFixture(cell, false, text);
+      fixture.json.usage = { ...fixture.json.usage, output_tokens: outputTokens, output_tokens_details: { thinking_tokens: thinkingTokens } };
+      const record = await runLiveCell(job, context(cell, { recorded: () => [fixture] }));
+      assert.equal(record.disposition, disposition, `honoured=${honoured} thinking=${thinkingTokens}: ${JSON.stringify(record.error)}`);
+      assert.equal(record.attempts.length, disposition === 'passed' ? 1 : 3, 'only thinking that disagrees is asked for again');
+    }
+  }
+});
+
+// One recorded answer per call, the last repeated; each is a reply's text or a change to its fixture.
+const answers = (...replies) => {
+  let call = 0;
+  return (job) => {
+    const reply = replies[Math.min(call++, replies.length - 1)];
+    if (typeof reply === 'string') return replayed(reply)(job);
+    const [fixture] = replayed(ANSWER)(job);
+    return [reply(fixture)];
+  };
+};
+const IN_SCHEMA = '{"greeting":"Hello."}';
+const schemaJob = (honoured, dialect = 'openai.chat-completions') => {
+  const cell = schemaCells(authority, cells).find((candidate) => candidate.dialect === dialect && candidate.schemaHonoured === honoured);
+  assert.ok(cell, `a ${dialect} deployment whose route ${honoured ? 'honours' : 'does not honour'} a JSON schema`);
+  return { id: cellId('typescript', 'create', cell.key), surface: 'typescript', operation: 'create', cell };
+};
+const cutOff = (text) => (fixture) => {
+  const [choice] = fixture.json.choices;
+  return { json: { ...fixture.json, choices: [{ ...choice, message: { ...choice.message, content: text }, finish_reason: 'length' }] } };
+};
+const refusal = (status) => () => ({ status, json: { error: { type: 'fixture', message: 'refused' } } });
+
+test('a single reply that disagrees with a JSON schema fact leaves the cell unverified and is reported as mixed', async () => {
+  for (const honoured of [true, false]) {
+    const [agrees, disagrees] = honoured ? [IN_SCHEMA, ANSWER] : [ANSWER, IN_SCHEMA];
+    for (const [replies, calls] of [[[disagrees, agrees], '1 of 2'], [[disagrees, disagrees, agrees], '2 of 3']]) {
+      const job = schemaJob(honoured);
+      const record = await runLiveCell(job, context(job.cell, { recorded: answers(...replies) }));
+      assert.deepEqual([record.disposition, record.mixedFact, record.attempts.length], ['provider-unavailable', true, replies.length]);
+      assert.equal(liveOutcome(record).liveMixedFact, true);
+      assert.ok(describeOutcome(record).includes(`mixed replies, with ${calls} calls against the reviewed fact`), describeOutcome(record));
+    }
+  }
+});
+
+test('a thinking budget reply that disagrees once is asked for again and reported as mixed', async () => {
+  const thought = (tokens) => (fixture) => ({ json: { ...fixture.json, usage: { ...fixture.json.usage, output_tokens: 4096, output_tokens_details: { thinking_tokens: tokens } } } });
+  const [kept, past, short] = [thought(1024), thought(4000), thought(300)];
+  for (const honoured of [true, false]) {
+    const cell = budgetCells(cells).find((candidate) => (candidate.thinkingBudget === 'accepted') === honoured);
+    const job = { id: cellId('typescript', 'create', cell.key), surface: 'typescript', operation: 'create', cell };
+    const [agrees, disagrees] = honoured ? [kept, past] : [past, kept];
+    const run = (...replies) => runLiveCell(job, context(cell, { recorded: answers(...replies) }));
+    const mixed = await run(disagrees, agrees);
+    assert.deepEqual([mixed.disposition, mixed.mixedFact, mixed.attempts.length], ['provider-unavailable', true, 2]);
+    const unproved = await run(disagrees, short);
+    assert.deepEqual([unproved.disposition, unproved.mixedFact, unproved.attempts.length], ['provider-unavailable', undefined, 3], 'repeats that prove nothing never pass the cell');
+    assert.equal((await run(disagrees, short, disagrees)).disposition, 'stale-fact');
+  }
+});
+
+test('a reply cut off at the output limit is an unverified warning, never evidence about the schema', async () => {
+  const blank = cutOff(`{"greeting":${' '.repeat(40)}`);
+  for (const honoured of [true, false]) {
+    const job = schemaJob(honoured);
+    const record = await runLiveCell(job, context(job.cell, { recorded: answers(blank) }));
+    assert.deepEqual([record.disposition, record.mixedFact, record.attempts.length], ['provider-unavailable', undefined, 1]);
+    assert.match(describeOutcome(record), /cut off at the output limit/u);
+  }
+  const job = schemaJob(true);
+  const run = (...replies) => runLiveCell(job, context(job.cell, { recorded: answers(...replies) }));
+  // A complete object followed by blank space to the limit did follow the schema.
+  assert.equal((await run(cutOff(`${IN_SCHEMA}${' '.repeat(40)}`))).disposition, 'passed');
+  const unconfirmed = await run(ANSWER, blank);
+  assert.deepEqual([unconfirmed.disposition, unconfirmed.attempts.length], ['provider-unavailable', 3]);
+  assert.match(unconfirmed.warning, /no repeat could confirm it: the reply was cut off/u);
+  const confirmed = await run(ANSWER, ANSWER, blank);
+  assert.equal(confirmed.disposition, 'stale-fact', 'a cut-off repeat does not weaken two that agree');
+  assert.match(describeOutcome(confirmed), /on 2 of 3 calls: review the fact/u);
+});
+
+test('a repeat that fails keeps its own failure, and one the provider could not serve does not excuse a stale fact', async () => {
+  const job = schemaJob(true);
+  // A replayed call records no status, which a live one does.
+  const statuses = observedConsumers(({ requests }) => { requests.at(-1).status = requests.at(-1).nativeResponse.status; });
+  const run = (...replies) => runLiveCell(job, context(job.cell, { recorded: answers(...replies), ...statuses }));
+  const refused = await run(ANSWER, refusal(401));
+  assert.deepEqual([refused.disposition, refused.attempts.length], ['provider-rejection', 2]);
+  const payment = await run(ANSWER, refusal(402), ANSWER);
+  assert.deepEqual([payment.disposition, payment.attempts.length], ['provider-unavailable', 2]);
+  assert.equal((await run(ANSWER, refusal(429))).disposition, 'capacity');
+  assert.equal((await run(ANSWER, refusal(429), ANSWER)).disposition, 'stale-fact');
+});
+
+test('a paid run is priced with the most calls a cell can make, on both passes', async () => {
+  const job = schemaJob(true);
+  const statuses = observedConsumers(({ requests }) => { requests.at(-1).status = requests.at(-1).nativeResponse.status; });
+  const calls = async (overrides, ...replies) => (await runLiveCell(job, context(job.cell, { recorded: answers(...replies), ...statuses, ...overrides }))).attempts.length;
+  const first = await calls({}, refusal(429), refusal(429), refusal(429), ANSWER, refusal(429));
+  const retry = await calls({ retries: 0, capacityRetries: 0 }, ANSWER);
+  assert.deepEqual([first, retry], [6, 3]);
+  assert.equal(maxAttempts(job.cell), first + retry);
+  assert.equal(maxAttempts({ ...job.cell, scenario: 'thinking-budget' }), first + retry, 'a thinking budget reply is asked for again too');
+  assert.equal(maxAttempts({ ...job.cell, scenario: undefined }), 5, 'four calls, then one on the retry pass');
+});
+
+test('a call past its deadline is reported as a timeout with its length on every surface', async () => {
+  onTestFinished(closeConsumers);
+  const cell = byDialect('openai.chat-completions');
+  for (const surface of SURFACES) {
+    const job = { id: cellId(surface, 'create', cell.deploymentId), surface, operation: 'create', cell };
+    // Start the consumer first, so its own startup is not timed.
+    assert.equal((await runLiveCell(job, context(cell, { recorded: replayed(ANSWER) }))).disposition, 'passed');
+    const stalled = () => [{ ...nativeFixture(cell, false, ANSWER), delayMs: 5_000 }];
+    const record = await runLiveCell(job, context(cell, { recorded: stalled, timeoutMs: 300 }));
+    assert.deepEqual([record.disposition, record.attempts.length], ['timeout', 2], `${surface}: ${JSON.stringify(record.error)}`);
+    assert.match(describeOutcome(record), /^timeout: the call did not finish within [\d.]+ s \(/u, `${surface} records how long the call ran`);
+    assert.equal(describeOutcome({ ...record, attempts: record.attempts.map((attempt) => ({ ...attempt, timedOutAfterMs: 180_120 })) }),
+      `timeout: the call did not finish within 180 s (${cell.providerId}, model ${cell.upstreamModelId}) (after 2 attempts)`);
+  }
+});
+
+test('a response the client refuses is reported with the order of its block types and none of its content', async () => {
+  const cell = byDialect('anthropic.messages', (candidate) => candidate.nativeTransport === undefined && candidate.tokenEndpoint === undefined);
+  const job = { id: cellId('typescript', 'create', cell.deploymentId), surface: 'typescript', operation: 'create', cell };
+  const content = [{ type: 'text', text: 'private' }, { type: 'thinking', thinking: 'private', signature: 'private' }, { type: 'private_type' }, { type: 'tool_use', id: 'private', name: 'private', input: {} }];
+  const refusing = async (surface, command) => {
+    const output = withNativeJson(await consume(surface, command), { ...nativeFixture(cell, false).json, content });
+    output.requests[0].status = 200;
+    return { ok: false, error: { kind: 'Router', message: 'response cannot be represented' }, requests: output.requests };
+  };
+  const record = await runLiveCell(job, context(cell, { recorded: replayed(ANSWER), consume: refusing }));
+  assert.equal(record.disposition, 'response-protocol-failure');
+  assert.match(describeOutcome(record), /cannot be represented \(blocks sent: text, thinking, other, tool_use\)/u);
+  assert.doesNotMatch(JSON.stringify(record), /private/u);
+});
+
 test('the gateway must report the deployment it served', async () => {
   const cell = byDialect('openai.responses');
   const job = { id: cellId('gateway', 'create', cell.deploymentId), surface: 'gateway', operation: 'create', cell };
@@ -80,15 +253,15 @@ test('transient upstream failures get one retry, and any answer the model gives 
     const outage = await runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(refused(status)) }));
     assert.deepEqual([outage.disposition, outage.attempts.length], [status === 502 ? 'provider-unavailable' : 'provider-rejection', 2], String(status));
   }
-  for (const error of [
-    { kind: 'Network', subkind: 'Timeout', message: 'upstream timed out' },
-    { kind: 'Network', subkind: 'Other', code: 'ECONNRESET', message: 'connection reset' },
+  for (const [error, disposition] of [
+    [{ kind: 'Network', subkind: 'Timeout', message: 'upstream timed out' }, 'timeout'],
+    [{ kind: 'Network', subkind: 'Other', code: 'ECONNRESET', message: 'connection reset' }, 'response-protocol-failure'],
   ]) {
     const interrupted = { ok: false, error, requests: answered.requests };
     const recovered = await runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(interrupted, answered) }));
-    assert.deepEqual(recovered.attempts.map((attempt) => attempt.disposition), ['response-protocol-failure', 'passed']);
+    assert.deepEqual(recovered.attempts.map((attempt) => attempt.disposition), [disposition, 'passed']);
     const failed = await runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(interrupted) }));
-    assert.deepEqual([failed.disposition, failed.attempts.length], ['response-protocol-failure', 2], error.message);
+    assert.deepEqual([failed.disposition, failed.attempts.length], [disposition, 2], error.message);
   }
   const slow = await runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(refused(408)) }));
   assert.equal(slow.attempts.length, 2);
@@ -318,12 +491,67 @@ test('capacity retries wait 10, 30 and 60 s with jitter, or as long as the provi
   assert.deepEqual([1, 2, 3].map((index) => retryDelay({ disposition: 'provider-rejection', requests: [{ status: 500 }] }, index, 5_000, middle)), CAPACITY_WAITS_MS, 'an outage waits as capacity does');
 });
 
+test('a call the provider leaves unanswered is an outage on every surface, and one held up inside Tokedex never is', async () => {
+  onTestFinished(closeConsumers);
+  const cell = byDialect('openai.chat-completions');
+  const stalled = () => [{ ...nativeFixture(cell, false, ANSWER), delayMs: 120_000 }];
+  await Promise.all(SURFACES.map(async (surface) => {
+    const job = { id: cellId(surface, 'create', cell.deploymentId), surface, operation: 'create', cell };
+    const run = (overrides) => runLiveCell(job, context(cell, { retries: 0, ...overrides }));
+    const unanswered = await run({ recorded: stalled, timeoutMs: 5_000 });
+    assert.equal(unanswered.disposition, 'timeout', `${surface}: ${describeOutcome(unanswered)}`);
+    assert.equal(isProviderOutage(unanswered.attempts[0]), true, surface);
+    // The same failure with no request sent, or with the provider's whole answer already in.
+    const late = (requests) => async () => {
+      if (surface === 'gateway') throw Object.assign(new Error('no answer within 5000 ms'), { liveTimeout: true, requests });
+      return { ok: false, error: { kind: 'Network', subkind: 'Timeout', message: 'request exceeded its overall timeout' }, requests };
+    };
+    const answered = withNativeJson({ requests: [{ url: `${resolvedOrigin(cell, credentials)}/unused`, status: 200 }] }, {}).requests;
+    for (const requests of [[], answered]) {
+      const held = await run({ consume: late(requests), consumeGateway: late(requests) });
+      assert.notEqual(held.disposition, 'passed');
+      assert.equal(isProviderOutage(held.attempts[0]), false, `${surface}: ${requests.length} answered requests`);
+    }
+  }));
+});
+
 test('a gateway call past its deadline is cancelled, upstream call included', async () => {
   const cell = byDialect('openai.chat-completions');
   const job = { id: cellId('gateway', 'create', cell.deploymentId), surface: 'gateway', operation: 'create', cell };
   const stalled = () => [{ ...nativeFixture(cell, false, ANSWER), delayMs: 10_000 }];
   const record = await runLiveCell(job, context(cell, { recorded: stalled, timeoutMs: 300, retries: 0 }));
   assert.equal(record.disposition, 'timeout');
+});
+
+test('a stopped agentic cell cancels the turn in flight and calls no provider again, on every surface', async () => {
+  onTestFinished(closeConsumers);
+  const cell = agenticCells(authority, cells).find((candidate) => candidate.scenario === 'tool-loop' && candidate.pin === undefined
+    && candidate.tokenEndpoint === undefined && candidate.dialect === 'openai.chat-completions');
+  await Promise.all(SURFACES.map(async (surface) => {
+    const job = { id: cellId(surface, 'agent', cell.key), surface, operation: 'agent', cell };
+    const stop = new AbortController();
+    const [first, second] = agentFixtures(cell);
+    // The second turn never answers. Reading its delay, as the provider or the command sent to a consumer process does, stops the cell.
+    const stalled = { ...second, get delayMs() { stop.abort(new Error('the pass closed')); return 600_000; } };
+    let turns = 0;
+    const counted = (call) => (...args) => { turns++; return call(...args); };
+    await assert.rejects(runLiveCell(job, context(cell, { recorded: () => [first, stalled], signal: stop.signal,
+      consume: counted(consume), consumeGateway: counted((command) => consumeGateway({ ...command, transport: 'curl' })) })), /the pass closed/u, surface);
+    assert.equal(turns, 2, surface);
+    await assert.rejects(runLiveCell(job, context(cell, { recorded: () => [first, second], signal: stop.signal, consume: counted(consume), consumeGateway: counted(consumeGateway) })), /the pass closed/u, surface);
+    assert.equal(turns, 2, `${surface}: a stopped cell starts no call`);
+  }));
+});
+
+test('a stopped cell does not ask again after a reply that disagreed with its fact', async () => {
+  const job = schemaJob(true);
+  const { cell } = job;
+  const stop = new AbortController();
+  let calls = 0;
+  const recorded = () => { calls++; return [nativeFixture(cell, false, 'Hello, in prose.')]; };
+  const stopping = async (...args) => { const output = await consume(...args); stop.abort(new Error('the pass closed')); return output; };
+  await assert.rejects(runLiveCell(job, context(cell, { recorded, consume: stopping, signal: stop.signal })), /the pass closed/u);
+  assert.equal(calls, 1);
 });
 
 test('a package rebuilt mid-run stops the cell before it calls out', async () => {
@@ -578,6 +806,40 @@ test('the live suite replays recorded answers as Vitest tests and reports each c
   assert.ok(tests.every((entry) => entry.meta?.liveDeployment === deployment), 'each test reports the deployment a known failure is listed by');
 });
 
+test('the live suite retries an outage when every cell has run, and reports what passed only then', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'live-outage-'));
+  onTestFinished(() => rm(directory, { recursive: true }));
+  const cell = byDialect('openai.responses');
+  const ids = ['typescript', 'gateway'].flatMap((surface) => ['create', 'stream'].map((operation) => cellId(surface, operation, cell.deploymentId)));
+  const [recovers, staysDown, refusedKey, fine] = ids;
+  const down = { connectionFailed: true };
+  // Two attempts in the first pass, then the retry pass's one.
+  const replay = { [recovers]: [down, down, nativeFixture(cell, false, ANSWER)], [staysDown]: [down], [refusedKey]: [{ status: 401, json: { error: { message: 'invalid key' } } }] };
+  const [cellsFile, replayFile, report] = ['cells.json', 'replay.json', 'report.json'].map((name) => join(directory, name));
+  // Enough other cells that two outages are under a quarter of the run.
+  const others = cells.filter((other) => other.dialect === 'openai.chat-completions').slice(0, 6).map((other) => cellId('typescript', 'create', other.deploymentId));
+  await writeFile(cellsFile, JSON.stringify([...ids, ...others].map((id) => ({ id }))));
+  await writeFile(replayFile, JSON.stringify(replay));
+  const { TOKEDEX_LIVE: _live, ...environment } = process.env;
+  const suite = async (...args) => {
+    const exit = await promisify(execFile)('pnpm', ['exec', 'vitest', 'run', '--config', '../scripts/sdk-runtime/vitest.live.config.mts', ...args], {
+      cwd: typescriptRoot, env: { ...environment, TOKEDEX_LIVE_CELLS: cellsFile, TOKEDEX_LIVE_REPLAY: replayFile, TOKEDEX_LIVE_REPORT: report }, maxBuffer: 16 * 1024 * 1024,
+    }).then(() => 0, (error) => error.code);
+    const tests = JSON.parse(await readFile(report, 'utf8')).testResults.flatMap((file) => file.assertionResults);
+    return { exit, tests: new Map(tests.map((entry) => [entry.title, entry])) };
+  };
+  const { exit, tests } = await suite();
+  assert.equal(exit, 1, 'a cell that still fails fails the run');
+  assert.deepEqual([...tests].filter(([, entry]) => entry.status !== 'passed').map(([id]) => id).sort(), [refusedKey, staysDown].sort());
+  assert.match(tests.get(recovers).meta.liveOutage, /\(after 2 attempts\)$/u);
+  assert.equal(tests.get(fine).meta.liveOutage, undefined);
+  assert.match(tests.get(staysDown).failureMessages[0], /; retried at the end of the run: /u);
+  assert.doesNotMatch(tests.get(refusedKey).failureMessages[0], /end of the run/u);
+  const filtered = await suite('-t', recovers);
+  assert.equal(filtered.exit, 0);
+  assert.deepEqual([...filtered.tests].filter(([, entry]) => entry.status === 'passed').map(([id]) => id), [recovers], '-t runs only the cells it names');
+});
+
 test("a refusing provider's retry hint is read only as a bounded number: Retry-After and Google's RetryInfo", () => {
   const info = (retryDelay, type = 'type.googleapis.com/google.rpc.RetryInfo') => JSON.stringify({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', details: [{ '@type': 'type.googleapis.com/google.rpc.QuotaFailure' }, { '@type': type, retryDelay }] } });
   assert.equal(retryInfoMs(info('37s')), 37_000);
@@ -675,6 +937,14 @@ test('a handoff passes with signed, mixed, absent or redacted thinking on every 
       const record = await replayHandoff(job, (block, index) => index === 0 ? [{ type: 'thinking', thinking: block.thinking, ...unsigned }] : [block]);
       assert.equal(record.disposition, 'passed', `${job.id}: ${describeOutcome(record)}`);
       assert.deepEqual(record.attempts[0].unsignedHandoffs, [{ providerId: senders[0].providerId, deploymentId: senders[0].deploymentId, hop: 1, unsignedThinking: true }]);
+      // With no text either, the block says nothing and may be left out, so the turn counts as one that skipped thinking.
+      const empty = { type: 'thinking', thinking: '', ...unsigned };
+      const skipped = await replayHandoff(job, (block, index) => index === 0 ? [empty] : [block]);
+      assert.equal(skipped.disposition, 'passed', `${job.id}: ${describeOutcome(skipped)}`);
+      assert.deepEqual(skipped.attempts[0].unsignedHandoffs, [{ providerId: senders[0].providerId, deploymentId: senders[0].deploymentId, hop: 1 }]);
+      const beside = await replayHandoff(job, (block) => [empty, block]);
+      assert.equal(beside.disposition, 'passed', `${job.id}: ${describeOutcome(beside)}`);
+      assert.equal(beside.attempts[0].unsignedHandoffs, undefined);
     }
     const redacted = (block) => ({ type: 'redacted_thinking', data: block.signature });
     for (const blocks of [(block) => [redacted(block)], (block) => [block, redacted(block)]]) {
@@ -695,6 +965,10 @@ test('a handoff fails on lost, altered or invented thinking and missing evidence
       const record = await replayHandoff(job, mixed, inspect);
       assert.equal(record.disposition, 'qualification-failure', `${job.id}: ${describeOutcome(record)}`);
       assert.match(record.error.message, message);
+      const { hop, providerId } = record.attempts[0];
+      assert.equal(providerId, cell.hops[hop - 1].providerId);
+      assert.ok(describeOutcome(record).includes(`(hop ${hop} of ${cell.hops.length}, ${providerId})`), describeOutcome(record));
+      assert.equal(liveOutcome(record).liveProvider, providerId, 'the report names the host the turn was on, not the first');
     };
     const replyMismatch = /receive the provider’s signed thinking/u;
     const requestMismatch = /forward the earlier signed thinking/u;
@@ -707,6 +981,11 @@ test('a handoff fails on lost, altered or invented thinking and missing evidence
     });
     assert.equal(altered.disposition, 'qualification-failure', `${job.id}: ${describeOutcome(altered)}`);
     assert.match(altered.error.message, replyMismatch);
+    const lost = await replayHandoff(job, unsigned, ({ result }) => {
+      result.content = result.content.filter((part) => part.type !== 'thinking' || part.signature !== undefined);
+    });
+    assert.equal(lost.disposition, 'qualification-failure', `${job.id}: ${describeOutcome(lost)}`);
+    assert.match(lost.error.message, replyMismatch);
     // Unsigned thinking from the provider is allowed (the pass test above); malformed evidence is not.
     for (const [malformed, message] of [
       [{ type: 'thinking', thinking: 'Odd signature', signature: 7 }, /signature must be a string/u],
@@ -748,12 +1027,33 @@ test('a handoff fails on lost, altered or invented thinking and missing evidence
   }
 });
 
+test('a labelled handoff requires the serving issuer and the exact native signature', async () => {
+  onTestFinished(closeConsumers);
+  const cell = agenticCells(authority, cells).find((candidate) => candidate.scenario === 'handoff'
+    && !['anthropic.messages.conversation', 'minimax.messages.conversation'].includes(candidate.continuationDomainId)
+    && candidate.hops.every((hop) => hop.tokenEndpoint === undefined));
+  assert.ok(cell);
+  const [job] = liveJobs([cell], { surfaces: ['typescript'] });
+  const prefix = 'tokedex.messages-thinking.v1:';
+  for (const key of ['provider', 'continuationDomain', 'model', 'kind', 'bytes', 'extra']) {
+    const record = await replayHandoff(job, (block) => [block], ({ result }) => {
+      const block = result.content.find((part) => part.type === 'thinking');
+      if (!block) return;
+      assert.ok(block.signature.startsWith(prefix));
+      const label = JSON.parse(block.signature.slice(prefix.length));
+      block.signature = prefix + JSON.stringify({ ...label, [key]: 'changed' });
+    });
+    assert.equal(record.disposition, 'qualification-failure');
+    assert.match(record.error.message, /receive the provider’s signed thinking/u);
+  }
+});
+
 test('an agentic cell passes only when the router delivers what the tool returned, in every API format', async () => {
   onTestFinished(closeConsumers);
   const agentic = agenticCells(authority, cells);
   // A host that exchanges its key for a token first (Vertex) has no replayed token answer, so replay reaches only static-key and signing hosts.
   const replayable = agentic.filter((cell) => cell.scenario === 'tool-loop' && cell.tokenEndpoint === undefined);
-  // Every Claude handoff now crosses Vertex too, so replay hands off over the hosts it can authorize.
+  // Every Claude handoff crosses Vertex too, so replay hands off over the hosts it can authorize.
   const handoff = agentic.filter((cell) => cell.scenario === 'handoff')
     .map((cell) => { const hops = cell.hops.filter((hop) => hop.tokenEndpoint === undefined); return { ...cell, ...hops[0], key: cell.key, scenario: 'handoff', operations: ['agent'], pin: { ...cell.pin, providers: [hops[0]?.providerId] }, hops }; })
     .sort((a, b) => b.hops.length - a.hops.length)[0];
@@ -913,20 +1213,47 @@ test('a signing host\'s API key alone serves it on the gateway as on an SDK', as
   }
 });
 
+test('a default order planned before a retirement cutoff routes and replays at dispatch time on every surface', async () => {
+  onTestFinished(closeConsumers);
+  const boundary = Date.UTC(2027, 0, 8);
+  const planned = orderedCells(authority, cells, boundary - 1).find((cell) => {
+    if (cell.order.providers !== undefined || cell.clientDialect !== cell.dialect) return false;
+    const group = authority.deploymentGroups.find((candidate) => candidate.groupId === cell.order.groupId);
+    return group.routingStrategy.routingStrategyId === 'routing.ordered.v1' && group.deploymentIds.length === 2
+      && group.deploymentIds.every((id) => !authority.deployments.find((row) => row.deploymentId === id).deprecatedAt
+        && cells.some((own) => own.deploymentId === id && own.dialect === cell.dialect && !own.tokenEndpoint && !own.slotResolverRefs));
+  });
+  assert.ok(planned, 'two hosts on the same API');
+  const source = { ...authority, deployments: authority.deployments.map((row) => row.deploymentId === planned.deploymentId
+    ? { ...row, deprecatedAt: '2027-01-22' } : row) };
+  const narrowed = orderedQualificationAuthority(source, planned);
+  const group = narrowed.deploymentGroups.find((candidate) => candidate.groupId === planned.order.groupId);
+  for (const [now, expected] of [[boundary - 1, planned.deploymentId], [boundary, group.deploymentIds[1]]]) {
+    const current = orderedDispatch(narrowed, cells, planned, now);
+    assert.equal(current.key, planned.key);
+    assert.equal(current.deploymentId, expected);
+    for (const job of liveJobs([current])) {
+      const record = await runLiveCell(job, { authority: narrowed, credentials, environment: process.env,
+        timeoutMs: 60_000, maxOutputTokens: 64, retryDelayMs: 0, consume, consumeGateway, recorded: replayed(ANSWER) });
+      assert.equal(record.disposition, 'passed', `${job.id}: ${JSON.stringify(record.error)}`);
+    }
+  }
+});
+
 test('an ordered cell passes only when the first provider in its order serves it, on every surface', async () => {
   onTestFinished(closeConsumers);
-  const ordered = orderedCells(authority, cells).filter((cell) => cell.tokenEndpoint === undefined && cell.slotResolverRefs === undefined);
+  const ordered = orderedCells(authority, cells, REPLAY_TIME_MS).filter((cell) => cell.tokenEndpoint === undefined && cell.slotResolverRefs === undefined);
   const selected = ['default', 'caller'].map((variant) => ordered.find((cell) => cell.key.startsWith(`ordered/${variant}/`) && cell.clientDialect === cell.dialect));
   assert.ok(selected.every(Boolean), 'a replayable model in both orders');
   const orderedContext = (cell, overrides = {}) => ({ authority: orderedQualificationAuthority(authority, cell), credentials, environment: process.env,
     timeoutMs: 60_000, maxOutputTokens: 64, retryDelayMs: 0, consume, consumeGateway, ...overrides });
-  for (const job of liveJobs(selected)) {
+  for (const job of liveJobs(selected.map((cell) => orderedDispatch(authority, cells, cell, REPLAY_TIME_MS)))) {
     const record = await runLiveCell(job, orderedContext(job.cell, { recorded: replayed(ANSWER) }));
     assert.equal(record.disposition, 'passed', `${job.id}: ${JSON.stringify(record.error)}`);
     assert.deepEqual([record.attempts.length, record.attempts[0].requests.length], [1, 1]);
   }
   // The gateway or an SDK reporting another provider as the one that served fails the cell.
-  const [cell] = selected;
+  const cell = orderedDispatch(authority, cells, selected[0], REPLAY_TIME_MS);
   const [gatewayJob] = liveJobs([cell], { surfaces: ['gateway'] });
   const elsewhere = async (command) => ({ ...await consumeGateway(command), servedProvider: 'another-provider', servedDeployment: cell.deploymentId });
   const misreported = await runLiveCell(gatewayJob, orderedContext(cell, { recorded: replayed(ANSWER), consumeGateway: elsewhere }));
@@ -938,17 +1265,44 @@ test('an ordered cell passes only when the first provider in its order serves it
   assert.equal(unclaimed.disposition, 'qualification-failure');
 });
 
+test('live SDK retries keep the dispatch order across a retirement cutoff without freezing signing', () => {
+  const boundary = Date.UTC(2027, 0, 8);
+  const planned = orderedCells(authority, cells, boundary - 1).find((cell) => {
+    const group = authority.deploymentGroups.find((row) => row.groupId === cell.order.groupId);
+    return !cell.order.providers && group.routingStrategy.routingStrategyId === 'routing.ordered.v1'
+      && group.deploymentIds.every((id) => !authority.deployments.find((row) => row.deploymentId === id).deprecatedAt);
+  });
+  const scoped = orderedQualificationAuthority({ ...authority, deployments: authority.deployments.map((row) =>
+    row.deploymentId === planned.deploymentId ? { ...row, deprecatedAt: '2027-01-22' } : row) }, planned);
+  const before = liveDispatchAuthority(scoped, boundary - 1);
+  const after = liveDispatchAuthority(scoped, boundary);
+  const retry = (snapshot) => orderedDispatch(snapshot, cells, planned, boundary + 600_000).deploymentId;
+  assert.equal(retry(before), planned.deploymentId);
+  assert.notEqual(retry(after), planned.deploymentId);
+  assert.equal(scoped.deployments.find((row) => row.deploymentId === planned.deploymentId).deprecatedAt, '2027-01-22');
+});
+
 test('an ordered cell whose first provider is out of capacity ends as capacity even when the next provider answers, and a first call to another provider fails at once', async () => {
-  const source = orderedCells(authority, cells).find((candidate) => candidate.dialect === 'openai.chat-completions' && candidate.clientDialect === candidate.dialect);
+  const source = orderedCells(authority, cells, REPLAY_TIME_MS).find((candidate) => candidate.dialect === 'openai.chat-completions' && candidate.clientDialect === candidate.dialect);
   assert.ok(source, 'an ordered cell in Chat Completions');
-  const cell = { ...source, providerId: 'fixture-provider', providerApiOrigin: 'https://fixture.invalid', nativeTransport: undefined, credential: 'FIXTURE_KEY' };
+  const cell = { ...source, routingTimeMs: REPLAY_TIME_MS, providerId: 'fixture-provider', providerApiOrigin: 'https://fixture.invalid', nativeTransport: undefined, credential: 'FIXTURE_KEY' };
   const job = { id: cellId('typescript', 'create', cell.key), surface: 'typescript', operation: 'create', cell };
   const url = 'https://fixture.invalid/v1/chat/completions';
   const next = { url: 'https://next.invalid/v1/chat/completions', status: 200, body: { model: 'next-model' } };
-  const sequence = (...outputs) => { let index = 0; return async () => outputs[Math.min(index++, outputs.length - 1)]; };
+  const sequence = (...outputs) => {
+    let index = 0;
+    return async (_language, command) => {
+      assert.equal(command.routingTimeMs, undefined, 'each live SDK attempt omits the clock override');
+      assert.equal(command.authority.deployments.find((row) => row.deploymentId === source.deploymentId).deprecatedAt,
+        undefined, 'each attempt receives the authority with the future retirement date removed');
+      return outputs[Math.min(index++, outputs.length - 1)];
+    };
+  };
   const answered = (requests) => withNativeJson({ ok: true, result: { choices: [{ message: { content: 'Hello' }, finish_reason: 'stop' }] }, requests, served: [{ provider: 'next-provider' }] });
-  // The consumer is a stand-in, so the authority only has to hold the cell's Group.
-  const run = (...outputs) => runLiveCell(job, { authority: orderedQualificationAuthority(authority, source), credentials: { ...credentials, FIXTURE_KEY: 'fixture-key' },
+  // The retirement window opens after dispatch, even if a retry runs later.
+  const scoped = orderedQualificationAuthority({ ...authority, deployments: authority.deployments.map((row) =>
+    row.deploymentId === source.deploymentId ? { ...row, deprecatedAt: '2027-01-22' } : row) }, source);
+  const run = (...outputs) => runLiveCell(job, { authority: scoped, credentials: { ...credentials, FIXTURE_KEY: 'fixture-key' },
     environment: process.env, timeoutMs: 60_000, maxOutputTokens: 64, retryDelayMs: 0, consume: sequence(...outputs), consumeGateway });
   const failedOver = await run(answered([{ url, status: 429, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }, next]));
   assert.deepEqual([failedOver.disposition, failedOver.attempts.length], ['capacity', 4], 'judged by the first member, retried as capacity');

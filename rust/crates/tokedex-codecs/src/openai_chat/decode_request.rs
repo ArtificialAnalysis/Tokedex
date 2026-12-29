@@ -8,7 +8,10 @@
 //! [`WireParseError`] (codec-owned), which the gateway re-maps to its 400 envelope
 //! with the same message.
 
-use serde_json::{Map, Value};
+use std::borrow::Cow;
+use std::sync::LazyLock;
+
+use serde_json::{Map, Value, json};
 use tokedex_core::codec::Decoded;
 use tokedex_core::tools::ToolDef;
 use tokedex_core::types::{
@@ -18,6 +21,7 @@ use tokedex_core::types::{
 };
 
 use crate::shared::errors::WireParseError;
+use crate::shared::inert_fields::without_inert_fields;
 use crate::shared::json::is_finite_number;
 use crate::shared::tool_call_signature::extract_tool_call_signature;
 
@@ -56,13 +60,34 @@ const CANONICAL_KEYS: &[&str] = &[
     "target_provider",
 ];
 
+/// Chat's own defaults, which many clients send with every request.
+static INERT_FIELDS: LazyLock<Value> = LazyLock::new(|| {
+    json!({
+        "audio": [null],
+        "frequency_penalty": [null, 0],
+        "logit_bias": [null, {}],
+        "metadata": [null, {}],
+        "modalities": [null, ["text"]],
+        "n": [null, 1],
+        "prediction": [null],
+        "presence_penalty": [null, 0],
+        "safety_identifier": [null],
+        "service_tier": [null, "auto"],
+        "stop": [null],
+        "store": [null, false],
+        "user": [null],
+        "verbosity": [null],
+    })
+});
+
 #[inline]
 fn bad(message: &str) -> WireParseError {
     WireParseError::new(message)
 }
 
 /// Decode an OpenAI Chat Completions wire body into the canonical IR (+ lanes).
-pub fn decode_request(body: Value) -> Result<OpenAiChatDecoded, WireParseError> {
+pub fn decode_request(sent: Value) -> Result<OpenAiChatDecoded, WireParseError> {
+    let body = without_inert_fields(Cow::Borrowed(&sent), &INERT_FIELDS);
     let obj = body
         .as_object()
         .ok_or_else(|| bad("request body must be a JSON object"))?;
@@ -156,7 +181,7 @@ pub fn decode_request(body: Value) -> Result<OpenAiChatDecoded, WireParseError> 
 
     Ok(Decoded {
         request,
-        raw_request: body.clone(),
+        raw_request: sent.clone(),
         provider_params,
         extra: (),
     })
@@ -227,15 +252,17 @@ fn content_to_string(content: Option<&Value>) -> Result<String, WireParseError> 
         None | Some(Value::Null) => Ok(String::new()),
         Some(Value::String(s)) => Ok(s.clone()),
         // Array-of-text-parts (system/tool can arrive this way) → joined text.
-        Some(Value::Array(arr)) => Ok(arr
+        Some(Value::Array(arr)) => arr
             .iter()
             .map(|part| {
-                part.as_object()
-                    .and_then(|o| o.get("text"))
-                    .and_then(Value::as_str)
-                    .unwrap_or("")
+                part["text"]
+                    .as_str()
+                    .filter(|_| part["type"] == "text")
+                    .ok_or_else(|| {
+                        bad("a system, developer or tool message takes only text content parts, each with a string \"text\"")
+                    })
             })
-            .collect()),
+            .collect(),
         _ => Err(bad(
             "message content must be a string or array of content parts",
         )),
@@ -552,16 +579,52 @@ fn parse_wire_tool_call(raw: &Value) -> Result<ToolCall, WireParseError> {
     })
 }
 
+const MAX_ECHOED_NAME: usize = 64;
+
+/// Refuses a setting's field that Chat Completions has no name for, or takes in another form: it
+/// may ask for a capability, so it is never left out. One set to null asks for nothing.
+pub(crate) fn only_fields(
+    setting: &Value,
+    known: &[&str],
+    path: &str,
+) -> Result<(), WireParseError> {
+    for (name, value) in setting.as_object().into_iter().flatten() {
+        if value.is_null() {
+            continue;
+        }
+        if !known.contains(&name.as_str()) {
+            let name: String = name.chars().take(MAX_ECHOED_NAME).collect();
+            return Err(bad(&format!(
+                "\"{path}.{name}\" is not a field of the Chat Completions API"
+            )));
+        }
+        let (kind, holds) = match name.as_str() {
+            "type" | "name" | "description" => ("a string", value.is_string()),
+            "strict" => ("a boolean", value.is_boolean()),
+            _ => ("an object", value.is_object()),
+        };
+        if !holds {
+            return Err(bad(&format!("\"{path}.{name}\" must be {kind} or null")));
+        }
+    }
+    Ok(())
+}
+
 fn parse_tools(value: Option<&Value>) -> Result<Option<Vec<ToolDef>>, WireParseError> {
     match value {
         None => Ok(None),
         Some(Value::Array(arr)) if arr.is_empty() => Ok(None),
-        Some(Value::Array(arr)) => Ok(Some(arr.iter().map(parse_tool).collect::<Result<_, _>>()?)),
+        Some(Value::Array(arr)) => Ok(Some(
+            arr.iter()
+                .enumerate()
+                .map(|(index, tool)| parse_tool(tool, index))
+                .collect::<Result<_, _>>()?,
+        )),
         _ => Err(bad("\"tools\" must be an array")),
     }
 }
 
-fn parse_tool(raw: &Value) -> Result<ToolDef, WireParseError> {
+fn parse_tool(raw: &Value, index: usize) -> Result<ToolDef, WireParseError> {
     let obj = raw.as_object();
     let is_function = obj.and_then(|o| o.get("type")).and_then(Value::as_str) == Some("function");
     if !is_function {
@@ -574,6 +637,19 @@ fn parse_tool(raw: &Value) -> Result<ToolDef, WireParseError> {
         .and_then(|f| f.get("name"))
         .and_then(Value::as_str)
         .ok_or_else(|| bad("tool.function requires a string \"name\""))?;
+    let path = format!("tools[{index}]");
+    only_fields(raw, &["type", "function", "cache_control"], &path)?;
+    only_fields(
+        &raw["function"],
+        &[
+            "name",
+            "description",
+            "parameters",
+            "strict",
+            "cache_control",
+        ],
+        &format!("{path}.function"),
+    )?;
     let description = function
         .and_then(|f| f.get("description"))
         .and_then(Value::as_str)
@@ -601,17 +677,23 @@ fn parse_tool_choice(value: Option<&Value>) -> Result<Option<ToolChoice>, WirePa
             "required" => Ok(Some(ToolChoice::Mode(ToolChoiceMode::Required))),
             _ => Err(tool_choice_error()),
         },
-        Some(Value::Object(o)) if o.get("type").and_then(Value::as_str) == Some("function") => {
+        Some(choice @ Value::Object(o))
+            if o.get("type").and_then(Value::as_str) == Some("function") =>
+        {
             let name = o
                 .get("function")
                 .and_then(Value::as_object)
                 .and_then(|f| f.get("name"))
                 .and_then(Value::as_str);
             match name {
-                Some(name) => Ok(Some(ToolChoice::Named(NamedToolChoice {
-                    kind: NamedToolKind::Tool,
-                    name: name.to_owned(),
-                }))),
+                Some(name) => {
+                    only_fields(choice, &["type", "function"], "tool_choice")?;
+                    only_fields(&choice["function"], &["name"], "tool_choice.function")?;
+                    Ok(Some(ToolChoice::Named(NamedToolChoice {
+                        kind: NamedToolKind::Tool,
+                        name: name.to_owned(),
+                    })))
+                }
                 None => Err(tool_choice_error()),
             }
         }
@@ -632,7 +714,16 @@ fn parse_response_format(value: Option<&Value>) -> Result<Option<ResponseFormat>
     let obj = value
         .as_object()
         .ok_or_else(|| bad("\"response_format\" must be an object"))?;
-    match obj.get("type").and_then(Value::as_str) {
+    let kind = obj.get("type").and_then(Value::as_str);
+    if matches!(kind, Some("text" | "json_object" | "json_schema")) {
+        let known: &[&str] = if kind == Some("json_schema") {
+            &["type", "json_schema"]
+        } else {
+            &["type"]
+        };
+        only_fields(value, known, "response_format")?;
+    }
+    match kind {
         Some("text") => Ok(Some(ResponseFormat::Mode(
             tokedex_core::types::ResponseFormatMode::Text,
         ))),
@@ -647,6 +738,11 @@ fn parse_response_format(value: Option<&Value>) -> Result<Option<ResponseFormat>
                     "json_schema response_format requires a \"json_schema\" object with a \"schema\"",
                 ));
             };
+            only_fields(
+                &value["json_schema"],
+                &["name", "description", "schema", "strict"],
+                "response_format.json_schema",
+            )?;
             Ok(Some(ResponseFormat::JsonSchema {
                 json_schema: schema.clone(),
                 name: js
@@ -658,10 +754,9 @@ fn parse_response_format(value: Option<&Value>) -> Result<Option<ResponseFormat>
                     .and_then(Value::as_str)
                     .map(str::to_owned),
                 strict: match js.and_then(|j| j.get("strict")) {
-                    None => Default::default(),
                     Some(Value::Null) => tokedex_core::ir::Presence::Null,
                     Some(Value::Bool(value)) => tokedex_core::ir::Presence::Value(*value),
-                    Some(_) => return Err(bad("json_schema strict must be a boolean or null")),
+                    _ => Default::default(),
                 },
             }))
         }

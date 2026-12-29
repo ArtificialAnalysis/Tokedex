@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { IngressRequestContext, ProviderIngressContext } from '@tokedex/core/ir';
-import { createResponsesStreamDecoder, decodeResponsesEvent, decodeResponsesResponse, OPENAI_RESPONSES_PROFILE } from './canonical.js';
-import { encodeCanonicalResponsesEvent, encodeCanonicalResponsesResponse } from './public-canonical.js';
+import { createResponsesStreamDecoder } from './provider/stream-decoder.js';
+import { decodeResponsesEvent } from './provider/decode-event.js';
+import { decodeResponsesResponse } from './provider/decode-response.js';
+import { OPENAI_RESPONSES_PROFILE } from './provider/profile.js';
+import { encodeCanonicalResponsesEvent } from './public/encode-event.js';
+import { encodeCanonicalResponsesResponse } from './public/encode-response.js';
 
 const ingress: ProviderIngressContext = {
   profile: OPENAI_RESPONSES_PROFILE, publicResponseIdFor: () => 'resp_placeholder',

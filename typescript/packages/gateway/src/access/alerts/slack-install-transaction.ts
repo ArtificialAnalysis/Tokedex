@@ -135,7 +135,7 @@ export function createSlackInstallStore(ephemeral: EphemeralStore): SlackInstall
     async read(state, now) {
       const record = await ephemeral.get(SLACK_INSTALL_NAMESPACE, SLACK_INSTALL_KIND, digest(state), iso(now));
       if (record === undefined) return undefined;
-      const transaction = parseSlackInstallTransaction(record.body as Readonly<Record<string, unknown>>);
+      const transaction = parseSlackInstallTransaction(record.body);
       return transaction === undefined ? undefined : { transaction, version: record.version };
     },
     keyMatches(transaction, completionKey) {

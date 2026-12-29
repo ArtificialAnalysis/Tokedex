@@ -77,7 +77,7 @@ async function listen(server: Server): Promise<{ origin: string; close: () => Pr
 
 const ownRoutes = ['GET /observability/v1/traces', 'GET /observability/v1/traces/:id', 'GET /observability/v1/calls',
   'GET /control/v1/events', 'GET /control/v1/events/:eventId', 'GET /control/v1/events/stream'];
-// The gateway status commands and the observability switch moved into these namespaces; gateway-info.test.ts covers them.
+// These namespaces also hold the gateway status commands and the observability switch, which gateway-info.test.ts covers.
 const movedHere = ['audit status', 'observability set', 'observability status'];
 const namespaceCommands = [...walkCommands()].filter(({ path, node }) => ['observability', 'audit'].includes(path[0] ?? '') && node.operation !== null);
 const ownCommands = namespaceCommands.filter(({ path }) => !movedHere.includes(path.join(' ')));

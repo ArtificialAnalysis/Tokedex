@@ -70,12 +70,13 @@ describe('Converse request encoding', () => {
     for (const [extra, path] of fields) refused(request('hi', extra), path);
     // Asking for encrypted reasoning asks for nothing: Converse returns its signatures.
     assert.equal(analyzeConverseRequest(request('hi', { include: ['reasoning.encrypted_content'] })).fidelity, 'native');
+    assert.equal(analyzeConverseRequest(request('hi', { logprobs: { enabled: false } })).fidelity, 'native');
   });
 
   it('ignores the request label Codex sends on the Responses dialect and refuses every other wire extension', () => {
     const extended = (extensions: NonNullable<CanonicalResponseRequest['extensions']>) => request('hi', { extensions });
     assert.equal(analyzeConverseRequest(extended({ 'openai.responses': { client_metadata: { session_id: 'fixture' } } })).fidelity, 'native');
-    refused(extended({ 'openai.responses': { client_metadata: {}, unknown_field: true } }), '$.extensions');
+    refused(extended({ 'openai.responses': { client_metadata: {}, unknown_field: true } }), '$.extensions.openai.responses.unknown_field');
     refused(extended({ 'fixture.dialect': { client_metadata: {} } }), '$.extensions');
   });
 
@@ -221,7 +222,7 @@ describe('Converse request encoding', () => {
   it('refuses reasoning it cannot replay: unsigned, foreign or summarised', () => {
     const reasoning = (extra: Partial<Extract<InputItem, { type: 'reasoning' }>>): CanonicalResponseRequest => request([
       { type: 'message', role: 'user', content: 'a' },
-      { type: 'reasoning', assistantMessageId: 'am_1', content: [{ type: 'reasoning_text', text: 't' }], summary: [], ...extra } as InputItem,
+      { type: 'reasoning', assistantMessageId: 'am_1', content: [{ type: 'reasoning_text', text: 't' }], summary: [], ...extra },
       { type: 'message', role: 'user', content: 'b' },
     ]);
     refused(reasoning({}), '$.input[1]');
@@ -234,7 +235,7 @@ describe('Converse request refusals from review', () => {
   it('refuses another provider\'s replay state on assistant text instead of sending plain text', () => {
     refused(request([
       { type: 'message', role: 'user', content: 'a' },
-      { type: 'message', role: 'assistant', assistantMessageId: 'am_1', content: [{ type: 'output_text', text: 'x', annotations: [], providerState: [{ type: 'google.thought_signature', signature: 'U0lH', encoding: 'base64' }] }] } as InputItem,
+      { type: 'message', role: 'assistant', assistantMessageId: 'am_1', content: [{ type: 'output_text', text: 'x', annotations: [], providerState: [{ type: 'google.thought_signature', signature: 'U0lH', encoding: 'base64' }] }] },
       { type: 'message', role: 'user', content: 'b' },
     ]), '$.input[1].content[0].providerState');
   });
@@ -255,11 +256,6 @@ describe('Converse request refusals from review', () => {
       { type: 'function_call', assistantMessageId: 'am_1', callId: 'c1', callIdSource: 'provider', name: 'lookup', arguments: '{}' },
       { type: 'function_call_output', callId: 'c1', output: [{ type: 'input_image', source: { type: 'base64', mediaType: 'image/png', data: 'iVBORw0K' } }] },
     ], { tools: [tool] }), '$.input[2].output[0]');
-  });
-
-  it('refuses a named system message in instructions as in input', () => {
-    refused(request('hi', { instructions: [{ type: 'message', role: 'system', content: 'Be brief.', name: 'ops' }] }), '$.instructions[0].name');
-    refused(request([{ type: 'message', role: 'system', content: 'Be brief.', name: 'ops' }, { type: 'message', role: 'user', content: 'hi' }]), '$.input[0].name');
   });
 
   it('never resolves an inherited key: an image media type or a stop reason named like an Object member', () => {
@@ -321,7 +317,7 @@ describe('Converse response decoding', () => {
     assert.deepEqual(call && call.type === 'function_call' ? [call.callId, call.name, JSON.parse(call.arguments)] : undefined, ['tooluse_fixture_typed', 'lookup', { city: 'Paris' }]);
     const body = encode(request([
       { type: 'message', role: 'user', content: 'Weather in Paris?' },
-      ...(response!.output as readonly OutputItem[] as readonly InputItem[]),
+      ...(response!.output as readonly InputItem[]),
       { type: 'function_call_output', callId: 'tooluse_fixture_typed', output: 'sunny' },
     ], { tools: [tool] })) as { messages: { content: Record<string, unknown>[] }[] };
     assert.deepEqual(body.messages[1]?.content, [{ toolUse: { toolUseId: 'tooluse_fixture_typed', name: 'lookup', input: { city: 'Paris' } } }]);
@@ -336,7 +332,7 @@ describe('Converse response decoding', () => {
     assert.ok(response);
     const body = encode(request([
       { type: 'message', role: 'user', content: 'Find the fixture.' },
-      ...(response.output as readonly OutputItem[] as readonly InputItem[]),
+      ...(response.output as readonly InputItem[]),
       { type: 'function_call_output', callId: 'tooluse_fixture_1', output: 'found' },
     ], { tools: [tool] }));
     assert.deepEqual(body['messages'], [

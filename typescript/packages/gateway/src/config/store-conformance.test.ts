@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { GatewayError } from '@tokedex/engine';
 import { narrowConfigShape } from './parse.js';
 import { validateConfig } from './validate-config.js';
 

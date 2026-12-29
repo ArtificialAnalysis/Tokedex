@@ -1,5 +1,7 @@
 import { CanonicalValidationError } from './errors.js';
-import type { InputUsageDetails, OutputUsageDetails, ProviderProfile, Usage, WireExtensions } from './types.js';
+import type { InputUsageDetails, OutputUsageDetails, Usage } from './response.js';
+import type { ProviderProfile } from './provider-contract.js';
+import type { WireExtensions } from './values.js';
 
 /** Token counts as one provider reported them, before normalization into canonical usage. */
 export interface RawProviderUsageSnapshot {
@@ -64,7 +66,7 @@ export function normalizeProviderUsage(
   path = '$.usage',
 ): Usage {
   for (const key of COUNT_KEYS) {
-    const value = raw[key] as number | undefined;
+    const value = raw[key];
     if (value !== undefined && (!Number.isInteger(value) || value < 0)) {
       throw new CanonicalValidationError(`${path}.${key}`, 'must be a finite non-negative integer');
     }
@@ -133,7 +135,7 @@ export function normalizeProviderUsage(
   }
   const normalizedDetails = details({ ...raw, ...(overcounted ? { reasoningTokens } : {}), ...(answerTokens !== undefined ? { answerTokens } : {}) });
   const extensions = overcounted
-    ? { ...raw.extensions, [USAGE_DISCLOSURE_EXTENSION]: { reportedReasoningTokens: raw.reasoningTokens! } }
+    ? { ...raw.extensions, [USAGE_DISCLOSURE_EXTENSION]: { reportedReasoningTokens: raw.reasoningTokens } }
     : raw.extensions;
   return {
     inputTokens,
@@ -151,12 +153,12 @@ function addSnapshots(
 ): RawProviderUsageSnapshot {
   const result: Record<string, unknown> = {};
   for (const key of COUNT_KEYS) {
-    const prior = current[key] as number | undefined;
-    const incoming = next[key] as number | undefined;
+    const prior = current[key];
+    const incoming = next[key];
     if (prior !== undefined || incoming !== undefined) result[key] = (prior ?? 0) + (incoming ?? 0);
   }
   const extensions = next.extensions ?? current.extensions;
-  return { ...result, ...(extensions !== undefined ? { extensions } : {}) } as RawProviderUsageSnapshot;
+  return { ...result, ...(extensions !== undefined ? { extensions } : {}) };
 }
 
 /** Per-stream usage state; cumulative profiles replace populated fields, delta profiles add them. */

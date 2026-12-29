@@ -20,29 +20,6 @@
           "object": "list",
           "data": [
             {
-              "id": "qwen/qwen4-35b-a3b",
-              "object": "model",
-              "created": 0,
-              "owned_by": "tokedex",
-              "client_dialect_id": "anthropic.messages",
-              "native_batch": [
-                {
-                  "operation": "messages",
-                  "status": "unverified",
-                  "available": false,
-                  "unavailableReason": "unverified"
-                }
-              ],
-              "context_window": 1048576,
-              "max_input_tokens": 1048576,
-              "provider_ids": [
-                "alibaba",
-                "bitdeer",
-                "deepinfra",
-                "makora"
-              ]
-            },
-            {
               "id": "anthropic/claude-fable-5.1",
               "object": "model",
               "created": 0,
@@ -59,6 +36,26 @@
               "max_input_tokens": 1000000,
               "provider_ids": [
                 "anthropic"
+              ]
+            },
+            {
+              "id": "anthropic/claude-fable-5.2",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic",
+                "azure"
               ]
             },
             {
@@ -372,11 +369,8 @@
               "context_window": 1000000,
               "max_input_tokens": 1000000,
               "provider_ids": [
-                "alibaba",
                 "anthropic",
-                "bitdeer",
-                "deepinfra",
-                "makora"
+                "azure"
               ]
             },
             {
@@ -551,11 +545,8 @@
               "context_window": 1000000,
               "max_input_tokens": 1000000,
               "provider_ids": [
-                "alibaba",
                 "anthropic",
-                "bitdeer",
-                "deepinfra",
-                "makora"
+                "azure"
               ]
             },
             {
@@ -580,8 +571,8 @@
           ],
           "models": [
             {
-              "slug": "qwen/qwen4-35b-a3b",
-              "display_name": "qwen/qwen4-35b-a3b",
+              "slug": "anthropic/claude-fable-5.1",
+              "display_name": "anthropic/claude-fable-5.1",
               "description": "Tokedex compiled model",
               "supported_in_api": true,
               "visibility": "list",
@@ -590,18 +581,17 @@
               "native_batch": [
                 {
                   "operation": "messages",
-                  "status": "unverified",
-                  "available": false,
-                  "unavailableReason": "unverified"
+                  "status": "supported",
+                  "available": true
                 }
               ],
-              "context_window": 1048576,
-              "max_context_window": 1048576,
-              "auto_compact_token_limit": 576716
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
             },
             {
-              "slug": "anthropic/claude-fable-5.1",
-              "display_name": "anthropic/claude-fable-5.1",
+              "slug": "anthropic/claude-fable-5.2",
+              "display_name": "anthropic/claude-fable-5.2",
               "description": "Tokedex compiled model",
               "supported_in_api": true,
               "visibility": "list",
@@ -1104,29 +1094,6 @@
     "result": [
       {
         "client_dialect_id": "anthropic.messages",
-        "context_window": 1048576,
-        "created": 0,
-        "id": "qwen/qwen4-35b-a3b",
-        "max_input_tokens": 1048576,
-        "native_batch": [
-          {
-            "available": false,
-            "operation": "messages",
-            "status": "unverified",
-            "unavailableReason": "unverified"
-          }
-        ],
-        "object": "model",
-        "owned_by": "tokedex",
-        "provider_ids": [
-          "alibaba",
-          "bitdeer",
-          "deepinfra",
-          "makora"
-        ]
-      },
-      {
-        "client_dialect_id": "anthropic.messages",
         "context_window": 1000000,
         "created": 0,
         "id": "anthropic/claude-fable-5.1",
@@ -1142,6 +1109,26 @@
         "owned_by": "tokedex",
         "provider_ids": [
           "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "anthropic/claude-fable-5.2",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic",
+          "azure"
         ]
       },
       {
@@ -1455,11 +1442,8 @@
         "object": "model",
         "owned_by": "tokedex",
         "provider_ids": [
-          "alibaba",
           "anthropic",
-          "bitdeer",
-          "deepinfra",
-          "makora"
+          "azure"
         ]
       },
       {
@@ -1634,11 +1618,8 @@
         "object": "model",
         "owned_by": "tokedex",
         "provider_ids": [
-          "alibaba",
           "anthropic",
-          "bitdeer",
-          "deepinfra",
-          "makora"
+          "azure"
         ]
       },
       {
@@ -1662,5 +1643,5 @@
       }
     ]
   },
-  "caseDigest": "11deae3d513b6918930ba79766cc6eb2a2f7dd8fbcd25f29c015710b1446e7bb"
+  "caseDigest": "4672de4ff9e919d779c68424892b3aabd4810ab00f3d6c57b9397a74fd24e4bc"
 }

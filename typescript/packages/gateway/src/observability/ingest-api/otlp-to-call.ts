@@ -20,7 +20,7 @@
 // and an OTLP sender holds only the ingest token, so whatever a payload claims,
 // an ingested span is unattributed and cannot forge per-user usage.
 
-import type { OtelCallEnd, OtelCallExport, OtelCallStart, OtelExportRecord, OtelTraceEvent } from '../otel.js';
+import type { OtelCallEnd, OtelCallStart, OtelExportRecord, OtelTraceEvent } from '../otel.js';
 import { isGatewayOutcomeStatusCode } from '@tokedex/ports';
 
 /** The prefix on the request and trace ids of every span received over OTLP. */

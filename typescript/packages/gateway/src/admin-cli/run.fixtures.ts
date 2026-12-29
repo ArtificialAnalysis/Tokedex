@@ -4,14 +4,14 @@
 // stores in throwaway homes, and the built CLI as a real process.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { sealArtifact } from '@tokedex/provider-configuration';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { authoringDigest } from '../compiled/admin-configuration.js';
 import { initializeAdminState } from '../compiled/admin-lifecycle.js';
-import { BUILT_CLI_CHILD_TIMEOUT_MS, BUILT_CLI_ENTRY } from '../compiled/built-cli.fixtures.js';
+import { BUILT_CLI_ENTRY, endWithTest, runToExit } from '../compiled/built-cli.fixtures.js';
 import { createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
 import { createFileDocumentPairStore } from '../config/file-document-pair.js';
 import { seedStoreOnce } from '../config/seeded-store.fixtures.js';
@@ -27,7 +27,7 @@ export const PROVIDER_VALUE = 'synthetic-provider-value-4f7a2c';
 export interface Run { readonly code: number | null; readonly stdout: string; readonly stderr: string }
 
 export function home(): string {
-  return mkdtempSync(join(tmpdir(), 'gateway-admin-'));
+  return mkdtempSync(join(realpathSync(tmpdir()), 'gateway-admin-'));
 }
 
 /** Only what each case names: no inherited credentials or stores. */
@@ -65,7 +65,7 @@ export function retire(store: string, publicModelId: string): string {
   const { revision: _revision, contentDigest: _digest, ...tenant } = document.authoring.tenantConfiguration as { revision: unknown; contentDigest: unknown; deploymentGroups: Array<Record<string, unknown>> };
   const source = tenant.deploymentGroups[0]!;
   tenant.deploymentGroups = [...tenant.deploymentGroups, { ...source, groupId: 'synthetic-retired-group', publicModelId }];
-  document.authoring.tenantConfiguration = sealArtifact('tenant-configuration.v1', tenant as never) as unknown as Record<string, unknown>;
+  document.authoring.tenantConfiguration = sealArtifact('tenant-configuration.v1', tenant as never);
   document.digest = authoringDigest(document.authoring as never);
   writeFileSync(path, JSON.stringify(document));
   return String(source['clientDialectId']);
@@ -89,12 +89,13 @@ export function installGatewayPackage(target: string): void {
 }
 
 /** What `--quickstart` prints on stderr up to the end of its recovery guidance, where the gateway is stopped. */
-export function startupGuidance(entry: string, cwd: string, env: Record<string, string>, timeout = BUILT_CLI_CHILD_TIMEOUT_MS): Promise<string> {
+export function startupGuidance(entry: string, cwd: string, env: Record<string, string>): Promise<string> {
   const startup = spawn(process.execPath, [entry, '--quickstart'], {
-    cwd, env, stdio: ['ignore', 'ignore', 'pipe'], timeout,
+    cwd, env, stdio: ['ignore', 'ignore', 'pipe'],
   });
+  let output = '';
+  endWithTest(startup, () => output);
   return new Promise<string>((resolve, reject) => {
-    let output = '';
     startup.stderr.on('data', (chunk: Buffer) => {
       output += String(chunk);
       if (output.includes('upgrade this gateway or restore a backup instead.')) startup.kill();
@@ -102,6 +103,13 @@ export function startupGuidance(entry: string, cwd: string, env: Record<string, 
     startup.once('error', reject);
     startup.once('close', () => resolve(output));
   });
+}
+
+/** The result data of a command that startup printed, run as an operator pastes it. */
+export async function runPrinted(command: string, cwd: string, env: Record<string, string>): Promise<Record<string, any>> {
+  const { code, stdout, stderr } = await runToExit('sh', ['-ec', command], { cwd, env });
+  assert.equal(code, 0, stderr);
+  return JSON.parse(stdout).data;
 }
 
 /** With `open`, stdin is written but never ended, so a verb that reads it waits and then refuses. */

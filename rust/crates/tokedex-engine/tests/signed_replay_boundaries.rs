@@ -250,9 +250,10 @@ fn anthropic_replay_group(group: &serde_json::Value) -> bool {
             .contains(&json!("reasoning.redacted-state"))
 }
 
-fn strict_responses_group(catalogue: &Catalogue, group: &serde_json::Value) -> bool {
-    // The signed-call refusal needs a strict-only Group reachable with the fixture key alone.
-    group["operations"][0]["fidelityAdmission"]["requestModes"] == json!(["strict"])
+fn openai_responses_group(catalogue: &Catalogue, group: &serde_json::Value) -> bool {
+    // OpenAI's own API reads its own state and no other provider's. The Group has to be
+    // reachable with the fixture key alone.
+    group["operations"][0]["continuationDomainId"] == "openai.responses.conversation"
         && group["deploymentIds"][0]
             .as_str()
             .and_then(|id| catalogue.deployment(id))
@@ -318,7 +319,7 @@ async fn public_signed_replay_boundaries() {
                                 .unwrap()
                                 .contains(&json!("tools.function-roundtrip")))
                         && (case != "signed-call-responses"
-                            || strict_responses_group(catalogue, group))
+                            || openai_responses_group(catalogue, group))
                         // An xAI Responses case replays xAI's own encrypted
                         // reasoning, so the target must both speak xAI's
                         // continuation domain and admit provider-state
@@ -505,12 +506,9 @@ async fn public_signed_replay_boundaries() {
                 if case != "xai-bare-chat" {
                     assert!(decisions.lock().unwrap().is_empty(), "{case}/{policy}");
                 }
-            } else if case.starts_with("signed-call")
-                && policy == "best_effort"
-                && dialect != "openai.responses"
-            {
+            } else if case.starts_with("signed-call") && policy == "best_effort" {
                 // A target outside Google's domains drops the signature when the
-                // caller permits it; an OpenAI Responses Group serves strict only.
+                // caller permits it.
                 output.unwrap();
                 let wire = json!(*sent.0.lock().unwrap()).to_string();
                 assert!(

@@ -20,7 +20,7 @@ function fixture(t) {
     writeFileSync(join(root, path), bytes);
   };
   for (const path of ['src/index.ts', 'frontend/pages/index.tsx', 'scripts/build.mjs', 'package.json', 'tsconfig.json',
-    '../../package.json', '../../pnpm-lock.yaml', '../../tsconfig.base.json',
+    '../ports/src/observability-dto.ts', '../../package.json', '../../pnpm-lock.yaml', '../../tsconfig.base.json',
     '../../../docs-website/src/lib/views.mjs', '../../../docs-website/src/lib/example-models.mjs',
     '../../../docs-website/src/data/example-models.json', '../../../docs/fixture.md']) put(path);
   let builds = 0;
@@ -60,6 +60,14 @@ test('public build environment changes cannot reuse a previous export', (t) => {
   process.env[variable] = 'first';
   buildDashboard(value.options);
   process.env[variable] = 'second';
+  assert.equal(buildDashboard(value.options), true);
+  assert.equal(value.builds(), 2);
+});
+
+test('an edit to the observability DTOs the pages read from @tokedex/ports cannot reuse a previous export', (t) => {
+  const value = fixture(t);
+  buildDashboard(value.options);
+  value.put('../ports/src/observability-dto.ts', 'edited contract');
   assert.equal(buildDashboard(value.options), true);
   assert.equal(value.builds(), 2);
 });

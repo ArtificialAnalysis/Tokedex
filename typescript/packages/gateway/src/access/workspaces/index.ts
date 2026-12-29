@@ -41,5 +41,7 @@ export {
   worksInWorkspace,
 } from './roles.js';
 export { WORKSPACE_ROUTE_ROWS } from './route-rows.js';
-export { keyPreviewResource, registerWorkspaceRoutes, workspaceResource, workspaceSpendResource, type BindingsChange, type DeploymentPrice, type ReviewMode, type WorkspaceRouteContext, type WorkspaceRoutes } from './routes.js';
+export { keyPreviewResource, workspaceResource, workspaceSpendResource } from './route-resources.js';
+export { registerWorkspaceRoutes } from './routes.js';
+export { type BindingsChange, type DeploymentPrice, type ReviewMode, type WorkspaceRouteContext, type WorkspaceRoutes } from './route-context.js';
 export { WORKSPACE_ENTITY_KINDS, WORKSPACE_KIND, buildWorkspacesState, deniedModelsIn, openWorkspace, workspaceRolesOf, type WorkspacesSnapshot, type WorkspacesState, type WorkspacesStateInput } from './state.js';

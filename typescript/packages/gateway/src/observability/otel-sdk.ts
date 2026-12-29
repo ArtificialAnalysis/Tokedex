@@ -107,7 +107,6 @@ export interface ManagedOpenTelemetryRecorder extends GatewayObservability {
 }
 
 type OtlpSpan = OtelExportPayload['resourceSpans'][number]['scopeSpans'][number]['spans'][number];
-type OtlpSpanEvent = OtlpSpan['events'][number];
 type OtlpAttribute = OtlpSpan['attributes'][number];
 
 export function createOpenTelemetrySpanDrain(options: OpenTelemetrySpanDrainOptions): OtelDrain {

@@ -320,52 +320,34 @@ async def test_native_messages_accepts_general_sequences_and_omitted_default() -
     assert sent[0]["messages"] == [{"role": "user", "content": "hello"}]
 
 
-@pytest.mark.parametrize("field", ["effort", "summary"])
-async def test_nullable_reasoning_requires_custom_responses_authority(field: str) -> None:
-    from tokedex.core.ir import FidelityError
-
-    sent: list[Json] = []
-    async with httpx2.AsyncClient(transport=_transport("openai.responses", sent)) as client:
-        async with AsyncRouter(
-            credentials={}, custom_models=[_model("openai.responses")], http_client=client
-        ) as router:
-            body: Json = {"model": "native-test", "input": "hello", "reasoning": {field: None}}
-            with pytest.raises(ValueError if field == "effort" else FidelityError):
-                await router.responses.create(**body)
-    assert sent == []
-
-
 @pytest.mark.parametrize(
-    ("reasoning", "field"),
+    ("reasoning", "asked"),
     [
-        ({"effort": "low", "summary": None}, "summary"),
-        ({"effort": "low", "context": None}, "context"),
+        ({"effort": None}, {}),
+        ({"summary": None}, {}),
+        ({"effort": "low", "summary": None}, {"reasoning": {"effort": "low"}}),
+        ({"effort": "low", "context": None}, {"reasoning": {"effort": "low"}}),
     ],
 )
 @pytest.mark.parametrize("streaming", [False, True])
-async def test_custom_server_refuses_null_reasoning_even_with_valid_effort(
-    reasoning: InputReasoning, field: str, streaming: bool
+async def test_a_null_reasoning_member_asks_nothing_of_a_custom_server(
+    reasoning: InputReasoning, asked: Json, streaming: bool
 ) -> None:
-    from tokedex.core.ir import FidelityError
-
     sent: list[Json] = []
     protocol = "openai.responses"
     async with (
         httpx2.AsyncClient(transport=_transport(protocol, sent)) as client,
         AsyncRouter(credentials={}, custom_models=[_model(protocol)], http_client=client) as router,
     ):
-        with pytest.raises(FidelityError) as refused:
-            if streaming:
-                events = await router.responses.create(
-                    model="native-test", input="hello", reasoning=reasoning, stream=True
-                )
-                await anext(events)
-            else:
-                await router.responses.create(
-                    model="native-test", input="hello", reasoning=reasoning
-                )
-    assert [issue.path for issue in refused.value.issues] == [f"$.reasoning.{field}"]
-    assert sent == []
+        if streaming:
+            events = await router.responses.create(
+                model="native-test", input="hello", reasoning=reasoning, stream=True
+            )
+            async for _ in events:
+                pass
+        else:
+            await router.responses.create(model="native-test", input="hello", reasoning=reasoning)
+    assert [{key: body[key] for key in body.keys() & {"reasoning"}} for body in sent] == [asked]
 
 
 @pytest.mark.parametrize(
@@ -717,7 +699,9 @@ async def test_native_messages_preserves_validated_wire_syntax() -> None:
             "messages": [
                 {
                     "role": "user",
-                    "content": [{"type": "text", "text": "hello", "cache_control": None}],
+                    "content": [
+                        {"type": "text", "text": "hello", "cache_control": {"type": "persistent"}}
+                    ],
                 }
             ]
         },

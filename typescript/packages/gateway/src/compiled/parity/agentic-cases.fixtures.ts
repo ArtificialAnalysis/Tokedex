@@ -10,13 +10,12 @@
 // catalogue's order or a caller's (x-tokedex-provider-order); it replays with
 // the Group's members in the order they were recorded in, and has no case once
 // the Group's members differ from those it was recorded with.
-/* eslint-disable @typescript-eslint/no-explicit-any -- recordings are plain JSON */
 import { readFileSync } from 'node:fs';
 
 import { sealArtifact } from '@tokedex/provider-configuration';
 
 import type { ParityCase, ParityStep, UpstreamExchange } from '../../../../sdk/src/parity.fixtures.js';
-import { fixtureCredentials, retainAuthorityClosure, type Authority } from './authority.fixtures.js';
+import { fixtureCredentials, retainAuthorityClosure } from './authority.fixtures.js';
 import { qualificationAuthority } from './catalogue.fixtures.js';
 import { FIXTURE_PROVIDER_KEY, generatedClocks, slug } from './corpus.fixtures.js';
 import { PARITY_OWNER_KEY } from './gateway.fixtures.js';
@@ -33,12 +32,12 @@ const sameMembers = (deploymentIds: readonly string[], recorded: readonly string
   JSON.stringify([...deploymentIds].sort()) === JSON.stringify([...recorded].sort());
 
 /** A Group's closure with its members in a recorded order, as an operator's order would put them. */
-function recordedOrder(authority: Authority, groupId: string, deploymentIds: readonly string[]): Authority {
-  const { revision: _revision, contentDigest: _digest, ...fields } = authority as any;
+function recordedOrder(authority: any, groupId: string, deploymentIds: readonly string[]): any {
+  const { revision: _revision, contentDigest: _digest, ...fields } = authority;
   const deploymentGroups = fields.deploymentGroups.map((group: any) => group.groupId === groupId
     ? { ...group, deploymentIds: [...deploymentIds] }
     : group);
-  return retainAuthorityClosure(sealArtifact('compiled-provider-configuration.v1', { ...fields, deploymentGroups }) as Authority, [groupId]);
+  return retainAuthorityClosure(sealArtifact('compiled-provider-configuration.v1', { ...fields, deploymentGroups }), [groupId]);
 }
 
 /**
@@ -63,9 +62,9 @@ export function routingStep(pin: readonly string[] | undefined, order: readonly 
  * recordings on the qualification authority, unless a test passes its own.
  */
 export function agenticCases({ recordings = readRecordings(), authority = qualificationAuthority().authority }: {
-  readonly recordings?: readonly any[]; readonly authority?: Authority;
-} = {}): { readonly authorities: ReadonlyMap<string, Authority>; readonly cases: readonly ParityCase[] } {
-  const authorities = new Map<string, Authority>();
+  readonly recordings?: readonly any[]; readonly authority?: any;
+} = {}): { readonly authorities: ReadonlyMap<string, any>; readonly cases: readonly ParityCase[] } {
+  const authorities = new Map<string, any>();
   const cases: ParityCase[] = [];
   for (const recording of recordings) {
     for (const format of recording.formats) {

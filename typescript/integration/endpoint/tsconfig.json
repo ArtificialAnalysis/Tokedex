@@ -12,5 +12,11 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["**/*.ts", "unit/**/*.test-d.mts"]
+  "include": ["**/*.ts", "unit/**/*.test-d.mts"],
+  "references": [
+    { "path": "../../packages/engine" },
+    { "path": "../../packages/gateway" },
+    { "path": "../../packages/provider-runtime-assets" },
+    { "path": "../../packages/providers/openai-compatible" }
+  ]
 }

@@ -2,7 +2,7 @@ import { singleWireOperation } from '@tokedex/provider-configuration/group-opera
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createEngine } from '@tokedex/engine';
-import { testStaticAuthentication } from '../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testStaticAuthentication } from '../../engine/src/compiled-authentication.fixtures.js';
 import { staticRequestAuthorizer, type RequestAuthorizer } from '@tokedex/core/provider-utils';
 import { FidelityError, createInMemoryContinuationLeaseStore, createInvocationSecretRegistry, type CanonicalResponseRequest, type JsonValue } from '@tokedex/core/ir';
 import { decodeCanonicalResponsesRequest } from '@tokedex/codecs/responses';
@@ -10,8 +10,8 @@ import { sealArtifact } from '@tokedex/provider-configuration';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration } from '../../provider-configuration/src/compiled-validation.fixtures.js';
 import { testCatalogue } from '../../provider-configuration/src/catalogue-file.fixtures.js';
 import { selectGroup, traits } from '../../provider-configuration/src/catalogue-traits.fixtures.js';
-import { selectCompiledFixture } from '../../engine/src/catalogue/compiled-configuration.fixtures.js';
-import { reviewedValidator } from '../../engine/src/catalogue/compiled-validator.fixtures.js';
+import { selectCompiledFixture } from '../../engine/src/compiled-configuration.fixtures.js';
+import { reviewedValidator } from '../../engine/src/compiled-validator.fixtures.js';
 import { testCatalogueRegistries } from './trusted-registries.fixtures.js';
 import { createCompiledGoogleClient, google } from '@tokedex/google';
 import { createCompiledAnthropicClient, anthropic } from '@tokedex/anthropic';
@@ -413,8 +413,8 @@ const constructors: readonly [string, (opts: { authorize: RequestAuthorizer; fet
   ['anthropic', (opts, guard) => createCompiledAnthropicClient(opts as never, guard)],
   ['openai chat', (opts, guard) => createCompiledOpenAiClient({ ...opts, api: 'chat_completions' } as never, guard)],
   ['openai responses', (opts, guard) => createCompiledOpenAiClient({ ...opts, api: 'responses' } as never, guard)],
-  ['compatible', (opts, guard) => createCompiledOpenAiCompatibleClient({ ...opts, providerId: 'xai', operation: { operationId: 'chat.completions', effectiveBehaviorBindings: [] }, baseUrl: 'https://offline.invalid', requestGuard: guard } as never)],
-  ['xai responses', (opts, guard) => createCompiledXaiResponsesClient({ ...opts, baseUrl: 'https://offline.invalid', requestGuard: guard } as never)],
+  ['compatible', (opts, guard) => createCompiledOpenAiCompatibleClient({ ...opts, providerId: 'xai', operation: { operationId: 'chat.completions', effectiveBehaviorBindings: [] }, baseUrl: 'https://offline.invalid', requestGuard: guard })],
+  ['xai responses', (opts, guard) => createCompiledXaiResponsesClient({ ...opts, baseUrl: 'https://offline.invalid', requestGuard: guard })],
 ];
 
 for (const [name, construct] of constructors) test(`compiled native guard and owned defaults: ${name}`, async () => {
@@ -426,7 +426,7 @@ for (const [name, construct] of constructors) test(`compiled native guard and ow
   const inherited = { defaultArgs: { instructions: 'inherited' }, authorize: () => { throw new Error('inherited authorization'); } };
   const opts = Object.assign(Object.create(inherited) as { authorize: RequestAuthorizer; fetch: typeof fetch; defaultArgs?: unknown }, {
     authorize: staticRequestAuthorizer({ type: 'bearer', header: 'authorization' }, () => { credentials++; return 'OBVIOUS_FAKE_OFFLINE_KEY'; }),
-    fetch: (async () => { fetches++; return Response.json({}, { status: 503 }); }) as typeof fetch,
+    fetch: async () => { fetches++; return Response.json({}, { status: 503 }); },
   });
   const sentinel = new Error('guard before encoding');
   const seen: CanonicalResponseRequest[] = [];

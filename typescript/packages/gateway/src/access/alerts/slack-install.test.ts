@@ -17,7 +17,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll as after, beforeAll as before, describe, it, vi, onTestFinished } from 'vitest';
-import type { TestContext } from 'vitest';
 import { InMemoryKeyWrapper, type KeyWrapper } from '@tokedex/credential-envelope';
 import { AccessStoreUnavailableError, type AccessJson, type AccessStore } from '@tokedex/ports';
 import { slackInstallRefusalWords, type SlackInstallPurpose } from '../../../../gateway-dashboard/src/user-management/alerts.js';
@@ -187,7 +186,7 @@ async function sealedUrl(h: AccessHarness, channel: SlackAlertChannel): Promise<
 }
 
 /** Every round trip begun from here on. */
-function countBegun(t: TestContext, h: AccessHarness): { readonly count: () => number } {
+function countBegun(h: AccessHarness): { readonly count: () => number } {
   let begun = 0;
   const ephemeral = h.runtime.service.store.ephemeral;
   const original = ephemeral.putIfAbsent.bind(ephemeral);
@@ -239,8 +238,8 @@ describe('Add to Slack: starting', () => {
     await connect(g.h, owner);
   });
 
-  it('refuses a bearer credential, a sign-in past the step-up window, and one too close to its end to outlast Slack', async (t) => {
-    const begun = countBegun(t, g.h);
+  it('refuses a bearer credential, a sign-in past the step-up window, and one too close to its end to outlast Slack', async () => {
+    const begun = countBegun(g.h);
     const bearer = await call(g.h, 'POST', '/alert-slack/installs', { ...MASTER_AUTH, 'content-type': 'application/json' }, {});
     assert.deepEqual([bearer.status, error(bearer)['code']], [403, 'session_required']);
     const stale = await call(g.h, 'POST', '/alert-slack/installs', await page(g.h, ADMIN_USER, g.h.now - STEP_UP_WINDOW_MS - 1), {});
@@ -253,8 +252,8 @@ describe('Add to Slack: starting', () => {
     assert.equal(begun.count(), 1, 'with six minutes left it starts');
   });
 
-  it('refuses a bad name, a filter naming no workspace here, a reconnect sent with a new channel\'s fields, and a missing or email target', async (t) => {
-    const begun = countBegun(t, g.h);
+  it('refuses a bad name, a filter naming no workspace here, a reconnect sent with a new channel\'s fields, and a missing or email target', async () => {
+    const begun = countBegun(g.h);
     for (const [body, status, code, param] of [
       [{ name: ' ' }, 400, 'validation_failed', 'name'],
       [{ filter: { workspaceIds: ['ws_01J9ZX000000000000000N0NE1'] } }, 400, 'validation_failed', 'filter.workspaceIds[0]'],
@@ -272,9 +271,9 @@ describe('Add to Slack: starting', () => {
     assert.equal(begun.count(), 0);
   });
 
-  it('refuses to reconnect a channel on GovSlack: Add to Slack here runs on commercial Slack', async (t) => {
+  it('refuses to reconnect a channel on GovSlack: Add to Slack here runs on commercial Slack', async () => {
     const gov = await paste(g.h, owner, 'Gov', slackHookUrl('canaryGovHook', 'hooks.slack-gov.com'));
-    const begun = countBegun(t, g.h);
+    const begun = countBegun(g.h);
     const reply = await call(g.h, 'POST', '/alert-slack/installs', owner, { reconnect: { channelId: gov } });
     assert.deepEqual([reply.status, error(reply)['code'], error(reply)['param']], [400, 'validation_failed', 'reconnect'], reply.text);
     assert.equal(reply.text.includes('slack-gov') || reply.text.includes('canaryGovHook'), false, reply.text);
@@ -336,7 +335,7 @@ describe('Add to Slack: reading a reconnected channel\'s URL', () => {
   });
 
   /** Runs `change` as another replica would, between start's read of the model and its read of the sealed record. */
-  function between(t: TestContext, change: () => Promise<void>): void {
+  function between(change: () => Promise<void>): void {
     const store = g.h.runtime.service.store;
     const original = store.getEntity.bind(store);
     let ran = false;
@@ -351,15 +350,15 @@ describe('Add to Slack: reading a reconnected channel\'s URL', () => {
     });
   }
 
-  it('reads a channel deleted, or its URL replaced, after the model was read as a channel that changed, and says nothing to the operator', async (t) => {
+  it('reads a channel deleted, or its URL replaced, after the model was read as a channel that changed, and says nothing to the operator', async () => {
     const deleted = await paste(g.h, owner, 'Deleted');
     const replaced = await paste(g.h, owner, 'Replaced');
     for (const [channelId, change] of [
       [deleted, () => call(g.h, 'DELETE', `/alert-channels/${deleted}`, owner)],
       [replaced, () => call(g.h, 'PATCH', `/alert-channels/${replaced}`, owner, { url: slackHookUrl('canaryReplacedHook') })],
     ] as const) {
-      const begun = countBegun(t, g.h);
-      between(t, async () => {
+      const begun = countBegun(g.h);
+      between(async () => {
         assert.ok((await change()).status < 300);
       });
       const events = (await committed(g.h)).length;
@@ -372,9 +371,9 @@ describe('Add to Slack: reading a reconnected channel\'s URL', () => {
     assert.deepEqual(g.h.warnings.filter((line) => line.includes('Add to Slack')), []);
   });
 
-  it('refuses when the key cannot open the URL, telling the operator once and the caller nothing of it', async (t) => {
+  it('refuses when the key cannot open the URL, telling the operator once and the caller nothing of it', async () => {
     const id = await paste(g.h, owner, 'Locked', slackHookUrl('canaryLockedHook'));
-    const begun = countBegun(t, g.h);
+    const begun = countBegun(g.h);
     broken = true;
     try {
       const reply = await call(g.h, 'POST', '/alert-slack/installs', owner, { reconnect: { channelId: id } });
@@ -504,7 +503,7 @@ describe('Add to Slack: completing', () => {
   });
 
 
-  it('uses the round trip up without asking Slack when opening the Client Secret leaves the sign-in too little of its window, telling the operator', async (t) => {
+  it('uses the round trip up without asking Slack when opening the Client Secret leaves the sign-in too little of its window, telling the operator', async () => {
     const signedIn = g.h.now;
     const headers = await page(g.h, ADMIN_USER, signedIn);
     const started = await start(g.h, headers);
@@ -610,7 +609,7 @@ describe('Add to Slack: what changed while the person was in Slack', () => {
     assert.deepEqual(refusal(await complete(g.h, owner, started)), [409, 'slack_app_changed', {}]);
   });
 
-  it('reads a sealed secret replaced after the model was read as the app changing, and says nothing to the operator', async (t) => {
+  it('reads a sealed secret replaced after the model was read as the app changing, and says nothing to the operator', async () => {
     const started = await start(g.h, owner);
     const store = g.h.runtime.service.store;
     const original = store.getEntity.bind(store);

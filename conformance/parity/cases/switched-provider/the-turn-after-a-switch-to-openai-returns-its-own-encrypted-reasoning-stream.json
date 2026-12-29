@@ -1,0 +1,216 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "switched-provider/the-turn-after-a-switch-to-openai-returns-its-own-encrypted-reasoning-stream",
+  "source": "all SDK paths serve a conversation another provider started without that provider's signed state at best effort, and refuse it under strict > the turn after a switch to OpenAI returns its own encrypted reasoning stream",
+  "authority": "differential-switched-provider",
+  "credentials": {
+    "AGNES_API_KEY": "obvious-offline-fixture-key",
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "BITDEER_API_KEY": "obvious-offline-fixture-key",
+    "COHERE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "WAFER_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "openai/gpt-5.3-codex",
+        "store": false,
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "input": [
+          {
+            "role": "user",
+            "content": "Look it up."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_first",
+            "summary": [
+              {
+                "type": "summary_text",
+                "text": "A first thought."
+              }
+            ],
+            "encrypted_content": "tokedex.anthropic-thinking.v1:U0lHTkVEQllUSEVGSVJTVA=="
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_first",
+            "name": "lookup",
+            "arguments": "{\"key\":\"a\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_first",
+            "output": "found"
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_third",
+            "name": "lookup",
+            "arguments": "{\"key\":\"a\"}",
+            "extra_content": {
+              "google": {
+                "thought_signature": "U0lHTkVEQllUSEVGSVJTVA=="
+              }
+            }
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_third",
+            "output": "found"
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-provider": "openai",
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort",
+      "providers": [
+        "openai"
+      ]
+    },
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "openai/gpt-5.3-codex",
+        "store": false,
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "input": [
+          {
+            "role": "user",
+            "content": "Look it up."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_first",
+            "summary": [
+              {
+                "type": "summary_text",
+                "text": "A first thought."
+              }
+            ],
+            "encrypted_content": "tokedex.anthropic-thinking.v1:U0lHTkVEQllUSEVGSVJTVA=="
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_first",
+            "name": "lookup",
+            "arguments": "{\"key\":\"a\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_first",
+            "output": "found"
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_third",
+            "name": "lookup",
+            "arguments": "{\"key\":\"a\"}",
+            "extra_content": {
+              "google": {
+                "thought_signature": "U0lHTkVEQllUSEVGSVJTVA=="
+              }
+            }
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_third",
+            "output": "found"
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_second",
+            "summary": [],
+            "encrypted_content": "T1BFTkFJRU5DUllQVEVE"
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_second",
+            "name": "lookup",
+            "arguments": "{\"key\":\"a\"}",
+            "id": "fc_second",
+            "status": "completed"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_second",
+            "output": "found"
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-provider": "openai",
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort",
+      "providers": [
+        "openai"
+      ]
+    }
+  ],
+  "upstream": [
+    {
+      "text": "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"gpt-5.3-codex\",\"status\":\"in_progress\",\"output\":[],\"usage\":null},\"sequence_number\":0}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"reasoning\",\"id\":\"rs_second\",\"summary\":[],\"encrypted_content\":\"\"},\"sequence_number\":1}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"reasoning\",\"id\":\"rs_second\",\"summary\":[],\"encrypted_content\":\"T1BFTkFJRU5DUllQVEVE\"},\"sequence_number\":2}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":1,\"item\":{\"type\":\"function_call\",\"call_id\":\"call_second\",\"name\":\"lookup\",\"arguments\":\"\",\"id\":\"fc_second\",\"status\":\"in_progress\"},\"sequence_number\":3}\n\nevent: response.function_call_arguments.delta\ndata: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":1,\"item_id\":\"fc_second\",\"delta\":\"{\\\"key\\\":\\\"a\\\"}\",\"sequence_number\":4}\n\nevent: response.function_call_arguments.done\ndata: {\"type\":\"response.function_call_arguments.done\",\"output_index\":1,\"item_id\":\"fc_second\",\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\":\\\"a\\\"}\",\"sequence_number\":5}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":1,\"item\":{\"type\":\"function_call\",\"call_id\":\"call_second\",\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\":\\\"a\\\"}\",\"id\":\"fc_second\",\"status\":\"completed\"},\"sequence_number\":6}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"gpt-5.3-codex\",\"status\":\"completed\",\"output\":[{\"type\":\"reasoning\",\"id\":\"rs_second\",\"summary\":[],\"encrypted_content\":\"T1BFTkFJRU5DUllQVEVE\"},{\"type\":\"function_call\",\"call_id\":\"call_second\",\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\":\\\"a\\\"}\",\"id\":\"fc_second\",\"status\":\"completed\"}],\"usage\":{\"input_tokens\":3,\"output_tokens\":2,\"total_tokens\":5}},\"sequence_number\":7}\n\n"
+    },
+    {
+      "text": "event: response.created\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.created\",\"sequence_number\":0,\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"gpt-5.3-codex\",\"status\":\"in_progress\",\"output\":[],\"usage\":null}}\n\nevent: response.output_item.added\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_item.added\",\"sequence_number\":1,\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"in_progress\",\"content\":[]}}\n\nevent: response.content_part.added\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.content_part.added\",\"sequence_number\":2,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"part\":{\"type\":\"output_text\",\"text\":\"\",\"annotations\":[]}}\n\nevent: response.output_text.delta\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_text.delta\",\"sequence_number\":3,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"delta\":\"ready λ\",\"logprobs\":[]}\n\nevent: response.output_text.done\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_text.done\",\"sequence_number\":4,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"text\":\"ready λ\",\"logprobs\":[]}\n\nevent: response.content_part.done\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.content_part.done\",\"sequence_number\":5,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"part\":{\"type\":\"output_text\",\"text\":\"ready λ\",\"annotations\":[]}}\n\nevent: response.output_item.done\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_item.done\",\"sequence_number\":6,\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"ready λ\",\"annotations\":[]}]}}\n\nevent: response.completed\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.completed\",\"sequence_number\":7,\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"gpt-5.3-codex\",\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"ready λ\",\"annotations\":[]}]}],\"usage\":{\"input_tokens\":3,\"output_tokens\":2,\"total_tokens\":5}}}\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 2
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

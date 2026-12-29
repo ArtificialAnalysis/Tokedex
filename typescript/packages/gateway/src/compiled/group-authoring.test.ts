@@ -5,7 +5,7 @@ import { prepareDeploymentGroupMutation } from './group-authoring.js';
 import { defaultTestAuthority, reviewedSourceGroup } from './installed-authority.fixtures.js';
 
 function testAuthoring(): CompiledGatewayAuthoring {
-  return structuredClone(defaultTestAuthority().authoring) as CompiledGatewayAuthoring;
+  return structuredClone(defaultTestAuthority().authoring);
 }
 
 describe('compiled Deployment Group authoring', () => {

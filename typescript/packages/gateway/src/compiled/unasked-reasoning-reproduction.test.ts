@@ -2,7 +2,7 @@ import { singleWireOperation } from '@tokedex/provider-configuration/group-opera
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
-import { testStaticAuthentication } from '../../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testStaticAuthentication } from '../../../engine/src/compiled-authentication.fixtures.js';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { createCompiledGatewayApp } from './app.js';
 import { COMPILED_GATEWAY_TEST_INPUT, createCompiledGatewayTestComposition } from './app.fixtures.js';
@@ -191,7 +191,7 @@ for (const dialect of ['chat', 'messages'] as const) for (const timing of ['earl
     else {
       assert.equal(packets.filter((packet) => packet.error !== undefined).length, 1, 'preserve one public error terminal');
       assert.doesNotMatch(wire, /"finish_reason":"stop"|event: message_stop|"stop_reason":"end_turn"/);
-      if (dialect === 'messages' && outcome === 'failed') assert.match(wire, /stream failed: internal error/);
+      if (dialect === 'messages' && outcome === 'failed') assert.match(wire, /"type":"api_error","message":"upstream unavailable"/);
     }
     const terminal = packets.find((packet) => packet['x-tokedex-fidelity-v1'] !== undefined)!;
     assert.ok(terminal);
@@ -248,8 +248,8 @@ for (const dialect of ['chat', 'messages'] as const) test(`explicit ${dialect} e
     }
     assert.equal(result.status, 200, wire);
     assert.deepEqual(outbound?.reasoning, { effort: 'high' });
-    assert.equal(Object.hasOwn(outbound!, 'include'), false);
-    assert.equal(outbound!.store, false);
+    assert.equal(Object.hasOwn(outbound, 'include'), false);
+    assert.equal(outbound.store, false);
   } finally { await runtime.close(); }
 });
 

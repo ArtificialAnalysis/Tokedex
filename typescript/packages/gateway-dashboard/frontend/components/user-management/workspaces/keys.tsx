@@ -68,7 +68,7 @@ import { Modal } from '../modal.js';
 import { useQueryState } from '../page.js';
 import { PasteToFind } from '../paste-to-find.js';
 import { SecretRevealModal } from '../secret-reveal-modal.js';
-import { useLoaded } from '../use-loaded.js';
+import { useLoaded, usePages } from '../use-loaded.js';
 import { displayName, workspaceNameOf, type WorkspacesData } from './data.js';
 
 interface StampedKeys {
@@ -112,21 +112,21 @@ export function WorkspaceKeys({
   const setFilters = (next: KeyFilters) => query.set(keyFilterParams(next));
   const offers = workspaceKeyFilterOffers({ workspace, mine, principal: um.principal.kind, disclosure: data.disclosure, installPeople: um.canInstallWide('users.read') });
   const people = useLoaded(offers.people ? controlRequests.users({ status: 'active', limit: 200 }) : null, parseUserList);
-  const [cursors, setCursors] = useState<readonly (string | undefined)[]>([undefined]);
   const [creating, setCreating] = useState(false);
   const [provenance, setProvenance] = useState<{ readonly key: KeyView; readonly workspaceId: string } | null>(null);
   const [revealed, setRevealed] = useState<(MintedKeyView & { readonly token: string }) | null>(null);
   const [notice, setNotice] = useState('');
   const [pasteMessage, setPasteMessage] = useState('');
-  const cursor = cursors.at(-1);
   // Every filter is in the list's key: a cursor is the gateway's for one set of filters, and refused under another.
-  const filterKey = JSON.stringify([filters, offers]);
+  const filterKey = JSON.stringify([filters, offers, workspace?.id, mine]);
+  const pages = usePages(filterKey);
+  const cursor = pages.cursor;
   const spec = useMemo(
     () => workspacesRequests.keys(workspaceKeyQuery(filters, offers, { workspaceId: workspace?.id ?? null, mine, limit: 100, ...(cursor === undefined ? {} : { cursor }) })),
-    [filterKey, workspace?.id, mine, cursor],
+    [filterKey, cursor],
   );
-  useEffect(() => setCursors([undefined]), [filterKey, workspace?.id, mine]);
-  const loaded = useLoaded(spec, parseStampedKeys);
+  const loaded = useLoaded(spec, parseStampedKeys, pages.key);
+  const listed = pages.listed(loaded);
   const changed = () => {
     loaded.reload();
     onKeysChanged?.();
@@ -149,7 +149,7 @@ export function WorkspaceKeys({
     if (createParam !== '') query.set({ [CREATE_PARAM]: '' });
   };
   const ownerText = (key: KeyView): string => {
-    const stamp = loaded.value?.stamps.get(key.id);
+    const stamp = listed?.stamps.get(key.id);
     // Named where the reader reads people; never "Personal", which read as a workspace's old name.
     if (key.owner.kind === 'personal') return key.owner.userId === selfId ? 'You' : (people.value?.data.find((person) => person.id === key.owner.userId)?.displayName ?? "A person's own key");
     // "Workspace key": it outlives whoever created it.
@@ -167,12 +167,12 @@ export function WorkspaceKeys({
       id: 'status',
       header: 'Status',
       // A paused workspace stops its keys without writing them: the chip says so.
-      cell: (key) => <KeyStatusChip keyView={key} suspended={paused || pausedIds.has(loaded.value?.stamps.get(key.id)?.workspaceId ?? '')} />,
+      cell: (key) => <KeyStatusChip keyView={key} suspended={paused || pausedIds.has(listed?.stamps.get(key.id)?.workspaceId ?? '')} />,
       sort: (key) => key.status,
     },
     { id: 'owner', header: 'Held by', cell: ownerText, sort: ownerText },
     ...(workspace === null && data.disclosure.switcher
-      ? [{ id: 'workspace', header: 'Workspace', cell: (key: KeyView) => data.names.get(loaded.value?.stamps.get(key.id)?.workspaceId ?? '') ?? '—', sort: (key: KeyView) => data.names.get(loaded.value?.stamps.get(key.id)?.workspaceId ?? '') ?? '' }]
+      ? [{ id: 'workspace', header: 'Workspace', cell: (key: KeyView) => data.names.get(listed?.stamps.get(key.id)?.workspaceId ?? '') ?? '—', sort: (key: KeyView) => data.names.get(listed?.stamps.get(key.id)?.workspaceId ?? '') ?? '' }]
       : []),
     { id: 'models', header: 'Models', cell: modelsText },
     KEY_COLUMNS.expires,
@@ -181,7 +181,7 @@ export function WorkspaceKeys({
       id: 'why',
       header: 'Minted from',
       cell: (key) => {
-        const stamp = loaded.value?.stamps.get(key.id);
+        const stamp = listed?.stamps.get(key.id);
         return (
           <button
             type="button"
@@ -213,10 +213,10 @@ export function WorkspaceKeys({
       <ErrorMessage error={loaded.error} retry={loaded.reload} />
       <DataTable
         label={workspace === null ? 'Keys' : `Keys in ${displayName(workspace, data.flags)}`}
-        rows={loaded.value?.keys ?? []}
+        rows={listed?.keys ?? []}
         columns={columns}
         rowKey={(key) => key.id}
-        loading={loaded.loading && loaded.value === null}
+        loading={listed === null && loaded.error === ''}
         search={(key) => `${key.name} ${key.id} ${key.description ?? ''}`}
         onRowClick={(key) => query.set({ key: key.id, type: 'inference' })}
         filters={<KeyFilterControls filters={filters} offers={offers} people={people.value?.data ?? null} limits={data.words.limits} lifetimeDays={workspace?.detail?.effective.maxKeyLifetimeDays.value ?? null} onChange={setFilters} />}
@@ -231,15 +231,12 @@ export function WorkspaceKeys({
             )}
           </>
         }
-        server={{
-          hasNext: loaded.value?.next != null,
-          hasPrevious: cursors.length > 1,
-          onNext: () => loaded.value?.next != null && setCursors([...cursors, loaded.value.next]),
-          onPrevious: () => setCursors(cursors.slice(0, -1)),
-        }}
+        server={pages.paging(loaded)}
         empty={
           // The bar's Create key is the one way in; the empty state points at it rather than repeating it.
-          keyFiltersSet(filters, offers) ? (
+          listed === null ? (
+            <EmptyState title="These keys could not be read" />
+          ) : keyFiltersSet(filters, offers) ? (
             <EmptyState title="No keys match these filters." />
           ) : (
             <EmptyState title={workspace === null ? 'No keys yet' : `No keys ${where} yet`}>
@@ -267,7 +264,7 @@ export function WorkspaceKeys({
       {revealed !== null && <SecretRevealModal minted={revealed} onDone={() => setRevealed(null)} />}
       {provenance !== null && <ProvenanceDialog data={data} keyView={provenance.key} workspaceId={provenance.workspaceId} onClose={() => setProvenance(null)} />}
       {/* The quick start links a key's Connect tab (`keyTab=connect`). */}
-      {openId !== '' && query.get('type') !== 'management' && <KeyDetailDrawer type="inference" keyId={openId} initialTab={query.get('keyTab') === 'connect' ? 'Connect' : 'Overview'} onClose={() => query.set({ key: '', type: '', keyTab: '' })} onChanged={changed} />}
+      {openId !== '' && query.get('type') !== 'management' && <KeyDetailDrawer key={openId} type="inference" keyId={openId} initialTab={query.get('keyTab') === 'connect' ? 'Connect' : 'Overview'} onClose={() => query.set({ key: '', type: '', keyTab: '' })} onChanged={changed} />}
     </div>
   );
 }

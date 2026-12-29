@@ -24,6 +24,7 @@
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "meta-chat-completions--muse-spark-1.2--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"meta:openai-chat\"}",
           "x-tokedex-model": "muse-spark-1.2",
           "x-tokedex-provider": "meta",
           "x-tokedex-strategy": "routing.single.v1"

@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-fields/openai-responses-on-responses-claude-signed-reasoning-under-strict",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "fixture-responses",
+          "input": [
+            {
+              "role": "user",
+              "content": "Hello"
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_claude",
+              "summary": [
+                {
+                  "type": "summary_text",
+                  "text": "a thought"
+                }
+              ],
+              "encrypted_content": "tokedex.anthropic-thinking.v1:U0lHLUZJWFRVUkU="
+            },
+            {
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "Hi."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "the conversation history carries signed reasoning this model cannot take, such as thinking another model produced; remove those reasoning blocks from the history",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "the conversation history carries signed reasoning this model cannot take, such as thinking another model produced; remove those reasoning blocks from the history",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "7696802a4d0322010b7008e548dbd329dfec31171636bd5680ef5f66e0fcc343"
+}

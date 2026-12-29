@@ -1,5 +1,10 @@
 # Python SDK Guidelines
 
+## Code Review Rules
+
+- Compare sync and async calls with the same native body and typed input. Check unset versus explicit null through validation and serialization, including nested schemas and partial stream events. Flag a Python-only default, lost field or exception that changes the shared contract.
+- Trace an asynchronous credential refresh and cancellation during a pending read. Check callbacks are awaited, the request deadline survives retries, and cleanup releases owned resources without closing the caller's client.
+
 ## Package Shape
 
 One `tokedex` distribution with subpackages under `src/tokedex/`: `catalogue`, `core`, `codecs`, `providers`, `engine`, `sdk`, `telemetry`, `stream_utils` and `conformance`. Dependencies run one way, `catalogue` ← `core` ← `codecs` ← `providers` ← `engine` ← `sdk`. `ARCHITECTURE.md` describes the layers and lists the intentional differences from TypeScript (one distribution, `snake_case`, Pydantic, `SyncStream`/`AsyncStream`, borrowed `httpx2` clients); anything else that differs is parity work, closed with shared vectors in `../conformance/`.
@@ -24,16 +29,12 @@ The scripts `sdk_consumer.py`, `engine_consumer.py`, `batch_consumer.py` and `co
 
 ```sh
 uv sync --locked --all-extras
-uv run pytest tests/core/test_retry.py::<test_name>   # one test, then its file, then its directory
-uv run pytest -n auto --dist loadfile                   # the whole suite
-uv run ruff check
-uv run ruff format --check
-uv run pyright
-uv run pytest tests/distribution                        # build, install and exercise the wheel and sdist
-uv run pytest tests/parity -n auto                      # the parity corpus's Python leg
+uv run pytest tests/core/test_retry.py::<test_name>   # one test, or drop the name for its file
+uv run pytest tests/parity -k '<case id>'             # one case of the parity corpus
+uv run ruff check && uv run ruff format --check && uv run pyright
 ```
 
-A plain `pytest` leaves out `tests/distribution` and `tests/parity` (`collect_ignore` in `tests/conftest.py`): name the directory to run them.
+CI runs the whole suite, the whole parity corpus, and `tests/distribution`, which builds, installs and exercises the wheel and sdist. A plain `pytest` leaves out `tests/distribution` and `tests/parity` (`collect_ignore` in `tests/conftest.py`): name the directory to run them.
 
 - Ruff allows 100 characters and selects E, F, I, UP, plus the D100–D104 docstring rules under `src/tokedex/sdk` and `src/tokedex/core`. Pyright runs in strict mode over `src` and `tests`.
 - Pytest runs with `asyncio_mode = "auto"` and `--import-mode=importlib`. Test directories have no `__init__.py`: a `tests/codecs/__init__.py` would shadow the standard library's `codecs`.

@@ -13,7 +13,6 @@ import { GatewayError } from '@tokedex/engine';
 import { PROVIDER_DESCRIPTORS, type ProviderDescriptor } from '@tokedex/engine';
 import type { GatewayConfig } from '../config/types.js';
 import type { StoreState } from '../config/store-state.js';
-import { narrowTenantConfiguration } from '../compiled/group-authoring.js';
 import { listCredentialBindings, type CompiledCredential } from './credential-bindings.js';
 
 // The enumerator lives beside the binding list, which reports the same kinds.

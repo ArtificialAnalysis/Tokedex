@@ -6,7 +6,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 /**
  * Copy text to the clipboard. The async Clipboard API needs a secure context
  * (https or loopback); elsewhere a hidden textarea and `execCommand` do it.
- * The textarea is removed at once, so a secret never stays in the page.
+ * The textarea is removed at once, so a secret never stays in the page, and
+ * the focus and the selection it took go back where they were.
  */
 export async function copyText(text: string, secret = false): Promise<boolean> {
   try {
@@ -18,6 +19,9 @@ export async function copyText(text: string, secret = false): Promise<boolean> {
     if (secret) return false;
     // Fall through to the selection copy.
   }
+  const focused = document.activeElement as HTMLElement | null;
+  const selection = document.getSelection();
+  const { anchorNode = null, anchorOffset = 0, focusNode = null, focusOffset = 0 } = selection ?? {};
   const area = document.createElement('textarea');
   area.value = text;
   area.setAttribute('readonly', '');
@@ -31,6 +35,9 @@ export async function copyText(text: string, secret = false): Promise<boolean> {
     copied = false;
   } finally {
     area.remove();
+    if (anchorNode && focusNode) selection?.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+    // Last: a text field puts back its own selection when it takes the focus.
+    focused?.focus({ preventScroll: true });
   }
   return copied;
 }

@@ -28,7 +28,6 @@ import {
   iso,
   isoOrNull,
   isPlaygroundKey,
-  principalAllows,
   windowStart,
   type AccessJson,
   type AccessKeyRecord,

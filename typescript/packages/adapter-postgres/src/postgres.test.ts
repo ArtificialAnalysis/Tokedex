@@ -902,7 +902,7 @@ if (URL === undefined || URL === '') {
       assert.equal((await store.recordCrossing(draft)).alert?.threshold, 50, 'the group is crossed once the lock is free');
     });
 
-    it('stamps every stored time with the database clock, never the replica\'s, one per crossing and per claim', async (t) => {
+    it('stamps every stored time with the database clock, never the replica\'s, one per crossing and per claim', async () => {
       await truncate();
       const { sql } = await import('kysely');
       const store = replica();

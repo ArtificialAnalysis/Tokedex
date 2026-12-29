@@ -18,7 +18,7 @@ const CONFIG: GatewayConfig = { server: { port: 0, masterKeyVerifier: computeMas
  */
 function datedAuthoring(firstDay: number): { readonly authoring: CompiledGatewayAuthoring; readonly days: ReadonlyMap<string, string>; readonly undated: string } {
   const sources = testCatalogueInstalledSources();
-  const undated = (sources.compiled as CompiledProviderConfiguration).deploymentGroups[0]!.canonicalModelId;
+  const undated = sources.compiled.deploymentGroups[0]!.canonicalModelId;
   const { revision: _revision, contentDigest: _digest, ...body } = CatalogueArtifactSchema.parse(sources.authoring.catalogue);
   const days = new Map<string, string>();
   const models = body.models.map(({ addedAt: _addedAt, ...model }, index) => {

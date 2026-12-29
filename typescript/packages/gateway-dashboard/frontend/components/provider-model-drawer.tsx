@@ -37,9 +37,8 @@ export function ProviderModelDrawer({ existing, group, focusPrice = false, onClo
   const choices = providers.value ?? [];
   const [provider, setProvider] = useState(existing?.provider ?? '');
   const chosen = choices.find((choice) => choice.providerId === provider);
-  const [protocol, setProtocol] = useState<string>(existing?.protocol ?? '');
-  // A provider with one API uses it; with several, the form asks which.
-  const effective = chosen === undefined ? protocol : chosen.protocols.length === 1 ? chosen.protocols[0]! : protocol;
+  const automatic = client.providerModelProtocol(chosen, '');
+  const [protocol, setProtocol] = useState<string>(existing?.implicitProtocol ? '' : existing?.protocol ?? '');
   const [priceMode, setPriceMode] = useState<PriceMode>(existing?.price === undefined ? '' : 'free' in existing.price ? 'free' : 'rates');
   const [priceOpen, setPriceOpen] = useState(focusPrice);
   const rates = existing?.price !== undefined && 'input' in existing.price ? existing.price : undefined;
@@ -93,8 +92,8 @@ export function ProviderModelDrawer({ existing, group, focusPrice = false, onClo
             publicModelId: value('publicModelId'),
             provider,
             upstreamModelId: value('upstreamModelId'),
-            // The API it is served on, kept if the provider later adds another.
-            protocol: effective,
+            // An empty selection preserves automatic routing on later edits.
+            protocol: chosen?.protocols.length === 1 ? automatic : protocol,
             inputs: (['image', 'file'] as const).filter((input) => form.get(`input-${input}`) === 'on'),
             ...(priceMode === 'free' ? { price: { free: true as const } } : priceMode === 'rates' ? { price: { input: value('inputPrice'), output: value('outputPrice'),
                   ...Object.fromEntries(client.CACHE_RATES.map((rate) => [rate, value(cacheRateFieldName(rate))])) } } : {}),
@@ -140,8 +139,8 @@ export function ProviderModelDrawer({ existing, group, focusPrice = false, onClo
         <input className="input mono" name="publicModelId" defaultValue={existing?.publicModelId ?? group?.publicModelId} readOnly={editing || group !== undefined} required />
       </Field>
       {chosen !== undefined && chosen.protocols.length > 1 && <Field label="Provider API" hint={`${chosen.label} serves more than one API. The gateway calls the model on the one you choose, and translates calls on the others to it.`}>
-        <select className="input" name="protocol" required value={protocol} onChange={(event) => setProtocol(event.target.value)}>
-          <option value="">Choose the API</option>
+        <select className="input" name="protocol" value={protocol} onChange={(event) => setProtocol(event.target.value)}>
+          <option value="">Automatic ({automatic === '' ? 'best available API' : API_LABELS[automatic]})</option>
           {chosen.protocols.map((value) => <option key={value} value={value}>{API_LABELS[value]}</option>)}
         </select>
       </Field>}

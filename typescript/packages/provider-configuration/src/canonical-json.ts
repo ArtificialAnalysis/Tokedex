@@ -79,10 +79,66 @@ function canonicalizeValidated(value: JsonValue): string {
     .join(',')}}`;
 }
 
+/** The values freezeJson froze, each with its canonical JSON and what else was derived from it so far. */
+const frozenJson = new WeakMap<object, { text?: string; readonly derived: Map<string | object, unknown> }>();
+
+/**
+ * Deep-freeze a JSON value the caller owns and return it. Nothing can change it
+ * afterwards, so canonicalJson checks and encodes it once and keeps the text
+ * for as long as the value lives. Meant for a large document read many times.
+ */
+export function freezeJson<Value>(value: Value): Value {
+  if (value !== null && typeof value === 'object' && !frozenJson.has(value)) {
+    freezeDeep(value);
+    frozenJson.set(value, { derived: new Map() });
+  }
+  return value;
+}
+
+// Descends into a frozen object too: only freezeJson's own record says its members are frozen.
+function freezeDeep(value: object): void {
+  Object.freeze(value);
+  for (const child of Object.values(value) as unknown[]) {
+    if (child !== null && typeof child === 'object' && !frozenJson.has(child)) freezeDeep(child);
+  }
+}
+
+/** Whether freezeJson froze this very object. An equal copy, or one frozen by anything else, is not. */
+export function isFrozenJson(value: unknown): value is object {
+  return value !== null && typeof value === 'object' && frozenJson.has(value);
+}
+
+/**
+ * A private copy of an object: each member is cloned, except one freezeJson
+ * froze, which no holder can change and so every holder can share.
+ */
+export function privateCopy<Value extends object>(value: Value): Value {
+  return Object.fromEntries(Object.entries(value).map(([key, member]) => [key, isFrozenJson(member) ? member : structuredClone(member)])) as Value;
+}
+
+/**
+ * The result of `derive`, a pure function of `value` alone, kept with a value
+ * freezeJson froze: its content cannot change, so neither can the result. Any
+ * other value is derived afresh on every call, and a failure is never kept.
+ * Callers share a kept result, so it must be immutable.
+ */
+export function derivedOnce<Result>(value: unknown, key: string | object, derive: () => Result): Result {
+  const derived = value !== null && typeof value === 'object' ? frozenJson.get(value)?.derived : undefined;
+  if (derived === undefined) return derive();
+  if (derived.has(key)) return derived.get(key) as Result;
+  const result = derive();
+  derived.set(key, result);
+  return result;
+}
+
 /** RFC 8785/JCS canonical semantic bytes. Packaging whitespace is deliberately separate. */
 export function canonicalJson(value: JsonValue): string {
+  const frozen = value !== null && typeof value === 'object' ? frozenJson.get(value) : undefined;
+  if (frozen?.text !== undefined) return frozen.text;
   validateJsonValue(value, '$', new WeakSet());
-  return canonicalizeValidated(value);
+  const text = canonicalizeValidated(value);
+  if (frozen !== undefined) frozen.text = text;
+  return text;
 }
 
 /**

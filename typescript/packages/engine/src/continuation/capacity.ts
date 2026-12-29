@@ -19,8 +19,8 @@ import {
   ResponseContinuationCorruptError,
   ResponseContinuationStoreUnavailableError,
   assertResponseContinuationKey,
-  type ResponseContinuationWriteRequest,
-} from './response-store.js';
+} from './response-store-limits.js';
+import type { ResponseContinuationWriteRequest } from './response-store.js';
 
 export const DEFAULT_RESPONSE_CONTINUATION_MAX_RECORDS = 65_536;
 export const DEFAULT_RESPONSE_CONTINUATION_MAX_RECORDS_PER_OWNER = 4_096;

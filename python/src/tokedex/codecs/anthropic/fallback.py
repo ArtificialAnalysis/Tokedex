@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from tokedex.codecs.shared.termination import MESSAGES_STOP_REASONS
 from tokedex.core._internal.json import is_array, is_object
 
 Json = dict[str, Any]
@@ -136,6 +137,7 @@ def validate_boundary(value: Any) -> Json:
         raise ValueError("fallback trigger must be refusal")
     if trigger.get("category") not in {
         "cyber",
+        "cryptanalysis",
         "bio",
         "frontier_llm",
         "reasoning_extraction",
@@ -155,6 +157,10 @@ def validate_observation(value: Json, *, streaming: bool) -> None:
         context = location.get("context_management")
         if context is not None and context != {"applied_edits": []}:
             raise ValueError("native fallback projection does not support applied context edits")
+        # The answer decides what each attempt costs, so all of it has to be understood.
+        stop = location.get("stop_reason")
+        if stop is not None and stop not in MESSAGES_STOP_REASONS:
+            raise ValueError("native fallback projection does not support an unknown stop reason")
     blocks = raw.get("content", [])
     if "content_block" in raw:
         blocks = [raw["content_block"]]
@@ -165,6 +171,8 @@ def validate_observation(value: Json, *, streaming: bool) -> None:
         ):
             raise ValueError("native fallback projection does not support server tool identity")
     usage = raw.get("usage", {})
+    if "usage" in raw and not usage:
+        raise ValueError("native fallback usage is missing")
 
     def count(value: Any) -> None:
         if (

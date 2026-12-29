@@ -2,12 +2,12 @@ import { singleWireOperation } from '@tokedex/provider-configuration/group-opera
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
-import { AdapterRegistrySnapshotSchema, CatalogueArtifactSchema, ModelMetadataArtifactSchema, type ModelMetadataArtifact, sealArtifact, TenantConfigurationSchema, ProjectionContractRegistrySnapshotSchema, type BehaviorContractBinding, type CompiledProviderConfiguration } from '@tokedex/provider-configuration';
+import { AdapterRegistrySnapshotSchema, CatalogueArtifactSchema, ModelMetadataArtifactSchema, sealArtifact, TenantConfigurationSchema, ProjectionContractRegistrySnapshotSchema, type BehaviorContractBinding, type CompiledProviderConfiguration } from '@tokedex/provider-configuration';
 import type { CompileCompiledGroupsOptions } from '@tokedex/engine';
 import { testCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
 import { compileFixtureProviderConfiguration, declareFixtureUpstreams, validateFixtureCompiled } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { testCatalogueRegistries } from '../../../provider-runtime-assets/src/trusted-registries.fixtures.js';
-import { testStaticAuthentication } from '../../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testStaticAuthentication } from '../../../engine/src/compiled-authentication.fixtures.js';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { createCompiledGatewayApp } from './app.js';
 import { COMPILED_GATEWAY_TEST_INPUT, createCompiledGatewayTestComposition } from './app.fixtures.js';
@@ -90,7 +90,7 @@ function widenedAuthority(): { input: CompiledProviderConfiguration; composition
   const modelMetadata = ModelMetadataArtifactSchema.parse(reseal('model-metadata.v3', {
     ...metadata, endpoints: sortedBy([...metadata.endpoints, { ...metadata.endpoints.find((entry) => entry.endpointId === endpoint.endpointId)!, endpointId: twinEndpointId },
       { ...metadata.endpoints.find((entry) => entry.endpointId === nativeEndpoint.endpointId)!, endpointId: unlistedEndpointId }], 'endpointId'),
-  } as ModelMetadataArtifact));
+  }));
   const mixed = { ...template, groupId: MIXED_GROUP_ID, publicModelId: MIXED_GROUP_ID, deploymentIds: [deployment.deploymentId, twinDeploymentId],
     routing: { ...template.routing, routingStrategyRef: { routingStrategyId: 'routing.ordered.v1', routingStrategyVersion: '2.0.0' }, maxTotalNativeAttempts: 2 } };
   const memberBindings = (ceiling: ReadonlyMap<string, BehaviorContractBinding>, deploymentIds: readonly string[], operationId: string): readonly BehaviorContractBinding[] => {
@@ -184,34 +184,43 @@ function responsesTurn(id: string) {
   return { response, sse: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') };
 }
 
-function anthropicTurn() {
+/** `thoughtLast` puts the signed thinking after the text. */
+function anthropicTurn(signature: string, thoughtLast = false) {
+  const [thoughtAt, textAt] = thoughtLast ? [1, 0] : [0, 1];
+  const thinking = { type: 'thinking', thinking: 'Invented thought.', signature };
+  const text = { type: 'text', text: 'Invented answer.' };
   const message = {
     id: 'msg_invented', type: 'message', role: 'assistant', model: 'invented-upstream',
-    content: [{ type: 'thinking', thinking: 'Invented thought.', signature: SIGNATURE }, { type: 'text', text: 'Invented answer.' }],
+    content: thoughtLast ? [text, thinking] : [thinking, text],
     stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 2, output_tokens: 1 },
   };
+  const thought = [
+    { type: 'content_block_start', index: thoughtAt, content_block: { type: 'thinking', thinking: '', signature: '' } },
+    { type: 'content_block_delta', index: thoughtAt, delta: { type: 'thinking_delta', thinking: 'Invented thought.' } },
+    { type: 'content_block_delta', index: thoughtAt, delta: { type: 'signature_delta', signature } },
+    { type: 'content_block_stop', index: thoughtAt },
+  ];
+  const answer = [
+    { type: 'content_block_start', index: textAt, content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: textAt, delta: { type: 'text_delta', text: 'Invented answer.' } },
+    { type: 'content_block_stop', index: textAt },
+  ];
   const events = [
     { type: 'message_start', message: { ...message, content: [], stop_reason: null, usage: { ...message.usage, output_tokens: 0 } } },
-    { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } },
-    { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'Invented thought.' } },
-    { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: SIGNATURE } },
-    { type: 'content_block_stop', index: 0 },
-    { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } },
-    { type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'Invented answer.' } },
-    { type: 'content_block_stop', index: 1 },
+    ...(thoughtLast ? [...answer, ...thought] : [...thought, ...answer]),
     { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 1 } },
     { type: 'message_stop' },
   ];
   return { response: message, sse: events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('') };
 }
 
-function gateway(authority: { input: CompiledProviderConfiguration; composition: CompileCompiledGroupsOptions } = WIDENED) {
+function gateway(authority: { input: CompiledProviderConfiguration; composition: CompileCompiledGroupsOptions } = WIDENED, signature = SIGNATURE, thoughtLast = false) {
   const calls: { path: string; body: Record<string, unknown> }[] = [];
   const fetchImpl: typeof fetch = async (destination, init) => {
     const path = new URL(String(destination)).pathname;
     const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     calls.push({ path, body });
-    const turn = path.endsWith('/responses') ? responsesTurn(`resp_${calls.length}`) : anthropicTurn();
+    const turn = path.endsWith('/responses') ? responsesTurn(`resp_${calls.length}`) : anthropicTurn(signature, thoughtLast);
     return body.stream === true
       ? new Response(turn.sse, { headers: { 'content-type': 'text/event-stream' } })
       : Response.json(turn.response);
@@ -274,6 +283,16 @@ function messagesAssistant(wire: string, stream: boolean): Record<string, unknow
 
 const user = { role: 'user', content: 'Invented question.' };
 const next = { role: 'user', content: 'Invented follow-up.' };
+
+for (const stream of [false, true]) for (const policy of ['strict', 'best_effort']) test(`Chat never moves signed thinking the next turn must return in place (stream=${stream}, ${policy})`, async () => {
+  const host = gateway(WIDENED, SIGNATURE, true);
+  try {
+    const turn = await host.post(chatClaude, { stream, messages: [user] }, policy);
+    assert.equal(turn.response.status, stream ? 200 : 422, turn.wire);
+    assert.match(turn.wire, /losing required state/u);
+    assert.equal(host.calls.length, 1, 'the provider is not asked again');
+  } finally { await host.close(); }
+});
 
 for (const stream of [false, true]) test(`Chat on a Responses Group carries encrypted reasoning back to the same model (stream=${stream})`, async () => {
   const host = gateway();
@@ -434,11 +453,25 @@ test('a router envelope never reaches an Anthropic-wire target on a continuation
         assert.match(refused.wire, /losing required state: \$\.input/u);
       }
       assert.equal(host.calls.length, 0, 'refused before dispatch');
-      for (const [sent, native] of [[SIGNATURE, SIGNATURE], [`tokedex.anthropic-thinking.v1:${JSON.stringify(lookalike)}`, lookalike]] as const) {
-        const served = await host.post(group, turn(sent), policy);
-        assert.equal(served.response.status, 200, served.wire);
-        const body = host.calls.splice(0)[0]!.body;
-        assert.deepEqual(body['messages'], [user, { role: 'assistant', content: [{ type: 'thinking', thinking: 'Invented thought.', signature: native }, { type: 'text', text: 'Invented answer.' }] }, next]);
+      // Bare signatures identify Claude history, even on an unlisted Messages domain.
+      const legacy = await host.post(group, turn(SIGNATURE), policy);
+      assert.equal(legacy.response.status, 422, legacy.wire);
+      assert.match(legacy.wire, /cannot replay reasoning state from another provider or model/u);
+      assert.equal(host.calls.length, 0);
+      for (const native of [SIGNATURE, lookalike]) {
+        const issuer = gateway(WIDENED, native);
+        try {
+          const first = await issuer.post(group, { messages: [user] }, policy);
+          assert.equal(first.response.status, 200, first.wire);
+          const assistant = messagesAssistant(first.wire, false);
+          const sent = (assistant['content'] as Record<string, unknown>[])[0]!['signature'];
+          assert.equal(sent, `tokedex.messages-thinking.v1:${JSON.stringify({
+            provider: providerOf(group), continuationDomain: UNLISTED_DOMAIN_ID, model: group.canonicalModelId, kind: 'anthropic.thinking', bytes: native,
+          })}`);
+          const served = await issuer.post(group, { messages: [user, assistant, next] }, policy);
+          assert.equal(served.response.status, 200, served.wire);
+          assert.deepEqual(issuer.calls[1]!.body['messages'], turn(native).messages);
+        } finally { await issuer.close(); }
       }
     }
   } finally { await host.close(); }

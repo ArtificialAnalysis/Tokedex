@@ -56,7 +56,6 @@ def _deployment(deployment_id: str) -> Json:
         "signed-call-chat-instructions",
         "chat-encrypted-instructions",
         "signed-call-responses",
-        "signed-call-responses-drop",
         "signed-call-messages",
         "xai-top",
         "xai-compaction",
@@ -84,11 +83,7 @@ async def test_public_signed_replay_boundary(
         "xai-bare-chat",
     }:
         dialect = "openai.chat-completions"
-    elif case.startswith("signed-call-responses") or case in {
-        "xai-top",
-        "xai-compaction",
-        "xai-own",
-    }:
+    elif case in {"signed-call-responses", "xai-top", "xai-compaction", "xai-own"}:
         dialect = "openai.responses"
     group = next(
         group
@@ -96,13 +91,13 @@ async def test_public_signed_replay_boundary(
         if group["enabled"]
         and group.get("addressable", True)
         and group["clientDialectId"] == "openai.responses"
-        and single_wire_operation(group)["providerDialectId"] == dialect
+        and [wire["providerDialectId"] for wire in group["operations"]] == [dialect]
         # These Messages examples use Anthropic-owned signed and redacted state.
         and (
             dialect != "anthropic.messages"
             or (
-                single_wire_operation(group)["continuationDomainId"]
-                == "anthropic.messages.conversation"
+                [wire["continuationDomainId"] for wire in group["operations"]]
+                == ["anthropic.messages.conversation"]
                 and "reasoning.redacted-state" in group["capabilities"]
             )
         )
@@ -116,14 +111,11 @@ async def test_public_signed_replay_boundary(
             not case.startswith("signed-call")
             or "tools.function-roundtrip" in group["capabilities"]
         )
-        # Responses Groups differ in whether they may omit a foreign signature.
+        # OpenAI's own API reads its own state and no other provider's.
         and (
             case != "signed-call-responses"
-            or single_wire_operation(group)["fidelityAdmission"]["requestModes"] == ["strict"]
-        )
-        and (
-            case != "signed-call-responses-drop"
-            or "best_effort" in single_wire_operation(group)["fidelityAdmission"]["requestModes"]
+            or [wire["continuationDomainId"] for wire in group["operations"]]
+            == ["openai.responses.conversation"]
         )
         and (
             not case.startswith("xai-")
@@ -136,12 +128,13 @@ async def test_public_signed_replay_boundary(
             # binds it: a model whose probe proved less serves the same domain
             # and admits nothing.
             or (
-                single_wire_operation(group)["continuationDomainId"] == "xai.responses.conversation"
+                [wire["continuationDomainId"] for wire in group["operations"]]
+                == ["xai.responses.conversation"]
                 and "continuation.provider-state" in group["capabilities"]
             )
         )
         and (
-            (dialect != "openai.chat-completions" and case != "signed-call-responses-drop")
+            dialect != "openai.chat-completions"
             or any(
                 rule["degradationId"] == "drop-foreign-reasoning-replay"
                 for rule in single_wire_operation(group)["fidelityAdmission"][
@@ -538,7 +531,7 @@ async def test_public_signed_replay_boundary(
             # caller permits it and the Group approves that loss.
             elif (
                 case.startswith("signed-call")
-                and (policy == "strict" or case == "signed-call-responses")
+                and policy == "strict"
                 or capability
                 or "-precedence-" in case
             ):
@@ -625,7 +618,7 @@ async def test_public_signed_replay_boundary(
                     ]
                     assert "c2ln" not in json.dumps(sent)
                     assert "call-fixture" in json.dumps(sent)
-                    if case == "signed-call-responses-drop":
+                    if case == "signed-call-responses":
                         assert [
                             (item["type"], item["call_id"]) for item in sent[0]["input"][1:]
                         ] == [
@@ -661,8 +654,8 @@ async def test_public_messages_groups_span_instructions_and_input(
         if group["enabled"]
         and group.get("addressable", True)
         and group["clientDialectId"] == "openai.responses"
-        and single_wire_operation(group)["continuationDomainId"]
-        == "anthropic.messages.conversation"
+        and [wire["continuationDomainId"] for wire in group["operations"]]
+        == ["anthropic.messages.conversation"]
         and "reasoning.redacted-state" in group["capabilities"]
         and len(group["deploymentIds"]) == 1
         and "conversation.history" in group["capabilities"]

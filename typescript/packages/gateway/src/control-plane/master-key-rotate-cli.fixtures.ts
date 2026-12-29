@@ -2,7 +2,6 @@
 // a seeded throwaway home, the real binary run with no terminal, and the rotate
 // operation run in process. Every case runs against a throwaway `HOME` with the
 // verifier root pinned, for the reason master-key-rotate-cli.test.ts gives.
-import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,7 +10,7 @@ import { createFileDocumentPairStore } from '../config/file-document-pair.js';
 import { seedStoreOnce } from '../config/seeded-store.fixtures.js';
 import { createSplitConfigStore } from '../config/split-store.js';
 import { BUILT_CLI } from '../built-cli.fixtures.js';
-import { runLocal } from '../compiled/built-cli.fixtures.js';
+import { runLocal, runToExit } from '../compiled/built-cli.fixtures.js';
 import { initializeAdminState } from '../compiled/admin-lifecycle.js';
 import { createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
 import type { StoreState } from '../config/store-state.js';
@@ -19,7 +18,6 @@ import { MASTER_KEY_ENV } from './master-key-provisioning.js';
 import { TEST_VERIFIER_ROOT, testEnv } from '../test-env.fixtures.js';
 
 const CLI_ENTRY = BUILT_CLI;
-const CLI_TIMEOUT_MS = 30_000;
 
 export const OLD_KEY = 'OLD-MASTER-SENTINEL-a1b2c3-0123456789';
 export const NEW_KEY = 'NEW-MASTER-SENTINEL-d4e5f6-0123456789';
@@ -82,39 +80,18 @@ function runCliWithEnv(
   baseEnv: NodeJS.ProcessEnv,
   extraEnv: Readonly<Record<string, string>> = {}
 ): Promise<CliRun> {
-  return new Promise((resolve, reject) => {
-    const env: NodeJS.ProcessEnv = {
-      ...baseEnv,
-      HOME: home,
-      USERPROFILE: home,
-      TOKEDEX_VERIFIER_ROOT: TEST_VERIFIER_ROOT,
-      ...extraEnv,
-    };
-    // Explicitly cleared unless a case supplies it: a developer running the
-    // suite with a real master key exported would otherwise silently skip the
-    // arm under test.
-    if (extraEnv[MASTER_KEY_ENV] === undefined) delete env[MASTER_KEY_ENV];
-
-    const child = spawn(process.execPath, [CLI_ENTRY, ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] });
-
-    let stdout = '';
-    let stderr = '';
-    const deadline = setTimeout(() => {
-      child.kill('SIGKILL');
-      reject(new Error(`the CLI hung for ${CLI_TIMEOUT_MS}ms on \`${args.join(' ')}\`\nstdout:\n${stdout}\nstderr:\n${stderr}`));
-    }, CLI_TIMEOUT_MS);
-
-    child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString('utf8')));
-    child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString('utf8')));
-    child.on('error', (error) => {
-      clearTimeout(deadline);
-      reject(error);
-    });
-    child.on('exit', (code) => {
-      clearTimeout(deadline);
-      resolve({ code, stdout, stderr });
-    });
-  });
+  const env: NodeJS.ProcessEnv = {
+    ...baseEnv,
+    HOME: home,
+    USERPROFILE: home,
+    TOKEDEX_VERIFIER_ROOT: TEST_VERIFIER_ROOT,
+    ...extraEnv,
+  };
+  // Explicitly cleared unless a case supplies it: a developer running the
+  // suite with a real master key exported would otherwise silently skip the
+  // arm under test.
+  if (extraEnv[MASTER_KEY_ENV] === undefined) delete env[MASTER_KEY_ENV];
+  return runToExit(process.execPath, [CLI_ENTRY, ...args], { env });
 }
 
 export function runCli(home: string, args: ReadonlyArray<string>, extraEnv: Readonly<Record<string, string>> = {}): Promise<CliRun> {

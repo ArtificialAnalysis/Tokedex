@@ -74,6 +74,43 @@
         }
       },
       "status": 200
+    },
+    "meta-models/Muse-Glimmer-1.5-30B": {
+      "body": {
+        "content": [
+          {
+            "thinking": "Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call finish tool with AA_MATRIX_TOOL_731 in reason and empty paths array because command changes no files.\n\nNeed to do exactly once exec_command.",
+            "type": "thinking"
+          },
+          {
+            "text": "",
+            "type": "text"
+          },
+          {
+            "id": "call-b9003bbc-9a76-45a8-af3e-a85524a99c1c",
+            "input": {
+              "cmd": "printf AA_MATRIX_TOOL_731"
+            },
+            "name": "exec_command",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_01d59710ee826f01",
+        "model": "meta-models/Muse-Glimmer-1.5-30B",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

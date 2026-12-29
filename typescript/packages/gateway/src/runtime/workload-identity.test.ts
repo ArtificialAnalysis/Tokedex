@@ -27,7 +27,7 @@ import { COMPILED_CONFIG_SCHEMA_VERSION } from '../compiled/config-file.js';
 import { createCompiledGatewayController } from '../compiled/controller.js';
 import { createCompiledGatewayDepsFromStore, createReviewedAuthenticationFromStore } from '../compiled/from-store.js';
 import { createCompiledConfigGateway } from '../compiled/node.js';
-import { identitySourcesFromEnv, workloadIdentityMinterFromEnv } from './identity-sources.js';
+import { identitySourcesFromEnv, workloadIdentityMinterFromEnv } from '../control-plane/identity-sources.js';
 import { startStandaloneServer, type StandaloneServer } from './standalone.js';
 
 const MASTER = 'workload-identity-master';
@@ -226,8 +226,8 @@ test('a principal beside a key pool serves only the workspaces the pool serves',
   try {
     const seen = (workspaceId?: string) => {
       const catalogue = controller.catalogue!(workspaceId);
-      return [catalogue.providers!.find(({ id }) => id === deployment.providerId)?.ready,
-        catalogue.reach!.some((model) => model.deploymentIds?.includes(deployment.deploymentId) === true && model.readyProviders.includes(deployment.providerId))];
+      return [catalogue.providers.find(({ id }) => id === deployment.providerId)?.ready,
+        catalogue.reach.some((model) => model.deploymentIds?.includes(deployment.deploymentId) === true && model.readyProviders.includes(deployment.providerId))];
     };
     assert.deepEqual(seen(), [true, true]);
     assert.deepEqual(seen(DEFAULT_WORKSPACE_ID), [true, true]);
@@ -287,7 +287,7 @@ test('a candidate refuses to sign when a principal is set or removed after it wa
   // Chosen as a pool key: a principal set before it signs refuses, and the pool key is not sent.
   const [pooled] = authentication.candidates!(identity, DEFAULT_WORKSPACE_ID).candidates;
   assert.equal(pooled?.candidateId, 'one');
-  const poolKey = pooled!.enabled ? pooled!.authorizer(operation) : assert.fail('enabled');
+  const poolKey = pooled.enabled ? pooled.authorizer(operation) : assert.fail('enabled');
   baseEnv.OPENAI_WORKLOAD_IDENTITY = principalJson('pod');
   await assert.rejects(sign(poolKey), refusal);
 
@@ -295,7 +295,7 @@ test('a candidate refuses to sign when a principal is set or removed after it wa
   const [principal] = authentication.candidates!(identity, DEFAULT_WORKSPACE_ID).candidates;
   assert.equal(principal?.candidateId, deployment.credentialResolverRef.reference);
   delete baseEnv.OPENAI_WORKLOAD_IDENTITY;
-  assert.throws(() => principal!.enabled && principal!.authorizer(operation), refusal);
+  assert.throws(() => principal.enabled && principal.authorizer(operation), refusal);
 
   // Chosen as the environment key a pool falls back to: its authorizer is built before the principal
   // is set, so only the check at signing stops the key.
@@ -307,7 +307,7 @@ test('a candidate refuses to sign when a principal is set or removed after it wa
     workloadIdentity: workloadIdentityMinterFromEnv(keyEnv, async () => { throw new Error('no exchange'); }, () => undefined)! }).compiled.ports.authentication;
   const [key] = fallback.candidates!(identity, DEFAULT_WORKSPACE_ID).candidates;
   assert.equal(key?.candidateId, `${deployment.credentialResolverRef.reference}:environment`);
-  const keyAuthorizer = key!.enabled ? key!.authorizer(operation) : assert.fail('enabled');
+  const keyAuthorizer = key.enabled ? key.authorizer(operation) : assert.fail('enabled');
   keyEnv.OPENAI_WORKLOAD_IDENTITY = principalJson('pod');
   await assert.rejects(sign(keyAuthorizer), refusal);
 });

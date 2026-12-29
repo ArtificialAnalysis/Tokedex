@@ -173,7 +173,7 @@ export function createInMemoryAuditJournal(options: InMemoryAuditJournalOptions 
         totalBytes,
         segments: entries.length > 0 ? 1 : 0,
         generation: 1,
-        oldestRecordedAt: typeof earliest?.record['recordedAt'] === 'string' ? (earliest.record['recordedAt'] as string) : null,
+        oldestRecordedAt: typeof earliest?.record['recordedAt'] === 'string' ? earliest.record['recordedAt'] : null,
       };
     },
     ownership() {

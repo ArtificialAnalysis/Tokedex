@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import type { CanonicalResponseRequest } from '@tokedex/core/ir';
-import type { CompiledGroupInventory, CompiledModelGroupInventory } from '../catalogue/compiled-groups.js';
+import type { CompiledGroupInventory, CompiledModelGroupInventory } from '../host/inventory-types.js';
 import type { CompiledEngine } from '../engine.js';
 import { DialectRoutePlan, type DialectBinding } from './dialect-bindings.js';
 import { routeableGroup, routeTarget, withRequestedFidelity } from './target.js';

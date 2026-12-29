@@ -1,6 +1,6 @@
 export * from './artifact-digests.js';
 export * from './canonical-json.js';
-export * from './compiler.js';
+export * from './compiler/index.js';
 export * from './model-metadata.js';
 export * from './address-routes.js';
 export * from './group-references.js';

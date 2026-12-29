@@ -67,8 +67,7 @@ export function normalizedXaiErrorBody(text: string): string {
 }
 
 async function xaiHttpError(res: Response, model: string, secrets: ReadonlyArray<string | undefined>): Promise<ProviderError> {
-  const text = await res.text().catch(() => '');
-  return httpError(new Response(normalizedXaiErrorBody(text), { status: res.status, headers: res.headers }), PROVIDER, model, secrets);
+  return httpError(res, PROVIDER, model, secrets, normalizedXaiErrorBody);
 }
 
 function ingressContext(request: CanonicalResponseRequest): XaiIngressContext {

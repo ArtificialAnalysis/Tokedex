@@ -21,7 +21,8 @@ import {
   decodeCohereResponse,
   encodeCohereRequest,
 } from './index.js';
-import { decodeCanonicalResponsesRequest, encodeCanonicalResponsesResponse } from '../responses/public-canonical.js';
+import { decodeCanonicalResponsesRequest } from '../responses/public/decode-request.js';
+import { encodeCanonicalResponsesResponse } from '../responses/public/encode-response.js';
 
 // Every model id, call id and credential below is invented.
 const MODEL = 'fixture-reasoner-1';
@@ -116,6 +117,7 @@ describe('Cohere v2 Chat request', () => {
 
   it('refuses controls Cohere has no carrier for', () => {
     assert.deepEqual(refusedPaths({ input: 'Hi', logprobs: { enabled: true } }), ['$.logprobs']);
+    assert.deepEqual(refusedPaths({ input: 'Hi', logprobs: { enabled: false } }), []);
     assert.deepEqual(refusedPaths({ input: 'Hi', user: 'end-user-1' }), ['$.user']);
     assert.deepEqual(refusedPaths({ input: 'Hi', logitBias: { '1': 2 } }), ['$.logitBias']);
     assert.deepEqual(refusedPaths({ input: 'Hi', candidateCount: 2 }), ['$.candidateCount']);
@@ -318,7 +320,7 @@ describe('Cohere v2 Chat stream', () => {
     assert.throws(() => streamed([STREAM[0]]), /before message-end/u);
     assert.throws(() => streamed([STREAM[0], STREAM[7], STREAM[13]]), /still open/u);
     assert.throws(() => streamed([STREAM[0], STREAM[13], STREAM[5]]), /after message-end/u);
-    assert.throws(() => streamed([STREAM[0], { type: 'mystery' }]), /unsupported Cohere stream event/u);
+    assert.throws(() => streamed([STREAM[0], { type: 'content-mystery' }]), /unsupported Cohere content event/u);
     // Two indexes carrying one provider call id.
     const again = { ...STREAM[7], index: 1 };
     assert.throws(() => streamed([STREAM[0], STREAM[7], STREAM[10], again]), /repeats a tool call id/u);

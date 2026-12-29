@@ -3,7 +3,7 @@ import { Agent, EnvHttpProxyAgent, fetch as undiciFetch } from 'undici';
 import { openAiCompatibleHost } from '@tokedex/openai-compatible';
 import { CompiledProviderConfigurationSchema } from '@tokedex/provider-configuration';
 import { resolveCompiledEndpoint } from '@tokedex/engine';
-import type { CompiledGatewayDeps } from '../compiled/app.js';
+import type { CompiledGatewayDeps } from '../compiled/app/gateway-inputs.js';
 
 /** Shared by all compiled candidates in one Node gateway lifetime. */
 export function createProviderTransport() {

@@ -323,6 +323,7 @@ export const anthropicContractFixtures: ContractFixtures = {
           name: 'city_info',
           description: 'Use this tool to emit a response that matches the provided JSON schema.',
           input_schema: structuredJsonSchema,
+          strict: true,
         },
       ],
       tool_choice: { type: 'tool', name: 'city_info', disable_parallel_tool_use: true },

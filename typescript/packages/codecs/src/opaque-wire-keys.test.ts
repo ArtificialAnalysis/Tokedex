@@ -8,13 +8,18 @@ import {
   type CanonicalStreamEvent,
   type ModelStreamEvent,
   type IngressRequestContext,
-  type InputItem,
   type ProviderIngressContext,
   type ProviderProfile,
 } from '@tokedex/core/ir';
-import { decodeResponsesEvent, decodeResponsesResponse, encodeResponsesRequest, OPENAI_RESPONSES_PROFILE } from './responses/canonical.js';
-import { encodeCanonicalResponsesEvent, encodeCanonicalResponsesResponse } from './responses/public-canonical.js';
-import { ANTHROPIC_MESSAGES_PROFILE, decodeAnthropicResponse, encodeAnthropicRequest } from './anthropic/canonical.js';
+import { decodeResponsesEvent } from './responses/provider/decode-event.js';
+import { decodeResponsesResponse } from './responses/provider/decode-response.js';
+import { encodeResponsesRequest } from './responses/provider/encode-request.js';
+import { OPENAI_RESPONSES_PROFILE } from './responses/provider/profile.js';
+import { encodeCanonicalResponsesEvent } from './responses/public/encode-event.js';
+import { encodeCanonicalResponsesResponse } from './responses/public/encode-response.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from './anthropic/provider/profile.js';
+import { decodeAnthropicResponse } from './anthropic/provider/decode-response.js';
+import { encodeAnthropicRequest } from './anthropic/provider/encode-request.js';
 import { createAnthropicPublicStreamProjector } from './anthropic/public-canonical.js';
 
 // Opaque payloads are whatever the provider sent: decoding must not rename
@@ -58,7 +63,7 @@ describe('opaque payloads keep their wire keys', () => {
   it('Responses: a replayed unmodelled item and unknown annotation reach the provider unrenamed', () => {
     const response = responsesResult().responses[0] as CanonicalResponse;
     const body = encodeResponsesRequest(
-      { model: 'gpt-test', input: response.output as readonly InputItem[] },
+      { model: 'gpt-test', input: response.output },
       providerEgressContext(OPENAI_RESPONSES_PROFILE, 'https://provider.test/v1/responses', undefined, fidelityDecision(OPENAI_RESPONSES_PROFILE, fidelityReport())),
     ) as unknown as { input: readonly unknown[] };
     const message = body.input[0] as { content: readonly { annotations: readonly unknown[] }[] };
@@ -76,6 +81,23 @@ describe('opaque payloads keep their wire keys', () => {
       const [encoded] = encodeCanonicalResponsesEvent(wrapped, RESPONSES_INGRESS);
       for (const [key, value] of Object.entries(raw)) assert.deepEqual((encoded as Record<string, unknown>)[key], value, `${raw.type}.${key}`);
       assert.equal(Object.keys(encoded as object).some((key) => /[A-Z]/u.test(key)), false, `${raw.type}: ${Object.keys(encoded as object).join()}`);
+    }
+  });
+
+  it('Anthropic: raw settings take wire names, but for the JSON the caller named', () => {
+    const named = { type: 'object', properties: { userName: { type: 'string' } } };
+    const raw = {
+      system: [{ type: 'image', source: { type: 'base64', mediaType: 'image/png' } }], thinking: { type: 'enabled', budgetTokens: 1024 },
+      tools: [{ name: 'lookup', inputSchema: named, inputExamples: [{ userName: 'a' }] }], outputConfig: { format: { type: 'json_schema', schema: named } },
+    };
+    const wire = {
+      system: [{ type: 'image', source: { type: 'base64', media_type: 'image/png' } }], thinking: { type: 'enabled', budget_tokens: 1024 },
+      tools: [{ name: 'lookup', input_schema: named, input_examples: [{ userName: 'a' }] }], output_config: { format: { type: 'json_schema', schema: named } },
+    };
+    const context = providerEgressContext(ANTHROPIC_MESSAGES_PROFILE, 'https://provider.test/v1/messages', undefined, fidelityDecision(ANTHROPIC_MESSAGES_PROFILE, fidelityReport()), 64);
+    for (const fields of [{ extensions: { 'anthropic.messages': raw } }, { providerOptions: { other: { anthropic: raw } } }]) {
+      const { model: _model, messages: _messages, max_tokens: _limit, ...sent } = { ...encodeAnthropicRequest({ model: 'claude-test', input: 'Hi', ...fields }, context) };
+      assert.deepEqual(sent, wire);
     }
   });
 
@@ -105,7 +127,7 @@ describe('opaque payloads keep their wire keys', () => {
     assert.deepEqual(deltas.map((data) => data?.delta?.citation), [citation]);
 
     const body = encodeAnthropicRequest(
-      { model: 'claude-test', input: [{ type: 'message', role: 'user', content: 'q' }, message as InputItem] },
+      { model: 'claude-test', input: [{ type: 'message', role: 'user', content: 'q' }, message] },
       providerEgressContext(ANTHROPIC_MESSAGES_PROFILE, 'https://provider.test/v1/messages', undefined, fidelityDecision(ANTHROPIC_MESSAGES_PROFILE, fidelityReport()), 128_000),
     ) as unknown as { messages: readonly { content: readonly Record<string, unknown>[] }[] };
     assert.deepEqual(body.messages[1]?.content[0]?.['citations'], [citation]);

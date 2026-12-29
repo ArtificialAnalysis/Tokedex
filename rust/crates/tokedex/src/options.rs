@@ -27,6 +27,12 @@ pub struct RequestOptions {
     pub admit_fidelity: Option<FidelityAdmission>,
     /// Observe each candidate's decision before dispatch.
     pub on_fidelity_decision: Option<FidelityObserver>,
+    /// In embedded mode, receives the final report when a buffered reply lost
+    /// something or the provider's answer was unusual. It can hold only a note,
+    /// so check `degradations` before you treat it as a loss. A stream carries
+    /// the report on its final event or error. Only a Gemini stream has no field
+    /// for it, so its report comes here too.
+    pub on_response_projection_report: Option<FidelityObserver>,
     /// The providers allowed to serve the call, such as `["fireworks"]`. This
     /// replaces the Router's default list. Catalogue routes keep their own
     /// ordering, and unlisted models in embedded mode use this list's order.
@@ -134,6 +140,10 @@ impl std::fmt::Debug for RequestOptions {
             .field("fidelity", &self.fidelity)
             .field("admit_fidelity", &self.admit_fidelity.is_some())
             .field("on_fidelity_decision", &self.on_fidelity_decision.is_some())
+            .field(
+                "on_response_projection_report",
+                &self.on_response_projection_report.is_some(),
+            )
             .field("providers", &self.providers)
             .field("provider_order", &self.provider_order)
             .field("on_served", &self.on_served.is_some())
@@ -149,6 +159,7 @@ impl From<RequestContext> for RequestOptions {
             fidelity: context.fidelity,
             admit_fidelity: context.admit_fidelity,
             on_fidelity_decision: context.on_fidelity_decision,
+            on_response_projection_report: None,
             providers: None,
             provider_order: None,
             on_served: None,

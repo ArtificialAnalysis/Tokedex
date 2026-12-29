@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import json
-from types import SimpleNamespace
 
 import httpx2
 import pytest
+from tests.conftest import CallClock
 
 from tokedex import stream_tools
 from tokedex.core import CancelToken
@@ -16,16 +16,14 @@ from tokedex.sdk import AsyncRouter, Router, RouterCustomModel
 @pytest.mark.parametrize("cancelled", [False, True])
 @pytest.mark.parametrize("synchronous", [False, True])
 async def test_run_stream_timeout_starts_on_first_read(
-    synchronous: bool, cancelled: bool, monkeypatch: pytest.MonkeyPatch
+    synchronous: bool, cancelled: bool, call_clock: CallClock
 ) -> None:
-    clock = [0.0]
-    monkeypatch.setattr("tokedex.engine.runtime.time", SimpleNamespace(monotonic=lambda: clock[0]))
     requests: list[httpx2.Request] = []
     cancel = CancelToken()
 
     def before_read() -> None:
         assert not requests
-        clock[0] = 2.0
+        call_clock.advance(2.0)
         if cancelled:
             cancel.abort()
 

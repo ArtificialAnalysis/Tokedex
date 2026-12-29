@@ -1,4 +1,4 @@
-//! Private synthetic custody fixture; production authority admission is unchanged.
+//! Chat wire selection and replay custody across compiled implementations.
 use crate::config::{CallOptions, EngineOptions};
 use crate::engine::CompiledEngine;
 use crate::error::EngineError;
@@ -23,8 +23,135 @@ impl HttpTransport for Replay {
         self.0.lock().unwrap().push(request);
         Ok(HttpResponse::bytes(
             200,
-            json!({"id":"fixture","choices":[{"index":0,"message":{"role":"assistant","content":"done"},"finish_reason":"stop"}]}).to_string(),
+            json!({"id":"fixture","choices":[{"index":0,"message":{"role":"assistant","content":"done"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}).to_string(),
         ))
+    }
+}
+
+#[tokio::test]
+async fn bedrock_chat_uses_the_selected_apis_instruction_role_and_reasoning_replay_field() {
+    let replay = Arc::new(Replay::default());
+    let engine = CompiledEngine::new(EngineOptions {
+        credentials: Some(Arc::new(|name| match name {
+            "AWS_BEDROCK_REGION" => Some("us-east-1".into()),
+            "AWS_BEDROCK_ACCESS_KEY_ID" => Some("FIXTUREACCESS".into()),
+            "AWS_BEDROCK_SECRET_ACCESS_KEY" => Some("fixture-secret".into()),
+            _ => None,
+        })),
+        transport: Some(replay.clone()),
+        ..Default::default()
+    })
+    .unwrap();
+    let catalogue = &engine.inner.catalogue;
+    for (implementation, role, field, origin) in [
+        (
+            "amazon-bedrock-runtime.chat-completions",
+            "developer",
+            "reasoning_content",
+            "https://bedrock-runtime.us-east-1.amazonaws.com/openai",
+        ),
+        (
+            "amazon-bedrock.openai-compatible",
+            "system",
+            "reasoning",
+            "https://bedrock-mantle.us-east-1.api.aws",
+        ),
+    ] {
+        for (client, fidelity) in [
+            ("openai.responses", "strict"),
+            ("anthropic.messages", "best_effort"),
+            ("openai.chat-completions", "best_effort"),
+        ] {
+            let group = catalogue.compiled()["deploymentGroups"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|group| {
+                    group["clientDialectId"] == client
+                        && group["enabled"] == true
+                        && group["capabilities"]
+                            .as_array()
+                            .unwrap()
+                            .contains(&json!("tools.function-roundtrip"))
+                        && group["deploymentIds"].as_array().unwrap().iter().any(|id| {
+                            catalogue.deployment(id.as_str().unwrap()).is_some_and(|d| {
+                                d["enabled"] == true
+                                    && d["trustedImplementationId"] == implementation
+                            })
+                        })
+                })
+                .unwrap_or_else(|| panic!("no {implementation} serving {client}"));
+            let mut request = json!({
+                "model": group["publicModelId"], "instructions": "Be brief.", "fidelity": fidelity,
+                "input":[
+                    {"type":"message","role":"user","content":"Look it up."},
+                    {"type":"reasoning","assistantMessageId":"a","content":[{"type":"reasoning_text","text":"thought"}],"summary":[]},
+                    {"type":"function_call","assistantMessageId":"a","callId":"call-fixture","callIdSource":"provider","name":"lookup","arguments":"{}"},
+                    {"type":"function_call_output","callId":"call-fixture","output":"found"}
+                ],
+                "tools":[{"type":"function","name":"lookup","parameters":{"type":"object","properties":{}}}]
+            });
+            let options = CallOptions {
+                client_dialect: Some(client.into()),
+                providers: Some(vec!["amazon-bedrock".into()]),
+                ..Default::default()
+            };
+            engine
+                .respond(
+                    CanonicalResponseRequest::from_value(request.clone()).unwrap(),
+                    options.clone(),
+                    false,
+                )
+                .await
+                .unwrap();
+            let requests = std::mem::take(&mut *replay.0.lock().unwrap());
+            assert_eq!(requests.len(), 1);
+            let sent = &requests[0];
+            assert_eq!(sent.url, format!("{origin}/v1/chat/completions"));
+            let messages = &sent.body["messages"];
+            assert_eq!(messages[0]["role"], role, "{implementation} on {client}");
+            assert_eq!(
+                messages[2][field], "thought",
+                "{implementation} on {client}"
+            );
+            for other in ["reasoning", "reasoning_content"] {
+                if other != field {
+                    assert!(
+                        messages[2].get(other).is_none(),
+                        "{implementation} on {client}"
+                    );
+                }
+            }
+            assert_eq!(messages[2]["tool_calls"][0]["id"], "call-fixture");
+            if client == "openai.responses" {
+                // Only the compatible binding can replay a plain-reasoning envelope.
+                request["include"] = json!(["reasoning.encrypted_content"]);
+                request["input"][1]["encryptedContent"] =
+                    json!("tokedex.plain-reasoning.v1:dGhvdWdodA==");
+                let result = engine
+                    .respond(
+                        CanonicalResponseRequest::from_value(request).unwrap(),
+                        options,
+                        false,
+                    )
+                    .await;
+                let requests = std::mem::take(&mut *replay.0.lock().unwrap());
+                if implementation == "amazon-bedrock.openai-compatible" {
+                    result.unwrap();
+                    assert_eq!(requests.len(), 1);
+                    assert_eq!(requests[0].body["messages"][2][field], "thought");
+                } else {
+                    let Err(EngineError::Router(error)) = result else {
+                        panic!("Runtime must refuse the compatible host's replay envelope");
+                    };
+                    let RouterError::FidelityError(error) = *error else {
+                        panic!("expected fidelity diagnostics")
+                    };
+                    assert_eq!(error.issues[0].path, "$.input[1]");
+                    assert!(requests.is_empty());
+                }
+            }
+        }
     }
 }
 

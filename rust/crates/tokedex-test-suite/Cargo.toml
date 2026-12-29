@@ -7,6 +7,9 @@ license.workspace = true
 repository.workspace = true
 description = "Provider contract-test harness for Tokedex."
 
+[lints]
+workspace = true
+
 [dependencies]
 tokedex-core = { workspace = true }
 serde = { workspace = true }

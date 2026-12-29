@@ -2,10 +2,12 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 
 import type { ProviderIngressContext } from '@tokedex/core/ir';
-import { encodeCompiledAnthropicResponse } from './anthropic/compiled-native.js';
+import { encodeCompiledAnthropicResponse } from './anthropic/native/encode-response.js';
 import { createAnthropicPublicStreamProjector } from './anthropic/public-canonical.js';
 import { validateAnthropicStreamEvent } from './anthropic/stream-validation.js';
-import { createResponsesStreamDecoder, decodeResponsesResponse, OPENAI_RESPONSES_PROFILE } from './responses/canonical.js';
+import { createResponsesStreamDecoder } from './responses/provider/stream-decoder.js';
+import { decodeResponsesResponse } from './responses/provider/decode-response.js';
+import { OPENAI_RESPONSES_PROFILE } from './responses/provider/profile.js';
 
 const TEXT = 'I will read the file first.';
 const ARGUMENTS = '{"path":"a.ts"}';

@@ -1,5 +1,6 @@
 import { SensitiveValueError } from './errors.js';
-import type { SensitiveReference, SensitiveValueRegistry } from './types.js';
+import type { SensitiveReference } from './values.js';
+import type { SensitiveValueRegistry } from './ingress.js';
 
 const sensitiveReferenceBrand: unique symbol = Symbol('tokedex.sensitive-reference');
 

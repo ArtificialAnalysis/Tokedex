@@ -1,8 +1,7 @@
 // Parity cases: the gateway reference driver
 // evaluates these against the installed catalogue and writes each entry to
 // conformance/parity/cases as language-neutral JSON.
-/* eslint-disable @typescript-eslint/no-explicit-any -- cases are built and edited as plain JSON */
-import { nativeFixture, nativeResources } from './upstream.fixtures.js';
+import { nativeFixture, nativeResources, nativeToolFixture } from './upstream.fixtures.js';
 import type { NativeData } from './authority.fixtures.js';
 
 /** Compare the gateway's admission and the actual provider payload for replayed conversation turns. */
@@ -33,7 +32,7 @@ export function nativeRequestHistoryCases({ cells }: NativeData): any[] {
     }
     add(chat, upstream, 'named assistant history', { messages: [
       { role: 'system', name: 'manager', content: 'Intro' }, ...history({ role: 'assistant', name: 'writer', content: 'Okay' }),
-    ] }, upstream === 'chat' ? undefined : '$.messages');
+    ] });
     add(chat, upstream, 'unsigned reasoning echo', { messages: history({
       role: 'assistant', content: 'Okay', reasoning_content: 'I checked.',
     }) });
@@ -65,6 +64,21 @@ export function nativeRequestHistoryCases({ cells }: NativeData): any[] {
   const strict = add(responses, 'messages', 'strict custom tool history', { input }, '$.input[1]');
   strict.nativeHeaders = { 'x-tokedex-fidelity-policy': 'strict' };
   strict.fidelity = 'strict';
+  const instructions = { input: [input[0]], instructions: input.slice(1) };
+  add(responses, 'messages', 'custom tool history in instructions', instructions);
+  add(responses, 'messages', 'best effort custom tool history in instructions', instructions).nativeHeaders = { 'x-tokedex-fidelity-policy': 'best_effort' };
+  add(responses, 'chat', 'custom tool history in instructions', instructions);
+  const strictInstructions = add(responses, 'messages', 'strict custom tool history in instructions', instructions, '$.instructions[0]');
+  strictInstructions.nativeHeaders = { 'x-tokedex-fidelity-policy': 'strict' };
+  strictInstructions.fidelity = 'strict';
+  const reused = [{ ...input[1], name: 'lookup' }, input[2]];
+  const lookup = { tools: [{ type: 'function', name: 'lookup', parameters: { type: 'object', properties: { key: { type: 'string' } } } }] };
+  add(responses, 'chat', 'function named like an earlier custom tool', { ...lookup, input: [input[0], ...reused] }, '$.input');
+  add(responses, 'chat', 'function named like an earlier custom tool in instructions', { ...lookup, input: [input[0]], instructions: reused }, '$.input');
+  for (const upstream of ['messages', 'google']) {
+    const entry = add(responses, upstream, 'function named like an earlier custom tool', { ...lookup, input: [input[0], ...reused, user('Again')] });
+    entry.fixtures = [nativeToolFixture(entry.cell, false)];
+  }
   for (const [label, metadata] of <any[]>[['direct', { caller: { type: 'direct' }, toolset_name: null }],
     ['programmatic', { caller: { type: 'code_execution_20250825', tool_id: 'srv_fixture' } }], ['named toolset', { toolset_name: 'fixture' }]]) {
     const entry = add(messages, 'messages', label + ' tool use', {
@@ -81,11 +95,13 @@ export function nativeRequestHistoryCases({ cells }: NativeData): any[] {
     input: history({ type: 'reasoning', id: 'rs_fixture', summary: [{ type: 'summary_text', text: 'detail' }] }),
   });
   replay.fixtures[0].json.candidates[0].content.parts.unshift({ text: 'a thought', thought: true });
-  // Dropping another provider's reasoning needs the caller's permission.
+  // The reviewed omission is unavailable under strict.
   replay.nativeHeaders = { 'x-tokedex-fidelity-policy': 'best_effort' };
-  add(responses, 'google', 'reasoning summary without encrypted state under the default policy', {
+  const exact = add(responses, 'google', 'reasoning summary without encrypted state under strict', {
     input: history({ type: 'reasoning', id: 'rs_fixture', summary: [{ type: 'summary_text', text: 'detail' }] }),
   }, '$.input[1].providerState');
+  exact.nativeHeaders = { 'x-tokedex-fidelity-policy': 'strict' };
+  exact.fidelity = 'strict';
   add(responses, 'google', 'router-owned reasoning summary without provider state', {
     input: history({ type: 'reasoning', id: 'rs_tokedex_0123456789abcdef0123456789abcdef', summary: [{ type: 'summary_text', text: 'detail' }] }),
   }, '$.input[1].summary');

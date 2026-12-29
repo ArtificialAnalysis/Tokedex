@@ -1,5 +1,5 @@
 import type { AssistantMessage, ChatDelta, ChatResponse, FinishReason, ToolCall, Usage } from '../types.js';
-import type { FidelityDecision } from '../ir/types.js';
+import type { FidelityDecision } from '../ir/fidelity-types.js';
 import { type AccumulatingToolCall, materializeToolCall, newAccumulatingToolCall } from './chunk-extractor.js';
 
 // Per-delta state machine that folds `ChatDelta` values into a

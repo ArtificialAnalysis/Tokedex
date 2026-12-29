@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { agenticCells, orderedCells, orderedQualificationAuthority, pinnedCells, recordedOrderAuthority, singletonQualificationAuthority, qualificationAuthority } from './authority.mjs';
+import { REPLAY_TIME_MS, agenticCells, orderedCells, orderedQualificationAuthority, pinnedCells, recordedOrderAuthority, singletonQualificationAuthority, qualificationAuthority } from './authority.mjs';
 import { cellId } from './live-cell.mjs';
 import { consume } from './parity.mjs';
 import { nativeFixture, responseText, streamText } from './fixtures.mjs';
@@ -53,7 +53,7 @@ test('a model several providers serve gets one pinned cell per provider on each 
 
 test('a model several providers serve gets an ordered cell for its catalogue order and one for the reversed caller order', async () => {
   const { authority, cells } = await qualificationAuthority();
-  const ordered = orderedCells(authority, cells);
+  const ordered = orderedCells(authority, cells, 0);
   const deployment = (id) => authority.deployments.find((candidate) => candidate.deploymentId === id);
   const membersOf = (group) => group.deploymentIds.map(deployment).filter((member) => member?.enabled);
   const models = new Set(authority.deploymentGroups.filter((group) => group.enabled && group.addressable !== false && !group.publicModelId.startsWith('sdk-qualification-')
@@ -89,11 +89,24 @@ test('a model several providers serve gets an ordered cell for its catalogue ord
   }
 });
 
+test('ordered cells follow the retirement window and reverse the effective order', () => {
+  const deployments = ['a', 'b', 'c'].map((id) => ({ deploymentId: id, providerId: id, enabled: true,
+    ...(id === 'a' ? { deprecatedAt: '2027-01-22' } : {}) }));
+  const cells = deployments.map((row) => ({ ...row, dialect: 'chat' }));
+  const authority = { deployments, deploymentGroups: [{ groupId: 'example', publicModelId: 'example/model', clientDialectId: 'chat',
+    routingStrategy: { routingStrategyId: 'routing.ordered.v1' }, enabled: true, deploymentIds: ['a', 'b', 'c'] }] };
+  const boundary = Date.UTC(2027, 0, 8);
+  assert.deepEqual(orderedCells(authority, cells, boundary - 1).map((cell) => cell.deploymentId), ['a', 'c']);
+  const [current, reversed] = orderedCells(authority, cells, boundary);
+  assert.equal(current.deploymentId, 'b');
+  assert.deepEqual(reversed.order.providers, ['a', 'c', 'b']);
+});
+
 test('a recorded member order is restored over the catalogue order, and an order of other members is refused', async () => {
   const { authority, cells } = await qualificationAuthority();
   // A Group takes its continuation domain from its first member, so only hosts that share one can be reordered.
   const domain = new Map(cells.map((candidate) => [candidate.deploymentId, candidate.continuationDomainId]));
-  const group = orderedCells(authority, cells).map((cell) => authority.deploymentGroups.find((candidate) => candidate.groupId === cell.order.groupId))
+  const group = orderedCells(authority, cells, REPLAY_TIME_MS).map((cell) => authority.deploymentGroups.find((candidate) => candidate.groupId === cell.order.groupId))
     .find((candidate) => new Set(candidate.deploymentIds.map((id) => domain.get(id))).size === 1);
   assert.ok(group, 'a multi-provider Group whose hosts share a continuation domain');
   const recorded = [...group.deploymentIds].reverse();

@@ -47,8 +47,8 @@ import { localLlmContractFixtures } from '../../providers/openai-compatible/src/
 import { openAiCompatibleHost } from '../../providers/openai-compatible/src/hosts.js';
 import { bedrockConverseContractFixtures } from '../../providers/bedrock/src/contract.fixtures.js';
 import { TENANT_SLOT_CASES } from '../../provider-configuration/src/tenant-slots.fixtures.js';
-import { PROVIDER_ID_LIST_CASES, PROVIDER_ID_LIST_HEADERS, PROVIDER_ORDER_CASES } from '../../engine/src/provider-order.fixtures.js';
-import { FOLLOW_UP_RETRY_CASES, FOLLOW_UP_TURN_CASES } from '../../engine/src/catalogue/follow-up-retry.fixtures.js';
+import { PROVIDER_ID_LIST_CASES, PROVIDER_ID_LIST_HEADERS, PROVIDER_ORDER_CASES } from '../../engine/src/groups/provider-order.fixtures.js';
+import { FOLLOW_UP_RETRY_CASES, FOLLOW_UP_TURN_CASES } from '../../engine/src/routing/follow-up-retry.fixtures.js';
 import { RETRY_AFTER_DATE_CASES, RETRY_AFTER_DELAY_CASES, RETRY_AFTER_MS_CASES, RETRY_AFTER_NOW, RETRY_AFTER_REFUSED_CASES } from '../../core/src/provider-utils/retry-after.fixtures.js';
 import { workloadIdentityBindings } from '../../provider-configuration/src/auth-profiles.js';
 import { WORKLOAD_IDENTITY_PRINCIPAL_CASES, WORKLOAD_IDENTITY_SCRIPTS, WORKLOAD_IDENTITY_VECTOR_NOTE } from '../../core/src/provider-utils/workload-identity.fixtures.js';
@@ -64,10 +64,8 @@ import { encodeResponse as encodeResponsesResponse } from '../../codecs/src/resp
 import { decodeRequest as decodeResponsesRequest } from '../../codecs/src/responses/decode-request.js';
 import { encodeResponse as encodeAnthropicResponse } from '../../codecs/src/anthropic/encode.js';
 import { decodeRequest as decodeAnthropicRequest } from '../../codecs/src/anthropic/decode-request.js';
-import {
-  encodeGeminiRequest,
-  GEMINI_PROFILE,
-} from '../../codecs/src/google/canonical.js';
+import { encodeGeminiRequest } from '../../codecs/src/google/provider/encode-request.js';
+import { GEMINI_PROFILE } from '../../codecs/src/google/provider/profile.js';
 import {
   assertCanonicalResponseRequest,
   FidelityError,
@@ -130,9 +128,9 @@ import type {
   TraceDetail,
   TraceListResponse,
   UsageRollupResponse,
-} from '../../gateway-dashboard/src/observability-dto.js';
+} from '../../ports/src/observability-dto.js';
 import { ERROR_FIELD_MAX_LENGTH, sanitizeErrorField } from '../../gateway-dashboard/src/observability-serialize.js';
-// OBS0 control-event contract: type-only envelope (so the golden is type-checked
+// Control-event contract: type-only envelope (so the golden is type-checked
 // against the shipped contract) + the canonical enum arrays (single source of
 // truth for both the generated JSON Schema and the vectors — no drift).
 import type { ControlChangeCompletedData, ControlEvent, ControlStatus } from '../../gateway-dashboard/src/control-events-dto.js';
@@ -1656,7 +1654,7 @@ function exportObservabilityReadDtoGolden(): void {
       '"capture off" signal), while the bounded SpanError structured fields and requestSummary are ' +
       'always present. Generated from the TypeScript canonical contract in ' +
       'packages/_test-suite/src/export-conformance.ts (typed against ' +
-      'packages/gateway-dashboard/src/observability-dto.ts).',
+      'packages/ports/src/observability-dto.ts).',
     apiVersion: 'v1',
     listEnvelope: { object: 'list', pageKeys: ['next', 'hasMore', 'limit'] },
     errorFieldMaxLength: ERROR_FIELD_MAX_LENGTH,
@@ -2102,7 +2100,7 @@ function exportOpenAiChatContentPartVectors(): { success: number; error: number 
   return { success: successCases.length, error: errorCases.length };
 }
 
-// ── Control-event contract (OBS0) ───────────────────────────────────────────
+// ── Control-event contract ──────────────────────────────────────────────────
 // Emits the language-neutral JSON Schema (conformance/schemas/ts-compiled/control-events/)
 // and golden valid/invalid vectors (conformance/vectors/ts-compiled/control-events/). The
 // schema's enums are BUILT from the shipped const arrays, so schema ⇄ TS can

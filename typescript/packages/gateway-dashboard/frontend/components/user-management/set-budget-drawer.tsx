@@ -33,6 +33,7 @@ import { BudgetAmountInput } from './budget-field.js';
 import { ConfirmDialog } from './confirm-dialog.js';
 import { CopyAsCurl } from './copy-as-curl.js';
 import { useCatalogueModels, useRequiredUserManagement } from './features.js';
+import { useDraft } from './use-draft.js';
 import { useAction } from './use-loaded.js';
 import { BUDGET_ANCHOR } from './workspaces/policy.js';
 
@@ -75,6 +76,20 @@ function settingsHref(scopeId: string): string {
   return `${scopedHref('/settings/', scopeId)}#${BUDGET_ANCHOR}`;
 }
 
+/** What a budget says beside its target and window: the drawer's fields. */
+interface BudgetTerms {
+  readonly limit: string;
+  readonly onLimit: 'refuse' | 'alert';
+  readonly thresholds: readonly number[];
+  readonly recipients: readonly BudgetAlertRecipient[];
+}
+
+const NEW_BUDGET_TERMS: BudgetTerms = { limit: '', onLimit: 'refuse', thresholds: NEW_BUDGET_THRESHOLDS, recipients: NEW_BUDGET_RECIPIENTS };
+
+function budgetTerms(budget: BudgetView): BudgetTerms {
+  return { limit: budget.limit === null ? '' : String(Number(budget.limit.amount)), onLimit: budget.onLimit, thresholds: budget.alertThresholds, recipients: budget.alertRecipients };
+}
+
 export function SetBudgetDrawer({ place, scopeId, workspaces, budgets, opening, onClose, onSaved }: {
   place: BudgetPlace;
   /** The selector's id for this place, for the Settings links. */
@@ -100,23 +115,17 @@ export function SetBudgetDrawer({ place, scopeId, workspaces, budgets, opening, 
   );
   const [query, setQuery] = useState('');
   const [window, setWindow] = useState<BudgetWindow>(editing?.window ?? 'month');
-  const [limit, setLimit] = useState(editing?.limit === null || editing === null ? '' : String(Number(editing.limit.amount)));
-  const [onLimit, setOnLimit] = useState<'refuse' | 'alert'>(editing?.onLimit ?? 'refuse');
-  const [thresholds, setThresholds] = useState<readonly number[]>(editing?.alertThresholds ?? NEW_BUDGET_THRESHOLDS);
-  const [recipients, setRecipients] = useState<readonly BudgetAlertRecipient[]>(editing?.alertRecipients ?? NEW_BUDGET_RECIPIENTS);
   const [removing, setRemoving] = useState(false);
   const choice = choices.find((entry) => entry.level === level) ?? null;
   const drawerLevel = level === 'person' || level === 'key' || level === 'model' ? level : null;
 
   // The target's budget in the chosen window, when it has one: the drawer then changes it.
   const found = editing ?? (drawerLevel === null || target === null ? null : budgetOn(budgets, drawerLevel, target.id, drawerLevel === 'key' ? null : place.workspaceId, window));
-  useEffect(() => {
-    if (found === null || found === editing) return;
-    setLimit(found.limit === null ? '' : String(Number(found.limit.amount)));
-    setOnLimit(found.onLimit);
-    setThresholds(found.alertThresholds);
-    setRecipients(found.alertRecipients);
-  }, [found?.id]);
+  // Budgets can be read after the drawer opens: the one found then fills what the person has not.
+  const terms = useDraft(useMemo(() => found && budgetTerms(found), [found?.id]), { start: editing === null ? NEW_BUDGET_TERMS : budgetTerms(editing) });
+  const { limit, onLimit, thresholds, recipients } = terms.value ?? NEW_BUDGET_TERMS;
+  /** Another target or window has a budget of its own, whose terms replace those shown; with none, those shown stay. */
+  const chooseAnother = () => terms.saved({ limit, onLimit, thresholds, recipients });
 
   const options = useOptions(drawerLevel, place.workspaceId, choice?.via === 'drawer' && target === null);
   const picked = options?.find((option) => option.id === target?.id) ?? null;
@@ -189,6 +198,7 @@ export function SetBudgetDrawer({ place, scopeId, workspaces, budgets, opening, 
                     name={`${id}-level`}
                     checked={level === entry.level}
                     onChange={() => {
+                      chooseAnother();
                       setLevel(entry.level);
                       setTarget(null);
                       setQuery('');
@@ -237,7 +247,10 @@ export function SetBudgetDrawer({ place, scopeId, workspaces, budgets, opening, 
                     const has = budgetOn(budgets, drawerLevel, option.id, drawerLevel === 'key' ? null : place.workspaceId);
                     return (
                       <li key={option.id}>
-                        <button type="button" className="pick-option" onClick={() => setTarget({ id: option.id, name: option.name })}>
+                        <button type="button" className="pick-option" onClick={() => {
+                          chooseAnother();
+                          setTarget({ id: option.id, name: option.name });
+                        }}>
                           <span className={option.mono ? 'mono row-strong' : 'row-strong'}>{option.name}</span>
                           <span className="field-hint">{[option.detail, has === null ? '' : `Budget ${budgetLimitText(has)}`].filter((part) => part !== '').join(' · ')}</span>
                         </button>
@@ -259,8 +272,11 @@ export function SetBudgetDrawer({ place, scopeId, workspaces, budgets, opening, 
               Limit (USD)
             </label>
             <span className="row budget-pair">
-              <BudgetAmountInput id={`${id}-limit`} placeholder="e.g. 50" value={limit} aria-invalid={limit.trim() !== '' && typedLimit === null} onChange={(event) => setLimit(event.target.value)} />
-              <select className="input input-narrow" aria-label="Window" value={window} disabled={found !== null && editing !== null} onChange={(event) => setWindow(BUDGET_WINDOWS.find((entry) => entry === event.target.value) ?? 'month')}>
+              <BudgetAmountInput id={`${id}-limit`} placeholder="e.g. 50" value={limit} aria-invalid={limit.trim() !== '' && typedLimit === null} onChange={(event) => terms.change({ limit: event.target.value })} />
+              <select className="input input-narrow" aria-label="Window" value={window} disabled={found !== null && editing !== null} onChange={(event) => {
+                chooseAnother();
+                setWindow(BUDGET_WINDOWS.find((entry) => entry === event.target.value) ?? 'month');
+              }}>
                 {WINDOW_CHOICES.map(([value, text]) => (
                   <option key={value} value={value}>
                     {text}
@@ -275,14 +291,14 @@ export function SetBudgetDrawer({ place, scopeId, workspaces, budgets, opening, 
             <legend className="field-label">When it is used up</legend>
             <div className="choice-cards" role="radiogroup" aria-label="When it is used up">
               <label className="choice-card">
-                <input type="radio" name={`${id}-on-limit`} checked={onLimit === 'refuse'} onChange={() => setOnLimit('refuse')} />
+                <input type="radio" name={`${id}-on-limit`} checked={onLimit === 'refuse'} onChange={() => terms.change({ onLimit: 'refuse' })} />
                 <span>
                   <strong>Refuse new requests</strong>
                   <span className="field-hint">{REFUSE_HINT[draft.level]}</span>
                 </span>
               </label>
               <label className="choice-card">
-                <input type="radio" name={`${id}-on-limit`} checked={onLimit === 'alert'} onChange={() => setOnLimit('alert')} />
+                <input type="radio" name={`${id}-on-limit`} checked={onLimit === 'alert'} onChange={() => terms.change({ onLimit: 'alert' })} />
                 <span>
                   <strong>Only alert</strong>
                   <span className="field-hint">Requests keep going; the alerts below still go out.</span>
@@ -300,7 +316,7 @@ export function SetBudgetDrawer({ place, scopeId, workspaces, budgets, opening, 
                   type="button"
                   className="chip-choice chip"
                   aria-pressed={thresholds.includes(threshold)}
-                  onClick={() => setThresholds(thresholds.includes(threshold) ? thresholds.filter((entry) => entry !== threshold) : [...thresholds, threshold].sort((left, right) => left - right))}
+                  onClick={() => terms.change({ thresholds: thresholds.includes(threshold) ? thresholds.filter((entry) => entry !== threshold) : [...thresholds, threshold].sort((left, right) => left - right) })}
                 >
                   {threshold}%
                 </button>
@@ -316,7 +332,7 @@ export function SetBudgetDrawer({ place, scopeId, workspaces, budgets, opening, 
                   <input
                     type="checkbox"
                     checked={told.includes(choice.recipient)}
-                    onChange={() => setRecipients(told.includes(choice.recipient) ? told.filter((entry) => entry !== choice.recipient) : [...told, choice.recipient])}
+                    onChange={() => terms.change({ recipients: told.includes(choice.recipient) ? told.filter((entry) => entry !== choice.recipient) : [...told, choice.recipient] })}
                   />
                   {choice.label}
                 </label>

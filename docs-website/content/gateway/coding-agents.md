@@ -19,13 +19,17 @@ You need: the agent, and an API key that can call the model or a role that can c
 
 ## Supported agents
 
-Claude Code, Codex, Copilot, Cursor, OpenCode, Pi, Grok Build, Kimi Code, Mistral Vibe, DeepSeek Harness, Mirror and Cline. **Model** lists the models your key can call that have a setup guide for the selected agent. For a standard setup, choose a model that can decide when to call a tool on an API your agent uses. If your key has no compatible model, choose another agent or ask for access to a model with automatic tool selection. For Claude Code, choose a model Anthropic serves. An OpenAI model can stop Claude Code when it [compacts its context](#claude-code-compaction-on-openai-models).
+Claude Code, Codex, Copilot, Cursor, OpenCode, Pi, Grok Build, Kimi Code, Mistral Vibe, DeepSeek Harness, Mirror, Cline and Stirrup.
+
+**Model** lists the models your key can call that have a setup guide for the selected agent. For a standard setup, choose a model that can decide when to call a tool on an API your agent uses. If your key has no compatible model, choose another agent or ask for access to a model with automatic tool selection. For Claude Code, choose a model Anthropic serves. An OpenAI model can stop Claude Code when it [compacts its context](#claude-code-compaction-on-openai-models).
 
 A key made on **Home** is your Quick start key: it calls every model you may use and expires after 30 days. Keep it for your own computer. For an agent anywhere else, such as a shared machine, create a key from the **Coding agent** template under **API keys**: it defaults to 30 days and a $500 monthly budget. Workspace policy or the end of your access can make either key expire sooner.
 
 The budget stops new requests once it is spent, but requests already running can take spend past it ([when a budget is used up](/gateway/budgets#when-a-budget-is-used-up)).
 
-For another API key, open the key in **API keys** and choose its **Connect** tab, where the last five agents are under **More tools**. Export your saved copy of that key as `TOKEDEX_API_KEY`.
+For another API key, open the key in **API keys** and choose its **Connect** tab. Choose **More tools** to see the remaining agents. Export your saved copy of that key as `TOKEDEX_API_KEY`.
+
+For **Stirrup**, save the generated Python module as `tokedex_client.py` beside your agent. Use `from tokedex_client import client` and pass `client=client` to your `Agent` with your existing tools. The module reads `TOKEDEX_API_KEY` from the environment and uses OpenAI Responses or OpenAI Chat Completions for your model.
 
 ## Setup prompt
 
@@ -51,7 +55,7 @@ Give each computer you run an agent on its own key. Observability and the spend 
 
 ## Choose a fidelity policy
 
-For Codex and Claude Code, the dashboard sets `x-tokedex-fidelity-policy` to `best_effort` when the selected model offers it. If you leave the header out, the model's [default policy](/gateway/models#check-feature-support) applies.
+All coding agents use [best effort by default](/gateway/models#check-feature-support). Omitting `x-tokedex-fidelity-policy` has the same effect as sending `best_effort`. To require `strict`, set that header in your agent’s configuration. The Mirror and Cursor setups cannot send it. Check the applied policy and changes in `x-tokedex-fidelity-policy` and `x-tokedex-fidelity-v1` on the response.
 
 - **Keep the requested behaviour.** Set the header to `strict`. If you get a `422`, choose a model that supports the feature or change the specific client setting you can do without. For example, if Codex requests an unsupported reasoning summary, set `model_reasoning_summary = "none"` to continue without summaries.
 - **Accept an approximation.** Use `best_effort` only if the change is acceptable. For example, [cached search can become a live query](#choose-web-search-for-codex). A model that cannot translate the request can still refuse it.
@@ -59,6 +63,10 @@ For Codex and Claude Code, the dashboard sets `x-tokedex-fidelity-policy` to `be
 For **Codex**, edit the `http_headers` entry under `[model_providers.tokedex]` in `config.toml`. Add or replace `"x-tokedex-fidelity-policy" = "strict"` inside the existing braces, keeping the other headers.
 
 For **Claude Code**, edit the header in `ANTHROPIC_CUSTOM_HEADERS` for the CLI or `inferenceCustomHeaders` for the desktop app. Check the setting again when you copy a new setup.
+
+If Claude Code sends an Anthropic beta header, `strict` rules out Qwen4 35B A3B on CoreWeave and GLM-5.4 on Amazon Bedrock, Mistral, Nebius and Multiverse Computing. Choose a provider that accepts the header if you need the beta feature. With `best_effort`, the gateway can omit the header, cache controls and request metadata. Check the fidelity report for the changes.
+
+For **Stirrup**, add `"x-tokedex-fidelity-policy": "strict"` to `extra_headers` in `tokedex_client.py`. Keep the other headers.
 
 Start a new session and test the feature you need. A successful shell command checks command execution alone.
 
@@ -93,7 +101,9 @@ Codex can declare web search even when you only ask it to write code. The dashbo
 
 **Full access sends live search.** When Codex runs with full access (`sandbox_mode = "danger-full-access"` or `--dangerously-bypass-approvals-and-sandbox`), it asks for live search even when you set `web_search = "cached"`. The gateway serves what Codex asks for: a model with native live search queries the public web, and a model with only cached search refuses each request with `422`. To keep search in the cache, run Codex with the `read-only` or `workspace-write` sandbox, or set `web_search = "disabled"`. To check a served request, open its **Raw** record in [Request details](/gateway/requests-and-sessions#request-details) when the gateway captures request text: the `web_search` tool carries `"external_web_access": false` for cached search, and `true` or no such field for live search. A request the gateway refused before sending it to a provider has no captured request text, so **Raw** cannot show the tool. For a refused request, read its error message instead: when it says the model supports only `external_web_access` set to `false`, Codex asked for live search. Then check the sandbox Codex runs with: `sandbox_mode` in `config.toml` and any active profile, the `--sandbox` or `--dangerously-bypass-approvals-and-sandbox` flag that started it, and whether you chose full access in the app.
 
-For Qwen4 35B A3B on Alibaba, keep `"x-tokedex-fidelity-policy" = "best_effort"` in the generated provider's `http_headers` to allow translated search. Both `web_search = "live"` and `web_search = "cached"` can send public queries and incur search fees. If you need `strict`, choose a model with native support for your search mode or set `web_search = "disabled"`. Disabling thinking alone leaves search enabled.
+For Qwen4 35B A3B on Alibaba, the default policy allows translated search. Both `web_search = "live"` and `web_search = "cached"` can send public queries and incur search fees. If you need `strict`, choose a model with native support for your search mode or set `web_search = "disabled"`. Disabling thinking alone leaves search enabled.
+
+To keep Codex on Qwen4 35B A3B on CoreWeave or GLM-5.4 on Amazon Bedrock, Mistral, Nebius or Multiverse Computing, set `web_search = "disabled"`. These providers serve those models without hosted search. Check the provider in [Request details](/gateway/requests-and-sessions#request-details) after a tool call.
 
 The setup prompt, CLI and desktop instructions use your choice. In the shared `config.toml`, put `web_search` before the first table heading. Check any active profile for an older override. Keep intentional settings and remove an old workaround only if you want to restore search.
 
@@ -117,11 +127,13 @@ When you switch **Kimi Code** from OpenAI Responses to Anthropic Messages, start
 
 ## Switch models mid-session
 
+On Messages, keep the full assistant reply when your agent returns a tool result. If you change models, the gateway can omit incompatible thinking and report the omission under `best_effort`. Under `strict`, it refuses the switch. Finish open tool calls on their original host if the session requires it.
+
 When you switch models in a coding agent, choose the full model ID from the gateway when the picker offers it. Some built-in pickers send the maker’s own model ID. The gateway accepts it when it identifies one model on that API and no model or router already owns the name. Your key needs access to the full gateway model ID. If the name is ambiguous, enter the full ID in the agent’s setup.
 
 In Mirror, save the models file from **Connect your coding agent** and start Mirror with the generated command. In `/model`, choose a gateway model ID directly from the first list. These entries keep the gateway URL and fit the session’s API and limits. Choosing a provider opens that provider’s own picker and can change the server. For a model with different limits, generate its setup in Connect.
 
-The first turn after you change model costs more. The new model has no prompt cache for the conversation, so that turn pays full price for the whole history and takes longer to start. A model from another provider also cannot read the earlier model's reasoning. Where the model allows it, explicit `best_effort` lets the gateway leave out that reasoning. To keep `strict`, start a new session if the new model refuses the history.
+The first turn after you change model costs more. The new model has no prompt cache for the conversation, so that turn pays full price for the whole history and takes longer to start. A model from another provider also cannot read the earlier model's signed reasoning, or the signature Gemini puts on a tool call. Under the default `best_effort` policy, the gateway leaves out that state, keeps your messages, tool calls and results, and lists `foreign_reasoning_state_dropped` in the `x-tokedex-fidelity-v1` header. This includes a Responses client that moves to one of OpenAI's own models. Under `strict`, the gateway refuses the history before it calls the provider, so start a new session.
 
 The cost comes once for each new model, because each model keeps its own cache. Later turns read the new model's cache. On Claude models, switching back within the cache lifetime reads the earlier model's cache again.
 
@@ -149,6 +161,18 @@ curl --fail "$MIRROR_HTTP_ADDRESS/trace"
 ```
 
 The first request returns HTTP 204 when the turn finishes. Look for the Bash result and the final assistant reply in the transcript. Stop the worker with Ctrl+C when you finish.
+
+## When an attachment does not reach the model
+
+Connect lists image input for Pi, OpenCode, Copilot CLI and Copilot in VS Code when a deployment available to your key can accept images. OpenCode also gets PDF input when available. For an `aa/*` address, the gateway checks the attachment and the rest of the request together before choosing a deployment. If none qualifies, it explains which part it cannot send.
+
+After changing the model or the deployments your key can use, copy the new settings from Connect and start a fresh session. Pi and OpenCode can send a text notice when the selected model lacks the input type. In that case, choose a model that accepts the attachment.
+
+In Copilot CLI, check `COPILOT_PROVIDER_VISION` in the command or `capabilities.supports.vision` in the model configuration. This setting describes image input. Over OpenAI Chat Completions, Copilot CLI can send only a PDF file name even when the gateway accepts PDFs. Check the request in **Observability**. If you need to send the document, use a setup that accepts PDFs, such as OpenCode with PDF input enabled. Switching fidelity cannot recover bytes that the client omitted.
+
+## When Mirror shows only HTTP 422
+
+Find the failed request in **Observability** and read the gateway’s explanation. For example, if the model cannot stream a reply, choose one that supports streaming. Mirror can show the HTTP status without the reason.
 
 ## When OpenCode describes a command without running it
 

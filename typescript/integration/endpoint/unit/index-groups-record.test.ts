@@ -39,11 +39,6 @@ test("index recording subjects come from the installed strategy witnesses, not p
     })),
     [
       {
-        client: "codex-cli",
-        protocol: "responses",
-        scenario: "agent-tool-turn",
-      },
-      {
         client: "stirrup-agent",
         protocol: "responses",
         scenario: "agent-tool-turn",

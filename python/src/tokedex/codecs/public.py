@@ -13,30 +13,58 @@ import math
 import re
 import time
 import uuid
-from collections.abc import Callable, Mapping
-from typing import Any
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from typing import Any, NamedTuple
 
 from pydantic import PrivateAttr
 
 from tokedex.codecs import search_results
 from tokedex.codecs.anthropic.fallback import validate_request as validate_fallback_request
 from tokedex.codecs.anthropic.history import place_system_messages
+from tokedex.codecs.anthropic.thinking_origin import (
+    carried_thinking,
+    label_thinking,
+    public_redacted,
+    redacted_data,
+    thinking_label,
+)
 from tokedex.codecs.canonical import (
     MESSAGES,
     RESPONSES,
     ChatStreamProjector,
     chat_request,
-    output_item_types,
+    check_chat_call,
+    computer_screenshot,
     refuse,
     refuse_output,
+    responses_part,
+    responses_tools,
+    set_thinking_budget_field,
     to_chat,
 )
 from tokedex.codecs.native_wire import admit_native_request
+from tokedex.codecs.openai_chat.assistant_history import (
+    CHAT_INGRESS,
+    assistant_history_ingress,
+    has_router_details,
+    reasoning_detail_items,
+    unknown_conversation_fields,
+)
 from tokedex.codecs.openai_chat.decode_request import decode_request as decode_chat
+from tokedex.codecs.openai_chat.decode_request import only_fields
 from tokedex.codecs.openai_chat.encode import encode_response as encode_chat
 from tokedex.codecs.openai_chat.encode import serialize_usage
+from tokedex.codecs.request_issues import UNKNOWN_FIELDS, holds_call_metadata
+from tokedex.codecs.responses_cache import carried_breakpoints
+from tokedex.codecs.responses_items import output_item_types
+from tokedex.codecs.shared.answer_report import reports_answer
+from tokedex.codecs.shared.inert_fields import asked_messages_body
+from tokedex.codecs.shared.termination import ended_unexplained, named_reason
 from tokedex.codecs.shared.tool_call_signature import tool_call_signature_field
+from tokedex.codecs.shared.unknown_event import leave_out_event
+from tokedex.codecs.shared.wire import configured_tool_from_wire, write_item
 from tokedex.core._internal.json import array_value, is_array, is_object
+from tokedex.core._internal.schema_failure import can_leave_call_open, reports_failure
 from tokedex.core.codec import EncodeMeta
 from tokedex.core.ir import (
     CanonicalResponse,
@@ -65,6 +93,7 @@ _OPAQUE = {
     "outputSchema",
     "output_schema",
 }
+
 _INTERNAL = {"idSource", "assistantMessageId", "callIdSource", "argumentsMalformed"}
 _ENVELOPES = {
     "anthropic.thinking": "tokedex.anthropic-thinking.v1:",
@@ -149,6 +178,79 @@ _ASSISTANT_ITEMS = {
     "program",
     "compaction",
     "context_compaction",
+}
+
+# The fields a Responses API gives a hosted tool's calls and results.
+_HOSTED_ITEM_FIELDS = {
+    "type",
+    "id",
+    "status",
+    "role",
+    "queries",
+    "results",
+    "action",
+    "actions",
+    "call_id",
+    "output",
+    "pending_safety_checks",
+    "acknowledged_safety_checks",
+    "container_id",
+    "code",
+    "outputs",
+    "result",
+    "server_label",
+    "name",
+    "arguments",
+    "error",
+    "approval_request_id",
+    "approve",
+    "reason",
+    "operation",
+    "environment",
+    "caller",
+    "created_by",
+    "max_output_length",
+    "execution",
+    "tools",
+    "fingerprint",
+    "encrypted_content",
+}
+_WEB_SEARCH_FIELDS = {"type", "search_context_size", "user_location", "filters"}
+_MCP_TOOL_FIELDS = {
+    "type",
+    "server_label",
+    "server_url",
+    "connector_id",
+    "authorization",
+    "headers",
+    "allowed_tools",
+    "require_approval",
+}
+_HOSTED_TOOL_FIELDS = {
+    "type",
+    "name",
+    "description",
+    "format",
+    "search_context_size",
+    "user_location",
+    "filters",
+    "vector_store_ids",
+    "max_num_results",
+    "ranking_options",
+    "display_width",
+    "display_height",
+    "environment",
+    "container",
+    "model",
+    "quality",
+    "size",
+    "output_format",
+    "output_compression",
+    "background",
+    "input_fidelity",
+    "moderation",
+    "config",
+    "tools",
 }
 
 
@@ -295,6 +397,15 @@ def _keys(value: Any, *, wire: bool = False) -> Any:
     return result
 
 
+def _own_keys(value: Json) -> Json:
+    """An object's own fields under our names. What each holds is copied as it is."""
+    return {_camel(key): copy.deepcopy(child) for key, child in value.items()}
+
+
+def read_image_source(value: Json) -> Json:
+    return _source(value, "image")
+
+
 def _source(value: Json, family: str) -> Json:
     if "file_id" in value:
         return {
@@ -324,13 +435,16 @@ def _source(value: Json, family: str) -> Json:
     }
 
 
-def _response_part(value: Json) -> Json:
+def read_input_part(value: Json, path: str) -> Json:
     kind = value["type"]
     if kind in {"input_image", "input_file"}:
         result = {"type": kind, "source": _source(value, kind.removeprefix("input_"))}
         result.update({key: value[key] for key in ("detail", "filename") if key in value})
     elif kind == "input_audio":
         audio = value["input_audio"]
+        for key, child in audio.items():
+            if key not in {"data", "format"} and child is not None:
+                raise ValueError(f"{path}.input_audio.{key}: unsupported field")
         result = {
             "type": kind,
             "format": audio["format"],
@@ -382,29 +496,98 @@ def _response_part(value: Json) -> Json:
     raise ValueError(f"unsupported Responses content part {kind}")
 
 
+def _response_parts(values: Sequence[Json], path: str) -> list[Json]:
+    return [read_input_part(value, f"{path}[{index}]") for index, value in enumerate(values)]
+
+
 def _response_item(
-    raw: Json, assistant: str, secrets: InvocationSecretRegistry | None = None
+    raw: Json, assistant: str, path: str, secrets: InvocationSecretRegistry | None = None
 ) -> Json:
     value = copy.deepcopy(raw)
     kind = value.get("type", "message" if "role" in value else None)
     value["type"] = kind
-    item: Json = _keys(value)
+    known = {
+        "message": {
+            "type",
+            "role",
+            "content",
+            "name",
+            "phase",
+            *({"id"} if value.get("id") is not None else set[str]()),
+        },
+        "reasoning": {"type", "id", "content", "summary", "encrypted_content", "status"},
+        "function_call": {
+            "type",
+            "id",
+            "call_id",
+            "name",
+            "arguments",
+            "namespace",
+            "caller",
+            "status",
+            "extra_content",
+        },
+        "custom_tool_call": {
+            "type",
+            "id",
+            "call_id",
+            "name",
+            "input",
+            "namespace",
+            "caller",
+            "status",
+        },
+        "function_call_output": {
+            "type",
+            "id",
+            "call_id",
+            "output",
+            "is_error",
+            "name",
+            "namespace",
+            "caller",
+            "created_by",
+            "status",
+        },
+        "custom_tool_call_output": {
+            "type",
+            "id",
+            "call_id",
+            "output",
+            "is_error",
+            "name",
+            "namespace",
+            "caller",
+            "created_by",
+            "status",
+        },
+        "item_reference": {"type", "id"},
+        "additional_tools": {"type", "id", "role", "tools"},
+    }.get(kind, _HOSTED_ITEM_FIELDS)
+    item = _own_keys({key: child for key, child in value.items() if key in known})
     if kind == "additional_tools":
-        item["tools"] = [_response_tool(tool, secrets) for tool in value["tools"]]
+        item["tools"] = [read_tool(tool, secrets) for tool in value["tools"]]
     elif kind == "tool_search_output" and isinstance(value.get("tools"), list):
-        item["tools"] = [_response_tool(tool, secrets) for tool in value["tools"]]
+        item["tools"] = [read_tool(tool, secrets) for tool in value["tools"]]
     if kind == "opaque":
         raise ValueError("opaque is canonical-only; use the native Responses item type")
     if kind == "message":
         content = value.get("content", [])
         item["content"] = (
-            content if isinstance(content, str) else [_response_part(part) for part in content]
+            content if isinstance(content, str) else _response_parts(content, path + ".content")
         )
         if value.get("role") == "assistant":
             item["assistantMessageId"] = assistant
     elif kind == "reasoning":
-        item.setdefault("content", [])
-        item.setdefault("summary", [])
+        for field in ("content", "summary"):
+            item[field] = [
+                _extension(
+                    {key: part[key] for key in ("type", "text") if key in part},
+                    part,
+                    {"type", "text"},
+                )
+                for part in array_value(value.get(field))
+            ]
         item["assistantMessageId"] = assistant
         encrypted = value.get("encrypted_content")
         if isinstance(encrypted, str) and encrypted.startswith("tokedex.no-replay-state."):
@@ -460,75 +643,23 @@ def _response_item(
             ]
     elif kind in {"function_call_output", "custom_tool_call_output"}:
         if isinstance(value.get("output"), list):
-            item["output"] = [_response_part(part) for part in value["output"]]
-    known = {
-        "message": {
-            "type",
-            "role",
-            "content",
-            "name",
-            "phase",
-            *({"id"} if value.get("id") is not None else set[str]()),
-        },
-        "reasoning": {"type", "id", "content", "summary", "encrypted_content", "status"},
-        "function_call": {
-            "type",
-            "id",
-            "call_id",
-            "name",
-            "arguments",
-            "namespace",
-            "caller",
-            "status",
-            "extra_content",
-        },
-        "custom_tool_call": {
-            "type",
-            "id",
-            "call_id",
-            "name",
-            "input",
-            "namespace",
-            "caller",
-            "status",
-        },
-        "function_call_output": {
-            "type",
-            "id",
-            "call_id",
-            "output",
-            "is_error",
-            "name",
-            "namespace",
-            "caller",
-            "status",
-        },
-        "custom_tool_call_output": {
-            "type",
-            "id",
-            "call_id",
-            "output",
-            "is_error",
-            "name",
-            "namespace",
-            "caller",
-            "status",
-        },
-        "item_reference": {"type", "id"},
-    }.get(kind)
-    if known is not None:
-        item = {
-            key: child
-            for key, child in item.items()
-            if key in {_camel(k) for k in known}
-            or key in {"assistantMessageId", "callIdSource", "providerState"}
-        }
-        return _extension(item, value, known)
+            item["output"] = _response_parts(value["output"], path + ".output")
+        if not isinstance(item.get("createdBy"), str):
+            item.pop("createdBy", None)
+    if item.get("caller", ...) is None:
+        del item["caller"]
     if kind in _ASSISTANT_ITEMS or (
         kind == "tool_search_output" and value.get("execution") == "server"
     ):
         item["assistantMessageId"] = assistant
-    if kind not in output_item_types() and kind not in {"additional_tools", "compaction_trigger"}:
+    if kind == "compaction_trigger":
+        payload = {key: child for key, child in value.items() if key not in {"type", "id"}}
+        return {
+            "type": kind,
+            **({"id": value["id"]} if "id" in value else {}),
+            "payload": payload,
+        }
+    if kind not in output_item_types() and kind != "additional_tools":
         return {
             "type": "opaque",
             "dialect": RESPONSES,
@@ -536,10 +667,10 @@ def _response_item(
             "data": copy.deepcopy(value),
             **({"id": value["id"]} if "id" in value else {}),
         }
-    return item
+    return _extension(item, value, known)
 
 
-def _response_tool(raw: Json, secrets: InvocationSecretRegistry | None = None) -> Json:
+def read_tool(raw: Json, secrets: InvocationSecretRegistry | None = None) -> Json:
     kind = raw["type"]
     if kind == "mcp" and ("authorization" in raw or "headers" in raw):
         if secrets is None:
@@ -558,17 +689,10 @@ def _response_tool(raw: Json, secrets: InvocationSecretRegistry | None = None) -
             raw.get("config", {key: child for key, child in raw.items() if key != "type"})
         )
         nested = config.pop("tools", None)
-        mapped = {_camel(key): copy.deepcopy(child) for key, child in config.items()}
+        mapped = configured_tool_from_wire(config)
         if nested is not None:
-            mapped["tools"] = [_response_tool(child, secrets) for child in nested]
+            mapped["tools"] = [read_tool(child, secrets) for child in nested]
         return {"type": kind, "config": mapped}
-    if kind in {"web_search", "web_search_preview"}:
-        known_search = {"type", "search_context_size", "user_location", "filters"}
-        return _extension(
-            _keys({key: child for key, child in raw.items() if key in known_search}),
-            raw,
-            known_search,
-        )
     known = {
         "function": {
             "type",
@@ -581,12 +705,14 @@ def _response_tool(raw: Json, secrets: InvocationSecretRegistry | None = None) -
             "defer_loading",
         },
         "custom": {"type", "name", "description", "format"},
-    }.get(kind)
-    if known is not None:
-        return _extension(
-            _keys({key: child for key, child in raw.items() if key in known}), raw, known
-        )
-    return _keys(raw)
+        "web_search": _WEB_SEARCH_FIELDS,
+        "web_search_preview": _WEB_SEARCH_FIELDS,
+        "mcp": _MCP_TOOL_FIELDS,
+    }.get(kind, _HOSTED_TOOL_FIELDS)
+    tool = _own_keys({key: child for key, child in raw.items() if key in known})
+    if kind == "code_interpreter" and is_object(tool.get("container")):
+        tool["container"] = _own_keys(tool["container"])
+    return _extension(tool, raw, known)
 
 
 def _router_identified(item: Json) -> Json:
@@ -648,7 +774,7 @@ def responses_request(body: Json, secrets: InvocationSecretRegistry | None = Non
             else:
                 result[key] = []
                 assistant: str | None = None
-                for item in value:
+                for index, item in enumerate(value):
                     is_assistant = (
                         item.get("role") == "assistant"
                         or item.get("type") in _ASSISTANT_ITEMS
@@ -662,7 +788,9 @@ def responses_request(body: Json, secrets: InvocationSecretRegistry | None = Non
                     elif not is_assistant:
                         assistant = None
                     result[key].append(
-                        _router_identified(_response_item(item, assistant or "", secrets))
+                        _router_identified(
+                            _response_item(item, assistant or "", f"$.{key}[{index}]", secrets)
+                        )
                     )
     for key in _DIRECT | {"stream", "text", "reasoning", "tool_choice"}:
         if key in {"text", "reasoning"} and is_object(body.get(key)):
@@ -674,8 +802,6 @@ def responses_request(body: Json, secrets: InvocationSecretRegistry | None = Non
             native = body[key]
             if key == "reasoning" and native.keys() - allowed:
                 raise ValueError("unsupported Responses reasoning field")
-            if key == "reasoning" and "effort" in native and native["effort"] is None:
-                raise ValueError("reasoning.effort must be a supported effort")
             result[key] = _extension(
                 _keys({k: v for k, v in native.items() if k in allowed}), native, allowed
             )
@@ -692,7 +818,7 @@ def responses_request(body: Json, secrets: InvocationSecretRegistry | None = Non
         result["streamOptions"] = _keys(options)
     if "tools" in body:
         result["tools"] = (
-            None if body["tools"] is None else [_response_tool(t, secrets) for t in body["tools"]]
+            None if body["tools"] is None else [read_tool(t, secrets) for t in body["tools"]]
         )
     # A null top_logprobs is OpenAI's unset default: it asks for no logprobs.
     top_logprobs = body.get("top_logprobs")
@@ -728,7 +854,7 @@ def responses_request(body: Json, secrets: InvocationSecretRegistry | None = Non
 
 def _cache(block: Json) -> Json:
     cache = block.get("cache_control")
-    if "cache_control" not in block:
+    if cache is None:
         return {}
     if (
         not is_object(cache)
@@ -764,15 +890,19 @@ def _thinking_state(signature: str) -> Json:
             if not isinstance(decoded, str) or not decoded:
                 raise ValueError("invalid Messages thinking origin envelope")
             return {"type": kind, "signature": decoded}
-    if signature.startswith(("tokedex.anthropic-thinking.", "tokedex.minimax-thinking.")):
+    if signature.startswith(
+        ("tokedex.anthropic-thinking.", "tokedex.minimax-thinking.", "tokedex.messages-thinking.")
+    ):
         raise ValueError("invalid Messages thinking origin envelope")
     return {"type": "anthropic.thinking", "signature": signature}
 
 
-def _thinking_signature(state: Json) -> str:
+def _thinking_signature(state: Json, origin: Json | None = None) -> str:
+    if origin:
+        return label_thinking(state, origin, "signature")
     signature = state["signature"]
     if state["type"] == "minimax.thinking" or signature.startswith(
-        ("tokedex.anthropic-thinking.", "tokedex.minimax-thinking.")
+        ("tokedex.anthropic-thinking.", "tokedex.minimax-thinking.", "tokedex.messages-thinking.")
     ):
         return _ENVELOPES[state["type"]] + json.dumps(
             signature, ensure_ascii=False, separators=(",", ":")
@@ -904,10 +1034,99 @@ def _stated_default_effort(expected: Json, actual: Json, body: Json) -> str | No
     return str(effort)
 
 
+def _omit_foreign_thinking(body: Json, expected: Json, admitted: Json) -> None:
+    """Rebind only thinking blocks covered by the admitted history omission."""
+    if body.get("fallback_credit_token") is not None:
+        refuse("$.input", "reasoning omission changes a fallback-credit matched field")
+    # The Messages decoder emits one reasoning item per thinking block,
+    # in native order. All other fields must still match the admitted request.
+    kept = {i["id"] for i in admitted["input"] if i["type"] == "reasoning"}
+    slots: list[bool] = []
+    retained: list[Json] = []
+    for item in expected["input"]:
+        if item["type"] == "reasoning":
+            slots.append(item["id"] in kept)
+            if not slots[-1]:
+                continue
+        retained.append(item)
+    expected["input"] = retained
+    messages: list[Json] = []
+    position = 0
+    for message in body["messages"]:
+        content = message["content"]
+        if message["role"] == "assistant" and isinstance(content, list) and content:
+            blocks: list[Json] = []
+            for block in array_value(content):
+                if block["type"] in ("redacted_thinking", "thinking"):
+                    if position >= len(slots):
+                        refuse("$.input", "native reasoning rewrite integrity")
+                    position += 1
+                    if not slots[position - 1]:
+                        continue
+                blocks.append(block)
+            if not blocks:
+                continue
+            message["content"] = blocks
+        messages.append(message)
+    if position != len(slots):
+        refuse("$.input", "native reasoning rewrite integrity")
+    body["messages"] = messages
+
+
+class NativeMessagesControls(NamedTuple):
+    """What a native Messages request asks for that its canonical form does not hold."""
+
+    betas: tuple[str, ...] = ()
+    #: The controls only a beta carries.
+    beta_paths: tuple[str, ...] = ()
+    #: Every ``cache_control`` the caller placed: canonical assistant text and calls have
+    #: no place for one.
+    cache_controls: tuple[str, ...] = ()
+
+
+# The Messages fields the canonical request holds. Any other field reaches a provider only
+# in the preserved native body.
+_CANONICAL_FIELDS = frozenset(
+    {
+        "model",
+        "system",
+        "messages",
+        "temperature",
+        "top_p",
+        "max_tokens",
+        "stream",
+        "stop_sequences",
+        "tools",
+        "tool_choice",
+        "thinking",
+        "output_config",
+        "metadata",
+        "context_management",
+        "mcp_servers",
+    }
+)
+
+
+def _cache_control_paths(value: Any, path: str) -> Iterator[str]:
+    if is_array(value):
+        for index, child in enumerate(value):
+            yield from _cache_control_paths(child, f"{path}[{index}]")
+    elif is_object(value):
+        for key, child in value.items():
+            if key == "cache_control":
+                if child is not None:
+                    yield path + ".cache_control"
+            # Tool arguments and JSON schemas are the caller's data, whatever they name.
+            elif key not in {"input", "input_schema", "schema"}:
+                yield from _cache_control_paths(child, f"{path}.{key}")
+
+
 class _MessagesRequest(CanonicalResponseRequest):
     """A request-local native snapshot, never a serialized canonical field."""
 
     _public_body: Json = PrivateAttr(default_factory=dict)
+    #: The body without the fields that ask for nothing: what a check refuses is read here.
+    _asked_body: Json = PrivateAttr(default_factory=dict)
     _public_canonical: Json = PrivateAttr(default_factory=dict)
     _betas: list[str] = PrivateAttr(default_factory=list)
 
@@ -931,6 +1150,7 @@ class _MessagesRequest(CanonicalResponseRequest):
                     + _THINKING_DISPLAY_UPDATES_BETA
                 )
         self._public_body = copy.deepcopy(body)
+        self._asked_body = asked_messages_body(self._public_body)
         self._public_canonical = request_dict(self)
         validate_fallback_request(body, self._betas)
 
@@ -938,29 +1158,9 @@ class _MessagesRequest(CanonicalResponseRequest):
         if request_dict(self) != self._public_canonical:
             refuse("$", "native Messages request changed during admission")
         if deployment["operation"]["providerDialectId"] != MESSAGES:
-            if (
-                self._public_body.get("fallbacks") is not None
-                or self._public_body.get("fallback_credit_token") is not None
-            ):
+            if self._asked_body.keys() & {"fallbacks", "fallback_credit_token"}:
                 refuse("$.fallbacks", "provider-managed fallback requires native Messages")
-            if self._public_body.keys() & {
-                "top_k",
-                "service_tier",
-                "speed",
-                "cache_control",
-                "container",
-            }:
-                refuse("$", "native Messages control has no cross-dialect carrier")
-            eager = [
-                FidelityIssue(
-                    path=f"$.tools[{index}].eager_input_streaming",
-                    feature="Anthropic eager input streaming on a cross-dialect Group",
-                )
-                for index, tool in enumerate(self._public_body.get("tools", []))
-                if "eager_input_streaming" in tool
-            ]
-            if eager:
-                raise FidelityError(eager, "request")
+            self._refuse_native_only()
         if self.has_message_effort and (
             deployment["operation"]["providerDialectId"] != MESSAGES
             or "reasoning.per-message-effort" not in capabilities
@@ -972,7 +1172,7 @@ class _MessagesRequest(CanonicalResponseRequest):
             return
         if self._betas:
             refuse("$.headers.anthropic-beta", "custom Messages accepts no beta controls")
-        body = self._public_body
+        body = self._asked_body
         _only(
             body,
             {
@@ -1018,10 +1218,59 @@ class _MessagesRequest(CanonicalResponseRequest):
         for tool in body.get("tools", []):
             _only(tool, {"name", "input_schema", "description", "strict"}, "$.tools")
 
-    def requested_betas(self) -> tuple[list[str], list[str]]:
+    def _refuse_native_only(self) -> None:
+        """Refuse what only the native body carries, for a request sent without it."""
+        native = [
+            FidelityIssue(
+                path=f"$.{key}", feature=f"Anthropic {key} without a native Messages request"
+            )
+            for key in self._asked_body
+            if key not in _CANONICAL_FIELDS
+        ]
+        eager = [
+            FidelityIssue(
+                path=f"$.tools[{index}].eager_input_streaming",
+                feature="Anthropic eager input streaming on a cross-dialect Group",
+            )
+            for index, tool in enumerate(self._public_body.get("tools", []))
+            if tool.get("eager_input_streaming") is True
+        ]
+        if native or eager:
+            raise FidelityError([*native, *eager], "request")
+
+    def admit_rewrite(self) -> None:
+        """Admit a request a Messages provider is sent rebuilt, as a translated search is."""
+        self._refuse_native_only()
+        if self.has_message_effort:
+            refuse("$.messages.output_config", "per-message effort in a rebuilt Messages request")
+        issues = [
+            FidelityIssue(
+                path=f"$.tools[{index}].defer_loading",
+                feature="Anthropic deferred tool loading in a rebuilt Messages request",
+            )
+            for index, tool in enumerate(self._public_body.get("tools", []))
+            if tool.get("defer_loading") is True
+        ]
+        placed = self.controls().cache_controls
+        if len(placed) != carried_breakpoints(self._public_canonical):
+            issues += [
+                FidelityIssue(
+                    path=path,
+                    feature="Anthropic prompt-cache breakpoint in a rebuilt Messages request",
+                )
+                for path in placed
+            ]
+        if issues:
+            raise FidelityError(issues, "request")
+
+    def controls(self) -> NativeMessagesControls:
         thinking: Json = self._public_body.get("thinking") or {}
         updates = thinking.get("display") == "updates"
-        return list(self._betas), ["$.thinking.display"] if updates else []
+        return NativeMessagesControls(
+            tuple(self._betas),
+            ("$.thinking.display",) if updates else (),
+            tuple(_cache_control_paths(self._asked_body, "$")),
+        )
 
     def betas(self) -> list[str]:
         betas = list(self._betas)
@@ -1056,6 +1305,7 @@ class _MessagesRequest(CanonicalResponseRequest):
         *,
         stream: bool,
         stop_emulated: bool = False,
+        replay_types: tuple[str, ...] | None = None,
     ) -> Json | None:
         if deployment["operation"]["providerDialectId"] != MESSAGES:
             return None
@@ -1064,15 +1314,17 @@ class _MessagesRequest(CanonicalResponseRequest):
         expected = {
             key: child for key, child in self._public_canonical.items() if key not in unsent
         }
+        body = copy.deepcopy(self._public_body)
+        if replay_types is not None:
+            _omit_foreign_thinking(body, expected, admitted)
         actual = {key: child for key, child in admitted.items() if key not in unsent}
         stated = (
             None
             if actual == expected
-            else _stated_default_effort(expected, actual, self._public_body)
+            else _stated_default_effort(expected, actual, self._asked_body)
         )
         if (actual != expected and stated is None) or request_dict(self) != self._public_canonical:
             refuse("$", "native Messages request changed during admission")
-        body = copy.deepcopy(self._public_body)
         if stop_emulated:
             body.pop("stop_sequences", None)
         if stated is not None:
@@ -1083,6 +1335,14 @@ class _MessagesRequest(CanonicalResponseRequest):
         for message in body.get("messages", []):
             if message["role"] == "assistant" and isinstance(message["content"], list):
                 for block in message["content"]:
+                    field = "data" if block.get("type") == "redacted_thinking" else "signature"
+                    if block.get("type") in ("redacted_thinking", "thinking") and block.get(field):
+                        carrier = carried_thinking(block[field], field)
+                        if carrier:
+                            block[field] = carrier[0][field]
+                            continue
+                        if field == "data":
+                            block[field] = redacted_data(block[field])
                     if block.get("type") == "thinking" and block.get("signature"):
                         block["signature"] = _thinking_state(block["signature"])["signature"]
         wire = deployment.get("native", {}).get("messagesWire", {})
@@ -1120,6 +1380,7 @@ class _MessagesRequest(CanonicalResponseRequest):
             for key in ("thinking", "output_config", "system", "messages")
         ):
             refuse("$.messages", "native rewrite changes a fallback-credit matched field")
+        set_thinking_budget_field(body, wire)
         if stream:
             body["stream"] = True
         return body
@@ -1135,11 +1396,14 @@ def admit_native_messages(
     return False
 
 
-def requested_messages_betas(value: Any) -> tuple[list[str], list[str]]:
-    """The betas a Messages caller sent, with the paths of the controls only a beta carries."""
-    if not isinstance(value, _MessagesRequest):
-        return [], []
-    return value.requested_betas()
+def admit_messages_rewrite(value: Any) -> None:
+    """Refuse a native Messages request that would lose something when sent rebuilt."""
+    if isinstance(value, _MessagesRequest):
+        value.admit_rewrite()
+
+
+def native_messages_controls(value: Any) -> NativeMessagesControls:
+    return value.controls() if isinstance(value, _MessagesRequest) else NativeMessagesControls()
 
 
 def native_messages_betas(value: Any) -> list[str]:
@@ -1162,20 +1426,33 @@ def native_messages_body(
     *,
     stream: bool,
     stop_emulated: bool = False,
+    replay_types: tuple[str, ...] | None = None,
 ) -> Json | None:
     """Reuse checked native syntax only while it expresses the admitted request.
 
     Stop sequences the engine applies itself are left out of it.
     """
     return (
-        value.native_body(admitted, deployment, encoded, stream=stream, stop_emulated=stop_emulated)
+        value.native_body(
+            admitted,
+            deployment,
+            encoded,
+            stream=stream,
+            stop_emulated=stop_emulated,
+            replay_types=replay_types,
+        )
         if isinstance(value, _MessagesRequest)
         else None
     )
 
 
 def _messages_search(tool: Json) -> Json:
-    options = {k: v for k, v in tool.items() if k not in ("name", "type")}
+    marked = bool(_cache(tool))
+    options = {
+        k: v
+        for k, v in tool.items()
+        if k not in ("name", "type") and (k != "cache_control" or marked)
+    }
     if "max_uses" in options and (
         type(options["max_uses"]) is not int or not 1 <= options["max_uses"] <= 2**53 - 1
     ):
@@ -1218,7 +1495,8 @@ def messages_request(
                     raise ValueError(path + ".caller: expected direct caller metadata")
             if block.get("toolset_name") is not None:
                 raise ValueError(path + ".toolset_name: only null toolset metadata is admitted")
-    body = admit_native_request("MessageRequest", body)
+    sent = admit_native_request("MessageRequest", body)
+    body = asked_messages_body(sent)
     allowed = {
         "model",
         "messages",
@@ -1241,6 +1519,7 @@ def messages_request(
         "context_management",
         "fallbacks",
         "fallback_credit_token",
+        "inference_geo",
         "mcp_servers",
     }
     if set(body) - allowed:
@@ -1317,6 +1596,8 @@ def messages_request(
                 parts.clear()
 
         if role == "assistant":
+            for block in content:
+                _cache(block)
             content = search_results.message_evidence(content, partial=False, history=True)
         has_search = any(block["type"] == "web_search_call" for block in content)
         for block in content:
@@ -1329,13 +1610,15 @@ def messages_request(
                         {"type", "tool_use_id", "content", "is_error", "cache_control"},
                         "$.messages.content",
                     )
-                    _cache(block)
                     flush()
                     output = block.get("content", "")
                     if is_array(output):
                         output = (
                             [part for child in output for part in _message_parts(child)]
-                            if any(part["type"] in {"image", "document"} for part in output)
+                            if any(
+                                part["type"] in {"image", "document"} or _cache(part)
+                                for part in output
+                            )
                             else "".join(part["text"] for part in output)
                         )
                     items.append(
@@ -1344,6 +1627,7 @@ def messages_request(
                             "callId": block["tool_use_id"],
                             "output": output,
                             **({"isError": block["is_error"]} if "is_error" in block else {}),
+                            **_cache(block),
                         }
                     )
                 else:
@@ -1377,7 +1661,8 @@ def messages_request(
                 }.get(kind, set()),
                 "$.messages.content",
             )
-            _cache(block)
+            mark = _cache(block)
+            item: Json
             if kind == "text":
                 item = {
                     "type": "message",
@@ -1392,6 +1677,7 @@ def messages_request(
                                 )
                                 for citation in block.get("citations") or list[Any]()
                             ],
+                            **mark,
                         }
                     ],
                 }
@@ -1402,14 +1688,26 @@ def messages_request(
                     "summary": [],
                 }
                 if block.get("signature"):
-                    item["providerState"] = [_thinking_state(block["signature"])]
+                    carrier = carried_thinking(block["signature"], "signature")
+                    if carrier:
+                        item["extensions"] = {"tokedex.reasoning-origin": carrier[1]}
+                    item["providerState"] = [
+                        carrier[0] if carrier else _thinking_state(block["signature"])
+                    ]
             elif kind == "redacted_thinking":
+                carrier = carried_thinking(block["data"], "data")
                 item = {
+                    **({"extensions": {"tokedex.reasoning-origin": carrier[1]}} if carrier else {}),
                     "type": "reasoning",
                     "content": [],
                     "summary": [],
                     "providerState": [
-                        {"type": "anthropic.redacted_thinking", "data": block["data"]}
+                        carrier[0]
+                        if carrier
+                        else {
+                            "type": "anthropic.redacted_thinking",
+                            "data": redacted_data(block["data"]),
+                        }
                     ],
                 }
             elif kind == "tool_use":
@@ -1421,6 +1719,7 @@ def messages_request(
                     "arguments": json.dumps(
                         block.get("input", {}), separators=(",", ":"), ensure_ascii=False
                     ),
+                    **mark,
                 }
                 if block.get("signature"):
                     item["providerState"] = [
@@ -1573,14 +1872,16 @@ def messages_request(
             raise ValueError("Messages output_config.format requires an object JSON schema")
         result["text"] = {"format": {**output["format"], "name": "response"}}
     if "context_management" in body:
-        result["contextManagement"] = (
-            None if body["context_management"] is None else body["context_management"]["edits"]
-        )
+        result["contextManagement"] = body["context_management"]["edits"]
+    if "container" in body:
+        result.setdefault("providerOptions", {}).setdefault("anthropic", {})["container"] = body[
+            "container"
+        ]
     if "mcp_servers" in body:
         if secrets is None:
             raise ValueError("Messages MCP servers require an invocation scope")
-        body = copy.deepcopy(body)
-        servers = body["mcp_servers"]
+        servers = copy.deepcopy(body["mcp_servers"])
+        sent = {**sent, "mcp_servers": servers}
         if not is_array(servers):
             raise ValueError("mcp_servers must be an array")
         canonical_servers: list[Json] = []
@@ -1599,8 +1900,115 @@ def messages_request(
             canonical_servers
         )
     request = _MessagesRequest.model_validate(result)
-    request.retain(body, headers)
+    request.retain(sent, headers)
     return request
+
+
+def _marked(carrier: Json, mark: Json) -> Json:
+    """``carrier`` with ``mark``, which must agree with one already at that place."""
+    held = carrier.get("promptCacheBreakpoint")
+    if mark and held is not None and held != mark["promptCacheBreakpoint"]:
+        raise ValueError("two cache_control values mark the same place with a different ttl")
+    return {**carrier, **mark}
+
+
+def _with_cache_marks(content: Any, wire: Any, last: Json) -> Any:
+    """``content`` with its wire parts' cache marks, and the message's own after the last.
+
+    Text the decoder joined comes back as the parts that hold them.
+    """
+    wire_parts: list[Json] = wire if is_array(wire) else [{"text": wire}]
+    marks = [_cache(part) for part in wire_parts]
+    if not last and not any(marks):
+        return content
+    parts: list[Json] = (
+        [{"type": "input_text", "text": part["text"]} for part in wire_parts]
+        if isinstance(content, str)
+        else content
+    )
+    if not parts:
+        raise ValueError("a message's cache_control has no content to follow")
+    marked = [_marked(part, mark) for part, mark in zip(parts, marks, strict=True)]
+    marked[-1] = _marked(marked[-1], last)
+    if any(
+        part["type"] in {"input_audio", "input_video"} and "promptCacheBreakpoint" in part
+        for part in marked
+    ):
+        raise ValueError("cache_control is not supported on an audio or video part")
+    return marked
+
+
+def _with_assistant_cache_marks(message: Json, own: list[Json]) -> list[Json]:
+    """An assistant's items with its text parts' marks, and its own after its last call or text."""
+    content = message.get("content")
+    texts: list[Json] = []
+    for part in content if is_array(content) else list[Json]():
+        mark, text = _cache(part), part.get("text")
+        if text:
+            texts.append(_marked({"type": "output_text", "text": text, "annotations": []}, mark))
+        elif mark:
+            raise ValueError("cache_control has no text to follow")
+    if any("promptCacheBreakpoint" in part for part in texts):
+        for item in own:
+            if item["type"] == "message":
+                others = [part for part in item["content"] if part["type"] != "output_text"]
+                item["content"] = [*texts, *others]
+    last = _cache(message)
+    if not last:
+        return own
+    if own and own[-1]["type"] == "function_call":
+        own[-1] = _marked(own[-1], last)
+        return own
+    parts: list[Json] = own[-1]["content"] if own and own[-1]["type"] == "message" else []
+    end = max((i for i, part in enumerate(parts) if part["type"] == "output_text"), default=None)
+    if end is None:
+        raise ValueError("an assistant's cache_control has no text or tool call to follow")
+    parts[end] = _marked(parts[end], last)
+    return own
+
+
+def _with_chat_message_fields(message: Json, own: list[Json], index: int) -> list[Json]:
+    """What the flat Chat message has no field for: its name, the cache marks on it and its
+    parts, and the reasoning the router gave it to carry."""
+    role, name, content = message["role"], message.get("name"), message.get("content")
+    if role == "tool":
+        # The result as a whole has a place of its own for the message's mark.
+        own[0]["output"] = _with_cache_marks(own[0]["output"], content, {})
+        own[0] = _marked(own[0], _cache(message))
+        if name is not None:
+            own[0]["name"] = name
+        return own
+    if role == "assistant":
+        own = _with_assistant_cache_marks(message, own)
+        if has_router_details(message):
+            assistant = own[0]["assistantMessageId"] if own else "msg_" + uuid.uuid4().hex
+            path = f"$.messages[{index}].reasoning_details"
+            carried = reasoning_detail_items(message["reasoning_details"], path, assistant)
+            own = [*carried, *(item for item in own if item["type"] != "reasoning")]
+    else:
+        own[0]["content"] = _with_cache_marks(own[0]["content"], content, _cache(message))
+    if name is None:
+        return own
+    if not any(item["type"] == "message" for item in own):
+        # A turn with no text has no message for the name, so an empty one holds it.
+        calls = next(
+            (index for index, item in enumerate(own) if item["type"] != "reasoning"), len(own)
+        )
+        own.insert(
+            calls,
+            {
+                "type": "message",
+                "role": "assistant",
+                "assistantMessageId": own[0]["assistantMessageId"]
+                if own
+                else "msg_" + uuid.uuid4().hex,
+                "content": [],
+            },
+        )
+    for item in own:
+        if item["type"] == "message":
+            item["name"] = name
+    return own
 
 
 def chat_completions_request(body: Json) -> Json:
@@ -1622,7 +2030,8 @@ def chat_completions_request(body: Json) -> Json:
     seen_calls: set[str] = set()
     for message in normalized.get("messages", []):
         content = message.get("content")
-        if message.get("role") == "assistant" and "annotations" in message:
+        answer = message.get("role") == "assistant"
+        if answer and "annotations" in message:
             for row in array_value(message.pop("annotations")):
                 citation = row.get("url_citation")
                 if (
@@ -1645,17 +2054,23 @@ def chat_completions_request(body: Json) -> Json:
             is_object(part) and part.get("type") == "video_url" for part in content
         ):
             raise ValueError("unsupported user content part type video_url")
-        for call in message.get("tool_calls", []):
+        # Only an answer holds calls.
+        calls: list[Any] = message.get("tool_calls", []) if answer else []
+        for call in calls:
             call_id = call.get("id")
             if call_id in seen_calls:
                 raise ValueError("ambiguous assistant tool call identity")
             seen_calls.add(call_id)
             if call.get("type") == "custom":
                 custom = call["custom"]
-                _only(custom, {"name", "input"}, "$.messages.tool_calls.custom")
                 if not isinstance(custom.get("input"), str):
                     raise ValueError("custom tool input must be a string")
-                custom_calls[call_id] = copy.deepcopy(custom)
+                if call.get("extra_content") is not None:
+                    raise ValueError(
+                        'custom tool_call takes no "extra_content": only a function call '
+                        "carries a signature"
+                    )
+                custom_calls[call_id] = {key: custom[key] for key in ("name", "input")}
                 call.clear()
                 call.update(
                     id=call_id,
@@ -1666,17 +2081,24 @@ def chat_completions_request(body: Json) -> Json:
                     },
                 )
     custom_tools: dict[str, Json] = {}
-    for tool in normalized.get("tools") or list[Any]():
+    for index, tool in enumerate(normalized.get("tools") or list[Any]()):
         if tool.get("type") == "custom":
             custom = tool["custom"]
-            _only(custom, {"name", "description", "format"}, "$.tools.custom")
-            custom_tools[custom["name"]] = {"type": "custom", **copy.deepcopy(custom)}
+            known = ("name", "description", "format")
+            only_fields(tool, ("type", "custom", "cache_control"), f"tools[{index}]")
+            only_fields(custom, known, f"tools[{index}].custom")
+            custom_tools[custom["name"]] = {
+                "type": "custom",
+                **{key: custom[key] for key in known if custom.get(key) is not None},
+            }
             tool.clear()
             tool.update(
                 type="function", function={"name": custom["name"], "parameters": {"type": "object"}}
             )
     choice = normalized.get("tool_choice")
     if is_object(choice) and choice.get("type") == "custom":
+        only_fields(choice, ("type", "custom"), "tool_choice")
+        only_fields(choice["custom"], ("name",), "tool_choice.custom")
         normalized["tool_choice"] = {
             "type": "function",
             "function": {"name": choice["custom"]["name"]},
@@ -1685,41 +2107,18 @@ def chat_completions_request(body: Json) -> Json:
     decoded = decode_chat(normalized)
     if decoded.provider_params:
         raise ValueError("OpenAI Chat provider parameters are not installed on this gateway")
-    result = chat_request(decoded.request)
-    ingress: Json = {}
-    admitted = {"role", "content", "refusal", "tool_calls", "annotations"}
-    for message in body["messages"]:
-        if message["role"] != "assistant":
-            continue
-        # A function-call index from the stream is redundant only at the same position.
-        if any(
-            "index" in call
-            and (
-                call.get("type") != "function"
-                or isinstance(call["index"], bool)
-                or call["index"] != position
-            )
-            for position, call in enumerate(message.get("tool_calls") or [])
-        ):
-            ingress = {"unrepresentableAssistantFields": True}
-            break
-        extra = set(message) - admitted
-        if not extra:
-            continue
-        if not extra <= {"reasoning_content", "reasoning_text", "reasoning_wire_field"} or any(
-            not isinstance(message[field], str) for field in extra
-        ):
-            ingress = {"unrepresentableAssistantFields": True}
-            break
-        ingress["unsignedReasoningEcho"] = True
-        ingress["replayable"] = ingress.get("replayable", True) and extra == {"reasoning_content"}
+    messages: list[Json] = body["messages"]
+    result = chat_request(
+        decoded.request, lambda index, own: _with_chat_message_fields(messages[index], own, index)
+    )
+    if unknown := unknown_conversation_fields(messages):
+        result.setdefault("extensions", {})[UNKNOWN_FIELDS] = {"paths": unknown}
+    ingress = assistant_history_ingress(messages)
     if ingress:
-        result.setdefault("extensions", {})["tokedex.chat-public"] = ingress
+        result.setdefault("extensions", {})[CHAT_INGRESS] = ingress
         for item in result["input"]:
-            if item["type"] == "reasoning":
-                item.setdefault("extensions", {})["tokedex.chat-public"] = {
-                    "reasoningContentEcho": True
-                }
+            if item["type"] == "reasoning" and thinking_label(item) is None:
+                item.setdefault("extensions", {})[CHAT_INGRESS] = {"reasoningContentEcho": True}
     available: set[str] = set()
     for item in result.get("input", []):
         custom = custom_calls.get(item.get("callId"))
@@ -1744,6 +2143,9 @@ def chat_completions_request(body: Json) -> Json:
         result["tools"] = [
             custom_tools.get(tool.get("name"), tool) for tool in result.get("tools", [])
         ]
+    for raw, tool in zip(body.get("tools") or [], result.get("tools") or []):
+        # Some clients mark the function rather than the tool that holds it.
+        tool.update(_marked(_cache(raw.get("function") or {}), _cache(raw)))
     if is_object(choice) and choice.get("type") == "custom":
         result["toolChoice"] = {"type": "custom", "name": choice["custom"]["name"]}
     if search is not None:
@@ -1753,12 +2155,32 @@ def chat_completions_request(body: Json) -> Json:
     return result
 
 
+def _tool_item(item: Json) -> Json:
+    """A tool call, a tool's result, or a list of tools."""
+    wire = write_item(item)
+    for state in item.get("providerState", []):
+        if state["type"] != "google.thought_signature":
+            refuse("$.output.providerState", "unsupported Responses replay carrier")
+        wire["extra_content"] = {"google": {"thought_signature": state["signature"]}}
+    if "tools" in item and item["type"] != "mcp_list_tools":
+        wire["tools"] = responses_tools(item["tools"], "$.output.tools")
+    elif item["type"] == "computer_call_output":
+        wire["output"] = computer_screenshot(item["output"]["source"], "$.output")
+    elif item["type"] in {"function_call_output", "custom_tool_call_output"} and is_array(
+        item["output"]
+    ):
+        wire["output"] = [responses_part(part, "$.output.output") for part in item["output"]]
+    return {**wire, **copy.deepcopy(item.get("extensions", {}).get(RESPONSES, {}))}
+
+
 def responses_public_item(item: Json, *, encrypted_reasoning_requested: bool = False) -> Json:
     """Project an item onto the public Responses wire, retaining its replay carriers."""
     if item["type"] == "opaque":
         if item["dialect"] != RESPONSES:
             refuse("$.output", "foreign opaque output on Responses")
         return {**item["data"], "type": item["nativeType"], "id": item["id"]}
+    if item["type"] not in {"message", "reasoning"}:
+        return _tool_item(item)
     wire: Json = _keys(item, wire=True)
     states = item.get("providerState", [])
     if item["type"] == "reasoning" and isinstance(wire.get("encrypted_content"), str):
@@ -1786,10 +2208,6 @@ def responses_public_item(item: Json, *, encrypted_reasoning_requested: bool = F
         and re.fullmatch(_ROUTER_REASONING_ID, item["id"])
     ):
         wire["encrypted_content"] = _NO_REPLAY_STATE_MARKER
-    elif item["type"] == "function_call" and states:
-        if states[0]["type"] != "google.thought_signature":
-            refuse("$.output.providerState", "unsupported function replay carrier")
-        wire["extra_content"] = {"google": {"thought_signature": states[0]["signature"]}}
     return wire
 
 
@@ -1879,12 +2297,12 @@ def responses_response(
         if isinstance(decision, FidelityDecision)
         else raw.get("fidelity")
     )
-    if fidelity and fidelity.get("policy") == "best_effort":
+    if fidelity and (fidelity.get("policy") == "best_effort" or reports_answer(decision)):
         wire["x-tokedex-fidelity-v1"] = fidelity
     return wire
 
 
-def _message_blocks(output: list[Json]) -> list[Json]:
+def _message_blocks(output: list[Json], origin: Json | None = None) -> list[Json]:
     blocks: list[Json] = []
     for item in output:
         kind = item["type"]
@@ -1908,7 +2326,12 @@ def _message_blocks(output: list[Json]) -> list[Json]:
                 )
         elif kind == "reasoning":
             if state and state["type"] == "anthropic.redacted_thinking":
-                blocks.append({"type": "redacted_thinking", "data": state["data"]})
+                blocks.append(
+                    {
+                        "type": "redacted_thinking",
+                        "data": public_redacted(state, origin),
+                    }
+                )
             else:
                 if state and state["type"] not in {"anthropic.thinking", "minimax.thinking"}:
                     refuse("$.output.providerState", "non-Messages reasoning replay state")
@@ -1918,11 +2341,11 @@ def _message_blocks(output: list[Json]) -> list[Json]:
                         {
                             "type": "thinking",
                             "thinking": text,
-                            **({"signature": _thinking_signature(state)} if state else {}),
+                            **({"signature": _thinking_signature(state, origin)} if state else {}),
                         }
                     )
         elif kind == "function_call":
-            if "namespace" in item or "caller" in item:
+            if holds_call_metadata(item):
                 refuse("$.output", "Messages has no function-call metadata carrier")
             if state and state["type"] != "google.thought_signature":
                 refuse("$.output.providerState", "non-Google function replay state")
@@ -1965,16 +2388,18 @@ def messages_response(response: CanonicalResponse, model: str, identity: str | N
         wire_usage["output_tokens_details"] = {"thinking_tokens": output_details["reasoningTokens"]}
     termination: Json = raw.get("termination") or {}
     native = termination.get("nativeReason")
-    reason = termination.get("reason")
+    # A native reason nobody has named is still here only when the provider speaks Messages too.
+    unnamed = termination.get("reason") == "unknown" and native is not None
     mapped = {
         "stop": "end_turn",
         "length": "max_tokens",
         "tool_calls": "tool_use",
         "content_filter": "refusal",
-    }.get(reason or "")
+    }.get(named_reason(termination, raw.get("status"), raw["output"]) or "")
     stop = (
         native
-        if native
+        if unnamed
+        or native
         in {
             "end_turn",
             "max_tokens",
@@ -1983,6 +2408,7 @@ def messages_response(response: CanonicalResponse, model: str, identity: str | N
             "pause_turn",
             "refusal",
             "model_context_window_exceeded",
+            "schema_enforcement_failed",
         }
         else mapped
     )
@@ -1996,16 +2422,24 @@ def messages_response(response: CanonicalResponse, model: str, identity: str | N
         "type": "message",
         "role": "assistant",
         "model": model,
-        "content": _message_blocks(raw["output"]),
+        "content": _message_blocks(raw["output"], getattr(response, "_messages_origin", None)),
         "stop_reason": stop,
         "stop_sequence": sequence,
         **(
             {"stop_details": termination["details"]}
-            if native == "refusal" and "details" in termination
+            if (native == "refusal" or unnamed) and "details" in termination
             else {}
         ),
         "usage": wire_usage,
     }
+
+
+def _check_chat_state(item: Json, path: str) -> None:
+    if any(
+        state["type"] not in {"anthropic.thinking", "minimax.thinking"}
+        for state in item.get("providerState", [])
+    ):
+        refuse_output(path + ".providerState", "reasoning replay state")
 
 
 def chat_completions_response(response: CanonicalResponse, model: str) -> Json:
@@ -2018,16 +2452,13 @@ def chat_completions_response(response: CanonicalResponse, model: str) -> Json:
         if kind == "reasoning":
             if previous_lane:
                 refuse_output(path, "interleaved reasoning")
-            if any(
-                state["type"] not in {"anthropic.thinking", "minimax.thinking"}
-                for state in item.get("providerState", [])
-            ):
-                refuse_output(path + ".providerState", "reasoning replay state")
+            _check_chat_state(item, path)
         elif kind == "message":
             if previous_lane == 2:
                 refuse_output(path, "message after tool call")
             previous_lane = 1
         elif kind in {"function_call", "custom_tool_call"}:
+            check_chat_call(item, path)
             previous_lane = 2
     annotations, appendix = search_results.chat_output(raw["output"])
     ordinary = response.model_copy(
@@ -2036,6 +2467,11 @@ def chat_completions_response(response: CanonicalResponse, model: str) -> Json:
     wire = encode_chat(
         to_chat(ordinary, model), EncodeMeta(id=response.id, model=model, created=int(time.time()))
     )
+    if response.usage is None:
+        wire.pop("usage")
+    report = getattr(response, "_fidelity", None)
+    if report and reports_failure(report):
+        wire["x-tokedex-fidelity-v1"] = report.model_dump(by_alias=True, exclude_unset=True)
     message = wire["choices"][0]["message"]
     if annotations:
         message["annotations"] = annotations
@@ -2064,7 +2500,18 @@ def chat_completions_response(response: CanonicalResponse, model: str) -> Json:
             "cancelled",
         }:
             choice["finish_reason"] = "tool_calls"
+    if (unnamed := _unnamed_reason(raw)) is not None:
+        wire["choices"][0]["finish_reason"] = unnamed
     return wire
+
+
+def _unnamed_reason(response: Json) -> str | None:
+    """The stop reason exactly as a Chat provider sent it, when nobody has named it.
+
+    A native reason is still here only when the client uses the provider's API.
+    """
+    termination: Json = response.get("termination") or {}
+    return termination.get("nativeReason") if termination.get("reason") == "unknown" else None
 
 
 def _stream_report(fidelity: Json) -> Json:
@@ -2090,7 +2537,14 @@ def responses_event(
     metadata: Json = {}
     if kind == "response.created" and fidelity and fidelity.get("policy") == "best_effort":
         metadata = _stream_report(fidelity)
+    if kind in {"response.completed", "response.incomplete"} and reports_answer(decision):
+        metadata = _response_projection_report(event)
     base = {"type": kind, "sequence_number": raw["sequenceNumber"], **metadata}
+    if kind == "opaque":
+        if raw["dialect"] == RESPONSES:
+            return [{**raw["data"], **base, "type": raw["nativeType"]}]
+        leave_out_event(raw)
+        return []
     if "response" in raw:
         return [
             {
@@ -2184,11 +2638,13 @@ class MessagesProjector:
         self.identity = "msg_" + uuid.uuid4().hex
         self.blocks: dict[tuple[str, int], int] = {}
         self.active: set[int] = set()
+        self.calls: set[int] = set()
         self.thinking: set[int] = set()
         # Thinking blocks that have carried text or a signature.
         self.carried: set[int] = set()
 
     def __call__(self, event: CanonicalStreamEvent) -> list[Json]:
+        origin = getattr(event, "_messages_origin", None)
         raw: Json = event.model_dump(by_alias=True, exclude_unset=True)
         kind = raw["type"]
         if kind == "response.created":
@@ -2208,17 +2664,28 @@ class MessagesProjector:
                 usage={**usage, "output_tokens": 0},
             )
             return [{"type": "message_start", "message": message}]
+        if kind == "opaque":
+            leave_out_event(raw)
+            return []
         if kind in {"response.completed", "response.incomplete", "response.failed"}:
             termination: Json = raw["response"].get("termination") or {}
-            if kind == "response.failed" or termination.get("reason") in {
-                "error",
-                "cancelled",
-                "unknown",
-            }:
+            reason = termination.get("reason")
+            # A reason nobody has named is no failure: the answer ends as a buffered one does.
+            if (
+                kind == "response.failed"
+                or reason in {"error", "cancelled"}
+                or (
+                    kind == "response.incomplete"
+                    and ended_unexplained(termination, raw["response"].get("error"))
+                )
+            ):
                 refuse("$.stream", "unsuccessful terminal has no Messages success carrier")
             response = messages_response(
                 CanonicalResponse.model_validate(raw["response"]), self.model, self.identity
             )
+            if can_leave_call_open(termination.get("nativeReason")):
+                # An interrupted call reaches the caller as Anthropic sent it: never stopped.
+                self.active -= self.calls
             output: list[Json] = [
                 {"type": "content_block_stop", "index": index} for index in sorted(self.active)
             ]
@@ -2259,6 +2726,8 @@ class MessagesProjector:
             return frames
         if kind == "response.output_item.added" and raw["item"]["type"] == "function_call":
             item = raw["item"]
+            if holds_call_metadata(item):
+                refuse("$.output", "Messages has no function-call metadata carrier")
             return self._start(
                 key, {"type": "tool_use", "id": item["callId"], "name": item["name"], "input": {}}
             )
@@ -2325,12 +2794,18 @@ class MessagesProjector:
                         "index": self.blocks[key],
                         "delta": {
                             "type": "signature_delta",
-                            "signature": _thinking_signature(state),
+                            "signature": _thinking_signature(state, origin),
                         },
                     },
                 ]
             if state["type"] == "anthropic.redacted_thinking":
-                return self._start(key, {"type": "redacted_thinking", "data": state["data"]})
+                return self._start(
+                    key,
+                    {
+                        "type": "redacted_thinking",
+                        "data": public_redacted(state, origin),
+                    },
+                )
         if kind in {"response.content_part.done", "response.output_item.done"}:
             indices = [
                 index
@@ -2351,7 +2826,19 @@ class MessagesProjector:
         if kind in {"response.in_progress", "response.queued"} or kind.endswith(".done"):
             return []
         if kind == "response.output_item.added":
-            if raw["item"]["type"] in {"message", "reasoning"}:
+            item = raw["item"]
+            if item["type"] == "reasoning":
+                for state in array_value(item.get("providerState")):
+                    if state["type"] == "anthropic.redacted_thinking":
+                        return self._start(
+                            key,
+                            {
+                                "type": "redacted_thinking",
+                                "data": public_redacted(state, origin),
+                            },
+                        )
+                return []
+            if item["type"] == "message":
                 return []
         if kind == "response.reasoning_summary_part.added":
             return []
@@ -2367,6 +2854,8 @@ class MessagesProjector:
         self.active.add(index)
         if block["type"] in {"thinking", "redacted_thinking"}:
             self.thinking.add(index)
+        elif block["type"] == "tool_use":
+            self.calls.add(index)
         return [{"type": "content_block_start", "index": index, "content_block": block}]
 
 
@@ -2386,14 +2875,25 @@ class ChatCompletionsProjector:
         chunks: list[Json] = []
         if raw["type"] in {"response.completed", "response.incomplete", "response.failed"}:
             termination: Json = raw["response"].get("termination") or {}
+            reason = termination.get("reason")
+            # A reason nobody has named is no failure: the answer ends as a buffered one does.
             if (
                 raw["type"] == "response.failed"
-                or termination.get("reason") in {"error", "cancelled", "pause", "unknown"}
-                or (raw["type"] == "response.incomplete" and not termination.get("reason"))
+                or reason in {"error", "cancelled", "pause"}
+                or (
+                    raw["type"] == "response.incomplete"
+                    and ended_unexplained(termination, raw["response"].get("error"))
+                )
             ):
                 refuse("$.stream", "unsuccessful terminal has no Chat completion carrier")
         kind = raw["type"]
         item: Json = raw.get("item") or {}
+        # A provider can disconnect before its terminal snapshot. Refuse at
+        # the first item that carries state the response cannot represent.
+        if item.get("type") == "reasoning":
+            _check_chat_state(item, f"$.responses[0].output[{raw['outputIndex']}]")
+        if item.get("type") in {"function_call", "custom_tool_call"}:
+            check_chat_call(item, f"$.responses[0].output[{raw['outputIndex']}]")
         if kind == "response.output_item.added" and item.get("type") in {
             "function_call",
             "custom_tool_call",
@@ -2402,7 +2902,7 @@ class ChatCompletionsProjector:
             self.tool_indices[index] = len(self.tool_indices)
             if item["type"] == "custom_tool_call":
                 self.custom_indices.add(index)
-                return [
+                chunks = [
                     self._chunk(
                         {
                             "tool_calls": [
@@ -2417,6 +2917,10 @@ class ChatCompletionsProjector:
                         None,
                     )
                 ]
+                usage = self.projector.take_initial_usage()
+                if usage is not None:
+                    chunks.append({**self._base(), "choices": [], "usage": serialize_usage(usage)})
+                return chunks
         if kind == "response.custom_tool_call_input.delta":
             return [
                 self._chunk(
@@ -2441,6 +2945,9 @@ class ChatCompletionsProjector:
         if item.get("type") == "web_search_call" or kind == "response.output_text.annotation.added":
             return []
         if kind in {"response.completed", "response.incomplete", "response.failed"}:
+            for index, part in enumerate(raw["response"]["output"]):
+                if part["type"] == "reasoning":
+                    _check_chat_state(part, f"$.responses[0].output[{index}]")
             annotations, appendix = search_results.chat_output(raw["response"]["output"])
             if annotations:
                 chunks.append(
@@ -2489,12 +2996,16 @@ class ChatCompletionsProjector:
                 chunks.append(
                     self._chunk(
                         {},
-                        "tool_calls"
-                        if data["finishReason"] == "stop" and self.custom_indices
-                        else data["finishReason"],
+                        _unnamed_reason(raw["response"])
+                        or (
+                            "tool_calls"
+                            if data["finishReason"] == "stop" and self.custom_indices
+                            else data["finishReason"]
+                        ),
                     )
                 )
-            if delta.usage is not None:
+            unknown_usage = "response" in raw and raw["response"].get("usage") is None
+            if delta.usage is not None and not unknown_usage:
                 chunks.append(
                     {
                         **self._base(),

@@ -82,7 +82,7 @@ function mutated(mutation: RejectCase['mutate']): { stored: StoredEnvelope; expe
   // Rewritten in the stored block AND the caller's expectation, so only the
   // wrap's encryption context can catch it.
   const name = mutation.field.slice('aad.'.length);
-  const aad = { ...stored.aad, [name]: buildString(mutation.setTo.string) } as EnvelopeAad;
+  const aad = { ...stored.aad, [name]: buildString(mutation.setTo.string) };
   return { stored: { ...stored, aad }, expected: validateAad(aad) };
 }
 

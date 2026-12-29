@@ -34,6 +34,14 @@ function zeroNumbers(details: JsonRecord): void {
   }
 }
 
+// An empty signature carries no replay state. A placeholder would make it signed.
+function maskOpaque(record: JsonRecord, key: string, seed: string, index: number): void {
+  const value = record[key];
+  if (typeof value === "string" && value.length > 0) {
+    record[key] = `MOCKENC:${seed}${index}`;
+  }
+}
+
 const RESPONSES_ITEM_ID_PREFIXES: Record<string, string> = Object.freeze({
   custom_tool_call: "ctc",
   function_call: "fc",
@@ -84,9 +92,7 @@ function normalizeResponsesBody(body: JsonRecord, seed: string): JsonRecord {
     // The placeholder is content-independent: providers re-encrypt on every
     // exchange, so hashing the blob itself would defeat regen stability.
     // Stateless replay clients require the field to stay present.
-    if (typeof item.encrypted_content === "string") {
-      item.encrypted_content = `MOCKENC:${seed}${index}`;
-    }
+    maskOpaque(item, "encrypted_content", seed, index);
   }
   return body;
 }
@@ -117,6 +123,13 @@ function normalizeChatBody(body: JsonRecord, seed: string): JsonRecord {
   for (const [index, choice] of asArray(body.choices).entries()) {
     const message =
       isRecord(choice) && isRecord(choice.message) ? choice.message : undefined;
+    for (const [position, detail] of asArray(message?.reasoning_details).entries()) {
+      if (!isRecord(detail)) continue;
+      maskOpaque(detail, "signature", seed, position);
+      if (detail.type === "reasoning.encrypted") {
+        maskOpaque(detail, "data", seed, position);
+      }
+    }
     const calls = message?.tool_calls;
     if (!Array.isArray(calls)) continue;
     for (const [callIndex, call] of calls.entries()) {
@@ -132,14 +145,10 @@ function normalizeMessagesBody(body: JsonRecord, seed: string): JsonRecord {
   if (typeof body.id === "string") body.id = `msg_mock_${seed}`;
   if (isRecord(body.usage)) zeroNumbers(body.usage);
   for (const [index, block] of asArray(body.content).entries()) {
-    // Thinking blocks carry a provider-signed opaque signature; like
-    // encrypted reasoning it stays present with a stable placeholder.
-    if (isRecord(block) && typeof block.signature === "string") {
-      block.signature = `MOCKENC:${seed}${index}`;
-    }
-    // Redacted thinking is provider ciphertext with nothing to read in it.
-    if (isRecord(block) && block.type === "redacted_thinking" && typeof block.data === "string") {
-      block.data = `MOCKENC:${seed}${index}`;
+    if (!isRecord(block)) continue;
+    maskOpaque(block, "signature", seed, index);
+    if (block.type === "redacted_thinking") {
+      maskOpaque(block, "data", seed, index);
     }
   }
   return body;
@@ -175,9 +184,7 @@ function normalizeGenerateContentBody(
         ? candidate.content
         : undefined;
     for (const part of asArray(content?.parts)) {
-      if (isRecord(part) && typeof part.thoughtSignature === "string") {
-        part.thoughtSignature = `MOCKENC:${seed}${index}`;
-      }
+      if (isRecord(part)) maskOpaque(part, "thoughtSignature", seed, index);
     }
   }
   return body;

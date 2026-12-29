@@ -1,3 +1,5 @@
+import { assertNever } from '@tokedex/core';
+
 import type { ModelMetadataVariant } from './model-metadata.js';
 import type { StrategyFact, StrategyPredicate, StrategySortKey, StrategyThreshold, StrategyTree } from './strategy-tree.js';
 export type StrategyTreeMemberExclusionReason = 'missing-price' | 'disagreeing-prices' | 'no-ranking-variant' | 'unknown-variant' | 'no-published-index' | 'estimated-index' | 'no-published-task-metric';
@@ -157,17 +159,13 @@ export interface StrategyTreeEvaluation<Member extends StrategyTreeMember> {
 }
 
 
-function unsupported(_value: never): never {
-  throw new Error('Unsupported strategy-tree node');
-}
-
 function leafRule(predicate: StrategyLeaf): { readonly field: StrategyFact; readonly threshold: StrategyThreshold } {
   if (Object.keys(predicate).length !== 1) throw new Error('Unsupported strategy-tree node');
   if ('intelligence' in predicate) return { field: 'intelligence', threshold: predicate.intelligence };
   if ('price' in predicate) return { field: 'price', threshold: predicate.price };
   if ('cost-per-task' in predicate) return { field: 'cost-per-task', threshold: predicate['cost-per-task'] };
   if ('time-per-task' in predicate) return { field: 'time-per-task', threshold: predicate['time-per-task'] };
-  return unsupported(predicate);
+  return assertNever(predicate, 'Unsupported strategy-tree node');
 }
 
 function sortRule(key: StrategySortKey): { readonly field: StrategyFact; readonly direction: 'asc' | 'desc' } {
@@ -176,7 +174,7 @@ function sortRule(key: StrategySortKey): { readonly field: StrategyFact; readonl
   if ('price' in key) return { field: 'price', direction: key.price };
   if ('cost-per-task' in key) return { field: 'cost-per-task', direction: key['cost-per-task'] };
   if ('time-per-task' in key) return { field: 'time-per-task', direction: key['time-per-task'] };
-  return unsupported(key);
+  return assertNever(key, 'Unsupported strategy-tree node');
 }
 
 /** The fact a member without captured facts has, and the gap a non-finite captured value becomes. */
@@ -185,7 +183,7 @@ function absentFact(member: StrategyTreeMember, field: StrategyFact): MemberRank
     case 'price': return { gap: 'missing-price' };
     case 'intelligence': return memberIntelligenceValue(member, undefined);
     case 'cost-per-task': case 'time-per-task': return memberTaskMetricValue(field, member, undefined);
-    default: return unsupported(field);
+    default: return assertNever(field, 'Unsupported strategy-tree node');
   }
 }
 const NON_FINITE_GAP = {
@@ -253,7 +251,7 @@ export function evaluateStrategyTree<Member extends StrategyTreeMember>(
     const { field, threshold } = leafRule(predicate);
     const actual = value(member, field);
     const matches = '>=' in threshold ? actual >= threshold['>='] : '<=' in threshold ? actual <= threshold['<=']
-      : '>' in threshold ? actual > threshold['>'] : '<' in threshold ? actual < threshold['<'] : unsupported(threshold);
+      : '>' in threshold ? actual > threshold['>'] : '<' in threshold ? actual < threshold['<'] : assertNever(threshold, 'Unsupported strategy-tree node');
     if (!matches) return { modelId: member.modelId, rule: `${path}/${field}`, reason: 'filter', test: { [field]: { ...threshold } } as StrategyLeaf, actual };
     return undefined;
   };

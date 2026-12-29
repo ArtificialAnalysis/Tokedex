@@ -41,7 +41,7 @@ export function createFakeKms(options: FakeKmsOptions): FakeKms {
   // cryptographically; this just lets the fixture answer with the right error).
   const wrapped = new Map<string, Record<string, string>>();
 
-  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const fetchImpl = async (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const headers = normalizeHeaders(init?.headers);
     const operation = (headers['x-amz-target'] ?? '').split('.').pop() ?? '';
     const body = JSON.parse(String(init?.body ?? '{}'));
@@ -110,7 +110,7 @@ export function createFakeKms(options: FakeKmsOptions): FakeKms {
       // The underlying wrapper refusing is exactly KMS's InvalidCiphertext case.
       return errorResponse(400, 'InvalidCiphertextException', (error as Error).message);
     }
-  }) as unknown as typeof fetch;
+  };
 
   return {
     fetch: fetchImpl,

@@ -1,4 +1,4 @@
-import { validateCompiledProviderConfiguration, assertCatalogueUpstreamCapabilities, isImmutableUpstreamCapabilityAuthority, CatalogueArtifactSchema, AdapterRegistrySnapshotSchema, TenantConfigurationSchema, CompiledProviderConfigurationSchema, memberOnlyGroupId } from '@tokedex/provider-configuration';
+import { isFrozenJson, validateCompiledProviderConfiguration, assertCatalogueUpstreamCapabilities, isImmutableUpstreamCapabilityAuthority, CatalogueArtifactSchema, AdapterRegistrySnapshotSchema, TenantConfigurationSchema, CompiledProviderConfigurationSchema, memberOnlyGroupId } from '@tokedex/provider-configuration';
 // Node/Docker's sealed compiled authority.  The portable package owns the
 // reviewed bytes and executable provider/projection registrations; this gateway
 // contributes only its fixed HTTP bindings.
@@ -12,7 +12,7 @@ import type { CompiledGatewayAuthority } from './from-store.js';
 import type { AdmittedCompiledGroupPlan, CompiledEngineOptions } from '@tokedex/engine';
 import type { ModelMetadataIndex } from '@tokedex/provider-configuration/model-metadata';
 import type { CompiledProviderConfiguration, UpstreamCapabilityAuthority } from '@tokedex/provider-configuration';
-import { compileStoredAuthoring, takeBuildCompiledAuthoring, takeInstalledCapabilityAuthority, type CompiledGatewayAuthoring, type InstalledMemberRoots } from './authoring.js';
+import { compileStoredAuthoring, parsedDocument, takeBuildCompiledAuthoring, takeInstalledCapabilityAuthority, type CompiledGatewayAuthoring, type InstalledMemberRoots } from './authoring.js';
 import { isObject } from '../config/parse.js';
 import { preparedAdminAuthority } from './admin-lifecycle.js';
 import { modelAddedAtIndex } from './model-added-at.js';
@@ -207,7 +207,8 @@ function admitInstalledAuthority(installedCompiled: CompiledProviderConfiguratio
     const proof = privateValidator === undefined
       ? validateCompiledProviderConfiguration(input, behaviors)
       : privateValidator.validate(input, behaviors);
-    const compiled = freeze(structuredClone(proof));
+    // The installed document is immutable already, so it is its own snapshot.
+    const compiled = isFrozenJson(proof) ? proof : freeze(structuredClone(proof));
     validated.add(compiled);
     return compiled;
   };
@@ -282,16 +283,16 @@ function admitInstalledAuthority(installedCompiled: CompiledProviderConfiguratio
   };
   // The days Models were added come from the catalogue the served authority
   // was compiled from: a stored source when one is admitted, else the installed one.
-  const installedCatalogue = CatalogueArtifactSchema.parse(authoring.catalogue);
+  const installedCatalogue = parsedDocument(CatalogueArtifactSchema, authoring.catalogue);
   const installedAddedAt = modelAddedAtIndex(installedCatalogue);
   const installedProviderNames = providerNameIndex(installedCatalogue);
   const admit = (input: unknown, source?: CompiledGatewayAuthoring): CompiledGatewayAuthority => {
     let modelAddedAt = installedAddedAt;
     let providerNames = installedProviderNames;
     if (source !== undefined) {
-      const catalogue = CatalogueArtifactSchema.parse(source.catalogue);
+      const catalogue = parsedDocument(CatalogueArtifactSchema, source.catalogue);
       assertCatalogueUpstreamCapabilities(catalogue,
-        AdapterRegistrySnapshotSchema.parse(source.adapterRegistry).manifests, TenantConfigurationSchema.parse(source.tenantConfiguration).deployments, composition.behaviors);
+        parsedDocument(AdapterRegistrySnapshotSchema, source.adapterRegistry).manifests, parsedDocument(TenantConfigurationSchema, source.tenantConfiguration).deployments, composition.behaviors);
       modelAddedAt = modelAddedAtIndex(catalogue);
       providerNames = providerNameIndex(catalogue);
     }
@@ -304,10 +305,11 @@ function admitInstalledAuthority(installedCompiled: CompiledProviderConfiguratio
   if (created.compiled.contentDigest !== installedCompiled.contentDigest) {
     throw new Error('installed authoring does not match compiled authority');
   }
-  // One frozen copy serves every reader: none can alter it, and it shares nothing with the caller's sources.
+  // One frozen value serves every reader: none can alter it, and it shares nothing the caller can change.
   // Its compiled output is the installed document, so where plans are reused it carries the admitted snapshot itself.
   const initialAdminConfiguration = freeze({
-    ...structuredClone({ adminConfiguration: created.adminConfiguration, compiledAuthoring: created.compiledAuthoring }),
+    adminConfiguration: structuredClone(created.adminConfiguration),
+    compiledAuthoring: created.compiledAuthoring,
     compiled: installedSnapshot !== undefined && isDeepStrictEqual(created.compiled, installedSnapshot) ? installedSnapshot : structuredClone(created.compiled),
   });
   // Only this resolver knows that its saved-closure checks are exactly compile

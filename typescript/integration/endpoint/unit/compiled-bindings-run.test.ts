@@ -43,18 +43,16 @@ const FALLBACK = Object.freeze([
 
 const AUTHORITY = await readCompiledAuthority();
 const MATRIX = await buildMatrix();
-const copilotChatToolCell = (slug: string) =>
-  MATRIX.find(
-    (candidate) =>
-      candidate.id ===
-      cellKey({
-        scenario: "agent-tool-turn",
-        client: "copilot-cli",
-        protocol: "chat-completions",
-        slug,
-        fidelity: "strict",
-      }),
-  );
+function stirrupChatToolCell(slug: string) {
+  const cell = {
+    scenario: "agent-tool-turn",
+    client: "stirrup-agent",
+    protocol: "chat-completions",
+    slug,
+    fidelity: "strict",
+  };
+  return { ...cell, id: cellKey(cell), static_limitation: undefined };
+}
 // A ModelGroup's Chat members as it declares them, each with the public id of
 // its own Group and every upstream model its enabled deployments serve.
 const chatMembers = (
@@ -113,15 +111,10 @@ const otherOf = (members: readonly Member[], refused: Member | undefined) =>
     (member) =>
       member !== refused && member.models.size === 1 && ownChatRoute(member),
   );
-// The first ModelGroup with such members whose Copilot Chat tool turn the
-// matrix keeps.
 const MODEL_GROUP = fixtureValue(
   (AUTHORITY.modelGroups ?? []).find((modelGroup) => {
     const members = chatMembers(modelGroup);
-    return (
-      copilotChatToolCell(modelGroup.publicModelId) !== undefined &&
-      otherOf(members, refusable(members)) !== undefined
-    );
+    return otherOf(members, refusable(members)) !== undefined;
   }),
 );
 const SLUG = MODEL_GROUP.publicModelId;
@@ -164,9 +157,9 @@ test("a compiled binding sends its request model and says so in the row", async 
   const standIn = fixtureValue(
     MATRIX.find(
       (candidate) =>
-        candidate.client === "claude-cli" &&
+        candidate.client === "stirrup-agent" &&
         candidate.scenario === "agent-tool-turn" &&
-        candidate.protocol === "messages" &&
+        candidate.protocol === "responses" &&
         candidate.fidelity === "strict",
     ),
   );
@@ -180,19 +173,15 @@ test("a compiled binding sends its request model and says so in the row", async 
   const temporaryRoot = join(root, "temporary");
   await mkdir(temporaryRoot, { recursive: true });
   const modelLog = join(root, "model.txt");
-  const client = join(root, "claude.mjs");
+  const client = join(root, "stirrup.mjs");
   await writeFile(
     client,
     `#!/usr/bin/env node
 import { writeFileSync } from "node:fs";
 const args = process.argv.slice(2);
 writeFileSync(${JSON.stringify(modelLog)}, args[args.indexOf("--model") + 1]);
-await fetch(process.env.ANTHROPIC_BASE_URL + "/v1/messages", {method:"POST",body:"{}"}).then(response => response.text());
-const emit = (event) => console.log(JSON.stringify(event));
-emit({type:"assistant", message:{content:[{type:"tool_use",name:"Bash",input:{command:"printf AA_MATRIX_TOOL_731"}}]}});
-emit({type:"user", message:{content:[{type:"tool_result",content:"AA_MATRIX_TOOL_731"}]}});
-emit({type:"assistant", message:{content:[{type:"text",text:"AA_MATRIX_TOOL_731: 97 is prime"}]}});
-emit({type:"result", is_error:false});
+await fetch(args[args.indexOf("--base-url") + 1] + "/v1/responses", {method:"POST",body:"{}"}).then(response => response.text());
+console.log(JSON.stringify({ok:true, assertions:[], client_version:"fixture"}));
 `,
   );
   await chmod(client, 0o700);
@@ -223,18 +212,18 @@ emit({type:"result", is_error:false});
     context: {
       apiKey: "synthetic-unused-key",
       baseUrl: origin,
-      claudeBin: client,
-      codexBin: "codex",
       contextWindow: 64_000,
-      copilotBin: "copilot",
       requestHeaders: { authorization: "Bearer synthetic-unused-key" },
-      stirrupPython: "python",
+      stirrupPython: client,
       temporaryRoot,
     },
     environment: {},
     harnessCommit: "a".repeat(40),
     preflight: {
-      availableAddresses: new Set([compiledAddress(standIn.slug, "messages")]),
+      availableAddresses: new Set([
+        compiledAddress(standIn.slug, "messages"),
+        compiledAddress(standIn.slug, "responses"),
+      ]),
       availableSlugs: new Set(),
       checks: [],
       contextWindows: new Map(),
@@ -256,7 +245,7 @@ emit({type:"result", is_error:false});
     },
     temporaryRoot,
   });
-  run.clientChecks.set("claude-cli", Promise.resolve({}));
+  run.clientChecks.set("stirrup", Promise.resolve({}));
   try {
     const executed = await run.execute(standIn);
     assert.equal(executed.blocked, false);
@@ -299,7 +288,8 @@ emit({type:"result", is_error:false});
       ...standIn,
       client: "curl" as const,
       scenario: "non-agent-one-shot" as const,
-      id: `unit-header-aware::${standIn.id}`,
+      protocol: "messages",
+      id: "unit-header-aware::" + standIn.id,
     };
     run.clientChecks.set("curl", Promise.resolve({}));
     await run.execute(headerAware);
@@ -329,7 +319,7 @@ emit({type:"result", is_error:false});
           capabilityId: "tools.function-roundtrip",
         },
       ],
-      deploymentGroups: ["anthropic.messages", "openai.chat-completions"].map(
+      deploymentGroups: ["openai.responses", "openai.chat-completions"].map(
         (dialect, index) => ({
           groupId: `synthetic-${index}`,
           enabled: true,
@@ -356,6 +346,7 @@ emit({type:"result", is_error:false});
           operations: [
             {
               operationId: "chat.completions",
+              providerDialectId: "openai.responses",
               effectiveBehaviorBindings: [toolsBinding],
             },
           ],
@@ -369,6 +360,7 @@ emit({type:"result", is_error:false});
           operations: [
             {
               operationId: "chat.completions",
+              providerDialectId: "openai.chat-completions",
               effectiveBehaviorBindings: [toolsBinding],
             },
           ],
@@ -413,7 +405,7 @@ emit({type:"result", is_error:false});
     await assertBlocked(false);
     run.authority.deploymentGroups = groups;
     run.authority.deployments[0]!.limits = undefined;
-    run.clientChecks.set("claude-cli", Promise.resolve({}));
+    run.clientChecks.set("stirrup", Promise.resolve({}));
     assert.equal((await run.execute(standIn)).blocked, false);
     assert.equal(await readFile(modelLog, "utf8"), "fixture-stand-in-model");
   } finally {
@@ -438,20 +430,20 @@ test("a ModelGroup cell's row drops the fallbacks only a member refusing every r
   });
   const origin = await listenLoopback(target);
   onTestFinished(() => closeServer(target));
-  const cell = fixtureValue(copilotChatToolCell(SLUG));
+  const cell = stirrupChatToolCell(SLUG);
   const turns = [
     JSON.stringify({ model: SLUG, turn: 1 }),
     JSON.stringify({ model: SLUG, turn: 2 }, null, 2),
   ];
-  const client = join(root, "copilot.mjs");
+  const client = join(root, "stirrup.mjs");
   await writeFile(
     client,
     `#!/usr/bin/env node
-const [name, value] = process.env.COPILOT_PROVIDER_HEADERS.split(":");
+const args = process.argv.slice(2);
 for (const body of ${JSON.stringify(turns)}) {
-  await fetch(process.env.COPILOT_PROVIDER_BASE_URL + "/chat/completions", {
+  await fetch(args[args.indexOf("--base-url") + 1] + "/v1/chat/completions", {
     method: "POST",
-    headers: { "content-type": "application/json", [name.trim()]: value.trim() },
+headers: {"content-type": "application/json","x-tokedex-fidelity-policy":"strict"},
     body,
   }).then((response) => response.text());
 }
@@ -488,12 +480,9 @@ process.exit(1);
     context: {
       apiKey: "synthetic-unused-key",
       baseUrl: origin,
-      claudeBin: "claude",
-      codexBin: "codex",
       contextWindow: 64_000,
-      copilotBin: client,
       requestHeaders: { authorization: "Bearer synthetic-unused-key" },
-      stirrupPython: "python",
+      stirrupPython: client,
       temporaryRoot,
     },
     environment: {},
@@ -521,7 +510,7 @@ process.exit(1);
     },
     temporaryRoot,
   });
-  run.clientChecks.set("copilot-cli", Promise.resolve({}));
+  run.clientChecks.set("stirrup", Promise.resolve({}));
   const rowOf = async () => {
     await run.execute(cell);
     const rows = (await readFile(join(root, "attempts.jsonl"), "utf8"))
@@ -614,15 +603,8 @@ test("a joined ModelGroup cell holds its members' models alone, so another cell'
   });
   const origin = await listenLoopback(gateway);
   onTestFinished(() => closeServer(gateway));
-  const joined = fixtureValue(copilotChatToolCell(SLUG));
-  // Another cell of the same shape, bound to the other member's own Group.
-  const other = fixtureValue(
-    MATRIX.find(
-      (candidate) =>
-        candidate.slug !== SLUG &&
-        candidate.id === cellKey({ ...joined, slug: candidate.slug }),
-    ),
-  );
+  const joined = stirrupChatToolCell(SLUG);
+  const other = stirrupChatToolCell(OTHER.publicModelId);
   const authority = AUTHORITY;
   const bindings: Record<"joined" | "other", SlugBinding> = {
     joined: { slug: SLUG, kind: "sealed", requestModel: SLUG },
@@ -661,10 +643,7 @@ test("a joined ModelGroup cell holds its members' models alone, so another cell'
     context: {
       apiKey: "synthetic-unused-key",
       baseUrl: origin,
-      claudeBin: "claude",
-      codexBin: "codex",
       contextWindow: 64_000,
-      copilotBin: "copilot",
       requestHeaders: { authorization: "Bearer synthetic-unused-key" },
       stirrupPython: "python",
       temporaryRoot,

@@ -39,7 +39,6 @@ export const BEDROCK_CONVERSE_HOST = Object.freeze({
  * Bedrock's row there is Mantle's `/v1` Chat route, whose conventions are not
  * this surface's. AWS serves Ergo on Responses first, then here.
  * https://docs.aws.amazon.com/bedrock/latest/userguide/inference-chat-completions.html
- * Transport only until the catalogue projects a deployment from it.
  */
 export const BEDROCK_RUNTIME_CHAT_HOST = Object.freeze({
   implementationId: 'amazon-bedrock-runtime.chat-completions',

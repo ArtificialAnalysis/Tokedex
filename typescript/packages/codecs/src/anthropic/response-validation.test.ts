@@ -39,6 +39,12 @@ describe('Anthropic buffered response validation', () => {
     assert.doesNotThrow(() => validateAnthropicMessageResponse({ ...valid, content: [] }));
   });
 
+  it('accepts a stop reason nobody has named and an answer without usage', () => {
+    for (const change of [{ stop_reason: 'fixture_reason' }, { usage: undefined }, { usage: null }]) {
+      assert.doesNotThrow(() => validateAnthropicMessageResponse({ ...valid, ...change }), JSON.stringify(change));
+    }
+  });
+
   it('accepts nullable refusal detail fields and rejects malformed or non-refusal details', () => {
     assert.doesNotThrow(() => validateAnthropicMessageResponse({
       ...valid,
@@ -59,7 +65,6 @@ describe('Anthropic buffered response validation', () => {
 
   for (const [name, mutate] of [
     ['wrong message type', (value: Record<string, unknown>) => { value['type'] = 'completion'; }],
-    ['unknown stop reason', (value: Record<string, unknown>) => { value['stop_reason'] = 'future_marker'; }],
     ['numeric stop reason', (value: Record<string, unknown>) => { value['stop_reason'] = 7; }],
     ['negative usage', (value: Record<string, unknown>) => {
       value['usage'] = { input_tokens: -1, output_tokens: 1 };
@@ -178,7 +183,7 @@ describe('Anthropic fallback upstream wire validation', () => {
   ] as const) {
     it(`${name} accepts typed refusal credit, recommendation and prefill fields`, () => {
       validate(refusal);
-      for (const category of ['bio', 'frontier_llm', 'reasoning_extraction', 'general_harms']) {
+      for (const category of ['cryptanalysis', 'bio', 'frontier_llm', 'reasoning_extraction', 'general_harms']) {
         validate({ ...refusal, category });
       }
       validate({ ...refusal, fallback_has_prefill_claim: false });

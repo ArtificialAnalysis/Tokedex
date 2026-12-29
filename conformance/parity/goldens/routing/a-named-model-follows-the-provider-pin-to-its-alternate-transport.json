@@ -23,6 +23,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "google-generate-content--gemma-4-26b-a4b-it--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"google:ai-studio:gemini\"}",
           "x-tokedex-model": "gemma-4-26b-a4b-it",
           "x-tokedex-provider": "google",
           "x-tokedex-strategy": "routing.single.v1"
@@ -140,5 +141,5 @@
       }
     }
   },
-  "caseDigest": "a24805473437fa17cb0e222f7945422db8a617a2cb02083afb9df1471a21208b"
+  "caseDigest": "56e50cc8750fb58a1b299067239cc8bc05faefedc545ec64d5afd71e928658b2"
 }

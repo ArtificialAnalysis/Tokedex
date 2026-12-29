@@ -93,7 +93,7 @@ export function describeObservabilityConformance(label: string, factory: Observa
       });
       try {
         await backend.write.recordBatch([outcome]);
-        const detail = await backend.read.getTraceDetail(outcome.trajectoryId!, false);
+        const detail = await backend.read.getTraceDetail(outcome.trajectoryId, false);
         assert.ok(detail);
         assert.equal(detail.calls[0]?.error?.code, 'provider_configuration_error');
         assert.equal(detail.calls[0]?.error?.httpStatus, 502);
@@ -131,7 +131,7 @@ export function describeObservabilityConformance(label: string, factory: Observa
 
     it('matches the reference read model on the fixed dataset', async () => {
       const reference = createInMemoryObservabilityStore();
-      reference.recordBatch(conformanceCalls());
+      await reference.recordBatch(conformanceCalls());
       const backend = await loaded(factory);
       try {
         // Errored r3 recorded usage too, so it counts; only r4 lacks a cost.
@@ -193,8 +193,8 @@ export function describeObservabilityConformance(label: string, factory: Observa
         await backend.write.recordBatch([refused, { ...served, requestId: 'served-after', startedAt: '2026-01-01T00:00:02.000Z', trajectoryId: 'refused-trace' }]);
         assert.equal((await backend.read.getTraceDetail('refused-trace', false))?.status, 'error');
         const reference = createInMemoryObservabilityStore();
-        reference.recordBatch([failed]);
-        reference.recordBatch([served]);
+        await reference.recordBatch([failed]);
+        await reference.recordBatch([served]);
         // Event ids are each store's own sequence, so they are left out.
         const withoutEventIds = (trace: Awaited<ReturnType<typeof reference.getTraceDetail>>) => trace === undefined ? trace : { ...trace, events: trace.events.map(({ id: _id, ...event }) => event) };
         assert.deepEqual(withoutEventIds(await backend.read.getTraceDetail('failover-trace', false)), withoutEventIds(await reference.getTraceDetail('failover-trace', false)));
@@ -211,7 +211,7 @@ export function describeObservabilityConformance(label: string, factory: Observa
         call({ requestId: 's2', trajectoryId: 'ses_a', startedAt: '2026-01-04T00:00:01.000Z', sessionSource: 'codex', clientTrajectoryId: 'other' }),
       ];
       const reference = createInMemoryObservabilityStore();
-      reference.recordBatch(calls);
+      await reference.recordBatch(calls);
       const backend = await factory();
       try {
         await backend.write.recordBatch(calls);
@@ -245,13 +245,13 @@ export function describeObservabilityConformance(label: string, factory: Observa
         call({ requestId: 'joined', trajectoryId: 'ses_b', startedAt: '2026-01-05T00:00:01.000Z', sessionSource: 'claude-code', clientTrajectoryId: 'cc-client-2' }),
       ];
       const reference = createInMemoryObservabilityStore();
-      for (const one of calls) reference.recordBatch([one]);
+      for (const one of calls) await reference.recordBatch([one]);
       const backend = await factory();
       try {
         for (const one of calls) await backend.write.recordBatch([one]);
         const detail = await backend.read.getTraceDetail('ses_b', false);
         assert.equal(detail?.callCount, 2);
-        assert.equal('sessionSource' in detail!, false);
+        assert.equal('sessionSource' in detail, false);
         const query = { filters: { ...EMPTY_TRACE_FILTERS, sessions: 'sourced' as const }, after: null, limit: 10 };
         assert.deepEqual((await backend.read.listTraces(query)).data, []);
         assert.deepEqual(await backend.read.listTraces(query), await reference.listTraces(query));
@@ -270,7 +270,7 @@ export function describeObservabilityConformance(label: string, factory: Observa
         call({ requestId: 'own-later', trajectoryId: 'ses_d', startedAt: '2026-01-06T00:00:03.000Z', keyId: 'key_a', userId: 'usr_a', workspaceId: 'ws_a', principalKind: 'personal', sessionSource: 'claude-code', clientTrajectoryId: 'cc-client-4' }),
       ];
       const reference = createInMemoryObservabilityStore();
-      for (const one of calls) reference.recordBatch([one]);
+      for (const one of calls) await reference.recordBatch([one]);
       const backend = await factory();
       try {
         for (const one of calls) await backend.write.recordBatch([one]);
@@ -289,7 +289,7 @@ export function describeObservabilityConformance(label: string, factory: Observa
       const foreign = call({ requestId: 'foreign-e', trajectoryId: 'ses_e', startedAt: '2026-01-07T00:00:10.000Z', endedAt: '2026-01-07T00:00:20.000Z', status: 'error', keyId: 'key_b', userId: 'usr_b', workspaceId: 'ws_a', principalKind: 'personal', projectId: 'bob-project', projectName: 'BOB_PRIVATE' });
       const calls = [own, foreign, { ...foreign, trajectoryId: 'bob-trace' }];
       const reference = createInMemoryObservabilityStore();
-      for (const one of calls) reference.recordBatch([one]);
+      for (const one of calls) await reference.recordBatch([one]);
       const backend = await factory();
       try {
         for (const one of calls) await backend.write.recordBatch([one]);
@@ -309,7 +309,7 @@ export function describeObservabilityConformance(label: string, factory: Observa
       const foreign = call({ requestId: 'foreign-f', trajectoryId: 'ses_f', startedAt: '2026-01-08T00:00:10.000Z', keyId: 'key_b', userId: 'usr_b', workspaceId: 'ws_a', principalKind: 'personal' });
       const calls = [creator, foreign, { ...creator, trajectoryId: 'ses_g', clientTrajectoryId: 'ALICE_OTHER_SESSION' }];
       const reference = createInMemoryObservabilityStore();
-      for (const one of calls) reference.recordBatch([one]);
+      for (const one of calls) await reference.recordBatch([one]);
       const backend = await factory();
       try {
         for (const one of calls) await backend.write.recordBatch([one]);
@@ -414,7 +414,7 @@ export function describeObservabilityAttributionConformance(label: string, facto
         assert.equal((await backend.read.usageRollup('model', EMPTY_TRACE_FILTERS)).data.some((row) => row.name === expected), false);
         const servedDetail = (await backend.read.getTraceDetail(served.trajectoryId, false))?.calls[0];
         assert.equal(servedDetail?.model, 'invented-served');
-        assert.equal(Object.hasOwn(servedDetail!, 'requestedModel'), false);
+        assert.equal(Object.hasOwn(servedDetail, 'requestedModel'), false);
         assert.equal(Object.hasOwn((await backend.read.getTraceDetail('empty-trace', false))!.calls[0]!, 'requestedModel'), false);
         await assert.rejects(async () => backend.write.recordBatch([{ ...served, requestedModel: 'invented-extra' }]), /requestedModel/);
       } finally { await backend.close(); }
@@ -563,7 +563,7 @@ export function describeObservabilityAttributionConformance(label: string, facto
         }),
       ];
       const reference = createInMemoryObservabilityStore();
-      reference.recordBatch(calls);
+      await reference.recordBatch(calls);
       const backend = await factory();
       try {
         await backend.write.recordBatch(calls);

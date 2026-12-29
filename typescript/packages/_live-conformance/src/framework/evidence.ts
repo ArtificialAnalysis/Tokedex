@@ -404,18 +404,18 @@ function assertSafeEvidenceValue(value: JsonValue, path = '$'): void {
 
 export function validateEvidencePreflightInput(input: unknown): EvidencePreflightInput {
   const parsed = EvidencePreflightInputSchema.parse(input);
-  assertSafeEvidenceValue(parsed as unknown as JsonValue);
-  assertSecretFreeArtifact(parsed as unknown as JsonValue);
+  assertSafeEvidenceValue(parsed);
+  assertSecretFreeArtifact(parsed);
   return deepFreeze(parsed);
 }
 
 export function parseEvidenceReport(input: unknown): EvidenceReport {
   const report = EvidenceReportSchema.parse(input);
   const { contentDigest: declaredDigest, ...body } = report;
-  const expectedDigest = contentDigest('live-conformance-evidence.v1', body as unknown as JsonValue);
+  const expectedDigest = contentDigest('live-conformance-evidence.v1', body);
   if (declaredDigest !== expectedDigest) throw new Error('Evidence content digest mismatch');
-  assertSafeEvidenceValue(report as unknown as JsonValue);
-  assertSecretFreeArtifact(report as unknown as JsonValue);
+  assertSafeEvidenceValue(report);
+  assertSecretFreeArtifact(report);
   return deepFreeze(report);
 }
 
@@ -423,13 +423,13 @@ export function createEvidenceReport(input: EvidenceReportBody): EvidenceReport 
   const body = EvidenceReportBodySchema.parse(input);
   return parseEvidenceReport({
     ...body,
-    contentDigest: contentDigest('live-conformance-evidence.v1', body as unknown as JsonValue),
+    contentDigest: contentDigest('live-conformance-evidence.v1', body),
   });
 }
 
 export function serializeEvidence(reportInput: unknown): string {
   const report = parseEvidenceReport(reportInput);
-  return deterministicJson(report as unknown as JsonValue);
+  return deterministicJson(report);
 }
 
 export function evidenceReportsComparable(leftInput: unknown, rightInput: unknown): boolean {

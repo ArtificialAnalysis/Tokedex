@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'vitest';
-import { validateCatalogueFile } from '../../typescript/packages/provider-configuration/dist/catalogue-file.js';
+import { validateCatalogueFile } from '@tokedex/provider-configuration/catalogue-file';
 import { cataloguePath } from './authority.mjs';
 import { buildNativeAuthority } from './native-authority.mjs';
 

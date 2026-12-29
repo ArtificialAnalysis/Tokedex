@@ -434,6 +434,10 @@ With `strict: true`, list every property in `required` and set `additionalProper
 
 The schema's top-level `type` must be `object`, and `output_config.format` takes only `json_schema`.
 
+The SDK never changes your schema. When it translates Messages to Chat Completions or Responses, it requests `strict: true` for schemas that already fit: every object is closed and requires every property, and each keyword is one the provider takes. Nullable fields, enums, `$ref`, `pattern`, length and range limits fit. `oneOf`, `allOf`, `uniqueItems` and the `uri` format do not. Some providers enforce optional properties without the flag. Others support them with the flag. The SDK uses the setting verified for that deployment.
+
+If you need the guarantee, use `strict`. If no provider can enforce the schema, choose a different provider or set `additionalProperties` to `false` and list every property in `required` on each object if that fits your application.
+
 :::
 
 ## Replies with nothing to parse
@@ -525,6 +529,12 @@ If the reply is invalid JSON or fails schema validation, the call raises [[Struc
 The check in the opening sample fails on invalid JSON at [[JSON.parse|model_validate_json|serde_json::from_str]] and on a schema mismatch at [[Country.parse|model_validate_json|serde_json::from_str]]. Your check runs after the Router returns the reply, so validation failures do not trigger another request. The Router's [retry and fallback policy](/sdk/errors-and-retries#retries-and-provider-fallback) applies to provider and network failures before you receive the reply. If you retry a validation failure yourself, cap the attempts because each can incur another charge.
 
 :::
+
+## Hosts that may ignore the schema
+
+Some hosts accept a schema but answer in plain text. The catalogue records what is known about each one: it honours the schema, it ignores it, or there is no evidence either way. Under `strict`, the Router sends the schema only to a host known to honour it. If no such host serves the model, the request is refused before any call.
+
+Under `best_effort`, the [default policy](/sdk/translation#default-policy), the Router picks a host that honours the schema when it can. It uses another host only when none that honours the schema can take the request at all, for example because you have no key for them or you named a provider. It never falls back to one after a host that honours the schema returns an error. When it does use one, the fidelity report lists `provider.degradation.output.json_schema_unhonoured`. Check the report, or validate the reply as shown above, before you trust a reply's shape. To have the request refused instead, [set the policy](/sdk/translation#set-the-policy) to `strict`. A host that rejects schemas outright never receives one under either policy.
 
 ## Use a model from another provider
 

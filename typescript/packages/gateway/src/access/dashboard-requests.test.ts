@@ -66,7 +66,7 @@ import {
   type AccessEntry,
   type WorkspaceRole,
 } from '../../../gateway-dashboard/src/user-management/workspaces.js';
-import { FOUNDATION_BODY_DISCRIMINATORS, guardFor, matchRoute, type RouteGuard } from './contract/index.js';
+import { FOUNDATION_BODY_DISCRIMINATORS, guardFor, matchRoute } from './contract/index.js';
 import { DEVELOPER_MAX_KEYS } from './workspaces/roles.js';
 import { ORIGIN, assignmentEntity, mintManagementKey, signIn, type AccessHarness } from './control-plane.fixtures.js';
 import { assignmentUniqueKey } from './identity/records.js';
@@ -82,7 +82,7 @@ function keyReach(spec: RequestSpec): KeyReach {
   assert.ok(match, `${spec.method} ${url.pathname} matches a row`);
   const selection = guardFor(match.row, spec.body === undefined ? undefined : JSON.parse(spec.body), FOUNDATION_BODY_DISCRIMINATORS);
   assert.ok(selection !== undefined && selection.guard !== 'public', `${spec.method} ${url.pathname} has a principal guard`);
-  const guard = selection.guard as RouteGuard;
+  const guard = selection.guard;
   const keyKinds = guard.principalKinds === undefined || guard.principalKinds.some((kind) => kind === 'management_key' || kind === 'master');
   if (guard.sessionOnly === true || !keyKinds) return 'never';
   return guard.stepUp === 'admin_grade_target' ? 'by target' : 'always';
@@ -245,7 +245,7 @@ describe("a change to when someone's access ends", () => {
     assert.equal(inSupport.spec?.sessionOnly, true);
     assert.deepEqual(assignmentsSent(inSupport.spec), [{ role: 'workspace_developer', scope: { workspaceId: nw.support }, expiresAt: supportEnds }]);
     assert.ok('body' in inSupport.plan);
-    assert.equal(roleIn(parseUser(await ok(await send(inSupport.spec!, tariq))), nw.support)?.expiresAt, supportEnds);
+    assert.equal(roleIn(parseUser(await ok(await send(inSupport.spec, tariq))), nw.support)?.expiresAt, supportEnds);
     const asPriya = await read(await signIn(harness, PRIYA), GRACE);
     assert.deepEqual([roleIn(asPriya, nw.search)?.expiresAt, roleIn(asPriya, null)?.role], [null, 'member']);
 

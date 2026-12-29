@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import type { CompiledServingReceipt } from '../catalogue/compiled-groups.js';
-import { GatewayError } from '../errors.js';
+import type { CompiledServingReceipt } from '../contracts/receipts.js';
+import { GatewayError } from '../contracts/errors.js';
 import { disclosureIndex, servedDisclosure } from './disclosure.js';
 
 // Only the fields disclosure reads; the strategy trees are minimal pipelines.
@@ -23,7 +23,7 @@ const receipt = (serving: Record<string, unknown>): CompiledServingReceipt => ({
   authority: { tenantId: 'tenant', configurationRevision: 'sha256:revision', configurationContentDigest: 'sha256:content' },
   root: { groupId: 'group-a', clientDialectId: 'fixture.chat', publicModelId: 'model' },
   serving: { groupId: 'group-a', deploymentId: 'deployment-a', ...serving },
-} as CompiledServingReceipt);
+});
 
 describe('servedDisclosure', () => {
   const index = disclosureIndex(authority);

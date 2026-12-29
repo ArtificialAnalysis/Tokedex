@@ -1,19 +1,27 @@
 // The parity corpus as the gateway reference generates it: every case family,
 // converted from the node:test differential's inline entries to
 // language-neutral `parity-case.v1` JSON, and the authorities they serve.
-/* eslint-disable @typescript-eslint/no-explicit-any -- legacy entries are plain JSON with optional fields */
 import assert from 'node:assert/strict';
 
 import { codePointOrder, type Json, type JsonObject, type Mode, type ParityCase, type ParityStep, type UpstreamExchange } from '../../../../sdk/src/parity.fixtures.js';
-import { fixtureCredentials, nativeAuthority, type Authority, type NativeData } from './authority.fixtures.js';
+import { seededData } from '../../config/seeded-store.fixtures.js';
+import { fixtureCredentials, nativeAuthority, prepareAuthorities, type NativeData } from './authority.fixtures.js';
 import { BATCH_DIFFERENTIAL_FAMILIES, BATCH_FAMILY } from './batch-cases.fixtures.js';
 import { agenticCases } from './agentic-cases.fixtures.js';
-import { catalogueCases } from './catalogue.fixtures.js';
+import { catalogueCases, prepareQualification } from './catalogue.fixtures.js';
 import { DIFFERENTIAL_FAMILIES } from './differential-cases.fixtures.js';
+import { BLOCK_ORDER_FAMILIES } from './block-order-cases.fixtures.js';
+import { IMAGE_DETAIL_FAMILIES } from './image-detail-cases.fixtures.js';
 import { ECHO_FAMILIES } from './echo-cases.fixtures.js';
 import { NATIVE_INTERFACE_FAMILIES } from './native-interface-cases.fixtures.js';
+import { REPLAYED_CALLER_FAMILY } from './replayed-caller-cases.fixtures.js';
+import { RETURNED_CALLER_FAMILY } from './returned-caller-cases.fixtures.js';
+import { SWITCHED_PROVIDER_FAMILY } from './switched-provider-cases.fixtures.js';
+import { SCHEMA_FAILURE_FAMILY } from './schema-failure-cases.fixtures.js';
 import { STREAMING_ADMISSION_FAMILY } from './streaming-admission-cases.fixtures.js';
-import { ROUTING_FAMILIES } from './routing-cases.fixtures.js';
+import { TOOL_NAME_FAMILY } from './tool-name-cases.fixtures.js';
+import { routingFamilies } from './routing-cases.fixtures.js';
+import { providerApis } from './canonical-cells.fixtures.js';
 import { DISCOVERY_FAMILIES } from './discovery-cases.fixtures.js';
 import { GATEWAY_ONLY_FAMILY } from './gateway-only-cases.fixtures.js';
 import { SKIPS } from './skips.fixtures.js';
@@ -98,7 +106,7 @@ export const NATIVE_FAMILIES: readonly Family[] = [
  * One legacy differential entry as a corpus case. Top-level fields (fidelity,
  * native headers) are the defaults of every step, as the consumers read them.
  */
-export function fromLegacy(entry: any, family: Family, id: string, authorityName: string, authority: Authority, credentials = fixtureCredentials(authority, FIXTURE_PROVIDER_KEY)): ParityCase {
+export function fromLegacy(entry: any, family: Family, id: string, authorityName: string, authority: any, credentials = fixtureCredentials(authority, FIXTURE_PROVIDER_KEY)): ParityCase {
   const { name, accepted, calls, cell, steps, issuePath, messagePath, errorStatus, streamErrorCode, streamIssuePath, providerSubkind, sensitiveValues, upstreamBody,
     operation, input, fixtures, fidelity, providers, providerOrder, curlHeaders, nativeHeaders, router, supplied, path, batch, gateway, modes, checkGateway: _checkGateway, credentials: own, reference, ...rest } = entry;
   const unknown = Object.keys(rest).filter((key) => rest[key] !== undefined);
@@ -153,16 +161,18 @@ export function fromLegacy(entry: any, family: Family, id: string, authorityName
 }
 
 export interface Corpus {
-  readonly authorities: ReadonlyMap<string, Authority>;
+  readonly authorities: ReadonlyMap<string, any>;
   readonly cases: readonly ParityCase[];
   /** What the reference itself must show for a case, beyond its golden. */
   readonly referenceChecks: ReadonlyMap<string, (run: ReferenceRun) => void | Promise<void>>;
 }
 
 /** Every case of the corpus, with unique ids, and every authority a case names. */
-export function buildCorpus(): Corpus {
+export async function buildCorpus(): Promise<Corpus> {
+  await prepareAuthorities();
+  const [, routing] = await Promise.all([prepareQualification(), routingFamilies()]);
   const data = nativeAuthority();
-  const authorities = new Map<string, Authority>([['native', data.authority]]);
+  const authorities = new Map<string, any>([['native', data.authority], ['provider-apis', providerApis().authority]]);
   const credentials = fixtureCredentials(data.authority, FIXTURE_PROVIDER_KEY);
   const cases: ParityCase[] = [];
   const ids = new Set<string>();
@@ -187,7 +197,7 @@ export function buildCorpus(): Corpus {
       if (typeof entry.checkGateway === 'function') referenceChecks.set(id, entry.checkGateway);
     }
   }
-  for (const family of [...DIFFERENTIAL_FAMILIES, ...ROUTING_FAMILIES, ...BATCH_DIFFERENTIAL_FAMILIES, ...NATIVE_INTERFACE_FAMILIES, ...ECHO_FAMILIES]) {
+  for (const family of [...DIFFERENTIAL_FAMILIES, ...routing, ...BATCH_DIFFERENTIAL_FAMILIES, ...NATIVE_INTERFACE_FAMILIES, ...ECHO_FAMILIES, ...BLOCK_ORDER_FAMILIES, ...IMAGE_DETAIL_FAMILIES, REPLAYED_CALLER_FAMILY, RETURNED_CALLER_FAMILY, SWITCHED_PROVIDER_FAMILY, SCHEMA_FAILURE_FAMILY, TOOL_NAME_FAMILY]) {
     const built = family.build(data);
     const name = `differential-${family.family}`;
     authorities.set(name, built.authority);
@@ -201,7 +211,9 @@ export function buildCorpus(): Corpus {
       if (typeof entry.checkGateway === 'function') referenceChecks.set(id, entry.checkGateway);
     }
   }
-  for (const generated of [catalogueCases(), agenticCases()]) {
+  // Only these families are entirely data. Keep the executable reference
+  // checks registered by the other builders in the worker running the case.
+  for (const generated of await seededData('recordings', () => [catalogueCases(), agenticCases()])) {
     for (const [name, authority] of generated.authorities) authorities.set(name, authority);
     for (const kase of generated.cases) {
       assert.ok(!ids.has(kase.id), `duplicate case id ${kase.id}`);

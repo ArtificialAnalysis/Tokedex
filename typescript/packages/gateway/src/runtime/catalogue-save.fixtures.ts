@@ -83,7 +83,7 @@ export async function catalogueSaveProbe(installed: InstalledCompiledGatewayAuth
       assert.ok(admission, 'coverage must count the installed admission body');
       const calls = coverage.result.flatMap((script) => script.functions.map((fn) => ({
         url: script.url, name: fn.functionName, offset: fn.ranges[0]!.startOffset, count: fn.ranges[0]!.count,
-      }))).filter((fn) => (fn.url.endsWith('/compiler.js') && fn.name === 'compileProviderConfiguration') ||
+      }))).filter((fn) => (fn.url.endsWith('/compiler/compile.js') && fn.name === 'compileProviderConfiguration') ||
         (fn.url === admissionScript.url && fn.offset === admissionOffset));
       const compiles = calls.filter((fn) => fn.name === 'compileProviderConfiguration').reduce((sum, fn) => sum + fn.count, 0);
       assert.ok(calls.some((fn) => fn.name === 'compileProviderConfiguration'), 'coverage must observe the compiler');

@@ -51,7 +51,10 @@ export interface AdminCustomModelView {
   readonly providerApiOrigin?: string;
   readonly upstreamModelId?: string;
   readonly protocol?: string;
+  readonly implicitProtocol?: boolean;
   readonly messages?: { readonly apiVersion: string; readonly maxOutputTokens: number };
+  readonly headers?: OperatorModelDeclaration['headers'];
+  readonly sessionHeader?: string;
   readonly price?: OperatorDeclaredPrice;
   /** Conservative fixed-suite cost at the declaration's rates, not a vendor invoice. */
   readonly qualificationEstimateUsd?: string;
@@ -122,7 +125,7 @@ export function createAdminCustomModelManager(
       createReviewedProviderSlotsFromStore(connection));
   };
   const publish = (state: StoreState, kept: readonly unknown[], added?: { readonly declaration: unknown }): StoreState => {
-    const authority = resolveAdminState(state, installed);
+    resolveAdminState(state, installed);
     const admin = state.adminConfiguration!;
     if (authoringDigest(installed.authoring) !== admin.publication.baselineDigest) {
       throw new GatewayError('BadRequest', 'stored catalogue differs from this build; run tokedex-gateway catalogue preview, then catalogue apply --acknowledge <reviewDigest> from its output, before editing operator intent');
@@ -167,8 +170,28 @@ export function createAdminCustomModelManager(
     const next = storedOperatorDeclaration(transform(declaration));
     return publish(state, entries.map((entry, position) => position === index ? next : entry));
   };
-  const authored = (declaration: unknown, peers: readonly unknown[], requiredPriceIndex?: number): unknown => {
+  const providers = (state: StoreState, workspaceId?: string) => {
+    if (options.providerCredentials === undefined) return [];
+    const authority = resolveAdminState(state, installed);
+    const labels = new Map(CatalogueArtifactSchema.parse(state.compiledAuthoring?.catalogue ?? installed.authoring.catalogue).providers.map((provider) => [provider.providerId, provider.displayName]));
+    const connection = { ...options.providerCredentials, state, authority };
+    return customModelProviderChoices(authority.input, authority.tenantId,
+      createReviewedAuthenticationFromStore(connection), labels, workspaceId,
+      options.providerCredentials.providerKeyPools?.workspaces.map((workspace) => workspace.id) ?? [], createReviewedProviderSlotsFromStore(connection));
+  };
+  const authored = (state: StoreState, declaration: unknown, peers: readonly unknown[], requiredPriceIndex?: number): unknown => {
     if (typeof declaration === 'object' && declaration !== null && Object.hasOwn(declaration, 'qualification')) throw new GatewayError('BadRequest', 'qualification evidence is server-owned');
+    // The active gateway may only have credentials for a subset of the installed
+    // APIs. Use the same ready choices advertised to the CLI and dashboard.
+    if (isObject(declaration) && typeof declaration['provider'] === 'string' && declaration['protocol'] === undefined) {
+      const provider = declaration['provider'];
+      const choice = providers(state).find((entry) => entry.providerId === provider);
+      // A sole ready API can differ from the installed default. With several,
+      // keep Automatic unset so a later catalogue can offer a better API.
+      if (choice?.protocols.length === 1 && choice.protocols[0] !== 'anthropic.messages') {
+        declaration = { ...declaration, protocol: choice.protocols[0] };
+      }
+    }
     const narrowed = narrowOperatorDeclaration(declaration);
     // Preserve the common admission diagnostic for malformed declarations.
     if (typeof narrowed === 'string') return declaration;
@@ -189,15 +212,7 @@ export function createAdminCustomModelManager(
     assertProviderCredential,
     credentialSources: context.custody ? ['environment', 'custody'] : ['environment'],
     pools: endpointPools.choices,
-    providers: (state, workspaceId) => {
-      if (options.providerCredentials === undefined) return [];
-      const authority = resolveAdminState(state, installed);
-      const labels = new Map(CatalogueArtifactSchema.parse(state.compiledAuthoring?.catalogue ?? installed.authoring.catalogue).providers.map((provider) => [provider.providerId, provider.displayName]));
-      const connection = { ...options.providerCredentials, state, authority };
-      return customModelProviderChoices(authority.input, authority.tenantId,
-        createReviewedAuthenticationFromStore(connection), labels, workspaceId,
-        options.providerCredentials.providerKeyPools?.workspaces.map((workspace) => workspace.id) ?? [], createReviewedProviderSlotsFromStore(connection));
-    },
+    providers,
     credentialBinding: (state, declaration, env) => operatorCredentialBinding(declaration, state, env,
       () => declaration.credential !== undefined && 'pool' in declaration.credential ? endpointPools.binding(declaration)
         : resolveOperatorProviderCredential(resolveAdminState(state, installed).input, declaration).binding),
@@ -248,7 +263,7 @@ export function createAdminCustomModelManager(
     }),
     add: (state, declaration) => {
       const entries = current(state);
-      return publish(state, entries, { declaration: authored(declaration, entries, entries.length) });
+      return publish(state, entries, { declaration: authored(state, declaration, entries, entries.length) });
     },
     replace: (state, publicModelId, revision, declaration, provider) => {
       const entries = current(state);
@@ -264,7 +279,7 @@ export function createAdminCustomModelManager(
         throw new GatewayError('BadRequest', 'change discovery visibility on the model');
       }
       const requiredPriceIndex = old.provider !== undefined && old.price !== undefined ? index : undefined;
-      return publish(state, entries.filter((_, position) => position !== index), { declaration: authored(declaration, [previous], requiredPriceIndex) });
+      return publish(state, entries.filter((_, position) => position !== index), { declaration: authored(state, declaration, [previous], requiredPriceIndex) });
     },
     setListed: (state, publicModelId, listed, expectedListed) => {
       const entries = current(state);

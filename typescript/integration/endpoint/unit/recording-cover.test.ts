@@ -27,9 +27,9 @@ test("Group capabilities gate agent reach without borrowing a sibling Group's to
   sibling.capabilities = ["tools.function-roundtrip"];
   const withoutHistory = requiredKeys(runtime);
   assert.ok(withoutHistory.includes("agent-tool"));
-  assert.ok(!withoutHistory.includes("agent-seed-summarize"));
+  assert.ok(!withoutHistory.includes("agent-summarize"));
   sibling.capabilities.push("conversation.history");
-  assert.ok(requiredKeys(runtime).includes("agent-seed-summarize"));
+  assert.ok(requiredKeys(runtime).includes("agent-summarize"));
 });
 
 // A public id the matrix selects, chosen by which clients its Chat tool turn keeps.
@@ -110,18 +110,11 @@ const chatKeys = [
   "one-shot",
   "transcript-replay-turn1",
   "transcript-replay-turn2",
-  "agent-seed",
   "agent-summarize",
   "agent-tool",
-  "agent-post-tool",
   "agent-finish",
 ].sort();
-const responsesKeys = [
-  ...chatKeys,
-  "agent-seed-tool",
-  "agent-seed-post-tool",
-  "agent-seed-summarize",
-].sort();
+const responsesKeys = chatKeys;
 
 function requiredKeys(
   runtime: ReturnType<typeof fixture>,

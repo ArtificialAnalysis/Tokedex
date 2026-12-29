@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { FidelityError, type CanonicalResponseRequest } from '@tokedex/core/ir';
+import { FidelityError } from '@tokedex/core/ir';
 import {
   audioFormatMime, createCompiledRequestGuard, fileImageMime, mediaInputCarrier, responsesPartHasFile, responsesPartHasImage, responsesPartHasMedia, responsesPromptHasMedia, type RawCarrierRule,
 } from './compiled-request-guard.js';
@@ -29,8 +29,8 @@ test('compiled raw guard snapshots rules, ignores inherited carriers and preserv
   const before = structuredClone(textControls);
   guard(textControls);
   assert.deepEqual(textControls, before);
-  guard({ ...base, extensions: Object.create({ 'fixture.dialect': { media: null } }) } as CanonicalResponseRequest);
-  guard({ ...base, extensions: { 'fixture.dialect': Object.create({ media: null }) } } as CanonicalResponseRequest);
+  guard({ ...base, extensions: Object.create({ 'fixture.dialect': { media: null } }) });
+  guard({ ...base, extensions: { 'fixture.dialect': Object.create({ media: null }) } });
   assert.throws(() => guard({ ...base, extensions: { 'fixture.dialect': { media: null } } }), FidelityError);
 });
 

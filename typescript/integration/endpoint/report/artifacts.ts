@@ -15,11 +15,7 @@ import {
 import { artifactSha256, integrationSummary } from "./summary.ts";
 import type { EndpointIntegrationRun } from "../run/run.ts";
 
-/**
- * Write the manifest, client versions, invocation record and summary for a
- * completed run. Extracted from EndpointIntegrationRun.finalize so the run
- * class stays about orchestration and this stays about artifact shape.
- */
+/** Write the manifest, client versions, invocation record and summary for a completed run. */
 async function writeRunArtifacts(run: EndpointIntegrationRun) {
   const cells = [...run.participatingCells.values()];
   const attempts = await readAttempts(run.attemptsPath);

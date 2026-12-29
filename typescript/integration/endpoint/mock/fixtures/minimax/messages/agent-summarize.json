@@ -3,6 +3,38 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "minimax",
   "responses": {
+    "MiniMax-M3+thinking": {
+      "body": {
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": ""
+        },
+        "content": [
+          {
+            "text": "**Conversation Summary**\n\n**1. Task Overview**\n\nThe task was a simple, single-step instruction-following exercise:\n- Run `exec_command` exactly **once** with the command `printf AA_MATRIX_TOOL_731`\n- Read its output\n- Call the `finish` tool with `AA_MATRIX_TOOL_731` in the `reason` field and an **empty** `paths` array (the command changes no files)\n- The original prompt also included a large block of repeated filler text (`context-filler-731 ...`) designated to be retained until native compaction occurs — this filler is what triggered the compaction request.\n\n**2. Progress Made**\n\n- **Tool call completed:** `exec_command` was invoked exactly once with `cmd: \"printf AA_MATRIX_TOOL_731\"`.\n  - Output returned: `AA_MATRIX_TOOL_731` — exactly as expected, confirming successful execution.\n- **Files created/modified:** None. The `printf` command only writes to stdout and does not create or alter any files. Consistent with this, the `finish` tool must be called with `paths: []`.\n- **Tools used:** `exec_command` (once, successful), `finish` (pending).\n\n**3. Current State**\n\n- The command has been executed successfully and its output verified.\n- The remaining action is the single `finish` tool call with:\n  - `reason`: a string containing `AA_MATRIX_TOOL_731`\n  - `paths`: `[]` (empty array)\n- Nothing else is in progress; there is no code, repository, or file state to track.\n\n**4. Next Steps**\n\n- Call `finish` with `reason` including `AA_MATRIX_TOOL_731` and `paths: []`. This is the only remaining step and completes the task.\n- Do **not** re-run `exec_command` — the instruction requires exactly one invocation, which has already been satisfied.\n\n**5. Important Context**\n\n- **Tool constraint:** `exec_command` here effectively only permits the literal command `printf AA_MATRIX_TOOL_731` (per its description: \"Run only `printf AA_MATRIX_TOOL_731`\").\n- **Finish tool note:** \"You will need a separate turn to finish\" — the finish call must be its own tool invocation.\n- **Reason content requirement:** The reason string must contain the token `AA_MATRIX_TOOL_731` exactly (no substitution or paraphrase).\n- **Paths requirement:** Empty array, because the command modifies no files; the tool spec says to list only files, not directories.\n- **Filler text:** The repeated `context-filler-731` tokens were harmless padding intended to persist until compaction; they carry no functional meaning and need no action beyond preservation in context.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_3ba2689a03e43a6c",
+        "model": "MiniMax-M3",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    },
     "MiniMax-M4": {
       "body": {
         "base_resp": {

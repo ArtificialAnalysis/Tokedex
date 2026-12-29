@@ -10,9 +10,20 @@
 # raise the threshold instead. Reviewed as a deliberate, project-wide choice.
 large-error-threshold = 256
 
-# Future lint policy: do not enable aggressive workspace `[workspace.lints]` yet.
+# Future lint policy: keep `[workspace.lints]` in Cargo.toml to lints that are clean.
 # Denying `clippy::unwrap_used` / `expect_used` would cause massive fallout in
 # tests and construction paths. Prefer cargo clippy defaults + this threshold
 # override for CI green builds. When expanding later, start with a small
 # warn-level set that is already clean, only after
 # `cargo clippy --workspace --all-targets` is green.
+
+# reqwest follows redirects unless told not to, and a cross-origin hop strips
+# only standard credential headers: a provider's own key header, and the
+# prompt, would go to a host nobody configured. Each client that sets its
+# redirect policy says so in an `#[expect]`.
+disallowed-methods = [
+    { path = "reqwest::Client::new", reason = "it follows redirects; build a client with `redirect::Policy::none()`" },
+    { path = "reqwest::Client::builder", reason = "it follows redirects unless the client sets `redirect::Policy::none()`" },
+    { path = "reqwest::ClientBuilder::new", reason = "it follows redirects unless the client sets `redirect::Policy::none()`" },
+    { path = "reqwest::get", reason = "it follows redirects" },
+]

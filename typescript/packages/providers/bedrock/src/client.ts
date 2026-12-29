@@ -17,7 +17,6 @@ import {
   createCanonicalIdGenerator,
   encodingProviderRequest,
   providerEgressContext,
-  type CanonicalResponse,
   type CanonicalResponseRequest,
   type ModelInvocationResult,
   type ModelStreamEvent,
@@ -41,7 +40,7 @@ import {
   networkErrorSubkind,
   parseProviderJsonResponse,
   parseRetryAfterMs,
-  readBoundedResponseBody,
+  readBoundedResponseBody, readNotFoundBody,
   requestAuthorization,
   snapshotHeaders,
   type AwsEventStreamMessage,
@@ -108,7 +107,7 @@ function createClient(opts: CompiledBedrockConverseOptions, requestGuard: Compil
   async function post(request: CanonicalResponseRequest, body: unknown, ctx: RequestContext, stream: boolean): Promise<{ res: Response; auth: RequestAuthorization }> {
     const url = urlFor(request.model, stream);
     const serialized = serialize(body, provider);
-    const auth = await requestAuthorization(authorize, baseUrl, headerSecrets);
+    const auth = requestAuthorization(authorize, baseUrl, headerSecrets);
     let res: Response;
     let authorizing = true;
     try {
@@ -347,7 +346,7 @@ function validateBaseUrl(value: unknown): string {
 // a cut-off preview can end in part of a sent value that scrubbing cannot
 // recognize. `message` stays our own.
 async function bedrockHttpError(res: Response, provider: string, model: string, secrets: ReadonlyArray<string | undefined>): Promise<ProviderError> {
-  const { text, complete } = await readBoundedResponseBody(res, { maximumBytes: MAX_ERROR_BODY_BYTES, deadlineMs: ERROR_BODY_READ_DEADLINE_MS });
+  const { text, complete } = res.status === 404 ? await readNotFoundBody(res) : await readBoundedResponseBody(res, { maximumBytes: MAX_ERROR_BODY_BYTES, deadlineMs: ERROR_BODY_READ_DEADLINE_MS });
   let message = '';
   let bodyType: unknown;
   try {
@@ -366,7 +365,7 @@ async function bedrockHttpError(res: Response, provider: string, model: string, 
     kind: 'Provider', subkind: redirected ? 'ServerError' : classifyHttpStatus(res.status, awsErrorType(res, bodyType), message), provider, model, statusCode: res.status,
     clientSafeDetail: `provider returned HTTP ${res.status}`,
     message: 'bedrock converse: provider request failed',
-    ...(complete ? { upstream: upstreamErrorBody(res.status, text, secrets) } : {}),
+    ...(complete ? { upstream: upstreamErrorBody(res.status, text, secrets, model) } : {}),
     ...(!redirected && res.status === 401 ? { credentialFault: true as const } : {}),
     ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
   }, secrets));

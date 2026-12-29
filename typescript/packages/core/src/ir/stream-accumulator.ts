@@ -1,18 +1,14 @@
 import { CanonicalValidationError } from './errors.js';
 import type {
   CanonicalResponse,
-  CanonicalStreamEvent,
-  ModelStreamEvent,
   InvocationMetadata,
   InvocationMetadataDelta,
   ModelInvocationResult,
-  OutputContentPart,
-  OutputItem,
-} from './types.js';
-import { isCandidateModelStreamEvent } from './types.js';
+} from './response.js';
+import { type CanonicalStreamEvent, type ModelStreamEvent, isCandidateModelStreamEvent } from './stream-events.js';
+import type { OutputContentPart } from './content.js';
+import type { OutputItem } from './items.js';
 import { assertCanonicalResponse, assertModelInvocationResult, assertModelStreamEvent } from './validate.js';
-
-type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 const textEventCarriers = {
   'response.output_text.delta': 'output_text',
@@ -42,8 +38,8 @@ function appendText(part: OutputContentPart, delta: string, path: string): Outpu
     case 'refusal': return { ...part, refusal: part.refusal + delta };
     case 'reasoning_text': return { ...part, text: part.text + delta };
     case 'output_audio': return { ...part, transcript: (part.transcript ?? '') + delta };
+    case 'output_media': throw new CanonicalValidationError(path, 'does not accept text deltas');
   }
-  throw new CanonicalValidationError(path, 'does not accept text deltas');
 }
 
 /** Accumulates native canonical stream events into the exact synchronous response shape. */

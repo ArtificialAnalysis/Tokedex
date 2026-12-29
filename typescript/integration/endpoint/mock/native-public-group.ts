@@ -1,4 +1,3 @@
-import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import type { CatalogueRuntime } from "@tokedex/provider-configuration/catalogue-file";
 import type { RecordingWitness } from "./recording-cover.ts";
 
@@ -19,9 +18,11 @@ export function nativePublicGroup(
         (entry) => entry.groupId === id,
       );
       if (!group || !group.enabled) return false;
+      const slice = group.operations.find(
+        (entry) => entry.providerDialectId === witness.dialect,
+      );
       if (
-        group.clientDialectId !== witness.dialect ||
-        singleWireOperation(group).providerDialectId !== witness.dialect ||
+        slice === undefined ||
         group.clientDialectId !== witness.dialect ||
         !group.deploymentIds.length ||
         !group.deploymentIds.every((id) =>
@@ -33,10 +34,8 @@ export function nativePublicGroup(
               deployment.upstreamModelId === witness.model &&
               deployment.operations.some(
                 (operation) =>
-                  operation.operationId ===
-                    singleWireOperation(group).operationId &&
-                  operation.nativeOperationId ===
-                    singleWireOperation(group).nativeOperationId &&
+                  operation.operationId === slice.operationId &&
+                  operation.nativeOperationId === slice.nativeOperationId &&
                   operation.providerDialectId === witness.dialect,
               ),
           ),

@@ -228,7 +228,7 @@ describe('anthropic client: the output maximum on every lane', () => {
     { name: 'chat', respond: reply, run: (provider: ReturnType<typeof anthropic>, model: string, max?: number) =>
       provider.chat({ model, messages: [{ role: 'user', content: 'Hi' }], ...(max === undefined ? {} : { maxOutputTokens: max }) }, ctx) },
     { name: 'stream', respond: streamReply, run: (provider: ReturnType<typeof anthropic>, model: string, max?: number) =>
-      drain(provider.stream!({ model, messages: [{ role: 'user', content: 'Hi' }], stream: true, ...(max === undefined ? {} : { maxOutputTokens: max }) }, ctx)) },
+      drain(provider.stream({ model, messages: [{ role: 'user', content: 'Hi' }], stream: true, ...(max === undefined ? {} : { maxOutputTokens: max }) }, ctx)) },
     { name: 'invoke', respond: reply, run: (provider: ReturnType<typeof anthropic>, model: string, max?: number) =>
       provider.invoke!({ model, input: 'Hi', ...(max === undefined ? {} : { maxOutputTokens: max }) }, canonicalContext(provider)) },
     { name: 'streamEvents', respond: streamReply, run: (provider: ReturnType<typeof anthropic>, model: string, max?: number) =>

@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import { CanonicalValidationError } from './errors.js';
 import { accumulateCanonicalStream, accumulateModelInvocationStream, CanonicalStreamAccumulator } from './stream-accumulator.js';
-import type { CanonicalResponse, CanonicalStreamEvent, ModelStreamEvent, OutputContentPart, OutputItem } from './types.js';
+import type { CanonicalResponse } from './response.js';
+import type { CanonicalStreamEvent, ModelStreamEvent } from './stream-events.js';
+import type { OutputContentPart } from './content.js';
+import type { OutputItem } from './items.js';
 
 const response: CanonicalResponse = {
   id: 'resp_test',

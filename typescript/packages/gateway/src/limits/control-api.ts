@@ -20,6 +20,7 @@ import {
   auditActorFor,
   describeError,
   invalid,
+  listLimit,
   isBudgetOnLimit,
   isBudgetWindow,
   isEntityId,
@@ -43,7 +44,6 @@ import {
   type BudgetStatus,
   type BudgetTarget,
   type ControlPrincipal,
-  type EntityId,
   type MoneyView,
   type ScopeFilterResult,
   type SpendReader,
@@ -548,8 +548,8 @@ export function createLimitsControlApi(options: LimitsControlOptions): LimitsCon
       const before = budgetById(c.req.param('budgetId'));
       if (before === undefined) throw new AccessApiError('not_found', 'not found');
       const body = await jsonBody(c);
+      onlyFields(body, ['target', 'window', 'limit', 'unknownPrice', 'onLimit', 'alertThresholds', 'alertRecipients', 'note']);
       if (body['target'] !== undefined || body['window'] !== undefined) throw invalid(body['target'] !== undefined ? 'target' : 'window', 'a budget\'s target and window cannot change; create a new budget and delete this one');
-      onlyFields(body, ['limit', 'unknownPrice', 'onLimit', 'alertThresholds', 'alertRecipients', 'note']);
       const changed: string[] = [];
       const limitNanoUsd = body['limit'] === undefined ? before.limitNanoUsd : parseLimit(body['limit'], 'limit');
       if (limitNanoUsd !== before.limitNanoUsd) changed.push('budgetLimit');
@@ -936,7 +936,7 @@ export function createLimitsControlApi(options: LimitsControlOptions): LimitsCon
         plan: (tx) => tx.pricing.setPriceOverride({ provider: target.provider as string, model: target.model as string, price, ...(body['note'] === undefined ? {} : { note: parseNote(body['note']) }) }),
       }, mutateOptions());
       // The calls this model served with no price, priced now at the price it has from here on.
-      const repriced = body['applyToUnpriced'] === true ? repricedView(principal, await reprice(principal, target.provider as string, target.model as string, 'afterOverride')) : undefined;
+      const repriced = body['applyToUnpriced'] === true ? repricedView(principal, await reprice(principal, target.provider, target.model, 'afterOverride')) : undefined;
       return send(c, { ...overrideView(override), ...(repriced === undefined ? {} : { repriced }) }, existed ? 200 : 201);
     };
 
@@ -1069,7 +1069,7 @@ export function createLimitsControlApi(options: LimitsControlOptions): LimitsCon
       const query = new URL(c.req.url).searchParams;
       // One scope, or one request (install-wide readers only, as the gate judged it).
       const target = spendTarget(query);
-      const limit = Math.min(MAX_SETTLEMENTS, Math.max(1, Number(query.get('limit') ?? 50) || 50));
+      const limit = listLimit(query.get('limit'), 50, MAX_SETTLEMENTS);
       const since = query.get('since') === null ? undefined : Date.parse(query.get('since')!);
       if (since !== undefined && !Number.isFinite(since)) throw invalid('since', 'since is an ISO time');
       const entries: readonly SpendSettlement[] = await spend.settlements({

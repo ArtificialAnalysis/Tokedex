@@ -88,7 +88,7 @@ fn refusal_of_edited_group(edit: impl FnOnce(&mut Value)) -> String {
 }
 
 #[test]
-fn a_group_requires_members_and_one_wire_slice() {
+fn a_group_requires_members_and_a_wire_slice() {
     let error = refusal_of_edited_group(|group| group["deploymentIds"] = json!([]));
     assert!(error.contains("group without members"), "{error}");
     let error = refusal_of_edited_group(|group| group["deploymentIds"] = json!(["?"]));
@@ -98,7 +98,7 @@ fn a_group_requires_members_and_one_wire_slice() {
     );
     let error = refusal_of_edited_group(|group| group["operations"] = json!([]));
     assert!(
-        error.contains("has 0 wire slices; it is served from exactly one"),
+        error.contains("compiled Group has no wire slice"),
         "{error}"
     );
     let error = refusal_of_edited_group(|group| {
@@ -113,13 +113,13 @@ fn a_group_requires_members_and_one_wire_slice() {
 }
 
 #[test]
-fn a_group_on_two_wire_slices_is_refused() {
+fn a_group_with_two_slices_on_one_dialect_is_refused() {
     let error = refusal_of_edited_group(|group| {
         let slices = group["operations"].as_array_mut().unwrap();
         slices.push(slices[0].clone());
     });
     assert!(
-        error.contains("has 2 wire slices; it is served from exactly one"),
+        error.contains("operation tuple is not derived from its members"),
         "{error}"
     );
 }
@@ -168,23 +168,31 @@ fn a_slice_that_names_a_deployment_outside_its_group_is_refused() {
 }
 
 #[test]
-fn a_groups_one_wire_slice_serves_exactly_its_members_in_its_routing_order() {
+fn a_groups_wire_slices_serve_exactly_its_members() {
     let catalogue = Catalogue::bundled().unwrap();
     let groups = catalogue.compiled()["deploymentGroups"].as_array().unwrap();
     assert!(!groups.is_empty());
     for group in groups {
         let slices = group["operations"].as_array().unwrap();
-        assert_eq!(slices.len(), 1, "{}", group["groupId"]);
-        assert!(slices[0].get("deploymentIds").is_none());
+        assert!(
+            slices
+                .iter()
+                .all(|slice| slice.get("deploymentIds").is_none())
+        );
+        let wire = |operation: &Value| {
+            ["providerDialectId", "operationId"]
+                .map(|key| operation[key].as_str().unwrap().to_owned())
+        };
         let members = group["deploymentIds"].as_array().unwrap();
-        assert!(!members.is_empty());
-        for id in members {
-            let deployment = catalogue.deployment(id.as_str().unwrap()).unwrap();
-            assert_eq!(
-                deployment["operations"][0]["operationId"],
-                slices[0]["operationId"]
-            );
-        }
+        let mut served: Vec<_> = members
+            .iter()
+            .map(|id| wire(&catalogue.deployment(id.as_str().unwrap()).unwrap()["operations"][0]))
+            .collect();
+        served.sort();
+        served.dedup();
+        let mut named: Vec<_> = slices.iter().map(wire).collect();
+        named.sort();
+        assert_eq!(named, served, "{}", group["groupId"]);
     }
 }
 

@@ -117,6 +117,51 @@
       "request_parameters": {},
       "status": 200
     },
+    "Kimi-K3.1-Pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 163586,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning_content": "I need respond with one short sentence. Recall user said project codename violet-731. Respond \"The project codename is violet-731.\" Should consider instructions identity not impacted. One short sentence. Yes.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_33851c914bcd2a5d",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 64,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "Kimi-K3.1-Pro",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen3.8-27B": {
       "body": {
         "choices": [

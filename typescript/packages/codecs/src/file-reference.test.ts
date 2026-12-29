@@ -10,12 +10,18 @@ import {
   type InputContentPart,
   type ProviderProfile,
 } from '@tokedex/core/ir';
-import { analyzeAnthropicRequest, ANTHROPIC_MESSAGES_PROFILE, encodeAnthropicRequest } from './anthropic/canonical.js';
-import { decodeCompiledAnthropicRequest } from './anthropic/compiled-native.js';
+import { analyzeAnthropicRequest } from './anthropic/provider/analyze-request.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from './anthropic/provider/profile.js';
+import { encodeAnthropicRequest } from './anthropic/provider/encode-request.js';
+import { decodeCompiledAnthropicRequest } from './anthropic/native/decode-request.js';
 import { ANTHROPIC_FILES_API_BETA, withAnthropicFilesApiBeta } from './anthropic/files-api.js';
-import { encodeGeminiRequest, GEMINI_PROFILE } from './google/canonical.js';
-import { encodeOpenAiChatRequest, OPENAI_CHAT_PROFILE, type OpenAiChatHostConventions } from './openai-chat/provider-canonical.js';
-import { encodeResponsesRequest, OPENAI_RESPONSES_PROFILE } from './responses/canonical.js';
+import { encodeGeminiRequest } from './google/provider/encode-request.js';
+import { GEMINI_PROFILE } from './google/provider/profile.js';
+import { encodeOpenAiChatRequest } from './openai-chat/provider/encode-request.js';
+import { OPENAI_CHAT_PROFILE } from './openai-chat/provider/profile.js';
+import type { OpenAiChatHostConventions } from './openai-chat/provider/host-conventions.js';
+import { encodeResponsesRequest } from './responses/provider/encode-request.js';
+import { OPENAI_RESPONSES_PROFILE } from './responses/provider/profile.js';
 import { encodeXaiResponsesRequest, XAI_RESPONSES_PROFILE } from './responses/xai.js';
 import { carriesFileReference, FOREIGN_FILE_REFERENCE_CODE, providerFileUrlOwner, requestedFileReferences } from './shared/file-reference.js';
 import { PROVIDER_FILE_URL_ORIGINS } from './shared/provider-file-url-schemes.generated.js';
@@ -24,7 +30,6 @@ import { PROVIDER_FILE_URL_ORIGINS } from './shared/provider-file-url-schemes.ge
 // encoder sends only references its own provider holds, and a provider file
 // URL reaches only the host that reads it.
 
-const ASSOCIATION = { clientDialectId: 'anthropic.messages', requestContractId: 'anthropic.messages.request.v2' } as const;
 const context = (profile: ProviderProfile) => providerEgressContext(profile, 'https://provider.test/v1', undefined, fidelityDecision(profile, fidelityReport(), 'strict'), 1024);
 const request = (...content: InputContentPart[]): CanonicalResponseRequest => ({ model: 'm', input: [{ type: 'message', role: 'user', content }] });
 const fileId = (id: string, provider?: string, mediaType?: string): BinarySource => ({ type: 'file_id', fileId: id, ...(provider === undefined ? {} : { provider }), ...(mediaType === undefined ? {} : { mediaType }) });
@@ -127,8 +132,7 @@ describe('provider file URLs', () => {
 });
 
 describe('provider file origins', () => {
-  const [origin, owner] = [...PROVIDER_FILE_URL_ORIGINS][0]!;
-  const host = new URL(origin).host;
+  const [origin] = [...PROVIDER_FILE_URL_ORIGINS][0]!;
   const fileUri = `${origin}/v1beta/files/fixture-file`;
 
 
@@ -142,12 +146,6 @@ describe('provider file origins', () => {
 });
 
 describe('which provider wire carries a reference', () => {
-  const reference = (part: InputContentPart) => requestedFileReferences(request(part))[0]!;
-  const target = (providerId: string, providerDialectId: string) => ({ providerId, providerDialectId });
-  const [originOrigin, originOwner] = [...PROVIDER_FILE_URL_ORIGINS][0]!;
-  const originFile = `${originOrigin}/v1beta/files/f`;
-
-
   it('finds references in instructions, tool outputs, screenshots and replayed media', () => {
     const found = requestedFileReferences({ model: 'm', instructions: [{ type: 'message', role: 'system', content: [image(fileId('a'))] }], input: [
       { type: 'computer_call_output', callId: 'c', output: { type: 'computer_screenshot', source: fileId('b') } },

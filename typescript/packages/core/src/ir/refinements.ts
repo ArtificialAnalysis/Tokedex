@@ -1,15 +1,9 @@
 import type { RefinementCtx } from 'zod';
-import type {
-  CanonicalResponse,
-  CanonicalResponseRequest,
-  CanonicalStreamEvent,
-  InputItem,
-  ModelInvocationResult,
-  ModelStreamEvent,
-  OutputItem,
-  ToolChoiceTarget,
-  Usage,
-} from './types.js';
+import type { CanonicalResponse, ModelInvocationResult, Usage } from './response.js';
+import type { CanonicalResponseRequest } from './request.js';
+import type { CanonicalStreamEvent, ModelStreamEvent } from './stream-events.js';
+import type { InputItem, OutputItem } from './items.js';
+import type { ToolChoiceTarget } from './tools.js';
 
 function declaredToolMatches(request: CanonicalResponseRequest, target: ToolChoiceTarget): boolean {
   return request.tools?.some((tool) => {

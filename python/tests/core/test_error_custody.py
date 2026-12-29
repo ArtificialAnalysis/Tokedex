@@ -151,7 +151,7 @@ async def test_public_counter_validates_the_native_result_after_admission(value:
             await tokedex.core.count_input_tokens(router, {"model": "caller", "input": "hello"})
         assert caught.value.data.invalid_response is True
         assert caught.value.data.admitted_fidelity is not None
-        assert caught.value.data.admitted_fidelity["policy"] == "strict"
+        assert caught.value.data.admitted_fidelity["policy"] == "best_effort"
 
 
 async def test_counter_admission_refusal_stays_a_request_refusal() -> None:

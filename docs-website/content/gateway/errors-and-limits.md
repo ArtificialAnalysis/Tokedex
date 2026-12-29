@@ -224,7 +224,9 @@ The code is in [[`code`|the body's `error.code`|`provider_code`]]. Several cause
 | `provider_not_served` | `422` | No: name a provider from the error's `providers` in `x-tokedex-provider`, or drop the header ([Choose a provider](/gateway/models#choose-a-provider)) |
 | Every other code | `4xx`, `5xx` | No: change the request, the key or the gateway's setup |
 
-The gateway already retries for you before it answers: it moves to the model's next provider after a rate limit, an outage or a timeout, and, for a model that several providers serve, tries the same provider again first on a follow-up turn of a conversation. A retry is a new provider request and can incur another charge. Set a client timeout long enough for your longest response; a timed-out request that the client retries is a new provider request. Cap the attempts, and stop on any code not marked Yes, so a lasting failure does not become repeated charges.
+The gateway tries the next provider after a rate limit, an outage or a timeout. On a follow-up turn it can retry the same provider first. Before any output reaches you, a provider's HTTP 404 triggers fallback even if the body is empty or gives no model ID. The call ends if the request uses a private model or a provider resource such as a stored response, file or container. It also ends if the 404 response names a different model in `model` or `model_id`, or a parameter other than `model` in `param`. A structured route or path error, malformed JSON or an unreadable body also ends the call. On a server URL you supply, fallback requires a structured model-not-found signal. Message text alone never decides fallback. Check the individual attempts in **Observability** if you suspect a wrong provider URL.
+
+A retry is a new provider request and can incur another charge. Set a client timeout long enough for your longest response; a timed-out request that the client retries is a new provider request. Cap the attempts, and stop on any code not marked Yes, so a lasting failure does not become repeated charges.
 
 :::when client=openai,anthropic
 
@@ -299,23 +301,23 @@ data: {"error":{"code":"provider_unavailable","message":"upstream unavailable","
 data: [DONE]
 ```
 
-On OpenAI Responses a failure after partial output ends the stream with `response.failed`.
+On OpenAI Responses it ends with an `error` event.
 
 ```text
 event: response.output_text.delta
 data: {"type":"response.output_text.delta","sequence_number":4,"output_index":0,"item_id":"msg_example","content_index":0,"delta":"Hel"}
 
-event: response.failed
-data: {"type":"response.failed","sequence_number":5,"response":{"id":"resp_example","object":"response","created_at":1795219200,"model":"{{models.openai}}","status":"failed","output":[],"usage":null},"error":{"code":"stream_error","message":"stream failed: internal error","type":"api_error"}}
+event: error
+data: {"type":"error","sequence_number":5,"code":"provider_unavailable","message":"upstream unavailable","param":null}
 ```
 
-Treat `response.failed` as a failure and read `error.code` from the event data. On Anthropic Messages, check `event: error` and read `error.code` from its data.
+Read `code` from it. A provider with a Responses API of its own can end with `response.failed` instead: treat that as a failure too and read `response.error.code`. On Anthropic Messages, check `event: error` and read `error.code` from its data.
 
 :::
 
 :::when client=openai
 
-On OpenAI Chat Completions and OpenAI Responses, the OpenAI SDK raises [[OpenAI.APIError|openai.APIError|OpenAI.APIError]] when it reads an event with an `error` object. Catch the exception around the whole loop and read its `code`. If you read OpenAI Responses events directly, treat `response.failed` as a failure even after partial output and read `error.code` from the event data.
+On OpenAI Chat Completions, the OpenAI SDK raises [[OpenAI.APIError|openai.APIError|OpenAI.APIError]] when it reads an event with an `error` object. Catch the exception around the whole loop and read its `code`. On OpenAI Responses it hands you the event instead: treat `error` and `response.failed` as failures, even after partial output, and read `code` from the first and `response.error.code` from the second.
 
 :::
 

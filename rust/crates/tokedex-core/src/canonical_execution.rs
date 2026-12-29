@@ -917,10 +917,16 @@ fn prepare(
 ) -> Result<CanonicalResponseRequest, RouterError> {
     let mut request = request.clone();
     request.model = route.model.clone();
-    request.fidelity = request
-        .fidelity
-        .or(options.fidelity)
-        .or(Some(crate::ir::FidelityPolicy::Strict));
+    use crate::ir::FidelityPolicy;
+    request.fidelity = Some(
+        if request.fidelity == Some(FidelityPolicy::Strict)
+            || options.fidelity == Some(FidelityPolicy::Strict)
+        {
+            FidelityPolicy::Strict
+        } else {
+            FidelityPolicy::BestEffort
+        },
+    );
     if let Some(prepare) = &options.prepare_candidate_request {
         request = prepare(request, route).map_err(|error| error.with_admitted_fidelity(None))?;
         if request.model != route.model {
@@ -1536,6 +1542,58 @@ pub fn response_continuation_target(route: &crate::router::Route) -> Value {
     serde_json::to_value(crate::canonical_continuation::target(route)).expect("continuation target")
 }
 
+/// Every image detail a request states, with its path.
+pub fn image_details(request: &Value) -> Vec<(String, &str)> {
+    let mut found = Vec::new();
+    for field in ["instructions", "input"] {
+        for (index, item) in request[field].as_array().into_iter().flatten().enumerate() {
+            let carrier = match item["type"].as_str() {
+                Some("message") => "content",
+                Some("function_call_output" | "custom_tool_call_output") => "output",
+                _ => continue,
+            };
+            for (part_index, part) in item[carrier].as_array().into_iter().flatten().enumerate() {
+                if part["type"] == "input_image"
+                    && let Some(detail) = part["detail"].as_str()
+                {
+                    found.push((
+                        format!("$.{field}[{index}].{carrier}[{part_index}].detail"),
+                        detail,
+                    ));
+                }
+            }
+        }
+    }
+    found
+}
+
+/// Whether an image asks for low or high detail; auto leaves the choice to the provider.
+pub fn asks_image_detail(request: &Value) -> bool {
+    image_details(request)
+        .iter()
+        .any(|(_, detail)| matches!(*detail, "low" | "high"))
+}
+
+/// Whether a system or developer message follows a turn, in `instructions` as in `input`. A
+/// compaction marker with no state opens no conversation.
+fn has_non_leading_instruction(request: &Value) -> bool {
+    let mut started = false;
+    ["instructions", "input"]
+        .iter()
+        .filter_map(|field| request[*field].as_array())
+        .flatten()
+        .any(|item| {
+            if item["type"] == "message"
+                && matches!(item["role"].as_str(), Some("system" | "developer"))
+            {
+                return started;
+            }
+            started |=
+                item["type"] != "context_compaction" || item.get("encryptedContent").is_some();
+            false
+        })
+}
+
 /// Shared feature inventory for profile-owned constraints and declared degradation rules.
 pub fn canonical_request_features(
     request: &CanonicalResponseRequest,
@@ -1569,8 +1627,14 @@ pub fn canonical_request_features(
     );
     add(value["toolChoice"] == "required", "tool_choice.required");
     add(value["toolChoice"].is_object(), "tool_choice.named");
+    // With no function declared there is no call to keep serial.
     add(
-        value["parallelToolCalls"] == false,
+        value["parallelToolCalls"] == false
+            && value["tools"].as_array().is_some_and(|tools| {
+                tools
+                    .iter()
+                    .any(|tool| matches!(tool["type"].as_str(), Some("function" | "custom")))
+            }),
         "tool_calls.parallel_disabled",
     );
     add(!value["metadata"].is_null(), "request.metadata");
@@ -1597,20 +1661,15 @@ pub fn canonical_request_features(
         }),
         "responses.reasoning_encrypted_content",
     );
+    add(asks_image_detail(&value), "image.detail");
+    add(
+        has_non_leading_instruction(&value),
+        "responses.non_leading_instruction",
+    );
     let items = value["input"].as_array();
-    let mut seen_conversation = false;
     for item in items.into_iter().flatten() {
         let marker = item["type"] == "context_compaction" && item.get("encryptedContent").is_none();
         add(marker, "responses.context_compaction_marker");
-        let instruction = item["type"] == "message"
-            && matches!(item["role"].as_str(), Some("system" | "developer"));
-        add(
-            instruction && seen_conversation,
-            "responses.non_leading_instruction",
-        );
-        if !instruction && !marker {
-            seen_conversation = true;
-        }
         add(
             item["type"] == "reasoning"
                 && item["providerState"].as_array().is_some_and(|states| {
@@ -1834,6 +1893,8 @@ mod responses_admission_tests {
             "contextManagement":[{"type":"clear_thinking_20251015"}]
         }))
         .unwrap();
+        let implicit = analyze_canonical_request(profile, &request).unwrap();
+        request.fidelity = Some(crate::ir::FidelityPolicy::Strict);
         let strict = analyze_canonical_request(profile, &request).unwrap();
         assert_eq!(strict.fidelity, crate::ir::Fidelity::Unsupported);
         assert!(strict.issues.iter().any(|issue| issue.code.as_deref()
@@ -1841,6 +1902,7 @@ mod responses_admission_tests {
         request.fidelity = Some(crate::ir::FidelityPolicy::BestEffort);
         let admitted = analyze_canonical_request(profile, &request).unwrap();
         assert_ne!(admitted.fidelity, crate::ir::Fidelity::Unsupported);
+        assert_eq!(implicit.degradations, admitted.degradations);
         assert_eq!(admitted.degradations.len(), 1);
         assert_eq!(admitted.degradations[0].path, "$.contextManagement");
     }

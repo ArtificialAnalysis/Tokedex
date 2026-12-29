@@ -8,8 +8,13 @@ import {
   providerEgressContext,
   type ProviderIngressContext,
 } from '@tokedex/core/ir';
-import { createResponsesStreamDecoder, decodeResponsesResponseObject, encodeResponsesRequest, OPENAI_RESPONSES_PROFILE } from './canonical.js';
-import { decodeCanonicalResponsesRequest, encodeCanonicalResponsesEvent, encodeCanonicalResponsesResponse } from './public-canonical.js';
+import { createResponsesStreamDecoder } from './provider/stream-decoder.js';
+import { decodeResponsesResponseObject } from './provider/decode-response.js';
+import { encodeResponsesRequest } from './provider/encode-request.js';
+import { OPENAI_RESPONSES_PROFILE } from './provider/profile.js';
+import { decodeCanonicalResponsesRequest } from './public/decode-request.js';
+import { encodeCanonicalResponsesEvent } from './public/encode-event.js';
+import { encodeCanonicalResponsesResponse } from './public/encode-response.js';
 
 // Key spellings below are the caller's own and must reach every hop unchanged.
 const deferred = {

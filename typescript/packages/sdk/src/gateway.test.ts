@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import * as z from 'zod';
-import { GatewayHttpError, Router, streamTools, NetworkError, StructuredOutputError, type ResponseObject } from './index.js';
+import { GatewayHttpError, Router, streamTools, tool, NetworkError, StructuredOutputError, type ResponseObject } from './index.js';
 
 it('rejects incomplete gateway connections and mixed embedded configuration from JavaScript', () => {
   for (const options of [
@@ -9,6 +9,41 @@ it('rejects incomplete gateway connections and mixed embedded configuration from
     { onResponseHeaders: () => {} }, { baseUrl: 'https://gateway.invalid', apiKey: 'fixture-key', customModels: [] },
   ]) {
     assert.throws(() => Reflect.construct(Router, [options]), TypeError);
+  }
+});
+
+it('forwards the strictest explicit fidelity policy on native gateway calls', async () => {
+  const header = 'X-Tokedex-Fidelity-Policy';
+  const sent: (string | null)[] = [];
+  const router = new Router({ baseUrl: 'https://gateway.invalid', apiKey: 'fixture-key', fetch: async (input, init) => {
+    sent.push(new Request(input, init).headers.get(header));
+    return Response.json({ error: { message: 'fixture refusal' } }, { status: 422 });
+  } });
+  const model = 'fixture';
+  const input = { model, input: 'check' };
+  const prompt = { model, messages: [{ role: 'user' as const, content: 'check' }] };
+  const turn = { ...prompt, max_tokens: 8 };
+  async function drain(stream: AsyncIterable<unknown>) {
+    for await (const _ of stream) { /* drain */ }
+  }
+
+  // Omission delegates the default to the gateway. Neither per-call control can relax strict.
+  for (const [options, expected] of [
+    [{}, null],
+    [{ fidelity: 'strict' }, 'strict'],
+    [{ fidelity: 'best_effort' }, 'best_effort'],
+    [{ headers: { [header]: 'strict' } }, 'strict'],
+    [{ headers: { [header]: 'best_effort' } }, 'best_effort'],
+    [{ fidelity: 'strict', headers: { [header]: 'best_effort' } }, 'strict'],
+    [{ fidelity: 'best_effort', headers: { [header]: 'strict' } }, 'strict'],
+  ] as const) {
+    await assert.rejects(router.responses.create(input, options), GatewayHttpError);
+    await assert.rejects(drain(router.responses.stream(input, options)), GatewayHttpError);
+    await assert.rejects(router.chat.completions.create(prompt, options), GatewayHttpError);
+    await assert.rejects(drain(router.chat.completions.stream(prompt, options)), GatewayHttpError);
+    await assert.rejects(router.messages.create(turn, options), GatewayHttpError);
+    await assert.rejects(drain(router.messages.stream(turn, options)), GatewayHttpError);
+    assert.deepEqual(sent.splice(0), Array(6).fill(expected), JSON.stringify(options));
   }
 });
 
@@ -116,6 +151,22 @@ it('preserves the Messages SSE event name for streamed tool workflows', async ()
 
   frames = frames.replace('event: message_start', 'event: ping');
   await assert.rejects(run, /event name does not match/u);
+});
+
+// A gateway can't tell the helper's `strict` from one the caller wrote, so it treats both as the caller's.
+it("sends a gateway the strict mark of a tool helper as the caller's own", async () => {
+  let sent: Request | undefined;
+  const router = new Router({ baseUrl: 'https://gateway.invalid', apiKey: 'fixture-key', fetch: async (input, init) => {
+    sent = new Request(input, init);
+    return Response.json({ error: { message: 'fixture refusal' } }, { status: 422 });
+  } });
+  const lookup = tool({ name: 'lookup', description: 'Look up a key.', parameters: z.object({ key: z.string() }), execute: () => 'found' });
+  await assert.rejects(async () => {
+    for await (const _ of streamTools(router, 'go', { model: 'fixture', clientDialectId: 'openai.responses', tools: [lookup] }, { fidelity: 'strict' })) { /* drain */ }
+  }, GatewayHttpError);
+  const body = await sent!.json() as { readonly tools: readonly { readonly strict?: boolean }[] };
+  assert.deepEqual(body.tools.map((entry) => entry.strict), [true]);
+  assert.deepEqual([...sent!.headers.keys()].filter((name) => name.startsWith('x-tokedex-')), ['x-tokedex-fidelity-policy']);
 });
 
 it('requires each observed Gemini candidate to finish and a genuine reason for prompt blocks', async () => {

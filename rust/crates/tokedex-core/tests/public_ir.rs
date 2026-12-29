@@ -9,10 +9,36 @@ use tokedex_core::ir::fidelity_decision;
 use tokedex_core::ir::fidelity_report;
 use tokedex_core::ir::lossless_transform;
 use tokedex_core::ir::merge_fidelity_reports;
-use tokedex_core::ir::tool_arguments_key;
 use tokedex_core::ir::unsupported;
 use tokedex_core::ir::validate_provider_profile;
 use tokedex_core::ir::*;
+use tokedex_core::ir::{echoes_tool_call, tool_arguments_key};
+
+#[test]
+fn only_a_length_turn_that_kept_to_its_schema_can_be_continued() {
+    let ended = |native: &str| {
+        CanonicalResponse::from_value(json!({
+            "id":"response-fixture","object":"response","provider":"fixture","model":"fixture-model",
+            "status":"incomplete","createdAt":1,"termination":{"reason":"length","nativeReason":native},
+            "output":[{"type":"function_call","id":"function-fixture","assistantMessageId":"turn-fixture",
+                "callId":"call-fixture","callIdSource":"provider","name":"lookup","arguments":"{}"}]
+        }))
+        .unwrap()
+    };
+    let result = |response: &CanonicalResponse| ModelInvocationResult {
+        responses: vec![response.clone()],
+        coordinates: Vec::new(),
+        fidelity: None,
+        extensions: None,
+        invocation: None,
+    };
+    let cut_short = ended("max_tokens");
+    assert!(continuable_terminal_response(&cut_short));
+    assert!(open_continuation_from_result(&result(&cut_short), "fixture").is_some());
+    let failed = ended("schema_enforcement_failed");
+    assert!(!continuable_terminal_response(&failed));
+    assert!(open_continuation_from_result(&result(&failed), "fixture").is_none());
+}
 
 #[test]
 fn public_ir_preserves_signed_tool_turn_across_stream_and_continuation() {
@@ -308,4 +334,35 @@ fn public_error_roundtrip_preserves_classification_without_disclosing_provider_p
         !client_safe_error_message(&document, ClientSafeErrorMessageOptions::default())
             .contains("sensitive")
     );
+}
+
+#[test]
+fn a_call_with_declared_defaults_filled_in_is_the_signed_call() {
+    let tools = json!([
+        {"type": "custom", "name": "lookup"},
+        {"type": "function", "name": "lookup", "parameters": {
+            "type": "object",
+            "properties": {"key": {"type": "string"}, "all": {"type": "boolean", "default": false}},
+            "required": ["key"],
+        }},
+    ]);
+    let echoed = |arguments: &str, name: &str, tools: &Value| {
+        echoes_tool_call(
+            &json!({"name": name, "arguments": arguments}),
+            "lookup",
+            r#"{"key":"a"}"#,
+            tools,
+        )
+    };
+    assert!(echoed(r#"{"all":false,"key":"a"}"#, "lookup", &tools));
+    assert!(echoed(r#"{ "key": "a" }"#, "lookup", &Value::Null));
+    // Another value, another key's default, another name, and a default nobody declares.
+    assert!(!echoed(r#"{"all":true,"key":"a"}"#, "lookup", &tools));
+    assert!(!echoed(r#"{"key":false}"#, "lookup", &tools));
+    assert!(!echoed(r#"{"key":"a"}"#, "other", &tools));
+    assert!(!echoed(
+        r#"{"all":false,"key":"a"}"#,
+        "lookup",
+        &Value::Null
+    ));
 }

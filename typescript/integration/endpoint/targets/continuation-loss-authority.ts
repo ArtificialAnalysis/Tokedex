@@ -1,9 +1,4 @@
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-
-import { TYPESCRIPT_ROOT } from "../config/paths.ts";
-import type { createInstalledCompiledGatewayAuthority } from "../../../packages/gateway/dist/compiled/installed-authority.js";
-import type * as artifactDigests from "../../../packages/provider-configuration/dist/artifact-digests.js";
+import type { createInstalledCompiledGatewayAuthority } from "../../../packages/gateway/src/compiled/installed-authority.ts";
 
 type InstalledAuthority = ReturnType<
   typeof createInstalledCompiledGatewayAuthority
@@ -18,14 +13,8 @@ export async function revisedContinuationTenantConfiguration(
   authoring: InstalledAuthority["authoring"],
   revisionMarker: string,
 ) {
-  const { sealArtifact } = (await import(
-    pathToFileURL(
-      join(
-        TYPESCRIPT_ROOT,
-        "packages/provider-configuration/dist/artifact-digests.js",
-      ),
-    ).href
-  )) as typeof artifactDigests;
+  const { sealArtifact } =
+    await import("@tokedex/provider-configuration/artifact-digests");
   const tenant = authoring.tenantConfiguration as {
     revision: string;
     contentDigest: string;

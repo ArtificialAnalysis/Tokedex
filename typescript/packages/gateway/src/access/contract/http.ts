@@ -17,8 +17,12 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** A request's JSON object body; an empty body reads as `{}`. */
-export async function jsonBody(c: Context): Promise<Record<string, unknown>> {
+/**
+ * A request's JSON object body; an empty body reads as `{}`. It is a plain
+ * `object`, so no field of it can be read until `onlyFields` has refused the
+ * ones its route doesn't take.
+ */
+export async function jsonBody(c: Context): Promise<object> {
   const text = await c.req.text();
   if (text === '') return {};
   let parsed: unknown;
@@ -36,9 +40,16 @@ export async function jsonBody(c: Context): Promise<Record<string, unknown>> {
  * never silently dropped. `at` names a nested object's path, which prefixes
  * the refused field's `param` (`at.field`); absent or empty, it is the body.
  */
-export function onlyFields(body: Record<string, unknown>, allowed: readonly string[], at = ''): void {
+export function onlyFields(body: object, allowed: readonly string[], at = ''): asserts body is Record<string, unknown> {
   const stray = Object.keys(body).find((field) => !allowed.includes(field));
   if (stray !== undefined) throw invalid(at === '' ? stray : `${at}.${stray}`, `unknown field "${stray}"`);
+}
+
+/** A list's `limit` from the query: a whole number, at most `max`, or `fallback` when it isn't given. */
+export function listLimit(raw: string | null, fallback: number, max: number): number {
+  const limit = raw === null || raw === '' ? fallback : Number(raw);
+  if (!Number.isSafeInteger(limit) || limit < 1) throw invalid('limit', 'limit must be a positive integer');
+  return Math.min(max, limit);
 }
 
 type ObjectShape<Value> = { [Key in keyof Value as Key extends symbol ? never : Key]: JsonShape<Value[Key]> };

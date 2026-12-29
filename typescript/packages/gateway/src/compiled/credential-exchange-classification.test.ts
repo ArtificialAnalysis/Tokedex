@@ -26,7 +26,7 @@ const status = (code: number) => () => new Response(BODY, { status: code });
 
 
 async function failure(respond: () => Response | Promise<Response>): Promise<unknown> {
-  const registry = createRequestAuthorizerRegistry({ kinds: ['oauth2-jwt-bearer'], fetch: (async () => respond()) as typeof fetch });
+  const registry = createRequestAuthorizerRegistry({ kinds: ['oauth2-jwt-bearer'], fetch: async () => respond() });
   const authorize = registry.authorizer(PROFILE, SCOPE, { candidateId: 'fixture-candidate', read: () => MATERIAL });
   return requestAuthorization(authorize, TRUSTED).headers(REQUEST, new AbortController().signal).then(
     () => assert.fail('the exchange must fail'),
@@ -59,7 +59,7 @@ test('every 5xx from the token endpoint is the same unavailable error', async ()
 });
 
 test('unusable service-account material stays a configuration error', async () => {
-  const registry = createRequestAuthorizerRegistry({ kinds: ['oauth2-jwt-bearer'], fetch: (async () => assert.fail('no exchange')) as typeof fetch });
+  const registry = createRequestAuthorizerRegistry({ kinds: ['oauth2-jwt-bearer'], fetch: async () => assert.fail('no exchange') });
   const authorize = registry.authorizer(PROFILE, SCOPE, { candidateId: 'fixture-candidate', read: () => 'not json' });
   const error = await requestAuthorization(authorize, TRUSTED).headers(REQUEST, new AbortController().signal).catch((caught: unknown) => caught);
   assert.equal(extractRouterErrorData(error)?.kind, 'Configuration');

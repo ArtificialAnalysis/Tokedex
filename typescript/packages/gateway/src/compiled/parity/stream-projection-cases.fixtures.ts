@@ -1,7 +1,6 @@
 // Parity cases: the gateway reference driver
 // evaluates these against the installed catalogue and writes each entry to
 // conformance/parity/cases as language-neutral JSON.
-/* eslint-disable @typescript-eslint/no-explicit-any -- cases are built and edited as plain JSON */
 import { nativeFixture, nativeResources } from './upstream.fixtures.js';
 import type { NativeData } from './authority.fixtures.js';
 

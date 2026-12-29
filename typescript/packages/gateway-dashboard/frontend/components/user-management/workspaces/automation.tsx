@@ -127,7 +127,7 @@ export function AdminKeys({ data, workspace }: { data: WorkspacesData; workspace
         />
       )}
       {revealed !== null && <SecretRevealModal minted={revealed} initialSnippet="curl" onDone={() => setRevealed(null)} />}
-      {openId !== '' && <KeyDetailDrawer type="management" keyId={openId} onClose={() => query.set({ key: '', type: '' })} onChanged={loaded.reload} />}
+      {openId !== '' && <KeyDetailDrawer key={openId} type="management" keyId={openId} onClose={() => query.set({ key: '', type: '' })} onChanged={loaded.reload} />}
     </div>
   );
 }

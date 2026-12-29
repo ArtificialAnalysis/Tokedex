@@ -5,7 +5,7 @@ import { Marked } from 'marked';
 import GithubSlugger from 'github-slugger';
 import matter from 'gray-matter';
 import { parseFragment } from 'parse5';
-import { DOCUMENTATION_MANIFEST, PUBLIC_DOCUMENTATION_URL, docHref } from '../dist/documentation.js';
+import { DOCUMENTATION_MANIFEST, PUBLIC_DOCUMENTATION_URL, docHref } from '../src/documentation.ts';
 import {
   ALL_SWITCH_IDS,
   LANG_LABELS,

@@ -138,6 +138,7 @@ class NativeFallback:
     observed: set[str] = field(default_factory=set[str])
     start_model: str | None = None
     boundaries: int = 0
+    open_call: int | None = None
     finished: bool = False
     bytes_seen: int = 0
     commit_started: bool = False
@@ -361,6 +362,7 @@ class NativeFallback:
             if block.get("type") == "fallback":
                 self._boundary(block, index, streaming=True)
             self.raw["content"].append(block)
+            self.open_call = index if block.get("type") == "tool_use" else None
         elif kind == "content_block_delta":
             block = self.raw["content"][value["index"]]
             delta = value["delta"]
@@ -375,6 +377,8 @@ class NativeFallback:
             block = self.raw["content"][value["index"]]
             if "_arguments" in block:
                 block["input"] = json.loads(block.pop("_arguments") or "{}")
+            if value["index"] == self.open_call:
+                self.open_call = None
         elif kind == "message_delta":
             self.raw.update(copy.deepcopy(value.get("delta", {})))
             self.raw.setdefault("usage", {}).update(copy.deepcopy(value.get("usage", {})))
@@ -383,6 +387,9 @@ class NativeFallback:
         elif kind == "message_stop":
             if self.start_model is None or not self.raw.get("stop_reason"):
                 raise ValueError("native fallback stopped without terminal evidence")
+            if self.open_call is not None:
+                # The decoder accepted an interrupted call here; it is no part of the turn.
+                del self.raw["content"][self.open_call]
             for usage in self.usage_observations:
                 self._iterations(usage, terminal=False, observed=True)
             self._iterations(self.raw.get("usage", {}), terminal=True)

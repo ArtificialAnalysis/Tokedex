@@ -33,11 +33,15 @@
           "error": {
             "code": "provider_not_served",
             "type": "invalid_request_error",
-            "message": "None of the requested providers (friendli-ai) can serve this request. Providers that can serve it here: baseten, crusoe, databricks, novita, verda, zai.",
+            "message": "None of the requested providers (friendli-ai) can serve this request. Providers that can serve it here: amazon-bedrock, baseten, crusoe, databricks, mistral, multiverse-computing, nebius, novita, verda, zai.",
             "providers": [
+              "amazon-bedrock",
               "baseten",
               "crusoe",
               "databricks",
+              "mistral",
+              "multiverse-computing",
+              "nebius",
               "novita",
               "verda",
               "zai"
@@ -54,16 +58,20 @@
     "error": {
       "code": "provider_not_served",
       "type": "invalid_request_error",
-      "message": "None of the requested providers (friendli-ai) can serve this request. Providers that can serve it here: baseten, crusoe, databricks, novita, verda, zai.",
+      "message": "None of the requested providers (friendli-ai) can serve this request. Providers that can serve it here: amazon-bedrock, baseten, crusoe, databricks, mistral, multiverse-computing, nebius, novita, verda, zai.",
       "providers": [
+        "amazon-bedrock",
         "baseten",
         "crusoe",
         "databricks",
+        "mistral",
+        "multiverse-computing",
+        "nebius",
         "novita",
         "verda",
         "zai"
       ]
     }
   },
-  "caseDigest": "7c524c3f2af7ff8f48ef1d4f715ee5e8ca31abc2852699895ab304a69fb45e83"
+  "caseDigest": "244b12379ef120a671fca396820a02554861e571c19079ca4d4ca56bd3451dc0"
 }

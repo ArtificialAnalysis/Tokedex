@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "request-history/openai-responses-on-chat-function-named-like-an-earlier-custom-tool",
+  "source": "all SDK paths match gateway admission and replay of native request history > openai.responses on chat: function named like an earlier custom tool",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-chat",
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "input": [
+          {
+            "role": "user",
+            "content": "Hello"
+          },
+          {
+            "type": "custom_tool_call",
+            "id": "ctc_fixture",
+            "call_id": "custom-1",
+            "name": "lookup",
+            "input": "one two"
+          },
+          {
+            "type": "custom_tool_call_output",
+            "call_id": "custom-1",
+            "output": "done"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "issuePath": "$.input"
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

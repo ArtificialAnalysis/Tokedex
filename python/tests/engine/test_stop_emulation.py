@@ -203,6 +203,30 @@ def test_cuts_a_buffered_answer_at_the_earliest_match_and_drops_what_follows_it(
     assert cut["usage"] == {"inputTokens": 3, "outputTokens": 9, "totalTokens": 12}
 
 
+async def test_a_turn_that_failed_its_schema_never_becomes_a_finished_answer() -> None:
+    termination = {"reason": "length", "nativeReason": "schema_enforcement_failed"}
+    failed = {
+        **response([message("one END two")]),
+        "status": "incomplete",
+        "termination": termination,
+    }
+    result = ModelInvocationResult.model_validate(
+        {
+            "responses": [failed],
+            "coordinates": [{"responseIndex": 0, "inputIndex": 0, "candidateIndex": 0}],
+        }
+    )
+    assert "END" not in str(stopped_result(result, ["END"]).responses[0].output)
+    *events, last = text_stream(["one END two"])
+    packet = last.model_dump(by_alias=True, exclude_unset=True)
+    packet["event"].update(type="response.incomplete", response=failed)
+    upstream = Upstream([*events, ModelStreamEvent.model_validate(packet)])
+    cut = await collect(stopped_model_stream(upstream.source(), ["END"]))
+    assert "".join(deltas(cut)) == "one "
+    assert cut[-1]["type"] == "response.incomplete"
+    assert cut[-1]["response"]["termination"] == termination
+
+
 def test_leaves_a_buffered_answer_without_a_match_untouched() -> None:
     result = ModelInvocationResult.model_validate(
         {
@@ -403,7 +427,10 @@ async def test_a_responses_member_answers_up_to_the_stop_it_never_receives() -> 
             invoked_stream = [
                 output
                 async for output in engine.invoke(
-                    request, CallOptions(), RESPONSES, projection=lambda: lambda _event: []
+                    request,
+                    CallOptions(),
+                    RESPONSES,
+                    projection=lambda _provider: lambda _event: [],
                 )
             ]
     chat = chat_completions_response(buffered, MODEL)

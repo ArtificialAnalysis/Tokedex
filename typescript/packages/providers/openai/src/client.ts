@@ -30,7 +30,7 @@ import {
   type ProviderIngressContext,
   type ProviderProfile,
 } from '@tokedex/core/ir';
-import { isRetainedRedirect, networkErrorSubkind, parseProviderJsonResponse, parseRetryAfterMs, snapshotHeaders, requestAuthorization, staticRequestAuthorizer, nativeRequestUrl, prepareDocumentParts, withFetchedDocumentPlaceholders, type NativeTransport, type RequestAuthorizer, type RequestAuthorization } from '@tokedex/core/provider-utils';
+import { isRetainedRedirect, networkErrorSubkind, parseProviderJsonResponse, readNotFoundBody, parseRetryAfterMs, snapshotHeaders, requestAuthorization, staticRequestAuthorizer, nativeRequestUrl, prepareDocumentParts, withFetchedDocumentPlaceholders, type NativeTransport, type RequestAuthorizer, type RequestAuthorization } from '@tokedex/core/provider-utils';
 import { chatThroughCanonical, parseSse, streamThroughCanonical } from '@tokedex/codecs/openai-chat';
 import {
   analyzeCompiledResponsesRequest,
@@ -315,7 +315,7 @@ function createOpenAiClient(
     // destination, bytes, headers, signal, and redirect policy exactly once.
     const sdkFetch: NonNullable<OpenAiSdkClientOptions['fetch']> = async (input, init) => {
       const sdkUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      const sdkHeaders = new Headers(init?.headers as HeadersInit | undefined);
+      const sdkHeaders = new Headers(init?.headers);
       const sdkBody = init?.body;
       let sdkSerializedBody: string | undefined;
       if (typeof sdkBody === 'string') {
@@ -380,7 +380,7 @@ function createOpenAiClient(
         headers,
         maxRetries: 0,
         signal: ctx.signal,
-      }).asResponse() as Response;
+      }).asResponse();
     } catch (e) {
       if (invariantViolation !== undefined) throw invariantViolation;
       if (authorizationFailure !== undefined && !ctx.signal.aborted) throw authorizationFailure;
@@ -401,10 +401,9 @@ function createOpenAiClient(
     }
   }
 
-  // Responses remains on the existing direct transport. This migration is
-  // deliberately limited to native Chat Completions; Responses has its own
-  // separately reviewed transport/fidelity contract and must not inherit an
-  // SDK change as a side effect of sharing a helper.
+  // Responses keeps its own direct transport: it has a separately reviewed
+  // transport/fidelity contract and must not inherit a Chat Completions change
+  // as a side effect of sharing a helper.
   async function postResponsesDirect(
     apiKey: RequestAuthorization,
     body: unknown,
@@ -823,7 +822,7 @@ async function* safeOpenAiSse(
 // every value in `secrets` (the credential and static headers this client
 // sent). `message` stays our own phrase.
 async function openAiHttpError(res: Response, model: string, secrets: ReadonlyArray<string | undefined>, responses = false): Promise<ProviderError> {
-  const text = await res.text().catch(() => '');
+  const { text, complete } = res.status === 404 ? await readNotFoundBody(res) : { text: await res.text().catch(() => ''), complete: true };
   let parsedMessage = text;
   let code: unknown;
   try {
@@ -850,7 +849,7 @@ async function openAiHttpError(res: Response, model: string, secrets: ReadonlyAr
     model,
     statusCode: res.status,
     clientSafeDetail: `provider returned HTTP ${res.status}`,
-    upstream: upstreamErrorBody(res.status, text, secrets),
+    ...(complete ? { upstream: upstreamErrorBody(res.status, text, secrets, model) } : {}),
     message: 'openai: provider request failed',
     ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
     ...(signedStateRejected ? { signedStateRejected: true as const } : {}),

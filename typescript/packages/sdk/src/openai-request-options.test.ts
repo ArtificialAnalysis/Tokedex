@@ -15,8 +15,6 @@ const CHAT_OPTIONS = {
   safety_identifier: 'user-hash',
   prediction: { type: 'content', content: 'draft' },
 };
-// The Responses API has no predicted output, so the default lane compares the rest.
-const { prediction: _prediction, ...RESPONSES_OPTIONS } = CHAT_OPTIONS;
 
 const COMPLETION = {
   id: 'chatcmpl-1', object: 'chat.completion', created: 1, model: 'gpt-test',

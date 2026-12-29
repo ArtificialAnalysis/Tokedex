@@ -1,7 +1,6 @@
-import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { CanonicalResponseRequestSchema } from '../../typescript/packages/core/dist/ir/index.js';
+import { CanonicalResponseRequestSchema } from '@tokedex/core/ir';
 import { reasoningInventory } from './reasoning-matrix.mjs';
 import { permutations } from './reasoning-ordering.mjs';
 
@@ -13,7 +12,6 @@ export async function reasoningBoundaries() {
   const host = facts.openAiCompatibleHosts.find(row => row.reasoningReplayField && row.reasoningReplayField !== 'thinking-chunk' && !['openai', 'anthropic', 'google', 'xai'].includes(row.providerId));
   assert.ok(host, 'installed reviewed Chat replay conventions');
   const native = primary.targets.find(target => target.dialect === 'openai.responses');
-  assert.ok(!singleWireOperation(native.group).fidelityAdmission.degradationDecisions.some(rule => rule.degradationId === 'drop-foreign-reasoning-replay'));
   const common = { dialect: 'openai.chat-completions', model: 'fixture-native-model', capabilities: ['reasoning'], credential: 'fixture-credential', retries: { maxAttempts: 1 } };
   const targets = [
     { dialect: 'generic-chat', model: 'fixture-caller-model', coreProvider: { ...common, factory: 'openai-compatible', providerId: 'openai-compatible', origin: 'https://fixture.invalid' } },

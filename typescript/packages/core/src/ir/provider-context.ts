@@ -4,8 +4,8 @@ import type {
   ProviderProfile,
   SensitiveValueResolver,
   ValidatedProviderTarget,
-  FidelityDecision,
-} from './types.js';
+} from './provider-contract.js';
+import type { FidelityDecision } from './fidelity-types.js';
 
 const unavailableResolver: SensitiveValueResolver = {
   resolve() {

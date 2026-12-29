@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { REASONING_EFFORTS, type AssistantMessage } from '@tokedex/core';
-import { FidelityError } from '@tokedex/core/ir';
+import { FidelityError, type InputItem } from '@tokedex/core/ir';
 
-import { canonicalizeCompiledOpenAiChatRequest, chatPublicIngress, decodeChatSdkRequest, decodeRequest, hasUnrepresentableAssistantFields, withChatPublicIngress } from './index.js';
+import { analyzeOpenAiChatRequest, assertChatHistoryCarried, canonicalizeCompiledOpenAiChatRequest, chatPublicIngress, decodeChatSdkRequest, decodeRequest, hasUnrepresentableAssistantFields, withChatPublicIngress } from './index.js';
 import { WireParseError } from '../shared/errors.js';
 
 
@@ -193,13 +193,6 @@ describe('openai-chat decodeRequest: parallel_tool_calls → canonical core fiel
 
 });
 
-// ── Colocated unit coverage for the message / tool / content / error surface ──
-// The decoder is the wire→IR boundary; previously the only colocated tests here
-// covered the three new scalar fields above. The gateway ingress suite exercises
-// these paths transitively (its `parseChatCompletionsRequest` delegates straight
-// to this `decodeRequest`), but the codec is a standalone published package and
-// deserves its own safety net so a silent break in parsing fails a CODEC test.
-
 const U = (content: unknown): { role: string; content: unknown } => ({ role: 'user', content });
 
 describe('openai-chat decodeRequest: Copilot stream_options → portable stream controls', () => {
@@ -233,11 +226,6 @@ describe('openai-chat decodeRequest: Copilot stream_options → portable stream 
 });
 
 describe('openai-chat decodeRequest: reasoning_effort', () => {
-
-  for (const effort of REASONING_EFFORTS) {
-  }
-
-
   it('rejects an unknown effort value with a message naming the field and every allowed value', () => {
     assert.throws(
       () => decodeRequest({ model: 'm', messages: [U('hi')], reasoning_effort: 'tiny' }),
@@ -686,6 +674,33 @@ describe('openai-chat assistant ingress for compiled cross-dialect Groups', () =
     }
   });
 
+  it('refuses on a Chat host too the state its own API would drop, and notes an echo the host does not take', () => {
+    const canonical = (assistant: Record<string, unknown>) => {
+      const body = { model: 'm', messages: [{ role: 'user', content: 'Read it.' }, { role: 'assistant', content: 'Done.', ...assistant }, { role: 'user', content: 'Again?' }] };
+      return withChatPublicIngress(decodeChatSdkRequest(decodeRequest(body).request), body);
+    };
+    for (const handling of ['replay', 'omit', 'refuse'] as const) {
+      for (const state of [{ signature: 'signed' }, { reasoning_opaque: 'opaque' }, { audio: { id: 'audio_1' } }]) {
+        assert.throws(() => assertChatHistoryCarried(canonical(state), handling), /\$\.messages/u, `${handling} ${JSON.stringify(state)}`);
+      }
+      assert.doesNotThrow(() => assertChatHistoryCarried(canonical({}), handling));
+    }
+    assert.doesNotThrow(() => assertChatHistoryCarried(canonical({ reasoning_text: 'plan' }), 'omit'));
+    assert.throws(() => assertChatHistoryCarried(canonical({ reasoning_text: 'plan' }), 'replay'), /\$\.messages/u);
+
+    const noted = (assistant: Record<string, unknown>, conventions = {}) => analyzeOpenAiChatRequest(canonical(assistant), undefined, 'strict', conventions).issues.map((issue) => [issue.code, issue.fidelity]);
+    assert.deepEqual(noted({ reasoning_content: 'plan' }), [['provider.openai.reasoning_echo_omitted', 'native']]);
+    assert.deepEqual(noted({ reasoning_content: 'plan' }, { replayReasoningContentEcho: true }), []);
+    assert.deepEqual(noted({}), []);
+  });
+
+  it('takes the members an answer left empty as saying nothing', () => {
+    for (const empty of [{ signature: null }, { reasoning_content: null }, { reasoning_text: null }, { annotations: [] }, { reasoning_details: [] }, { function_call: null, audio: null, refusal: null }]) {
+      assert.equal(chatPublicIngress(withAssistant(empty)), undefined, JSON.stringify(empty));
+    }
+    assert.deepEqual(chatPublicIngress(withAssistant({ annotations: [{ type: 'url_citation' }] })), { unrepresentableAssistantFields: true });
+  });
+
   it('accepts echoed stream indices only when they identify the same function call in history', () => {
     const call = (index: unknown) => ({ id: 'call_one', type: 'function', index, function: { name: 'lookup', arguments: '{}' } });
     const history = (last: Record<string, unknown>) => ({ messages: [{ role: 'assistant', tool_calls: [call(0), { ...last, id: 'call_two' }] }] });
@@ -707,4 +722,188 @@ describe('openai-chat assistant ingress for compiled cross-dialect Groups', () =
     }
   });
 
+});
+
+describe('openai-chat message fields the flat request has no place for', () => {
+  const canonical = (messages: readonly Record<string, unknown>[]) => {
+    const body = { model: 'm', messages };
+    const { input } = withChatPublicIngress(decodeChatSdkRequest(decodeRequest(body).request), body);
+    assert.ok(Array.isArray(input));
+    return input as readonly InputItem[];
+  };
+  const call = { id: 'call_1', type: 'function', function: { name: 'lookup', arguments: '{}' } };
+  const mark = { type: 'ephemeral', ttl: '1h' };
+
+  it('keeps the name of every message, a tool call with no text included', () => {
+    const input = canonical([
+      { role: 'system', name: 'lead', content: 'Be brief.' },
+      { role: 'user', name: 'ana', content: 'Look it up.' },
+      { role: 'assistant', name: 'helper', content: null, reasoning_content: 'Use the tool.', tool_calls: [call] },
+      { role: 'tool', tool_call_id: 'call_1', content: 'done' },
+      { role: 'assistant', name: 'helper', content: 'Found it.' },
+      { role: 'user', content: 'Thanks.' },
+    ]);
+    assert.deepEqual(input.map((item) => item.type === 'message' ? [item.role, item.name] : item.type), [
+      ['system', 'lead'], ['user', 'ana'], 'reasoning', ['assistant', 'helper'], 'function_call', 'function_call_output', ['assistant', 'helper'], ['user', undefined],
+    ]);
+  });
+
+  it('keeps a cache mark on the text block, image or tool result that carries it', () => {
+    const input = canonical([
+      { role: 'system', content: [{ type: 'text', text: 'Stable. ' }, { type: 'text', text: 'Also stable.', cache_control: mark }] },
+      { role: 'user', content: [{ type: 'text', text: 'Hi', cache_control: { type: 'ephemeral' } }, { type: 'image_url', image_url: { url: 'https://fixture.invalid/a.png' }, cache_control: mark }] },
+      { role: 'assistant', content: null, tool_calls: [call] },
+      { role: 'tool', tool_call_id: 'call_1', content: [{ type: 'text', text: 'done', cache_control: mark }] },
+    ]);
+    const parts = (value: unknown) => (value as readonly { readonly text?: string; readonly promptCacheBreakpoint?: unknown }[]).map((part) => [part.text, part.promptCacheBreakpoint]);
+    const hour = { type: 'prompt_cache_breakpoint', ttl: '1h' };
+    assert.deepEqual(input.flatMap((item) => item.type === 'message' ? [parts(item.content)] : item.type === 'function_call_output' ? [parts(item.output)] : []), [
+      [['Stable. ', undefined], ['Also stable.', hour]],
+      [['Hi', { type: 'prompt_cache_breakpoint' }], [undefined, hour]],
+      [['done', hour]],
+    ]);
+  });
+
+  it('keeps the name of a tool result and of an assistant that said nothing', () => {
+    const input = canonical([
+      { role: 'assistant', content: null, tool_calls: [call] },
+      { role: 'tool', tool_call_id: 'call_1', name: 'lookup', content: 'done' },
+      { role: 'assistant', name: 'helper', content: '' },
+      { role: 'user', content: 'Go on.' },
+    ]);
+    assert.deepEqual(input.map((item) => 'name' in item ? [item.type, item.name] : item.type), [
+      ['function_call', 'lookup'], ['function_call_output', 'lookup'], ['message', 'helper'], 'message',
+    ]);
+    const silent = input[2];
+    assert.ok(silent?.type === 'message' && silent.role === 'assistant');
+    assert.deepEqual(silent.content, []);
+    assert.ok(silent.assistantMessageId);
+  });
+
+  it('puts a message\'s cache mark after its last part, tool call or text', () => {
+    const input = canonical([
+      { role: 'system', content: 'Be brief.', cache_control: mark },
+      { role: 'user', content: [{ type: 'text', text: 'Look ' }, { type: 'text', text: 'it up.' }], cache_control: mark },
+      { role: 'assistant', content: [{ type: 'text', text: 'One ' , cache_control: mark }, { type: 'text', text: 'moment.' }], tool_calls: [call], cache_control: mark },
+      { role: 'tool', tool_call_id: 'call_1', content: 'done', cache_control: mark },
+      { role: 'assistant', content: 'Found it.', cache_control: mark },
+      { role: 'user', content: 'Thanks.' },
+    ]);
+    const hour = { type: 'prompt_cache_breakpoint', ttl: '1h' };
+    const text = (type: string, value: string, marked = false) => ({ type, text: value, ...(type === 'output_text' ? { annotations: [] } : {}), ...(marked ? { promptCacheBreakpoint: hour } : {}) });
+    assert.deepEqual(input.map((item) => item.type === 'message' ? item.content : [item.type, 'promptCacheBreakpoint' in item && item.promptCacheBreakpoint]), [
+      [text('input_text', 'Be brief.', true)],
+      [text('input_text', 'Look '), text('input_text', 'it up.', true)],
+      [text('output_text', 'One ', true), text('output_text', 'moment.')],
+      ['function_call', hour],
+      ['function_call_output', hour],
+      [text('output_text', 'Found it.', true)],
+      'Thanks.',
+    ]);
+  });
+
+  it('keeps a cache mark on the tool, or on the function inside it', () => {
+    const body = { model: 'm', messages: [{ role: 'user', content: 'Hi' }], tools: [
+      { type: 'function', function: { name: 'one', parameters: {} }, cache_control: mark },
+      { type: 'function', function: { name: 'two', parameters: {}, strict: true, cache_control: mark } },
+      { type: 'custom', custom: { name: 'three' }, cache_control: { type: 'ephemeral' } },
+      { type: 'function', function: { name: 'four', parameters: {} } },
+    ] };
+    const { tools } = withChatPublicIngress(decodeChatSdkRequest(decodeRequest(body).request), body);
+    assert.deepEqual(tools?.map((tool) => ['name' in tool && tool.name, 'promptCacheBreakpoint' in tool && tool.promptCacheBreakpoint]), [
+      ['one', { type: 'prompt_cache_breakpoint', ttl: '1h' }], ['two', { type: 'prompt_cache_breakpoint', ttl: '1h' }],
+      ['three', { type: 'prompt_cache_breakpoint' }], ['four', false],
+    ]);
+  });
+
+  it('refuses a cache mark with nothing to follow, or two that disagree', () => {
+    const text = { type: 'text', text: 'Hi', cache_control: { type: 'ephemeral', ttl: '5m' } };
+    for (const [message, reason] of [
+      [{ role: 'user', content: [], cache_control: mark }, /no content to follow/u],
+      [{ role: 'assistant', content: null, cache_control: mark }, /no text or tool call to follow/u],
+      [{ role: 'assistant', content: [{ type: 'text', text: '', cache_control: mark }] }, /no text to follow/u],
+      [{ role: 'user', content: [text], cache_control: mark }, /different "ttl"/u],
+      [{ role: 'assistant', content: [text], cache_control: mark }, /different "ttl"/u],
+    ] as const) {
+      assert.throws(() => canonical([message, { role: 'user', content: 'Go on.' }]), reason, JSON.stringify(message));
+    }
+  });
+
+  it('refuses an instruction part that is not text, instead of leaving it out', () => {
+    for (const role of ['system', 'developer']) {
+      for (const part of [{ type: 'image_url', image_url: { url: 'https://fixture.invalid/a.png' } }, { text: 'no type' }, { type: 'text' }]) {
+        assert.throws(() => canonical([{ role, content: [{ type: 'text', text: 'Be brief.' }, part] }, { role: 'user', content: 'Hi' }]), /takes only text content parts/u, JSON.stringify(part));
+      }
+    }
+  });
+
+  it('refuses a name or a cache mark it cannot read', () => {
+    assert.throws(() => canonical([{ role: 'user', name: 4, content: 'Hi' }]), /\$\.messages\[0\]\.name/u);
+    for (const cacheControl of [{ type: 'persistent' }, { type: 'ephemeral', ttl: 60 }, { type: 'ephemeral', scope: 'global' }, 'ephemeral']) {
+      assert.throws(() => canonical([{ role: 'user', content: [{ type: 'text', text: 'Hi', cache_control: cacheControl }] }]), /cache_control/u, JSON.stringify(cacheControl));
+    }
+    assert.doesNotThrow(() => canonical([{ role: 'user', name: null, content: [{ type: 'text', text: 'Hi', cache_control: null }] }]));
+  });
+});
+
+describe('fields Chat Completions has no name for', () => {
+  const call = { id: 'call_1', type: 'function', function: { name: 'lookup', arguments: '{}' } };
+  const custom = { id: 'call_2', type: 'custom', custom: { name: 'patch', input: 'x' } };
+  const extra = { fixture_field: 'kept' };
+  const canonical = (messages: readonly unknown[]) => {
+    const body = { model: 'm', messages };
+    return withChatPublicIngress(decodeChatSdkRequest(decodeRequest(body).request), body);
+  };
+  const report = (messages: readonly unknown[], policy: 'strict' | 'best_effort') => analyzeOpenAiChatRequest(canonical(messages), undefined, policy);
+
+  it.each([
+    ['$.messages[*].fixture_field', [{ role: 'system', content: 'Be brief.', ...extra }]],
+    ['$.messages[*].fixture_field', [{ role: 'user', content: 'Hi', ...extra }]],
+    ['$.messages[*].fixture_field', [{ role: 'assistant', content: 'Hi', ...extra }]],
+    ['$.messages[*].content[*].fixture_field', [{ role: 'user', content: [{ type: 'text', text: 'Hi', ...extra }] }]],
+    ['$.messages[*].content[*].fixture_field', [{ role: 'assistant', content: [{ type: 'text', text: 'Hi', ...extra }] }]],
+    ['$.messages[*].content[*].image_url.fixture_field', [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'https://example.com/a.png', ...extra } }] }]],
+    ['$.messages[*].tool_calls[*].fixture_field', [{ role: 'assistant', content: null, tool_calls: [{ ...call, ...extra }] }]],
+    ['$.messages[*].tool_calls[*].function.fixture_field', [{ role: 'assistant', content: null, tool_calls: [{ ...call, function: { ...call.function, ...extra } }] }]],
+    ['$.messages[*].tool_calls[*].fixture_field', [{ role: 'assistant', content: null, tool_calls: [{ ...custom, ...extra }] }]],
+    ['$.messages[*].tool_calls[*].custom.fixture_field', [{ role: 'assistant', content: null, tool_calls: [{ ...custom, custom: { ...custom.custom, ...extra } }] }]],
+    ['$.messages[*].fixture_field', [{ role: 'assistant', content: null, tool_calls: [call] }, { role: 'tool', tool_call_id: 'call_1', content: 'found', ...extra }]],
+  ] as const)('are reported at %s under best effort and refused under strict', (path, messages) => {
+    const served = report(messages, 'best_effort');
+    assert.deepEqual(served.degradations.filter((entry) => entry.code.endsWith('.unknown_field_omitted')).map((entry) => entry.relatedPaths), [[path]]);
+    assert.doesNotThrow(() => assertChatHistoryCarried(canonical(messages), 'refuse'));
+    assert.deepEqual(report(messages, 'strict').issues.filter((issue) => issue.feature === 'unknown field').map((issue) => [issue.fidelity, issue.relatedPaths]), [['unsupported', [path]]]);
+  });
+
+  it('say nothing when null or empty, and a field with a rule of its own keeps it', () => {
+    for (const fields of [{ fixture_field: null }, { fixture_field: [] }, { name: 'ada' }, { cache_control: { type: 'ephemeral' } }]) {
+      assert.deepEqual(report([{ role: 'user', content: 'Hi', ...fields }], 'strict').issues.filter((issue) => issue.feature === 'unknown field'), [], JSON.stringify(fields));
+    }
+  });
+
+  it.each([
+    ['tools[0]', { tools: [{ type: 'function', function: { name: 'lookup' }, ...extra }] }],
+    ['tools[0].function', { tools: [{ type: 'function', function: { name: 'lookup', ...extra } }] }],
+    ['tools[0]', { tools: [{ type: 'custom', custom: { name: 'patch' }, ...extra }] }],
+    ['tools[0].custom', { tools: [{ type: 'custom', custom: { name: 'patch', ...extra } }] }],
+    ['tool_choice', { tool_choice: { type: 'function', function: { name: 'lookup' }, ...extra } }],
+    ['tool_choice.function', { tool_choice: { type: 'function', function: { name: 'lookup', ...extra } } }],
+    ['response_format', { response_format: { type: 'json_object', ...extra } }],
+    ['response_format.json_schema', { response_format: { type: 'json_schema', json_schema: { name: 'answer', schema: { type: 'object' }, ...extra } } }],
+  ])('are refused by name in %s, where one may ask for a capability', (path, fields) => {
+    const body = { model: 'm', messages: [{ role: 'user', content: 'Hi' }] };
+    assert.throws(() => decodeRequest({ ...body, ...fields }), (error: unknown) => error instanceof WireParseError && error.message.includes(`"${path}.fixture_field"`));
+    assert.doesNotThrow(() => decodeRequest({ ...body, ...JSON.parse(JSON.stringify(fields).replaceAll('"kept"', 'null')) as object }));
+  });
+
+  it.each([
+    ['tools[0].function.description" must be a string', { tools: [{ type: 'function', function: { name: 'lookup', description: 1 } }] }],
+    ['tools[0].function.strict" must be a boolean', { tools: [{ type: 'function', function: { name: 'lookup', strict: 'true' } }] }],
+    ['tools[0].custom.description" must be a string', { tools: [{ type: 'custom', custom: { name: 'patch', description: ['x'] } }] }],
+    ['tools[0].custom.format" must be an object', { tools: [{ type: 'custom', custom: { name: 'patch', format: 'text' } }] }],
+    ['response_format.json_schema.strict" must be a boolean', { response_format: { type: 'json_schema', json_schema: { name: 'answer', schema: {}, strict: 1 } } }],
+    ['response_format.json_schema" is not a field', { response_format: { type: 'json_object', json_schema: { name: 'answer', schema: {} } } }],
+  ])('refuses "%s, which it used to leave out without a word', (message, fields) => {
+    assert.throws(() => decodeRequest({ model: 'm', messages: [{ role: 'user', content: 'Hi' }], ...fields }), (error: unknown) => error instanceof WireParseError && error.message.includes(`"${message}`));
+  });
 });

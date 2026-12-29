@@ -1,4 +1,3 @@
-import { validateFixtureCompiled as validateCompiledProviderConfiguration } from '../../provider-configuration/src/compiled-validation.fixtures.js';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -230,11 +229,34 @@ describe('engine package boundary (portability fence)', () => {
       edge.specifier.endsWith('/chat-pipeline.js') ||
       (edge.specifier === '@tokedex/codecs/openai-chat' && edge.names.some((name) =>
         ['*', 'encodeResponse', 'encodeStream', 'decodeRequest'].includes(name))));
-    for (const file of ['catalogue/compiled-groups.ts', 'catalogue/compiled-tool-custody.ts', 'continuation/public-tool-replay.ts']) {
-      assert.deepEqual(flatProjection(readFileSync(join(ENGINE_SRC, file), 'utf8')), [], file);
+    // serving/ binds each client dialect, the flat Chat one included.
+    const canonical = sourceFiles().filter((file) => !file.startsWith(join(ENGINE_SRC, 'serving/')));
+    assert.ok(canonical.length > 90, 'the canonical modules moved: read them from their new place');
+    for (const file of canonical) {
+      assert.deepEqual(flatProjection(readFileSync(file, 'utf8')), [], file.slice(ENGINE_SRC.length));
     }
     assert.equal(flatProjection("import { encodeResponse } from '@tokedex/codecs/openai-chat';").length, 1);
 
+  });
+
+  it('loads only the folders below at runtime', () => {
+    // Bottom to top, as README.md lists them. Files in src/ itself sit between execution/ and serving/.
+    const order = ['contracts', 'bindings', 'files', 'continuation', 'groups', 'credentials/health', 'credentials', 'host', 'admission', 'loading', 'affinity', 'fallback', 'routing', 'batch', 'discovery', 'execution', '', 'serving'];
+    const listed = [...readFileSync(join(ENGINE_SRC, 'README.md'), 'utf8').matchAll(/^### `(.+?)(?:\/)?`/gmu)].map((match) => match[1] === 'engine.ts' ? '' : match[1]);
+    assert.deepEqual(listed, order, 'README.md lists the folders in this order');
+    const folder = (path: string) => {
+      const directory = dirname(relative(ENGINE_SRC, path)).split('\\').join('/');
+      return order.indexOf(directory === '.' || directory === 'internal' ? '' : directory);
+    };
+    const upward = (files: readonly string[], read: (file: string) => string) => files.flatMap((file) => runtimeImportSpecifiers(read(file))
+      .filter((specifier) => specifier.startsWith('.') && folder(resolve(dirname(file), specifier)) > folder(file))
+      .map((specifier) => `${relative(ENGINE_SRC, file)} loads ${specifier}`));
+    const files = sourceFiles().filter((file) => file !== join(ENGINE_SRC, 'index.ts'));
+    assert.deepEqual(files.filter((file) => folder(file) === -1), [], 'every folder has a place in the order');
+    assert.deepEqual(upward(files, (file) => readFileSync(file, 'utf8')), []);
+
+    const planted = "import { a } from '../routing/a.js'; import type { B } from '../execution/b.js'; import { c } from '../contracts/c.js';";
+    assert.deepEqual(upward([join(ENGINE_SRC, 'admission/probe.ts')], () => planted), ['admission/probe.ts loads ../routing/a.js']);
   });
 
   it('proves teeth: flags hono, node:, sdk, gateway, and driver imports', () => {

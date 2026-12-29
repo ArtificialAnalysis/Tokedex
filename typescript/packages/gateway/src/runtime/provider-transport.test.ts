@@ -173,7 +173,7 @@ describe('Node gateway provider transport matches proxy opt-in and isolates dire
     )), { signal });
     proxy.on('connect', (request, client, head) => {
       assert.equal(request.url, `target.localhost:${port(target)}`);
-      tunnels.push(request.url!);
+      tunnels.push(request.url);
       const upstreamSocket = connect(port(target), '127.0.0.1');
       sockets.add(client);
       sockets.add(upstreamSocket);

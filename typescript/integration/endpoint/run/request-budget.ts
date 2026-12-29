@@ -8,37 +8,19 @@ import {
   RESPONSE_REPRESENTATION_REFUSAL,
 } from "@tokedex/engine";
 
-import { additionalTools } from "../clients/codex-code-mode.ts";
-import { inspectSearch } from "./agent-provider-wire.ts";
-import type { SearchLineage } from "./search-lineage.ts";
-import { searchEvidence, type SearchFacts } from "./agent-search.ts";
-import { pathApi } from "../../../packages/gateway-dashboard/test/agent-client-provider.mjs";
-import {
-  toolResults,
-  type ToolResult,
-  type toolCalls,
-} from "./agent-tool-result.ts";
 import { isCopilotChatSummary } from "../mock/classify.ts";
 import { closeServer, listenLoopback } from "../targets/http.ts";
 import { admissionDigest, type SentRequest } from "./model-group-admissions.ts";
 import type { Route } from "../report/types.ts";
 import type { IncomingHttpHeaders } from "node:http";
 
-import type { AgentRequest } from "./search-preservation.ts";
-export type { AgentRequest } from "./search-preservation.ts";
 export type TargetAnswer = {
   cachedWebSearch?: true;
-  agentRequest?: AgentRequest;
-  results?: ToolResult[];
-  calls?: ReturnType<typeof toolCalls>;
   path: string;
   status: number;
   customTools: boolean;
-  searchSources?: readonly string[];
-  searchAnswerHash?: string;
-  searchLineage?: SearchLineage;
-  searchFacts?: SearchFacts;
   copilotSummary?: true;
+  strictChatToolEcho?: true;
   route: Route;
   disclosure: "missing" | "malformed" | "present";
   /**
@@ -73,6 +55,38 @@ const ANSWER_BODY_LIMIT = 16 * 1024 * 1024;
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+/** Record only the presence of a linked tool result and unsigned reasoning. */
+function chatToolEcho(body: unknown) {
+  if (!isObject(body) || !Array.isArray(body.messages)) return false;
+  // Stirrup appends a user turn after the shell result.
+  const assistant: unknown = body.messages.at(-3);
+  const result: unknown = body.messages.at(-2);
+  const next: unknown = body.messages.at(-1);
+  if (
+    !isObject(next) ||
+    next.role !== "user" ||
+    !isObject(assistant) ||
+    assistant.role !== "assistant" ||
+    typeof assistant.reasoning_content !== "string" ||
+    !assistant.reasoning_content.trim() ||
+    !Array.isArray(assistant.tool_calls) ||
+    assistant.tool_calls.length !== 1 ||
+    !isObject(result) ||
+    result.role !== "tool" ||
+    result.name !== "exec_command" ||
+    typeof result.tool_call_id !== "string" ||
+    !result.tool_call_id
+  )
+    return false;
+  const call: unknown = assistant.tool_calls[0];
+  return (
+    isObject(call) &&
+    call.id === result.tool_call_id &&
+    isObject(call.function) &&
+    call.function.name === "exec_command"
+  );
 }
 
 /** Whether a decoded event or body is an error, by any dialect's shape. */
@@ -254,25 +268,6 @@ function observedAnswer(
   }
 }
 
-/** A CLI's text is not evidence that the target disclosed the approximation. */
-export function requiresCustomToolDisclosure(
-  cell: {
-    client: string;
-    protocol: string;
-    scenario: string;
-    fidelity: string;
-  },
-  runtime: string,
-): boolean {
-  return (
-    runtime === "compiled" &&
-    cell.client === "copilot-cli" &&
-    cell.protocol === "chat-completions" &&
-    cell.scenario === "agent-tool-turn" &&
-    cell.fidelity === "best_effort"
-  );
-}
-
 export function assertCustomToolDisclosure(answers: readonly TargetAnswer[]) {
   const relevant = answers.filter(
     (answer) =>
@@ -449,7 +444,6 @@ async function openRequestBudget(
   limit: number,
   recordCellId?: string,
   providers?: readonly string[],
-  observeAgent?: string,
 ): Promise<RequestBudget> {
   const pin =
     providers === undefined
@@ -465,7 +459,6 @@ async function openRequestBudget(
   const requestIds: string[] = [];
   const sent: {
     request: SentRequest;
-    answer?: TargetAnswer;
     complete: boolean;
     forwarded: boolean;
   }[] = [];
@@ -477,7 +470,7 @@ async function openRequestBudget(
         path: request.url ?? "",
         digest: "",
         sentAt: Date.now(),
-      } as SentRequest,
+      },
       complete: false,
       forwarded: requests <= limit,
     };
@@ -533,65 +526,20 @@ async function openRequestBudget(
       (answer) => {
         const status = answer.statusCode ?? 502;
         const path = record.request.path.split("?")[0]!.slice(0, 256);
-        let agentRequest: AgentRequest | undefined;
-        let searchRequest: unknown;
-        let results: ToolResult[] = [];
         let customTools = false;
         let cachedWebSearch = false;
         let copilotSummary = false;
+        let strictChatToolEcho = false;
         try {
           const body: unknown = JSON.parse(
             Buffer.concat(chunks).toString("utf8"),
           );
-          const api = pathApi(path);
-          if ((observeAgent || api === "responses") && api && isObject(body)) {
-            const { search, mode, selectorOnly } = inspectSearch(body);
-            const automatic =
-              body.tool_choice === undefined ||
-              body.tool_choice === "auto" ||
-              (isObject(body.tool_choice) && body.tool_choice.type === "auto");
-            cachedWebSearch =
-              api === "responses" &&
-              automatic &&
-              !selectorOnly &&
-              search?.type === "web_search" &&
-              mode === "cached";
-            if (observeAgent) {
-              results = toolResults(api, body, observeAgent);
-              searchRequest = body;
-              const effort =
-                (isObject(body.reasoning)
-                  ? body.reasoning.effort
-                  : undefined) ??
-                body.reasoning_effort ??
-                (isObject(body.output_config)
-                  ? body.output_config.effort
-                  : undefined);
-              const allow =
-                isObject(search) && search.allowed_domains !== undefined;
-              const block =
-                isObject(search) && search.blocked_domains !== undefined;
-              agentRequest = {
-                api,
-                ...(allow || block
-                  ? {
-                      domainFilter:
-                        allow && block ? "both" : allow ? "allow" : "block",
-                    }
-                  : {}),
-                // Historical tool results and selectors do not by themselves
-                // prove the client offered a tool for the UUID task.
-                tools:
-                  (Array.isArray(body.tools) ? body.tools.length : 0) +
-                  (api === "responses" ? additionalTools(body).length : 0),
-                automatic,
-                search: mode === "live" ? "declared" : mode,
-                ...(typeof effort === "string" ? { reasoning: effort } : {}),
-              };
-            }
-          }
           copilotSummary =
             path === "/v1/chat/completions" && isCopilotChatSummary(body);
+          strictChatToolEcho =
+            path === "/v1/chat/completions" &&
+            request.headers[FIDELITY_POLICY_HEADER] === "strict" &&
+            chatToolEcho(body);
           customTools =
             isObject(body) &&
             Array.isArray(body.tools) &&
@@ -606,49 +554,13 @@ async function openRequestBudget(
           status,
           customTools,
           ...(cachedWebSearch ? { cachedWebSearch: true } : {}),
-          ...(agentRequest ? { agentRequest, results } : {}),
           ...(copilotSummary ? { copilotSummary: true as const } : {}),
+          ...(strictChatToolEcho ? { strictChatToolEcho: true as const } : {}),
           ...observedAnswer(answer.headers),
           completed: false,
         };
         const requestId = answer.headers[REQUEST_ID_HEADER];
-        if (observeAgent) {
-          // A background title request can reply before an earlier tool turn.
-          // Keep the proof in submission order, including the ID of each turn.
-          record.answer = observed;
-          if (agentRequest) {
-            agentRequest.status = status;
-            const decision = observed.route.fidelity_decision;
-            const policy =
-              observed.route.fidelity_policy ??
-              (isObject(decision) ? decision.policy : undefined) ??
-              request.headers[FIDELITY_POLICY_HEADER];
-            if (typeof policy === "string") agentRequest.policy = policy;
-            if (isObject(decision) && Array.isArray(decision.degradations)) {
-              for (const item of decision.degradations) {
-                if (!isObject(item) || typeof item.code !== "string") continue;
-                if (item.code.endsWith(".hosted_web_search_omitted")) {
-                  agentRequest.searchTranslation = "omitted";
-                  break;
-                }
-                if (
-                  item.code ===
-                  "provider.degradation.responses.cached_search_as_live_search"
-                )
-                  agentRequest.searchTranslation = "cached-to-live";
-                if (
-                  item.code ===
-                  "provider.degradation.hosted_web_search_translated"
-                )
-                  agentRequest.searchTranslation ??= "hosted";
-              }
-            }
-            if (typeof requestId === "string")
-              agentRequest.requestId = requestId;
-            if (observed.route.deployment)
-              agentRequest.deployment = observed.route.deployment;
-          }
-        } else answers.push(observed);
+        answers.push(observed);
         if (typeof requestId === "string") requestIds.push(requestId);
         // Complete once the upstream ended whole and the client took all of
         // it, or once the client left on the answer's success terminal.
@@ -698,8 +610,6 @@ async function openRequestBudget(
           observed.terminal = truncated
             ? "missing"
             : answerTerminal(observed.path, text);
-          if (observeAgent && !truncated)
-            Object.assign(observed, searchEvidence(text, searchRequest));
           const output =
             !truncated &&
             text !== undefined &&
@@ -767,10 +677,7 @@ async function openRequestBudget(
         .map((entry) => entry.request),
     observed: () =>
       sent.map((entry) => ({ ...entry.request, forwarded: entry.forwarded })),
-    answers: () =>
-      observeAgent
-        ? sent.flatMap(({ answer }) => (answer ? [answer] : []))
-        : answers,
+    answers: () => answers,
     requestIds: () => requestIds,
     close: async () => {
       server.closeAllConnections();

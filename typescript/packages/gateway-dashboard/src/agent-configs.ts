@@ -37,7 +37,7 @@ export function maskKey(token: string): string {
   return `${token.slice(0, 17)}…`;
 }
 
-export const CODING_AGENTS = ['claude-code', 'codex', 'copilot', 'cursor', 'opencode', 'pi', 'grok-build', 'kimi-code', 'mistral-vibe', 'deepseek-harness', 'mirror', 'cline'] as const;
+export const CODING_AGENTS = ['claude-code', 'codex', 'copilot', 'cursor', 'opencode', 'pi', 'grok-build', 'kimi-code', 'mistral-vibe', 'deepseek-harness', 'mirror', 'cline', 'stirrup'] as const;
 
 export type CodingAgentId = (typeof CODING_AGENTS)[number];
 
@@ -57,6 +57,7 @@ export const CODING_AGENT_LABELS: Readonly<Record<CodingAgentId, string>> = {
   'deepseek-harness': 'DeepSeek Harness',
   mirror: 'Mirror',
   cline: 'Cline',
+  stirrup: 'Stirrup',
 };
 
 /** The client API each harness calls, so each names a model it can reach. */
@@ -73,6 +74,7 @@ export const CODING_AGENT_APIS: Readonly<Record<CodingAgentId, ClientApi>> = {
   'deepseek-harness': 'chat',
   mirror: 'responses',
   cline: 'chat',
+  stirrup: 'responses',
 };
 
 const API_NAMES: Readonly<Record<ClientApi, string>> = {
@@ -144,6 +146,8 @@ export interface AgentSetup {
 }
 
 export interface AgentSetupContext {
+  /** Omission selects best effort. A client without a policy setting cannot request strict. */
+  readonly fidelity?: 'strict' | 'best_effort';
   readonly codexSearchMode?: 'cached' | 'disabled';
   /** The gateway's own origin, as the browser sees it. */
   readonly origin: string;
@@ -194,6 +198,7 @@ export const CODING_AGENT_DOCS: Readonly<Record<CodingAgentId, readonly { readon
     { label: 'DeepSeek desktop', url: 'https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.md' },
     { label: 'DeepSeek custom providers', url: 'https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/llm/llm-pi-ai/README.md' }],
   mirror: [{ label: 'Mirror providers and CLI', url: 'https://github.com/reflection-oss/mirror/blob/main/mirror-cli/README.md' }],
+  stirrup: [{ label: 'Stirrup clients and tools', url: 'https://stirrup.artificialanalysis.ai' }],
   cline: [{ label: 'Cline CLI', url: 'https://docs.cline.bot/cli/cli-reference' },
     { label: 'Cline OpenAI-compatible providers', url: 'https://docs.cline.bot/provider-config/openai-compatible' }],
 };
@@ -289,7 +294,7 @@ export function codingAgentApis(id: CodingAgentId): readonly ClientApi[] {
   // Kimi Code's Responses adapter replays an empty reasoning summary; its Messages adapter keeps the thinking.
   if (id === 'kimi-code') return ['messages', 'responses', 'chat'];
   if (id === 'copilot') return ['chat', 'messages'];
-  if (id === 'grok-build' || id === 'mirror') return ['responses', 'chat'];
+  if (id === 'grok-build' || id === 'mirror' || id === 'stirrup') return ['responses', 'chat'];
   if (id === 'pi') return ['chat', 'responses', 'messages'];
   return id === 'opencode' || id === 'deepseek-harness' || id === 'cline' ? ['chat', 'responses'] : [CODING_AGENT_APIS[id]];
 }
@@ -300,10 +305,6 @@ function outputCap(profile: CatalogueClientProfile | undefined, fallback?: numbe
   const max = profile?.maxOutputTokens ?? fallback;
   const context = profile?.contextWindowTokens;
   return max === undefined || context === undefined ? profile?.maxOutputTokens : Math.min(max, Math.floor(context / 2));
-}
-
-function agentFidelityMode(id: CodingAgentId, profile?: CatalogueClientProfile): 'strict' | 'best_effort' {
-  return (id === 'codex' || id === 'claude-code') && profile?.fidelityModes.includes('best_effort') ? 'best_effort' : 'strict';
 }
 
 // A model router supplies its ranked effort when the client leaves it unset.
@@ -340,7 +341,7 @@ function compatibleAgentApi(id: CodingAgentId, row: CatalogueModelRow | undefine
   const profile = row?.clientProfiles?.[CLIENT_DIALECTS[api]];
   if (profile?.functionTools === false) return false;
   // Both clients declare multiple tools even for a single shell command.
-  if (profile?.maxToolDefinitions === 1 && (purpose === 'run' || id === 'mistral-vibe' || id === 'codex')) return false;
+  if (profile?.maxToolDefinitions === 1 && (purpose === 'run' || id === 'mistral-vibe' || id === 'codex' || id === 'stirrup')) return false;
   // Preserve the existing picker, including Codex's exclusion. A setup guide alone never establishes support.
   if (profile?.requiresExplicitToolChoice && (purpose === 'run' || id === 'codex')) return false;
   if (id === 'copilot' && api === 'messages') return usesRankedEffort(id, row, api);
@@ -359,7 +360,8 @@ function compatibleAgentApi(id: CodingAgentId, row: CatalogueModelRow | undefine
   if (id === 'kimi-code' && api === 'chat') return row?.kind === 'model-group' && profile?.supportsScopedChatCaching === true
     && setupEfforts(profile).length === 0 && row.clientProfiles?.[CLIENT_DIALECTS.messages] !== undefined && setupEfforts(row.clientProfiles[CLIENT_DIALECTS.messages]).length === 0;
   if (profile === undefined) return row === undefined || (id !== 'codex' && row.clientDialects.includes(CLIENT_DIALECTS[api]));
-  if (id === 'codex' && !profile.toolNamespaceModes?.includes(agentFidelityMode(id, profile))) return false;
+  // A strict-only operation can also honour an exact request at best effort.
+  if (id === 'codex' && !profile.toolNamespaceModes?.includes(profile.fidelityModes.includes('best_effort') ? 'best_effort' : 'strict')) return false;
   // With thinking off, Kimi sends an explicit disabled request on Messages. A router
   // without a ranked effort only accepts the default, which Kimi leaves unset on Responses.
   if (id === 'kimi-code' && api === 'messages' && row?.kind === 'model-group' && setupEfforts(profile).length === 0) return false;
@@ -478,7 +480,7 @@ function agentSetupEfforts(id: CodingAgentId, profile: CatalogueClientProfile | 
 // The gateway checks the same request the copied configuration selects.
 export function codexSetupControls(profile: CatalogueClientProfile | undefined) {
   return {
-    fidelity: agentFidelityMode('codex', profile),
+    fidelity: 'best_effort' as const,
     effort: thinkingEffort(agentSetupEfforts('codex', profile)),
     reasoningSummary: ['auto', 'concise', 'detailed'].find((value) => profile?.reasoningSummaries?.includes(value)) ?? 'none',
   };
@@ -568,7 +570,7 @@ export function agentSetups(context: AgentSetupContext): readonly AgentSetup[] {
 }
 
 /** Choose once for Connect and for the ordinary client checks. */
-export function agentConnection(id: CodingAgentId, { models, catalogue }: Pick<AgentSetupContext, 'models' | 'catalogue'>) {
+export function agentConnection(id: CodingAgentId, { models, catalogue, fidelity }: Pick<AgentSetupContext, 'models' | 'catalogue' | 'fidelity'>) {
   const defaultApi = CODING_AGENT_APIS[id];
   const selectedApi = models[defaultApi] === null ? codingAgentApis(id).find((candidate) => models[candidate] !== null) ?? defaultApi : defaultApi;
   const selectedModel = models[selectedApi] ?? MODEL_PLACEHOLDER;
@@ -589,7 +591,7 @@ export function agentConnection(id: CodingAgentId, { models, catalogue }: Pick<A
   const rankedEffort = usesRankedEffort(id, row, api);
   const efforts = rankedEffort ? [] : agentSetupEfforts(id, profile);
   const effort = thinkingEffort(efforts);
-  return { selectedApi, selectedModel, row, profiles, api, explicitOnly, model, profile, singleTool, rankedEffort, efforts, effort, fidelity: agentFidelityMode(id, profile) };
+  return { selectedApi, selectedModel, row, profiles, api, explicitOnly, model, profile, singleTool, rankedEffort, efforts, effort, fidelity: fidelity ?? 'best_effort' as const };
 }
 
 /** One harness's setup for this gateway. */
@@ -599,7 +601,11 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
   const { selectedApi, selectedModel, row, profiles, api, explicitOnly, model, profile, singleTool, rankedEffort, efforts, effort, fidelity } = agentConnection(id, context);
   const label = CODING_AGENT_LABELS[id];
   const tag = agentTag(id);
-  const headers = { [TAGS_HEADER]: tag, ...(fidelity === 'strict' ? {} : { 'x-tokedex-fidelity-policy': fidelity }) };
+  const sendPolicy = context.fidelity !== undefined || id === 'codex' || id === 'claude-code';
+  const headers = { [TAGS_HEADER]: tag, ...(sendPolicy ? { 'x-tokedex-fidelity-policy': fidelity } : {}) };
+  const entries = Object.entries(headers);
+  const headerLines = entries.map(([name, value]) => `${name}: ${value}`).join('\n');
+  const tomlHeaders = entries.map(([key, value]) => `${JSON.stringify(key)} = ${JSON.stringify(value)}`).join(', ');
   const providerDefault = id === 'cline' && clineProviderDefault(row, api);
   const thinking = providerDefault ? 'Leave reasoning at Default. Cline cannot select max, so the provider decides whether to use reasoning.'
     : rankedEffort ? 'The model router selects its ranked reasoning effort for each request.' : effort === undefined
@@ -639,7 +645,7 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
       return setup(false, [plain('settings', 'Choose another model', 'text',
         `${label} needs automatic tool selection. Choose a model that can decide when to call a tool, or allow one on this key.`)]);
     }
-    if ((id === 'mistral-vibe' || id === 'codex') && availableProfiles.some((entry) => entry?.maxToolDefinitions === 1)
+    if ((id === 'mistral-vibe' || id === 'codex' || id === 'stirrup') && availableProfiles.some((entry) => entry?.maxToolDefinitions === 1)
       && availableProfiles.every((entry) => entry?.functionTools === false || entry?.maxToolDefinitions === 1)) {
       return setup(false, [plain('settings', 'Choose another model', 'text',
         `${label} sends multiple tools. This route accepts only one tool per request. Choose a model that accepts multiple tools.`)]);
@@ -652,7 +658,36 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
       : `${label} has no supported setup that preserves this model’s thinking and stateless requests through the gateway.`;
     return setup(false, [plain('settings', 'Choose another model or agent', 'text', `${reason} Choose another listed model, or use Pi or OpenCode for ${model}.`)]);
   }
+  if ((id === 'mirror' || id === 'cursor') && fidelity === 'strict') {
+    return setup(false, [plain('settings', 'Choose another client', 'text',
+      `${label} cannot send a strict fidelity header. Use a client that can set x-tokedex-fidelity-policy to strict.`)]);
+  }
   switch (id) {
+    case 'stirrup': {
+      const responses = api === 'responses';
+      const client = responses ? 'OpenResponsesClient' : 'ChatCompletionsClient';
+      const config = [
+        'import os',
+        `from stirrup.clients.${responses ? 'open_responses_client' : 'chat_completions_client'} import ${client}`,
+        '',
+        `client = ${client}(`,
+        `    api_key=os.environ["${KEY_VARIABLE}"],`,
+        `    base_url=${JSON.stringify(base + '/v1')},`,
+        `    model=${JSON.stringify(model)},`,
+        `    context_window_tokens=${profile?.contextWindowTokens ?? 32000},`,
+        `    max_tokens=${outputCap(profile, 8192) ?? 8192},`,
+        '    max_retries=0,',
+        ...(responses ? ['    encrypted_reasoning=True,'] : []),
+        ...(effort === undefined ? [] : [`    reasoning_effort=${JSON.stringify(effort)},`]),
+        `    kwargs={"extra_headers": ${JSON.stringify(headers)}},`,
+        ')',
+      ].join('\n');
+      return setup(true, [
+        plain('config', 'Save as tokedex_client.py in your Stirrup project', 'text', config),
+        plain('command', 'Check the client loads in the Python environment where Stirrup is installed.', 'shell',
+          'python3 -c \'from tokedex_client import client; print(type(client).__name__)\''),
+      ], `Import client from tokedex_client and pass it to Agent with your existing tools. ${thinking}`);
+    }
     case 'claude-code': {
       // True for native Claude and MiniMax: Claude Code ignores false for the Claude models it knows, and on 2.1.280 false sends thinking disabled, which Opus 5.5 refuses. Translated Groups need false, or strict refuses adaptive thinking.
       const alwaysThinkingEnabled = effort !== undefined && profile?.reasoningModes.includes('adaptive') === true;
@@ -665,7 +700,7 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
         ANTHROPIC_DEFAULT_HAIKU_MODEL: model,
         ANTHROPIC_DEFAULT_SONNET_MODEL: model,
         ANTHROPIC_DEFAULT_OPUS_MODEL: model,
-        ANTHROPIC_CUSTOM_HEADERS: Object.entries(headers).map(([name, value]) => `${name}: ${value}`).join('\n'),
+        ANTHROPIC_CUSTOM_HEADERS: headerLines,
         // Claude Code's beta request fields (deferred tools) are refused here, which costs it a failed request a session.
         CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: '1',
         // Prompt caching stays on: Claude models take its cache breakpoints and bill
@@ -755,7 +790,7 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
         `env_key = "${KEY_VARIABLE}"`,
         'wire_api = "responses"',
         'requires_openai_auth = false',
-        `http_headers = { ${Object.entries(headers).map(([key, value]) => `${JSON.stringify(key)} = ${JSON.stringify(value)}`).join(', ')} }`,
+        `http_headers = { ${tomlHeaders} }`,
       ];
       const toml = [
         `model = ${JSON.stringify(model)}`,
@@ -801,7 +836,10 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
         },
       ]);
     }
-    case 'copilot':
+    case 'copilot': {
+      // CLI aliases are unknown to Copilot's built-in model list. Advertise
+      // the selected API's image support in each CLI setup as well as VS Code.
+      const vision = profile?.inputModalities?.includes('image') ?? false;
       if (api === 'messages') {
         // Copilot CLI accepts an Anthropic origin and appends /v1/messages. Its default output budget is 8192.
         const cap = Math.min(8192, outputCap(profile, 8192) ?? 8192);
@@ -816,7 +854,7 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
             providers: [{ name: 'tokedex', type: 'anthropic', baseUrl: base, apiKeyCommand: `printenv ${KEY_VARIABLE}`, headers }],
             models: [{ id: modelKey, provider: 'tokedex', wireModel: model, maxOutputTokens: cap,
               ...(profile?.contextWindowTokens === undefined ? {} : { maxPromptTokens: profile.contextWindowTokens - cap }),
-              capabilities: { supports: { adaptive_thinking: 'required', reasoning_effort: nativeEfforts } } }],
+              capabilities: { supports: { vision, adaptive_thinking: 'required', reasoning_effort: nativeEfforts } } }],
           });
           const launch = [
             'export COPILOT_PROVIDERS_CONFIG="$HOME/.copilot/tokedex-providers.json"',
@@ -834,7 +872,8 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
           `COPILOT_PROVIDER_API_KEY=${key}`,
           'COPILOT_PROVIDER_BEARER_TOKEN=',
           `COPILOT_MODEL=${shellQuote(model)}`,
-          `COPILOT_PROVIDER_HEADERS=${shellQuote(`${TAGS_HEADER}: ${tag}`)}`,
+          `COPILOT_PROVIDER_HEADERS=${shellQuote(headerLines)}`,
+          `COPILOT_PROVIDER_VISION=${vision}`,
           `COPILOT_PROVIDER_MAX_OUTPUT_TOKENS=${cap}`,
           singleTool ? 'copilot --available-tools=bash' : 'copilot',
         ].join(' \\\n'))]);
@@ -848,7 +887,7 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
             name: model,
             url: `${base}/v1/chat/completions`,
             toolCalling: true,
-            vision: false,
+            vision,
             // The model's own maximum, so thinking does not cut the reply short; 128000 when the
             // catalogue states none. Either leaves half the context window for the prompt.
             maxOutputTokens: outputCap(profile, 128000) ?? 128000,
@@ -860,7 +899,7 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
               supportsReasoningEffort: efforts,
               reasoningEffortFormat: 'chat-completions',
             }),
-            requestHeaders: { [TAGS_HEADER]: tag },
+            requestHeaders: headers,
           })),
           label: 'VS Code',
         },
@@ -870,13 +909,15 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
               `export COPILOT_PROVIDER_BASE_URL=${base}/v1`,
               `export COPILOT_PROVIDER_BEARER_TOKEN=${bearer}`,
               `export COPILOT_MODEL=${shellQuote(model)}`,
-              `export COPILOT_PROVIDER_HEADERS=${shellQuote(`${TAGS_HEADER}: ${tag}`)}`,
+              `export COPILOT_PROVIDER_VISION=${vision}`,
+              `export COPILOT_PROVIDER_HEADERS=${shellQuote(headerLines)}`,
               `copilot${effort === undefined ? '' : ` --reasoning-effort ${effort}`}${singleTool ? ' --available-tools=bash' : ''}`,
             ].join('\n'),
           ),
           label: 'Copilot CLI',
         },
       ], profile?.contextWindowTokens === undefined ? 'Replace maxInputTokens with the model’s input limit before saving.' : null);
+    }
     case 'cursor':
       return setup(false, [
         plain('settings', 'In the Cursor editor, open Settings → Models → API Keys.', 'text', [`OpenAI API key: your Tokedex key (tokedex_ik_…)`, 'Use OpenAI API Key: on', `Override OpenAI Base URL: ${base}/v1`, `Add model: ${model}`].join('\n')),
@@ -905,14 +946,15 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
             env: [KEY_VARIABLE],
             package: api === 'responses' ? '@opencode/ai/providers/openai-compatible/responses' : '@opencode/ai/providers/openai-compatible',
             settings: { baseURL: `${base}/v1` },
-            headers: { [TAGS_HEADER]: tag },
+            headers,
             ...(api === 'responses' ? { body: { store: false } } : {}),
             models: { [key]: {
               modelID: model, name: model,
-              ...(effort === undefined ? {} : {
-                settings: { reasoningEffort: effort },
-                capabilities: { reasoning: { supported: true, effort: efforts } },
-              }),
+              ...(effort === undefined ? {} : { settings: { reasoningEffort: effort } }),
+              capabilities: {
+                input: ['text', ...(profile?.inputModalities ?? []).map((kind) => kind === 'file' ? 'pdf' : kind)],
+                ...(effort === undefined ? {} : { reasoning: { supported: true, effort: efforts } }),
+              },
               ...(profile?.contextWindowTokens === undefined ? {} : { limit: { context: profile.contextWindowTokens, ...(outputCap(profile) === undefined ? {} : { output: outputCap(profile) }) } }),
             } },
           },
@@ -940,13 +982,14 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
             baseUrl: api === 'messages' ? base : `${base}/v1`,
             api: api === 'messages' ? 'anthropic-messages' : api === 'responses' ? 'openai-responses' : 'openai-completions',
             apiKey: `$${KEY_VARIABLE}`,
-            headers: { [TAGS_HEADER]: tag },
+            headers,
             ...(api === 'chat' ? { compat: { supportsStore: false, supportsReasoningEffort: true, thinkingFormat: 'openai' } } : {}),
             // Use Pi's fine-grained streaming header instead of per-tool
             // eager_input_streaming, which Chat cannot represent.
             ...(api === 'messages' ? { compat: { forceAdaptiveThinking: true, supportsEagerToolInputStreaming: false } } : {}),
             models: [{
               id: model, name: model, reasoning: effort !== undefined,
+              input: profile?.inputModalities?.includes('image') ? ['text', 'image'] : ['text'],
               ...(effort === undefined ? {} : { thinkingLevelMap: Object.fromEntries(THINKING_LEVELS.map((level) => [level, efforts.includes(level) ? level : null])) }),
               ...(profile?.contextWindowTokens === undefined ? {} : { contextWindow: profile.contextWindowTokens }),
               ...(outputCap(profile) === undefined ? {} : { maxTokens: outputCap(profile) }),
@@ -997,7 +1040,7 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
         ...(maxOutput === undefined ? [] : [`max_completion_tokens = ${maxOutput}`]),
         ...(effort === undefined ? [] : [`reasoning_efforts = ${JSON.stringify(efforts)}`]),
         `env_key = "${KEY_VARIABLE}"`,
-        `extra_headers = { "${TAGS_HEADER}" = "${tag}" }`,
+        `extra_headers = { ${tomlHeaders} }`,
       ].join('\n');
       return setup(true, [
         plain('prompt', promptWhere, 'text', setupPrompt({
@@ -1024,7 +1067,7 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
         `export KIMI_MODEL_BASE_URL=${base}${api === 'messages' ? '' : '/v1'}`,
         `export KIMI_MODEL_API_KEY=${apiKey}`,
         `export KIMI_MODEL_NAME=${shellQuote(model)}`,
-        `export KIMI_CODE_CUSTOM_HEADERS=${shellQuote(`${TAGS_HEADER}: ${tag}`)}`,
+        `export KIMI_CODE_CUSTOM_HEADERS=${shellQuote(headerLines)}`,
         ...(profile?.contextWindowTokens === undefined ? [] : [`export KIMI_MODEL_MAX_CONTEXT_SIZE=${profile.contextWindowTokens}`]),
         ...(maxOutput === undefined ? [] : [`export KIMI_MODEL_MAX_OUTPUT_SIZE=${maxOutput}`]),
         ...(effort === undefined ? [] : ['export KIMI_MODEL_CAPABILITIES=thinking']),
@@ -1059,7 +1102,7 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
         `api_key_env_var = "${KEY_VARIABLE}"`,
         'api_style = "openai-responses"',
         'backend = "generic"',
-        `extra_headers = { "${TAGS_HEADER}" = "${tag}" }`,
+        `extra_headers = { ${tomlHeaders} }`,
         '',
         '[[models]]',
         `name = ${JSON.stringify(model)}`,
@@ -1102,7 +1145,7 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
         ]),
         `        apiKeyEnv: ${KEY_VARIABLE}`,
         '        headers:',
-        `          ${TAGS_HEADER}: ${JSON.stringify(tag)}`,
+        ...entries.map(([name, value]) => `          ${name}: ${JSON.stringify(value)}`),
         '        models:',
         `          - id: ${JSON.stringify(model)}`,
         ...(profile?.contextWindowTokens === undefined ? [] : [`            contextWindow: ${profile.contextWindowTokens}`]),
@@ -1202,7 +1245,7 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
           `Base URL: ${base}/v1`,
           'OpenAI Compatible API Key: your Tokedex key (tokedex_ik_…)',
           `Model ID: ${model}`,
-          `Custom Headers: add ${TAGS_HEADER} with the value ${tag}`,
+          ...entries.map(([name, value]) => `Custom Headers: add ${name} with the value ${value}`),
           ...(providerDefault ? [thinking] : effort === undefined
             ? profile !== undefined && setupEfforts(profile).includes('none') ? ['Reasoning Effort: none (this route has no positive thinking effort)'] : []
             : [`Reasoning Effort: ${effort} (choose this explicitly; Default does not enable it)`]),

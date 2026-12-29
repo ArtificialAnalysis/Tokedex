@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { CanonicalResponseRequestSchema } from '../../typescript/packages/core/dist/ir/index.js';
+import { CanonicalResponseRequestSchema } from '@tokedex/core/ir';
 import { reasoningInventory } from './reasoning-matrix.mjs';
 import { reasoningSupplement } from './reasoning-supplement.mjs';
 

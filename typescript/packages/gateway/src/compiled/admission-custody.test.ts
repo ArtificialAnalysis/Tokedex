@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import { testStaticAuthentication } from '../../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { describe, test } from 'vitest';
+import { testStaticAuthentication } from '../../../engine/src/compiled-authentication.fixtures.js';
 import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
 import { createEngine, createInMemoryResponseContinuationStore } from '@tokedex/engine';
 import { sealArtifact } from '@tokedex/provider-configuration';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { mintVirtualKey } from '../auth/virtual-key-verifier.js';
 import { testEnv } from '../test-env.fixtures.js';
-import { createCompiledGatewayApp, type CompiledGatewayDeps } from './app.js';
+import { createCompiledGatewayApp } from './app.js';
+import type { CompiledGatewayDeps } from './app/gateway-inputs.js';
 import { COMPILED_GATEWAY_TEST_INPUT, createCompiledGatewayTestComposition } from './app.fixtures.js';
 import { compiledAnthropicMessagesBinding, compiledGoogleGenerateContentBinding, compiledOpenAiChatBinding, compiledResponsesBinding } from './standard-bindings.js';
 
@@ -179,4 +180,91 @@ test('keyed Chat tool custody replays before the configured TTL and refuses the 
   assert.equal(after.status, 404, await after.clone().text());
   assert.deepEqual(await after.json(), { error: { code: 'previous_response_not_found', message: 'previous_response_id is missing, expired, or outside this continuation authority', type: 'invalid_request_error' } });
   assert.equal(nativeBodies.length, 2, 'expired custody cannot reach the provider');
+});
+
+describe.each([false, true])('text around a signed Gemini tool call on Chat, stream=%s', (stream) => {
+  test('reaches the caller, and the next turn sends Gemini its own parts back', async () => {
+    const group = COMPILED_GATEWAY_TEST_INPUT.deploymentGroups.find(({ clientDialectId, operations }) => clientDialectId === 'openai.chat-completions'
+      && operations.every(({ providerDialectId }) => providerDialectId === 'google.generate-content'));
+    assert.ok(group, 'the catalogue has a Chat Group served by Gemini');
+    const parts = [
+      { text: 'Looking it up. ' },
+      { functionCall: { id: 'native-call', name: 'lookup', args: {} }, thoughtSignature: 'cHJpdmF0ZQ==' },
+      { text: 'One moment.' },
+    ];
+    const answer = {
+      responseId: 'native', modelVersion: 'fixture', candidates: [{ index: 0, content: { role: 'model', parts }, finishReason: 'STOP' }],
+      usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 },
+    };
+    const sent: { readonly contents: readonly { readonly role: string; readonly parts: unknown }[] }[] = [];
+    const h = harness(async (_input, init) => {
+      sent.push(JSON.parse(String(init?.body)) as (typeof sent)[number]);
+      return stream ? new Response(`data: ${JSON.stringify(answer)}\n\n`, { headers: { 'content-type': 'text/event-stream' } }) : Response.json(answer);
+    });
+    const virtual = mintVirtualKey(0, ENV);
+    const { app } = createCompiledGatewayApp({ ...h.deps, auth: { ...h.deps.auth, virtualKeys: [{ ...virtual.entry, allowedModels: [group.publicModelId] }] } });
+    const post = async (messages: readonly unknown[]): Promise<string> => {
+      const response = await app.request('/v1/chat/completions', {
+        method: 'POST', headers: { authorization: `Bearer ${virtual.token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ model: group.publicModelId, messages, stream, tools: [{ type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: {} } } }] }),
+      });
+      const body = await response.text();
+      assert.equal(response.status, 200, body);
+      return body;
+    };
+    const user = { role: 'user', content: 'Use lookup' };
+    const body = await post([user]);
+    interface Message { readonly content?: string | null; readonly tool_calls?: readonly { readonly id: string }[] }
+    const messages: readonly Message[] = stream
+      ? body.split('\n\n').filter((frame) => frame.startsWith('data: {')).flatMap((frame) => (JSON.parse(frame.slice(6)) as { choices: { delta: Message }[] }).choices.map(({ delta }) => delta))
+      : (JSON.parse(body) as { choices: { message: Message }[] }).choices.map(({ message }) => message);
+    const content = messages.map((message) => message.content ?? '').join('');
+    const id = messages.flatMap((message) => message.tool_calls ?? [])[0]!.id;
+    assert.equal(content, 'Looking it up. One moment.');
+    await post([user, { role: 'assistant', content, tool_calls: [{ id, type: 'function', function: { name: 'lookup', arguments: '{}' } }] }, { role: 'tool', tool_call_id: id, content: 'found' }]);
+    assert.deepEqual(sent[1]!.contents.find(({ role }) => role === 'model')?.parts, parts);
+  });
+});
+
+test('a Chat caller that moves its cache marks and names its turns and tool results keeps a signed Gemini turn, and hears what was left out', async () => {
+  const group = COMPILED_GATEWAY_TEST_INPUT.deploymentGroups.find(({ clientDialectId, operations }) => clientDialectId === 'openai.chat-completions'
+    && operations.every(({ providerDialectId }) => providerDialectId === 'google.generate-content'));
+  assert.ok(group, 'the catalogue has a Chat Group served by Gemini');
+  const sent: string[] = [];
+  const h = harness(async (_input, init) => {
+    sent.push(String(init?.body));
+    return Response.json({
+      responseId: 'native', modelVersion: 'fixture', usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 },
+      candidates: [{ index: 0, finishReason: 'STOP', content: { role: 'model', parts: [...(sent.length === 2 ? [] : [{ text: 'Looking.' }]), { functionCall: { id: `native-${sent.length}`, name: 'lookup', args: {} }, thoughtSignature: 'cHJpdmF0ZQ==' }, { functionCall: { id: `native-${sent.length}-parallel`, name: 'lookup', args: {} } }] } }],
+    });
+  });
+  const virtual = mintVirtualKey(0, ENV);
+  const { app } = createCompiledGatewayApp({ ...h.deps, auth: { ...h.deps.auth, virtualKeys: [{ ...virtual.entry, allowedModels: [group.publicModelId] }] } });
+  const cached = { cache_control: { type: 'ephemeral' } };
+  const history: Record<string, unknown>[] = [{ role: 'system', content: 'Be brief.' }, { role: 'user', content: [{ type: 'text', text: 'Use lookup' }] }];
+  const ask = (messages: readonly Record<string, unknown>[], policy = 'best_effort') => app.request('/v1/chat/completions', {
+    method: 'POST', headers: { authorization: `Bearer ${virtual.token}`, 'content-type': 'application/json', 'x-tokedex-fidelity-policy': policy },
+    body: JSON.stringify({ model: group.publicModelId, messages, tools: [{ type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: {} } } }] }),
+  });
+  for (let turn = 1; turn <= 3; turn += 1) {
+    // Each turn marks the newest two messages, as a caching client does, and no older one.
+    const response = await ask(history.map((message, index) => index >= history.length - 2 ? { ...message, ...cached } : message));
+    const body = await response.text();
+    assert.equal(response.status, 200, body);
+    const told = response.headers.get('x-tokedex-fidelity-v1') ?? '';
+    assert.match(told, /cache_control_omitted/u, `turn ${turn} reports the mark`);
+    assert.equal(told.includes('message_name_omitted'), turn > 1, `turn ${turn} reports the name it was given`);
+    assert.equal(sent[turn - 1]!.split('cHJpdmF0ZQ==').length - 1, turn - 1, `turn ${turn} sends every earlier signature back`);
+    const { message } = (JSON.parse(body) as { choices: { message: { tool_calls: { id: string }[] } }[] }).choices[0]!;
+    history.push({ ...message, name: 'helper' }, ...message.tool_calls.map(({ id }) => ({ role: 'tool', tool_call_id: id, content: 'found', name: 'lookup' })));
+  }
+  const refused = await ask(history, 'strict');
+  assert.equal(refused.status, 422);
+  assert.match(await refused.text(), /cannot be represented/u);
+  assert.equal(sent.length, 3, 'strict refuses the name before dispatch');
+  const unnamed = await ask(history.map(({ name, ...message }) => message['role'] === 'assistant' ? message : { ...message, name }), 'strict');
+  assert.equal(unnamed.status, 200, await unnamed.text());
+  assert.equal(sent[3]!.split('cHJpdmF0ZQ==').length - 1, 3, 'strict restores the same history without the name');
+  assert.equal((await ask(history)).status, 200);
+  assert.deepEqual(JSON.parse(sent[4]!), JSON.parse(sent[3]!), 'the name changes nothing Gemini is sent');
 });

@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, it } from 'vitest';
-import { run } from '../dist/main.js';
+import { run } from './main.js';
 import { createInMemoryAuditJournal } from '../../ports/src/audit-journal.js';
 import type { SpendStore } from '../../ports/src/spend.js';
 import { workspacesComposition } from '../../gateway/src/access/access.fixtures.js';
@@ -30,7 +30,6 @@ const STALE_SOURCE = 'synthetic-retired-source';
 const STALE_MODEL_GROUP = 'synthetic-retired-model-group';
 const sentinels = [MASTER, SECRET];
 
-type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 let server: StandaloneServer;
 let origin: string;
 let writes = 0;
@@ -38,7 +37,7 @@ let home: string;
 let files: string;
 let closedOrigin: string;
 
-async function direct(method: string, path: string, body?: unknown, token = MASTER): Promise<{ status: number; body: Json }> {
+async function direct(method: string, path: string, body?: unknown, token = MASTER): Promise<{ status: number; body: any }> {
   const response = await fetch(`${origin}${path}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { status: response.status, body: await response.json() };
@@ -79,7 +78,7 @@ const envFor = (token: string | undefined = MASTER, host = origin) =>
 function secretFree(result: { stdout: string; stderr: string }) {
   for (const sentinel of sentinels) assert.ok(!(result.stdout + result.stderr).includes(sentinel), 'a credential sentinel was displayed');
 }
-async function cli(args: readonly string[], token?: string): Promise<Json> {
+async function cli(args: readonly string[], token?: string): Promise<any> {
   const result = await invoke(args.some((arg) => arg.startsWith('--json')) ? args : [...args, '--json'], envFor(token));
   secretFree(result);
   assert.equal(result.code, 0, result.stderr); assert.equal(result.stderr, '');
@@ -160,8 +159,8 @@ afterAll(async () => {
 });
 
 /** Two reviewed sources with distinct public models on one client dialect, from the fixture's own view. */
-async function sources(): Promise<[Json, Json]> {
-  const all = (await view()).sources as Json[];
+async function sources(): Promise<[any, any]> {
+  const all = (await view()).sources as any[];
   for (const first of all) {
     const second = all.find((other) => other.clientDialectId === first.clientDialectId && other.publicModelId !== first.publicModelId);
     if (second) return [first, second];
@@ -173,22 +172,22 @@ describe('catalogue commands against an assembled gateway', () => {
   it('reads map to their routes and print shape-checked, masked output', async () => {
     const groups = await read('/control/v1/catalogue/groups');
     const listed = await cli(['models', 'providers', 'list']);
-    assert.deepEqual(listed.providers.map((row: Json) => row.groupId), groups.data.map((row: Json) => row.groupId));
+    assert.deepEqual(listed.providers.map((row: any) => row.groupId), groups.data.map((row: any) => row.groupId));
     assert.equal(listed.bindingsDigest, groups.dialect_bindings_digest);
     // Token-count limits print as the gateway sent them, though their names match the secret-name rule.
-    assert.ok(groups.data.some((row: Json) => typeof row.contextWindowTokens === 'number'));
-    assert.ok(groups.model_groups.some((row: Json) => row.clientDialects.some((dialect: Json) => typeof dialect.contextWindowTokens === 'number')));
-    const explainedMembers = groups.model_groups.flatMap((router: Json) => router.clientDialects.flatMap((dialect: Json) => dialect.strategyExplanation?.members ?? []));
-    assert.ok(explainedMembers.some((member: Json) => member.metrics !== null && typeof member.metrics === 'object'
+    assert.ok(groups.data.some((row: any) => typeof row.contextWindowTokens === 'number'));
+    assert.ok(groups.model_groups.some((row: any) => row.clientDialects.some((dialect: any) => typeof dialect.contextWindowTokens === 'number')));
+    const explainedMembers = groups.model_groups.flatMap((router: any) => router.clientDialects.flatMap((dialect: any) => dialect.strategyExplanation?.members ?? []));
+    assert.ok(explainedMembers.some((member: any) => member.metrics !== null && typeof member.metrics === 'object'
       && Object.values(member.metrics).some((value) => typeof value === 'number')), 'the fixture exposes numeric ranking metrics');
-    const printedMembers = listed.routers.flatMap((router: Json) => router.clientDialects.flatMap((dialect: Json) => dialect.strategyExplanation?.members ?? []));
-    assert.ok(printedMembers.some((member: Json) => typeof member.metrics === 'object' && member.metrics !== null
+    const printedMembers = listed.routers.flatMap((router: any) => router.clientDialects.flatMap((dialect: any) => dialect.strategyExplanation?.members ?? []));
+    assert.ok(printedMembers.some((member: any) => typeof member.metrics === 'object' && member.metrics !== null
       && Object.values(member.metrics).some((value) => typeof value === 'number')), 'ranking metrics remain visible in CLI output');
-    assert.ok(printedMembers.every((member: Json) => !Object.hasOwn(member, 'keys')), 'no secret-shaped explanation alias');
+    assert.ok(printedMembers.every((member: any) => !Object.hasOwn(member, 'keys')), 'no secret-shaped explanation alias');
     assert.deepEqual(listed.providers, groups.data); assert.deepEqual(listed.routers, groups.model_groups);
     const catalogueModels = (await read('/control/v1/catalogue/models')).data;
-    assert.ok(catalogueModels.some((model: Json) => typeof model.clientProfiles === 'object' && Object.values(model.clientProfiles as Json)
-      .some((profile) => typeof (profile as Json).contextWindowTokens === 'number' && typeof (profile as Json).maxOutputTokens === 'number')),
+    assert.ok(catalogueModels.some((model: any) => typeof model.clientProfiles === 'object' && Object.values(model.clientProfiles)
+      .some((profile) => typeof (profile as any).contextWindowTokens === 'number' && typeof (profile as any).maxOutputTokens === 'number')),
     'the fixture serves catalogue models with token limits');
     assert.deepEqual((await cli(['models', 'list'])).models, catalogueModels);
     const capabilities = await read('/control/compiled/capabilities');
@@ -212,7 +211,7 @@ describe('catalogue commands against an assembled gateway', () => {
     const [source] = await sources();
     const catalogueReader = await mint(['catalogue.read']);
     assert.equal(await refused(['models', 'providers', 'disable', '--id', source.groupId], 4, catalogueReader), 'FORBIDDEN');
-    assert.equal((await view()).sources.find((row: Json) => row.groupId === source.groupId).enabled, true);
+    assert.equal((await view()).sources.find((row: any) => row.groupId === source.groupId).enabled, true);
     assert.equal(await refused(['models', 'custom', 'list'], 4, catalogueReader), 'FORBIDDEN');
     assert.ok(Array.isArray((await cli(['models', 'aliases', 'list'], catalogueReader)).aliases));
     const priceReader = await mint(['catalogue.read', 'pricing.read']);
@@ -373,26 +372,27 @@ describe('catalogue commands against an assembled gateway', () => {
   it('creates, lists, inspects and removes a custom model by an id containing a slash', async () => {
     const publicModelId = 'synthetic-maker/synthetic-model';
     const declaration = { publicModelId, baseUrl: `${closedOrigin}/synthetic-path`, upstreamModelId: 'synthetic-upstream',
-      protocol: 'openai.chat-completions', price: { input: '2', output: '9' }, credential: { environment: 'AA_OPERATOR_KEY_SYNTHETIC' } };
+      protocol: 'openai.chat-completions', price: { input: '2', output: '9' }, headers: { 'user-agent': 'example-gateway/1.0' }, sessionHeader: 'x-upstream-session',
+      credential: { environment: 'AA_OPERATOR_KEY_SYNTHETIC' } };
     const projected = { publicModelId, baseUrl: closedOrigin, upstreamModelId: declaration.upstreamModelId, protocol: declaration.protocol,
-      price: declaration.price, qualification: { status: 'pending' }, listed: true, upstreamAuth: 'environment' };
+      headers: declaration.headers, sessionHeader: declaration.sessionHeader, price: declaration.price, qualification: { status: 'pending' }, listed: true, upstreamAuth: 'environment' };
     const created = await cli(['models', 'custom', 'create', '--body-file', await file('custom.json', declaration)]);
     assert.deepEqual(created, { customModel: projected, preview: null });
     const [listed] = (await cli(['models', 'custom', 'list'])).customModels;
     assert.match(listed.revision, /^sha256:[0-9a-f]{64}$/u);
     assert.deepEqual(listed, { ...projected, revision: listed.revision });
-    assert.ok(!(await cli(['models', 'providers', 'list'])).unreviewed.some((row: Json) => row.publicModelId === publicModelId), 'production create stays pending');
-    assert.ok((await cli(['models', 'custom', 'status'])).customModels.some((model: Json) => model.publicModelId === publicModelId && model.status === 'disabled'));
+    assert.ok(!(await cli(['models', 'providers', 'list'])).unreviewed.some((row: any) => row.publicModelId === publicModelId), 'production create stays pending');
+    assert.ok((await cli(['models', 'custom', 'status'])).customModels.some((model: any) => model.publicModelId === publicModelId && model.status === 'disabled'));
     assert.deepEqual(await cli(['models', 'custom', 'remove', '--id', publicModelId]), { removed: publicModelId, preview: null });
     assert.deepEqual((await read('/control/compiled/custom-models')).customModels, []);
     const accented = 'synthétique-fabricant/modèle';
     await cli(['models', 'custom', 'create', '--body-file', await file('accented.json', { ...declaration, publicModelId: accented })]);
-    assert.deepEqual((await read('/control/compiled/custom-models')).customModels.map((model: Json) => model.publicModelId), [accented]);
+    assert.deepEqual((await read('/control/compiled/custom-models')).customModels.map((model: any) => model.publicModelId), [accented]);
     assert.deepEqual(await cli(['models', 'custom', 'remove', '--id', accented]), { removed: accented, preview: null });
     assert.deepEqual((await read('/control/compiled/custom-models')).customModels, []);
     const spaced = 'synthetic maker/synthetic model';
     await cli(['models', 'custom', 'create', '--body-file', await file('spaced.json', { ...declaration, publicModelId: spaced })]);
-    assert.deepEqual((await read('/control/compiled/custom-models')).customModels.map((model: Json) => model.publicModelId), [spaced]);
+    assert.deepEqual((await read('/control/compiled/custom-models')).customModels.map((model: any) => model.publicModelId), [spaced]);
     assert.deepEqual(await cli(['models', 'custom', 'remove', '--id', spaced]), { removed: spaced, preview: null });
     assert.deepEqual((await read('/control/compiled/custom-models')).customModels, []);
     for (const protocol of ['openai.responses', 'anthropic.messages']) {
@@ -410,20 +410,20 @@ describe('catalogue commands against an assembled gateway', () => {
     for (const [index, unsafe] of [{ ...declaration, baseUrl: `http://user:${SECRET}@127.0.0.1:9` },
       { ...declaration, baseUrl: `http://127.0.0.1:9/path?key=${SECRET}` }, { ...declaration, baseUrl: `http://127.0.0.1:9/#${SECRET}` },
       { ...declaration, credential: { value: SECRET } }, { ...declaration, credential: { environment: 'AA_OPERATOR_KEY_SYNTHETIC', custody: SECRET } },
-      { ...declaration, apiKey: SECRET }, { ...declaration, baseUrl: `file:///${SECRET}` }, { ...declaration, protocol: ['openai.chat-completions'] }].entries()) {
+      { ...declaration, apiKey: SECRET }, { ...declaration, headers: { 'x-team': [SECRET] } }, { ...declaration, sessionHeader: [SECRET] }, { ...declaration, baseUrl: `file:///${SECRET}` }, { ...declaration, protocol: ['openai.chat-completions'] }].entries()) {
       assert.equal(await local(['models', 'custom', 'create', '--body-file', await file(`unsafe-${index}.json`, unsafe)]), 'USAGE');
     }
     assert.deepEqual((await read('/control/compiled/custom-models')).customModels, []);
   });
 
   it('sets a router with a custom model member, lists it with its availability and refuses removing the member model', async () => {
-    const all = (await view()).sources as Json[];
+    const all = (await view()).sources as any[];
     const chatSource = all.find((source) => source.clientDialectId === 'openai.chat-completions');
     assert.ok(chatSource, 'the fixture needs a reviewed Chat source');
     const publicModelId = 'synthetic-router-member';
     await cli(['models', 'custom', 'create', '--body-file', await file('member-custom.json', { publicModelId, baseUrl: `${closedOrigin}/synthetic-path`,
       upstreamModelId: 'synthetic-upstream', protocol: 'openai.chat-completions', price: { input: '2', output: '9' } })]);
-    const ordered = (await read('/control/compiled/capabilities')).modelGroupStrategies.find((entry: Json) => !entry.needsMetadata && !entry.needsRankingVariant);
+    const ordered = (await read('/control/compiled/capabilities')).modelGroupStrategies.find((entry: any) => !entry.needsMetadata && !entry.needsRankingVariant);
     const failure = (await read('/control/compiled/capabilities')).failureClasses[0];
     const body = { strategy: { reviewed: { modelGroupStrategyId: ordered.id, modelGroupStrategyVersion: ordered.version } }, maxRequestNativeAttempts: 2,
       fallbackEligibleFailureClasses: [failure], enabled: true, listed: true,
@@ -433,9 +433,9 @@ describe('catalogue commands against an assembled gateway', () => {
     const listed = await cli(['models', 'routers', 'list']);
     assert.deepEqual(listed.settings['synthetic-custom-team'].members[1], { customModel: publicModelId });
     const previewed = await cli(['models', 'routers', 'preview', '--body-file', router]);
-    assert.deepEqual(previewed.customMembers.map((member: Json) => [member.position, member.customModel, member.available, member.reason]),
+    assert.deepEqual(previewed.customMembers.map((member: any) => [member.position, member.customModel, member.available, member.reason]),
       [[1, publicModelId, false, 'qualification_required']]);
-    assert.ok(previewed.explanation.members.some((member: Json) => member.model === previewed.customMembers[0].modelId));
+    assert.ok(previewed.explanation.members.some((member: any) => member.model === previewed.customMembers[0].modelId));
     assert.equal(await refused(['models', 'custom', 'remove', '--id', publicModelId], 2), 'USAGE');
     await cli(['models', 'routers', 'remove', '--id', 'synthetic-custom-team']);
     await cli(['models', 'custom', 'remove', '--id', publicModelId]);
@@ -445,7 +445,7 @@ describe('catalogue commands against an assembled gateway', () => {
   it('adds a model from a provider with flags, served without qualification', async () => {
     const choices = (await cli(['models', 'custom', 'providers'])).providers;
     assert.deepEqual(choices, (await read('/control/compiled/custom-model-providers')).providers);
-    const choice = choices.find((entry: Json) => entry.unavailableReason === undefined && entry.protocols.length === 1 && entry.protocols[0] === 'openai.chat-completions');
+    const choice = choices.find((entry: any) => entry.unavailableReason === undefined && entry.protocols.length === 1 && entry.protocols[0] === 'openai.chat-completions');
     assert.ok(choice, 'a provider with a ready key serves Chat Completions only');
     const { env, requests, close } = await stubGateway();
     try {
@@ -461,7 +461,7 @@ describe('catalogue commands against an assembled gateway', () => {
     assert.equal(created.protocol, 'openai.chat-completions');
     assert.equal(created.upstreamAuth, 'provider');
     assert.equal(created.qualification, undefined, 'a model from a provider serves without a test');
-    assert.equal((await cli(['models', 'custom', 'status'])).customModels.find((model: Json) => model.publicModelId === 'synthetic-provider-model').status, 'serving');
+    assert.equal((await cli(['models', 'custom', 'status'])).customModels.find((model: any) => model.publicModelId === 'synthetic-provider-model').status, 'serving');
     // The gateway's reasons are never shown, so its refusal names what it refuses.
     const again = await invoke(['models', 'custom', 'create', '--provider', choice.providerId, '--provider-model', 'other-upstream', '--id', 'synthetic-provider-model', '--free', '--json'], envFor());
     assert.equal(again.code, 2);
@@ -476,9 +476,9 @@ describe('catalogue commands against an assembled gateway', () => {
 
   it('targets each provider under a shared custom model ID and changes discovery once', async () => {
     const id = 'synthetic-shared-custom';
-    const choices = (await cli(['models', 'custom', 'providers'])).providers.filter((provider: Json) =>
+    const choices = (await cli(['models', 'custom', 'providers'])).providers.filter((provider: any) =>
       provider.unavailableReason === undefined && provider.protocols.includes('openai.chat-completions'));
-    const [first, second] = choices.map((provider: Json) => provider.providerId);
+    const [first, second] = choices.map((provider: any) => provider.providerId);
     assert.ok(first && second, 'two configured provider APIs can serve the fixture');
     const declare = (provider: string, upstream: string, ...price: string[]) => cli(['models', 'custom', 'create', '--id', id, '--provider', provider,
       '--provider-model', upstream, '--api', 'chat-completions', ...price]);
@@ -489,16 +489,16 @@ describe('catalogue commands against an assembled gateway', () => {
     ]);
     assert.deepEqual(updated.customModel, { publicModelId: id, listed: false });
     assert.equal(added.customModel.provider, second, 'the create reply carries the added member');
-    const members = () => cli(['models', 'custom', 'list']).then(({ customModels }) => customModels.filter((value: Json) => value.publicModelId === id));
+    const members = () => cli(['models', 'custom', 'list']).then(({ customModels }) => customModels.filter((value: any) => value.publicModelId === id));
     const listed = await members();
-    assert.deepEqual(listed.map((member: Json) => [member.provider, member.listed]), [[first, false], [second, false]]);
-    const routes = (await cli(['models', 'providers', 'list'])).unreviewed.filter((entry: Json) => entry.publicModelId === id);
-    const chat = routes.find((entry: Json) => entry.clientDialectId === 'openai.chat-completions');
+    assert.deepEqual(listed.map((member: any) => [member.provider, member.listed]), [[first, false], [second, false]]);
+    const routes = (await cli(['models', 'providers', 'list'])).unreviewed.filter((entry: any) => entry.publicModelId === id);
+    const chat = routes.find((entry: any) => entry.clientDialectId === 'openai.chat-completions');
     assert.ok(chat, 'the shared model still has an address when unlisted');
     await cli(['models', 'providers', 'edit', '--id', chat.groupId, '--provider-order', second]);
     const order = (await cli(['models', 'providers', 'show', '--id', chat.groupId])).provider;
     assert.equal(order.setBy, 'operator');
-    assert.deepEqual(order.order.map(({ providerId, providerName, price }: Json) => ({ providerId, providerName, price })), [
+    assert.deepEqual(order.order.map(({ providerId, providerName, price }: any) => ({ providerId, providerName, price })), [
       { providerId: second, providerName: choices[1].label, price: { input: '2', output: '8' } },
       { providerId: first, providerName: choices[0].label, price: { input: '1', output: '4' } },
     ]);
@@ -511,12 +511,32 @@ describe('catalogue commands against an assembled gateway', () => {
       protocol: 'openai.chat-completions', price: { free: true } });
     const changed = await cli([...edit, replacement]);
     assert.equal(changed.customModel.upstreamModelId, 'invented-replacement-upstream');
-    assert.deepEqual((await members()).map((member: Json) => [member.provider, member.upstreamModelId, member.listed]),
+    assert.deepEqual((await members()).map((member: any) => [member.provider, member.upstreamModelId, member.listed]),
       [[first, 'invented-first-upstream', false], [second, 'invented-replacement-upstream', false]]);
     assert.equal(await refused(['models', 'custom', 'remove', '--id', id, '--provider', second, '--revision', listed[1]!.revision], 2), 'USAGE');
     assert.deepEqual(await cli(['models', 'custom', 'remove', '--id', id, '--provider', second]), { removed: id, provider: second, preview: null });
-    assert.deepEqual((await members()).map((member: Json) => member.provider), [first]);
+    assert.deepEqual((await members()).map((member: any) => member.provider), [first]);
     await cli(['models', 'custom', 'remove', '--id', id]);
+  });
+
+  it('creates a provider model without --api when the gateway defaults to Messages alongside Chat', async () => {
+    const { env, reply, close } = await stubGateway();
+    try {
+      const provider = 'synthetic-default';
+      const protocol = 'anthropic.messages';
+      const publicModelId = 'team/next';
+      reply({
+        providers: [{ providerId: provider, label: 'Synthetic Default', protocols: ['openai.chat-completions', protocol], defaultProtocol: protocol, workspaceDependent: false }],
+        publicModelId, provider, protocol, upstreamModelId: 'next', listed: true,
+      });
+      const base = ['models', 'custom', 'create', '--provider', provider, '--provider-model', 'next', '--id', publicModelId, '--free', '--json'];
+      const created = await invoke(base, env);
+      assert.equal(created.code, 0, created.stderr);
+      assert.equal(JSON.parse(created.stdout).data.customModel.protocol, protocol);
+      const refused = await invoke([...base, '--api', 'chat-completions', '--max-output-tokens', '64'], env);
+      assert.equal(refused.code, 2);
+      assert.match(refused.stderr, /applies only to a Messages API/u);
+    } finally { await close(); }
   });
 
   it('checks a model from a provider against the provider list before saving, and says what is missing', async () => {
@@ -544,11 +564,11 @@ describe('catalogue commands against an assembled gateway', () => {
   });
 
   it('adds a hosted Messages model without an output limit from flags or a file', async () => {
-    const choice = ((await cli(['models', 'custom', 'providers'])).providers as Json[]).find((entry) =>
+    const choice = ((await cli(['models', 'custom', 'providers'])).providers as any[]).find((entry) =>
       entry.unavailableReason === undefined && entry.protocols.includes('anthropic.messages'));
     assert.ok(choice, 'the fixture needs a provider with a ready Messages API');
     const assertServing = async (modelId: string) => {
-      const status = ((await cli(['models', 'custom', 'status'])).customModels as Json[]).find((model) => model.publicModelId === modelId);
+      const status = ((await cli(['models', 'custom', 'status'])).customModels as any[]).find((model) => model.publicModelId === modelId);
       assert.equal(status?.status, 'serving', status?.problem?.message);
     };
     const upstreamModelId = 'invented-messages-upstream';
@@ -585,8 +605,8 @@ describe('catalogue commands against an assembled gateway', () => {
     const set = await cli(['pricing', 'overrides', 'set', '--provider', row.provider, '--model', row.model,
       '--price-file', await file('price.json', price), '--note', 'synthetic note']);
     assert.deepEqual({ id: set.override.id, free: set.override.free, note: set.override.note }, { id, free: false, note: 'synthetic note' });
-    assert.deepEqual((await overrides()).map((entry: Json) => [entry.id, entry.price.input, entry.price.output]), [[id, price.input, price.output]]);
-    assert.deepEqual((await cli(['pricing', 'list'])).overrides.map((entry: Json) => entry.id), [id]);
+    assert.deepEqual((await overrides()).map((entry: any) => [entry.id, entry.price.input, entry.price.output]), [[id, price.input, price.output]]);
+    assert.deepEqual((await cli(['pricing', 'list'])).overrides.map((entry: any) => entry.id), [id]);
     assert.equal((await cli(['pricing', 'overrides', 'edit', '--id', id, '--free'])).override.free, true);
     assert.equal((await overrides())[0].free, true);
     assert.deepEqual(await cli(['pricing', 'overrides', 'remove', '--id', id]), { removed: id, preview: null });
@@ -603,7 +623,7 @@ describe('catalogue commands against an assembled gateway', () => {
     })));
     const listed = await cli(['pricing', 'unpriced', 'list', '--since', '30d']);
     assert.equal(listed.retentionDays, 400);
-    assert.deepEqual(listed.models.map((row: Json) => [row.provider, row.model, row.calls, row.usage.inputTokens, row.price]), [[model.provider, model.model, 2, 2_000_000, null]],
+    assert.deepEqual(listed.models.map((row: any) => [row.provider, row.model, row.calls, row.usage.inputTokens, row.price]), [[model.provider, model.model, 2, 2_000_000, null]],
       'token counts are public, not masked');
     assert.deepEqual((await cli(['pricing', 'unpriced', 'list', '--since', new Date().toISOString()])).models, []);
     assert.equal(await local(['pricing', 'unpriced', 'list', '--since', 'last week']), 'USAGE');
@@ -681,7 +701,7 @@ describe('catalogue commands against an assembled gateway', () => {
         const result = await bin([...args, '--json'], env);
         secretFree(result);
         assert.equal(result.code, exit, result.stderr); assert.equal(result.stdout, '');
-        const { error } = JSON.parse(result.stderr) as Json;
+        const { error } = JSON.parse(result.stderr);
         assert.equal(error.code, code);
         // An accepted write that cannot be masked says it was applied.
         if (exit === 1 && code === 'OUTPUT_MASK_LIMIT') { assert.match(error.hint, /applied/u); assert.match(error.fix, /Inspect gateway state before repeating/u); }
@@ -802,7 +822,7 @@ describe('catalogue commands against an assembled gateway', () => {
           secretFree(result);
           const expected = index === 0 ? { code: 0, error: undefined }
             : { code: write ? 1 : 7, error: write ? 'CHANGE_APPLIED_RESPONSE_INVALID' : 'INVALID_RESPONSE' };
-          const error = result.code === 0 ? undefined : (JSON.parse(result.stderr) as Json).error.code;
+          const error = result.code === 0 ? undefined : JSON.parse(result.stderr).error.code;
           if (result.code !== expected.code || error !== expected.error || (index > 0 && result.stdout !== '') || result.stdout.includes('synthetic-added-field')) wrong.push(`${args.slice(0, 3).join(' ')} reply ${index}: exit ${result.code}`);
         }
       }
@@ -843,7 +863,7 @@ describe('catalogue commands against an assembled gateway', () => {
         const result = await bin([...args, '--json'], env);
         secretFree(result);
         assert.equal(result.code, 7, result.stderr); assert.equal(result.stdout, '');
-        const { error } = JSON.parse(result.stderr) as Json;
+        const { error } = JSON.parse(result.stderr);
         assert.equal(error.code, 'GATEWAY_UNAVAILABLE');
         if (write) assert.match(error.fix, /write outcome may be unknown/u); else assert.doesNotMatch(error.fix, /write outcome/u);
       }
@@ -872,7 +892,7 @@ describe('catalogue commands against an assembled gateway', () => {
     const requests = () => stub.requests();
     const ALIAS = 'synthetic-alias-sentinel'; const SHORT = 'abc12'; const SENT = 'synthetic-request-sentinel';
     const OTHER = 'synthetic-other-provider-secret-12345';
-    const masked = async (args: readonly string[], body: unknown, absent: string): Promise<Json> => {
+    const masked = async (args: readonly string[], body: unknown, absent: string): Promise<any> => {
       stub.reply(body);
       const result = await bin(args.some((arg) => arg.startsWith('--json')) ? args : [...args, '--json'], stub.env);
       secretFree(result);
@@ -920,7 +940,7 @@ describe('a publication write on the installed production authority', () => {
   let production: StandaloneServer;
   let productionOrigin: string;
   let saved = 0;
-  const groups = async () => (await (await fetch(`${productionOrigin}/control/v1/catalogue/groups`, { headers: { authorization: `Bearer ${MASTER}` } })).json()) as Json;
+  const groups = async () => (await (await fetch(`${productionOrigin}/control/v1/catalogue/groups`, { headers: { authorization: `Bearer ${MASTER}` } })).json());
   beforeAll(async () => {
     const authority = createInstalledCompiledGatewayAuthority();
     production = await boot(authority, testEnv({ ...testProviderEnv(authority), TOKEDEX_OBSERVABILITY: '0' }), () => { saved++; });
@@ -933,25 +953,25 @@ describe('a publication write on the installed production authority', () => {
     const listed = await invoke(['models', 'providers', 'list', '--json'], envFor(MASTER, productionOrigin));
     secretFree(listed);
     assert.equal(listed.code, 0, listed.stderr);
-    const providers = JSON.parse(listed.stdout).data.providers as Json[];
-    assert.deepEqual(providers.map((row) => row.groupId), inventory.data.map((row: Json) => row.groupId));
+    const providers = JSON.parse(listed.stdout).data.providers as any[];
+    assert.deepEqual(providers.map((row) => row.groupId), inventory.data.map((row: any) => row.groupId));
 
     const target = providers.find((row) => row.enabled && row.deploymentIds.length > 0);
     assert.ok(target, 'the production catalogue has an enabled Group with a deployment');
     const shown = await invoke(['models', 'providers', 'show', '--id', target.groupId, '--json'], envFor(MASTER, productionOrigin));
     secretFree(shown);
     assert.equal(shown.code, 0, shown.stderr);
-    const provider = JSON.parse(shown.stdout).data.provider as Json;
+    const provider = JSON.parse(shown.stdout).data.provider;
     assert.equal(provider.groupId, target.groupId);
-    const providerIds = new Map<string, string>(inventory.deployments.map((row: Json) => [row.deploymentId, row.providerId]));
-    assert.deepEqual(provider.order.map((row: Json) => row.providerId), [...new Set(target.deploymentIds.map((id: string) => providerIds.get(id)))]);
+    const providerIds = new Map<string, string>(inventory.deployments.map((row: any) => [row.deploymentId, row.providerId]));
+    assert.deepEqual(provider.order.map((row: any) => row.providerId), [...new Set(target.deploymentIds.map((id: string) => providerIds.get(id)))]);
   });
 
   it('disables and re-enables a Group through the CLI within the publication deadline', async ({ annotate }) => {
     const inventory = await groups();
     // A Group no ModelGroup lists as a candidate, so disabling it strands nothing.
-    const candidates = new Set(inventory.model_groups.flatMap((entry: Json) => entry.clientDialects.flatMap((dialect: Json) => dialect.candidates.map((candidate: Json) => candidate.groupId))));
-    const target = inventory.data.find((row: Json) => row.enabled && row.addressable && !candidates.has(row.groupId));
+    const candidates = new Set(inventory.model_groups.flatMap((entry: any) => entry.clientDialects.flatMap((dialect: any) => dialect.candidates.map((candidate: any) => candidate.groupId))));
+    const target = inventory.data.find((row: any) => row.enabled && row.addressable && !candidates.has(row.groupId));
     assert.ok(target, 'the production catalogue has an enabled Group outside every ModelGroup');
     for (const action of ['disable', 'enable']) {
       const before = saved; const started = Date.now();
@@ -959,7 +979,7 @@ describe('a publication write on the installed production authority', () => {
       await annotate(`models providers ${action}: ${Date.now() - started} ms`);
       secretFree(result);
       assert.equal(result.code, 0, result.stderr);
-      assert.equal((await groups()).data.find((row: Json) => row.groupId === target.groupId).enabled, action === 'enable');
+      assert.equal((await groups()).data.find((row: any) => row.groupId === target.groupId).enabled, action === 'enable');
       assert.equal(saved, before + 1);
     }
   });

@@ -1,0 +1,92 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "schema-failure/completed-and-interrupted-calls-on-messages-strict-buffered",
+  "source": "all SDK paths pass a schema failure on to Messages and never present its turn as usable anywhere else > completed and interrupted calls on messages strict buffered",
+  "authority": "differential-schema-failure",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "fixture/schema-messages",
+        "tools": [
+          {
+            "name": "lookup",
+            "strict": true,
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Look up both keys."
+          }
+        ],
+        "max_tokens": 64
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-fable-5-1",
+        "content": [
+          {
+            "type": "text",
+            "text": "Looking."
+          },
+          {
+            "type": "tool_use",
+            "id": "call_1",
+            "name": "lookup",
+            "input": {
+              "key": "one"
+            }
+          }
+        ],
+        "stop_reason": "schema_enforcement_failed",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        },
+        "stop_details": null
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

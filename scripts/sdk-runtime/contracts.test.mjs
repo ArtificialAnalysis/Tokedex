@@ -3,7 +3,7 @@ import { test } from 'vitest';
 import { fixtureCredentials, qualificationAuthority } from './authority.mjs';
 import { contractCaseIds, prepareContractRunner, runContracts } from './contracts.mjs';
 import { consume, closeConsumers } from './parity.mjs';
-import { placeholderSlotValue } from '../../typescript/packages/provider-configuration/dist/tenant-slots.js';
+import { placeholderSlotValue } from '@tokedex/provider-configuration/tenant-slots';
 
 const shape = (deployment) => JSON.stringify([deployment.providerId, Object.entries(deployment.slots).sort(([a], [b]) => a.localeCompare(b))]);
 

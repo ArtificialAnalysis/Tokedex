@@ -15,7 +15,7 @@ import type { OtelDrain } from '../otel.js';
 import { serverTextCaptureFromEnv } from '../text-capture.js';
 import { createSqliteReadModel } from '../read-api/sqlite-read-model.js';
 import { createEmbeddedStoreDrain } from './drain.js';
-import type { IngestHealth, RetentionBounds, StoreStats } from './records.js';
+import type { EmbeddedStoreStatus, RetentionBounds } from './records.js';
 import { openObservabilityStore } from './sqlite-store.js';
 import type { ObservabilityStore } from './sqlite-store.js';
 
@@ -48,17 +48,6 @@ export interface EmbeddedObservabilityOptions {
   // deterministic under test.
   readonly now?: () => Date;
   readonly warn?: (message: string, error: unknown) => void;
-}
-
-// A snapshot the read API maps onto the wire `StoreStatus` DTO in DASH2. Kept as
-// internal record types here so DASH1 stays decoupled from the (still-in-flux)
-// DTO module.
-export interface EmbeddedStoreStatus {
-  readonly enabled: true;
-  readonly captureText: boolean;
-  readonly stats: StoreStats;
-  readonly retention: RetentionBounds;
-  readonly ingest: IngestHealth;
 }
 
 /**
@@ -106,7 +95,6 @@ export async function createObservabilityRuntime(backend: ObservabilityBackend, 
   const warn =
     options.warn ??
     ((message: string, error: unknown): void => {
-      // eslint-disable-next-line no-console
       console.warn(message, error);
     });
   const drain = createEmbeddedStoreDrain(backend.write, {

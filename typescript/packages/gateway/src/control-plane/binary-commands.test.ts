@@ -14,7 +14,6 @@ import { randomBytes } from 'node:crypto';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { MASTER_KEY_VERIFIER_GUIDANCE } from '../config/parse.js';
 import { createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
 import { MASTER_KEY_ENV } from './master-key-provisioning.js';
@@ -142,11 +141,9 @@ describe('shipped gateway binary: a command never falls through to the server', 
     }
   });
 
-  // THE OTHER MODE THE SAME DEFECT REACHED. The guard used to sit AFTER the
-  // `--config` branch, so `typo --config gateway.yaml` never met it: declarative
-  // mode started, the typo was never mentioned, and the operator got a server
-  // they did not ask for from a command they got wrong. Booting the wrong mode
-  // silently is the defect; which mode it was is a detail.
+  // The guard must run BEFORE the `--config` branch. After it, declarative mode
+  // starts, the typo is never mentioned, and the operator gets a server they did
+  // not ask for from a command they got wrong.
   it('a typo in front of `--config` is named, not silently answered by declarative mode', async () => {
     await withSeededHome(async (home) => {
       // A config file that WOULD load, so a pass-through is a running server

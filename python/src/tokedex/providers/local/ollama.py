@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, overload
 
 import httpx2
@@ -25,7 +25,7 @@ class OllamaOptions:
     """Ollama connection and model capability options."""
 
     base_url: str | None = None
-    api_key: str | ApiKeyResolver | None = None
+    api_key: str | ApiKeyResolver | None = field(default=None, repr=False)
     capabilities: Iterable[LocalLlmDeclarativeCapability] | None = None
     default_args: Mapping[str, Any] | None = None
     headers: Mapping[str, str] | None = None

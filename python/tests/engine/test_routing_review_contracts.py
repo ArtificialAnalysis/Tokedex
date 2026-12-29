@@ -98,6 +98,7 @@ def _upstream(request: httpx2.Request) -> httpx2.Response:
         "model": body["model"],
         "status": "completed",
         "output": [],
+        "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2},
     }
     if not body.get("stream"):
         return httpx2.Response(200, json=response)

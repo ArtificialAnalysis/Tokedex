@@ -63,8 +63,8 @@ function TraceDrawerContent({ id, request: selected, tab: openTab, onChange, onC
       .then((value) => {
         if (!abort.signal.aborted) setDetail(value);
       })
-      .catch((e) => {
-        if (!abort.signal.aborted) setError(e.message);
+      .catch((e: unknown) => {
+        if (!abort.signal.aborted) setError(e instanceof Error ? e.message : 'The request failed.');
       });
     return () => abort.abort();
   }, [id, request, revision]);

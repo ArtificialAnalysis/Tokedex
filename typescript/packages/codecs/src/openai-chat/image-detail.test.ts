@@ -8,13 +8,19 @@ import {
   type CanonicalResponseRequest,
   type ProviderProfile,
 } from '@tokedex/core/ir';
-import { analyzeAnthropicRequest, ANTHROPIC_MESSAGES_PROFILE } from '../anthropic/canonical.js';
-import { analyzeGeminiRequest, GEMINI_PROFILE } from '../google/canonical.js';
-import { encodeResponsesRequest, OPENAI_RESPONSES_PROFILE } from '../responses/canonical.js';
+import { analyzeAnthropicRequest } from '../anthropic/provider/analyze-request.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from '../anthropic/provider/profile.js';
+import { analyzeGeminiRequest } from '../google/provider/analyze-request.js';
+import { GEMINI_PROFILE } from '../google/provider/profile.js';
+import { encodeResponsesRequest } from '../responses/provider/encode-request.js';
+import { OPENAI_RESPONSES_PROFILE } from '../responses/provider/profile.js';
 import { analyzeXaiResponsesRequest, XAI_RESPONSES_PROFILE } from '../responses/xai.js';
-import { decodeChatSdkRequest } from './canonical.js';
+import { decodeChatSdkRequest } from './sdk/decode-request.js';
 import { decodeRequest } from './decode-request.js';
-import { analyzeOpenAiChatRequest, encodeOpenAiChatRequest, OPENAI_CHAT_PROFILE, type OpenAiChatHostConventions } from './provider-canonical.js';
+import { analyzeOpenAiChatRequest } from './provider/analyze-request.js';
+import { encodeOpenAiChatRequest } from './provider/encode-request.js';
+import { OPENAI_CHAT_PROFILE } from './provider/profile.js';
+import type { OpenAiChatHostConventions } from './provider/host-conventions.js';
 
 // An image's `detail` is a processing control the caller chose: every value
 // OpenAI documents reaches OpenAI as sent, and a target not reviewed for

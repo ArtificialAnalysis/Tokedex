@@ -14,6 +14,7 @@ from functools import partial
 from typing import Any, TypeVar, cast
 
 from tokedex.core._internal.json import is_array, is_object
+from tokedex.core._internal.reported_failure import failed_without_answer, reported_failure
 from tokedex.core._internal.runner_shared import admitted_error, error_to_data, lifecycle_base
 from tokedex.core._ir_stream import ModelInvocationAccumulator
 from tokedex.core._response_state import (
@@ -30,7 +31,6 @@ from tokedex.core.errors import (
     ProviderErrorData,
     RouterError,
     ServerError,
-    materialize_router_error,
 )
 from tokedex.core.ir import (
     CanonicalResponseRequest,
@@ -80,9 +80,14 @@ class ResponseCallOptions:
     continuation_session: ResponseContinuationSession | None = None
     route_policy: ResponseRouteSelectionPolicy | None = None
     commits_public_output: Callable[[ModelStreamEvent, dict[str, Any]], bool] | None = None
-    # Classifies a provider's stream error event that arrives before anything is
-    # committed, from the error its dialect decoded; otherwise a server error.
+    # Classifies a failure a provider reports in its stream, from the error its
+    # dialect decoded; otherwise a server error.
     classify_stream_failure: Callable[[dict[str, Any]], dict[str, Any] | None] | None = None
+    # Raises a response the provider itself marks as failed as the provider's failure, so the
+    # call retries or moves on while nothing has reached the caller. A buffered one that still
+    # holds an answer and names no error stays a result. By default every failed response does,
+    # for a caller whose API has failed responses of its own.
+    failed_response_is_failure: bool = False
     raw_event_budget_bytes: int = 1024 * 1024
     on_raw_events_truncated: Callable[[], None] | None = None
     tags: Sequence[str] | None = None
@@ -196,8 +201,8 @@ def _candidate(
     request: CanonicalResponseRequest, route: Route, options: ResponseCallOptions
 ) -> CanonicalResponseRequest:
     value = request.model_copy(update={"model": route.model})
-    if value.fidelity is None:
-        value = value.model_copy(update={"fidelity": options.fidelity or "strict"})
+    policy = "strict" if "strict" in (value.fidelity, options.fidelity) else "best_effort"
+    value = value.model_copy(update={"fidelity": policy})
     if options.prepare_candidate_request is not None:
         value = options.prepare_candidate_request(value, route)
     return value
@@ -208,10 +213,10 @@ async def _admit(
 ) -> FidelityDecision:
     analyze = getattr(route.provider, "analyze_request", None)
     decision = FidelityDecision(
-        policy=request.fidelity or "strict", provider_profile_id=route.provider.name
+        policy=request.fidelity or "best_effort", provider_profile_id=route.provider.name
     )
     if callable(analyze):
-        analysis: Any = analyze(request, request.fidelity or "strict")
+        analysis: Any = analyze(request, request.fidelity or "best_effort")
         if inspect.isawaitable(analysis):
             analysis = await analysis
         issues = [
@@ -234,6 +239,24 @@ async def _admit_callback(
     callback = options.admit_fidelity
     result = await _local_request(lambda: callback(decision))
     return FidelityDecision.model_validate(result) if result is not None else decision
+
+
+def _stream_failure(
+    event: ModelStreamEvent, route: Route, options: ResponseCallOptions
+) -> RouterError | None:
+    """The failure this event reports, or None."""
+    inner = event.event
+    if not isinstance(inner, CanonicalStreamEvent):
+        return None
+    if inner.type == "error":
+        error = inner.error
+    elif inner.type == "response.failed" and options.failed_response_is_failure:
+        error = inner.response.error if inner.response is not None else None
+    else:
+        return None
+    classify = options.classify_stream_failure
+    classified = classify(error or {}) if classify is not None else None
+    return reported_failure(route.provider.name, route.model, error, classified)
 
 
 async def respond(
@@ -317,6 +340,10 @@ async def respond(
                             message="provider returned an invalid canonical invocation",
                         )
                     ) from error
+                if options.failed_response_is_failure:
+                    for response in invocation.responses:
+                        if failed_without_answer(response):
+                            raise reported_failure(route.provider.name, route.model, response.error)
                 trusted = True
                 await scope.result(invocation, route)
                 if options.capture_raw:
@@ -458,7 +485,7 @@ async def stream_response(
         attempt_token = secrets.token_hex(16)
         accumulator = ModelInvocationAccumulator()
         decision_attached = False
-        terminal_event_error: ProviderErrorData | None = None
+        terminal_failure: RouterError | None = None
         provider_boundary = True
         try:
             iterator = cast(ResponseStreamFn, callback)(
@@ -497,25 +524,12 @@ async def stream_response(
                             await _deployment_selected(router, route, options)
                             selection_reported = True
                     trusted = False
-                    if (
-                        not committed
-                        and isinstance(event.event, CanonicalStreamEvent)
-                        and event.event.type == "error"
-                    ):
-                        # A provider error event before anything reached the caller is the
-                        # provider's error, not output, so retry and failover apply to it.
-                        detail = event.event.error or {}
+                    failure = _stream_failure(event, route, options)
+                    if failure is not None and not committed:
+                        # A failure the provider reports before anything reached the caller is
+                        # not output, so retry and failover apply to it.
                         provider_boundary = True
-                        fields: dict[str, Any] = {
-                            "subkind": "ServerError",
-                            "provider": route.provider.name,
-                            "model": route.model,
-                            "message": detail.get("message", "provider response failed"),
-                            **({"provider_code": detail["code"]} if "code" in detail else {}),
-                        }
-                        if options.classify_stream_failure is not None:
-                            fields.update(options.classify_stream_failure(detail) or {})
-                        raise materialize_router_error(ProviderErrorData(**fields))
+                        raise failure
                     visible = (
                         options.commits_public_output is None
                         or options.commits_public_output(
@@ -554,26 +568,16 @@ async def stream_response(
                     observe(router, route, "chunk", request_id, event=public_event)
                     yield public_event
                     provider_boundary = True
-                    if (
-                        isinstance(event.event, CanonicalStreamEvent)
-                        and event.event.type == "error"
-                    ):
-                        detail = event.event.error or {}
-                        terminal_event_error = ProviderErrorData(
-                            subkind="ServerError",
-                            provider=route.provider.name,
-                            model=route.model,
-                            message=detail.get("message", "provider response failed"),
-                            **({"provider_code": detail["code"]} if "code" in detail else {}),
-                        )
+                    if failure is not None:
+                        terminal_failure = failure
             finally:
                 close = getattr(iterator, "aclose", None)
                 if callable(close):
                     closing = close()
                     if inspect.isawaitable(closing):
                         await closing
-            if terminal_event_error is not None:
-                raise ServerError(terminal_event_error)
+            if terminal_failure is not None:
+                raise terminal_failure
             trusted = True
             try:
                 terminal = accumulator.value()
@@ -710,14 +714,14 @@ def admit_provider_request(
 ) -> FidelityDecision:
     """Ask the provider to analyze a request and return its fidelity decision; raises
     `FidelityError` if any part is unsupported. A provider without an analyzer gets a default
-    decision under the request's policy, or `fidelity`, or strict.
+    decision under the request's policy, or `fidelity`, or best effort.
     """
     value = (
         request
         if isinstance(request, CanonicalResponseRequest)
         else CanonicalResponseRequest.model_validate(request)
     )
-    policy = value.fidelity or fidelity or "strict"
+    policy = "strict" if "strict" in (value.fidelity, fidelity) else "best_effort"
     analyze = getattr(provider, "analyze_request", None)
     if callable(analyze):
         analysis: Any = analyze(value, policy)

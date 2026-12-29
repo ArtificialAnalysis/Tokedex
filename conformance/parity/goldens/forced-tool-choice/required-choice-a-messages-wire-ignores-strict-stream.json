@@ -10,10 +10,10 @@
           "content-type": "application/json",
           "authorization": "Bearer $api-key",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-provider": "zai"
+          "x-tokedex-provider": "minimax"
         },
         "body": {
-          "model": "z-ai/glm-5.4",
+          "model": "minimax/minimax-m3",
           "messages": [
             {
               "role": "user",
@@ -69,5 +69,5 @@
       "message": "request cannot be represented by this deployment without losing required state: $.toolChoice"
     }
   },
-  "caseDigest": "dae82376fc5d456f850bd0f8d728c145d9c031f335406dfe0e7b90a10f3c2979"
+  "caseDigest": "7c9cb1b08f7ef21831b945c867fab3528e3771da0c28ae9f730fd385bf1c3145"
 }

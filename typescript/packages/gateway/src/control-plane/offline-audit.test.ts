@@ -12,7 +12,7 @@ import { testCredentialCustody } from './credential-custody.fixtures.js';
 import { commitOfflineMutation } from './offline-audit.js';
 import { runMasterKeyRotate } from './master-key-rotate.js';
 import { AuditUnavailableError, createMutationCoordinator } from './mutation-coordinator.js';
-import { TEST_VERIFIER_ROOT, testEnv } from '../test-env.fixtures.js';
+import { testEnv } from '../test-env.fixtures.js';
 
 const MASTER = 'master-secret';
 
@@ -255,8 +255,8 @@ describe('offline audited paths: master-key rotate (source=control_cli)', () => 
       );
       assert.equal(store.writes.length, 0, 'store untouched — no unaudited rotation');
     } finally {
-      cli.close();
-      holder.close();
+      await cli.close();
+      await holder.close();
     }
   });
 });
@@ -296,7 +296,7 @@ describe('offline audited paths: an ABORTED master-key rotate journals nothing',
    * `master-key-rotate-cli.test.ts`, so there is one place for it to drift from.
    */
   async function abortedRotate(journalDir: string, store: FakeStore, coord: ReturnType<typeof createMutationCoordinator>): Promise<void> {
-    coord.reconcile(baseState());
+    await coord.reconcile(baseState());
     const status = coord.controlStatus();
     assert.equal(status.writer.conflict, false, 'no conflict in these fixtures');
     assert.notEqual(status.local, 'degraded', 'no degraded journal in these fixtures');
@@ -361,7 +361,7 @@ describe('offline audited paths: an ABORTED master-key rotate journals nothing',
         persistence: { kind: 'snapshot-replace', beforeState: baseState() },
       });
     } finally {
-      seed.close();
+      await seed.close();
     }
     const kept = readFileSync(jsonlPath, 'utf8').split('\n').filter((l) => l !== '');
     assert.equal(kept.length, 2, 'the seed mutation journalled a pair');
@@ -496,8 +496,8 @@ describe('offline audited paths: local-required fails closed under a writer conf
       );
       assert.equal(store.writes.length, 0, 'store untouched — no unaudited mutation');
     } finally {
-      cli.close();
-      holder.close();
+      await cli.close();
+      await holder.close();
     }
   });
 });

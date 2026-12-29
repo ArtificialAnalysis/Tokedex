@@ -18,10 +18,9 @@ const KEY = 'sk-ant-SENTINEL-PROVIDER-7b1e4d05';
 // we hold. Its survival is asserted at the HTTP-ERROR sites instead — in TS that
 // is GUARD SHAPE 2 in `providers/local-llm/src/delegation-negative.test.ts`
 // (`assertScrubbed`), with the Python `test_credential_scrub` HTTP cases as the
-// port. (This pointer used to name ONLY Python, which read as though canon had no
-// counterpart of its own; it does.) There the prose is ours to keep and
-// exact-value removal IS the mechanism. Keeping both assertions, one per site
-// type, is what stops the two layers being "harmonized" into one.
+// port. There the prose is ours to keep and exact-value removal IS the mechanism.
+// Keeping both assertions, one per site type, is what stops the two layers being
+// "harmonized" into one.
 //
 // NAMING HAZARD, deliberate to record rather than silently live with: this
 // constant and the shape-2 one share the NAME `BYSTANDER` while holding different

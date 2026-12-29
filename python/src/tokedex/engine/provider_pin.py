@@ -79,6 +79,8 @@ class Served:
     """The catalogue deployment that served."""
     strategy: str | None = None
     """The routing strategy that chose it, such as ``routing.ordered.v1``."""
+    api_selection: str | None = None
+    """Why the call used a different provider API from the preferred one."""
 
 
 def combine_header_lines(headers: Mapping[str, str] | None) -> dict[str, str]:

@@ -36,6 +36,7 @@ class CommonCallKeywordOptions(TypedDict, total=False):
     providers: Sequence[str] | None
     provider_order: Sequence[str] | None
     on_served: Callable[[Served], Any] | None
+    on_response_projection_report: FidelityAdmission | None
 
 
 # Core signatures name model instances, while ChatRequest also validates their
@@ -65,6 +66,8 @@ class _AdditionalCallOptions(TypedDict, total=False):
     client_dialect_id: ClientDialectId
     timeout_ms: int | None
     on_fidelity_decision: FidelityAdmission | None
+    # The providers allowed to serve every model call of a tool run, as a call's providers.
+    providers: Sequence[str] | None
     # The providers every model call of a tool run tries first, as a call's provider_order.
     provider_order: Sequence[str] | None
 

@@ -36,6 +36,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "parasail-chat-completions--google/gemma-4-26B-A4B-it--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"parasail:openai-chat\"}",
           "x-tokedex-model": "google/gemma-4-26B-A4B-it",
           "x-tokedex-provider": "parasail",
           "x-tokedex-strategy": "routing.ordered.v1"
@@ -144,5 +145,5 @@
       }
     }
   },
-  "caseDigest": "307d7628dbf6d33cacb54dfca55a01b1b65ed0ac1d869e57cf793ad4826919cf"
+  "caseDigest": "f7d8aa548f3dd8005cb06b640dba17966e9d7addc3e56c6fa42ee8a81a7a4760"
 }

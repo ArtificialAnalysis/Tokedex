@@ -73,6 +73,10 @@ libtest-mimic = "0.8"
 # The parity driver validates results against conformance/native-wire.v1.json.
 jsonschema = { version = "0.33", default-features = false }
 
+# A `_` that stands for one variant would also swallow the next one added.
+[workspace.lints.clippy]
+match_wildcard_for_single_variants = "deny"
+
 [profile.release]
 lto = "thin"
 

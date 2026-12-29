@@ -297,6 +297,61 @@
         "reasoning_effort": "high"
       },
       "status": 200
+    },
+    "zai-glm-5-4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": [
+                {
+                  "thinking": [
+                    {
+                      "text": "The user is providing context for later in the conversation - a project codename \"violet-731\". They've asked me to acknowledge briefly.\n\nThis seems like a simple request. The user wants me to remember this codename for later reference in the conversation. There's nothing harmful about this - it's just a project codename.\n\nI should acknowledge briefly as requested. A short, simple acknowledgment is appropriate here. I shouldn't over-elaborate since they explicitly asked for brevity.\n\nOne thing to note: I don't have memory across conversations, but within this conversation I can retain and use this information. Should I mention that? The user said \"for later in this conversation\" which suggests they understand it's scoped to this conversation, so I don't need to clarify that.\n\nJust a brief acknowledgment:",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "text": "Acknowledged. Project codename: violet-731. I'll use that reference as needed throughout our conversation.",
+                  "type": "text"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "prompt_logprobs": null,
+            "response_error": {
+              "content_validation": ["valid_think_chunk", "valid_text_chunk"],
+              "extra_tags": [],
+              "format_error": null,
+              "tool_calls_validation": []
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_14ee547ec3806a45",
+        "model": "zai-glm-5-4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

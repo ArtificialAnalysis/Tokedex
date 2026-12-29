@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/strict-refuses-another-provider-s-signed-thinking-on-a-wire-that-signs-its-own-on-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "minimax"
+        },
+        "body": {
+          "model": "fixture/two-wires",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "A plan.",
+                  "signature": "fixture-foreign-signature"
+                },
+                {
+                  "type": "text",
+                  "text": "Yes, on fixture/two-wires."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ],
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request cannot be represented by this deployment without losing required state: $.input; this model cannot replay reasoning state from another provider or model. Remove the foreign thinking blocks"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request cannot be represented by this deployment without losing required state: $.input; this model cannot replay reasoning state from another provider or model. Remove the foreign thinking blocks"
+    }
+  },
+  "caseDigest": "3cc1fd59897ec40539f68bdaff118ec4ff6cdad4c8d3034d064184c52a951c72"
+}

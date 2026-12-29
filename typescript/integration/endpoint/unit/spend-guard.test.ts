@@ -121,7 +121,7 @@ test("bounded recordings price and gate final UTF-8 JSON including injected cap 
           assert.ok("settle" in ticket);
           assert.equal(ticket.serializedBody, preview.serializedBody);
           assert.equal(
-            JSON.parse(ticket.serializedBody!).max_tokens,
+            JSON.parse(ticket.serializedBody).max_tokens,
             cap ?? 16000,
           );
           close(
@@ -141,18 +141,21 @@ test("the recorder forwards the exact gated serialization at most eighteen times
   const directory = await mkdtemp(join(tmpdir(), "aa-forward-gate-"));
   const received: string[] = [];
   const rows: Record<string, unknown>[] = [];
-  const upstream = createServer(async (request, response) => {
-    const chunks: Buffer[] = [];
-    for await (const chunk of request) chunks.push(Buffer.from(chunk));
-    received.push(Buffer.concat(chunks).toString("utf8"));
-    response.writeHead(200, { "content-type": "application/json" });
-    response.end(
-      JSON.stringify({
-        id: "synthetic",
-        choices: [{ message: { role: "assistant", content: "ok" } }],
-      }),
-    );
-  });
+  const upstream = createServer(
+    (request, response) =>
+      void (async () => {
+        const chunks: Buffer[] = [];
+        for await (const chunk of request) chunks.push(Buffer.from(chunk));
+        received.push(Buffer.concat(chunks).toString("utf8"));
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(
+          JSON.stringify({
+            id: "synthetic",
+            choices: [{ message: { role: "assistant", content: "ok" } }],
+          }),
+        );
+      })(),
+  );
   const origin = await listenLoopback(upstream);
   const guard = createSpendGuard({
     ledgerPath: join(directory, "shared.json"),
@@ -441,6 +444,38 @@ test("invalid optional counts and overflowing gross counts cannot settle as chea
     }),
     undefined,
   );
+});
+
+test("Cohere Chat bounds output and settles only explicit billed token units", () => {
+  const prices = new Map([["cohere-chat--fixture", PRICES]]);
+  const call = {
+    provider: "cohere",
+    wire: "chat",
+    model: "fixture",
+    body: { max_tokens: 200 },
+    bodyBytes: 100,
+  };
+  const held = previewReservation(call, prices, 100);
+  assert.equal(held.endpoint, "cohere-chat--fixture");
+  assert.deepEqual(held.body, { max_tokens: 100 });
+  close(held.holdUsd, 0.00125);
+
+  const tokens = { input_tokens: 70, output_tokens: 20 };
+  const billed = { input_tokens: 9, output_tokens: 20 };
+  close(
+    usageUsd("chat", PRICES, { usage: { tokens, billed_units: billed } }),
+    0.000218,
+  );
+  assert.equal(usageUsd("chat", PRICES, { usage: { tokens } }), undefined);
+  for (const billed_units of [
+    { ...billed, search_units: 1 },
+    { ...billed, input_tokens: -1 },
+  ]) {
+    assert.equal(
+      usageUsd("chat", PRICES, { usage: { tokens, billed_units } }),
+      undefined,
+    );
+  }
 });
 
 test("unsupported caps and byte-derived holds refuse before forwarding", async () => {
@@ -1158,6 +1193,28 @@ test("every recorder wire is priced under a ProviderAPI's Endpoint", () => {
   assert.deepEqual(unpriced, []);
 });
 
+test("Bedrock Chat reservations use the model's Runtime or Mantle price", () => {
+  const prices = new Map([
+    ["amazon-bedrock-runtime-chat-completions--fixture-runtime", PRICES],
+    [
+      "amazon-bedrock-chat-completions--fixture-mantle",
+      compilePriceCard({ input: "1", output: "3" }),
+    ],
+  ]);
+  const preview = (model: string) =>
+    previewReservation(
+      {
+        ...call({ max_completion_tokens: 100 }, 1_000, "chat-completions"),
+        provider: "amazon-bedrock",
+        model,
+      },
+      prices,
+    );
+  close(preview("fixture-runtime").holdUsd, (1_000 * 2.5 + 100 * 10) / 1e6);
+  close(preview("fixture-mantle").holdUsd, (1_000 * 1 + 100 * 3) / 1e6);
+  assert.throws(() => preview("fixture-unknown"), /no guard price/u);
+});
+
 test("every compiled matrix route has a sealed spend guard price", async () => {
   const authority = await readCompiledAuthority();
   const deployments = readCatalogue().compiled.deployments;
@@ -1181,7 +1238,10 @@ test("every compiled matrix route has a sealed spend guard price", async () => {
       assert.ok(prices.has(endpoint), endpoint);
       // The guard prices the call under that same Endpoint.
       assert.equal(
-        guardEndpoint({ provider, wire, model: deployment.upstreamModelId }),
+        guardEndpoint(
+          { provider, wire, model: deployment.upstreamModelId },
+          prices,
+        ),
         endpoint,
       );
     }

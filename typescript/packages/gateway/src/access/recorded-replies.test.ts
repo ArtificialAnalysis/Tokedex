@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import type { AccessHarness } from './control-plane.fixtures.js';
-import { BOB, DAN, ERIN, FRANK, GRACE, PRIYA, TARIQ, as, master, mint, ok, reviewThenApply, setUpNorthwind, workspacesHarness, type Api, type Body, type Northwind } from './workspaces/workspaces.fixtures.js';
+import { BOB, DAN, ERIN, FRANK, GRACE, PRIYA, TARIQ, as, master, mint, ok, setUpNorthwind, workspacesHarness, type Api, type Body, type Northwind } from './workspaces/workspaces.fixtures.js';
 
 interface Recorded {
   readonly workspaceAccess: Readonly<Record<string, { readonly reader: string; readonly access: Body }>>;

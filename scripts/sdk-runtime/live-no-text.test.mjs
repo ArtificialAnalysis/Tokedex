@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { noVisibleTextWarning } from './live-no-text.mjs';
+import { blockTypes, cutOffAtLimit, noVisibleTextWarning } from './live-no-text.mjs';
 
 test('chat reports content across deltas, the finish and trailing usage separately', () => {
   const frames = [
@@ -50,4 +50,34 @@ test('Google reports the candidate finish and thought tokens without exposing pa
   ];
   assert.equal(noVisibleTextWarning('google.generate-content', frames, 0),
     'the provider supplied no visible text (finish=MAX_TOKENS tokens(input=7 output=0 total=10 reasoning=3) text=empty shape=parts:thought+functionCall)');
+});
+
+test('block types keep the order sent in every API format, buffered and streamed, as known labels only', () => {
+  const messages = [{ type: 'thinking', thinking: 'private' }, { type: 'text', text: 'private' }, { type: 'thinking', thinking: 'private' }, { type: 'private' }];
+  const output = [{ type: 'reasoning' }, { type: 'function_call', name: 'private' }, { type: 'message' }];
+  const parts = [{ thought: true, text: 'private' }, { text: 'private' }, { functionCall: { name: 'private' } }, { functionCall: { name: 'private' } }];
+  const message = { role: 'assistant', content: 'private', reasoning_content: 'private', tool_calls: [{}], refusal: null, private: 'private' };
+  for (const [dialect, buffered, streamed, expected] of [
+    ['anthropic.messages', { content: messages }, messages.flatMap((block) => [{ type: 'content_block_start', content_block: block }, { type: 'content_block_stop' }]), ['thinking', 'text', 'thinking', 'other']],
+    ['openai.responses', { output }, output.map((item) => ({ type: 'response.output_item.added', item })), ['reasoning', 'function_call', 'message']],
+    ['google.generate-content', { candidates: [{ content: { parts } }] },
+      [parts[0], ...parts].map((part) => ({ candidates: [{ content: { parts: [part] } }] })), ['thought', 'text', 'functionCall', 'functionCall']],
+    ['openai.chat-completions', { choices: [{ message }] },
+      ['content', 'content', 'reasoning_content', 'tool_calls', 'tool_calls'].map((key) => ({ choices: [{ delta: { [key]: message[key] } }] })), ['content', 'reasoning_content', 'tool_calls']],
+  ]) {
+    assert.deepEqual(blockTypes(dialect, [buffered], false), expected, dialect);
+    assert.deepEqual(blockTypes(dialect, streamed, true), expected, `${dialect} streamed`);
+  }
+  const many = blockTypes('anthropic.messages', [{ content: Array.from({ length: 35 }, () => ({ type: 'text' })) }], false);
+  assert.deepEqual([many.length, many.at(-1)], [31, '5 more']);
+});
+
+test('a reply counts as cut off only when its own API says the output limit stopped it', () => {
+  for (const [dialect, reply] of [
+    ['openai.chat-completions', (stopped) => ({ choices: [{ message: { content: 'x' }, finish_reason: stopped ? 'length' : 'stop' }] })],
+    ['openai.responses', (stopped) => stopped ? { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } } : { status: 'completed' }],
+    ['anthropic.messages', (stopped) => ({ content: [], stop_reason: stopped ? 'max_tokens' : 'end_turn' })],
+    ['google.generate-content', (stopped) => ({ candidates: [{ finishReason: stopped ? 'MAX_TOKENS' : 'STOP' }] })],
+  ]) assert.deepEqual([cutOffAtLimit(dialect, reply(true)), cutOffAtLimit(dialect, reply(false))], [true, false], dialect);
+  assert.equal(cutOffAtLimit('openai.responses', { status: 'incomplete', incomplete_details: { reason: 'content_filter' } }), false);
 });

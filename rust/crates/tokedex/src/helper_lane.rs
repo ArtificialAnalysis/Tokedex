@@ -6,10 +6,22 @@ use tokedex_core::{
     chat_lane::ChatStreamWithCompletion,
     errors::RouterError,
     ir::{CanonicalResponseRequest, FidelityDecision},
+    schema_failure,
     transport::RequestDeadline,
     types::{ChatRequest, ChatResponse},
 };
-use tokedex_engine::EngineError;
+use tokedex_engine::{EngineError, RequestedTools};
+
+fn failure_report(
+    wire: &serde_json::Value,
+    policy: Option<tokedex_core::ir::FidelityPolicy>,
+) -> Option<FidelityDecision> {
+    let candidate = &wire["candidates"][0];
+    (wire["stop_reason"] == "schema_enforcement_failed"
+        || (candidate["finishReason"] == "MAX_TOKENS"
+            && candidate["finishMessage"] == schema_failure::FINISH_MESSAGE))
+        .then(|| schema_failure::report(policy.unwrap_or_default()))
+}
 
 impl Router {
     pub(crate) async fn helper_chat(
@@ -46,13 +58,23 @@ impl Router {
                 let canonical = tokedex_core::ir::CanonicalResponse::from_value(
                     tokedex_codecs::canonical::decode_response(&native, &policy, &input.model)?,
                 )?;
-                let output = projection::response(&canonical, None)?;
+                let report = native
+                    .get("x-tokedex-fidelity-v1")
+                    .map(|value| serde_json::from_value(value.clone()))
+                    .transpose()
+                    .map_err(|_| crate::gateway::invalid("invalid gateway fidelity decision"))?;
+                let output = projection::response(
+                    &canonical,
+                    report.or_else(|| failure_report(&native, call.fidelity)),
+                )?;
                 deadline.check(&context, "tokedex", &input.model)?;
                 return Ok(output);
             }
         };
+        let asked = RequestedTools::observe(&request, &mut options);
         let (response, fidelity) = engine.respond_with_fidelity(request, options, true).await?;
-        let response = projection::response(&response, Some(fidelity))?;
+        let response = projection::response(&response, Some(fidelity))
+            .map_err(|error| asked.encoding_error(error, &response.output))?;
         deadline.check(&context, "router", &input.model)?;
         Ok(response)
     }
@@ -82,8 +104,10 @@ impl Router {
                     let mut decoder = tokedex_codecs::canonical::NativeStreamDecoder::new(policy, request.model.clone());
                     let mut fidelity = None;
                     let mut projector = projection::ChatProjection::default();
+                    let mut saw_call = false;
                     let mut project_delta = |value, fidelity: Option<&FidelityDecision>| {
                         let event = tokedex_core::ir::CanonicalStreamEvent::from_value(value)?;
+                        saw_call |= matches!(&event.event, tokedex_core::ir::StreamEvent::OutputItemAdded(item) if schema_failure::caller_runs(&item.item));
                         match fidelity {
                             Some(decision) => projector.push(&event, decision.clone()),
                             None => projection::delta(&event),
@@ -91,11 +115,12 @@ impl Router {
                     };
                     while let Some(frame) = frames.next().await {
                         let mut frame = frame.map_err(crate::error::into_router)?;
-                        if dialect == "openai.responses"
+                        if matches!(dialect, "openai.responses" | "openai.chat-completions")
                             && let Some(value) = frame.as_object_mut().and_then(|fields| fields.remove("x-tokedex-fidelity-v1")) {
                             fidelity = Some(serde_json::from_value(value)
                                 .map_err(|_| crate::gateway::invalid("invalid gateway fidelity decision"))?);
                         }
+                        if fidelity.is_none() { fidelity = failure_report(&frame, router.options.fidelity); }
                         for value in decoder.push(&frame)? {
                             if let Some(delta) = project_delta(value, fidelity.as_ref())? { yield delta; }
                         }
@@ -106,28 +131,38 @@ impl Router {
                         if let Some(delta) = project_delta(value, fidelity.as_ref())? { yield delta; }
                     }
                     let completed = tokedex_core::ir::CanonicalResponse::from_value(completed)?;
+                    if saw_call && schema_failure::ended(&completed) { Err(schema_failure::error())?; }
+                    if schema_failure::ended(&completed) { fidelity = Some(schema_failure::report(router.options.fidelity.unwrap_or_default())); }
                     let _ = sender.send(projection::response(&completed, fidelity)?);
                     return;
                 }
             };
+            let asked = RequestedTools::observe(&canonical, &mut call);
             let mut events = engine.stream_with_fidelity(canonical, call, true);
             let mut projection = projection::ChatProjection::default();
+            let mut refused = None;
             while let Some(served) = events.next().await {
                 let projected = (|| -> Result<_, RouterError> {
                     let served = served.map_err(EngineError::into_router)?;
-                    let delta = projection.push(&served.event, served.fidelity)?;
+                    let delta = projection.push(&served.event, served.fidelity)
+                        .map_err(|error| asked.event_error(error, &served.event))?;
                     deadline.check(&context, "router", &request.model)?;
                     Ok(delta)
                 })();
                 match projected {
                     Ok(Some(delta)) => yield delta,
                     Ok(None) => {},
+                    // The turn finished: the engine records its usage once the stream ends.
+                    Err(error) if schema_failure::is_error(&error) => refused = Some(error),
                     Err(error) => {
                         drop(events);
                         Err::<(), _>(error)?;
                         return;
                     }
                 }
+            }
+            if let Some(error) = refused {
+                Err::<(), _>(error)?;
             }
             if let Some(response) = projection.take_completion() { let _ = sender.send(response); }
         });

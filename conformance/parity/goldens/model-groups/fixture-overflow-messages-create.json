@@ -26,7 +26,8 @@
         "headers": {
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "anthropic-messages--claude-haiku-5-5--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
           "x-tokedex-model": "claude-haiku-5-5",
           "x-tokedex-provider": "anthropic",
           "x-tokedex-strategy": "fixture-policy-overflow"
@@ -119,5 +120,5 @@
       }
     }
   },
-  "caseDigest": "1a746bd7849d26d75cc337c8a7bbcc9971a325efec6e81a76602ea60481eb2e9"
+  "caseDigest": "95c783f1c6da41a7e449dd0f2ef8651831f34ba236b5904853964d6b2dc3adde"
 }

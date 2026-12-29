@@ -43,9 +43,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://inference.makora.com/v1/messages",
+      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
       "body": {
-        "model": "Qwen/Qwen4-35B-A3B",
+        "model": "qwen4-35b-a3b",
         "messages": [
           {
             "role": "user",
@@ -77,5 +77,5 @@
       "message": "upstream unavailable"
     }
   },
-  "caseDigest": "91ea195ba2e2310ab51819c694e3f4b694e4ffd44fa785280a74212424235040"
+  "caseDigest": "557be13d46d7c1661dc6a82c9851845cbddeefc1cc5b74c19409ba9b57591c8f"
 }

@@ -5,7 +5,7 @@ import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import type { StoreState } from '../config/store-state.js';
 import { dispatchVerb } from '../control-plane/cli-verbs.js';
 import { testEnv } from '../test-env.fixtures.js';
-import type { AdminIntent } from './admin-configuration.js';
+import type { AdminIntent } from './admin-intent.js';
 import { initializeAdminState } from './admin-lifecycle.js';
 import { defaultTestAuthority, reviewedSourceGroupPair } from './installed-authority.fixtures.js';
 

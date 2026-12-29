@@ -26,7 +26,7 @@ export async function loadDatabaseSync(): Promise<typeof DatabaseSync> {
     const message = typeof warning === 'object' ? warning.message : warning;
     if (type === 'ExperimentalWarning' && /SQLite/i.test(message)) return; // swallow only this one
     (original as (w: string | Error, ...r: unknown[]) => void)(warning, ...rest);
-  }) as typeof process.emitWarning;
+  });
   try {
     const mod = await import('node:sqlite');
     return mod.DatabaseSync;

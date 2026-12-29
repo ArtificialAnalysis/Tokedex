@@ -1,12 +1,12 @@
-import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { nativeFixture, responseText, streamText } from './fixtures.mjs';
 import { assertParsedAnswer, generatedClockFields, normalizeGenerated } from './compare.mjs';
 import { normalizeNative } from './native-compare.mjs';
 import { retainAuthorityClosure, singletonQualificationAuthority } from './authority.mjs';
-import { sealArtifact } from '../../typescript/packages/provider-configuration/dist/index.js';
-import { validateCompiledAuthority } from '../../typescript/packages/provider-runtime-assets/dist/compiled-runtime-authority.js';
+import { sealArtifact } from '@tokedex/provider-configuration';
+import { validateCompiledAuthority } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
 
 const facts = JSON.parse(readFileSync(new URL('../../typescript/catalogue/sdk-runtime/provider-facts.v1.json', import.meta.url), 'utf8'));
 
@@ -784,7 +784,7 @@ function scenarios({ authority, cells, credentials }) {
 
   // An installed best-effort Chat Group over Responses, on one slot-free member, that drops a seed its wire cannot carry.
   const seeded = authority.deploymentGroups.find((group) => group.enabled && group.clientDialectId === 'openai.chat-completions'
-    && singleWireOperation(group).providerDialectId === 'openai.responses' && group.deploymentIds.length === 1
+    && group.deploymentIds.length === 1 && singleWireOperation(group).providerDialectId === 'openai.responses'
     && singleWireOperation(group).fidelityAdmission.defaultMode === 'best_effort'
     && singleWireOperation(group).fidelityAdmission.degradationDecisions.some((rule) => rule.degradationId === 'drop-unsupported-seed')
     && cells.some((cell) => cell.deploymentId === group.deploymentIds[0] && cell.dialect === 'openai.responses' && cell.slots === undefined));

@@ -107,6 +107,7 @@ const ENDPOINT_PREFIX: Readonly<Record<string, string>> = Object.freeze({
   "openai/chat-completions": "openai-chat-completions",
   "anthropic/messages": "anthropic-messages",
   "google/generate-content": "google-generate-content",
+  "cohere/chat": "cohere-chat",
   [`${VERTEX_GENERATE_CONTENT_HOST.providerId}/generate-content`]: `${VERTEX_GENERATE_CONTENT_HOST.providerId}-generate-content`,
   [`${VERTEX_MESSAGES_HOST.providerId}/messages`]: `${VERTEX_MESSAGES_HOST.providerId}-messages`,
   [`${VERTEX_CHAT_HOST.providerId}/chat-completions`]: `${VERTEX_CHAT_HOST.providerId}-chat-completions`,
@@ -243,6 +244,7 @@ const OUTPUT_CAP_FIELD: Readonly<Record<string, readonly string[]>> =
     responses: ["max_output_tokens"],
     "chat-completions": ["max_completion_tokens"],
     messages: ["max_tokens"],
+    chat: ["max_tokens"],
     converse: ["inferenceConfig", "maxTokens"],
     "generate-content": ["generationConfig", "maxOutputTokens"],
   });
@@ -552,6 +554,25 @@ function usageUsd(wire: string, prices: PriceCard, body: unknown) {
       cacheCreationInputTokens: writes,
       ...(byTtl === undefined ? {} : { cacheCreationByTtl: byTtl }),
     };
+  } else if (wire === "chat") {
+    // Cohere separates model usage from billed units. Keep the hold if
+    // the bill is missing, invalid or includes a fee we cannot settle.
+    const billed = field(body, "usage", "billed_units");
+    const input = count(field(billed, "input_tokens"));
+    const output = count(field(billed, "output_tokens"));
+    if (
+      input === undefined ||
+      output === undefined ||
+      typeof billed !== "object" ||
+      billed === null ||
+      Object.keys(billed).some(
+        (key) =>
+          !["input_tokens", "output_tokens"].includes(key) &&
+          field(billed, key) !== 0,
+      )
+    )
+      return undefined;
+    usage = { inputTokens: input, outputTokens: output };
   } else if (wire === "generate-content") {
     const input = count(field(body, "usageMetadata", "promptTokenCount"));
     // Gemini leaves a zero count out: an empty answer reports no candidates.

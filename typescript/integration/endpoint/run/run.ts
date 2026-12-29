@@ -10,10 +10,6 @@ import {
   INDEX_GROUPS_RECORD_ENV,
   withIndexGroupsRecordBindings,
 } from "../matrix/index-groups-record-cells.ts";
-import {
-  PROVIDER_PIN_ENV,
-  PROVIDER_PIN_MODELS,
-} from "../matrix/provider-pin-cells.ts";
 import { isCompactionScenario, isReasoningToolCell } from "../matrix/cells.ts";
 import { pinnedRoute, reasoningToolRoute } from "../targets/compiled-route.ts";
 import { replayDebt } from "../mock/recording-known-gaps.ts";
@@ -53,15 +49,12 @@ import {
 } from "../matrix/direct-group-cells.ts";
 import { executeDirectGroupDelay } from "../clients/direct-group-delay.ts";
 import { executeFaultCell } from "../clients/fault.ts";
-import { clientPrerequisiteFailed } from "../clients/claude-seed.ts";
 import {
   PARITY_EXCEPTIONS,
   parityException,
   parityExceptionMatched,
   admissionRules,
 } from "../mock/scope.ts";
-import { claudeCompactionDiagnostics } from "../clients/claude-session-diagnostics.ts";
-import { clientBinaries, enforceClientPins } from "../clients/pins.ts";
 import { clientVersions, gitSha } from "../clients/versions.ts";
 import { ENDPOINT_CONCURRENCY } from "../config/concurrency.ts";
 import {
@@ -73,19 +66,9 @@ import {
   reachedProvider,
   readProviderExchanges,
 } from "./model-group-admissions.ts";
-import {
-  assertCustomToolDisclosure,
-  requiresCustomToolDisclosure,
-  openRequestBudget,
-  spendRequestBudget,
-} from "./request-budget.ts";
+import { openRequestBudget, spendRequestBudget } from "./request-budget.ts";
 import { ProviderAwareScheduler } from "./scheduler.ts";
-import {
-  ENDPOINT_COMPACTION_SEED_REPETITIONS,
-  codexSeed,
-  type CodexSeed,
-  compactionLimits,
-} from "../config/compaction.ts";
+import { compactionLimits } from "../config/compaction.ts";
 import { EPHEMERAL_REMOVE_OPTIONS, endpointRunRoots } from "../config/paths.ts";
 import {
   APPROVED_PARITY_EXCEPTION,
@@ -141,13 +124,11 @@ import type {
 } from "../targets/slug-bindings.ts";
 import type { ParityException } from "../mock/scope.ts";
 import type { ContinuationCustody } from "../clients/continuation-loss.ts";
-import type { DispositionRow } from "../report/types.ts";
 import type { RequestBudget, TargetError } from "./request-budget.ts";
 import type { ReplayFallback } from "../mock/types.ts";
 import type { FaultCell } from "../matrix/fault-cells.ts";
 import type { FaultBudget } from "../scenarios/fault.ts";
 import type { ContinuationLossCell } from "../matrix/continuation-loss-cells.ts";
-import type { CapturedProcessOutput } from "../clients/process.ts";
 export type ExecutionContext = ExecutionContextType;
 export type MatrixCell = MatrixCellType;
 export type IntegrationTarget = IntegrationTargetType;
@@ -163,15 +144,12 @@ function endpointExecutionContext<T extends { contextWindow: number }>(
   baseContext: T,
   cell: MatrixCell,
   advertisedContextWindow: number | undefined,
-  routeProviders: readonly string[] = [],
 ): T & {
   advertisedContextWindow: number | undefined;
   autoCompactTokenLimit?: number;
-  compactionSeedRepetitions?: Record<string, readonly number[]>;
-  codexSeed?: CodexSeed;
 } {
   const compaction = isCompactionScenario(cell.scenario);
-  const limits = compactionLimits(cell.client);
+  const limits = compactionLimits();
   return {
     ...baseContext,
     advertisedContextWindow,
@@ -181,10 +159,6 @@ function endpointExecutionContext<T extends { contextWindow: number }>(
     ...(compaction
       ? {
           autoCompactTokenLimit: limits.autoCompactTokenLimit,
-          compactionSeedRepetitions: ENDPOINT_COMPACTION_SEED_REPETITIONS,
-          ...(cell.client === "codex-cli"
-            ? { codexSeed: codexSeed(routeProviders) }
-            : {}),
         }
       : {}),
   };
@@ -195,7 +169,7 @@ function endpointCompactionEvidence(
   advertisedContextWindow: number | undefined,
 ) {
   if (!isCompactionScenario(cell.scenario)) return {};
-  const limits = compactionLimits(cell.client);
+  const limits = compactionLimits();
   return {
     advertised_context_window: advertisedContextWindow,
     test_auto_compact_token_limit: limits.autoCompactTokenLimit,
@@ -322,13 +296,7 @@ function exchangeLedgerFrom(environment: NodeJS.ProcessEnv) {
   return origin;
 }
 
-const REQUIRED_CLIENTS = Object.freeze([
-  "curl",
-  "stirrup",
-  "codex-cli",
-  "claude-cli",
-  "copilot-cli",
-]);
+const REQUIRED_CLIENTS = Object.freeze(["curl", "stirrup"]);
 
 function completedClientMetadata(
   result: Awaited<ReturnType<typeof executeCell>>,
@@ -336,10 +304,6 @@ function completedClientMetadata(
   return {
     ...("statuses" in result && Array.isArray(result.statuses)
       ? { http_statuses: result.statuses }
-      : {}),
-    ...("client_seed" in result ? { client_seed: result.client_seed } : {}),
-    ...("client_compactions" in result
-      ? { client_compactions: result.client_compactions }
       : {}),
   };
 }
@@ -523,7 +487,6 @@ class EndpointIntegrationRun {
           this.context.stirrupPython = await this.stirrupSync;
         }
         const versions = await clientVersions(this.context, [client]);
-        await enforceClientPins(versions, this.environment);
         Object.assign(this.clientVersions, versions);
         return versions;
       } catch (error) {
@@ -562,12 +525,7 @@ class EndpointIntegrationRun {
     if (this.target.protocol === "router") {
       this.admissionRefusals.set(
         cell.id,
-        admissionRules(
-          [cell],
-          this,
-          this.target.gatewayVariant,
-          this.target.reasoningEffort,
-        ),
+        admissionRules([cell], this, this.target.gatewayVariant),
       );
     }
   }
@@ -592,7 +550,7 @@ class EndpointIntegrationRun {
     if (exception !== undefined) {
       row.parity_exception = {
         approved_by: exception.approvedBy,
-        matched: parityExceptionMatched(exception, row as DispositionRow),
+        matched: parityExceptionMatched(exception, row),
       };
     }
     Object.assign(row, integrationDisposition(row, this.fidelityRules));
@@ -880,9 +838,6 @@ class EndpointIntegrationRun {
       this.context,
       cell,
       advertisedContextWindow,
-      this.compiledCellRoute(cell, binding)?.deployments.map(
-        ({ providerId }) => providerId,
-      ),
     );
     const contextEvidence = {
       ...endpointCompactionEvidence(cell, advertisedContextWindow),
@@ -964,17 +919,11 @@ class EndpointIntegrationRun {
     const completedEvidence = (
       result: Awaited<ReturnType<typeof executeCell>>,
     ) => {
-      const disclosureAssertions = requiresCustomToolDisclosure(
-        cell,
-        contextEvidence.target_runtime ?? "",
-      )
-        ? assertCustomToolDisclosure(budget?.answers() ?? [])
-        : {};
       const { clientRoutes, routes } = completedRouteEvidence(result, budget);
       return {
         ...integrationEvidenceCoordinates(cell),
         ...contextEvidence,
-        assertions: Object.assign({}, result.assertions, disclosureAssertions),
+        assertions: result.assertions,
         boundary: "completed",
         classification: "pass",
         ...clientRequests(budget),
@@ -1022,7 +971,6 @@ class EndpointIntegrationRun {
           contextEvidence.target_runtime,
           details,
         );
-        const seed = details.clientSeed;
         const classification = failureClassification(
           details,
           dispatched,
@@ -1062,16 +1010,6 @@ class EndpointIntegrationRun {
           serving_routes: routeEvidence,
           supportability: integrationSupportability(classification, reason),
           timestamp: new Date().toISOString(),
-          ...(seed === undefined ? {} : { client_seed: seed }),
-          ...(details.clientCompactions === undefined
-            ? {}
-            : { client_compactions: details.clientCompactions }),
-          ...(claudeCompactionDiagnostics(failure) === undefined
-            ? {}
-            : {
-                client_compaction_diagnostics:
-                  claudeCompactionDiagnostics(failure),
-              }),
         };
       };
       row = failureRowAfterExitHang({
@@ -1685,9 +1623,6 @@ async function prepareEndpointIntegrationRun({
             ...(environment[DIRECT_RECORD_ENV] === "1"
               ? DIRECT_RECORD_MODELS
               : []),
-            ...(environment[PROVIDER_PIN_ENV] === "1"
-              ? PROVIDER_PIN_MODELS
-              : []),
           ],
           environment,
           cataloguePath,
@@ -1719,24 +1654,6 @@ async function prepareEndpointIntegrationRun({
     });
     const harnessCommit = await gitSha();
     const context = {
-      ...(environment[FABLE_RECORD_ENV] === "1"
-        ? {
-            captureClaudeOutput: async (
-              cell: MatrixCell,
-              output: CapturedProcessOutput,
-            ) => {
-              await appendEvidence(
-                join(runDirectory, "claude-output.jsonl"),
-                {
-                  cell_id: cell.id,
-                  timestamp: new Date().toISOString(),
-                  ...output,
-                },
-                [apiKey],
-              );
-            },
-          }
-        : {}),
       allowLocalProvider: verifiedLocalRouterTarget(target, preflight.release),
       mockReplayDiagnostics:
         environment.AA_ROUTER_INTEGRATION_ORCHESTRATED_REPLAY ===
@@ -1745,7 +1662,6 @@ async function prepareEndpointIntegrationRun({
       toolCustodyWitnessOrigin: exchangeLedgerFrom(environment),
       baseUrl: target.baseUrl,
       apiKey,
-      ...clientBinaries(environment),
       contextWindow: 64_000,
       requestHeaders: endpointRequestHeaders(target, apiKey),
       routerTarget: target.protocol === "router",
@@ -2009,9 +1925,6 @@ function failureClassification(
 ) {
   // A failure the harness detected itself names its own classification.
   if (details.classification !== undefined) return details.classification;
-  if (clientPrerequisiteFailed(details.clientSeed, details.output)) {
-    return "client_prerequisite_failure";
-  }
   if (targetRefusal !== undefined) {
     return classifyFailure({
       body: details.body,

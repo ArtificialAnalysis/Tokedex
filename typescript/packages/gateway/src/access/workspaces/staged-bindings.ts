@@ -51,7 +51,7 @@ export interface ResolvedBatch {
 }
 
 /** `{ op: 'idp_bindings', edits }`: the workspaces it names, each once, and nothing else. */
-export function parseStageBody(body: Record<string, unknown>): readonly StagedEditInput[] {
+export function parseStageBody(body: object): readonly StagedEditInput[] {
   onlyFields(body, ['op', 'edits']);
   if (body['op'] !== 'idp_bindings') throw invalid('op', 'op is idp_bindings');
   const raw = body['edits'];

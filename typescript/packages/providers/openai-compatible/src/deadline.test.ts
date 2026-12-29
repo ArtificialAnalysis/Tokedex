@@ -9,7 +9,7 @@ import { openAiCompatible } from './index.js';
 it('distinguishes real fetch deadlines from caller aborts before headers and during SSE', async () => {
   const closed: Promise<unknown>[] = [];
   let dispatches = 0;
-  const server = createServer(async (request, response) => {
+  const server = createServer((request, response) => void (async () => {
     for await (const _chunk of request) { /* consume the request */ }
     dispatches++;
     closed.push(once(response, 'close'));
@@ -24,7 +24,7 @@ it('distinguishes real fetch deadlines from caller aborts before headers and dur
     if (request.url?.startsWith('/text/') === true) {
       response.write(`data: ${JSON.stringify({ id: 'native', model: 'fixture-model', choices: [{ index: 0, delta: { role: 'assistant', content: 'partial' }, finish_reason: null }] })}\n\n`);
     }
-  });
+  })());
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();

@@ -1024,9 +1024,13 @@ export function recheckRequest(spec: RequestSpec, key: string, previous: string 
  * succeeds); else nothing. A value read for something else, or before the
  * reader's grants changed, or kept from before a read that was refused,
  * offers no control, since the gateway may now refuse what those controls do.
+ * One read before the page knew the reader's grants still holds when they
+ * arrive, for the gateway judged it by the same ones: withheld, it would take
+ * away what the person had begun with it.
  */
 export function capabilityValue<T>(read: { readonly value: T | null; readonly valueKey: string | null; readonly failed: boolean }, key: string): T | null {
-  return !read.failed && read.valueKey === key ? read.value : null;
+  const beforeGrants = capabilityReadKey(key.slice(key.indexOf('\n') + 1), grantsDigest(null));
+  return !read.failed && (read.valueKey === key || read.valueKey === beforeGrants) ? read.value : null;
 }
 
 const TIERS: readonly IdentityTier[] = ['solo', 'team', 'enterprise'];
@@ -1107,6 +1111,7 @@ export function parseCatalogueModels(json: unknown): readonly CatalogueModelView
           const profile = obj(value);
           return [dialect, {
             providerDialectIds: strings(profile['providerDialectIds']),
+            ...(profile['inputModalities'] === undefined ? {} : { inputModalities: strings(profile['inputModalities']).filter((kind) => kind === 'image' || kind === 'file') }),
             reasoningEfforts: strings(profile['reasoningEfforts']),
             ...(profile['sharedReasoningEfforts'] === undefined ? {} : { sharedReasoningEfforts: strings(profile['sharedReasoningEfforts']) }),
             reasoningModes: strings(profile['reasoningModes']),

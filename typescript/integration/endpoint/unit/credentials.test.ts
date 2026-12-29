@@ -14,7 +14,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EndpointIntegrationRun } from "../run/run.ts";
 import { TARGET_CAPABILITIES } from "../targets/capabilities.ts";
-import { readClientPins } from "../clients/pins.ts";
 
 const DEVELOPER_KEY = `aar_dev_np.devh_${"a".repeat(32)}.${"B".repeat(43)}`;
 
@@ -302,9 +301,6 @@ test("a run redacts the provider keys in its environment alongside its own key",
       contextWindow: 4096,
       requestHeaders: {},
       temporaryRoot: root,
-      codexBin: "unused",
-      claudeBin: "unused",
-      copilotBin: "unused",
       stirrupPython: "unused",
     },
     harnessCommit: "a".repeat(40),
@@ -362,9 +358,6 @@ process.exit(23);
         contextWindow: 4096,
         requestHeaders: {},
         temporaryRoot: root,
-        codexBin: "unused",
-        claudeBin: "unused",
-        copilotBin: "unused",
         stirrupPython: "unused",
       },
       harnessCommit: "a".repeat(40),
@@ -396,90 +389,6 @@ process.exit(23);
     assert.deepEqual(JSON.parse(await readFile(capture, "utf8")), {
       credentialPresent: false,
     });
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-test("direct live client preparation requires pins while replay remains opt-in", async () => {
-  const pin = (await readClientPins()).codex!;
-  const root = await mkdtemp(join(tmpdir(), "aa-client-pins-"));
-  const cli = join(root, "codex-fixture");
-  try {
-    for (const [replay, flag, matching] of [
-      [false, undefined, false],
-      [false, "0", false],
-      [false, undefined, true],
-      [true, undefined, false],
-      [true, "1", false],
-    ] as const) {
-      await writeFile(
-        cli,
-        `#!${process.execPath}\nconsole.log("codex-cli ${matching ? pin.version : "9.9.9"}");\n`,
-        { mode: 0o700 },
-      );
-      const run = new EndpointIntegrationRun({
-        continuationCustody: "embedded",
-        continuationHttpBoundary: "authenticated-entrypoint",
-        apiKey: "placeholder",
-        environment: {
-          ...(replay
-            ? { AA_ROUTER_INTEGRATION_ORCHESTRATED_REPLAY: "mocked-replay-v1" }
-            : {}),
-          ...(flag === undefined
-            ? {}
-            : { AA_ROUTER_INTEGRATION_ENFORCE_CLIENT_PINS: flag }),
-        },
-        context: {
-          apiKey: "placeholder",
-          baseUrl: "http://127.0.0.1",
-          contextWindow: 4096,
-          requestHeaders: {},
-          temporaryRoot: root,
-          codexBin: cli,
-          claudeBin: "unused",
-          copilotBin: "unused",
-          stirrupPython: "unused",
-        },
-        harnessCommit: "a".repeat(40),
-        runDirectory: root,
-        runId: "pin-fixture",
-        temporaryRoot: root,
-        preflight: {
-          availableSlugs: new Set(),
-          contextWindows: new Map(),
-          providerScopes: new Map(),
-          checks: [],
-          errors: [],
-          raw: { models: { status: 0, headers: {}, responseText: "{}" } },
-        },
-        target: {
-          baseUrl: "http://127.0.0.1",
-          kind: "router",
-          protocol: "router",
-          label: "fixture",
-          loopback: true,
-          source: "configured",
-          capabilities: TARGET_CAPABILITIES.worker,
-          gatewayVariant: "worker",
-        },
-      });
-      if (!matching && (!replay || flag === "1")) {
-        await assert.rejects(
-          run.ensureClient("codex-cli"),
-          (error: unknown) =>
-            error instanceof Error &&
-            error.message.includes(
-              `codex: found "codex-cli 9.9.9", pinned ${pin.package}@${pin.version}`,
-            ),
-        );
-      } else {
-        assert.equal(
-          (await run.ensureClient("codex-cli"))?.codex,
-          `codex-cli ${matching ? pin.version : "9.9.9"}`,
-        );
-      }
-    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }

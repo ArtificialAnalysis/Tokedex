@@ -14,7 +14,7 @@ import json
 import math
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from tokedex.engine.errors import GatewayError
@@ -118,7 +118,7 @@ def _b64(value: bytes) -> str:
 
 @dataclass(frozen=True)
 class _Identity:
-    key: Any
+    key: Any = field(repr=False)
     fingerprint: str
 
 

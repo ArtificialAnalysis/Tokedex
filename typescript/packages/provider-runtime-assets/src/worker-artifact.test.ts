@@ -7,7 +7,7 @@ import { sealArtifact, type ModelMetadataArtifact } from '@tokedex/provider-conf
 import { compileReviewedModelGroupStrategy } from '@tokedex/provider-configuration/compiler';
 import { testCatalogue } from '../../provider-configuration/src/catalogue-file.fixtures.js';
 import { selectGroup, selectModelGroup, modelGroupTraits, traits } from '../../provider-configuration/src/catalogue-traits.fixtures.js';
-import { testStaticAuthentication } from '../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testStaticAuthentication } from '../../engine/src/compiled-authentication.fixtures.js';
 import { buildValidatedWorkerArtifact } from './build-worker-artifact.js';
 import { createBuildValidatedRuntimeComposition, createRuntimeComposition } from './runtime-composition.js';
 import { restoreWorkerArtifact } from './worker-artifact-data.js';
@@ -71,7 +71,7 @@ test('restored trusted callbacks preserve direct and ranked ModelGroup inference
     return { engine, calls };
   };
   for (const [publicModelId, refusePrimary] of [
-    [direct.publicModelId!, false], [ranked.publicModelId, false], [retryable.publicModelId, true],
+    [direct.publicModelId, false], [ranked.publicModelId, false], [retryable.publicModelId, true],
   ] as const) {
     const ordinary = makeEngine(false, refusePrimary);
     const shipped = makeEngine(true, refusePrimary);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'vitest';
-import { requestSessionOf } from './request-context.js';
+import { requestSessionOf, upstreamSessionId } from './request-context.js';
 
 interface RecordedRequest {
   readonly task: 'a' | 'b' | null;
@@ -117,6 +117,23 @@ describe('a request\'s session', () => {
     assert.equal(requestSessionOf(headers({}), 'key_1', request('system', 'task one')), undefined, 'untagged');
     assert.equal(requestSessionOf(headers(agent), 'key_1', { ...request('system', 'task one'), tools: [] }), undefined, 'no tools');
     assert.equal(requestSessionOf(headers(agent), 'key_1', { messages: [{ role: 'system', content: 'system' }], tools: [{ type: 'function' }] }), undefined, 'no user message');
+  });
+
+  it('is what a custom model\'s server is sent, or the conversation\'s opening when the client names none', async () => {
+    const attribution = { userId: 'user_1', workspaceId: 'ws_1', principalKind: 'personal' } as const;
+    const key = { keyId: 'key_1', attribution };
+    const named = { 'x-session-id': 'client-id' };
+    const body = (...content: string[]) => ({ messages: content.map((text) => ({ role: 'user', content: text })) });
+    const sent = (values: Record<string, string>, request: unknown, by = key) => upstreamSessionId(headers(values), 'Bearer unused', by, request);
+    assert.equal(await sent(named, body('one')), requestSessionOf(headers(named), ['key_1', 'user_1', 'ws_1'].join('\0'))?.id);
+    const opening = await sent({}, body('one'));
+    assert.match(opening!, /^ses_[0-9a-f]{32}$/);
+    assert.equal(await sent({}, body('one', 'two')), opening);
+    assert.equal(await sent({ 'x-grok-session-id': '' }, body('one')), opening, 'an empty session header names none');
+    assert.notEqual(await sent({}, body('two')), opening);
+    assert.notEqual(await sent({}, body('one'), { keyId: 'key_2', attribution }), opening);
+    assert.equal(await sent({}, { messages: [] }), undefined);
+    assert.equal(await sent({}, null), undefined);
   });
 
 });

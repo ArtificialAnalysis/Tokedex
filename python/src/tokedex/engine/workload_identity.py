@@ -485,7 +485,7 @@ def _safe_integer(value: Any) -> bool:
 
 @dataclass(frozen=True)
 class _Minted:
-    credential: str | aws_sts.Session
+    credential: str | aws_sts.Session = field(repr=False)
     soft_at: float
     hard_at: float
     # The digest of the identity token this one was minted from.

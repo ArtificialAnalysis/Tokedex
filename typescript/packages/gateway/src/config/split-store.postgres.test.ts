@@ -21,7 +21,7 @@ import { defaultTestAuthority } from '../compiled/installed-authority.fixtures.j
 const url = process.env.TOKEDEX_TEST_DATABASE_URL;
 for (const kind of ['unparseable', 'digest', 'seal'] as const) {
   test(`two Postgres replicas rebuild a ${kind} catalogue once, leaving the operator row unchanged`,
-    async (t) => {
+    async () => {
       const schema = `catalogue_pair_${randomUUID().replaceAll('-', '')}`;
       const database = createPostgresDatabase({ url: url!, schema });
       const replica = createPostgresDatabase({ url: url!, schema });
@@ -81,7 +81,7 @@ for (const kind of ['unparseable', 'digest', 'seal'] as const) {
 
 
 test('Postgres pair reads do not wait for another replica holding the publication lock',
-  async (t) => {
+  async () => {
     const schema = `catalogue_read_${randomUUID().replaceAll('-', '')}`;
     const database = createPostgresDatabase({ url: url!, schema });
     const locker = createPostgresDatabase({ url: url!, schema });
@@ -118,7 +118,7 @@ test('Postgres pair reads do not wait for another replica holding the publicatio
   });
 
 test('an out-of-sync Postgres catalogue stays byte-identical on read and startup until catalogue rebuild backs it up',
-  async (t) => {
+  async () => {
     const schema = `catalogue_newer_${randomUUID().replaceAll('-', '')}`;
     const database = createPostgresDatabase({ url: url!, schema });
     onTestFinished(async () => {

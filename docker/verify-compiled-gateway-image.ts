@@ -56,8 +56,8 @@ export function selectSmokeCases(configuration: CompiledProviderConfiguration) {
       deployment.credentialResolverRef.kind === 'environment' && deployment.credentialResolverRef.reference === credential);
     const eligible = (route: SmokeRoute) => configuration.deploymentGroups.find((candidate) =>
       candidate.enabled && candidate.discovery.listed && candidate.clientDialectId === protocol &&
-      singleWireOperation(candidate).providerDialectId === route.providerDialectId && candidate.capabilities.includes(capability) &&
-      candidate.deploymentIds.length === 1 && answerable(candidate.deploymentIds[0], route.providerApiId));
+      candidate.deploymentIds.length === 1 && singleWireOperation(candidate).providerDialectId === route.providerDialectId &&
+      candidate.capabilities.includes(capability) && answerable(candidate.deploymentIds[0], route.providerApiId));
     const found = routes.flatMap((route) => {
       const group = eligible(route);
       return group === undefined ? [] : [{ route, group }];

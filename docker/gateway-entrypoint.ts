@@ -4,7 +4,7 @@ import { accessStoresOf, coordinatorBackendOf, createBackendsFromEnv } from '../
 import { adoptSuppliedMasterKey, formatMasterKeyAdoptedNotice } from '../typescript/packages/gateway/src/control-plane/master-key-adopt.js';
 import { createControlCoordinatorFromEnv } from '../typescript/packages/gateway/src/control-plane/mutation-coordinator.js';
 import type { StoreState } from '../typescript/packages/gateway/src/config/store-state.js';
-import { GatewayError, isGatewayError } from '../typescript/packages/engine/src/errors.js';
+import { GatewayError, isGatewayError } from '../typescript/packages/engine/src/contracts/errors.js';
 import { ADMIN_VERBS, isReadOnlyAdminCommand } from '../typescript/packages/gateway/src/admin-cli/commands.js';
 import { runAdministration } from '../typescript/packages/gateway/src/admin-cli/run.js';
 import { describeError, errorCauses } from '../typescript/packages/gateway/src/access/contract/http.js';

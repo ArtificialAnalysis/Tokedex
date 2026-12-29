@@ -1,4 +1,4 @@
-import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
+import { memberSlice } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
@@ -6,7 +6,9 @@ import { sealArtifact, CatalogueArtifactSchema, TenantConfigurationSchema } from
 import { productionCatalogue, testCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
 import { compileFixtureProviderConfiguration, declareFixtureUpstreams, validateFixtureCompiled } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { testCatalogueRegistries } from '../../../provider-runtime-assets/src/trusted-registries.fixtures.js';
-import { testStaticAuthentication } from '../../../engine/src/catalogue/compiled-authentication.fixtures.js';
+import { testStaticAuthentication } from '../../../engine/src/compiled-authentication.fixtures.js';
+import { createCompiledGatewayDepsFromStore } from './from-store.js';
+import { createInstalledCompiledGatewayAuthority } from './installed-authority.js';
 import { createCompiledGatewayApp } from './app.js';
 import { compiledAnthropicMessagesBinding } from './standard-bindings.js';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
@@ -86,7 +88,7 @@ function authority(approveDrop: boolean, permissionOnlyNative = false) {
   return { input, composition: { ...testCatalogueRegistries({ registries }, input.deployments), validator: { validate: validateFixtureCompiled } } };
 }
 
-function nativeBlocks(origin: Origin, thinking = 'private thought', signature = `sig-${origin}-opaque`): Block[] {
+function nativeBlocks(origin: Origin = 'anthropic', thinking = 'private thought', signature = `sig-${origin}-opaque`): Block[] {
   return [
     { type: 'thinking', thinking, signature },
     { type: 'text', text: `visible-${origin}` },
@@ -94,10 +96,12 @@ function nativeBlocks(origin: Origin, thinking = 'private thought', signature = 
   ];
 }
 
-function sourceSse(origin: Origin, thinking: string, signature = `sig-${origin}-opaque`, model: string = MODELS[origin]) {
+function sourceSse(origin: Origin = 'anthropic', thinking: string, signature = `sig-${origin}-opaque`, model: string = MODELS[origin], state?: Block) {
   const events: Block[] = [{ type: 'message_start', message: { id: 'msg-source', type: 'message', role: 'assistant', model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 3, output_tokens: 0 } } }];
-  nativeBlocks(origin, thinking, signature).forEach((block, index) => {
-    events.push({ type: 'content_block_start', index, content_block: block.type === 'thinking' ? { type: 'thinking', thinking: '', signature: '' } : block.type === 'text' ? { type: 'text', text: '' } : { ...block, input: {} } });
+  const content = nativeBlocks(origin, thinking, signature);
+  if (state) content[0] = state;
+  content.forEach((block, index) => {
+    events.push({ type: 'content_block_start', index, content_block: block.type === 'thinking' ? { type: 'thinking', thinking: '', signature: '' } : block.type === 'text' ? { type: 'text', text: '' } : block.type === 'tool_use' ? { ...block, input: {} } : block });
     if (block.type === 'thinking') events.push(
       { type: 'content_block_delta', index, delta: { type: 'thinking_delta', thinking } },
       { type: 'content_block_delta', index, delta: { type: 'signature_delta', signature: signature.slice(0, Math.ceil(signature.length / 2)) } },
@@ -159,22 +163,28 @@ function harness(approveDrop = true, thinking = 'private thought', signature?: s
 const user = { role: 'user', content: 'initial visible input' };
 const followup = { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'call-weather', content: 'sunny' }, { type: 'text', text: 'current visible input' }] };
 
-test('MiniMax M3 projects public Messages to Chat without signed-state replay', () => {
+test('MiniMax M3 binds signed-state replay on its own Messages wire only', () => {
   const { compiled } = productionCatalogue();
   const group = compiled.deploymentGroups.find((entry) => entry.groupId === 'minimax-minimax-m3-messages')!;
   assert.equal(group.clientDialectId, 'anthropic.messages');
   const members = compiled.deployments.filter((entry) => group.deploymentIds.includes(entry.deploymentId));
+  const onMessages = (member: (typeof members)[number]) => member.operations[0]!.providerDialectId === 'anthropic.messages';
+  assert.deepEqual([...new Set(members.map(onMessages))].sort(), [false, true]);
   const chatGroup = compiled.deploymentGroups.find((entry) => entry.publicModelId === group.publicModelId && entry.clientDialectId === 'openai.chat-completions')!;
   assert.deepEqual(group.deploymentIds, chatGroup.deploymentIds);
-  assert.ok(members.some((member) => member.providerApiId === 'minimax-chat-completions'));
-  assert.ok(members.every((member) => member.operations.every((operation) => operation.providerDialectId === 'openai.chat-completions')));
-  assert.equal(singleWireOperation(group).operationId, 'chat.completions');
+  for (const member of members) {
+    const slice = memberSlice(group, member);
+    const own = onMessages(member);
+    assert.equal(slice.providerDialectId, own ? 'anthropic.messages' : 'openai.chat-completions', member.deploymentId);
+    assert.equal(slice.continuationDomainId === 'minimax.messages.conversation', own, member.deploymentId);
+    for (const contract of ['reasoning-state', 'tool-continuation']) {
+      assert.equal(slice.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === `behavior.anthropic.messages.adaptive-signed-${contract}.v1`), own, member.deploymentId);
+    }
+  }
   assert.ok(group.capabilities.includes('tools.function-roundtrip'));
-  assert.ok(!group.capabilities.includes('reasoning.signed-state'));
-  assert.ok(!group.capabilities.includes('continuation.signed-tool-state'));
 });
 
-test('public Messages opt-in permission preserves strict defaults and existing best-effort defaults', async () => {
+test('public Messages preserves strict and discloses approved foreign history loss with omitted or explicit best effort', async () => {
   for (const permissionOnlyNative of [true, false]) for (const origin of ['anthropic', 'minimax'] as const) for (const stream of [false, true]) {
     const h = harness(true, 'private thought', undefined, permissionOnlyNative);
     const foreign = origin === 'anthropic' ? 'minimax' : 'anthropic';
@@ -183,7 +193,7 @@ test('public Messages opt-in permission preserves strict defaults and existing b
     for (const policy of [undefined, 'strict', 'best_effort'] as const) {
       const own = await h.send(origin, messages, policy, stream);
       await publicBlocks(own);
-      assert.equal(own.headers.get('x-tokedex-fidelity-policy'), policy ?? (permissionOnlyNative ? 'strict' : 'best_effort'));
+      assert.equal(own.headers.get('x-tokedex-fidelity-policy'), policy ?? 'best_effort');
       const ownReport = own.headers.get('x-tokedex-fidelity-v1');
       assert.ok(ownReport === null || (JSON.parse(ownReport) as { degradations: unknown[] }).degradations.length === 0);
       const native = blocks.map((block) => block.type === 'thinking' ? { ...block, signature: `sig-${origin}-opaque` } : block);
@@ -191,10 +201,7 @@ test('public Messages opt-in permission preserves strict defaults and existing b
       const callsBefore = h.calls.length;
       const authBefore = h.authorizations();
       const switched = await h.send(foreign, messages, policy, stream);
-      // Dropping a foreign signature is never default-eligible, so a request
-      // naming no mode is refused as strict is, even where the Group defaults
-      // to best effort; only an explicit best_effort takes the loss.
-      if (policy !== 'best_effort') {
+      if (policy === 'strict') {
         assert.equal(switched.status, 422, await switched.text());
         assert.equal(h.calls.length, callsBefore);
         assert.equal(h.authorizations(), authBefore);
@@ -330,4 +337,108 @@ test('public Messages isolates signature-only history without tool custody and r
       else assert.deepEqual(h.calls.at(-1)?.body.messages, [user, current]);
     }
   }
+});
+
+test('Messages replay follows the serving domain across model switches and host changes', async () => {
+  const { compiled } = productionCatalogue();
+  const installed = createInstalledCompiledGatewayAuthority();
+  const routes = compiled.deploymentGroups.flatMap((group) => {
+    if (!group.enabled || group.clientDialectId !== 'anthropic.messages' || !group.capabilities.includes('reasoning.signed-state')) return [];
+    const wire = group.operations.find((slice) => slice.providerDialectId === 'anthropic.messages');
+    if (wire === undefined) return [];
+    return compiled.deployments.filter((d) => group.deploymentIds.includes(d.deploymentId) && memberSlice(group, d) === wire && d.enabled && !d.slots && !d.nativeTransport)
+      .map((d) => ({ model: group.publicModelId, canonical: group.canonicalModelId, provider: d.providerId, credential: d.credentialResolverRef.reference, domain: wire.continuationDomainId, signed: d.operations.some((op) => op.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId.includes('signed-reasoning-state'))) }));
+  });
+  const claude = routes.find((r) => r.domain === 'anthropic.messages.conversation');
+  const muse = routes.find((r) => r.domain === 'meta.messages.conversation');
+  const mini = routes.find((r) => r.domain === 'minimax.messages.conversation');
+  assert.ok(claude && muse && mini);
+  const baseEnv = { ...ENV, ...Object.fromEntries(routes.map((r) => [r.credential, 'fixture-key'])) };
+  const calls: Block[] = [];
+  let state: Block = {};
+  const { app } = createCompiledGatewayApp(createCompiledGatewayDepsFromStore({
+    authority: installed.authority, installed: installed.authority, baseEnv,
+    state: { config: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier('master', baseEnv) }, virtualKeys: [] } },
+    logger: () => undefined,
+    fetchImpl: async (_url, init) => {
+      const body = JSON.parse(String(init?.body)) as Block;
+      calls.push(body);
+      if (body.stream) return new Response(sourceSse(undefined, 'private thought', 'signed-state', String(body.model), state), { headers: { 'content-type': 'text/event-stream' } });
+      return Response.json({ id: 'msg-source', type: 'message', role: 'assistant', model: body.model,
+        content: [state, ...nativeBlocks().slice(1)], stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 3, output_tokens: 4 } });
+    },
+  }));
+  const send = (route: typeof routes[number], messages: Block[], stream: boolean, strict = false) => app.request('/v1/messages', {
+    method: 'POST', headers: { authorization: 'Bearer master', 'content-type': 'application/json', 'x-tokedex-provider': route.provider,
+      ...(strict ? { 'x-tokedex-fidelity-policy': 'strict' } : {}) },
+    body: JSON.stringify({ model: route.model, messages, stream, max_tokens: 4096 }),
+  });
+  type Route = typeof routes[number];
+  const targets: Route[] = [claude, mini, muse];
+  const switches: [Route, Route][] = [[muse, claude], [claude, muse]];
+  for (const stream of [false, true]) {
+    state = { type: 'thinking', thinking: 'private thought', signature: 'signed-state' };
+    for (const target of targets) {
+      // Neither native Claude nor MiniMax emits this envelope. A plausible
+      // model and domain on a labelled route still require an actual issuer.
+      const data: string = 'tokedex.messages-thinking.v1:' + JSON.stringify({
+        provider: target === muse ? claude.provider : target.provider,
+        model: target.canonical, continuationDomain: target.domain,
+        kind: 'anthropic.redacted_thinking', bytes: 'cmVkYWN0ZWQ=',
+      });
+      const text = { type: 'text', text: 'visible' };
+      const history: Block[] = [user, { role: 'assistant', content: [{ type: 'redacted_thinking', data }, text] }, user];
+      const before = calls.length;
+      assert.equal((await send(target, history, stream, true)).status, 422);
+      assert.equal(calls.length, before);
+      const dropped = await send(target, history, stream);
+      assert.equal(dropped.status, 200, await dropped.text());
+      assert.match(dropped.headers.get('x-tokedex-fidelity-v1') ?? '', /foreign_reasoning_state_dropped/u);
+      assert.deepEqual(calls.at(-1)?.messages, [user, { role: 'assistant', content: [text] }, user]);
+    }
+    for (const [from, to] of switches) {
+      for (state of [{ type: 'thinking', thinking: 'private thought', signature: 'signed-state' },
+        { type: 'redacted_thinking', data: 'cmVkYWN0ZWQ=' }]) {
+        const blocks = await publicBlocks(await send(from, [user], stream));
+        assert.equal(blocks.length, 3);
+        const own = [user, { role: 'assistant', content: blocks }, followup];
+        await publicBlocks(await send(from, own, stream));
+        assert.deepEqual(calls.at(-1)?.messages, [user, { role: 'assistant', content: [state, ...blocks.slice(1)] }, followup]);
+        for (const tool of [true, false]) {
+          const content = tool ? blocks : blocks.slice(0, 2);
+          const end = tool ? followup : user;
+          const history = [user, { role: 'assistant', content }, end];
+          const before = calls.length;
+          assert.equal((await send(to, history, stream, true)).status, 422);
+          assert.equal(calls.length, before);
+          const switched = await send(to, history, stream);
+          await publicBlocks(switched);
+          assert.match(switched.headers.get('x-tokedex-fidelity-v1') ?? '', /foreign_reasoning_state_dropped/u);
+          assert.deepEqual(calls.at(-1)?.messages, [user, { role: 'assistant', content: content.slice(1) }, end]);
+        }
+      }
+    }
+    for (const tool of [true, false]) {
+      const kept = nativeBlocks().slice(1, tool ? 3 : 2);
+      const end = tool ? followup : user;
+      const unsigned = [user, { role: 'assistant', content: [{ type: 'thinking', thinking: 'private' }, ...kept] }, end];
+      const before = calls.length;
+      const strict = await send(claude, unsigned, stream, true);
+      assert.equal(strict.status, 422);
+      assert.match(await strict.text(), /unsigned thinking/u);
+      assert.equal(calls.length, before);
+      const dropped = await send(claude, unsigned, stream);
+      await publicBlocks(dropped);
+      assert.match(dropped.headers.get('x-tokedex-fidelity-v1') ?? '', /foreign_reasoning_state_dropped/u);
+      assert.deepEqual(calls.at(-1)?.messages, [user, { role: 'assistant', content: kept }, end]);
+    }
+  }
+  const hosts = routes.filter((r) => r.signed && r.domain === 'zai.messages.conversation');
+  const first = hosts.find((host) => hosts.some((candidate) => candidate.model === host.model && candidate.provider !== host.provider));
+  const second = hosts.find((r) => r.model === first?.model && r.provider !== first.provider);
+  assert.ok(first && second);
+  state = { type: 'thinking', thinking: 'private thought', signature: 'same-model' };
+  const blocks = await publicBlocks(await send(first, [user], false));
+  await publicBlocks(await send(second, [user, { role: 'assistant', content: blocks.slice(0, 2) }, user], false));
+  assert.deepEqual(calls.at(-1)?.messages, [user, { role: 'assistant', content: [state, blocks[1]] }, user]);
 });

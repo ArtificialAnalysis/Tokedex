@@ -11,26 +11,25 @@ import {
   type ProviderEgressContext,
   type ProviderProfile,
 } from '@tokedex/core/ir';
-import { analyzeGeminiRequest, encodeGeminiRequest, GEMINI_PROFILE } from '../google/canonical.js';
-import {
-  analyzeAnthropicRequest as analyzeWithRecord,
-  ANTHROPIC_MESSAGES_PROFILE,
-  encodeAnthropicRequest as encodeWithRecord,
-} from './canonical.js';
+import { analyzeGeminiRequest } from '../google/provider/analyze-request.js';
+import { encodeGeminiRequest } from '../google/provider/encode-request.js';
+import { GEMINI_PROFILE } from '../google/provider/profile.js';
+import { analyzeAnthropicRequest as analyzeWithRecord } from './provider/analyze-request.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from './provider/profile.js';
+import { encodeAnthropicRequest as encodeWithRecord } from './provider/encode-request.js';
 import { decodeRequest } from './decode-request.js';
+import { canonicalizeCompiledAnthropicRequest } from './native/cross-dialect.js';
 import {
-  canonicalizeCompiledAnthropicRequest,
   compiledAnthropicRequestHeaders,
   hasCompiledAnthropicMessageEffort,
-  compiledAnthropicFallbackIntent,
-  analyzeCompiledAnthropicFallbackRequest,
   assertCompiledAnthropicCountControls,
-  decodeCompiledAnthropicRequest,
-  encodeCompiledAnthropicResponse,
-  rehydrateCompiledAnthropicRequest as rehydrateWithRecord,
-  withCompiledAnthropicDefaultEffort,
   type NativeRequestAssociation,
-} from './compiled-native.js';
+} from './native/request-state.js';
+import { compiledAnthropicFallbackIntent, analyzeCompiledAnthropicFallbackRequest } from './native/fallback-request.js';
+import { decodeCompiledAnthropicRequest } from './native/decode-request.js';
+import { encodeCompiledAnthropicResponse } from './native/encode-response.js';
+import { rehydrateCompiledAnthropicRequest as rehydrateWithRecord } from './native/rehydrate-request.js';
+import { withCompiledAnthropicDefaultEffort } from './native/reasoning.js';
 import type { AnthropicMessagesWire } from './messages-wire.js';
 import { messagesWireForModel, reviewedMessagesWire } from './messages-wire.fixtures.js';
 
@@ -630,7 +629,7 @@ describe('compiled Anthropic native codec', () => {
       messages: [{ role: 'assistant', content: [{ type: 'tool_use', id: 't', name: 'f', input: {}, signature: 'unrepresentable' }] }],
     });
     assert.ok(Array.isArray(signedTool.input));
-    assert.deepEqual((signedTool.input[0] as Extract<NonNullable<typeof signedTool.input>[number], { type: 'function_call' }>).providerState, [{ type: 'google.thought_signature', signature: 'unrepresentable', encoding: 'base64' }]);
+    assert.deepEqual(signedTool.input[0].providerState, [{ type: 'google.thought_signature', signature: 'unrepresentable', encoding: 'base64' }]);
     assert.throws(() => decodeCompiledAnthropicRequest({ ...NATIVE_HISTORY, temperature: 'not-a-number' }), /temperature: expected a finite number/);
     assert.throws(() => decodeCompiledAnthropicRequest({ ...NATIVE_HISTORY, stream: 'not-a-boolean' }), /stream: expected a boolean/);
     assert.throws(() => decodeCompiledAnthropicRequest({

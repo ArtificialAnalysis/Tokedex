@@ -22,13 +22,6 @@ describe('anthropic decodeRequest: tool_choice.disable_parallel_tool_use → par
   });
 });
 
-// ── Colocated unit coverage for the Anthropic wire→IR surface ──
-// Previously only the disable_parallel_tool_use inversion above was covered here.
-// The gateway ingress suite exercises these transitively (parseAnthropicRequest
-// delegates to this decodeRequest), but the codec is a standalone published
-// package and decode is the inverse of the well-tested `toNative` — it deserves
-// symmetric colocated coverage so a silent break fails a CODEC test.
-
 describe('anthropic decodeRequest: validation', () => {
   it('rejects a non-object body and an empty model', () => {
     assert.throws(() => decodeRequest(null), /must be a JSON object/);

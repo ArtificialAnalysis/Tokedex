@@ -315,6 +315,24 @@ function serveFixture({
   const body = cloned;
   let mismatch: string | undefined;
   switch (fixture.wire) {
+    case "chat": {
+      const tokens = {
+        input_tokens: computedTokens(requestChars),
+        output_tokens: computedTokens(JSON.stringify(body.message).length),
+      };
+      body.id = `chat_mock_${uniqueSuffix()}`;
+      body.usage = { tokens, billed_units: { ...tokens } };
+      break;
+    }
+    case "converse": {
+      const inputTokens = computedTokens(requestChars);
+      const outputTokens = computedTokens(JSON.stringify(body.output).length);
+      body.usage = { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens };
+      // The terminal stream metadata always carries a duration, even
+      // when the original buffered response did not retain its timing.
+      body.metrics ??= { latencyMs: 0 };
+      break;
+    }
     case "responses":
       templateResponsesBody(body, requestedModel, requestChars);
       if (fixture.provider === "openai") {

@@ -3,7 +3,7 @@ import { test } from 'vitest';
 
 import type { InputItem } from '@tokedex/core/ir';
 
-import { chatReasoningReplay, PLAIN_REASONING_ENVELOPE, plainReasoningEnvelope, plainReasoningText } from './provider-canonical.js';
+import { chatReasoningReplay, PLAIN_REASONING_ENVELOPE, plainReasoningEnvelope, plainReasoningText } from './provider/reasoning-replay.js';
 
 const TEXT = 'über thought';
 

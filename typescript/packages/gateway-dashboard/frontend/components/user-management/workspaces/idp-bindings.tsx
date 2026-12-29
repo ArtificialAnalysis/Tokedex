@@ -3,14 +3,15 @@
 // Members page, narrowed to the workspace, points here.
 
 import Link from 'next/link';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useState } from 'react';
 import { BUDGET_WINDOW_WORDS, WORKSPACE_ROLES, bindingSignsInNobody, idpBindingsWithheld, workspacesRequests, type IdpBindingView, type WorkspaceRole, type WorkspaceView } from '../../../../src/user-management/workspaces.js';
 import { ErrorMessage } from '../../common.js';
 import { CopyAsCurl } from '../copy-as-curl.js';
 import { useRequiredUserManagement } from '../features.js';
+import { useDraft } from '../use-draft.js';
 import { displayName, type WorkspacesData } from './data.js';
 import { ROLE_WORDS } from './members.js';
-import { forgetBindingDraft, rememberBindingDraft, savedBindingDraft } from './binding-draft.js';
+import { forgetBindingDraft, keepBindingEdits, rememberBindingDraft, savedBindingDraft, type BindingEdit } from './binding-draft.js';
 import { ReviewFlow } from './review.js';
 
 /**
@@ -27,9 +28,16 @@ export function IdpBindings({ data, workspace, onChanged }: { data: WorkspacesDa
   const providers = um.config.methods.filter((method): method is Extract<typeof method, { type: 'oidc' }> => method.type === 'oidc');
   const providerIds = providers.map((entry) => entry.id);
   const place = displayName(workspace, data.flags);
-  const saved = workspace.detail?.idpBindings ?? [];
+  const held = useMemo(() => ({ bindings: workspace.detail?.idpBindings ?? [] }), [workspace.detail?.idpBindings]);
+  const saved = held.bindings;
+  const form = useDraft<BindingEdit>(held, { start: held, keep: keepBindingEdits });
+  const draft = (form.value ?? held).bindings;
+  const setDraft = (bindings: readonly IdpBindingView[]) => form.change({ bindings });
   // A save that left the page to confirm it's you comes back with its edit.
-  const [draft, setDraft] = useState<readonly IdpBindingView[]>(() => savedBindingDraft(um.principal.id, workspace.id, saved) ?? saved);
+  const [restored] = useState(() => savedBindingDraft(um.principal.id, workspace.id, saved));
+  useLayoutEffect(() => {
+    if (restored !== null) setDraft(restored);
+  }, []);
   // Read once; leaving the card in the page drops it too. A page left for the provider runs no cleanup, so the trip keeps it.
   useEffect(() => {
     forgetBindingDraft();
@@ -137,6 +145,8 @@ export function IdpBindings({ data, workspace, onChanged }: { data: WorkspacesDa
           onApplied={() => {
             forgetBindingDraft();
             setSaving(false);
+            setError('');
+            form.saved({ bindings: draft });
             onChanged();
           }}
           onClose={(problem) => {

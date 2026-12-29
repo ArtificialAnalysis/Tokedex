@@ -58,6 +58,14 @@ def test_keeps_controls_the_model_does_not_refuse() -> None:
     assert body["generationConfig"]["presencePenalty"] == 0.5
 
 
+@pytest.mark.parametrize("refused", [["penalties"], []], ids=["refused", "taken"])
+@pytest.mark.parametrize("policy", ["strict", "best_effort"])
+def test_a_zero_penalty_asks_for_nothing_and_is_not_sent(policy: str, refused: list[str]) -> None:
+    facts = _facts(refused)
+    zero = _encode({"presencePenalty": 0, "frequencyPenalty": 0.0}, facts, policy)
+    assert zero == _encode({}, facts, policy)
+
+
 def test_packaged_facts_refuse_each_reviewed_model() -> None:
     facts = load_provider_facts()
     reviewed = facts["google"]["refusedControls"]

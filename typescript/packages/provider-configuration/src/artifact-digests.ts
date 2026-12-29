@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 
-import { canonicalJson, type JsonPrimitive, type JsonValue } from './canonical-json.js';
+import { canonicalJson, derivedOnce, type JsonPrimitive, type JsonValue } from './canonical-json.js';
 import { assertSecretFreeArtifact } from './secret-safety.js';
 import { countSecretScan, rememberScannedClean, scannedCleanKey, wasScannedClean } from './proof-cache.js';
 
 export function contentDigest(domain: string, value: JsonValue): `sha256:${string}` {
-  return contentDigestOfCanonicalJson(domain, canonicalJson(value));
+  return derivedOnce(value, `digest\0${domain}`, () => contentDigestOfCanonicalJson(domain, canonicalJson(value)));
 }
 
 /**
@@ -44,8 +44,10 @@ export function sealArtifact<T extends { readonly revisionInputs: RevisionInputs
 type SealedArtifact = { readonly contentDigest: string; readonly revision: string; readonly revisionInputs: RevisionInputs };
 
 export function assertArtifactDigest(domain: string, artifact: SealedArtifact): void {
-  const failure = artifactDigestFailure(domain, artifact);
-  if (failure !== undefined) throw failure;
+  derivedOnce(artifact, `seal\0${domain}`, () => {
+    const failure = artifactDigestFailure(domain, artifact);
+    if (failure !== undefined) throw failure;
+  });
 }
 
 /**

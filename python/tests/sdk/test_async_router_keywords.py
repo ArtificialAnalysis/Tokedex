@@ -13,6 +13,7 @@ from typing import Any, cast
 import httpx2
 import pytest
 from pydantic import BaseModel
+from tests.conftest import CallClock
 from tests.engine.support import omit_installed_router_rows
 
 from tokedex import run_tools, stream_tools
@@ -123,7 +124,7 @@ async def test_closed_router_rejects_calls_with_borrowed_open_client() -> None:
 
 @pytest.mark.parametrize("operation", ["run", "run_stream"])
 async def test_helper_resources_accept_shared_direct_call_controls(
-    operation: str, compiled_runtime: None
+    operation: str, compiled_runtime: None, call_clock: CallClock
 ) -> None:
     observed: list[Any] = []
 

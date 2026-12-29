@@ -194,7 +194,6 @@ function admissionRecordFromGatewayEntry(entry: object) {
 }
 
 const WORKER_MARKER = '{"aa_model_group_admissions":1';
-// eslint-disable-next-line no-control-regex
 const ANSI_ESCAPE = /\u001b\[[0-9;]*m/gu;
 
 /** The record a line of the Worker's output carries, if any. */

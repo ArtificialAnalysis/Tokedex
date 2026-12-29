@@ -38,6 +38,66 @@ fn body(value: &Value, wire: ConverseWire) -> Value {
     encode(value, wire).unwrap_or_else(|error| panic!("{error:?}"))
 }
 
+#[test]
+fn history_in_instructions_opens_the_conversation_and_is_refused_where_it_was_written() {
+    let turn = |signature: &str| {
+        json!([
+            {"type": "message", "role": "developer", "content": "Be brief."},
+            {"type": "message", "role": "user", "content": "Look it up."},
+            {"type": "reasoning", "assistantMessageId": "am_1", "summary": [],
+                "content": [{"type": "reasoning_text", "text": "Plan."}],
+                "providerState": [{"type": signature, "signature": "signed"}]},
+            {"type": "function_call", "assistantMessageId": "am_1", "callId": "call_1",
+                "callIdSource": "provider", "name": "lookup", "arguments": "{}"},
+            {"type": "function_call_output", "callId": "call_1", "output": "found"},
+        ])
+    };
+    let history = turn("bedrock.reasoning");
+    let apart = request(
+        json!("Go on."),
+        json!({"instructions": history, "tools": [tool()]}),
+    );
+    let mut items = history.as_array().unwrap().clone();
+    items.push(json!({"type": "message", "role": "user", "content": "Go on."}));
+    let joined = request(json!(items), json!({"tools": [tool()]}));
+    let sent = body(&apart, ConverseWire::default());
+    assert_eq!(sent, body(&joined, ConverseWire::default()));
+    assert_eq!(sent["system"], json!([{"text": "Be brief."}]));
+    assert_eq!(sent["messages"].as_array().unwrap().len(), 3);
+
+    let foreign = request(
+        json!("Go on."),
+        json!({"instructions": turn("anthropic.thinking"), "tools": [tool()]}),
+    );
+    let (report, _) = analyze(&foreign, FidelityPolicy::Strict, ConverseWire::default());
+    assert_eq!(report.fidelity, Fidelity::Unsupported);
+    assert_eq!(report.issues[0].path, "$.instructions[2].providerState");
+}
+
+#[test]
+fn a_call_the_model_made_itself_loses_nothing_and_one_a_program_made_is_refused() {
+    let called = |caller: Value| {
+        request(
+            json!([
+                {"type": "message", "role": "user", "content": "Look it up."},
+                {"type": "function_call", "assistantMessageId": "am_1", "callId": "call_1",
+                    "callIdSource": "provider", "name": "lookup", "arguments": "{}", "caller": caller},
+                {"type": "function_call_output", "callId": "call_1", "output": "found", "caller": caller},
+            ]),
+            json!({"tools": [tool()]}),
+        )
+    };
+    let direct = called(json!({"type": "direct"}));
+    for policy in POLICIES {
+        let (report, _) = analyze(&direct, policy, ConverseWire::default());
+        assert_ne!(report.fidelity, Fidelity::Unsupported, "{report:?}");
+    }
+    body(&direct, ConverseWire::default());
+    let program = called(json!({"type": "program", "callerId": "prog_1"}));
+    refused(&program, "$.input[1]");
+    refused(&program, "$.input[2].caller");
+}
+
 // Refused at both fidelities, with the issue at `path`.
 #[track_caller]
 fn refused_with(value: &Value, path: &str, wire: ConverseWire) {
@@ -166,15 +226,17 @@ fn refuses_every_control_converse_has_no_carrier_for_at_both_fidelities_with_a_r
         refused(&request(json!("hi"), extra), path);
     }
     // Asking for encrypted reasoning asks for nothing: Converse returns its signatures.
-    let (report, _) = analyze(
-        &request(
-            json!("hi"),
-            json!({"include": ["reasoning.encrypted_content"]}),
-        ),
-        FidelityPolicy::Strict,
-        ConverseWire::default(),
-    );
-    assert_eq!(report.fidelity, Fidelity::Native);
+    for nothing in [
+        json!({"include": ["reasoning.encrypted_content"]}),
+        json!({"logprobs": {"enabled": false}}),
+    ] {
+        let (report, _) = analyze(
+            &request(json!("hi"), nothing),
+            FidelityPolicy::Strict,
+            ConverseWire::default(),
+        );
+        assert_eq!(report.fidelity, Fidelity::Native);
+    }
 }
 
 #[test]
@@ -495,6 +557,29 @@ fn refuses_tool_choice_none_with_or_without_tools_and_tool_history_without_tools
 }
 
 #[test]
+fn refuses_a_call_or_result_that_names_a_program_and_serves_the_models_own() {
+    let turn = |called: Option<&Value>, answered: Option<&Value>| {
+        let mut call = json!({"type": "function_call", "assistantMessageId": "a1", "callId": "c1", "callIdSource": "provider", "name": "lookup", "arguments": "{}"});
+        let mut output = json!({"type": "function_call_output", "callId": "c1", "output": "found"});
+        for (item, caller) in [(&mut call, called), (&mut output, answered)] {
+            if let Some(caller) = caller {
+                item["caller"] = caller.clone();
+            }
+        }
+        let user = json!({"type": "message", "role": "user", "content": "Hi"});
+        request(json!([user, call, output]), json!({"tools": [tool()]}))
+    };
+    let program = json!({"type": "program", "callerId": "prog_1"});
+    refused(&turn(Some(&program), None), "$.input[1]");
+    refused(&turn(None, Some(&program)), "$.input[2].caller");
+    let direct = json!({"type": "direct"});
+    assert_eq!(
+        body(&turn(Some(&direct), Some(&direct)), NAMED),
+        body(&turn(None, None), NAMED)
+    );
+}
+
+#[test]
 fn sends_a_tool_result_status_only_for_an_error_and_only_where_the_model_takes_it() {
     let history = |is_error: Option<Value>| {
         let mut output =
@@ -652,27 +737,6 @@ fn refuses_images_in_a_tool_result() {
             json!({"tools": [tool()]}),
         ),
         "$.input[2].output[0]",
-    );
-}
-
-#[test]
-fn refuses_a_named_system_message_in_instructions_as_in_input() {
-    refused(
-        &request(
-            json!("hi"),
-            json!({"instructions": [{"type": "message", "role": "system", "content": "Be brief.", "name": "ops"}]}),
-        ),
-        "$.instructions[0].name",
-    );
-    refused(
-        &request(
-            json!([
-                {"type": "message", "role": "system", "content": "Be brief.", "name": "ops"},
-                {"type": "message", "role": "user", "content": "hi"}
-            ]),
-            json!({}),
-        ),
-        "$.input[0].name",
     );
 }
 

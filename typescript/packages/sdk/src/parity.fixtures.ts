@@ -10,6 +10,7 @@ import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { Ajv2020 } from 'ajv/dist/2020.js';
+import { deepFreeze } from '@tokedex/provider-runtime-assets/trusted-composition';
 
 export const REPOSITORY_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 export const CORPUS_ROOT = join(REPOSITORY_ROOT, 'conformance/parity');
@@ -101,6 +102,7 @@ export interface ParityCase {
   readonly credentials: Record<string, string>;
   /** Embedded Router options. */
   readonly router?: {
+    readonly nowMs?: number;
     readonly ownerKey?: string;
     readonly batch?: { readonly receiptSecret?: string; readonly xiaomiBatchOrigin?: string };
     /** Native endpoints declared to the Router beside its authority (`RouterOptions.customModels`). */
@@ -242,6 +244,8 @@ export const sha256 = (bytes: string | Uint8Array): string => createHash('sha256
  */
 export interface AuthorityFile {
   readonly schemaVersion: 'parity-authorities.v1';
+  /** sha256 of the installed catalogue files the authorities were taken from. */
+  readonly catalogue: Record<string, string>;
   readonly shared: Record<string, Json>;
   readonly authorities: Record<string, Json>;
 }
@@ -249,7 +253,7 @@ export interface AuthorityFile {
 const SHARED_MIN_LENGTH = 256;
 
 /** The `authorities.v1.json` text for these authorities: one line per shared subtree and per authority. */
-export function packAuthorities(authorities: ReadonlyMap<string, unknown>): string {
+export function packAuthorities(authorities: ReadonlyMap<string, unknown>, catalogue: AuthorityFile['catalogue']): string {
   const counts = new Map<string, number>();
   const count = (node: unknown, root: boolean): void => {
     if (node === null || typeof node !== 'object') return;
@@ -292,7 +296,7 @@ export function packAuthorities(authorities: ReadonlyMap<string, unknown>): stri
   };
   const entries = (rows: readonly (readonly [string, Json])[]): string => rows.map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(',\n');
   const kept = [...shared].filter(([key]) => references.get(key)! > 1).sort(([left], [right]) => codePointOrder(left, right)).map(([key, body]) => [key, inline(body)] as const);
-  const text = `{\n  "schemaVersion": "parity-authorities.v1",\n  "shared": {\n${entries(kept)}\n  },\n  "authorities": {\n${entries(packed.map(([name, authority]) => [name, inline(authority)]))}\n  }\n}\n`;
+  const text = `{\n  "schemaVersion": "parity-authorities.v1",\n  "catalogue": {\n${entries(Object.entries(catalogue))}\n  },\n  "shared": {\n${entries(kept)}\n  },\n  "authorities": {\n${entries(packed.map(([name, authority]) => [name, inline(authority)]))}\n  }\n}\n`;
   const file = JSON.parse(text) as AuthorityFile;
   for (const [name, authority] of authorities) {
     if (JSON.stringify(expandShared(file.authorities[name]!, file.shared)) !== JSON.stringify(authority)) throw new Error(`authority ${name} does not expand to itself`);
@@ -377,7 +381,6 @@ export function driverFileOfTestFile(testFileUrl: string, prefix: string): Drive
 export const casePath = (id: string): string => join(CORPUS_ROOT, 'cases', `${id}.json`);
 export const goldenPath = (id: string): string => join(CORPUS_ROOT, 'goldens', `${id}.json`);
 export const AUTHORITIES_PATH = join(CORPUS_ROOT, 'authorities.v1.json');
-export const MANIFEST_PATH = join(CORPUS_ROOT, 'manifest.v1.json');
 
 /** Every `.json` under a corpus directory, as ids relative to it. */
 export function corpusIds(directory: 'cases' | 'goldens'): string[] {
@@ -395,25 +398,11 @@ export function corpusIds(directory: 'cases' | 'goldens'): string[] {
   return ids.sort(codePointOrder);
 }
 
-export interface Manifest {
-  readonly schemaVersion: 'parity-manifest.v1';
-  /** sha256 of the installed catalogue files the cases and authorities were derived from. */
-  readonly catalogue: Record<string, string>;
-  /** sha256 of operations.v1.json and normalize.v1.json. */
-  readonly contract: Record<string, string>;
-  /** sha256 of each case file. */
-  readonly cases: Record<string, string>;
-  /** sha256 of `authorities.v1.json`. */
-  readonly authorities: string;
-}
-
-/** The installed catalogue files every SDK and the gateway serve. A change to them makes the corpus stale. */
+/** The installed catalogue files every SDK and the gateway serve. A change to them makes the authorities stale. */
 export const CATALOGUE_FILES = [
   'typescript/catalogue/production/expected/compiled.v1.json',
   'typescript/catalogue/sdk-runtime/runtime.v1.json',
 ] as const;
-
-export const CONTRACT_FILES = ['conformance/parity/operations.v1.json', 'conformance/parity/normalize.v1.json', 'conformance/parity/normalize/vectors.v1.json'] as const;
 
 export const fileDigest = (repositoryPath: string): string => sha256(readFileSync(join(REPOSITORY_ROOT, repositoryPath)));
 
@@ -425,35 +414,31 @@ export function loadCase(id: string): { readonly kase: ParityCase; readonly dige
 export const loadGolden = (id: string): ParityGolden => readJson(goldenPath(id));
 
 let authorityFile: AuthorityFile | undefined;
+const readAuthorities = (): AuthorityFile => (authorityFile ??= readJson<AuthorityFile>(AUTHORITIES_PATH));
 const authorities = new Map<string, unknown>();
 export function loadAuthority(name: string): unknown {
   if (!authorities.has(name)) {
-    authorityFile ??= readJson<AuthorityFile>(AUTHORITIES_PATH);
+    const authorityFile = readAuthorities();
     const packed = authorityFile.authorities[name];
     if (packed === undefined) throw new Error(`authorities.v1.json has no authority ${name}`);
-    authorities.set(name, expandShared(packed, authorityFile.shared));
+    // Routers own their mutable state. Give each the same immutable input.
+    authorities.set(name, deepFreeze(expandShared(packed, authorityFile.shared)));
   }
-  return structuredClone(authorities.get(name));
+  return authorities.get(name);
 }
 
 /**
- * Refuse a corpus whose cases, authorities or contract changed, or whose
- * catalogue moved, since the gateway reference last wrote the goldens.
+ * Refuse a corpus with a golden that was not written from the case file beside
+ * it, or with authorities that were not taken from the installed catalogue.
  */
-export function checkManifest(): Manifest {
-  const manifest = readJson<Manifest>(MANIFEST_PATH);
-  const stale: string[] = [];
-  for (const [path, digest] of Object.entries(manifest.catalogue)) if (fileDigest(path) !== digest) stale.push(path);
-  for (const [path, digest] of Object.entries(manifest.contract)) if (fileDigest(path) !== digest) stale.push(path);
-  const listed = Object.keys(manifest.cases).sort(codePointOrder);
-  const present = corpusIds('cases');
-  if (listed.join('\n') !== present.join('\n')) stale.push('the set of case files');
-  for (const id of present) if (manifest.cases[id] !== undefined && sha256(readFileSync(casePath(id))) !== manifest.cases[id]) stale.push(`cases/${id}.json`);
-  if (sha256(readFileSync(AUTHORITIES_PATH)) !== manifest.authorities) stale.push('authorities.v1.json');
+export function checkCorpus(): void {
+  const stale = Object.entries(readAuthorities().catalogue).filter(([path, digest]) => fileDigest(path) !== digest).map(([path]) => path);
+  const cases = corpusIds('cases');
+  if (cases.join('\n') !== corpusIds('goldens').join('\n')) stale.push('the set of case files');
+  for (const id of cases) if (existsSync(goldenPath(id)) && loadGolden(id).caseDigest !== loadCase(id).digest) stale.push(`cases/${id}.json`);
   if (stale.length > 0) {
-    throw new Error(`The parity corpus is stale (${stale.join(', ')}). Regenerate it (catalogue:generate does this too): pnpm -C typescript exec vitest run --update --project parity:gateway`);
+    throw new Error(`The parity corpus is stale (${stale.join(', ')}). Regenerate it: pnpm -C typescript exec vitest run --update --project parity:gateway`);
   }
-  return manifest;
 }
 
 // ── Normalisation ────────────────────────────────────────────────────────────
@@ -617,13 +602,13 @@ export async function replayResponse(exchange: UpstreamExchange, signal?: AbortS
   if (exchange.wallDelayMs !== undefined) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, exchange.wallDelayMs);
   if (exchange.delayMs !== undefined) await abortableDelay(exchange.delayMs, signal);
   const headers = new Headers(exchange.headers);
-  if (exchange.base64 !== undefined) return new Response(Buffer.from(exchange.base64, 'base64'), { status: exchange.status ?? 200, headers });
+  if (exchange.base64 !== undefined && exchange.disconnectAtByte === undefined) return new Response(Buffer.from(exchange.base64, 'base64'), { status: exchange.status ?? 200, headers });
   if (exchange.json !== undefined) {
     headers.set('content-type', 'application/json');
     return new Response(JSON.stringify(exchange.json), { status: exchange.status ?? 200, headers });
   }
   if (!headers.has('content-type')) headers.set('content-type', 'text/event-stream');
-  const bytes = new TextEncoder().encode(exchange.text ?? '');
+  const bytes = exchange.base64 === undefined ? new TextEncoder().encode(exchange.text ?? '') : Buffer.from(exchange.base64, 'base64');
   const boundary = exchange.disconnectAtByte ?? exchange.stallAtByte;
   let offset = 0;
   let stalled = boundary === undefined;
@@ -718,6 +703,10 @@ export function nativeCallIds(operationId: string, result: unknown): string[] {
   } else if (operationId.startsWith('messages')) {
     if (operationId.endsWith('.stream')) ids.push(...(value as { type: string; content_block?: { type: string; id: string } }[]).filter((event) => event.type === 'content_block_start' && event.content_block?.type === 'tool_use').map((event) => event.content_block!.id));
     else ids.push(...((value as { content?: { type: string; id: string }[] }).content ?? []).filter((block) => block.type === 'tool_use').map((block) => block.id));
+  }
+  if (operationId.startsWith('responses.')) {
+    if (operationId.endsWith('.stream')) ids.push(...(value as { item?: { call_id?: string } }[]).map((event) => event.item?.call_id));
+    else ids.push(...((value as { output?: { call_id?: string }[] }).output ?? []).map((item) => item.call_id));
   }
   return [...new Set(ids.filter((id): id is string => typeof id === 'string' && id !== ''))];
 }

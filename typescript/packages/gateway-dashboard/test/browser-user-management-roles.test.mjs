@@ -23,35 +23,23 @@
 // page offers once what it read changes under it: a workspace whose read is
 // refused when it is opened again, and a developer and an organisation Admin
 // made viewers while their page is open.
-// Opt-in like the other browser suites, against a DISPOSABLE, FRESH gateway:
-// it creates three workspaces, nine people by invite, and keys.
-//
-//   TOKEDEX_TEST_URL             the fresh gateway
-//   TOKEDEX_TEST_MASTER_KEY      its master key
-//   TOKEDEX_TEST_SCREENSHOTS     a directory for screenshots, optional
-//   TOKEDEX_TEST_CHROMIUM        a Chromium or Chrome binary, optional
+// Each test writes to a gateway of its own, seeded with two workspaces, the
+// people its cases sign in as, and a key of each kind.
 
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { test as playwrightTest } from './node-test-context.mjs';
-import { chromium } from 'playwright';
-import { ROUTER_PREFIX } from '../dist/model-choice.js';
+import { expect, seeded, test as isolatedTest } from './node-test-context.mjs';
+import { startCatalogueRecoveryServer } from '../../gateway/src/runtime/catalogue-recovery.ts';
+import { ROUTER_PREFIX } from '../src/model-choice.ts';
 import { syntheticCatalogueReport } from '../src/catalogue-report.fixtures.ts';
-import { detectUserManagement, openPage, signInWithKey, signInWithPassword } from './user-management-harness.mjs';
+import { settled } from './settled.mjs';
+import { asPage, createFirstOwner, literally, masterKeyApi, openPage, signInWithKey, signInWithPassword } from './user-management-harness.mjs';
 import { assertReadOnlyUserDrawer } from './read-only-user-drawer.mjs';
 
-const base = process.env.TOKEDEX_TEST_URL_ROLES;
-if (!base) throw new Error('TOKEDEX_TEST_URL_ROLES is unset: run this suite with Playwright (playwright.config.mjs), which starts the disposable, fresh gateway');
-const key = process.env.TOKEDEX_TEST_MASTER_KEY;
-if (!key) throw new Error('Set TOKEDEX_TEST_MASTER_KEY to its master key');
 const shots = process.env.TOKEDEX_TEST_SCREENSHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 
-const config = await detectUserManagement(base);
-const test = config === null ? playwrightTest.skip : playwrightTest;
-// The cases build on each other: after a failure the rest do not run.
-playwrightTest.describe.configure({ mode: 'serial' });
-
+const OPERATOR = { name: 'Test operator', email: 'operator@roles.example', password: 'maple thistle canoe whistle' };
 const VIEWER = { name: 'Olu Viewer', email: 'olu@roles.example', password: 'amber thistle canoe whistle' };
 const WORKSPACE_ADMIN = { name: 'Tariq Admin', email: 'tariq@roles.example', password: 'granite poppy lantern ferry' };
 const DEVELOPER = { name: 'Dana Developer', email: 'dana@roles.example', password: 'willow copper basin echo' };
@@ -62,67 +50,18 @@ const LEAVER = { name: 'Lee Leaver', email: 'lee@roles.example', password: 'tund
 const DEMOTED_DEVELOPER = { name: 'Remy Developer', email: 'remy@roles.example', password: 'lagoon ember walnut prism' };
 const DEMOTED_ADMIN = { name: 'Nia Admin', email: 'nia@roles.example', password: 'juniper flint marble kite' };
 
-const origin = new URL(base).origin;
+// The test's own gateway and browser, and what the gateway is seeded with.
+let base;
+let origin;
 let browser;
 let atlas;
 let beta;
-const people = {};
+let people;
 let adminKey;
 let serviceKey;
-
-/** A master-key session, as the sign-in card exchanges one: some routes (invites) take no bearer. */
-let session;
-async function masterSession() {
-  const exchanged = await fetch(new URL('/auth/v1/session', base), { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify({ credential: key }) });
-  if (!exchanged.ok) throw new Error(`the master key was not exchanged for a session: HTTP ${exchanged.status} ${await exchanged.text()}`);
-  const cookie = exchanged.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ');
-  const me = await (await fetch(new URL('/control/v1/me', base), { headers: { cookie } })).json();
-  return { cookie, csrf: me.csrfToken };
-}
-
-/** The control API as the master key's session. */
-async function control(method, path, body) {
-  const response = await fetch(new URL(path, base), {
-    method,
-    headers: { cookie: session.cookie, 'X-TOKEDEX-CSRF': session.csrf, 'content-type': 'application/json', origin },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${method} ${path}: HTTP ${response.status} ${text}`);
-  return text === '' ? {} : JSON.parse(text);
-}
-
-/** An invite to `target`, accepted with a password; the new person's id. */
-async function invited(person, target) {
-  const invite = await control('POST', '/control/v1/invites', { email: person.email, target });
-  const token = String(invite.url).slice(String(invite.url).indexOf('#invite=') + '#invite='.length);
-  const accepted = await fetch(new URL('/auth/v1/invites/accept', base), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', origin },
-    body: JSON.stringify({ token, displayName: person.name, password: person.password }),
-  });
-  if (!accepted.ok) throw new Error(`accepting ${person.email}: HTTP ${accepted.status} ${await accepted.text()}`);
-  // The person an invite makes takes its id.
-  return `usr_${String(invite.id).slice('inv_'.length)}`;
-}
-
-/** A control call from the signed-in page, as the dashboard makes it: its session and CSRF token. */
-async function asPage(page, method, path, body) {
-  return page.evaluate(
-    async ({ method, path, body }) => {
-      const me = await (await fetch('/control/v1/me', { credentials: 'same-origin' })).json();
-      const response = await fetch(path, {
-        method,
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json', 'X-TOKEDEX-CSRF': me.csrfToken },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
-      const text = await response.text();
-      return { status: response.status, body: text === '' ? {} : JSON.parse(text) };
-    },
-    { method, path, body },
-  );
-}
+/** The control API and accepted invites, as the master key's session. */
+let control;
+let invited;
 
 /** Which of these buttons a drawer offers. */
 async function offered(drawer, names) {
@@ -153,6 +92,7 @@ async function tokenPresets(page) {
   await page.goto(`${base}/account/?tab=tokens`);
   const create = page.getByRole('button', { name: 'Create access token' });
   await create.or(page.getByText(NONE_FITS)).or(page.getByText(NO_ORG_ROLE)).first().waitFor();
+  await settled(page);
   if ((await create.count()) === 0) return { reason: (await page.getByText(NONE_FITS).count()) > 0 ? NONE_FITS : NO_ORG_ROLE };
   await create.click();
   const presets = page.getByRole('dialog', { name: 'Create an access token' }).getByRole('group', { name: 'What it can do' });
@@ -198,14 +138,12 @@ async function callOfClick(page, pathname, click) {
   return { status: response.status(), sent: response.request().postDataJSON(), reply: await response.json() };
 }
 
-playwrightTest.beforeAll(async () => {
-  if (config === null) return;
-  browser = await chromium.launch({ executablePath: process.env.TOKEDEX_TEST_CHROMIUM });
-  session = await masterSession();
-  await control('POST', '/control/v1/profile', { displayName: 'Test operator', email: 'operator@roles.example', password: 'maple thistle canoe whistle' });
-  session = await masterSession();
-  atlas = (await control('POST', '/control/v1/workspaces', { name: 'Atlas', purpose: 'project' })).id;
-  beta = (await control('POST', '/control/v1/workspaces', { name: 'Beta', purpose: 'project' })).id;
+const test = seeded(isolatedTest, async (gateway) => {
+  const people = {};
+  await createFirstOwner(gateway, OPERATOR);
+  const { control, invited } = await masterKeyApi(gateway);
+  const atlas = (await control('POST', '/control/v1/workspaces', { name: 'Atlas', purpose: 'project' })).id;
+  const beta = (await control('POST', '/control/v1/workspaces', { name: 'Beta', purpose: 'project' })).id;
   people.viewer = await invited(VIEWER, { role: 'viewer' });
   people.admin = await invited(WORKSPACE_ADMIN, { workspaceId: atlas, role: 'admin' });
   people.developer = await invited(DEVELOPER, { workspaceId: atlas, role: 'developer' });
@@ -220,12 +158,16 @@ playwrightTest.beforeAll(async () => {
   await control('PUT', `/control/v1/users/${people.twoPlaces}/role-assignments`, {
     assignments: [{ role: 'workspace_developer', scope: { workspaceId: atlas } }, { role: 'workspace_developer', scope: { workspaceId: beta } }],
   });
-  adminKey = (await control('POST', '/control/v1/management-keys', { name: 'ci-admin', preset: 'admin', owner: { kind: 'none', userId: null, workspaceId: null } })).id;
-  serviceKey = (await control('POST', '/control/v1/inference-keys', { name: 'atlas-app', allowedModels: null, owner: { kind: 'service', workspaceId: atlas } })).id;
+  const adminKey = (await control('POST', '/control/v1/management-keys', { name: 'ci-admin', preset: 'admin', owner: { kind: 'none', userId: null, workspaceId: null } })).id;
+  const serviceKey = (await control('POST', '/control/v1/inference-keys', { name: 'atlas-app', allowedModels: null, owner: { kind: 'service', workspaceId: atlas } })).id;
+  return { atlas, beta, people, adminKey, serviceKey };
 });
-
-playwrightTest.afterAll(async () => {
-  await browser?.close();
+test.beforeEach(async ({ gateway, browser: launched }) => {
+  ({ base } = gateway);
+  ({ atlas, beta, people, adminKey, serviceKey } = gateway.seeded);
+  origin = new URL(base).origin;
+  browser = launched;
+  ({ control, invited } = await masterKeyApi(gateway));
 });
 
 const LIFECYCLE = ['Rotate', 'Disable', 'Enable', 'Revoke', 'Save'];
@@ -262,13 +204,12 @@ test('an organisation Viewer is offered no All workspaces, and no admin-key crea
   await page.waitForURL((url) => url.searchParams.get('ws') === 'ws_default');
   await page.getByRole('heading', { name: 'Admin keys of Default', exact: true }).waitFor();
   await page.locator('.sb-scope').getByRole('button', { name: 'Workspace: Default', exact: true }).click();
-  const choices = await page.getByRole('menu', { name: 'Choose a workspace' }).locator('.scope-item-name').allInnerTexts();
+  await expect.poll(async () => (await page.getByRole('menu', { name: 'Choose a workspace' }).locator('.scope-item-name').allInnerTexts()).sort(), 'each workspace, and not All workspaces').toEqual(['Atlas', 'Beta', 'Default']);
   await page.keyboard.press('Escape');
-  assert.deepEqual(choices.sort(), ['Atlas', 'Beta', 'Default'], 'each workspace, and not All workspaces');
   // The organisation's admin key, opened by its address.
   await page.goto(`${base}/api-keys/?ws=ws_default&tab=admin&key=${adminKey}&type=management`);
   await page.getByRole('heading', { name: 'Admin keys of Default', exact: true }).waitFor();
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   const create = await page.getByRole('button', { name: 'Create admin key' }).count();
   const drawer = page.getByRole('dialog', { name: 'ci-admin' });
   await drawer.getByText('Held by', { exact: true }).waitFor();
@@ -304,7 +245,7 @@ test('an organisation Viewer is offered no key creation on the API keys page', a
   const apiKey = await page.getByRole('button', { name: 'Create key', exact: true }).count();
   await page.getByRole('tab', { name: 'Admin keys' }).click();
   await page.getByRole('table', { name: 'Admin keys of Atlas' }).waitFor();
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   const adminKey = await page.getByRole('button', { name: 'Create admin key' }).count();
   await shot(page, 'roles-06-viewer-api-keys-page');
 
@@ -328,14 +269,13 @@ test('a Workspace Admin creates an API key of their own in their workspace, and 
   const drawer = page.getByRole('dialog', { name: 'Create a key in Atlas' });
   await drawer.getByRole('radio', { name: /^You \(personal\)/ }).waitFor();
   await drawer.getByLabel('Name', { exact: true }).fill('tariq-laptop');
-  const own = await drawer.getByRole('radio', { name: /^You \(personal\)/ }).isChecked();
+  await expect(drawer.getByRole('radio', { name: /^You \(personal\)/ }), 'their own key is where the drawer starts').toBeChecked();
   // A key offered to someone, or one in the Default workspace, which they do not run, is not theirs to make.
   const offer = await asPage(page, 'POST', '/control/v1/inference-keys', { name: 'for-dana', allowedModels: null, owner: { kind: 'personal', userId: people.developer, workspaceId: null }, secretless: true });
   assert.equal(offer.status, 403, `the gateway refuses them an offer to Dana: ${JSON.stringify(offer.body)}`);
   await shot(page, 'roles-07-workspace-admin-create-api-key');
   const created = await statusOfClick(page, /^\/control\/v1\/inference-keys$/, () => drawer.getByRole('button', { name: 'Create key' }).click());
   assert.equal(created, 201, 'the drawer sends a key the gateway mints: their own, in Atlas');
-  assert.equal(own, true, 'their own key is where the drawer starts');
   await page.getByRole('alertdialog', { name: 'Save your new key' }).waitFor();
   const mine = (await control('GET', `/control/v1/inference-keys?workspaceId=${atlas}&limit=100`)).data.find((entry) => entry.name === 'tariq-laptop');
   assert.deepEqual(mine?.owner, { kind: 'personal', userId: people.admin, workspaceId: atlas });
@@ -346,10 +286,9 @@ test('a Workspace Admin creates an API key of their own in their workspace, and 
   await fresh.goto(`${base}/api-keys/?ws=all&tab=admin`);
   await fresh.waitForURL((url) => url.searchParams.get('ws') === atlas);
   await fresh.getByRole('table', { name: 'Admin keys of Atlas' }).waitFor();
-  const orgList = await fresh.getByRole('table', { name: 'Admin keys', exact: true }).count();
+  await expect(fresh.getByRole('table', { name: 'Admin keys', exact: true }), 'a workspace admin is shown no organisation admin keys to create').toHaveCount(0);
   const refused = await asPage(fresh, 'POST', '/control/v1/management-keys', { name: 'org-admin', preset: 'viewer' });
   assert.equal(refused.status, 403, `an organisation admin key is not theirs to mint: ${JSON.stringify(refused.body)}`);
-  assert.equal(orgList, 0, 'a workspace admin is shown no organisation admin keys to create');
 });
 
 test('an organisation Admin\'s key in the Default workspace is their own or the workspace\'s, and the gateway refuses an offer to someone who holds no key there', async ({ t }) => {
@@ -407,12 +346,12 @@ test('the quick start makes a developer in two workspaces their key in the one c
   await card.getByRole('heading', { name: 'Quick start' }).waitFor();
   // Credentials are an administrator's to see, but the models the gateway can call show that a provider is connected: the step is ticked.
   await card.getByText('A provider is connected:', { exact: false }).waitFor();
-  assert.equal(await card.locator('li.checklist-step').first().getAttribute('class'), 'checklist-step done');
+  await expect(card.locator('li.checklist-step').first()).toHaveAttribute('class', 'checklist-step done');
   const createKey = card.getByRole('button', { name: 'Create API key' });
   const trigger = page.locator('.sb-scope').getByRole('button', { name: /^Workspace: / });
   await trigger.click();
   const menu = page.getByRole('menu', { name: 'Choose a workspace' });
-  assert.deepEqual((await menu.locator('.scope-item-name').allInnerTexts()).sort(), ['Atlas', 'Beta'], 'never sent to Default');
+  await expect(async () => assert.deepEqual((await menu.locator('.scope-item-name').allInnerTexts()).sort(), ['Atlas', 'Beta'], 'never sent to Default')).toPass();
   await menu.getByRole('menuitemradio').filter({ has: page.locator('.scope-item-name').getByText('Beta', { exact: true }) }).click();
   await page.waitForURL((url) => url.searchParams.get('ws') === beta);
   await page.getByRole('button', { name: 'Workspace: Beta', exact: true }).waitFor();
@@ -420,13 +359,13 @@ test('the quick start makes a developer in two workspaces their key in the one c
   assert.deepEqual([minted.status, minted.sent.owner, minted.sent.tags], [201, { kind: 'personal', userId: people.twoPlaces, workspaceId: beta }, ['quick-start']]);
   await card.locator('.quick-start-command pre').waitFor();
   await card.getByRole('button', { name: 'Show key' }).click();
-  assert.ok((await card.locator('.quick-start-command pre').textContent()).includes(minted.reply.token));
+  await expect.poll(() => card.locator('.quick-start-command pre').textContent()).toContain(minted.reply.token);
   await trigger.click();
   await menu.getByRole('menuitemradio').filter({ has: page.locator('.scope-item-name').getByText('Atlas', { exact: true }) }).click();
   await page.getByRole('button', { name: 'Workspace: Atlas', exact: true }).waitFor();
   await card.getByRole('button', { name: 'Copy template' }).waitFor();
-  assert.ok(!(await card.textContent()).includes(minted.reply.token));
-  assert.equal(await card.getByRole('button', { name: 'Show key' }).count(), 0);
+  await expect.poll(() => card.textContent()).not.toContain(minted.reply.token);
+  await expect(card.getByRole('button', { name: 'Show key' })).toHaveCount(0);
 });
 
 test('a member with no role in a workspace, and someone with no org role, are offered no access token', async ({ t }) => {
@@ -447,6 +386,31 @@ test('a member with no role in a workspace, and someone with no org role, are of
   assert.deepEqual(boPresets, { reason: NO_ORG_ROLE }, 'no Create access token without an org role, and why');
 });
 
+test('someone with no org role is given that reason alone, even when the page reads what tokens can carry before who they are', async ({ t }) => {
+  const page = await openPage(t, browser, base);
+  await signInWithPassword(page, base, TWO_PLACES.email, TWO_PLACES.password);
+  await page.addInitScript((noneFits) => {
+    new MutationObserver(() => {
+      if (document.body?.innerText.includes(noneFits)) window.toldNoneFits = true;
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  }, NONE_FITS);
+  let identify;
+  const identified = new Promise((resolve) => { identify = resolve; });
+  await page.route((url) => url.pathname === '/control/v1/me', async (route) => {
+    await identified;
+    await route.fallback();
+  });
+  const permissions = responseTo(page, '/control/v1/permissions');
+  await page.goto(`${base}/account/?tab=tokens`);
+  await page.getByText('You have no access tokens', { exact: true }).waitFor();
+  await (await permissions).finished();
+  // Everything but who they are, which is held back, is read and drawn.
+  await settled(page, 1);
+  identify();
+  await page.getByText(NO_ORG_ROLE).waitFor();
+  await expect.poll(() => page.evaluate(() => window.toldNoneFits ?? false), 'they were told they hold nothing a token can carry').toBe(false);
+});
+
 /** The sidebar's Gateway group: its links, in order. */
 async function gatewayEntries(page) {
   const group = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('group', { name: 'Gateway', exact: true });
@@ -465,23 +429,19 @@ test('a Developer sees the Providers their workspace can use, read-only, and non
   const table = page.getByRole('table', { name: 'Providers in Atlas', exact: true });
   await table.waitFor();
   await shot(page, 'roles-providers-read-only');
-  assert.deepEqual(await table.getByRole('columnheader').allTextContents(), ['Provider', 'In Atlas', 'Models']);
+  await expect.poll(() => table.getByRole('columnheader').allTextContents()).toEqual(['Provider', 'In Atlas', 'Models']);
   const providersPage = page.locator('#page-providers');
-  const text = await providersPage.innerText();
-  assert.doesNotMatch(text, /\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/, 'no env-var name');
-  assert.doesNotMatch(text, /Stored in the gateway|From the environment|set in the environment/, 'no credential source');
-  for (const name of ['+ Add key', 'Remove', 'Manage access']) assert.equal(await providersPage.getByRole('button', { name, exact: true }).count(), 0, `no ${name}`);
-  assert.equal(await providersPage.getByRole('link', { name: 'Get key' }).count(), 0, 'no Get key');
-  assert.equal(await providersPage.locator('.explainer').count(), 0, 'no credentials explainer');
+  await expect(providersPage, 'no env-var name').not.toHaveText(/\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/, { useInnerText: true });
+  await expect(providersPage, 'no credential source').not.toHaveText(/Stored in the gateway|From the environment|set in the environment/, { useInnerText: true });
+  for (const name of ['+ Add key', 'Remove', 'Manage access']) await expect(providersPage.getByRole('button', { name, exact: true }), `no ${name}`).toHaveCount(0);
+  await expect(providersPage.getByRole('link', { name: 'Get key' }), 'no Get key').toHaveCount(0);
+  await expect(providersPage.locator('.explainer'), 'no credentials explainer').toHaveCount(0);
   // What the page leaves out is what the gateway refuses them.
   const bindings = await asPage(page, 'GET', '/control/keys');
   assert.equal(bindings.status, 403, `the gateway refuses the developer the credential bindings: ${JSON.stringify(bindings.body)}`);
   // Each model count opens Models in Atlas, filtered to that provider.
-  const counts = table.getByRole('link');
-  if ((await counts.count()) > 0) {
-    await counts.first().click();
-    await page.waitForURL((url) => url.pathname === '/models/' && url.searchParams.get('ws') === atlas && url.searchParams.has('provider'));
-  }
+  await table.getByRole('link').first().click();
+  await page.waitForURL((url) => url.pathname === '/models/' && url.searchParams.get('ws') === atlas && url.searchParams.has('provider'));
 });
 
 test('a Developer\'s Models page loads with what Atlas can call, and offers nothing to add or change', async ({ t }) => {
@@ -493,24 +453,21 @@ test('a Developer\'s Models page loads with what Atlas can call, and offers noth
   await models.getByRole('columnheader', { name: 'In Atlas', exact: true }).waitFor();
   // What each model Atlas's keys can call costs there, though a Developer may not read the price list.
   await models.getByRole('columnheader', { name: 'Price per 1M tokens', exact: true }).waitFor();
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   await shot(page, 'roles-models-read-only');
   const modelsPage = page.locator('#page-models');
-  assert.equal(await modelsPage.getByRole('alert').count(), 0, `no error: ${await modelsPage.getByRole('alert').allInnerTexts()}`);
-  assert.match(await modelsPage.locator('.page-head').innerText(), /The models Atlas’s keys can call\. An administrator sets providers and routing\./);
-  assert.equal(await modelsPage.getByRole('button', { name: '+ Add model', exact: true }).count(), 0, 'no Add model');
-  assert.equal(await modelsPage.getByRole('tab', { name: 'Routing', exact: true }).count(), 0, 'no Routing tab');
+  await expect(modelsPage.getByRole('alert'), 'no error').toHaveCount(0);
+  await expect(modelsPage.locator('.page-head')).toHaveText(/The models Atlas’s keys can call\. An administrator sets providers and routing\./, { useInnerText: true });
+  await expect(modelsPage.getByRole('button', { name: '+ Add model', exact: true }), 'no Add model').toHaveCount(0);
+  await expect(modelsPage.getByRole('tab', { name: 'Routing', exact: true }), 'no Routing tab').toHaveCount(0);
   // A model's details offer its ID and the Playground, and no change.
-  const first = models.locator('tbody .models-name').first();
-  if ((await first.count()) > 0) {
-    await first.click();
-    const drawer = page.getByRole('dialog', { name: 'Model details', exact: true });
-    await drawer.waitFor();
-    assert.equal(await drawer.getByRole('button', { name: 'Copy model ID' }).count(), 1);
-    assert.deepEqual(await offered(drawer, ['Edit router', 'Delete custom model']), []);
-    assert.equal(await drawer.getByRole('button', { name: /^(Change routing|Rename) / }).count(), 0, 'no Change routing or Rename');
-    assert.equal(await drawer.getByRole('checkbox').count(), 0, 'no access or discovery setting');
-  }
+  await models.locator('tbody .models-name').first().click();
+  const drawer = page.getByRole('dialog', { name: 'Model details', exact: true });
+  await drawer.waitFor();
+  await expect(drawer.getByRole('button', { name: 'Copy model ID' })).toHaveCount(1);
+  assert.deepEqual(await offered(drawer, ['Edit router', 'Delete custom model']), []);
+  await expect(drawer.getByRole('button', { name: /^(Change routing|Rename) / }), 'no Change routing or Rename').toHaveCount(0);
+  await expect(drawer.getByRole('checkbox'), 'no access or discovery setting').toHaveCount(0);
 });
 
 test('a Developer reads a model\'s provider order with no drag handles and nothing to change it with', async ({ t }) => {
@@ -539,12 +496,12 @@ test('a Developer reads a model\'s provider order with no drag handles and nothi
   const drawer = page.getByRole('dialog', { name: 'Model details', exact: true });
   for (const api of ['Chat Completions', 'Messages']) {
     const order = drawer.getByRole('region', { name: `${api} provider order`, exact: true });
-    await order.getByText('Default: cheapest, then first-party, then A–Z', { exact: true }).waitFor();
-    assert.deepEqual(await order.locator('.models-provider-order-name > span:first-child').allTextContents(), ['Alpha Fixture', 'Beta Fixture']);
+    await order.getByText('Default: cheapest, then first-party, then A–Z. Providers retiring within 14 days go last.', { exact: true }).waitFor();
+    await expect.poll(() => order.locator('.models-provider-order-name > span:first-child').allTextContents()).toEqual(['Alpha Fixture', 'Beta Fixture']);
   }
-  assert.equal(await drawer.getByRole('button', { name: /^Drag / }).count(), 0, 'no drag handle');
-  assert.equal(await drawer.locator('[draggable="true"]').count(), 0, 'no row drags');
-  assert.equal(await drawer.getByRole('button', { name: 'Change provider routing', exact: true }).count(), 0, 'no editor');
+  await expect(drawer.getByRole('button', { name: /^Drag / }), 'no drag handle').toHaveCount(0);
+  await expect(drawer.locator('[draggable="true"]'), 'no row drags').toHaveCount(0);
+  await expect(drawer.getByRole('button', { name: 'Change provider routing', exact: true }), 'no editor').toHaveCount(0);
 });
 
 test('a member with no role in a workspace is not shown Providers', async ({ t }) => {
@@ -566,7 +523,7 @@ test('a member with no role in a workspace opens the Playground from the sidebar
   await picker.getByRole('button', { name: 'Use a different key', exact: true }).click();
   await picker.getByLabel('Paste an API key').waitFor();
   await shot(page, 'roles-member-playground');
-  assert.equal(await page.getByText('No workspace yet').count(), 0, 'the page itself, not the workspace fallback');
+  await expect(page.getByText('No workspace yet'), 'the page itself, not the workspace fallback').toHaveCount(0);
   assert.deepEqual(mints, [], 'no playground key is made: there is no workspace to make it in');
 });
 
@@ -592,7 +549,7 @@ test('catalogue reports follow refreshed grants even when an old read completes 
   };
   await refresh(['catalogue.read']);
   await banner.getByText('An administrator can acknowledge these changes.').waitFor();
-  assert.equal(await banner.getByText(reason).count(), 0);
+  await expect(banner.getByText(reason)).toHaveCount(0);
   await refresh([]);
   await banner.waitFor({ state: 'detached' });
 
@@ -607,8 +564,8 @@ test('catalogue reports follow refreshed grants even when an old read completes 
   const reply = responseTo(page, path);
   await pending.fulfill({ json: reports });
   await (await reply).finished();
-  await page.waitForLoadState('networkidle');
-  assert.equal(await banner.count(), 0, 'a late report cannot reappear after permission loss');
+  await settled(page);
+  await expect(banner, 'a late report cannot reappear after permission loss').toHaveCount(0);
 });
 
 /** Only the release versions/check are synthetic. Preserve the running gateway's authentication, catalogue and readiness. */
@@ -643,11 +600,9 @@ test('a newer Tokedex release is shown to an organisation Admin until they dismi
   await admin.reload();
   const banner = admin.getByRole('region', { name: 'Gateway update' });
   await banner.waitFor();
-  const notice = await banner.getByRole('status').innerText();
-  assert.match(notice, /A new version of Tokedex is available/u);
-  assert.ok(notice.includes('Gateway 0.4.1 → 0.5.0'));
-  assert.ok(notice.includes('Check the catalogue before upgrading.'));
-  assert.ok(notice.includes('Model impact unknown.'));
+  for (const said of ['A new version of Tokedex is available', 'Gateway 0.4.1 → 0.5.0', 'Check the catalogue before upgrading.', 'Model impact unknown.']) {
+    await expect(banner.getByRole('status')).toContainText(said, { useInnerText: true });
+  }
   await shot(admin, 'roles-update-banner');
   const review = admin.getByRole('dialog', { name: 'Review upgrade' });
   const requestChanges = [];
@@ -659,10 +614,10 @@ test('a newer Tokedex release is shown to an organisation Admin until they dismi
   });
   await banner.getByRole('button', { name: 'Review upgrade' }).click();
   await review.waitFor();
-  assert.equal(await review.getByRole('link', { name: 'Release notes', exact: true }).getAttribute('href'), 'https://github.com/ArtificialAnalysis/Tokedex/releases/tag/v0.5.0');
-  assert.equal(await review.getByRole('link', { name: 'Upgrade guide', exact: true }).getAttribute('href'), '/docs/upgrades/');
-  assert.equal(await review.getByRole('combobox').inputValue(), '', 'no guessed installation');
-  assert.equal(await review.getByRole('button', { name: /Upgrade now|Schedule upgrade|Acknowledge changes/u }).count(), 0);
+  await expect(review.getByRole('link', { name: 'Release notes', exact: true })).toHaveAttribute('href', 'https://github.com/ArtificialAnalysis/Tokedex/releases/tag/v0.5.0');
+  await expect(review.getByRole('link', { name: 'Upgrade guide', exact: true })).toHaveAttribute('href', '/docs/upgrades/');
+  await expect(review.getByRole('combobox'), 'no guessed installation').toHaveValue('');
+  await expect(review.getByRole('button', { name: /Upgrade now|Schedule upgrade|Acknowledge changes/u })).toHaveCount(0);
   await review.getByText('Recovery plan', { exact: true }).click();
   await review.getByRole('link', { name: 'Backup and restore' }).waitFor();
   await shot(admin, 'roles-upgrade-review');
@@ -672,7 +627,7 @@ test('a newer Tokedex release is shown to an organisation Admin until they dismi
   await banner.waitFor({ state: 'detached' });
   await admin.reload();
   await admin.locator('.sb-release').filter({ hasText: '0.5.0 available' }).waitFor({ state: 'attached' });
-  assert.equal(await banner.count(), 0, 'dismissed for this release');
+  await expect(banner, 'dismissed for this release').toHaveCount(0);
   await admin.getByRole('navigation', { name: 'Help' }).getByRole('button', { name: 'Review upgrade' }).click();
   await review.getByRole('combobox').selectOption({ label: 'Terminal (npx)' });
   await review.getByRole('button', { name: 'Copy check command', exact: true }).waitFor();
@@ -680,35 +635,13 @@ test('a newer Tokedex release is shown to an organisation Admin until they dismi
   await review.getByRole('combobox').selectOption({ label: 'Docker (docker run)' });
   await review.getByRole('button', { name: 'Copy download command', exact: true }).waitFor();
   await review.locator('.upgrade-steps').getByText(/persistent volume/u).waitFor();
-  const prompt = review.getByRole('button', { name: 'Copy prompt for your agent', exact: true });
-  const tooltip = review.getByRole('tooltip');
-  await prompt.focus();
-  await tooltip.waitFor();
-  const focusedPrompt = await tooltip.innerText();
-  assert.match(focusedPrompt, /docker pull tokedex\/gateway:0\.5\.0/u);
-  await admin.keyboard.press('Tab');
-  await tooltip.waitFor({ state: 'hidden' });
-  await prompt.hover();
-  await tooltip.waitFor();
-  // The scrollable preview can cover the download button. Leave it via the dialog header.
-  await tooltip.hover();
-  assert.equal(await tooltip.innerText(), focusedPrompt);
-  await review.getByRole('heading', { name: 'Review upgrade', exact: true }).hover();
-  await tooltip.waitFor({ state: 'hidden' });
-  await review.getByRole('button', { name: 'Copy download command', exact: true }).hover();
-  await tooltip.waitFor({ state: 'hidden' });
-  // A tall viewport lets the centred dialog move if blur collapses the preview mid-click.
-  const originalViewport = admin.viewportSize();
-  assert.ok(originalViewport);
-  await admin.setViewportSize({ width: 1650, height: 1280 });
-  await prompt.focus();
-  await tooltip.waitFor();
-  await review.getByRole('button', { name: 'Preview prompt', exact: true }).click();
-  assert.equal(await review.getByRole('button', { name: 'Hide prompt', exact: true }).getAttribute('aria-expanded'), 'true');
-  await tooltip.waitFor();
-  assert.equal(await tooltip.innerText(), focusedPrompt);
+  const preview = review.getByRole('button', { name: 'Preview prompt', exact: true });
+  const prompt = review.locator(`[id="${await preview.getAttribute('aria-controls')}"]`);
+  await expect(prompt).toBeHidden();
+  await preview.click();
+  await expect(prompt).toHaveText(/docker pull tokedex\/gateway:0\.5\.0/u, { useInnerText: true });
   await review.getByRole('button', { name: 'Hide prompt', exact: true }).click();
-  await admin.setViewportSize(originalViewport);
+  await prompt.waitFor({ state: 'hidden' });
   await review.getByRole('button', { name: 'Verify upgrade' }).click();
   await review.getByText(/hasn’t reported 0\.5\.0/u).waitFor();
   release.running = release.available;
@@ -722,7 +655,7 @@ test('a newer Tokedex release is shown to an organisation Admin until they dismi
   await admin.getByRole('button', { name: 'Gateway updates', exact: true }).click();
   const guide = admin.getByRole('dialog', { name: 'Gateway updates' });
   await guide.getByText(/Background checks are off/u).waitFor();
-  assert.equal(await guide.getByRole('button', { name: 'Verify upgrade' }).count(), 0);
+  await expect(guide.getByRole('button', { name: 'Verify upgrade' })).toHaveCount(0);
   await guide.getByRole('button', { name: 'Verify gateway' }).click();
   await guide.getByText('Gateway ready.', { exact: true }).waitFor();
   await shot(admin, 'roles-upgrade-off');
@@ -735,7 +668,7 @@ test('a newer Tokedex release is shown to an organisation Admin until they dismi
   await banner.getByRole('button', { name: 'Review upgrade' }).click();
   await review.getByRole('combobox').selectOption({ label: 'Docker Compose' });
   await review.locator('.upgrade-steps').getByText(/one-off gateway service/u).waitFor();
-  assert.equal(await review.evaluate((element) => element.scrollWidth <= element.clientWidth && element.getBoundingClientRect().width <= window.innerWidth), true);
+  await expect.poll(() => review.evaluate((element) => element.scrollWidth <= element.clientWidth && element.getBoundingClientRect().width <= window.innerWidth)).toBe(true);
   await shot(admin, 'roles-upgrade-mobile');
   assert.deepEqual(requestChanges, [], 'review, reminders and verification do not write to the gateway');
 
@@ -744,21 +677,65 @@ test('a newer Tokedex release is shown to an organisation Admin until they dismi
   await signInWithPassword(member, base, MEMBER.email, MEMBER.password);
   // Help names the newer release to everyone signed in. Only administrators can review it.
   await member.locator('.sb-release').filter({ hasText: '0.5.0 available' }).waitFor({ state: 'attached' });
-  assert.equal(await member.getByText('A new version of Tokedex is available').count(), 0, 'a member cannot upgrade the gateway');
-  assert.equal(await member.getByRole('button', { name: /Review upgrade|Gateway updates/u }).count(), 0);
+  await expect(member.getByText('A new version of Tokedex is available'), 'a member cannot upgrade the gateway').toHaveCount(0);
+  await expect(member.getByRole('button', { name: /Review upgrade|Gateway updates/u })).toHaveCount(0);
 });
 
-/** Text matched literally inside a regular expression. */
-const literally = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** On in every workspace again, through the gateway's review, whatever a failed test left. */
-async function providerOnEverywhere(providerId) {
-  const listed = await control('GET', '/control/v1/policy/provider-access');
-  if (!listed.data.some((entry) => entry.providerId === providerId)) return;
-  const body = { providerId, workspaces: 'all' };
-  const { review } = await control('PUT', '/control/v1/policy/provider-access?dryRun=true', body);
-  await control('PUT', '/control/v1/policy/provider-access', review.requiresAcknowledgment ? { ...body, acknowledge: review.digest } : body);
+/** Moves the pointer straight from where it is to the middle of `target`, and clicks there. Whatever covers `target` fails it. */
+async function clickAcross(page, target) {
+  const { x, y, width, height } = await target.boundingBox();
+  const middle = { x: x + width / 2, y: y + height / 2 };
+  await page.mouse.move(middle.x, middle.y, { steps: 10 });
+  const covering = await target.evaluate((element, point) => {
+    const hit = document.elementFromPoint(point.x, point.y);
+    return element.contains(hit) ? null : hit?.outerHTML.slice(0, 160) ?? 'nothing: it is outside the window';
+  }, middle);
+  assert.equal(covering, null, 'nothing covers the control');
+  await page.mouse.click(middle.x, middle.y);
+  await expect(target, 'the control takes the click').toBeFocused();
 }
+
+test('the upgrade dialog lets the pointer go straight from the agent prompt to the command above it', async ({ t }) => {
+  const admin = await openPage(t, browser, base);
+  // A copy the browser refuses takes the focus from the button that asked for it.
+  await admin.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+  await newerRelease(admin);
+  await signInWithPassword(admin, base, ORG_ADMIN.email, ORG_ADMIN.password);
+  await admin.getByRole('region', { name: 'Gateway update' }).getByRole('button', { name: 'Review upgrade' }).click();
+  const review = admin.getByRole('dialog', { name: 'Review upgrade' });
+  await review.getByRole('combobox').selectOption({ label: 'Docker (docker run)' });
+  const prompt = review.getByRole('button', { name: 'Copy prompt for your agent', exact: true });
+  const command = review.getByRole('button', { name: 'Copy download command', exact: true });
+  for (const reach of ['hover', 'focus', 'click']) {
+    await prompt[reach]();
+    await shot(admin, `roles-upgrade-prompt-${reach}`);
+    await clickAcross(admin, command);
+  }
+  await review.getByRole('status').filter({ hasText: 'Command copied' }).waitFor();
+});
+
+test('the recovery page lets the pointer go straight from the agent prompt to the release field above it', async ({ t }) => {
+  const recovery = await startCatalogueRecoveryServer(0, 'review', async () => {}, { replacedByNewerRelease: true });
+  const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } });
+  t.after(() => page.close());
+  t.after(() => recovery.close());
+  const origin = `http://127.0.0.1:${recovery.port}`;
+  // A copy the browser refuses scrolls to the text to copy by hand, away from the field.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+  await page.goto(origin);
+  await page.getByRole('combobox').selectOption({ label: 'Docker (docker run)' });
+  const prompt = page.getByRole('button', { name: 'Copy prompt for your agent', exact: true });
+  const release = page.getByRole('textbox', { name: 'Release that upgraded the catalogue' });
+  for (const reach of ['hover', 'focus', 'click']) {
+    await prompt[reach]();
+    await shot(page, `roles-recovery-prompt-${reach}`);
+    await clickAcross(page, release);
+  }
+  const text = page.locator('#prompt');
+  await expect(text).toBeHidden();
+  await page.getByText('Preview prompt', { exact: true }).click();
+  await text.waitFor();
+});
 
 test('an organisation Admin turns a provider off in Atlas from Providers, through the review, and Atlas\'s Settings and Developer see it off', async ({ t }) => {
   const page = await openPage(t, browser, base);
@@ -782,74 +759,59 @@ test('an organisation Admin turns a provider off in Atlas from Providers, throug
   const access = row.locator(`td[data-label="Workspace access"] [data-provider=${JSON.stringify(providerId)}]`);
   await access.getByText('All workspaces', { exact: true }).waitFor();
   const { slug } = await control('GET', `/control/v1/workspaces/${atlas}`);
-  try {
-    await manage.click();
-    const drawer = page.getByRole('dialog', { name: label, exact: true });
-    await drawer.waitFor();
-    assert.equal(await drawer.getByRole('radio', { name: /^All workspaces/ }).isChecked(), true, 'on in every workspace to begin with');
-    await drawer.getByRole('radio', { name: /^Selected workspaces/ }).check();
-    await drawer.getByRole('checkbox', { name: 'Atlas', exact: true }).uncheck();
-    const previewed = page.waitForRequest((request) => new URL(request.url()).pathname === '/control/v1/policy/provider-access' && request.method() === 'PUT');
-    await drawer.getByRole('button', { name: 'Save', exact: true }).click();
-    const preview = await previewed;
-    assert.equal(new URL(preview.url()).searchParams.get('dryRun'), 'true', 'reviewed before it applies');
-    const sent = preview.postDataJSON();
-    assert.equal(sent.providerId, providerId, 'the change is to the provider whose access was opened');
-    assert.ok(Array.isArray(sent.workspaces) && sent.workspaces.length > 0 && !sent.workspaces.includes(atlas), `on everywhere but Atlas: ${JSON.stringify(sent.workspaces)}`);
+  await manage.click();
+  const drawer = page.getByRole('dialog', { name: label, exact: true });
+  await drawer.waitFor();
+  await expect(drawer.getByRole('radio', { name: /^All workspaces/ }), 'on in every workspace to begin with').toBeChecked();
+  await drawer.getByRole('radio', { name: /^Selected workspaces/ }).check();
+  await drawer.getByRole('checkbox', { name: 'Atlas', exact: true }).uncheck();
+  const previewed = page.waitForRequest((request) => new URL(request.url()).pathname === '/control/v1/policy/provider-access' && request.method() === 'PUT');
+  await drawer.getByRole('button', { name: 'Save', exact: true }).click();
+  const preview = await previewed;
+  assert.equal(new URL(preview.url()).searchParams.get('dryRun'), 'true', 'reviewed before it applies');
+  const sent = preview.postDataJSON();
+  assert.equal(sent.providerId, providerId, 'the change is to the provider whose access was opened');
+  assert.ok(Array.isArray(sent.workspaces) && sent.workspaces.length > 0 && !sent.workspaces.includes(atlas), `on everywhere but Atlas: ${JSON.stringify(sent.workspaces)}`);
 
-    // Turning a provider off asks for an acknowledgement, and the review names where.
-    const review = page.getByRole('alertdialog', { name: `Workspace access for ${label}`, exact: true });
-    await review.waitFor();
-    const turnedOff = review.getByRole('region', { name: 'Providers turned off', exact: true });
-    const lines = await turnedOff.getByRole('listitem').allInnerTexts();
-    assert.equal(lines.length, 1, `one provider off in one workspace: ${JSON.stringify(lines)}`);
-    assert.match(lines[0], new RegExp(`^${literally(providerId)} off in ${literally(slug)}(:|$)`));
-    await shot(page, 'roles-provider-access-review');
-    await review.getByRole('button', { name: 'Save access', exact: true }).click();
-    await drawer.waitFor({ state: 'detached' });
-    await access.getByText(/^\d+ of \d+ workspaces$/).waitFor();
-    assert.doesNotMatch(await access.innerText(), /\bAtlas\b/, 'Atlas is not among the workspaces it is on in');
-    // What it is in Atlas is read again with the change.
-    await inAtlas.getByText('Turned off in Atlas', { exact: true }).waitFor();
+  // Turning a provider off asks for an acknowledgement, and the review names where.
+  const review = page.getByRole('alertdialog', { name: `Workspace access for ${label}`, exact: true });
+  await review.waitFor();
+  const turnedOff = review.getByRole('region', { name: 'Providers turned off', exact: true });
+  await expect(turnedOff.getByRole('listitem'), 'one provider off in one workspace').toHaveText([new RegExp(`^${literally(providerId)} off in ${literally(slug)}(:|$)`)], { useInnerText: true });
+  await shot(page, 'roles-provider-access-review');
+  await review.getByRole('button', { name: 'Save access', exact: true }).click();
+  await drawer.waitFor({ state: 'detached' });
+  await access.getByText(/^\d+ of \d+ workspaces$/).waitFor();
+  await expect(access, 'Atlas is not among the workspaces it is on in').not.toHaveText(/\bAtlas\b/, { useInnerText: true });
+  // What it is in Atlas is read again with the change.
+  await inAtlas.getByText('Turned off in Atlas', { exact: true }).waitFor();
 
-    // Atlas's Settings says so, by the provider's name.
-    await page.goto(`${base}/settings/?ws=${atlas}`);
-    const notice = page.getByRole('region', { name: 'Model access', exact: true }).getByText(/^Provider turned off in Atlas: /);
-    await notice.waitFor();
-    assert.match(await notice.innerText(), new RegExp(`^Provider turned off in Atlas: ${literally(label)}\\. `));
+  // Atlas's Settings says so, by the provider's name.
+  await page.goto(`${base}/settings/?ws=${atlas}`);
+  const notice = page.getByRole('region', { name: 'Model access', exact: true }).getByText(/^Provider turned off in Atlas: /);
+  await notice.waitFor();
+  await expect(notice).toHaveText(new RegExp(`^Provider turned off in Atlas: ${literally(label)}\\. `), { useInnerText: true });
 
-    // And a Developer in Atlas reads it off on their Providers page.
-    const developer = await openPage(t, browser, base);
-    await signInWithPassword(developer, base, DEVELOPER.email, DEVELOPER.password);
-    await developer.goto(`${base}/providers/?ws=${atlas}`);
-    const developerTable = developer.getByRole('table', { name: 'Providers in Atlas', exact: true });
-    await developerTable.waitFor();
-    await developerTable.getByRole('row').filter({ has: developer.getByRole('cell', { name: label, exact: true }) }).getByText('Turned off in Atlas', { exact: true }).waitFor();
+  // And a Developer in Atlas reads it off on their Providers page.
+  const developer = await openPage(t, browser, base);
+  await signInWithPassword(developer, base, DEVELOPER.email, DEVELOPER.password);
+  await developer.goto(`${base}/providers/?ws=${atlas}`);
+  const developerTable = developer.getByRole('table', { name: 'Providers in Atlas', exact: true });
+  await developerTable.waitFor();
+  await developerTable.getByRole('row').filter({ has: developer.getByRole('cell', { name: label, exact: true }) }).getByText('Turned off in Atlas', { exact: true }).waitFor();
 
-    // On in every workspace again: allowing it is no narrowing, so it applies without a review.
-    await page.goto(`${base}/providers/?ws=${atlas}`);
-    await inAtlas.getByText('Turned off in Atlas', { exact: true }).waitFor();
-    await table.getByRole('button', { name: `Manage access for ${label}`, exact: true }).click();
-    await drawer.waitFor();
-    await drawer.getByRole('radio', { name: /^All workspaces/ }).check();
-    await drawer.getByRole('button', { name: 'Save', exact: true }).click();
-    await drawer.waitFor({ state: 'detached' });
-    await access.getByText('All workspaces', { exact: true }).waitFor();
-    await inAtlas.getByText('Turned off in Atlas', { exact: true }).waitFor({ state: 'detached' });
-    assert.equal((await control('GET', '/control/v1/policy/provider-access')).data.some((entry) => entry.providerId === providerId), false, 'no longer restricted');
-  } finally {
-    await providerOnEverywhere(providerId);
-  }
+  // On in every workspace again: allowing it is no narrowing, so it applies without a review.
+  await page.goto(`${base}/providers/?ws=${atlas}`);
+  await inAtlas.getByText('Turned off in Atlas', { exact: true }).waitFor();
+  await table.getByRole('button', { name: `Manage access for ${label}`, exact: true }).click();
+  await drawer.waitFor();
+  await drawer.getByRole('radio', { name: /^All workspaces/ }).check();
+  await drawer.getByRole('button', { name: 'Save', exact: true }).click();
+  await drawer.waitFor({ state: 'detached' });
+  await access.getByText('All workspaces', { exact: true }).waitFor();
+  await inAtlas.getByText('Turned off in Atlas', { exact: true }).waitFor({ state: 'detached' });
+  assert.equal((await control('GET', '/control/v1/policy/provider-access')).data.some((entry) => entry.providerId === providerId), false, 'no longer restricted');
 });
-
-/** In every workspace again, through the gateway's review, whatever a failed test left. */
-async function modelInEveryWorkspace(modelId) {
-  const listed = await control('GET', '/control/v1/policy/model-access');
-  if (!listed.data.some((entry) => entry.modelId === modelId)) return;
-  const body = { modelId, workspaces: 'all' };
-  const { review } = await control('PUT', '/control/v1/policy/model-access?dryRun=true', body);
-  await control('PUT', '/control/v1/policy/model-access', review.requiresAcknowledgment ? { ...body, acknowledge: review.digest } : body);
-}
 
 /** The models the Playground offers on Chat Completions in a workspace, once its key is made there and their list is read. */
 async function playgroundModels(page, workspaceId) {
@@ -877,66 +839,62 @@ test('an organisation Admin restricts a model to Atlas from Models, through the 
     await models.getByLabel('Search models', { exact: true }).fill(modelId);
     await row.waitFor();
   };
-  try {
-    await openModels();
-    await row.getByText('All workspaces', { exact: true }).waitFor();
-    await models.getByRole('columnheader', { name: 'Price per 1M tokens', exact: true }).waitFor();
-    await page.setViewportSize({ width: 1024, height: 860 });
-    const modelTable = models.getByRole('group', { name: 'Model table', exact: true });
-    assert.ok(await modelTable.evaluate((element) => element.scrollWidth > element.clientWidth), 'the workspace columns make the Models table scroll at a narrow desktop width');
-    assert.ok(await page.locator('main').evaluate((main) => main.scrollWidth <= main.clientWidth + 1), 'the page stays within the viewport');
-    await row.getByRole('button', { name: 'Manage access', exact: true }).click();
-    assert.ok(await modelTable.evaluate((element) => element.scrollLeft > 0), 'the workspace action is reachable by scrolling the table');
-    await page.setViewportSize({ width: 1280, height: 860 });
-    await drawer.waitFor();
-    assert.equal(await drawer.getByRole('radio', { name: /^All workspaces/ }).isChecked(), true, 'in every workspace to begin with');
-    await drawer.getByRole('radio', { name: /^Selected workspaces/ }).check();
-    for (const box of await drawer.getByRole('checkbox').all()) {
-      const name = (await box.evaluate((input) => input.closest('label')?.textContent ?? '')).trim();
-      if (name === 'Atlas') await box.check();
-      else await box.uncheck();
-    }
-    const [preview] = await Promise.all([
-      page.waitForResponse((reply) => new URL(reply.url()).pathname === '/control/v1/policy/model-access' && reply.request().method() === 'PUT'),
-      drawer.getByRole('button', { name: 'Save', exact: true }).click(),
-    ]);
-    assert.equal(new URL(preview.url()).searchParams.get('dryRun'), 'true', 'reviewed before it applies');
-    assert.deepEqual(preview.request().postDataJSON(), { modelId, workspaces: [atlas] }, 'the model opened, in Atlas only');
-    // Keys elsewhere that call every model lose it: the review names them, and is acknowledged.
-    if ((await preview.json()).review.requiresAcknowledgment) {
-      const review = page.getByRole('alertdialog', { name: `Workspace access for ${modelId}`, exact: true });
-      await review.getByRole('button', { name: 'Save access', exact: true }).click();
-    }
-    await drawer.waitFor({ state: 'detached' });
-    await row.getByText(/^1 of \d+ workspaces$/).waitFor();
-    const restricted = (await control('GET', '/control/v1/policy/model-access')).data.find((entry) => entry.modelId === modelId);
-    assert.deepEqual(restricted?.workspaces.map((workspace) => workspace.id), [atlas]);
-
-    // Beta's Playground leaves it out, and says a model is not available there.
-    const inBeta = await playgroundModels(page, beta);
-    assert.ok(inBeta.length > 0, 'Beta still offers its other models');
-    assert.equal(inBeta.includes(modelId), false, `Beta's Playground offers ${modelId}`);
-    const notice = page.locator('#pg-model-status .pg-model-notice').filter({ hasText: /not available in Beta: / });
-    await notice.waitFor();
-    assert.match(await notice.innerText(), /connected models? (?:is|are) not available in Beta: .*restrict/);
-    await shot(page, 'roles-model-restricted-playground');
-    // Atlas's still offers it.
-    assert.equal((await playgroundModels(page, atlas)).includes(modelId), true, `Atlas's Playground still offers ${modelId}`);
-
-    // Opened again, the drawer starts where the model is; in every workspace again is no narrowing, so it applies without a review.
-    await openModels();
-    await row.getByRole('button', { name: 'Manage access', exact: true }).click();
-    await drawer.waitFor();
-    assert.equal(await drawer.getByRole('radio', { name: /^Selected workspaces/ }).isChecked(), true);
-    assert.equal(await drawer.getByRole('checkbox', { name: 'Atlas', exact: true }).isChecked(), true);
-    await drawer.getByRole('radio', { name: /^All workspaces/ }).check();
-    await drawer.getByRole('button', { name: 'Save', exact: true }).click();
-    await drawer.waitFor({ state: 'detached' });
-    await row.getByText('All workspaces', { exact: true }).waitFor();
-    assert.equal((await control('GET', '/control/v1/policy/model-access')).data.some((entry) => entry.modelId === modelId), false, 'no longer restricted');
-  } finally {
-    await modelInEveryWorkspace(modelId);
+  await openModels();
+  await row.getByText('All workspaces', { exact: true }).waitFor();
+  await models.getByRole('columnheader', { name: 'Price per 1M tokens', exact: true }).waitFor();
+  await page.setViewportSize({ width: 1024, height: 860 });
+  const modelTable = models.getByRole('group', { name: 'Model table', exact: true });
+  await expect.poll(() => modelTable.evaluate((element) => element.scrollWidth > element.clientWidth), 'the workspace columns make the Models table scroll at a narrow desktop width').toBeTruthy();
+  await expect.poll(() => page.locator('main').evaluate((main) => main.scrollWidth <= main.clientWidth + 1), 'the page stays within the viewport').toBeTruthy();
+  await row.getByRole('button', { name: 'Manage access', exact: true }).click();
+  await expect.poll(() => modelTable.evaluate((element) => element.scrollLeft > 0), 'the workspace action is reachable by scrolling the table').toBeTruthy();
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await drawer.waitFor();
+  await expect(drawer.getByRole('radio', { name: /^All workspaces/ }), 'in every workspace to begin with').toBeChecked();
+  await drawer.getByRole('radio', { name: /^Selected workspaces/ }).check();
+  for (const box of await drawer.getByRole('checkbox').all()) {
+    const name = (await box.evaluate((input) => input.closest('label')?.textContent ?? '')).trim();
+    if (name === 'Atlas') await box.check();
+    else await box.uncheck();
   }
+  const [preview] = await Promise.all([
+    page.waitForResponse((reply) => new URL(reply.url()).pathname === '/control/v1/policy/model-access' && reply.request().method() === 'PUT'),
+    drawer.getByRole('button', { name: 'Save', exact: true }).click(),
+  ]);
+  assert.equal(new URL(preview.url()).searchParams.get('dryRun'), 'true', 'reviewed before it applies');
+  assert.deepEqual(preview.request().postDataJSON(), { modelId, workspaces: [atlas] }, 'the model opened, in Atlas only');
+  // Keys elsewhere that call every model lose it: the review names them, and is acknowledged.
+  if ((await preview.json()).review.requiresAcknowledgment) {
+    const review = page.getByRole('alertdialog', { name: `Workspace access for ${modelId}`, exact: true });
+    await review.getByRole('button', { name: 'Save access', exact: true }).click();
+  }
+  await drawer.waitFor({ state: 'detached' });
+  await row.getByText(/^1 of \d+ workspaces$/).waitFor();
+  const restricted = (await control('GET', '/control/v1/policy/model-access')).data.find((entry) => entry.modelId === modelId);
+  assert.deepEqual(restricted?.workspaces.map((workspace) => workspace.id), [atlas]);
+
+  // Beta's Playground leaves it out, and says a model is not available there.
+  const inBeta = await playgroundModels(page, beta);
+  assert.ok(inBeta.length > 0, 'Beta still offers its other models');
+  assert.equal(inBeta.includes(modelId), false, `Beta's Playground offers ${modelId}`);
+  const notice = page.locator('#pg-model-status .pg-model-notice').filter({ hasText: /not available in Beta: / });
+  await notice.waitFor();
+  await expect(notice).toHaveText(/connected models? (?:is|are) not available in Beta: .*restrict/, { useInnerText: true });
+  await shot(page, 'roles-model-restricted-playground');
+  // Atlas's still offers it.
+  assert.equal((await playgroundModels(page, atlas)).includes(modelId), true, `Atlas's Playground still offers ${modelId}`);
+
+  // Opened again, the drawer starts where the model is; in every workspace again is no narrowing, so it applies without a review.
+  await openModels();
+  await row.getByRole('button', { name: 'Manage access', exact: true }).click();
+  await drawer.waitFor();
+  await expect(drawer.getByRole('radio', { name: /^Selected workspaces/ })).toBeChecked();
+  await expect(drawer.getByRole('checkbox', { name: 'Atlas', exact: true })).toBeChecked();
+  await drawer.getByRole('radio', { name: /^All workspaces/ }).check();
+  await drawer.getByRole('button', { name: 'Save', exact: true }).click();
+  await drawer.waitFor({ state: 'detached' });
+  await row.getByText('All workspaces', { exact: true }).waitFor();
+  assert.equal((await control('GET', '/control/v1/policy/model-access')).data.some((entry) => entry.modelId === modelId), false, 'no longer restricted');
 });
 
 /** A workspace's guardrail or rules as the master key sets them, acknowledging the review when it asks. */
@@ -949,66 +907,61 @@ test('a Workspace Admin narrows Atlas\'s models in Model access, the one place i
   const availability = await control('GET', `/control/v1/workspaces/${atlas}/availability`);
   const allowed = availability.models.filter((model) => model.status === 'available' && !model.id.startsWith(ROUTER_PREFIX)).map((model) => model.id).slice(0, 3);
   assert.equal(allowed.length, 3, `Atlas can call three models: ${JSON.stringify(availability.models.map((model) => model.id))}`);
-  try {
-    await reviewedLayer(atlas, 'guardrail', { guardrail: { models: allowed, maxKeyLifetimeDays: 30 } });
-    const page = await openPage(t, browser, base);
-    await signInWithPassword(page, base, WORKSPACE_ADMIN.email, WORKSPACE_ADMIN.password);
-    await page.goto(`${base}/settings/?ws=${atlas}`);
-    const access = page.getByRole('region', { name: 'Model access' });
-    const policies = page.getByRole('region', { name: "Atlas's policies" });
-    await policies.waitFor();
-    // Each limit is in one place: no table repeats the form, and the models are Model access's alone.
-    assert.equal(await page.getByRole('region', { name: 'In force' }).count(), 0);
-    assert.equal(await policies.getByRole('radio').count(), 0);
-    // The workspace's budget is the organisation's; its keys' default is its admins' to set or lower, with no cap beside it.
-    assert.equal(await page.getByRole('region', { name: 'Budget', exact: true }).getByRole('button', { name: 'Save' }).count(), 0);
-    await policies.getByText('Applies to existing and new keys. You can set one or lower it; an org Admin raises or removes it.').waitFor();
-    assert.equal(await policies.getByLabel('Maximum allowed per-key default (USD)', { exact: true }).count(), 0);
-    // What the organisation holds Atlas to is said where it would be tightened, with who set it.
-    const lifetime = policies.locator('label.field', { hasText: 'Longest a key lives (days)' });
-    await lifetime.getByText('In force: 30 days').waitFor();
-    assert.equal(await lifetime.locator('.chip').innerText(), 'Organization, for Atlas');
-    // Their list chooses only from what the organisation allows here.
-    const every = access.getByRole('radio', { name: /^Every model the organization allows here/ });
-    await every.waitFor();
-    assert.equal(await every.isChecked(), true);
-    await access.getByRole('radio', { name: /^Only listed models/ }).check();
-    const boxes = access.getByRole('group', { name: 'Listed models' }).locator('label');
-    assert.deepEqual((await boxes.allInnerTexts()).map((text) => text.trim()).sort(), [...allowed].sort());
-    const first = (await boxes.first().innerText()).trim();
-    await boxes.first().getByRole('checkbox').check();
-    const rulesPut = (query) => (response) => response.request().method() === 'PUT' && response.url().endsWith(`/workspaces/${atlas}/rules${query}`);
-    const dryRun = page.waitForResponse(rulesPut('?dryRun=true'));
-    const applied = page.waitForResponse(rulesPut(''));
-    await access.getByRole('button', { name: 'Save model access', exact: true }).click();
-    const reviewed = await dryRun;
-    assert.deepEqual(reviewed.request().postDataJSON(), { rules: { models: [first] } }, 'Atlas\'s own rules, with no budget sent');
-    if ((await reviewed.json()).review.requiresAcknowledgment) await page.getByRole('alertdialog').getByRole('button', { name: 'Apply changes', exact: true }).click();
-    assert.equal((await applied).ok(), true);
-    const stored = await control('GET', `/control/v1/workspaces/${atlas}`);
-    assert.deepEqual([stored.rules.models, [...stored.guardrail.models].sort()], [[first], [...allowed].sort()], 'the organisation\'s list stays as it was');
-    await access.getByRole('radio', { name: /^Only listed models/, checked: true }).waitFor();
-    await shot(page, 'roles-workspace-admin-model-access');
+  await reviewedLayer(atlas, 'guardrail', { guardrail: { models: allowed, maxKeyLifetimeDays: 30 } });
+  const page = await openPage(t, browser, base);
+  await signInWithPassword(page, base, WORKSPACE_ADMIN.email, WORKSPACE_ADMIN.password);
+  await page.goto(`${base}/settings/?ws=${atlas}`);
+  const access = page.getByRole('region', { name: 'Model access' });
+  const policies = page.getByRole('region', { name: "Atlas's policies" });
+  await policies.waitFor();
+  // Each limit is in one place: no table repeats the form, and the models are Model access's alone.
+  await expect(page.getByRole('region', { name: 'In force' })).toHaveCount(0);
+  await expect(policies.getByRole('radio')).toHaveCount(0);
+  // The workspace's budget is the organisation's; its keys' default is its admins' to set or lower, with no cap beside it.
+  await expect(page.getByRole('region', { name: 'Budget', exact: true }).getByRole('button', { name: 'Save' })).toHaveCount(0);
+  await policies.getByText('Applies to existing and new keys. You can set one or lower it; an org Admin raises or removes it.').waitFor();
+  await expect(policies.getByLabel('Maximum allowed per-key default (USD)', { exact: true })).toHaveCount(0);
+  // What the organisation holds Atlas to is said where it would be tightened, with who set it.
+  const lifetime = policies.locator('label.field', { hasText: 'Longest a key lives (days)' });
+  await lifetime.getByText('In force: 30 days').waitFor();
+  await expect.poll(() => lifetime.locator('.chip').innerText()).toBe('Organization, for Atlas');
+  // Their list chooses only from what the organisation allows here.
+  const every = access.getByRole('radio', { name: /^Every model the organization allows here/ });
+  await every.waitFor();
+  await expect(every).toBeChecked();
+  await access.getByRole('radio', { name: /^Only listed models/ }).check();
+  const boxes = access.getByRole('group', { name: 'Listed models' }).locator('label');
+  await expect(async () => assert.deepEqual((await boxes.allInnerTexts()).map((text) => text.trim()).sort(), [...allowed].sort())).toPass();
+  const first = (await boxes.first().innerText()).trim();
+  await boxes.first().getByRole('checkbox').check();
+  const rulesPut = (query) => (response) => response.request().method() === 'PUT' && response.url().endsWith(`/workspaces/${atlas}/rules${query}`);
+  const dryRun = page.waitForResponse(rulesPut('?dryRun=true'));
+  const applied = page.waitForResponse(rulesPut(''));
+  await access.getByRole('button', { name: 'Save model access', exact: true }).click();
+  const reviewed = await dryRun;
+  assert.deepEqual(reviewed.request().postDataJSON(), { rules: { models: [first] } }, 'Atlas\'s own rules, with no budget sent');
+  if ((await reviewed.json()).review.requiresAcknowledgment) await page.getByRole('alertdialog').getByRole('button', { name: 'Apply changes', exact: true }).click();
+  assert.equal((await applied).ok(), true);
+  const stored = await control('GET', `/control/v1/workspaces/${atlas}`);
+  assert.deepEqual([stored.rules.models, [...stored.guardrail.models].sort()], [[first], [...allowed].sort()], 'the organisation\'s list stays as it was');
+  await access.getByRole('radio', { name: /^Only listed models/, checked: true }).waitFor();
+  await shot(page, 'roles-workspace-admin-model-access');
 
-    // An organisation Admin reads the list in force there and may lift it, through the review; changing it is Atlas's admins'.
-    const admin = await openPage(t, browser, base);
-    await signInWithPassword(admin, base, ORG_ADMIN.email, ORG_ADMIN.password);
-    await admin.goto(`${base}/settings/?ws=${atlas}`);
-    const orgAccess = admin.getByRole('region', { name: 'Model access' });
-    await orgAccess.getByText("Keys here are also held to the models listed by Atlas's policies:", { exact: true }).waitFor();
-    assert.deepEqual(await orgAccess.locator('.tag').allInnerTexts(), [first]);
-    const preview = admin.waitForResponse(rulesPut('?dryRun=true'));
-    const lifted = admin.waitForResponse(rulesPut(''));
-    await orgAccess.getByRole('button', { name: "Remove Atlas's own list", exact: true }).click();
-    assert.deepEqual((await preview).request().postDataJSON(), { rules: {} });
-    if ((await (await preview).json()).review.requiresAcknowledgment) await admin.getByRole('alertdialog').getByRole('button', { name: 'Apply changes', exact: true }).click();
-    assert.equal((await lifted).ok(), true);
-    assert.equal((await control('GET', `/control/v1/workspaces/${atlas}`)).rules.models, undefined, 'Atlas calls what the organisation allows again');
-    await orgAccess.getByRole('button', { name: "Remove Atlas's own list", exact: true }).waitFor({ state: 'detached' });
-  } finally {
-    await reviewedLayer(atlas, 'rules', { rules: {} });
-    await reviewedLayer(atlas, 'guardrail', { guardrail: {} });
-  }
+  // An organisation Admin reads the list in force there and may lift it, through the review; changing it is Atlas's admins'.
+  const admin = await openPage(t, browser, base);
+  await signInWithPassword(admin, base, ORG_ADMIN.email, ORG_ADMIN.password);
+  await admin.goto(`${base}/settings/?ws=${atlas}`);
+  const orgAccess = admin.getByRole('region', { name: 'Model access' });
+  await orgAccess.getByText("Keys here are also held to the models listed by Atlas's policies:", { exact: true }).waitFor();
+  await expect.poll(() => orgAccess.locator('.tag').allInnerTexts()).toEqual([first]);
+  const preview = admin.waitForResponse(rulesPut('?dryRun=true'));
+  const lifted = admin.waitForResponse(rulesPut(''));
+  await orgAccess.getByRole('button', { name: "Remove Atlas's own list", exact: true }).click();
+  assert.deepEqual((await preview).request().postDataJSON(), { rules: {} });
+  if ((await (await preview).json()).review.requiresAcknowledgment) await admin.getByRole('alertdialog').getByRole('button', { name: 'Apply changes', exact: true }).click();
+  assert.equal((await lifted).ok(), true);
+  assert.equal((await control('GET', `/control/v1/workspaces/${atlas}`)).rules.models, undefined, 'Atlas calls what the organisation allows again');
+  await orgAccess.getByRole('button', { name: "Remove Atlas's own list", exact: true }).waitFor({ state: 'detached' });
 });
 
 test('a Developer is offered access tokens for their own keys in their workspace, and the gateway mints one', async ({ t }) => {
@@ -1050,14 +1003,13 @@ test('an admin key that holds no whole preset is offered no admin key to create,
   });
   const page = await openPage(t, browser, base);
   await signInWithKey(page, base, minted.token);
-  await page.getByRole('heading', { name: 'Welcome to Tokedex' }).waitFor();
   // The organisation's admin keys are under All workspaces, which is an org administrator's: the Default workspace's open instead.
   await page.goto(`${base}/api-keys/?ws=all&tab=admin`);
   await page.waitForURL((url) => url.searchParams.get('ws') === 'ws_default');
   await page.getByRole('table', { name: 'Admin keys of Default' }).waitFor();
   // Settled: whatever the page reads to decide what it offers has been read.
-  await page.waitForLoadState('networkidle');
-  const orgList = await page.getByRole('table', { name: 'Admin keys', exact: true }).count();
+  await settled(page);
+  await expect(page.getByRole('table', { name: 'Admin keys', exact: true }), 'no list of the organisation\'s admin keys to create one in').toHaveCount(0);
   const create = await page.getByRole('button', { name: 'Create admin key' }).count();
   await shot(page, 'roles-12-partial-admin-key-automation');
   const asKey = (body) => fetch(new URL('/control/v1/management-keys', base), {
@@ -1070,7 +1022,6 @@ test('an admin key that holds no whole preset is offered no admin key to create,
   // What the workspace's drawer sends by default.
   const inDefault = await asKey({ name: 'default-automation', preset: 'workspace-key-manager', scope: { workspaceIds: ['ws_default'] }, owner: { kind: 'service', workspaceId: 'ws_default' }, expiresIn: '90d' });
   assert.deepEqual([refused.status, body.error?.code], [403, 'grant_not_permitted'], 'the gateway refuses it every organisation preset');
-  assert.equal(orgList, 0, 'no list of the organisation\'s admin keys to create one in');
   assert.equal(create > 0, inDefault.status === 201, `Create admin key ×${create} in Default, where the gateway answers its default preset with HTTP ${inDefault.status} ${await inDefault.text()}`);
 });
 
@@ -1114,7 +1065,7 @@ test('a Workspace Admin changes when a member\'s access ends from Members, and a
   // The workspace they run is the one chip beside everyone, kept for its people though it is the only one.
   const chips = page.getByRole('group', { name: 'Workspace', exact: true });
   await chips.getByRole('button', { name: 'Atlas', pressed: true }).waitFor();
-  assert.deepEqual(await chips.getByRole('button').allInnerTexts(), ['All workspaces', 'Atlas']);
+  await expect.poll(() => chips.getByRole('button').allInnerTexts()).toEqual(['All workspaces', 'Atlas']);
   await page.getByRole('button', { name: title(DEVELOPER, 'Developer') }).click();
   const dialog = page.getByRole('dialog', { name: title(DEVELOPER, 'Developer') });
   await dialog.getByRole('radio', { name: 'In 30 days' }).check();
@@ -1128,7 +1079,7 @@ test('a Workspace Admin changes when a member\'s access ends from Members, and a
   ]);
   const sent = response.request().postDataJSON();
   await dialog.waitFor({ state: 'detached' });
-  const own = await page.getByRole('button', { name: title(WORKSPACE_ADMIN, 'Admin') }).count();
+  await expect(page.getByRole('button', { name: title(WORKSPACE_ADMIN, 'Admin') }), 'no change to their own role').toHaveCount(0);
   const role = (await control('GET', `/control/v1/users/${people.developer}`)).assignments.find((assignment) => assignment.scope.workspaceId === atlas);
   // Opened again on that end, set at a time of day, the dialog changes nothing until told to.
   await page.getByRole('row').filter({ hasText: DEVELOPER.email }).getByText('Never', { exact: true }).waitFor({ state: 'detached' });
@@ -1140,32 +1091,27 @@ test('a Workspace Admin changes when a member\'s access ends from Members, and a
     said: await dialog.getByRole('status').count(),
   };
   await dialog.getByRole('button', { name: 'Cancel' }).click();
-  try {
-    assert.equal(response.status(), 200);
-    assert.deepEqual(sent.assignments.map((assignment) => assignment.scope?.workspaceId), [atlas], 'a workspace admin sends the role in their workspace alone');
-    assert.ok(Math.abs(Date.parse(role.expiresAt) - (asked + 30 * 86_400_000)) < 10 * 60_000, `the gateway reads ${role.expiresAt}`);
-    assert.equal(own, 0, 'no change to their own role');
-    assert.deepEqual(reopened, { day: role.expiresAt.slice(0, 10), save: true, said: 0 });
+  assert.equal(response.status(), 200);
+  assert.deepEqual(sent.assignments.map((assignment) => assignment.scope?.workspaceId), [atlas], 'a workspace admin sends the role in their workspace alone');
+  assert.ok(Math.abs(Date.parse(role.expiresAt) - (asked + 30 * 86_400_000)) < 10 * 60_000, `the gateway reads ${role.expiresAt}`);
+  assert.deepEqual(reopened, { day: role.expiresAt.slice(0, 10), save: true, said: 0 });
 
-    const viewer = await openPage(t, browser, base);
-    await signInWithPassword(viewer, base, VIEWER.email, VIEWER.password);
-    await viewer.goto(`${base}/members/?workspace=${atlas}`);
-    await viewer.getByRole('cell', { name: DEVELOPER.email }).waitFor();
-    assert.equal(await viewer.getByRole('button', { name: /^Change when/ }).count(), 0);
-    assert.equal(await viewer.getByRole('combobox', { name: `${DEVELOPER.name}'s access in Atlas` }).count(), 0, 'their role in words');
+  const viewer = await openPage(t, browser, base);
+  await signInWithPassword(viewer, base, VIEWER.email, VIEWER.password);
+  await viewer.goto(`${base}/members/?workspace=${atlas}`);
+  await viewer.getByRole('cell', { name: DEVELOPER.email }).waitFor();
+  await expect(viewer.getByRole('button', { name: /^Change when/ })).toHaveCount(0);
+  await expect(viewer.getByRole('combobox', { name: `${DEVELOPER.name}'s access in Atlas` }), 'their role in words').toHaveCount(0);
 
-    // Their role there, changed from their row: the new role in place of the old, keeping its end, in Atlas alone.
-    const [changed] = await Promise.all([
-      page.waitForResponse((reply) => new URL(reply.url()).pathname === `/control/v1/users/${people.developer}/role-assignments` && reply.request().method() === 'PUT'),
-      page.getByRole('combobox', { name: `${DEVELOPER.name}'s access in Atlas` }).selectOption('viewer'),
-    ]);
-    assert.equal(changed.status(), 200);
-    const body = changed.request().postDataJSON();
-    assert.deepEqual(body.assignments.map((assignment) => [assignment.role, assignment.scope?.workspaceId, assignment.expiresAt]), [['workspace_viewer', atlas, role.expiresAt]]);
-    assert.deepEqual(body.places, [{ workspaceId: atlas }]);
-  } finally {
-    await control('PUT', `/control/v1/users/${people.developer}/role-assignments`, { assignments: [{ role: 'member' }, { role: 'workspace_developer', scope: { workspaceId: atlas } }] });
-  }
+  // Their role there, changed from their row: the new role in place of the old, keeping its end, in Atlas alone.
+  const [changed] = await Promise.all([
+    page.waitForResponse((reply) => new URL(reply.url()).pathname === `/control/v1/users/${people.developer}/role-assignments` && reply.request().method() === 'PUT'),
+    page.getByRole('combobox', { name: `${DEVELOPER.name}'s access in Atlas` }).selectOption('viewer'),
+  ]);
+  assert.equal(changed.status(), 200);
+  const body = changed.request().postDataJSON();
+  assert.deepEqual(body.assignments.map((assignment) => [assignment.role, assignment.scope?.workspaceId, assignment.expiresAt]), [['workspace_viewer', atlas, role.expiresAt]]);
+  assert.deepEqual(body.places, [{ workspaceId: atlas }]);
 });
 
 test('an organisation Admin changes when a role ends from the person\'s drawer, once other edits are saved, and gives an ended role a new end', { tag: '@manual' }, async ({ t }) => {
@@ -1175,58 +1121,53 @@ test('an organisation Admin changes when a role ends from the person\'s drawer, 
     assignments: [{ role: 'member' }, { role: 'workspace_developer', scope: { workspaceId: atlas } }, { role: 'workspace_developer', scope: { workspaceId: beta }, expiresAt: new Date(Date.now() + 2_000).toISOString() }],
   });
   await new Promise((resolve) => setTimeout(resolve, 2_500));
-  try {
-    const page = await openPage(t, browser, base);
-    await signInWithPassword(page, base, ORG_ADMIN.email, ORG_ADMIN.password);
-    await page.goto(`${base}/members/?user=${people.developer}`);
-    const drawer = page.getByRole('dialog', { name: DEVELOPER.name });
-    await drawer.getByRole('tab', { name: 'Access' }).click();
-    const inAtlas = drawer.getByRole('button', { name: title('Atlas') });
-    await inAtlas.waitFor();
-    // Another edit not yet saved: the change, which saves at once, waits for it.
-    await drawer.getByLabel('Org role').selectOption('viewer');
-    const waiting = { disabled: await inAtlas.isDisabled(), title: await inAtlas.getAttribute('title') };
-    await drawer.getByLabel('Org role').selectOption('member');
-    const undone = await inAtlas.isDisabled();
-    await drawer.getByRole('row').filter({ hasText: 'Beta' }).getByText(/^Ended \d{4}-\d{2}-\d{2}/).waitFor();
-    await shot(page, 'roles-04c-org-admin-drawer-access-end');
+  const page = await openPage(t, browser, base);
+  await signInWithPassword(page, base, ORG_ADMIN.email, ORG_ADMIN.password);
+  await page.goto(`${base}/members/?user=${people.developer}`);
+  const drawer = page.getByRole('dialog', { name: DEVELOPER.name });
+  await drawer.getByRole('tab', { name: 'Access' }).click();
+  const inAtlas = drawer.getByRole('button', { name: title('Atlas') });
+  await inAtlas.waitFor();
+  // Another edit not yet saved: the change, which saves at once, waits for it.
+  await drawer.getByLabel('Org role').selectOption('viewer');
+  const waiting = { disabled: await inAtlas.isDisabled(), title: await inAtlas.getAttribute('title') };
+  await drawer.getByLabel('Org role').selectOption('member');
+  const undone = await inAtlas.isDisabled();
+  await drawer.getByRole('row').filter({ hasText: 'Beta' }).getByText(/^Ended \d{4}-\d{2}-\d{2}/).waitFor();
+  await shot(page, 'roles-04c-org-admin-drawer-access-end');
 
-    await page.setViewportSize({ width: 350, height: 844 });
-    const accessTable = drawer.getByRole('table', { name: `${DEVELOPER.name}'s workspaces` });
-    const accessLayout = await accessTable.evaluate((table) => {
-      const scroller = table.parentElement;
-      return {
-        scrollable: getComputedStyle(scroller).overflowX === 'auto' && scroller.scrollWidth > scroller.clientWidth,
-        fits: scroller.getBoundingClientRect().right <= table.closest('.drawer-body').getBoundingClientRect().right,
-      };
-    });
-    assert.deepEqual(accessLayout, { scrollable: true, fits: true }, 'the Access table scrolls within the drawer');
-    await drawer.getByRole('button', { name: title('Beta') }).click();
-    const dialog = page.getByRole('dialog', { name: title('Beta') });
-    await dialog.getByRole('radio', { name: 'In 7 days' }).check();
-    await dialog.getByRole('status').filter({ hasText: 'starts again now' }).waitFor();
-    const asked = Date.now();
-    const [response] = await Promise.all([
-      page.waitForResponse((reply) => new URL(reply.url()).pathname === `/control/v1/users/${people.developer}/role-assignments` && reply.request().method() === 'PUT'),
-      dialog.getByRole('button', { name: 'Save', exact: true }).click(),
-    ]);
-    await dialog.waitFor({ state: 'detached' });
-    const roles = (await control('GET', `/control/v1/users/${people.developer}`)).assignments;
-    const inBeta = roles.find((assignment) => assignment.scope.workspaceId === beta);
-    assert.deepEqual([waiting, undone], [{ disabled: true, title: 'Save or undo your other changes first' }, false]);
-    assert.equal(response.status(), 200);
-    assert.ok(Math.abs(Date.parse(inBeta.expiresAt) - (asked + 7 * 86_400_000)) < 10 * 60_000, `the gateway reads ${inBeta.expiresAt}`);
-    assert.deepEqual(roles.map((assignment) => [assignment.role, assignment.scope.workspaceId ?? null]).sort(), [['member', null], ['workspace_developer', atlas], ['workspace_developer', beta]].sort());
-  } finally {
-    await control('PUT', `/control/v1/users/${people.developer}/role-assignments`, { assignments: [{ role: 'member' }, { role: 'workspace_developer', scope: { workspaceId: atlas } }] });
-  }
+  await page.setViewportSize({ width: 350, height: 844 });
+  const accessTable = drawer.getByRole('table', { name: `${DEVELOPER.name}'s workspaces` });
+  const accessLayout = await accessTable.evaluate((table) => {
+    const scroller = table.parentElement;
+    return {
+      scrollable: getComputedStyle(scroller).overflowX === 'auto' && scroller.scrollWidth > scroller.clientWidth,
+      fits: scroller.getBoundingClientRect().right <= table.closest('.drawer-body').getBoundingClientRect().right,
+    };
+  });
+  assert.deepEqual(accessLayout, { scrollable: true, fits: true }, 'the Access table scrolls within the drawer');
+  await drawer.getByRole('button', { name: title('Beta') }).click();
+  const dialog = page.getByRole('dialog', { name: title('Beta') });
+  await dialog.getByRole('radio', { name: 'In 7 days' }).check();
+  await dialog.getByRole('status').filter({ hasText: 'starts again now' }).waitFor();
+  const asked = Date.now();
+  const [response] = await Promise.all([
+    page.waitForResponse((reply) => new URL(reply.url()).pathname === `/control/v1/users/${people.developer}/role-assignments` && reply.request().method() === 'PUT'),
+    dialog.getByRole('button', { name: 'Save', exact: true }).click(),
+  ]);
+  await dialog.waitFor({ state: 'detached' });
+  const roles = (await control('GET', `/control/v1/users/${people.developer}`)).assignments;
+  const inBeta = roles.find((assignment) => assignment.scope.workspaceId === beta);
+  assert.deepEqual([waiting, undone], [{ disabled: true, title: 'Save or undo your other changes first' }, false]);
+  assert.equal(response.status(), 200);
+  assert.ok(Math.abs(Date.parse(inBeta.expiresAt) - (asked + 7 * 86_400_000)) < 10 * 60_000, `the gateway reads ${inBeta.expiresAt}`);
+  assert.deepEqual(roles.map((assignment) => [assignment.role, assignment.scope.workspaceId ?? null]).sort(), [['member', null], ['workspace_developer', atlas], ['workspace_developer', beta]].sort());
 });
 
 test('an admin key signed in to the dashboard is offered only what a key may do to a person', async ({ t }) => {
   const minted = await control('POST', '/control/v1/management-keys', { name: 'people-admin', preset: 'admin', owner: { kind: 'none', userId: null, workspaceId: null } });
   const page = await openPage(t, browser, base);
   await signInWithKey(page, base, minted.token);
-  await page.getByRole('heading', { name: 'Welcome to Tokedex' }).waitFor();
   // Dana holds no administrative authority: a key renames and disables her, and takes nothing only a person's session may.
   await page.goto(`${base}/members/?user=${people.developer}`);
   const drawer = page.getByRole('dialog', { name: DEVELOPER.name });
@@ -1300,7 +1241,7 @@ test('a refusal reads in plain words, a link to a workspace that is not there sa
   await page.goto(`${base}/api-keys/?ws=${missing}`);
   await page.getByRole('alert').filter({ hasText: 'Not found: it may have been removed, or it is outside what you can see.' }).waitFor();
   await page.getByRole('button', { name: 'Go to Default', exact: true }).waitFor();
-  const elsewhere = await page.getByRole('tab').count();
+  await expect(page.getByRole('tab'), 'no other workspace\'s tabs under the missing one\'s address').toHaveCount(0);
   const named = [await page.locator('.sb-scope').getByRole('button', { name: /^Workspace: / }).getAttribute('aria-label'), await page.locator('.sb-nav .sb-nav-heading').first().textContent()];
   // The pages that draw their own heads say the same, in place of themselves, and offer the same way back.
   for (const path of ['/observability/', '/usage/', '/alerts/', '/playground/']) {
@@ -1317,7 +1258,6 @@ test('a refusal reads in plain words, a link to a workspace that is not there sa
   await page.goto(`${base}/api-keys/?ws=${atlas}`);
   await page.getByRole('alert').filter({ hasText: 'The request failed (502) and no reason came back. Try again in a moment.' }).waitFor();
   await shot(page, 'roles-13-proxy-error');
-  assert.equal(elsewhere, 0, 'no other workspace\'s tabs under the missing one\'s address');
   assert.deepEqual(named, [`Workspace: ${missing}`, missing], 'the selector and the sidebar name the address, not another workspace');
 });
 
@@ -1342,8 +1282,8 @@ test('an offboarding\'s new secrets stay on screen until each is copied: Escape 
   await page.setViewportSize({ width: 350, height: 844 });
   const decisions = wizard.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Decision' }) });
   await decisions.waitFor();
-  assert.equal(await decisions.evaluate((table) => getComputedStyle(table.parentElement).overflowX), 'auto');
-  assert.ok(await wizard.locator('.modal-body').evaluate((body) => body.scrollWidth <= body.clientWidth + 1), 'the plan table stays within the dialog');
+  await expect.poll(() => decisions.evaluate((table) => getComputedStyle(table.parentElement).overflowX)).toBe('auto');
+  await expect.poll(() => wizard.locator('.modal-body').evaluate((body) => body.scrollWidth <= body.clientWidth + 1), 'the plan table stays within the dialog').toBeTruthy();
   await page.setViewportSize({ width: 1280, height: 860 });
   await wizard.getByRole('button', { name: 'Next' }).click();
   await wizard.getByLabel(`Type ${LEAVER.email} to offboard them`).fill(LEAVER.email);
@@ -1387,8 +1327,8 @@ test('a stale workspace review can be retried after the refresh fails', async ({
   const applyStatus = () => statusOfClick(page, new RegExp(`${path}$`), () => apply.click());
   assert.equal(await applyStatus(), 409);
   await dialog.getByRole('alert').filter({ hasText: 'Review temporarily unavailable.' }).waitFor();
-  assert.equal(await apply.count(), 0, 'the stale acknowledgement cannot be resubmitted');
-  assert.equal(await dialog.getByRole('button', { name: 'Cancel', exact: true }).isEnabled(), true);
+  await expect(apply, 'the stale acknowledgement cannot be resubmitted').toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
   assert.equal((await control('GET', `/control/v1/workspaces/${workspace.id}`)).status, 'active');
 
   await dialog.getByRole('button', { name: 'Retry review' }).click();
@@ -1397,6 +1337,32 @@ test('a stale workspace review can be retried after the refresh fails', async ({
   assert.equal(await applyStatus(), 200);
   await dialog.waitFor({ state: 'detached' });
   assert.equal((await control('GET', `/control/v1/workspaces/${workspace.id}`)).status, 'paused');
+});
+
+test('an offboarding under way is kept when the page reads who is signed in after the person it is about', async ({ t }) => {
+  const page = await openPage(t, browser, base);
+  await signInWithPassword(page, base, ORG_ADMIN.email, ORG_ADMIN.password);
+  let identify;
+  const identified = new Promise((resolve) => { identify = resolve; });
+  await page.route((url) => url.pathname === '/control/v1/me', async (route) => {
+    await identified;
+    await route.fallback();
+  });
+  await page.goto(`${base}/members/?user=${people.viewer}`);
+  const drawer = page.getByRole('dialog', { name: VIEWER.name, exact: true });
+  await drawer.getByRole('tab', { name: 'Danger zone' }).click();
+  await drawer.getByRole('button', { name: 'Offboard…' }).click();
+  const wizard = page.getByRole('dialog', { name: `Offboard ${VIEWER.name}` });
+  const step = wizard.getByRole('list', { name: 'Steps' }).locator('[aria-current="step"]');
+  await wizard.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(step).toHaveText('Decide');
+  // Everything but who is signed in is read. Then that lands too, and the person is read again.
+  await settled(page, 1);
+  const again = responseTo(page, `/control/v1/users/${people.viewer}`);
+  identify();
+  await (await again).finished();
+  await settled(page);
+  await expect(step).toHaveText('Decide');
 });
 
 test('a stale offboarding plan cannot be used while reloading or after a failed reload', async ({ t }) => {
@@ -1432,21 +1398,21 @@ test('a stale offboarding plan cannot be used while reloading or after a failed 
     const outcome = await statusOfClick(page, new RegExp(`/control/v1/users/${userId}/deprovision$`), () => wizard.getByRole('button', { name: 'Offboard', exact: true }).click());
     assert.equal(outcome, 409);
     await wizard.getByRole('status').filter({ hasText: 'Reading what they hold…' }).waitFor();
-    assert.equal(await next.isDisabled(), true);
-    assert.equal(await wizard.getByRole('cell', { name: /^original key/ }).count(), 0);
+    await expect(next).toBeDisabled();
+    await expect(wizard.getByRole('cell', { name: /^original key/ })).toHaveCount(0);
   } finally {
     held.resolve();
   }
   await wizard.getByRole('alert').filter({ hasText: 'Plan temporarily unavailable.' }).waitFor();
-  assert.equal(await next.isDisabled(), true);
+  await expect(next).toBeDisabled();
   assert.equal((await control('GET', `/control/v1/users/${userId}`)).status, 'active');
 
   await wizard.getByRole('button', { name: 'Retry review' }).click();
   await wizard.getByRole('cell', { name: /^new key/ }).waitFor();
   await next.click();
   await next.click();
-  assert.equal(await confirmation.inputValue(), '', 'the refreshed plan needs a new confirmation');
-  assert.equal(await wizard.getByRole('button', { name: 'Offboard', exact: true }).isDisabled(), true);
+  await expect(confirmation, 'the refreshed plan needs a new confirmation').toHaveValue('');
+  await expect(wizard.getByRole('button', { name: 'Offboard', exact: true })).toBeDisabled();
   await wizard.getByRole('button', { name: 'Cancel', exact: true }).click();
   await wizard.waitFor({ state: 'detached' });
   assert.equal((await control('GET', `/control/v1/users/${userId}`)).status, 'active');
@@ -1468,11 +1434,10 @@ test('a workspace chosen again in the selector shows its refused read, not the p
   await choose('Atlas');
   const refused = page.getByRole('alert').filter({ hasText: 'The request failed (502) and no reason came back. Try again in a moment.' });
   await refused.waitFor();
-  const tabs = await page.getByRole('tab').count();
+  await expect(page.getByRole('tab'), 'no tab from the read before').toHaveCount(0);
   await shot(page, 'roles-15-refused-again');
   await refused.getByRole('button', { name: 'Retry' }).click();
   await page.getByRole('table', { name: 'Keys in Atlas' }).waitFor();
-  assert.equal(tabs, 0, 'no tab from the read before');
 });
 
 test('a Developer made a Viewer while their workspace is open is offered no Create key once the page reads who they are again', async ({ t }) => {
@@ -1489,13 +1454,12 @@ test('a Developer made a Viewer while their workspace is open is offered no Crea
   const reread = responseTo(page, '/control/v1/me');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await reread;
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   await page.getByRole('table', { name: 'Keys in Atlas' }).waitFor();
-  const offered = await create.count();
+  await expect(create, 'no Create key').toHaveCount(0);
   await shot(page, 'roles-16-developer-made-viewer');
   const minted = await asPage(page, 'POST', '/control/v1/inference-keys', { name: 'after-demotion', allowedModels: null, owner: { kind: 'personal', userId, workspaceId: atlas } });
   assert.equal(minted.status, 403, 'the gateway refuses them a key of their own');
-  assert.equal(offered, 0, 'no Create key');
 });
 
 test('an organisation Admin made a Viewer while a person\'s drawer is open is offered no change to them once the page reads who they are again', async ({ t }) => {
@@ -1511,7 +1475,7 @@ test('an organisation Admin made a Viewer while a person\'s drawer is open is of
   const reread = responseTo(page, '/control/v1/me');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await reread;
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   await drawer.getByRole('tab', { name: 'Profile' }).waitFor();
   const after = await drawer.getByRole('tablist').evaluate((tablist) => [...tablist.querySelectorAll('[role="tab"]')].map((tab) => tab.innerText));
   const saves = await save.count();

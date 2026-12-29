@@ -49,10 +49,8 @@
     }
   ],
   "expect": {
-    "accepted": false,
-    "dispatches": 0,
-    "status": 422,
-    "issuePath": "$.promptCache"
+    "accepted": true,
+    "dispatches": 1
   },
   "generatedClocks": [
     "completed_at"

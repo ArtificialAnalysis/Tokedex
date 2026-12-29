@@ -3,6 +3,35 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "baseten",
   "responses": {
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast": {
+      "body": {
+        "content": [
+          {
+            "signature": "",
+            "thinking": "The user says \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n\nThey want me to acknowledge that the project codename is violet-731. Just a brief acknowledgement. No need for extra.",
+            "type": "thinking"
+          },
+          {
+            "text": "Got it — project codename violet-731.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_f317cd5b029a4195",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "zai-org/GLM-5.4": {
       "body": {
         "content": [

@@ -44,7 +44,7 @@ function reseal<Snapshot extends { revision: string; contentDigest: string }>(
   installed: Snapshot,
   edit: (body: any) => void,
 ): Snapshot {
-  const { revision: _revision, contentDigest: _contentDigest, ...body } = structuredClone(installed) as any;
+  const { revision: _revision, contentDigest: _contentDigest, ...body }: any = structuredClone(installed);
   edit(body);
   const foreign = sealArtifact(domain, body) as unknown as Snapshot;
   assertArtifactDigest(domain, foreign as never);
@@ -111,7 +111,7 @@ for (const { name, create, installed, foreign, refusal } of CASES) {
 
 test('every composition a host builds from the installed runtime answers each model\'s sealed variants', () => {
   const runtime = getInstalledRuntime();
-  const models = runtime.modelMetadata!.models;
+  const models = runtime.modelMetadata.models;
   assert.ok(models.length > 0 && models.every((model) => model.variants.every((variant) => 'effort' in variant && 'reasoning' in variant)));
   for (const [name, composition] of [
     ['ordinary', createRuntimeComposition(runtime)],

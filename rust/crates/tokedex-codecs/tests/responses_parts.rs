@@ -1,5 +1,6 @@
-use serde_json::json;
+use serde_json::{Value, json};
 use tokedex_codecs::canonical::{NativePolicy, encode_request};
+use tokedex_codecs::public_wire::decode_responses_request;
 use tokedex_core::errors::RouterError;
 
 fn policy(provider: &str) -> NativePolicy {
@@ -31,7 +32,7 @@ fn responses_replay_uses_typed_parts_and_keeps_native_citation_keys_opaque() {
                 {"type":"provider_citation","dialect":"openai.responses","citation":{"type":"provider_annotation","providerKey":"opaque"}},
                 {"type":"provider_citation","dialect":"anthropic.messages","citation":{"type":"char_location","cited_text":"answer"}}
             ],"logprobs":[{"token":"answer","logprob":-0.1,"bytes":null,"topLogprobs":[{"token":"other","logprob":-2.0}],"textOffset":0}],"providerState":[{"type":"google.thought_signature","signature":"b3BhcXVlLWN1c3RvZHk=","encoding":"base64"}],"extensions":{"google.gemini":{"privateKey":true}}},
-            {"type":"refusal","refusal":"cannot comply","extensions":{"openai.responses":{"privateKey":true}}},
+            {"type":"refusal","refusal":"cannot comply","extensions":{"openai.responses":{"fixture_field":true},"google.gemini":{"privateKey":true}}},
             {"type":"output_audio","id":"audio-fixture","data":"AQID","transcript":"answer","expiresAt":null,"format":"wav","providerState":[{"type":"openai.audio","audioId":"audio-fixture"}]}
         ]},
         {"type":"reasoning","id":"reasoning-fixture","assistantMessageId":"turn-fixture","summary":[{"type":"summary_text","text":"summary","extensions":{"google.gemini":{"privateKey":true}}}],"content":[{"type":"reasoning_text","text":"thought","providerState":[{"type":"google.thought_signature","signature":"b3BhcXVlLWN1c3RvZHk=","encoding":"base64"}]}]}
@@ -49,7 +50,7 @@ fn responses_replay_uses_typed_parts_and_keeps_native_citation_keys_opaque() {
                 {"type":"url_citation","url":"https://fixture.invalid","title":"fixture","start_index":0,"end_index":6},
                 {"type":"provider_annotation","providerKey":"opaque"}
             ],"logprobs":[{"token":"answer","logprob":-0.1,"bytes":null,"top_logprobs":[{"token":"other","logprob":-2.0}],"text_offset":0}]},
-            {"type":"refusal","refusal":"cannot comply"},
+            {"type":"refusal","refusal":"cannot comply","fixture_field":true},
             {"type":"output_audio","id":"audio-fixture","data":"AQID","transcript":"answer","format":"wav"}
         ])
     );
@@ -67,7 +68,7 @@ fn responses_replay_uses_typed_parts_and_keeps_native_citation_keys_opaque() {
 
 #[test]
 fn responses_document_context_and_binary_carriers_preserve_order_without_internal_controls() {
-    let request = json!({"model":"invented","input":[{"type":"message","role":"user","content":[
+    let mut request = json!({"model":"invented","input":[{"type":"message","role":"user","content":[
         {"type":"input_file","source":{"type":"base64","mediaType":"application/pdf","data":"AQID"},"filename":"fixture.pdf","detail":"high","extensions":{"anthropic.messages":{"context":"read this first"}}},
         {"type":"input_file","source":{"type":"base64","mediaType":"application/octet-stream","data":"AQID"}},
         {"type":"input_file","source":{"type":"base64","mediaType":"IMAGE/PNG","data":"AQID"},"detail":"low"},
@@ -85,6 +86,13 @@ fn responses_document_context_and_binary_carriers_preserve_order_without_interna
             {"type":"input_audio","input_audio":{"data":"AQID","format":"wav"}}
         ])
     );
+    // xAI has no page resolution for a PDF, so a request that sets one is refused.
+    let RouterError::FidelityError(error) = encode_request(&request, &policy("xai")).unwrap_err()
+    else {
+        panic!("expected a fidelity refusal")
+    };
+    assert_eq!(error.issues[0].path, "$.input[0].content[0].detail");
+    request["input"][0]["content"][0]["detail"] = json!("auto");
     let wire = encode_request(&request, &policy("xai")).unwrap();
     let file = &wire["input"][0]["content"][1];
     assert_eq!(file["file_data"], "AQID");
@@ -104,5 +112,21 @@ fn responses_replay_refuses_foreign_citations_and_unrepresentable_output_media()
             encode_request(&request, &policy("openai")),
             Err(RouterError::FidelityError(_))
         ));
+    }
+}
+
+#[test]
+fn an_unknown_field_inside_input_audio_is_refused_where_it_is() {
+    let asked = |audio: Value| {
+        decode_responses_request(&json!({"model": "fixture", "input": [
+            {"role": "user", "content": [{"type": "input_audio", "input_audio": audio}]},
+        ]}))
+    };
+    assert!(asked(json!({"data": "AQID", "format": "wav"})).is_ok());
+    for field in ["fixture_field", "transcript"] {
+        let mut audio = json!({"data": "AQID", "format": "wav"});
+        audio[field] = json!("kept");
+        let error = asked(audio).unwrap_err().to_string();
+        assert!(error.contains(&format!("$.input_audio.{field}")), "{error}");
     }
 }

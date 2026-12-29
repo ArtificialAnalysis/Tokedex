@@ -39,81 +39,30 @@
         }
       },
       "response": {
-        "status": 200,
+        "status": 422,
         "headers": {
-          "content-type": "application/json",
-          "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"strict\",\"providerProfileId\":\"anthropic:messages\"}"
+          "content-type": "application/json"
         },
         "body": {
-          "input_tokens": 17
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request cannot be represented by this deployment without losing required state: $.output_config.format.schema, $; Choose a provider that enforces JSON schemas or remove the schema."
+          }
         }
       }
     }
   ],
-  "upstream": [
-    {
-      "method": "POST",
-      "url": "https://fixture-tenant.cloud.databricks.com/ai-gateway/anthropic/v1/messages/count_tokens",
-      "body": {
-        "model": "system.ai.glm-5-4",
-        "messages": [
-          {
-            "role": "user",
-            "content": "Ready?"
-          }
-        ],
-        "output_config": {
-          "format": {
-            "type": "json_schema",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "ready": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "ready"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "effort": "max"
-        }
-      },
-      "headers": {
-        "content-type": "application/json"
-      },
-      "headerNames": [
-        "anthropic-version",
-        "authorization",
-        "content-type"
-      ]
-    }
-  ],
+  "upstream": [],
   "outcome": {
-    "accepted": true,
-    "result": {
-      "estimated": false,
-      "fidelity": {
-        "degradations": [],
-        "fidelity": "native",
-        "issues": [
-          {
-            "code": "provider.max_output_tokens.provider_default",
-            "feature": "maximum output tokens",
-            "fidelity": "native",
-            "path": "$.maxOutputTokens",
-            "providerProfileId": "anthropic:messages",
-            "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent"
-          }
-        ],
-        "policy": "strict",
-        "providerProfileId": "anthropic:messages"
-      },
-      "input_tokens": 17
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request cannot be represented by this deployment without losing required state: $.output_config.format.schema, $; Choose a provider that enforces JSON schemas or remove the schema."
     }
   },
-  "caseDigest": "2737c7f78a8c014204884b8e7344757b2e991dc42366ad47ea3afa31cd753708"
+  "caseDigest": "499df5dad5c1c148a80d74a5a984760a18f05ba53608d02c6e491acce40930c3"
 }

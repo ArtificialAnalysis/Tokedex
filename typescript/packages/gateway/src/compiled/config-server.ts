@@ -24,7 +24,7 @@ import { createCompiledGatewayDepsFromStore } from './from-store.js';
 import { assertInstalledAuthority, createInstalledCompiledGatewayAuthority, type InstalledCompiledGatewayAuthority } from './installed-authority.js';
 import { createProviderTransport } from '../runtime/provider-transport.js';
 import { credentialWarnings } from '../control-plane/credential-bindings.js';
-import { workloadIdentityMinterFromEnv } from '../runtime/identity-sources.js';
+import { workloadIdentityMinterFromEnv } from '../control-plane/identity-sources.js';
 import { createCompiledDocumentServices } from './document-services.js';
 import { resourceCleanup } from '../runtime/resource-cleanup.js';
 
@@ -47,7 +47,7 @@ export interface CompiledConfigGateway {
 
 export interface StartedCompiledConfigServer extends CompiledConfigGateway {
   readonly port: number;
-  /** The address actually bound: every interface, as legacy declarative mode binds. */
+  /** The address actually bound. */
   readonly host: string;
 }
 
@@ -116,9 +116,10 @@ export async function createCompiledConfigGateway(
   return { gateway, close: () => closing ??= cleanup.close() };
 }
 
+/** Listens on every interface, which a container needs, unless `hostname` names one address. */
 export async function startCompiledConfigServer(
   file: CompiledConfigFile,
-  options: CompiledConfigServerOptions,
+  options: CompiledConfigServerOptions & { readonly hostname?: string },
 ): Promise<StartedCompiledConfigServer> {
   const { gateway: serving, cleanup } = await composeCompiledConfigGateway(file, options);
 
@@ -128,7 +129,7 @@ export async function startCompiledConfigServer(
     };
     let server: ReturnType<typeof serve>;
     try {
-      server = serve({ fetch: serving.app.fetch, port: file.server.port }, (info) => {
+      server = serve({ fetch: serving.app.fetch, port: file.server.port, ...(options.hostname === undefined ? {} : { hostname: options.hostname }) }, (info) => {
         server.off('error', failListen);
         let shutdownPromise: Promise<void> | undefined;
         const shutdown = (): Promise<void> => {

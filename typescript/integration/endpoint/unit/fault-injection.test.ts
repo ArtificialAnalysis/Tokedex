@@ -25,10 +25,10 @@ import type { CompiledAuthorityDocument } from "../targets/slug-bindings.ts";
 
 function intercepted(
   marker: string,
-  { deployment = undefined, stream = false } = {} as {
-    deployment?: string;
-    stream?: boolean;
-  },
+  {
+    deployment,
+    stream = false,
+  }: { deployment?: string; stream?: boolean } = {},
 ) {
   return {
     body: faultRequestBody("chat-completions", "gpt-4o-mini", marker, stream),
@@ -89,7 +89,13 @@ function inventedAuthority(
       deploymentId: `invented-${index}-${member}`,
       providerId,
       enabled: true,
-      operations: [{ operationId: "chat", effectiveBehaviorBindings: [] }],
+      operations: [
+        {
+          operationId: "chat",
+          providerDialectId: "openai.chat-completions",
+          effectiveBehaviorBindings: [],
+        },
+      ],
     })),
   );
   return {
@@ -501,10 +507,7 @@ test("the fault scope runs its own cells and leaves the matrix alone", async () 
   }
   // The matrix keeps its hash, and a fault stamp never carries it, so a
   // fault run can never pass for parity evidence.
-  assert.equal(
-    all.matrixHash,
-    manifestHash(await buildMatrix({ contract: "mocked-phased" })),
-  );
+  assert.equal(all.matrixHash, manifestHash(await buildMatrix()));
   assert.notEqual(scope.matrixHash, all.matrixHash);
 });
 
@@ -521,10 +524,7 @@ function faultRun(
     context: {
       apiKey: "synthetic-unused-key",
       baseUrl: "http://127.0.0.1:1",
-      claudeBin: "claude",
-      codexBin: "codex",
       contextWindow: 64_000,
-      copilotBin: "copilot",
       requestHeaders: {},
       stirrupPython: "python",
       temporaryRoot: root,
@@ -593,7 +593,11 @@ test("each gateway variant's fault budget is its own retry policy or its compile
       providerId: "anthropic",
       upstreamModelId: "fixture-haiku-model-dated",
       operations: [
-        { operationId: "chat.completions", effectiveBehaviorBindings: [] },
+        {
+          operationId: "chat.completions",
+          providerDialectId: "anthropic.messages",
+          effectiveBehaviorBindings: [],
+        },
       ],
     })),
   });

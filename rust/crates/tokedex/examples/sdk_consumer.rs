@@ -23,6 +23,44 @@ use tokedex_core::transport::HttpRequest;
 use tokedex_core::transport::HttpResponse;
 use tokedex_core::transport::HttpTransport;
 
+// Each process serializes commands. Retain only the next turn's stores,
+// with a matching owner, without retaining any transport or credential.
+fn continuation(config: &Value) -> tokedex::RouterContinuationOptions {
+    static PRIOR: Mutex<Option<tokedex::RouterContinuationOptions>> = Mutex::new(None);
+    let mut slot = PRIOR.lock().expect("continuation stores");
+    let prior = slot.take();
+    let owner = config["ownerKey"].as_str().map(str::to_owned);
+    let mut options = tokedex::RouterContinuationOptions {
+        owner_key: owner,
+        ..Default::default()
+    };
+    if let Some(resume) = config["resume"].as_bool() {
+        assert!(
+            options.owner_key.is_some(),
+            "a conversation requires a continuation owner"
+        );
+        if resume {
+            let prior = prior.expect("no preceding conversation");
+            assert_eq!(
+                options.owner_key, prior.owner_key,
+                "no matching conversation"
+            );
+            return prior;
+        }
+        options.store = Some(tokedex::router::create_in_memory_response_continuation_store());
+        options.lease_store = Some(Arc::new(
+            tokedex_core::continuation::InMemoryContinuationLeaseStore::default(),
+        ));
+        *slot = Some(tokedex::RouterContinuationOptions {
+            store: options.store.clone(),
+            lease_store: options.lease_store.clone(),
+            owner_key: options.owner_key.clone(),
+            ..Default::default()
+        });
+    }
+    options
+}
+
 tokedex_test_suite::sdk_consumer_support!(|input: &Value, mut opts: RouterOptions| match input
     .get("gateway")
 {
@@ -31,9 +69,10 @@ tokedex_test_suite::sdk_consumer_support!(|input: &Value, mut opts: RouterOption
         gateway["apiKey"].as_str().unwrap_or_default()
     )),
     None => {
-        opts.continuation.owner_key = input["continuation"]["ownerKey"]
-            .as_str()
-            .map(str::to_owned);
+        if let Some(now) = input["routingTimeMs"].as_u64() {
+            opts.now = Some(Arc::new(move || now));
+        }
+        opts.continuation = continuation(&input["continuation"]);
         opts.batch_receipt_secret = input["batch"]["receiptSecret"].as_str().map(str::to_owned);
         opts.batch_owner = input["batch"]["ownerKey"].as_str().map(str::to_owned);
         opts.fireworks_account_id = input["batch"]["fireworksAccountId"]

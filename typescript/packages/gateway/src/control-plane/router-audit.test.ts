@@ -1,7 +1,7 @@
 import { GatewayError } from '@tokedex/engine';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { strict as assert } from 'node:assert';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, it } from 'vitest';
@@ -97,7 +97,7 @@ for (const host of CONTROLLER_HOSTS) {
         const events = (await h.coordinator.journal!.readAll()).map((e) => e.record as Record<string, any>);
         const disableReq = events.find((e) => e.eventType === 'control.change.requested' && e.data.action === 'observability.disable');
         assert.ok(disableReq, 'a requested event carries observability.disable');
-        assert.equal(disableReq!.resource.id, 'server.observability');
+        assert.equal(disableReq.resource.id, 'server.observability');
       } finally {
         await h.coordinator.close();
       }
@@ -106,8 +106,10 @@ for (const host of CONTROLLER_HOSTS) {
     it('rejects a non-boolean observability body with a 400 and journals nothing', async () => {
       const h = harness(host, 'local-required');
       try {
-        const res = await h.app.request('/observability', authed('PUT', { enabled: 'yes' }));
-        assert.equal(res.status, 400);
+        for (const body of [{ enabled: 'yes' }, { enabled: true, other: 1 }]) {
+          const res = await h.app.request('/observability', authed('PUT', body));
+          assert.equal(res.status, 400, JSON.stringify(body));
+        }
         assert.equal(h.persisted.length, 0);
         assert.equal((await h.coordinator.journal!.readAll()).length, 0, 'no intent journalled for a malformed body');
       } finally {

@@ -2,14 +2,10 @@
 // immutability convention: hooks transform by
 // returning new values, never mutating arguments.
 
-import type {
-  AssistantMessageItem,
-  FidelityDecision,
-  FunctionCallItem,
-  JsonObject,
-  PromptCacheBreakpoint,
-  ReasoningItem,
-} from './ir/types.js';
+import type { AssistantMessageItem, FunctionCallItem, ReasoningItem } from './ir/items.js';
+import type { FidelityDecision } from './ir/fidelity-types.js';
+import type { JsonObject } from './ir/values.js';
+import type { PromptCacheBreakpoint } from './ir/content.js';
 
 /** Why generation ended: a natural stop, the token limit, tool calls, a content filter, or an error. */
 export type FinishReason = 'stop' | 'length' | 'tool_calls' | 'content_filter' | 'error';
@@ -256,15 +252,14 @@ export interface ChatRequest {
   /** Constraint on the output format. */
   readonly responseFormat?: ResponseFormat;
   /**
-   * Portable generation knob lifted out of the provider-params lane.
-   * A vendor-agnostic primitive with a real per-provider home:
+   * Portable generation knob: a vendor-agnostic primitive with a real per-provider home:
    * OpenAI top-level `seed`, Google `generationConfig.seed` (NESTED); Anthropic
    * has no wire home so its translator omits it. Core owns the value, never the
    * per-provider placement — that lives in each codec/translator.
    */
   readonly seed?: number;
   /**
-   * Portable generation knob lifted out of the provider-params lane; enables token logprobs.
+   * Portable generation knob; enables token logprobs.
    * Vendor-agnostic primitives with a real per-provider
    * home: OpenAI top-level `logprobs`/`top_logprobs`; Google NESTED + NAME-SPLIT
    * (`generationConfig.responseLogprobs` for the enable, `generationConfig.logprobs`
@@ -275,8 +270,7 @@ export interface ChatRequest {
   /** How many alternative tokens to return per position when `logprobs` is enabled. */
   readonly topLogprobs?: number;
   /**
-   * Portable generation knob lifted out of the provider-params lane.
-   * Whether the model may emit multiple tool calls in one turn.
+   * Portable generation knob: whether the model may emit multiple tool calls in one turn.
    * Per-provider homes differ in SHAPE: OpenAI top-level `parallel_tool_calls`
    * (only with tools); Anthropic INVERTED + NESTED as
    * `tool_choice.disable_parallel_tool_use` (= `!parallelToolCalls`); Google has

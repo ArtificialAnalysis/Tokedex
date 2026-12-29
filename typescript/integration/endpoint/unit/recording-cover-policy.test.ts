@@ -4,9 +4,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { onTestFinished, test, vi } from "vitest";
-import { TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID } from "@tokedex/engine";
 import type { CatalogueRuntime } from "@tokedex/provider-configuration/catalogue-file";
-import { CHAT_REASONING_OUTPUT } from "@tokedex/provider-configuration";
 import { intents } from "../../../scripts/compiled-consumer/capability-obligations.ts";
 import { checkFixtures, pruneFixtures } from "../mock/fixture-authority.ts";
 import { FIXTURE_SCHEMA, fixturePath } from "../mock/fixtures.ts";
@@ -17,11 +15,10 @@ import {
 } from "../mock/recording-known-gaps.ts";
 import knownGaps from "../mock/recording-known-gaps.json" with { type: "json" };
 import {
-  GATEWAY_REPLAYED_SCOPES,
   REPLAYED_SCOPES,
   protectedRecordingRetentions,
 } from "../mock/propose-recording-cover.ts";
-import { CONFIGURED_REPLAY_SCOPES, SCOPE_NAMES } from "../mock/scope.ts";
+import { SCOPE_NAMES } from "../mock/scope.ts";
 import type { Scope } from "../mock/types.ts";
 import {
   coordinateId,
@@ -647,6 +644,7 @@ test("computed protected named cell adds an exact tuple without requiring denied
           operations: [
             {
               operationId,
+              providerDialectId: "openai.chat-completions",
               effectiveBehaviorBindings: [
                 history,
                 toolsBinding,
@@ -715,18 +713,10 @@ test("computed protected named cell adds an exact tuple without requiring denied
       };
     },
   );
-  // A gateway-only scope resolves on the gateway alone.
   assert.equal(
     calls.length,
-    (REPLAYED_SCOPES.length + CONFIGURED_REPLAY_SCOPES.length) *
-      ["gateway", "worker"].length -
-      GATEWAY_REPLAYED_SCOPES.length,
+    REPLAYED_SCOPES.length * ["gateway", "worker"].length,
   );
-  for (const name of GATEWAY_REPLAYED_SCOPES)
-    assert.deepEqual(
-      calls.filter((call) => call.startsWith(`${name}:`)),
-      [`${name}:gateway`],
-    );
   for (const excluded of ["direct-record", "pinned-live"]) {
     assert.ok(SCOPE_NAMES.includes(excluded));
     assert.ok(calls.every((call) => !call.startsWith(`${excluded}:`)));
@@ -737,24 +727,6 @@ test("computed protected named cell adds an exact tuple without requiring denied
       cells: entry.cells,
     })),
     [{ id: coordinateId(coordinate), cells: [cell.id] }],
-  );
-  const configuredOnly = await protectedRecordingRetentions(
-    async (_name, options) => ({
-      ...scope,
-      cells:
-        options?.environment?.AA_ROUTER_INTEGRATION_REASONING_EFFORT ===
-          "high" && options.cellIds?.length
-          ? scope.cells
-          : [],
-    }),
-  );
-  assert.deepEqual(
-    configuredOnly.map((entry) => ({
-      id: coordinateId(entry),
-      cells: entry.cells,
-    })),
-    [{ id: coordinateId(coordinate), cells: [cell.id] }],
-    "a configured replay retains its own admitted coordinate even when default-effort partitions do not",
   );
   const source = runtime();
   const policy = recordingCoverPolicy(
@@ -846,7 +818,7 @@ test("computed protected named cell adds an exact tuple without requiring denied
   }
   const nonproducing = await protectedRecordingRetentions(async () => ({
     ...finishScope,
-    cells: [{ ...finishCell, client: "codex-cli" }],
+    cells: [{ ...finishCell, client: "curl" }],
   }));
   assert.ok(!nonproducing.some((entry) => entry.key === "agent-finish"));
   assert.equal(
@@ -855,8 +827,8 @@ test("computed protected named cell adds an exact tuple without requiring denied
     ),
     false,
   );
-  // Same deployment in two candidates must not combine one's admission with
-  // the other's capability or native wire.
+  // Two candidates must not combine one's admission with the other's
+  // capability or native wire.
   scope.authority!.modelGroups[0]!.clientDialects[0]!.candidates.push({
     modelId: "synthetic-tools",
     groupId: tools.groupId,
@@ -873,6 +845,16 @@ test("computed protected named cell adds an exact tuple without requiring denied
     (await protectedRecordingRetentions(async () => scope)).map(coordinateId),
     [coordinateId(coordinate)],
   );
+  const [member] = scope.authority!.deployments;
+  scope.authority!.deployments.push({
+    ...member!,
+    deploymentId: "synthetic-responses",
+    operations: member!.operations.map((operation) => ({
+      ...operation,
+      providerDialectId: "openai.responses",
+    })),
+  });
+  tools.deploymentIds = ["synthetic-responses"];
   tools.operations = [
     {
       ...singleWireOperation(tools),
@@ -946,196 +928,4 @@ test("generation obeys the cover, fills assigned gaps, preserves first valid res
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-});
-
-test("Copilot-only agent keys are covered only where the Group admits Copilot's custom tool and effort", () => {
-  const fixture = () => {
-    const source = runtime();
-    const member = source.compiled.deployments[0]!;
-    member.providerId = "fixture-provider";
-    member.upstreamModelId = "fixture-model";
-    member.limits = { maxNativeAttempts: 1, contextWindowTokens: 8191 };
-    const kinds = [
-      ["behavior.chat.history.v1", "conversation.history"],
-      [
-        "behavior.openai.chat-completions.function-roundtrip.v1",
-        "tools.function-roundtrip",
-      ],
-      [
-        "behavior.openai.chat-completions.custom-roundtrip.v1",
-        "tools.custom-roundtrip",
-      ],
-      ["behavior.openai.chat-completions.streaming.v1", "streaming.lifecycle"],
-      ["behavior.openai.chat-completions.reasoning.v1", "reasoning.control"],
-    ];
-    source.compiled.behaviorContractDefinitions = kinds.map(
-      ([behaviorContractId, capabilityId]) => ({
-        behaviorContractId: behaviorContractId!,
-        capabilityId: capabilityId!,
-        semanticOperationId: "chat.completions",
-        phase: "cross-phase",
-        area: "tools",
-        requiredBehaviorContractIds: [],
-        parameterRequirements:
-          capabilityId === "reasoning.control"
-            ? [{ parameterId: "reasoning.effort", required: false }]
-            : [],
-      }),
-    );
-    source.compiled.parameterDomainDefinitions = [
-      {
-        parameterDomainId: "fixture.effort",
-        parameterId: "reasoning.effort",
-        bindingScope: { kind: "unscoped" },
-        domain: { kind: "enum", values: ["low", "medium", "high"] },
-      },
-    ];
-    source.registries.behaviorContract.behaviorContracts =
-      source.compiled.behaviorContractDefinitions;
-    source.registries.behaviorContract.parameterDomains =
-      source.compiled.parameterDomainDefinitions;
-    member.operations[0]!.effectiveBehaviorBindings = kinds.map(
-      ([behaviorContractId, capabilityId]) => ({
-        behaviorContractId: behaviorContractId!,
-        parameterBindings:
-          capabilityId === "reasoning.control"
-            ? [
-                {
-                  parameterId: "reasoning.effort",
-                  parameterDomainId: "fixture.effort",
-                },
-              ]
-            : [],
-      }),
-    );
-    const group = source.compiled.deploymentGroups[0]!;
-    group.capabilities = kinds.map(([, capabilityId]) => capabilityId!);
-    singleWireOperation(group).effectiveBehaviorBindings = structuredClone(
-      member.operations[0]!.effectiveBehaviorBindings,
-    );
-    Object.assign(singleWireOperation(group), {
-      fidelityAdmission: {
-        requestModes: ["strict", "best_effort"],
-        degradationDecisions: [],
-      },
-    });
-    return source;
-  };
-  const baseline = fixture();
-  const data = proposeCoverData(baseline);
-  const groupId = baseline.compiled.deploymentGroups[0]!.groupId;
-  const keysFor = (source: CatalogueRuntime, model: string) =>
-    Object.entries(recordingCoverPolicy(source, data, []).reasons)
-      .filter(([, reasons]) =>
-        reasons.some((reason) => reason.startsWith("cover ")),
-      )
-      .map(([id]) => JSON.parse(id) as [string, string, string, string])
-      .filter((id) => id[1] === "chat-completions" && id[3] === model)
-      .map((id) => id[2])
-      .sort();
-  const all = [
-    "agent-finish",
-    "agent-post-tool",
-    "agent-seed",
-    "agent-summarize",
-    "agent-tool",
-    "one-shot",
-    "transcript-replay-turn1",
-    "transcript-replay-turn2",
-  ];
-  const model = baseline.compiled.deployments[0]!.upstreamModelId;
-  assert.deepEqual(keysFor(baseline, model), all);
-
-  // Another member can admit tools for the Group. This member still serves only non-agent turns.
-  const mixed = fixture();
-  const operation = mixed.compiled.deployments[0]!.operations[0]!;
-  operation.effectiveBehaviorBindings =
-    operation.effectiveBehaviorBindings.filter(
-      (binding) => !binding.behaviorContractId.includes("roundtrip"),
-    );
-  assert.deepEqual(
-    keysFor(mixed, model),
-    all.filter((key) => !key.startsWith("agent-")),
-  );
-
-  const effort = fixture();
-  const group = effort.compiled.deploymentGroups.find(
-    (entry) => entry.groupId === groupId,
-  )!;
-  // This synthetic control varies effort admission, not historical output.
-  // Do not leave a max-effort observation witness on a none-only domain.
-  for (const operation of [
-    singleWireOperation(group),
-    ...effort.compiled.deployments
-      .filter((deployment) =>
-        group.deploymentIds.includes(deployment.deploymentId),
-      )
-      .flatMap((deployment) => deployment.operations),
-  ]) {
-    operation.effectiveBehaviorBindings =
-      operation.effectiveBehaviorBindings.filter(
-        (binding) =>
-          binding.behaviorContractId !==
-          CHAT_REASONING_OUTPUT.behaviorContractId,
-      );
-  }
-  const domainId = singleWireOperation(group)
-    .effectiveBehaviorBindings.flatMap((binding) => binding.parameterBindings)
-    .find(
-      (parameter) => parameter.parameterId === "reasoning.effort",
-    )!.parameterDomainId;
-  const domain = effort.compiled.parameterDomainDefinitions.find(
-    (entry) => entry.parameterDomainId === domainId,
-  )!.domain as { values: string[] };
-  // The headless agents send agent-post-tool on Chat too; the compaction
-  // seed is Copilot's alone there.
-  const withoutCopilot = all.filter((key) => key !== "agent-seed");
-  domain.values = ["none", "max"];
-  assert.deepEqual(keysFor(effort, model), withoutCopilot);
-  // The tools pin, approximated at the effort path, admits Copilot's effort
-  // whatever else the domain admits: the engine pins it before the domain.
-  const effortDecisions = (
-    singleWireOperation(group).fidelityAdmission as {
-      degradationDecisions: object[];
-    }
-  ).degradationDecisions;
-  effortDecisions.push({
-    degradationId: TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
-    action: "approximate",
-    when: { canonicalPath: "$.reasoning.effort" },
-  });
-  assert.deepEqual(keysFor(effort, model), all);
-  domain.values = ["none"];
-  assert.deepEqual(keysFor(effort, model), all);
-  (effortDecisions.at(-1) as { action: string }).action = "drop";
-  assert.deepEqual(keysFor(effort, model), withoutCopilot);
-
-  const custom = fixture();
-  const customGroup = custom.compiled.deploymentGroups.find(
-    (entry) => entry.groupId === groupId,
-  )!;
-  const admission = singleWireOperation(customGroup).fidelityAdmission as {
-    requestModes: string[];
-    degradationDecisions: { degradationId: string }[];
-  };
-  admission.degradationDecisions = admission.degradationDecisions.filter(
-    (decision) => decision.degradationId !== "custom-tool-as-string-function",
-  );
-  (customGroup as { capabilities: string[] }).capabilities =
-    customGroup.capabilities!.filter(
-      (capability) => capability !== "tools.custom-roundtrip",
-    );
-  // Copilot's compaction also posts tool output; without a window only its
-  // tool turn could.
-  for (const deployment of custom.compiled.deployments)
-    if (customGroup.deploymentIds.includes(deployment.deploymentId))
-      delete (deployment.limits as { contextWindowTokens?: number })
-        .contextWindowTokens;
-  const withoutCopilotCompaction = all.filter(
-    (key) => !["agent-seed", "agent-summarize"].includes(key),
-  );
-  assert.deepEqual(keysFor(custom, model), withoutCopilotCompaction);
-  // The engine refuses it on a strict-only route too.
-  admission.requestModes = ["strict"];
-  assert.deepEqual(keysFor(custom, model), withoutCopilotCompaction);
 });

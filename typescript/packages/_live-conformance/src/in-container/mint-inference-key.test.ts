@@ -24,10 +24,10 @@ async function seen(request: IncomingMessage): Promise<Seen> {
 
 test("a key is minted on the control plane with the master key, for every model", async () => {
   let request: Seen | undefined;
-  const { server, baseUrl } = await listening(async (incoming, response) => {
+  const { server, baseUrl } = await listening((incoming, response) => void (async () => {
     request = await seen(incoming);
     response.writeHead(201, { "content-type": "application/json" }).end(JSON.stringify({ id: "key_fixture", token: "aa-inference-fixture" }));
-  });
+  })());
   try {
     assert.equal(await mintInferenceKey({ baseUrl, masterKey: "fixture-master", name: "fixture-gateway" }), "aa-inference-fixture");
     assert.deepEqual(request, {

@@ -12,8 +12,7 @@ import {
   buildModelGroupStrategyRegistry,
   buildProjectionRegistry,
   buildRoutingStrategyRegistry,
-} from "../../../packages/provider-runtime-assets/dist/trusted-registries.js";
-import { COPILOT_REASONING_EFFORT } from "./copilot-admission.ts";
+} from "../../../packages/provider-runtime-assets/src/trusted-registries.ts";
 import type { MatrixCell } from "../matrix/cells.ts";
 
 type Cell = Pick<
@@ -40,7 +39,6 @@ const SHELL_TOOL = Object.freeze({
 // on every request: Copilot by --effort, curl in each body
 // (scenarios/bodies.ts withReasoningEffort), Stirrup by --reasoning-effort.
 const EFFORT_FORWARDING_CLIENTS: ReadonlySet<string> = new Set([
-  "copilot-cli",
   "curl",
   "stirrup-agent",
 ]);
@@ -49,9 +47,6 @@ const EFFORT_FORWARDING_CLIENTS: ReadonlySet<string> = new Set([
 function statedEffort(cell: Cell, reasoningEffort: string | undefined) {
   if (cell.client === "curl" && cell.reasoningToolEffort !== undefined)
     return cell.reasoningToolEffort;
-  // Copilot CLI states medium without --effort.
-  if (cell.client === "copilot-cli")
-    return reasoningEffort ?? COPILOT_REASONING_EFFORT;
   return EFFORT_FORWARDING_CLIENTS.has(cell.client)
     ? reasoningEffort
     : undefined;
@@ -59,10 +54,6 @@ function statedEffort(cell: Cell, reasoningEffort: string | undefined) {
 
 /** The tool choice a client forces on one fixture key, if any. */
 function forcedToolChoice(cell: Cell, key: string) {
-  // Copilot CLI summarizes with tool_choice none: every Copilot body in a
-  // Chat recording does.
-  if (cell.client === "copilot-cli" && key === "agent-summarize")
-    return "none" as const;
   // Match the first turn in scenarios/reasoning-tool.ts.
   if (
     cell.client === "curl" &&

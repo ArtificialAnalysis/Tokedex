@@ -8,11 +8,7 @@
 
 import { join } from "node:path";
 
-import {
-  policyTargetKind,
-  TARGET_CAPABILITIES,
-  assertMatrixTargetKind,
-} from "../targets/capabilities.ts";
+import { policyTargetKind } from "../targets/capabilities.ts";
 
 import { COMPILED_PINNED_CELLS } from "./scope.ts";
 

@@ -53,25 +53,18 @@ async function main(): Promise<void> {
     return;
   }
 
-  // A STRAY POSITIONAL IS NOT A MODE. It used to reach one twice over: an
-  // unrecognised verb fell all the way through to `runStoreMode()`, which on an
-  // existing install boots a server the operator did not ask for (and on a busy
-  // box, an EADDRINUSE naming neither the typo nor the server) — and on a FRESH
-  // machine starts the init wizard, i.e. a typo'd `master-key rotate` begins
-  // creating a new install.
+  // A STRAY POSITIONAL IS NOT A MODE. Unguarded, an unrecognised verb falls
+  // through to `runStoreMode()`, which on an existing install boots a server the
+  // operator did not ask for, and on a FRESH machine starts the init wizard, i.e.
+  // a typo'd `master-key rotate` begins creating a new install.
   //
-  // THE GUARD RUNS BEFORE `--config`, and only AFTER help. `typo --config
-  // gateway.yaml` used to boot the declarative server and never mention the typo
-  // at all, which is the same defect wearing the other mode: an operator who
-  // asked for one thing and silently got another. A leading token this binary
-  // does not recognise is a mistake in any mode, so it is named in every mode.
+  // THE GUARD RUNS BEFORE `--config`, and only AFTER help. After `--config`,
+  // `typo --config gateway.yaml` would boot the declarative server and never
+  // mention the typo.
   //
   // Help keeps its precedence deliberately. Someone typing `bogus --help` is
   // ASKING WHAT THE COMMANDS ARE — answering with an error that tells them to run
   // `--help`, which they just ran, is the one response that helps least.
-  //
-  // What survives here is therefore FLAG-LED or EMPTY argv, which is exactly what
-  // declarative mode and store mode have always been.
   if (positionals.length > 0) throw unknownCommand(positionals[0] ?? '');
 
   if (values.local && (values.quickstart || values.config !== undefined)) {

@@ -376,7 +376,7 @@ export function counted<Stores extends LifecycleStores>(stores: Stores): { reado
       return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
     },
   });
-  return { stores: { ...stores, responses } as Stores, counts };
+  return { stores: { ...stores, responses }, counts };
 }
 
 // ---------------------------------------------------------------- scenarios

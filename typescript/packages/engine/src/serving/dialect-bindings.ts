@@ -1,8 +1,10 @@
 import type { CanonicalResponseRequest, ModelInvocationResult, SensitiveValueRegistry } from '@tokedex/core/ir';
-import type { CompiledDiscoveryContext, CompiledGroupRoute, CompiledGroupInventory, CompiledInputTokenCount, CompiledModelGroupInventory } from '../catalogue/compiled-groups.js';
+import type { CompiledInputTokenCount } from '../groups/approved-groups.js';
+import type { CompiledDiscoveryContext } from '../host/execution-context.js';
+import type { CompiledGroupRoute, CompiledGroupInventory, CompiledModelGroupInventory } from '../host/inventory-types.js';
 import type { CompiledEngine } from '../engine.js';
-import { GatewayError } from '../errors.js';
-import { operatorRoute } from '../catalogue/operator-route.js';
+import { GatewayError } from '../contracts/errors.js';
+import { operatorRoute } from '../groups/operator-route.js';
 
 /**
  * Trusted code for one installed public HTTP dialect.  A host passes this
@@ -553,6 +555,7 @@ export class DialectRoutePlan {
       const fresh = current.get(group.groupId);
       return Object.freeze({
         ...group,
+        deploymentIds: fresh?.deploymentIds ?? group.deploymentIds,
         ...(fresh?.clientProfile === undefined ? {} : { clientProfile: fresh.clientProfile }),
         available: fresh?.available ?? false,
         readyProviderIds: fresh?.readyProviderIds ?? [],

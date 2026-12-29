@@ -1,15 +1,18 @@
-import { canonicalJson, FidelityError, type Annotation, type CanonicalResponseRequest, type JsonObject, type OutputItem, type ToolDefinition } from '@tokedex/core/ir';
+import { canonicalJson, FidelityError, type Annotation, type CanonicalResponseRequest, type JsonObject, type OutputItem, type ToolDefinition, type WebSearchTool } from '@tokedex/core/ir';
 import { isPublicSearchUrl } from '../shared/public-wire.js';
 import { object, string } from '../shared/wire.js';
 
+export const MESSAGES_SEARCH_TOOL = 'web_search_20250305';
+
 // Retain only controls supported by the Messages search tool. The gateway
 // must never drop a domain filter or replace a bounded search with an open one.
+// Decoding has checked a cache breakpoint, which limits nothing.
 export function validAnthropicSearchOptions(tool: ToolDefinition): JsonObject | undefined {
   if (tool.type !== 'web_search' || Object.keys(tool).some((key) => key !== 'type' && key !== 'extensions')
       || Object.keys(tool.extensions ?? {}).length !== 1) return undefined;
   const options = tool.extensions?.['anthropic.messages'];
   if (!options || Object.keys(options).length === 0
-    || Object.keys(options).some((key) => !['max_uses', 'allowed_domains', 'blocked_domains'].includes(key))
+    || Object.keys(options).some((key) => !['max_uses', 'allowed_domains', 'blocked_domains', 'cache_control'].includes(key))
     || ('allowed_domains' in options && 'blocked_domains' in options)) return undefined;
   const limit = options['max_uses'];
   if ('max_uses' in options && (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 1)) return undefined;
@@ -20,6 +23,16 @@ export function validAnthropicSearchOptions(tool: ToolDefinition): JsonObject | 
       || domains.some((domain) => typeof domain !== 'string' || !domain || /\s/u.test(domain))) return undefined;
   }
   return options;
+}
+
+/**
+ * What Claude's search tool is sent beside its name, or undefined where the tool asks for a
+ * control it has no name for. It takes a location in the canonical form.
+ */
+export function anthropicSearchOptions({ userLocation, ...tool }: WebSearchTool): JsonObject | undefined {
+  const { extensions, ...controls } = tool;
+  const options = extensions === undefined && Object.keys(controls).length === 1 ? {} : validAnthropicSearchOptions(tool);
+  return options === undefined || userLocation == null ? options : { ...options, user_location: userLocation };
 }
 
 // Messages counts even failed searches across a paused turn and tool-result
@@ -157,9 +170,12 @@ export class AnthropicSearches {
     this.#actions.delete(id);
     const content = block['content'];
     const { action } = pair;
+    // The pair is one item, so it keeps one breakpoint, at its end.
+    const mark = block['cache_control'] ?? pair.call['cache_control'];
+    const fields: JsonObject = this.retain ? { call: pair.call, result: canonicalJson(block) } : mark == null ? {} : { cache_control: canonicalJson(mark) };
     const call = {
       type: 'web_search_call', id, idSource: 'provider', assistantMessageId,
-      ...(this.retain ? { extensions: { 'anthropic.messages': { call: pair.call, result: canonicalJson(block) } } } : {}),
+      ...(Object.keys(fields).length === 0 ? {} : { extensions: { 'anthropic.messages': fields } }),
     } as const;
     if (!Array.isArray(content)) {
       if (object(content, 'Anthropic web search result')['type'] !== 'web_search_tool_result_error') {

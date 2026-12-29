@@ -1,60 +1,26 @@
-// Run with: pnpm exec playwright test --project roles-snapshot (see playwright.config.mjs).
+// Run with: pnpm exec playwright test browser-user-drawer-snapshot.test.mjs.
 import assert from 'node:assert/strict';
 import { test } from './node-test-context.mjs';
-import { chromium } from 'playwright';
-import { openPage, signInWithKey } from './user-management-harness.mjs';
+import { createFirstOwner, masterKeyApi, masterKeySession, openPage } from './user-management-harness.mjs';
 import { assertReadOnlyUserDrawer } from './read-only-user-drawer.mjs';
+import { settled } from './settled.mjs';
 
-const base = process.env.TOKEDEX_TEST_URL_ROLES_SNAPSHOT;
 const name = 'Ada Snapshot';
-let browser;
-let userId;
-let token;
-let cookies;
 
-test.beforeAll(async () => {
-  assert.ok(base);
-  async function masterSession() {
-    const response = await fetch(new URL('/auth/v1/session', base), {
-      method: 'POST', headers: { 'content-type': 'application/json', origin: new URL(base).origin },
-      body: JSON.stringify({ credential: process.env.TOKEDEX_TEST_MASTER_KEY }),
-    });
-    assert.equal(response.status, 200);
-    const cookie = response.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ');
-    const me = await fetch(new URL('/control/v1/me', base), { headers: { cookie } });
-    assert.equal(me.status, 200);
-    return { cookie, csrf: (await me.json()).csrfToken };
-  }
-  let { cookie, csrf } = await masterSession();
-  async function post(path, body, status) {
-    const reply = await fetch(new URL(path, base), {
-      method: 'POST', headers: { cookie, 'X-TOKEDEX-CSRF': csrf, origin: new URL(base).origin, 'content-type': 'application/json' }, body: JSON.stringify(body),
-    });
-    assert.equal(reply.status, status, path);
-    return reply.json();
-  }
-  await post('/control/v1/profile', { displayName: 'Test operator', email: 'operator@snapshot.example', password: 'maple thistle canoe whistle' }, 201);
-  ({ cookie, csrf } = await masterSession());
-  const invite = await post('/control/v1/invites', { email: 'ada@snapshot.example', target: { role: 'admin' } }, 201);
-  const accepted = await fetch(new URL('/auth/v1/invites/accept', base), {
-    method: 'POST', headers: { 'content-type': 'application/json', origin: new URL(base).origin },
-    body: JSON.stringify({ token: invite.url.split('#invite=')[1], displayName: name, password: 'violet pebble lantern canoe' }),
-  });
-  assert.equal(accepted.status, 201);
-  userId = `usr_${invite.id.slice('inv_'.length)}`;
-  token = (await post('/control/v1/management-keys', { name: 'snapshot-reader', preset: 'admin', owner: { kind: 'none', userId: null, workspaceId: null } }, 201)).token;
-  browser = await chromium.launch({ executablePath: process.env.TOKEDEX_TEST_CHROMIUM });
-  const context = await browser.newContext();
+/** Seeds the test's gateway with the person the drawer opens on, and an admin key's session to read them with. */
+async function seed(gateway, browser) {
+  await createFirstOwner(gateway, { name: 'Test operator', email: 'operator@snapshot.example', password: 'maple thistle canoe whistle' });
+  const { control, invited } = await masterKeyApi(gateway);
+  const userId = await invited({ name, email: 'ada@snapshot.example', password: 'violet pebble lantern canoe' }, { role: 'admin' });
+  const { token } = await control('POST', '/control/v1/management-keys', { name: 'snapshot-reader', preset: 'admin', owner: { kind: 'none', userId: null, workspaceId: null } });
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
   try {
-    const page = await context.newPage();
-    await signInWithKey(page, base, token);
-    await page.getByRole('heading', { name: 'Welcome to Tokedex' }).waitFor();
-    cookies = await context.cookies();
+    await masterKeySession(context, gateway.base, token);
+    return { userId, cookies: await context.cookies() };
   } finally {
     await context.close();
   }
-});
-test.afterAll(async () => browser?.close());
+}
 
 function gate() {
   let resolve;
@@ -62,7 +28,9 @@ function gate() {
   return { promise, resolve };
 }
 
-async function heldDrawer(t, order) {
+async function heldDrawer({ t, gateway, browser }, order) {
+  const { base } = gateway;
+  const { userId, cookies } = await seed(gateway, browser);
   const page = await openPage(t, browser, base);
   await page.context().addCookies(cookies);
   await page.goto(base);
@@ -104,39 +72,47 @@ async function heldDrawer(t, order) {
     first.resolve();
   }
   await secondEntered.promise;
-  await page.getByRole('dialog', { name: 'User', exact: true }).getByText('Loading…', { exact: true }).waitFor();
+  if (order === 'me-first') await page.getByRole('dialog', { name: 'User', exact: true }).getByText('Loading…', { exact: true }).waitFor();
   assert.equal(reads, 2);
-  console.log('O held', JSON.stringify({ order, reads, status: 200, loading: true }));
+  console.log('O held', JSON.stringify({ order, reads, status: 200, loading: order === 'me-first' }));
   return { page, release: second.resolve };
 }
 
-for (const order of ['detail-first', 'me-first']) {
-  test(`${order}: a held invalidated detail waits, then succeeds`, async ({ t }) => {
-    const { page, release } = await heldDrawer(t, order);
-    let settled = false;
-    let terminal;
-    const observedLoading = gate();
-    const started = performance.now();
-    const pending = assertReadOnlyUserDrawer(page, name, { onSnapshot: (snapshot) => {
-      console.log('O snapshot', JSON.stringify(snapshot));
-      terminal = snapshot;
-      if (snapshot.some((drawer) => drawer.identity === 'User' && drawer.loading)) observedLoading.resolve();
-    } }).finally(() => { settled = true; });
-    // A browser event barrier, not elapsed time: the assertion has observed loading.
-    await observedLoading.promise;
-    // Complete a browser round trip and the Node microtask queue before checking settlement.
-    await page.evaluate(() => document.querySelector('.drawer')?.getAttribute('role'));
-    assert.equal(settled, false, 'assertion remains pending while detail is held');
-    release();
-    await pending;
-    assert.deepEqual(terminal, [{ named: true, identity: name, loading: false, tabs: ['Profile', 'Access', 'Budget', 'Sessions', 'Identities'], save: 0, danger: false }]);
-    console.log('O recovered', JSON.stringify({ order, ms: performance.now() - started }));
-  });
-}
+test('detail-first: the person stays on the page while they are read again', async ({ t, gateway, browser }) => {
+  const { page, release } = await heldDrawer({ t, gateway, browser }, 'detail-first');
+  // Everything but the second read of them is read.
+  await settled(page, 1);
+  await assertReadOnlyUserDrawer(page, name, { onSnapshot: (snapshot) => assert.deepEqual(snapshot.map((drawer) => [drawer.identity, drawer.loading]), [[name, false]]) });
+  release();
+  await settled(page);
+  await assertReadOnlyUserDrawer(page, name);
+});
+
+test('me-first: a held invalidated detail waits, then succeeds', async ({ t, gateway, browser }) => {
+  const { page, release } = await heldDrawer({ t, gateway, browser }, 'me-first');
+  let ended = false;
+  let terminal;
+  const observedLoading = gate();
+  const started = performance.now();
+  const pending = assertReadOnlyUserDrawer(page, name, { onSnapshot: (snapshot) => {
+    console.log('O snapshot', JSON.stringify(snapshot));
+    terminal = snapshot;
+    if (snapshot.some((drawer) => drawer.identity === 'User' && drawer.loading)) observedLoading.resolve();
+  } }).finally(() => { ended = true; });
+  // A browser event barrier, not elapsed time: the assertion has observed loading.
+  await observedLoading.promise;
+  // Complete a browser round trip and the Node microtask queue before checking settlement.
+  await page.evaluate(() => document.querySelector('.drawer')?.getAttribute('role'));
+  assert.equal(ended, false, 'assertion remains pending while detail is held');
+  release();
+  await pending;
+  assert.deepEqual(terminal, [{ named: true, identity: name, loading: false, tabs: ['Profile', 'Access', 'Budget', 'Sessions', 'Identities'], save: 0, danger: false }]);
+  console.log('O recovered', JSON.stringify({ order: 'me-first', ms: performance.now() - started }));
+});
 
 for (const mutation of ['role-removed', 'hidden-ancestor', 'aria-hidden-ancestor', 'display-none-ancestor', 'visibility-hidden', 'duplicate']) {
-  test(`collection boundary observes current ${mutation}`, async ({ t }) => {
-    const page = await openPage(t, browser, base);
+  test(`collection boundary observes current ${mutation}`, async ({ t, browser }) => {
+    const page = await openPage(t, browser, 'http://127.0.0.1');
     await page.setContent(`<div id="ancestor"><div class="drawer" role="dialog" aria-labelledby="title"><h3 id="title">${name}</h3><button role="tab">Profile</button><button role="tab">Access</button><button role="tab">Sessions</button><button role="tab">Identities</button></div></div>`);
     const mutate = (mutation) => {
       const drawer = document.querySelector('.drawer');
@@ -178,9 +154,9 @@ for (const mutation of ['role-removed', 'hidden-ancestor', 'aria-hidden-ancestor
   });
 }
 
-test('labelledby takes precedence and visible children override inherited visibility', async ({ t }) => {
+test('labelledby takes precedence and visible children override inherited visibility', async ({ t, gateway, browser }) => {
 
-  const { page, release } = await heldDrawer(t, 'detail-first');
+  const { page, release } = await heldDrawer({ t, gateway, browser }, 'me-first');
   release();
   await assertReadOnlyUserDrawer(page, name);
   await page.getByRole('dialog', { name, exact: true }).evaluate((drawer) => {
@@ -191,9 +167,9 @@ test('labelledby takes precedence and visible children override inherited visibi
   await assertReadOnlyUserDrawer(page, name);
 });
 
-test('a detail never released fails within its bound', async ({ t }) => {
+test('a detail never released fails within its bound', async ({ t, gateway, browser }) => {
 
-  const { page } = await heldDrawer(t, 'detail-first');
+  const { page } = await heldDrawer({ t, gateway, browser }, 'me-first');
   const snapshots = [];
   const started = performance.now();
   await assert.rejects(assertReadOnlyUserDrawer(page, name, { timeout: 250, onSnapshot: (snapshot) => snapshots.push(snapshot) }), /Timed out/);
@@ -203,8 +179,8 @@ test('a detail never released fails within its bound', async ({ t }) => {
 });
 
 for (const mutation of ['missing-tab', 'extra-tab', 'Save', 'Danger zone', 'missing-drawer', 'wrong-name']) {
-  test(`rejects ${mutation} without a vacuous success`, async ({ t }) => {
-    const { page, release } = await heldDrawer(t, 'detail-first');
+  test(`rejects ${mutation} without a vacuous success`, async ({ t, gateway, browser }) => {
+    const { page, release } = await heldDrawer({ t, gateway, browser }, 'me-first');
     release();
     const drawer = page.getByRole('dialog', { name, exact: true });
     await drawer.getByRole('tab', { name: 'Profile', exact: true }).waitFor();
@@ -232,8 +208,8 @@ for (const mutation of ['missing-tab', 'extra-tab', 'Save', 'Danger zone', 'miss
 
 for (const loading of [false, true]) {
   for (const control of ['Save', 'Danger zone']) {
-    test(`${control} fails immediately even if removed after observation (${loading ? 'loading' : 'loaded'})`, async ({ t }) => {
-      const { page, release } = await heldDrawer(t, 'detail-first');
+    test(`${control} fails immediately even if removed after observation (${loading ? 'loading' : 'loaded'})`, async ({ t, gateway, browser }) => {
+      const { page, release } = await heldDrawer({ t, gateway, browser }, 'me-first');
       if (!loading) {
         release();
         await page.getByRole('dialog', { name, exact: true }).getByRole('tab', { name: 'Profile', exact: true }).waitFor();

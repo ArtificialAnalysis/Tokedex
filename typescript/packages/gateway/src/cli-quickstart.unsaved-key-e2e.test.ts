@@ -7,13 +7,13 @@
 
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertBuiltCliIsCurrent, BUILT_CLI } from './built-cli.fixtures.js';
-import { BUILT_CLI_CHILD_TIMEOUT_MS } from './compiled/built-cli.fixtures.js';
+import { runToExit } from './compiled/built-cli.fixtures.js';
 import { scratchRoot, seedStore } from './cli-output.masking-e2e.fixtures.js';
 import { TEST_VERIFIER_ROOT, VERIFIER_ROOT_DIR_ENV, VERIFIER_ROOT_ENV } from './test-env.fixtures.js';
 
@@ -42,10 +42,10 @@ async function seededHome(name: string, withRoot: boolean): Promise<{ home: stri
 
 it('the local Docker launcher refuses a restored ephemeral listener before advertising a dashboard', async () => {
   const { home, env } = await seededHome('local-docker-port', true);
-  const result = spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), CONTAINER_ENTRYPOINT], {
-    cwd: home, env: { ...env, TOKEDEX_LOCAL_RUN: '1' }, encoding: 'utf8', timeout: BUILT_CLI_CHILD_TIMEOUT_MS,
+  const result = await runToExit(process.execPath, ['--import', import.meta.resolve('tsx'), CONTAINER_ENTRYPOINT], {
+    cwd: home, env: { ...env, TOKEDEX_LOCAL_RUN: '1' },
   });
-  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.code, 1, result.stderr);
   assert.match(result.stderr, /TOKEDEX_LOCAL_ENTRYPOINT_V1/u);
   assert.match(result.stderr, /saved gateway port.*Docker mapping/u);
   assert.doesNotMatch(result.stdout + result.stderr, /Gateway is up|127\.0\.0\.1:4000|docker exec/u);
@@ -96,8 +96,8 @@ describe('quick start with TOKEDEX_MASTER_KEY_SAVE=off', () => {
     // Unreadable, so a read of its contents would fail the start differently.
     const saved = join(home, '.tokedex', 'master-key');
     writeFileSync(saved, MASTER_KEY, { mode: 0o000 });
-    const run = spawnSync(process.execPath, argv, { cwd: home, env, encoding: 'utf8', timeout: BUILT_CLI_CHILD_TIMEOUT_MS });
-    assert.equal(run.status, 1, `${run.stdout}${run.stderr}`);
+    const run = await runToExit(process.execPath, argv, { cwd: home, env });
+    assert.equal(run.code, 1, `${run.stdout}${run.stderr}`);
     const warnings = run.stderr.split(`saved master key at ${saved}. You can delete that file.`).length - 1;
     assert.equal(warnings, 1, run.stderr);
     assert.ok(run.stderr.indexOf('You can delete that file.') < run.stderr.indexOf('the verifier root is missing'), run.stderr);

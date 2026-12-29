@@ -92,14 +92,14 @@ describe('transcribed provider flows', () => {
     });
     assert.equal(multi.status, 200);
     assert.deepEqual(multi.body['emails'], [{ value: 'updatedEmail@microsoft.com', type: 'work', primary: true }]);
-    assert.equal(harness.runtime.service.model().identity.users.get(person!.id)?.email, 'updatedemail@microsoft.com');
+    assert.equal(harness.runtime.service.model().identity.users.get(person.id)?.email, 'updatedemail@microsoft.com');
 
     const renamed = await entra('PATCH', `/Users/${id}`, { schemas: [PATCH_OP], Operations: [{ op: 'Replace', path: 'userName', value: '5b50642d-79fc-4410-9e90-4c077cdd1a59@testuser.com' }] });
     assert.equal(renamed.body['userName'], '5b50642d-79fc-4410-9e90-4c077cdd1a59@testuser.com');
 
     const disabled = await entra('PATCH', `/Users/${id}`, { schemas: [PATCH_OP], Operations: [{ op: 'Replace', path: 'active', value: false }] });
     assert.equal(disabled.body['active'], false);
-    assert.equal(harness.runtime.service.model().identity.users.get(person!.id)?.status, 'disabled');
+    assert.equal(harness.runtime.service.model().identity.users.get(person.id)?.status, 'disabled');
 
     assert.equal((await entra('DELETE', `/Users/${id}`)).status, 204);
     assert.equal((await entra('GET', `/Users/${id}`)).status, 404);

@@ -8,6 +8,11 @@ Apply [capability fidelity](../AGENTS.md#capability-fidelity) to every SDK reque
 
 The embedded SDK preserves native hosted search and uses only catalogue-approved translations under `best_effort`. Check each fallback against the original request. Report translations, including any switch from cached to live search. Reject unsupported controls before dispatch. Keep gateway requests intact so the gateway can translate search. Test both modes with the client's usual tools and settings first. Verify documented client changes separately and keep the ordinary result visible.
 
+## Code Review Rules
+
+- Compare the serialized provider request and decoded stream with the shared contract. Check optional fields, unknown native fields, numeric limits and final usage. A typed round trip must not rewrite a native gateway body or bypass embedded admission, including provider pins on Batch.
+- Drop a stream while a read or retry is pending. Check spawned work stops and resources are released. For packaging changes check the extracted crate on the minimum supported toolchain without workspace assets.
+
 ## Catalogue and Generated Files
 
 `crates/tokedex-catalogue/build.rs` copies `runtime.v1.json`, `provider-facts.v1.json`, `canonical-ir.v1.json` and, when present, `resolved-routers.v1.json` from `../typescript/catalogue/sdk-runtime/` into `OUT_DIR`. A packaged crate has no repository beside it, so `scripts/stage_catalogue.py` copies them into the git-ignored `crates/tokedex-catalogue/packaged/` before `cargo package`; a checkout build always uses the repository's copies. The catalogue itself is never edited here (root `AGENTS.md`, **The Model Catalogue**).
@@ -26,11 +31,11 @@ Each test process sets up the bundled catalogue and the canonical schemas afresh
 
 Tests run under [cargo-nextest](https://nexte.st) (CI pins 0.9.152), one process per test, with the settings in `.config/nextest.toml`. nextest does not run doctests, so run those with Cargo. From `rust/`:
 
-- `cargo nextest run -p <crate> --test <file> <name>` reruns one test; drop the filters to run a crate, or use `--workspace --all-features` for everything.
-- `cargo test --doc --workspace --all-features` runs the doctests; `RUSTDOCFLAGS='-D warnings' cargo doc --workspace --all-features --no-deps` must stay clean.
-- `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` must stay clean.
-- `RUSTUP_TOOLCHAIN=1.88.0 cargo nextest run --workspace --all-features` checks the minimum supported version.
-- `cargo test -p tokedex --test parity` replays `conformance/parity`; nextest's default filter leaves it out, because it is the parity corpus's Rust leg.
+- `cargo nextest run -p <crate> --test <file> <name>` runs one test; `--lib` instead of `--test <file>` picks the unit tests.
+- `cargo test -p tokedex --test parity <case id>` replays one case of `conformance/parity`. nextest leaves the corpus out without saying so, because it is the corpus's Rust leg.
+- Before a push, `cargo fmt --all --check` and `cargo clippy -p <crate> --all-targets --all-features --locked -- -D warnings` must be clean.
+
+CI also covers the minimum supported version, the doctests and rustdoc. To reproduce a failure there, run `RUSTUP_TOOLCHAIN=1.88.0 cargo nextest run -p <crate> <name>`, `cargo test --doc -p <crate>` or `RUSTDOCFLAGS='-D warnings' cargo doc -p <crate> --all-features --no-deps`.
 
 The `ci` profile defaults to zero retries. nextest reports slow tests and leaves them running. A reviewed flaky test can get one retry through an exact filter in `.config/nextest.toml`. CI lists tests that pass on retry.
 

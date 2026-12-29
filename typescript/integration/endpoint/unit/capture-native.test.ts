@@ -36,11 +36,11 @@ import {
   buildRoutingStrategyRegistry,
   buildModelGroupStrategyRegistry,
   buildBehaviorRegistry,
-} from "../../../packages/provider-runtime-assets/dist/trusted-registries.js";
+} from "../../../packages/provider-runtime-assets/src/trusted-registries.ts";
 import {
   decodeRequest,
   decodeChatSdkRequest,
-} from "../../../packages/codecs/dist/openai-chat/index.js";
+} from "@tokedex/codecs/openai-chat";
 import { startMockProxy } from "../mock/server.ts";
 import { LOCAL_PLACEHOLDER, PROVIDER_WIRES } from "../mock/providers.ts";
 
@@ -762,17 +762,26 @@ async function checkMaintainedDryRun(t: TestContext) {
 }
 
 test("public CLI rejects missing selection and unsafe flags before credentials", () => {
-  for (const args of [
-    ["--capture-cover"],
-    ["--capture-cover", "/missing", "--target", "gateway"],
-    ["--dry-run", "--unknown"],
-  ]) {
+  for (const [args, refusal] of [
+    [["--capture-cover"], /--capture-cover requires a JSON file/],
+    [
+      ["--capture-cover", "/missing", "--target", "gateway"],
+      /requires --expected-plan-sha256/,
+    ],
+    [["--dry-run", "--unknown"], /^usage: /],
+  ] as [string[], RegExp][]) {
     const run = spawnSync(
       process.execPath,
-      [new URL("../mock/run-mockgen.ts", import.meta.url).pathname, ...args],
+      [
+        "--import",
+        "tsx",
+        new URL("../mock/run-mockgen.ts", import.meta.url).pathname,
+        ...args,
+      ],
       { env: {}, encoding: "utf8" },
     );
     assert.notEqual(run.status, 0);
+    assert.match(run.stderr, refusal);
     assert.doesNotMatch(run.stderr, /not set|requires OPENAI_API_KEY/);
   }
 });

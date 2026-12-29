@@ -30,7 +30,27 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from tokedex.codecs.request_fields import unsent_field_issues
+from tokedex.codecs.request_issues import (
+    MESSAGE_NAME_FEATURE,
+    STRICT_TOOL_FEATURE,
+    UNKNOWN_FIELD_FEATURE,
+    UNKNOWN_FIELDS,
+    holds_call_metadata,
+    implied_request_notes,
+    item_status_issues,
+    located_items,
+    message_name_issues,
+    names_caller,
+    raw_setting_issues,
+    strict_tool_issues,
+    strict_tool_rule,
+    unknown_field_issues,
+    unknown_field_rule,
+)
 from tokedex.codecs.responses_cache import foreign_breakpoints
+from tokedex.codecs.shared.unknown_event import carries_content
+from tokedex.codecs.shared.unknown_members import CONVERSE_PLACES, UnknownMembers
 from tokedex.core._internal.json import is_array, is_object
 from tokedex.core._ir_usage import normalize_provider_usage
 from tokedex.core.ir import (
@@ -59,20 +79,9 @@ REQUEST_METADATA_OMITTED = "provider.degradation.bedrock.request_metadata_omitte
 REQUEST_METADATA_FEATURE = "request.metadata"
 CONTEXT_MANAGEMENT_NOOP = "provider.degradation.bedrock.context_management_noop"
 CONTEXT_MANAGEMENT_FEATURE = "request.context_management"
+MESSAGE_NAME_OMITTED = "provider.degradation.bedrock.message_name_omitted"
 INSTRUCTION_HOISTED = "provider.degradation.bedrock.non_leading_instruction_hoisted"
 INSTRUCTION_HOIST_FEATURE = "responses.non_leading_instruction"
-# What best effort drops or rewrites; ``analysis`` refuses each under strict.
-_DEGRADED = frozenset(
-    {
-        PROMPT_CACHE_HINT_OMITTED,
-        PUBLIC_BETA_OMITTED,
-        CACHE_CONTROL_OMITTED,
-        REQUEST_METADATA_OMITTED,
-        CONTEXT_MANAGEMENT_NOOP,
-        INSTRUCTION_HOISTED,
-    }
-)
-
 PROFILE: Json = {
     "id": "amazon-bedrock-converse-default",
     "provider": PROVIDER,
@@ -139,6 +148,19 @@ PROFILE: Json = {
             ),
         },
         {
+            "code": MESSAGE_NAME_OMITTED,
+            "when": {"all": [MESSAGE_NAME_FEATURE]},
+            "path": "$.input",
+            "feature": "message name",
+            "action": "omit",
+            "semantic": "operational",
+            "source": MESSAGE_NAME_FEATURE,
+            "target": "provider_default",
+            "reason": "Converse takes no name on a message, so the message is sent without it.",
+        },
+        strict_tool_rule(CONVERSE),
+        unknown_field_rule(CONVERSE),
+        {
             "code": REQUEST_METADATA_OMITTED,
             "when": {"all": [REQUEST_METADATA_FEATURE]},
             "path": "$.metadata",
@@ -182,6 +204,8 @@ PROFILE: Json = {
         },
     ],
 }
+# What best effort drops or rewrites; ``analysis`` refuses each under strict.
+_DEGRADED = frozenset(rule["code"] for rule in PROFILE["degradations"])
 
 
 @dataclass(frozen=True)
@@ -256,7 +280,11 @@ _REASONS = {
     "logitBias": "Converse has no logit bias.",
     "serviceTier": "Converse service tiers are not carried in v1.",
 }
-_NEUTRAL: dict[str, Any] = {"store": False, "truncation": "disabled"}
+_NEUTRAL: dict[str, Any] = {
+    "serviceTier": "auto",
+    "store": False,
+    "truncation": "disabled",
+}
 _CACHE_REASON = "Converse prompt caching (cachePoint) is not carried in v1."
 _IMAGE_FORMATS = {
     "image/png": "png",
@@ -280,6 +308,9 @@ class _Issues:
                 "reason": reason,
             }
         )
+
+    def extend(self, issues: Sequence[FidelityIssue]) -> None:
+        self.list.extend(issue.model_dump(by_alias=True, exclude_none=True) for issue in issues)
 
 
 @dataclass
@@ -393,8 +424,11 @@ def _reasoning_block(item: Json, path: str, issues: _Issues) -> Json | None:
 
 
 def _tool_result(item: Json, path: str, issues: _Issues, wire: ConverseWire) -> Json:
-    for field in ("name", "namespace", "caller"):
-        if item.get(field) is not None:
+    for field, uncarried in (
+        ("namespace", item.get("namespace") is not None),
+        ("caller", names_caller(item)),
+    ):
+        if uncarried:
             issues.add(
                 f"{path}.{field}",
                 f"tool result {field}",
@@ -425,7 +459,7 @@ def _tool_result(item: Json, path: str, issues: _Issues, wire: ConverseWire) -> 
 
 
 def _tool_use(item: Json, path: str, issues: _Issues) -> Json | None:
-    if any(item.get(field) is not None for field in ("namespace", "caller", "providerState")):
+    if holds_call_metadata(item) or item.get("providerState") is not None:
         issues.add(
             path,
             "function call metadata or replay state",
@@ -458,27 +492,37 @@ def _asks_for_something(control: Json | None) -> bool:
     return any(value is not None for value in (control or {}).values())
 
 
-def _build(request: Json, wire: ConverseWire, issues: _Issues) -> tuple[Json, set[str]]:
+def _foreign_extensions(node: Json) -> bool:
+    # The shared rule names each field that only the Responses API or no API takes.
+    return bool((node.get("extensions") or Json()).keys() - {"openai.responses", UNKNOWN_FIELDS})
+
+
+def _build(
+    request: Json, wire: ConverseWire, issues: _Issues, *, flat_chat: bool = False
+) -> tuple[Json, set[str]]:
     features: set[str] = set()
     for key, value in request.items():
         if value is None:
             continue
         if key in _UNCARRIED:
+            if key == "logprobs" and value.get("enabled") is False:
+                continue
             if key not in _NEUTRAL or value != _NEUTRAL[key]:
                 issues.add(
                     f"$.{key}", key, _REASONS.get(key, f"Converse has no carrier for {key}.")
                 )
         elif key not in _HANDLED:
             issues.add(f"$.{key}", key, f"Converse has no carrier for {key}.")
-    # Codex labels its requests with `client_metadata`, which asks the model nothing.
-    extensions: Json = request.get("extensions") or {}
-    if any(
-        dialect != "openai.responses" or set(fields) - {"client_metadata"}
-        for dialect, fields in extensions.items()
-    ):
+    issues.extend(list(unsent_field_issues(request, CONVERSE)))
+    if _foreign_extensions(request):
         issues.add(
             "$.extensions", "request extensions", "Converse has no carrier for wire extensions."
         )
+    issues.extend(raw_setting_issues(request, CONVERSE))
+    if unknown := unknown_field_issues(request, CONVERSE):
+        features.add(UNKNOWN_FIELD_FEATURE)
+        issues.extend(unknown)
+    issues.extend(item_status_issues(located_items(request), CONVERSE, "bedrock"))
     provider_options: Json = request.get("providerOptions") or {}
     anthropic: Json = provider_options.get("anthropic") or {}
     for key in provider_options:
@@ -531,6 +575,9 @@ def _build(request: Json, wire: ConverseWire, issues: _Issues) -> tuple[Json, se
             "Converse has no carrier for a caller-placed prompt-cache breakpoint.",
             CACHE_CONTROL_OMITTED,
         )
+    if names := message_name_issues(request, CONVERSE):
+        features.add(MESSAGE_NAME_FEATURE)
+        issues.extend(names)
     if request.get("metadata") is not None:
         features.add(REQUEST_METADATA_FEATURE)
         issues.add(
@@ -554,11 +601,10 @@ def _build(request: Json, wire: ConverseWire, issues: _Issues) -> tuple[Json, se
             "Converse has no portable reasoning control; each model takes its own fields.",
             "provider.fidelity.bedrock.reasoning_control",
         )
-    # Converse always returns its reasoning signatures, so asking for encrypted
-    # reasoning asks for nothing more.
     include: list[str] = request.get("include") or []
     if any(entry != "reasoning.encrypted_content" for entry in include):
         issues.add("$.include", "response include", "Converse returns no optional response parts.")
+    issues.extend(implied_request_notes(request, CONVERSE))
     text: Json = request.get("text") or {}
     text_format = text.get("format")
     if text_format is not None and text_format.get("type") != "text":
@@ -618,29 +664,13 @@ def _build(request: Json, wire: ConverseWire, issues: _Issues) -> tuple[Json, se
     instructions = request.get("instructions")
     if isinstance(instructions, str):
         system.append({"text": instructions})
-    elif is_array(instructions):
-        for index, item in enumerate(instructions):
-            at = f"$.instructions[{index}]"
-            if item["type"] == "message" and item["role"] not in ("assistant", "user"):
-                if item.get("name") is not None:
-                    issues.add(f"{at}.name", "message name", "Converse messages carry no name.")
-                system_text(item["content"], at)
-            else:
-                issues.add(
-                    at, f"{item['type']} instruction item", "Converse instructions are system text."
-                )
-    raw_input = request["input"]
-    items: list[Json] = (
-        [{"type": "message", "role": "user", "content": raw_input}]
-        if isinstance(raw_input, str)
-        else raw_input
-    )
-    for index, item in enumerate(items):
-        at = f"$.input[{index}]"
+    history = list(located_items(request))
+    if isinstance(request["input"], str):
+        asked = {"type": "message", "role": "user", "content": request["input"]}
+        history.append((asked, "$.input"))
+    for item, at in history:
         kind = item["type"]
         if kind == "message":
-            if item.get("name") is not None:
-                issues.add(f"{at}.name", "message name", "Converse messages carry no name.")
             role = item["role"]
             if role in ("system", "developer"):
                 system_text(item["content"], at)
@@ -752,20 +782,7 @@ def _build(request: Json, wire: ConverseWire, issues: _Issues) -> tuple[Json, se
         if tool["type"] != "function":
             issues.add(at, f"{tool['type']} tool", "Converse v1 takes function tools only.")
             continue
-        if tool.get("strict") is True:
-            issues.add(
-                f"{at}.strict",
-                "strict tool schema",
-                "Converse strict tool schemas are not carried in v1.",
-            )
-        for field in ("outputSchema", "allowedCallers", "deferLoading"):
-            if tool.get(field) is not None:
-                issues.add(
-                    f"{at}.{field}",
-                    f"tool {field}",
-                    "Converse tool specs carry a name, description and input schema only.",
-                )
-        if tool.get("extensions"):
+        if _foreign_extensions(tool):
             issues.add(
                 f"{at}.extensions",
                 "tool extensions",
@@ -803,6 +820,10 @@ def _build(request: Json, wire: ConverseWire, issues: _Issues) -> tuple[Json, se
                 }
             }
         )
+    if strict := strict_tool_issues(request, CONVERSE, flat_chat=flat_chat):
+        if not flat_chat:
+            features.add(STRICT_TOOL_FEATURE)
+        issues.extend(strict)
     choice = request.get("toolChoice")
     if choice == "none":
         features.add("tool_choice.none")
@@ -865,18 +886,28 @@ def _is_integer(value: Any) -> bool:
 
 
 def analyze(
-    request: Json, wire: ConverseWire | None = None, profile: Json | None = None
+    request: Json,
+    wire: ConverseWire | None = None,
+    profile: Json | None = None,
+    *,
+    flat_chat: bool = False,
 ) -> tuple[list[Json], set[str]]:
     """Every refusal Converse's carriers imply, as fidelity issue dicts, and the features."""
     issues = _Issues()
-    _, features = _build(request, wire or ConverseWire(), issues)
+    _, features = _build(request, wire or ConverseWire(), issues, flat_chat=flat_chat)
     profile_id = (profile or PROFILE)["id"]
     return [{**issue, "providerProfileId": profile_id} for issue in issues.list], features
 
 
-def analysis(request: Json, policy: FidelityPolicy, wire: ConverseWire | None = None) -> Json:
+def analysis(
+    request: Json,
+    policy: FidelityPolicy,
+    wire: ConverseWire | None = None,
+    *,
+    flat_chat: bool = False,
+) -> Json:
     """The engine's analysis shape: the issues, and the decision when the request is admissible."""
-    found, features = analyze(request, wire)
+    found, features = analyze(request, wire, flat_chat=flat_chat)
     issues = [FidelityIssue.model_validate(issue) for issue in found]
     report = apply_provider_degradations(PROFILE, features, issues, policy)
     return {
@@ -891,14 +922,18 @@ def analysis(request: Json, policy: FidelityPolicy, wire: ConverseWire | None = 
     }
 
 
-def encode(request: Json, wire: ConverseWire | None = None) -> Json:
+def encode(request: Json, wire: ConverseWire | None = None, *, flat_chat: bool = False) -> Json:
     """The Converse body for a request; the model id and stream choice ride the path.
 
     What best effort drops is never sent: ``analysis`` refuses it or reports it dropped.
     """
     issues = _Issues()
-    body, _ = _build(request, wire or ConverseWire(), issues)
-    refused = [issue for issue in issues.list if issue.get("code") not in _DEGRADED]
+    body, _ = _build(request, wire or ConverseWire(), issues, flat_chat=flat_chat)
+    refused = [
+        issue
+        for issue in issues.list
+        if issue["fidelity"] == "unsupported" and issue.get("code") not in _DEGRADED
+    ]
     if refused:
         raise FidelityError([FidelityIssue.model_validate(issue) for issue in refused], "request")
     return body
@@ -964,11 +999,14 @@ def _count(raw: Any, path: str, required: bool) -> int | None:
     return int(value)
 
 
-def usage(value: Any, path: str = "$.usage") -> Json:
+def usage(value: Any, path: str = "$.usage") -> Json | None:
     """Converse counts cache reads and writes apart from ``inputTokens``.
 
-    Its ``totalTokens`` includes both, and normalization checks that total.
+    Its ``totalTokens`` includes both, and normalization checks that total. None says that
+    Converse reported no usage.
     """
+    if value is None:
+        return None
     raw = _object(value, path)
     counts = {
         "inputTokens": _count(raw.get("inputTokens"), f"{path}.inputTokens", True),
@@ -1123,6 +1161,9 @@ def decode_response(raw: Json, provider: str, model: str) -> CanonicalResponse:
         raise ValueError(
             f"{at}: unsupported Converse content block {json.dumps(next(iter(block)))}"
         )
+    unknown = UnknownMembers()
+    unknown.note(response, CONVERSE_PLACES)
+    extensions = unknown.extension()
     return CanonicalResponse.model_validate(
         {
             "id": ids.next("response"),
@@ -1132,8 +1173,9 @@ def decode_response(raw: Json, provider: str, model: str) -> CanonicalResponse:
             "createdAt": int(time.time()),
             "status": _status(termination),
             "output": output,
-            "usage": decoded_usage,
+            **({} if decoded_usage is None else {"usage": decoded_usage}),
             "termination": termination,
+            **({"extensions": extensions} if extensions else {}),
         }
     )
 
@@ -1196,12 +1238,22 @@ class ConverseStream:
         self._started = False
         self._termination: Json | None = None
         self._usage: Json | None = None
+        self._saw_metadata = False
+        self._unknown = UnknownMembers()
+        # Events nobody has named that came before messageStart.
+        self._early: list[tuple[str, Json]] = []
 
     def _event(self, value: Json) -> ModelStreamEvent:
         value = {**value, "sequenceNumber": self._sequence, "responseId": self._response_id}
         self._sequence += 1
         return ModelStreamEvent.model_validate(
             {"responseIndex": 0, "inputIndex": 0, "candidateIndex": 0, "event": value}
+        )
+
+    def _unknown_event(self, kind: str, packet: Json) -> ModelStreamEvent:
+        data = _object(packet, "$")
+        return self._event(
+            {"type": "opaque", "dialect": CONVERSE, "nativeType": kind, "data": data}
         )
 
     def _fresh(self, index: int, path: str) -> None:
@@ -1469,14 +1521,20 @@ class ConverseStream:
         """One ConverseStream event: its ``:event-type`` and parsed JSON payload."""
         event_type = event or ""
         if event_type not in KNOWN_EVENTS:
+            if carries_content(CONVERSE, event_type):
+                raise ValueError(f"$: unsupported Converse content event {json.dumps(event_type)}")
+            if self._started:
+                return [self._unknown_event(event_type, packet)]
+            self._early.append((event_type, packet))
             return []
         value = _object(packet, "$")
-        if self._usage is not None:
+        if self._saw_metadata:
             raise ValueError(f"$: {event_type} after metadata")
         if event_type != "messageStart" and not self._started:
             raise ValueError(f"$: {event_type} before messageStart")
         if self._termination is not None and event_type != "metadata":
             raise ValueError(f"$: {event_type} after messageStop")
+        self._unknown.note(value, CONVERSE_PLACES)
         out: list[ModelStreamEvent] = []
         if event_type == "messageStart":
             if self._started:
@@ -1501,6 +1559,8 @@ class ConverseStream:
                     }
                 )
             )
+            out.extend(self._unknown_event(*early) for early in self._early)
+            self._early.clear()
         elif event_type == "contentBlockStart":
             index = _block_index(value, "$")
             self._fresh(index, "$")
@@ -1548,11 +1608,12 @@ class ConverseStream:
             if latency is None or not _is_integer(latency) or latency < 0:
                 raise ValueError("$.metrics.latencyMs: expected a non-negative integer")
             self._usage = usage(value.get("usage"), "$.usage")
+            self._saw_metadata = True
         return out
 
     def finish(self) -> list[ModelStreamEvent]:
         """Success needs the whole lifecycle: an early clean end is a failed response."""
-        if not self._started or self._termination is None or self._usage is None:
+        if not self._started or self._termination is None or not self._saw_metadata:
             raise StreamEndedEarly(
                 "Converse stream ended before "
                 + (
@@ -1564,6 +1625,7 @@ class ConverseStream:
                 )
             )
         status = _status(self._termination)
+        extensions = self._unknown.extension()
         response = {
             "id": self._response_id,
             "object": "response",
@@ -1573,8 +1635,9 @@ class ConverseStream:
             "completedAt": int(time.time()),
             "status": status,
             "output": list(self._output),
-            "usage": self._usage,
+            **({} if self._usage is None else {"usage": self._usage}),
             "termination": self._termination,
+            **({"extensions": extensions} if extensions else {}),
         }
         terminal = {"failed": "response.failed", "incomplete": "response.incomplete"}.get(
             status, "response.completed"

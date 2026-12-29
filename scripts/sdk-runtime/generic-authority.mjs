@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { compileProviderConfiguration, sealArtifact, projectUpstreamCapabilities } from '../../typescript/packages/provider-configuration/dist/index.js';
-import { validateCatalogueFile } from '../../typescript/packages/provider-configuration/dist/catalogue-file.js';
+import { compileProviderConfiguration, sealArtifact, projectUpstreamCapabilities } from '@tokedex/provider-configuration';
+import { validateCatalogueFile } from '@tokedex/provider-configuration/catalogue-file';
 import { cataloguePath } from './authority.mjs';
 import { isInvokedAsMain } from '../../typescript/scripts/invoked-as-main.mjs';
 

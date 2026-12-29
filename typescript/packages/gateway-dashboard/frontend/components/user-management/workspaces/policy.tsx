@@ -39,6 +39,7 @@ import {
   workspacesRequests,
   type BudgetCapView,
   type BudgetFieldWords,
+  type BudgetForm,
   type EffectivePolicyView,
   type InForceField,
   type InForceHint,
@@ -55,6 +56,7 @@ import { CopyAsCurl } from '../copy-as-curl.js';
 import { ProviderScopePicker } from '../provider-scope-picker.js';
 import { useCatalogueModels, useRequiredUserManagement } from '../features.js';
 import { Modal } from '../modal.js';
+import { useDraft } from '../use-draft.js';
 import { useAction, useLoaded } from '../use-loaded.js';
 import { SourceChip, displayName, type WorkspacesData } from './data.js';
 import { POLICY_FILE_ANCHOR } from './automation.js';
@@ -142,7 +144,7 @@ export function PolicyLayerFields({
   budgetCap = true,
 }: {
   form: PolicyLayerForm;
-  onChange: (form: PolicyLayerForm) => void;
+  onChange: (change: Partial<PolicyLayerForm>) => void;
   models: readonly string[] | null;
   inForce?: Readonly<Partial<Record<InForceField, readonly InForceHint[]>>>;
   keyDefault?: ReactNode;
@@ -150,27 +152,26 @@ export function PolicyLayerFields({
 }) {
   const id = useId();
   const problems = policyLayerProblems(form);
-  const set = (change: Partial<PolicyLayerForm>) => onChange({ ...form, ...change });
   const chosen = form.models ?? [];
   return (
     <div className="stack">
-      {models !== null && <ProviderScopePicker value={form.providers ?? null} onChange={(providers) => set({ providers })} />}
+      {models !== null && <ProviderScopePicker value={form.providers ?? null} onChange={(providers) => onChange({ providers })} />}
       {models !== null && (
         <fieldset className="field">
           <legend className="field-label">Models</legend>
           <label className="option-row">
-            <input type="radio" name={`${id}-models`} checked={form.models === null} onChange={() => set({ models: null })} />
+            <input type="radio" name={`${id}-models`} checked={form.models === null} onChange={() => onChange({ models: null })} />
             <span>No restriction here</span>
           </label>
           <label className="option-row">
-            <input type="radio" name={`${id}-models`} checked={form.models !== null} onChange={() => set({ models: [...models] })} />
+            <input type="radio" name={`${id}-models`} checked={form.models !== null} onChange={() => onChange({ models: [...models] })} />
             <span>Only these models</span>
           </label>
           {form.models !== null && (
             <div className="checkbox-list" role="group" aria-label="Allowed models">
               {models.map((model) => (
                 <label key={model}>
-                  <input type="checkbox" checked={chosen.includes(model)} onChange={(event) => set({ models: event.target.checked ? [...chosen, model] : chosen.filter((entry) => entry !== model) })} />
+                  <input type="checkbox" checked={chosen.includes(model)} onChange={(event) => onChange({ models: event.target.checked ? [...chosen, model] : chosen.filter((entry) => entry !== model) })} />
                   <span className="mono">{model}</span>
                 </label>
               ))}
@@ -180,12 +181,12 @@ export function PolicyLayerFields({
         </fieldset>
       )}
       <Field label="Longest a key lives (days)" hint="New keys are shortened to fit; existing keys are listed, and shortened only if you choose.">
-        <input className="input input-narrow" inputMode="numeric" placeholder="No limit" value={form.maxKeyLifetimeDays} onChange={(event) => set({ maxKeyLifetimeDays: event.target.value })} />
+        <input className="input input-narrow" inputMode="numeric" placeholder="No limit" value={form.maxKeyLifetimeDays} onChange={(event) => onChange({ maxKeyLifetimeDays: event.target.value })} />
         <InForce hints={inForce.maxKeyLifetimeDays} />
       </Field>
       {problems['maxKeyLifetimeDays'] !== undefined && <span className="form-error">{problems['maxKeyLifetimeDays']}</span>}
       <Field label="Requests a minute per key" hint="Applies to every key at once, after the review.">
-        <input className="input input-narrow" inputMode="numeric" placeholder="No limit" value={form.keyRpmMax} onChange={(event) => set({ keyRpmMax: event.target.value })} />
+        <input className="input input-narrow" inputMode="numeric" placeholder="No limit" value={form.keyRpmMax} onChange={(event) => onChange({ keyRpmMax: event.target.value })} />
         <InForce hints={inForce.keyRpmMax} />
       </Field>
       {problems['keyRpmMax'] !== undefined && <span className="form-error">{problems['keyRpmMax']}</span>}
@@ -194,10 +195,10 @@ export function PolicyLayerFields({
         <BudgetField
           label="Maximum allowed per-key default"
           hint="Limits the per-key defaults workspace admins can set. This does not set a spending budget by itself."
-          amount={form.keyBudgetMaxLimit}
-          window={form.keyBudgetMaxWindow}
-          onAmount={(value) => set({ keyBudgetMaxLimit: value })}
-          onWindow={(value) => set({ keyBudgetMaxWindow: value })}
+          amount={form.keyBudgetMax.amount}
+          window={form.keyBudgetMax.window}
+          onAmount={(amount) => onChange({ keyBudgetMax: { ...form.keyBudgetMax, amount } })}
+          onWindow={(window) => onChange({ keyBudgetMax: { ...form.keyBudgetMax, window } })}
           extra={<InForce hints={inForce.keyBudgetMax} />}
         />
       )}
@@ -229,31 +230,51 @@ interface LayerEditorProps {
   readonly bodyOf: (layer: Record<string, unknown> | null, budget: Record<string, unknown> | null | undefined, keyDefault: Record<string, unknown> | null | undefined) => Record<string, unknown>;
   readonly offerRemediation?: boolean;
   readonly onSaved: () => void;
-  readonly extra?: (setExtra: (value: Record<string, unknown>) => void) => ReactNode;
-  /** What `extra` holds as the form opens, so putting it back is no change. */
+  /** A setting of the card's own beside the layer's, from what the form holds of it. */
+  readonly extra?: (extra: Readonly<Record<string, unknown>>, setExtra: (value: Record<string, unknown>) => void) => ReactNode;
+  /** What `extra` is stored as. */
   readonly initialExtra?: Record<string, unknown>;
 }
 
 /** Where a Settings page's own budget is set, so a link (Spend's "Set a budget") opens on it: `/settings/?ws=…#budget`. */
 export const BUDGET_ANCHOR = 'budget';
 
+/** What a limits card shows and edits: its layer's fields, the budgets beside them, and any setting of its own. */
+interface LayerDraft extends PolicyLayerForm {
+  readonly budget: BudgetForm;
+  readonly keyDefault: BudgetForm;
+  readonly extra: Readonly<Record<string, unknown>>;
+}
+
 /** A layer's form, its budgets beside it, or its budgets alone, saved through the review. */
 function LayerEditor(props: LayerEditorProps) {
-  const [form, setForm] = useState<PolicyLayerForm>(() => policyLayerForm(props.layer ?? {}));
-  const [budget, setBudget] = useState(() => budgetForm(props.budget?.value ?? null));
-  const [keyDefault, setKeyDefault] = useState(() => budgetForm(props.keyDefault ?? null));
-  const [extra, setExtra] = useState<Record<string, unknown>>(props.initialExtra ?? {});
+  // What the workspace holds, as the form shows it. The card stays while another is saved, or its own save is read back: an unsaved edit stays, and the rest follows.
+  const heldExtra = JSON.stringify(props.initialExtra ?? {});
+  const read = useMemo<LayerDraft>(
+    () => ({ ...policyLayerForm(props.layer ?? {}), budget: budgetForm(props.budget?.value ?? null), keyDefault: budgetForm(props.keyDefault ?? null), extra: JSON.parse(heldExtra) as Record<string, unknown> }),
+    [props.layer, props.budget?.value, props.keyDefault, heldExtra],
+  );
+  const draft = useDraft(read, { start: read });
+  const form = draft.value ?? read;
+  const { budget, keyDefault } = form;
   const [change, setChange] = useState<ReviewedChange | null>(null);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const problems = props.layer === undefined ? {} : policyLayerProblems(form);
   const badBudget = (budget.amount.trim() !== '' && usdInput(budget.amount) === null) || (keyDefault.amount.trim() !== '' && usdInput(keyDefault.amount) === null);
-  // Each budget goes back in the window its form holds: the one it opened with, unless someone changed it.
-  const body = props.bodyOf(
-    props.layer === undefined ? null : policyLayerBody(form),
-    props.budget === undefined ? undefined : budgetBody(budget),
-    props.keyDefault === undefined ? undefined : budgetBody(keyDefault),
-  );
+  const edit = (fields: Partial<LayerDraft>) => {
+    setStatus('');
+    draft.change(fields);
+  };
+  // Each budget goes back in the window its form holds: the one it was read with, unless someone changed it.
+  const bodyOf = (from: LayerDraft) => ({
+    ...props.bodyOf(
+      props.layer === undefined ? null : policyLayerBody(from),
+      props.budget === undefined ? undefined : budgetBody(from.budget),
+      props.keyDefault === undefined ? undefined : budgetBody(from.keyDefault),
+    ),
+    ...from.extra,
+  });
   const budgetField = props.budget?.field(budget.window);
   // The keys' default budget, beside the most a key may be given where the card has a layer's fields.
   const keyDefaultField =
@@ -263,21 +284,13 @@ function LayerEditor(props: LayerEditorProps) {
         hint={props.keyDefaultHint ?? 'Applies to existing and new keys. Template budgets also apply; an administrator can give a key an override for the same period.'}
         amount={keyDefault.amount}
         window={keyDefault.window}
-        onAmount={(amount) => setKeyDefault({ ...keyDefault, amount })}
-        onWindow={(window) => setKeyDefault({ ...keyDefault, window })}
+        onAmount={(amount) => edit({ keyDefault: { ...keyDefault, amount } })}
+        onWindow={(window) => edit({ keyDefault: { ...keyDefault, window } })}
         extra={props.keyDefaultExtra}
       />
     );
-  const full = { ...body, ...extra };
-  // What the workspace holds now, as this form would send it: a card that stays open while another saves compares against it.
-  const stored = policyChangeSnapshot({
-    ...props.bodyOf(
-      props.layer === undefined ? null : policyLayerBody(policyLayerForm(props.layer)),
-      props.budget === undefined ? undefined : budgetBody(budgetForm(props.budget.value)),
-      props.keyDefault === undefined ? undefined : budgetBody(budgetForm(props.keyDefault)),
-    ),
-    ...(props.initialExtra ?? {}),
-  });
+  const full = bodyOf(form);
+  const stored = policyChangeSnapshot(bodyOf(read));
   const section = useRef<HTMLElement>(null);
   const holdsBudget = props.budget !== undefined;
   // Read after the page's own reads, so the browser's own jump to the anchor found nothing yet.
@@ -285,11 +298,10 @@ function LayerEditor(props: LayerEditorProps) {
     if (holdsBudget && window.location.hash === `#${BUDGET_ANCHOR}`) section.current?.scrollIntoView({ block: 'start' });
   }, [holdsBudget]);
   const valid = Object.keys(problems).length === 0 && !badBudget;
-  // Save waits for a change: the form as the workspace holds it now, or as last saved, has nothing to save.
-  const saved = useRef<string | null>(null);
+  // Save waits for a change: the form as the workspace holds it now, or as just saved and not yet read back, has nothing to save.
+  const saved = useRef<{ readonly sent: string; readonly over: string } | null>(null);
   const current = policyChangeSnapshot(full);
-  if (saved.current === null) saved.current = current;
-  const dirty = current !== stored && current !== saved.current;
+  const dirty = current !== stored && !(saved.current?.sent === current && saved.current.over === stored);
   return (
     <section ref={section} id={holdsBudget ? BUDGET_ANCHOR : undefined} className="card card-body stack" aria-label={props.title}>
       <h4 className="section-title">{props.title}</h4>
@@ -297,7 +309,7 @@ function LayerEditor(props: LayerEditorProps) {
       {props.layer !== undefined && (
         <PolicyLayerFields
           form={form}
-          onChange={setForm}
+          onChange={edit}
           models={props.models}
           {...(props.inForce === undefined ? {} : { inForce: props.inForce })}
           {...(props.budgetCap === undefined ? {} : { budgetCap: props.budgetCap })}
@@ -305,10 +317,10 @@ function LayerEditor(props: LayerEditorProps) {
         />
       )}
       {budgetField !== undefined && (
-        <BudgetField label={budgetField.label} hint={budgetField.hint} amount={budget.amount} window={budget.window} windows={budgetField.windows} onAmount={(amount) => setBudget({ ...budget, amount })} onWindow={(window) => setBudget({ ...budget, window })} />
+        <BudgetField label={budgetField.label} hint={budgetField.hint} amount={budget.amount} window={budget.window} windows={budgetField.windows} onAmount={(amount) => edit({ budget: { ...budget, amount } })} onWindow={(window) => edit({ budget: { ...budget, window } })} />
       )}
       {props.layer === undefined && keyDefaultField}
-      {props.extra?.((value) => setExtra({ ...extra, ...value }))}
+      {props.extra?.(form.extra, (extra) => edit({ extra }))}
       <span className="row">
         <button type="button" className="btn btn-primary" disabled={!valid || !dirty} onClick={() => setChange({ preview: (review) => props.route(full, review, true), apply: (review) => props.route(full, review, false), ...(props.offerRemediation === true ? { offerRemediation: true } : {}) })}>
           Save
@@ -325,7 +337,9 @@ function LayerEditor(props: LayerEditorProps) {
           words={props.data.words}
           onApplied={() => {
             setChange(null);
-            saved.current = current;
+            setError('');
+            saved.current = { sent: current, over: stored };
+            draft.saved(form);
             setStatus('Saved.');
             props.onSaved();
           }}
@@ -371,12 +385,9 @@ export function WorkspacePolicy({ data, workspace, modelAccess, onChanged }: { d
       <InForce label="At most" hints={inForceAbove(detail.effective, data.words, place, own, 'all').keyBudgetMax} />
     </>
   );
-  // A card's form is drawn afresh when what it shows changes, not when another card saves: the models are Model access's.
-  const shown = (layer: PolicyLayerView) => policyChangeSnapshot({ ...layer, models: undefined });
-  const budgets = JSON.stringify([detail.budget, detail.keyBudgetDefault]);
   return (
     <div className="stack">
-      {detail.access.manage && <WorkspaceName key={workspace.name} workspace={workspace} onChanged={onChanged} />}
+      {detail.access.manage && <WorkspaceName workspace={workspace} onChanged={onChanged} />}
       {!editsLimits && (
         <section className="stack-tight" aria-label="In force">
           <div className="row">
@@ -391,7 +402,6 @@ export function WorkspacePolicy({ data, workspace, modelAccess, onChanged }: { d
         // One person's install has no organisation above the workspace: its one card sets the workspace's limits and budgets together.
         detail.access.manage ? (
           <LayerEditor
-            key={`guardrail-${shown(detail.guardrail)}-${budgets}`}
             data={data}
             title={`${place}'s limits`}
             intro={
@@ -424,7 +434,6 @@ export function WorkspacePolicy({ data, workspace, modelAccess, onChanged }: { d
         // Its keys' default is with its policies, unless the reader may not write those.
         detail.access.manage && (
           <LayerEditor
-            key={`budget-${budgets}`}
             data={data}
             title="Budget"
             intro={
@@ -454,7 +463,6 @@ export function WorkspacePolicy({ data, workspace, modelAccess, onChanged }: { d
       )}
       {!soloWords && editsLimits && (
         <LayerEditor
-          key={`rules-${shown(detail.rules)}-${JSON.stringify(detail.keyBudgetDefault)}`}
           data={data}
           title={`${place}'s policies`}
           intro={
@@ -489,7 +497,7 @@ export function WorkspacePolicy({ data, workspace, modelAccess, onChanged }: { d
           onSaved={onChanged}
         />
       )}
-      {showsIdpBindings(data.disclosure, detail.idpBindings) && <IdpBindings key={JSON.stringify(detail.idpBindings)} data={data} workspace={workspace} onChanged={onChanged} />}
+      {showsIdpBindings(data.disclosure, detail.idpBindings) && <IdpBindings data={data} workspace={workspace} onChanged={onChanged} />}
       {detail.access.manage && <WorkspaceDangerZone data={data} workspace={workspace} onChanged={onChanged} />}
       {/* A solo reader's locked card already says whom to ask. */}
       {!soloWords && !editsLimits && um.principal.kind === 'user' && <p className="notice">Ask an org Admin or a workspace admin to change these.</p>}
@@ -502,7 +510,8 @@ function WorkspaceName({ workspace, onChanged }: { workspace: WorkspaceView; onC
   const { request } = useGateway();
   const action = useAction();
   const id = useId();
-  const [name, setName] = useState(workspace.name);
+  const draft = useDraft(useMemo(() => ({ name: workspace.name }), [workspace]), { start: { name: workspace.name } });
+  const name = draft.value?.name ?? workspace.name;
   const spec = workspacesRequests.update(workspace.id, { name: name.trim() });
   return (
     <section className="card card-body stack-tight" aria-label="Name">
@@ -510,12 +519,18 @@ function WorkspaceName({ workspace, onChanged }: { workspace: WorkspaceView; onC
         Name
       </label>
       <div className="row">
-        <input id={`${id}-name`} className="input input-narrow" value={name} onChange={(event) => setName(event.target.value)} />
+        <input id={`${id}-name`} className="input input-narrow" value={name} onChange={(event) => draft.change({ name: event.target.value })} />
         <button
           type="button"
           className="btn btn-secondary"
           disabled={action.pending || name.trim() === '' || name.trim() === workspace.name}
-          onClick={() => void action.run(() => request(spec)).then((ok) => ok && onChanged())}
+          onClick={() =>
+            void action.run(() => request(spec)).then((ok) => {
+              if (!ok) return;
+              draft.saved({ name });
+              onChanged();
+            })
+          }
         >
           Save
         </button>
@@ -722,7 +737,6 @@ export function OrgPolicy({ data, onChanged }: { data: WorkspacesData; onChanged
       {empty && <p className="notice">No limits yet: every model is allowed and keys can live forever. Most {soloWords ? 'people' : 'teams'} start with a 90-day lifetime.</p>}
       {manage ? (
         <LayerEditor
-          key={`org-${value.policyRevision}-${value.budget?.limit ?? ''}-${value.lockIdpBindings}`}
           data={data}
           title={soloWords ? 'Key defaults & limits' : 'Organization policy'}
           intro={soloWords ? 'What every key may do and spend, whichever workspace it is in.' : 'Every workspace\'s keys are held to this. Workspace guardrails and policies may only tighten it.'}
@@ -741,9 +755,9 @@ export function OrgPolicy({ data, onChanged }: { data: WorkspacesData; onChanged
           extra={
             soloWords
               ? undefined
-              : (setExtra) => (
+              : (extra, setExtra) => (
                   <label className="choice">
-                    <input type="checkbox" defaultChecked={value.lockIdpBindings} onChange={(event) => setExtra({ lockIdpBindings: event.target.checked })} />
+                    <input type="checkbox" checked={extra['lockIdpBindings'] === true} onChange={(event) => setExtra({ lockIdpBindings: event.target.checked })} />
                     Only the organisation binds identity-provider groups to workspace roles
                   </label>
                 )

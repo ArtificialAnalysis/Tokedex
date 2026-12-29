@@ -171,6 +171,28 @@ export function requestSessionOf(header: (name: string) => string | undefined, n
 }
 
 /**
+ * The session ID a custom model's server is sent: the session the request is
+ * grouped by, so an upstream log matches Observability. A server that requires
+ * one needs it on every request, so a client that names no session is known by
+ * its conversation's opening. A request without one has no ID here.
+ */
+export async function upstreamSessionId(
+  header: (name: string) => string | undefined,
+  authorization: string | undefined,
+  key: AttributedKey | undefined,
+  body: unknown,
+): Promise<string | undefined> {
+  const token = parseGatewayBearerAuthorization(authorization);
+  const namespace = sessionNamespaceOf(key === undefined ? undefined : otelAttributionOf(key), token === undefined ? undefined : await fingerprintSecret(token));
+  const named = requestSessionOf(header, namespace, body);
+  if (named !== undefined) return named.id;
+  const opening = body === null || typeof body !== 'object' ? undefined : conversationOpening(body as Readonly<Record<string, unknown>>);
+  if (namespace === undefined || opening === undefined) return undefined;
+  const digest = createHash('sha256').update(namespace).update('\0opening\0').update(opening.system).update('\0').update(opening.user).digest('hex');
+  return `ses_${digest.slice(0, 32)}`;
+}
+
+/**
  * The system prompt and first user message of a Chat Completions, Responses or
  * Messages request, or none without a user message to start from.
  */

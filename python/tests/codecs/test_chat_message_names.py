@@ -2,7 +2,8 @@
 
 The TypeScript reference is ``codecs/src/openai-chat/provider-canonical.hosts.test.ts``
 ("Chat message names"). Each message keeps its name, instructions sent as ``system`` included,
-and two names in one assistant group are refused.
+and two names in one assistant group are refused. ``tests/providers/test_message_names.py``
+covers the targets that take no name.
 """
 
 from __future__ import annotations
@@ -12,7 +13,8 @@ from typing import Any
 import pytest
 
 from tokedex.catalogue import load_provider_facts
-from tokedex.codecs.canonical import CHAT, encode_request
+from tokedex.codecs.canonical import CHAT, RESPONSES, encode_request
+from tokedex.codecs.public import responses_public_item
 from tokedex.core.ir import FidelityError
 
 Json = dict[str, Any]
@@ -69,3 +71,15 @@ def test_two_names_in_one_assistant_group_are_refused() -> None:
     assert [(issue.path, issue.feature) for issue in raised.value.issues] == [
         ("$.input[3].name", "conflicting assistant names in one group")
     ]
+
+
+def test_a_responses_request_to_another_gateway_keeps_its_names() -> None:
+    deployment = {**DEPLOYMENT, "operation": {"providerDialectId": RESPONSES}}
+    request: Json = {"model": "host-model", "input": NAMED}
+    facts = load_provider_facts()
+    forwarded = encode_request(
+        request, deployment, facts, public_responses_replay=responses_public_item
+    )
+    assert [item["name"] for item in forwarded["input"]] == [item["name"] for item in NAMED]
+    sent = encode_request(request, deployment, facts, fidelity="best_effort")
+    assert [item for item in sent["input"] if "name" in item] == []

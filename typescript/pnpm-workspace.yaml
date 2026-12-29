@@ -4,6 +4,10 @@ packages:
   # The endpoint integration suite: a private test package that drives every
   # router target (managed worker, self-host gateway, engine loopback).
   - 'integration/endpoint'
+  # Scripts beside this folder that import our packages by name. Each is private and only links them.
+  - '../scripts/sdk-runtime'
+  - '../conformance/parity/compatibility'
+  - '../docker'
   # - "packages/compat/*"   # uncomment when @tokedex/compat-* packages land
 
 minimumReleaseAge: 10080

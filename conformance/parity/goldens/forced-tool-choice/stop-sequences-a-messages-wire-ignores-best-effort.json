@@ -10,7 +10,7 @@
           "content-type": "application/json",
           "authorization": "Bearer $api-key",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-provider": "makora"
+          "x-tokedex-provider": "bitdeer"
         },
         "body": {
           "model": "qwen/qwen4-35b-a3b",
@@ -30,11 +30,11 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "makora-messages--Qwen/Qwen4-35B-A3B--default",
+          "x-tokedex-deployment": "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
           "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
           "x-tokedex-model": "Qwen/Qwen4-35B-A3B",
-          "x-tokedex-provider": "makora",
+          "x-tokedex-provider": "bitdeer",
           "x-tokedex-strategy": "routing.ordered.v1"
         },
         "body": {
@@ -61,7 +61,7 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://inference.makora.com/v1/messages",
+      "url": "https://api-inference.bitdeer.ai/v1/messages",
       "body": {
         "model": "Qwen/Qwen4-35B-A3B",
         "messages": [
@@ -106,5 +106,5 @@
       }
     }
   },
-  "caseDigest": "2d739d02c5565c1c6027c86c236a735481dafb41b9b773c6e1842a0b6360dc9b"
+  "caseDigest": "ad9b24732dee4c6ab5a34b917e454021b185c1f886f5acb6d0934c2a4b09ec6a"
 }

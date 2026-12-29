@@ -487,6 +487,11 @@ describe('what a reader may do with a key or a person', () => {
     assert.equal(capabilityValue(read, asViewer), null);
     const reread = { value: parseUser({ id: GRACE, status: 'active', identities: [], manageable: false, signInManageable: false }), valueKey: asViewer, failed: false };
     assert.deepEqual(Object.values(userDrawerActions(capabilityValue(reread, asViewer)!, false)).filter(Boolean), []);
+    // The page's first read of her may land before the page knows his grants. It stays when they arrive, but not another person's.
+    const first = { ...read, valueKey: capabilityReadKey(url, grantsDigest(null)) };
+    assert.equal(capabilityValue(first, asAdmin), read.value);
+    assert.equal(capabilityValue(first, capabilityReadKey(controlRequests.user(DAN).url, grantsDigest(bob))), null);
+    assert.equal(capabilityValue({ ...first, failed: true }, asAdmin), null);
     // A value kept from before a read that was refused offers nothing either, nor while a Retry of it is
     // under way (`useLoaded` clears the error then, and keeps `failed` until a read succeeds); nor does one never read.
     const refused = { ...read, failed: true };
@@ -528,7 +533,7 @@ describe("a person's budgets", () => {
       { permissions: ['spend.read'], scope: { workspaceIds: [WS], self: true } },
     ] });
     assert.deepEqual(places(developer, WS), [[WS, 'In Support', false]]);
-    assert.deepEqual(places(developer, WS, { id: 'usr_01J9ZX0000000000000000OTH1', assignments: [] } as unknown as Pick<UserView, 'id' | 'assignments'>), [], 'never a colleague\'s, which the gateway leaves out');
+    assert.deepEqual(places(developer, WS, { id: 'usr_01J9ZX0000000000000000OTH1', assignments: [] }), [], 'never a colleague\'s, which the gateway leaves out');
   });
 
 });

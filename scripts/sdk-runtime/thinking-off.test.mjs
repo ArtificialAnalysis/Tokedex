@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterAll, test } from 'vitest';
-import { getInstalledRuntime } from '../../typescript/packages/provider-runtime-assets/dist/installed-runtime.js';
+import { getInstalledRuntime } from '@tokedex/provider-runtime-assets/installed-runtime';
 import { fixtureCredentials, retainAuthorityClosure } from './authority.mjs';
 import { nativeFixture } from './fixtures.mjs';
 import { consumeGateway, startNativeGateway } from './gateway-consumer.mjs';
@@ -9,11 +9,11 @@ import { closeConsumers, consume } from './parity.mjs';
 afterAll(() => closeConsumers());
 
 const { compiled } = getInstalledRuntime();
-const messages = [{ role: 'user', content: 'Hello' }];
+const messages = [{ role: 'user', content: 'Read the project name.' }];
 const controls = {
   messages: { messages, max_tokens: 2048, thinking: { type: 'disabled' } },
   'chat.completions': { messages, reasoning_effort: 'none' },
-  responses: { input: 'Hello', reasoning: { effort: 'none' } },
+  responses: { input: messages[0].content, reasoning: { effort: 'none' } },
 };
 
 function route(deployment) {
@@ -127,6 +127,34 @@ for (const language of ['typescript', 'python', 'rust', 'gateway']) {
         const body = dispatched(await byDefault(language, policy, 'chat.completions', stream));
         assert.equal(body.reasoning_effort, undefined);
         assert.equal(body.enable_thinking, undefined);
+        const instruction = 'Work only in the current repository.';
+        const prompts = {
+          messages: { system: instruction },
+          'chat.completions': { messages: [{ role: 'system', content: instruction }, ...messages] },
+          responses: { instructions: instruction },
+        };
+        for (const api of Object.keys(controls)) {
+          const sent = dispatched(await byDefault(language, policy, api, stream, { ...controls[api], ...prompts[api] }));
+          assert.deepEqual(sent.messages.map(m => m.content), [instruction, messages[0].content]);
+          assert.ok(['system', 'developer'].includes(sent.messages[0].role));
+          assert.equal(sent.messages[1].role, 'user');
+          assert.equal(sent.reasoning_effort, undefined);
+          assert.equal(sent.enable_thinking, undefined);
+          assert.equal(sent.chat_template_kwargs?.enable_thinking, undefined);
+        }
+        if (language !== 'gateway') {
+          // Check the role inside canonical instructions before relying on the default.
+          const first = dispatched(await byDefault(language, policy, 'responses', stream, {
+            ...controls.responses, instructions: [{ type: 'message', role: 'developer', content: instruction }],
+          }, true));
+          assert.deepEqual(first.messages.map(m => m.content), [instruction, messages[0].content]);
+          const prior = await byDefault(language, policy, 'responses', stream, {
+            ...controls.responses, instructions: [{ type: 'message', role: 'assistant', assistantMessageId: 'prior', content: 'Earlier' }],
+          }, true);
+          assert.equal(prior.ok, false);
+          assert.deepEqual(prior.requests, []);
+          assert.match(JSON.stringify(prior.error), /thinking|reasoning/i);
+        }
         const rejected = await byDefault(language, policy, 'chat.completions', stream, followUp);
         assert.equal(rejected.ok, false);
         assert.match(JSON.stringify(rejected.error), /thinking|reasoning/i);

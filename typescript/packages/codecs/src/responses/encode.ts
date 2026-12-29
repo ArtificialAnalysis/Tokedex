@@ -1,10 +1,6 @@
 // Server directions (4): IR ChatResponse → OpenAI Responses wire (non-stream
 // `encodeResponse`) and IR ChatDelta stream → Responses typed-event SSE
-// (`encodeStream`). Moved from the gateway's `egress/responses.ts`. Responses is
-// SERVER-ONLY (no provider inverse) and LANE-LESS (no metadata-lane overlay), so
-// this base transformation is the WHOLE egress — the gateway re-exports it
-// verbatim, with no overlay (unlike chat/anthropic). `ResponseMeta` aliases
-// core's `EncodeMeta`.
+// (`encodeStream`). Neither carries the provider metadata lane.
 import {
   clientSafeErrorMessage,
   RouterError,

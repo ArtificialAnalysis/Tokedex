@@ -160,7 +160,7 @@ const modelGroupPreview = shape({ members: list(shape({ modelId: text, rankingVa
 const viewed: Accept = (value) => addressesView(value) ? { view: value } : undefined;
 const strategies: Accept = (value) => strategyView(value) ? { strategies: value } : undefined;
 
-const declarationKeys = ['publicModelId', 'baseUrl', 'upstreamModelId', 'protocol', 'messages', 'price', 'credential', 'listed'];
+const declarationKeys = ['publicModelId', 'baseUrl', 'upstreamModelId', 'protocol', 'messages', 'headers', 'sessionHeader', 'price', 'credential', 'listed'];
 const providerDeclarationKeys = ['publicModelId', 'provider', 'upstreamModelId', 'protocol', 'messages', 'inputs', 'price', 'listed'];
 const protocols = ['openai.chat-completions', 'openai.responses', 'anthropic.messages'];
 const providerProtocols = [...protocols, 'google.generate-content', 'bedrock.converse'];
@@ -192,16 +192,18 @@ function declaration(value: unknown, strict = true) {
   if (!record(value)) return undefined;
   const hosted = typeof value.provider === 'string';
   if (strict && Object.keys(value).some((key) => !(hosted ? providerDeclarationKeys : declarationKeys).includes(key))) return undefined;
-  const { publicModelId, baseUrl, upstreamModelId, protocol, messages, inputs, price, credential, listed, qualification } = value;
+  const { publicModelId, baseUrl, upstreamModelId, protocol, messages, headers, sessionHeader, inputs, price, credential, listed, qualification } = value;
   if (typeof publicModelId !== 'string' || typeof upstreamModelId !== 'string' || (listed !== undefined && typeof listed !== 'boolean')) return undefined;
   if (!hosted && typeof baseUrl !== 'string') return undefined;
-  // A provider's only API needs no protocol in a request; a reply always names it.
+  // A provider's default API needs no protocol in a request; a reply always names it.
   if (!(hosted && strict && protocol === undefined) && (typeof protocol !== 'string' || !(hosted ? providerProtocols : protocols).includes(protocol))) return undefined;
   const messagesShape = hosted ? shape({ apiVersion: optional(text), maxOutputTokens: (value) => Number.isSafeInteger(value) && Number(value) > 0 })
     : shape({ apiVersion: text, maxOutputTokens: (value) => Number.isSafeInteger(value) && Number(value) > 0 });
   if (messages !== undefined && (!messagesShape(messages) || Object.keys(messages).some((key) => !['apiVersion', 'maxOutputTokens'].includes(key)))) return undefined;
   if ((!hosted && protocol === 'anthropic.messages' && messages === undefined)
     || (protocol !== undefined && protocol !== 'anthropic.messages' && messages !== undefined)) return undefined;
+  if (headers !== undefined && (hosted || !record(headers) || Object.values(headers).some((header) => typeof header !== 'string'))) return undefined;
+  if (sessionHeader !== undefined && (hosted || typeof sessionHeader !== 'string')) return undefined;
   if (inputs !== undefined && (!hosted || !Array.isArray(inputs) || inputs.some((input) => input !== 'image' && input !== 'file'))) return undefined;
   if (price !== undefined && !declaredPrice(price)) return undefined;
   if (!strict && qualification !== undefined && !shape({ status: oneOf('pending', 'testing', 'failed', 'enabled') })(qualification)) return undefined;
@@ -217,7 +219,8 @@ function declaration(value: unknown, strict = true) {
       url.search !== '' || url.hash !== '' || baseUrl.includes('?') || baseUrl.includes('#')) return undefined;
   } else if (baseUrl !== undefined) return undefined;
   return { publicModelId, ...(hosted ? { provider: value.provider } : {}), ...(baseUrl === undefined ? {} : { baseUrl }), upstreamModelId,
-    ...(protocol === undefined ? {} : { protocol }), ...(messages === undefined ? {} : { messages }), ...(inputs === undefined ? {} : { inputs }),
+    ...(protocol === undefined ? {} : { protocol }), ...(messages === undefined ? {} : { messages }),
+    ...(headers === undefined ? {} : { headers }), ...(sessionHeader === undefined ? {} : { sessionHeader }), ...(inputs === undefined ? {} : { inputs }),
     ...(price === undefined ? {} : { price }), ...(!strict && qualification !== undefined ? { qualification } : {}), ...(listed === undefined ? {} : { listed }),
     ...(source === 'pool' && record(credential) ? { pool: credential.pool } : {}), upstreamAuth: source };
 }
@@ -364,7 +367,7 @@ export const customModelProviders: Operation = (parsed, env) => {
   const workspace = parsed.values.get('workspace-id');
   const path = `/control/compiled/custom-model-providers${workspace === undefined ? '' : `?workspaceId=${encodeURIComponent(publicId(workspace, 'workspace id'))}`}`;
   return send(parsed, env, { method: 'GET', path }, (value) => shape({ providers: list(shape({
-    providerId: text, label: text, protocols: list(oneOf(...providerProtocols)), workspaceDependent: flag,
+    providerId: text, label: text, protocols: list(oneOf(...providerProtocols)), defaultProtocol: optional(oneOf(...providerProtocols)), workspaceDependent: flag,
     unavailableReason: optional(text),
   })) })(value) ? { providers: value.providers } : undefined);
 };
@@ -392,7 +395,8 @@ async function checkProviderModel(parsed: ParsedCommand, env: Environment, body:
   if (typeof choice.unavailableReason === 'string') throw usageError(choice.unavailableReason, 'Nothing was saved.');
   const offered = choice.protocols as string[];
   const flags = offered.map((protocol) => `--api ${apiFlag[protocol]}`).join(' or ');
-  const protocol = typeof body.protocol === 'string' ? body.protocol : offered.length === 1 ? offered[0] : undefined;
+  const fallback = offered.length === 1 ? offered[0] : choice.defaultProtocol;
+  const protocol = typeof body.protocol === 'string' ? body.protocol : typeof fallback === 'string' ? fallback : undefined;
   if (protocol === undefined) throw usageError(`${String(choice.label)} serves more than one API; choose one.`, `Add ${flags}; nothing was saved.`);
   if (!offered.includes(protocol)) throw usageError(`${String(choice.label)} can't serve a custom model on ${apiFlag[protocol] ?? protocol}.`, `Use ${flags}; nothing was saved.`);
   if (protocol !== 'anthropic.messages' && body.messages !== undefined) throw usageError('--max-output-tokens applies only to a Messages API.', 'Leave it out; nothing was saved.');
@@ -405,7 +409,7 @@ export const customModelsCreate: Operation = async (parsed, env) => {
   if (fromProvider && parsed.values.get('dry-run') !== true) await checkProviderModel(parsed, env, body as Data);
   const requested = declaration(body);
   if (requested === undefined) throw usageError('The custom model declaration does not match the gateway shape.',
-    'From a provider, include provider, upstreamModelId and publicModelId, with protocol where the provider has several APIs. You can add inputs (image, file), listed and messages {maxOutputTokens} for Messages. A model on your own server needs publicModelId, baseUrl, upstreamModelId and protocol (openai.chat-completions, openai.responses or anthropic.messages). A Messages server also needs messages {apiVersion,maxOutputTokens}. You can add listed and credential {"environment": NAME}, {"custody": NAME}, {"pool": ID}, or {"provider": ID}. Each declaration needs price {input,output} or {free:true}.');
+    'From a provider, include provider, upstreamModelId and publicModelId, with optional protocol to override automatic API selection. You can add inputs (image, file), listed and messages {maxOutputTokens} for Messages. A model on your own server needs publicModelId, baseUrl, upstreamModelId and protocol (openai.chat-completions, openai.responses or anthropic.messages). A Messages server also needs messages {apiVersion,maxOutputTokens}. You can add headers {NAME: VALUE}, sessionHeader NAME, listed and credential {"environment": NAME}, {"custody": NAME}, {"pool": ID}, or {"provider": ID}. Each declaration needs price {input,output} or {free:true}.');
   try {
     return await send(parsed, env, { method: 'POST', path: '/control/compiled/custom-models', body, shown: requested }, (value) => {
       const created = declaration(value, false);
@@ -550,7 +554,7 @@ const override = (matches: (value: Data) => boolean): Accept => (value) => {
   if (!priceOverride(value) || !matches(value)) return undefined;
   const priced = value.repriced;
   if (priced === undefined) return { override: value };
-  return repriced(priced) ? { override: value, repriced: repricedOf(priced as Data) } : undefined;
+  return repriced(priced) ? { override: value, repriced: repricedOf(priced) } : undefined;
 };
 
 /** Refusals to price calls, named without the gateway's details. */
@@ -594,7 +598,7 @@ export const unpricedPrice: Operation = (parsed, env) => {
   const estimate = parsed.values.get('preview') === true;
   return pricingUnpriced(() => send(parsed, env, { method: 'POST', path: '/control/v1/pricing/unpriced/reprice', body: { provider, model, ...(estimate ? { dryRun: true } : {}) } },
     (value) => shape({ object: oneOf('unpriced_reprice'), provider: oneOf(provider), model: oneOf(model), dryRun: oneOf(estimate) })(value) && repriced(value)
-      ? { priced: { preview: estimate, ...repricedOf(value as Data) } } : undefined));
+      ? { priced: { preview: estimate, ...repricedOf(value) } } : undefined));
 };
 
 export const overridesSet: Operation = async (parsed, env) => {

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal, overload
 
 import httpx2
@@ -31,7 +31,7 @@ OPENAI_CAPABILITIES: tuple[ProviderCapability, ...] = (
 
 @dataclass(frozen=True, slots=True)
 class OpenAiOptions:
-    api_key: str | ApiKeyResolver | None = None
+    api_key: str | ApiKeyResolver | None = field(default=None, repr=False)
     authorize: RequestAuthorizer | None = None
     native_transport: Mapping[str, str] | None = None
     model_path_segments: list[str] | None = None

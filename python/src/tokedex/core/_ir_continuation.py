@@ -436,7 +436,10 @@ def continuable_terminal_response(response: Any) -> bool:
     value = _value(response)
     termination: Json = value.get("termination") or {}
     return value["status"] == "completed" or (
-        value["status"] == "incomplete" and termination.get("reason") == "length"
+        value["status"] == "incomplete"
+        and termination.get("reason") == "length"
+        # Anthropic requires a turn that never matched its schema to stay out of the history.
+        and termination.get("nativeReason") != "schema_enforcement_failed"
     )
 
 

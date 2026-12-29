@@ -1,19 +1,15 @@
 // Parity cases: the gateway reference driver
 // evaluates these against the installed catalogue and writes each entry to
 // conformance/parity/cases as language-neutral JSON.
-/* eslint-disable @typescript-eslint/no-explicit-any -- cases are built and edited as plain JSON */
-import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { nativeFixture, nativeResources } from './upstream.fixtures.js';
 import type { NativeData } from './authority.fixtures.js';
 
 /** Admission and upstream field preservation across independently selected client and provider dialects. */
-export function nativeRequestFieldCases({ authority, cells }: NativeData): any[] {
-  const bestEffort = (upstream: string, client: string): boolean => singleWireOperation<any>(authority.deploymentGroups
-    .find((group: any) => group.groupId === `fixture-${upstream}-${client}`)).fidelityAdmission?.requestModes.includes('best_effort') === true;
+export function nativeRequestFieldCases({ cells }: NativeData): any[] {
   const responses = 'openai.responses', chat = 'openai.chat-completions', messages = 'anthropic.messages';
   const cases: any[] = [
     ...['chat', 'messages', 'google'].flatMap((upstream: any) => [
-      [responses, upstream, 'explicit null safety identifier', { safety_identifier: null }, false],
+      [responses, upstream, 'explicit null safety identifier', { safety_identifier: null }, true],
       [responses, upstream, 'explicit null include', { include: null }, true],
     ]),
     // A null top_logprobs asks for no logprobs, so a model that refuses them still serves it.
@@ -35,6 +31,7 @@ export function nativeRequestFieldCases({ authority, cells }: NativeData): any[]
     [responses, 'google', 'empty tool declarations', { tools: [], tool_choice: 'none' }, true],
     [chat, 'messages', 'seed', { seed: 42 }, false, 'strict'],
     [chat, 'messages', 'token probabilities', { logprobs: true, top_logprobs: 1 }, false],
+    ...['strict', 'best_effort'].map((policy) => [chat, 'messages', `token probabilities turned off under ${policy}`, { logprobs: false }, true, policy]),
     [messages, 'responses', 'top-level cache control', { cache_control: { type: 'ephemeral' } }, false, undefined, 400],
     [messages, 'responses', 'eager streaming on a specific tool', {
       tools: [{ name: 'read', input_schema: { type: 'object' } },
@@ -46,24 +43,30 @@ export function nativeRequestFieldCases({ authority, cells }: NativeData): any[]
     }, policy === 'best_effort', policy, 422, policy === 'strict' ? '$.tools[1].defer_loading' : undefined]),
     [messages, 'responses', 'empty context edits', { context_management: { edits: [] } }, true],
     // A client that switched from Gemini echoes its signed call: dropping the
-    // signature needs the caller's permission.
-    ...([undefined, 'best_effort'] as const).map((policy) => [responses, 'messages', `Gemini-signed tool call under ${policy ?? 'the default policy'}`, {
+    // signature requires a reviewed best-effort approximation.
+    ...(['strict', 'best_effort'] as const).map((policy) => [responses, 'messages', `Gemini-signed tool call under ${policy}`, {
       tools: [{ type: 'function', name: 'lookup', parameters: { type: 'object', properties: {} } }],
       input: [{ role: 'user', content: 'Look it up.' },
         { type: 'function_call', call_id: 'call_gemini', name: 'lookup', arguments: '{}', extra_content: { google: { thought_signature: 'U0lHLUZJWFRVUkU=' } } },
         { type: 'function_call_output', call_id: 'call_gemini', output: 'found' }],
     }, policy === 'best_effort', policy]),
-    // A raw Responses client keeps the signature in extra_content: only a
-    // Group that admits best effort may drop it, and then only when asked.
-    ...([undefined, 'best_effort'] as const).map((policy) => [responses, 'responses', `Gemini-signed tool call under ${policy ?? 'the default policy'}`, {
+    // A raw Responses client keeps the signature in extra_content, and OpenAI
+    // reads none but its own.
+    ...(['strict', 'best_effort'] as const).map((policy) => [responses, 'responses', `Gemini-signed tool call under ${policy}`, {
       tools: [{ type: 'function', name: 'lookup', parameters: { type: 'object', properties: {} } }],
       input: [{ role: 'user', content: 'Look it up.' },
         { type: 'function_call', call_id: 'call_gemini', name: 'lookup', arguments: '{}', extra_content: { google: { thought_signature: 'U0lHLUZJWFRVUkU=' } } },
         { type: 'function_call_output', call_id: 'call_gemini', output: 'found' }],
-    }, policy === 'best_effort' && bestEffort('responses', responses), policy]),
+    }, policy === 'best_effort', policy]),
+    ...(['strict', 'best_effort'] as const).map((policy) => [responses, 'responses', `Claude-signed reasoning under ${policy}`, {
+      input: [{ role: 'user', content: 'Hello' },
+        { type: 'reasoning', id: 'rs_claude', summary: [{ type: 'summary_text', text: 'a thought' }], encrypted_content: 'tokedex.anthropic-thinking.v1:U0lHLUZJWFRVUkU=' },
+        { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Hi.' }] },
+        { role: 'user', content: 'Go on.' }],
+    }, policy === 'best_effort', policy]),
     // A client that switched from Claude echoes its signed thinking: dropping
-    // it needs the caller's permission, whatever the Group's default.
-    ...([undefined, 'best_effort'] as const).map((policy) => [messages, 'chat', `Claude-signed thinking under ${policy ?? 'the default policy'}`, {
+    // it is forbidden in strict mode.
+    ...(['strict', 'best_effort'] as const).map((policy) => [messages, 'chat', `Claude-signed thinking under ${policy}`, {
       messages: [{ role: 'user', content: 'Hello' },
         { role: 'assistant', content: [{ type: 'thinking', thinking: 'a thought', signature: 'U0lHLUZJWFRVUkU=' }, { type: 'text', text: 'Hi.' }] },
         { role: 'user', content: 'Go on.' }],

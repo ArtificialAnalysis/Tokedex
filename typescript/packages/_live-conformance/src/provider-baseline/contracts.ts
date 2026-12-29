@@ -1,4 +1,4 @@
-import { contentDigest, type JsonValue } from '@tokedex/provider-configuration';
+import { contentDigest } from '@tokedex/provider-configuration';
 import { implementationClosureDigest } from '../framework/implementation-closure.js';
 import {
   createScenarioContractDefinition,
@@ -280,7 +280,7 @@ function executionContract(
     executorContractId,
     executorContractRevision: contentDigest(
       'live-conformance-executor-contract-revision.v1',
-      semanticBody as unknown as JsonValue,
+      semanticBody,
     ),
     implementationClosureDigest: implementationClosureDigestValue,
     supportedEvidencePredicateIds: semanticBody.supportedEvidencePredicateIds,
@@ -313,7 +313,7 @@ export function createProviderBaselineScenarioContractRegistry(
       scenarioContractId: scenario.scenarioContractId,
       scenarioRevision: contentDigest(
         'live-conformance-provider-baseline-scenario-revision.v1',
-        semanticRevision as unknown as JsonValue,
+        semanticRevision,
       ),
       executorContractId: execution.executorContractId,
       executorContractRevision: execution.executorContractRevision,

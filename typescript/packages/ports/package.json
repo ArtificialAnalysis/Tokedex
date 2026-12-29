@@ -18,6 +18,9 @@
     "./gateway-credentials": {
       "types": "./dist/gateway-credentials.d.ts",
       "import": "./dist/gateway-credentials.js"
+    },
+    "./observability-dto": {
+      "types": "./dist/observability-dto.d.ts"
     }
   },
   "files": [
@@ -49,8 +52,5 @@
     "adapters",
     "postgres",
     "redis"
-  ],
-  "devDependencies": {
-    "@tokedex/gateway-dashboard": "workspace:*"
-  }
+  ]
 }

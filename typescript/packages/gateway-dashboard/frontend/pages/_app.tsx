@@ -4,8 +4,11 @@ import { FOUNDATION_NAV, navEntryActive } from '../../src/user-management/shared
 import { SLACK_INSTALL_REDIRECT_PATH } from '../../src/alert-slack-install-codes.js';
 import { DashboardShell } from '../components/shell.js';
 import { PlaygroundSession } from '../components/playground.js';
+import { keepNavigationsPastFailedPrefetches } from '../components/prefetched-navigation.js';
 import '../styles.css';
 import '../documentation.css';
+
+keepNavigationsPastFailedPrefetches();
 
 export default function App({ Component, pageProps, router }: AppProps) {
   // Guides are public static content, including help for a first sign-in.

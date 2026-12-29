@@ -16,19 +16,11 @@ export const DIRECT_RECORD_MODELS = Object.freeze([
 export const DIRECT_RECORD_REQUEST_BUDGETS: Readonly<Record<string, number>> =
   Object.freeze({
     "non-agent-one-shot": 2,
-    "agent-tool-turn": 6,
   });
 
-/**
- * A one-shot on each client dialect, and a tool turn from the model's own
- * native agent client, at both fidelities.
- */
 export function buildDirectRecordCells(): readonly MatrixCell[] {
   return Object.freeze(
     DIRECT_RECORD_MODELS.flatMap((slug) => {
-      const agent = slug.startsWith("anthropic/")
-        ? { client: "claude-cli", protocol: "messages" }
-        : { client: "codex-cli", protocol: "responses" };
       return FIDELITIES.flatMap((fidelity) =>
         [
           ...PROTOCOLS.map(({ id }) => ({
@@ -36,7 +28,6 @@ export function buildDirectRecordCells(): readonly MatrixCell[] {
             client: "curl",
             protocol: id,
           })),
-          { scenario: "agent-tool-turn", ...agent },
         ].map((coordinate) => {
           const cell = { ...coordinate, slug, fidelity };
           return Object.freeze({

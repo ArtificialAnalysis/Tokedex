@@ -6,13 +6,7 @@ import {
 import {
   FABLE_RECORD_ENV,
   FABLE_RECORD_SCOPE,
-  FABLE_AGENT_RECORD_SCOPE,
 } from "../matrix/fable-record-cells.ts";
-import { MATRIX_CONTRACT_ENV } from "../matrix/cells.ts";
-import {
-  PROVIDER_PIN_ENV,
-  PROVIDER_PIN_SCOPE,
-} from "../matrix/provider-pin-cells.ts";
 import {
   INDEX_GROUPS_RECORD_ENV,
   INDEX_GROUPS_RECORD_SCOPE,
@@ -54,7 +48,6 @@ import {
   stampRunKind,
 } from "../report/run-kind.ts";
 import { gitSha } from "../clients/versions.ts";
-import { enforceClientPinsForRun } from "../clients/pins.ts";
 import { TARGET_CAPABILITIES, startTarget } from "../targets/index.ts";
 import { policyTargetKind } from "../targets/capabilities.ts";
 import {
@@ -143,7 +136,6 @@ function harnessEnvironment(
     fableRecord = false,
     indexGroupsRecord = false,
     directRecord = false,
-    providerPins = false,
     recordSelection,
     credentialHosts = undefined,
     artifactRoot,
@@ -168,7 +160,6 @@ function harnessEnvironment(
     fableRecord?: boolean;
     indexGroupsRecord?: boolean;
     directRecord?: boolean;
-    providerPins?: boolean;
   } = {},
 ) {
   const environment = { ...process.env };
@@ -181,16 +172,12 @@ function harnessEnvironment(
       delete environment[name];
     }
   }
-  environment[MATRIX_CONTRACT_ENV] = mockedReplay
-    ? "mocked-phased"
-    : "ordinary";
   if (recordSelection)
     environment[RECORD_SELECTION_ENV] = JSON.stringify(recordSelection);
   if (directGroups) environment.AA_ROUTER_INTEGRATION_DIRECT_GROUPS = "1";
   if (fableRecord) environment[FABLE_RECORD_ENV] = "1";
   if (indexGroupsRecord) environment[INDEX_GROUPS_RECORD_ENV] = "1";
   if (directRecord) environment[DIRECT_RECORD_ENV] = "1";
-  if (providerPins) environment[PROVIDER_PIN_ENV] = "1";
   if (credentialHosts !== undefined)
     environment[CREDENTIAL_HOSTS_ENV] = credentialHosts.join(",");
   Object.assign(environment, effortEnvironment(reasoningEffort));
@@ -908,12 +895,9 @@ async function runSuiteOnce({
       requestBudgets: scope.requestBudgets,
       reasoningEffort: scope.reasoningEffort,
       directGroups: scope.name === "direct-groups",
-      fableRecord: [FABLE_RECORD_SCOPE, FABLE_AGENT_RECORD_SCOPE].includes(
-        scope.name,
-      ),
+      fableRecord: scope.name === FABLE_RECORD_SCOPE,
       indexGroupsRecord: scope.name === INDEX_GROUPS_RECORD_SCOPE,
       directRecord: scope.name === DIRECT_RECORD_SCOPE,
-      providerPins: scope.name === PROVIDER_PIN_SCOPE,
       ...(artifactRoot === ARTIFACT_ROOT ? {} : { artifactRoot }),
       ...(credentialHosts === undefined ? {} : { credentialHosts }),
     });
@@ -1228,7 +1212,6 @@ async function runMockSession({
   replayExposurePath = undefined,
   admissionLogPath = undefined,
   cellOrder = "matrix",
-  environment = process.env,
   startSessionTarget: suppliedStartTarget = undefined,
   suite = runFilteredSuite,
   recordSelection,
@@ -1264,24 +1247,6 @@ async function runMockSession({
   credentialHosts?: readonly string[];
   artifactRoot?: string;
 }) {
-  const clients = scope.cells
-    .filter(
-      (cell) =>
-        cell.static_limitation === undefined &&
-        !scope.families.get(cell.id)?.has("expected_target_limitation") &&
-        (scope.reportOnly.has(cell.id) ||
-          !pinnedCell(
-            cell.id,
-            scope.targetKind,
-            "compiled",
-            scope.pinnedCells,
-          )),
-    )
-    .map((cell) => cell.client);
-  await enforceClientPinsForRun(clients, {
-    environment,
-    record: kind === "record",
-  });
   let proxy: EndpointMockProxy;
   let target: Target;
   const teardown = async () => {

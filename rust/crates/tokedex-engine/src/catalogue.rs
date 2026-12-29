@@ -5,9 +5,9 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use tokedex_catalogue::Catalogue;
 
-/// The Group's one wire slice. Every compiled Group is served from exactly one
-/// until members on different native wires are, so a Group with more is
-/// refused here rather than read as its first slice.
+/// The one wire slice of a Group that has only one. A Group with more is
+/// refused here rather than read as its first slice: use `member_slice` once a
+/// member is known.
 pub(crate) fn single_wire_operation(group: &Value) -> Result<&Value, EngineError> {
     match group["operations"].as_array().map(Vec::as_slice) {
         Some([operation]) if operation.is_object() && operation.get("deploymentIds").is_none() => {
@@ -22,23 +22,37 @@ pub(crate) fn single_wire_operation(group: &Value) -> Result<&Value, EngineError
     }
 }
 
-/// The wire slice that serves one of the Group's members. Code that runs once
-/// a member is chosen reads its slice here, so serving members on several
-/// wires changes this lookup rather than its callers.
+/// The wire slice that serves one of the Group's members. A Group has at most
+/// one slice per provider dialect, so the member's own dialect names it.
 pub(crate) fn member_slice<'a>(
     group: &'a Value,
-    deployment_id: &str,
+    deployment: &Value,
 ) -> Result<&'a Value, EngineError> {
+    let group_id = group["groupId"].as_str().unwrap_or_default();
     let member = group["deploymentIds"]
         .as_array()
-        .is_some_and(|members| members.iter().any(|id| id == deployment_id));
+        .is_some_and(|members| members.contains(&deployment["deploymentId"]));
     if !member {
         return Err(config(&format!(
-            "Deployment {deployment_id} is not a member of Deployment Group {}",
-            group["groupId"].as_str().unwrap_or_default(),
+            "Deployment {} is not a member of Deployment Group {group_id}",
+            deployment["deploymentId"].as_str().unwrap_or_default(),
         )));
     }
-    single_wire_operation(group)
+    let dialect = &deployment_operation(deployment)?["providerDialectId"];
+    let slices: Vec<_> = group["operations"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|slice| &slice["providerDialectId"] == dialect)
+        .collect();
+    let [slice] = slices.as_slice() else {
+        return Err(config(&format!(
+            "Deployment Group {group_id} has {} wire slices for {}; each member is served from exactly one",
+            slices.len(),
+            dialect.as_str().unwrap_or_default(),
+        )));
+    };
+    Ok(slice)
 }
 
 /// A deployment's one operation. The compiler refuses a deployment with more.
@@ -171,11 +185,16 @@ fn validate_compiled_definition_closure(
         .into_iter()
         .flatten()
     {
-        let slice = single_wire_operation(group)?;
-        if slice.get("deploymentIds").is_some() {
-            return Err(config("expected a wire slice without deploymentIds"));
+        for slice in group["operations"]
+            .as_array()
+            .filter(|slices| !slices.is_empty())
+            .ok_or_else(|| config("compiled Group has no wire slice"))?
+        {
+            if !slice.is_object() || slice.get("deploymentIds").is_some() {
+                return Err(config("expected a wire slice without deploymentIds"));
+            }
+            validate_bindings(&slice["effectiveBehaviorBindings"])?;
         }
-        validate_bindings(&slice["effectiveBehaviorBindings"])?;
         validate_bindings(&group["projectionContract"]["behaviorCeiling"])?;
     }
     for projection in compiled["projectionContracts"]
@@ -224,24 +243,53 @@ pub(crate) fn validate_operation_tuple(
     catalogue: &Catalogue,
 ) -> Result<(), EngineError> {
     let fail = || config("operation tuple is not derived from its members");
-    let operation = single_wire_operation(group)?;
-    let projection = &group["projectionContract"];
-    let members = group["deploymentIds"]
+    let served = group["deploymentIds"]
         .as_array()
         .ok_or_else(fail)?
         .iter()
         .map(|id| {
-            catalogue
+            let deployment = catalogue
                 .deployment(id.as_str().ok_or_else(fail)?)
-                .and_then(|deployment| deployment["operations"].as_array())
-                .and_then(|operations| {
-                    operations
-                        .iter()
-                        .find(|member| member["operationId"] == operation["operationId"])
-                })
-                .ok_or_else(fail)
+                .ok_or_else(fail)?;
+            Ok((
+                deployment_operation(deployment)?,
+                member_slice(group, deployment).map_err(|_| fail())?,
+            ))
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<_>, EngineError>>()?;
+    for slice in group["operations"].as_array().ok_or_else(fail)? {
+        let members: Vec<_> = served
+            .iter()
+            .filter(|(_, own)| own["providerDialectId"] == slice["providerDialectId"])
+            .map(|(operation, _)| *operation)
+            .collect();
+        validate_slice(group, slice, &members, catalogue)?;
+    }
+    if let Some(summary) = group.get("defaultReasoningSummary") {
+        let summary = summary
+            .as_str()
+            .filter(|summary| ["auto", "concise", "detailed"].contains(summary))
+            .ok_or_else(|| config("a Group's default reasoning summary is not a summary level"))?;
+        if !served
+            .iter()
+            .any(|(member, _)| admits_default_summary(catalogue.compiled(), member, summary))
+        {
+            return Err(config(
+                "a Group's default reasoning summary is admitted by no member",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_slice(
+    group: &Value,
+    operation: &Value,
+    members: &[&Value],
+    catalogue: &Catalogue,
+) -> Result<(), EngineError> {
+    let fail = || config("operation tuple is not derived from its members");
+    let projection = &group["projectionContract"];
     let first = members.first().ok_or_else(fail)?;
     if !signed_state_lane(
         group["clientDialectId"].as_str(),
@@ -289,25 +337,11 @@ pub(crate) fn validate_operation_tuple(
     // A Chat control the Group binds EXACT excludes members that honour it
     // only lossily, for that control only: their loss never joins the Group.
     let exact = exact_chat_control_features(catalogue, &operation["effectiveBehaviorBindings"]);
-    let (admission, approvals) = group_fidelity(&members, projection, &exact).ok_or_else(fail)?;
+    let (admission, approvals) = group_fidelity(members, projection, &exact).ok_or_else(fail)?;
     if operation["fidelityAdmission"] != admission
         || operation["reviewedDegradationApprovals"] != approvals
     {
         return Err(fail());
-    }
-    if let Some(summary) = group.get("defaultReasoningSummary") {
-        let summary = summary
-            .as_str()
-            .filter(|summary| ["auto", "concise", "detailed"].contains(summary))
-            .ok_or_else(|| config("a Group's default reasoning summary is not a summary level"))?;
-        if !members
-            .iter()
-            .any(|member| admits_default_summary(catalogue.compiled(), member, summary))
-        {
-            return Err(config(
-                "a Group's default reasoning summary is admitted by no member",
-            ));
-        }
     }
     Ok(())
 }
@@ -368,11 +402,7 @@ pub(crate) fn group_fidelity(
         if modes.contains(&best_effort) && own.is_empty() {
             modes = vec![strict.clone()];
         }
-        best_effort_default |= admission["defaultMode"] == best_effort
-            && modes.contains(&best_effort)
-            && own
-                .iter()
-                .any(|decision| decision["defaultEligible"] != false);
+        best_effort_default |= modes.contains(&best_effort);
         admitted_modes.extend(modes.iter().filter_map(Value::as_str).map(str::to_owned));
         merge_member_decisions(&mut decisions, own)?;
     }
@@ -497,6 +527,14 @@ pub(crate) fn holds_classified_controls(operation: &Value) -> bool {
             }),
         _ => false,
     }
+}
+
+pub(crate) fn holds_classified_control(
+    operation: &Value,
+    capability: &str,
+    catalogue_member: bool,
+) -> bool {
+    (catalogue_member && capability == "output.json-schema") || holds_classified_controls(operation)
 }
 
 /// Why a member cannot promise to honour a classified control exactly.
@@ -1110,9 +1148,12 @@ mod tests {
 
     #[test]
     fn a_member_reads_its_slice_and_a_deployment_its_one_operation() {
-        let slice = json!({"operationId":"chat"});
-        let group = json!({"groupId":"g","deploymentIds":["a","b"],"operations":[slice]});
-        assert_eq!(member_slice(&group, "b").unwrap(), &slice);
+        let slice = json!({"operationId":"chat","providerDialectId":"chat"});
+        let other = json!({"operationId":"chat","providerDialectId":"messages"});
+        let group = json!({"groupId":"g","deploymentIds":["a","b"],"operations":[other, slice]});
+        let member = |id: &str, wire: &Value| json!({"deploymentId":id,"operations":[wire]});
+        assert_eq!(member_slice(&group, &member("a", &other)).unwrap(), &other);
+        assert_eq!(member_slice(&group, &member("b", &slice)).unwrap(), &slice);
         let deployment = |operations: Value| json!({"deploymentId":"a","operations":operations});
         assert_eq!(
             deployment_operation(&deployment(json!([slice]))).unwrap(),
@@ -1122,8 +1163,15 @@ mod tests {
         let slices = |operations: Value| json!({"groupId":"g","operations":operations});
         for (refused, expected) in [
             (
-                message(member_slice(&group, "c")),
+                message(member_slice(&group, &member("c", &slice))),
                 "Deployment c is not a member of Deployment Group g",
+            ),
+            (
+                message(member_slice(
+                    &json!({"groupId":"g","deploymentIds":["b"],"operations":[other]}),
+                    &member("b", &slice),
+                )),
+                "Deployment Group g has 0 wire slices for chat; each member is served from exactly one",
             ),
             (
                 message(single_wire_operation(&slices(json!([slice, slice])))),

@@ -7,6 +7,9 @@ pub const UPSTREAM_ERROR_MESSAGE_MAX_CHARS: usize = 1024;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UpstreamErrorBody {
+    /// Classified before clipping the diagnostic preview.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_found: Option<NotFoundTarget>,
     pub status: u16,
     pub body: String,
     #[serde(
@@ -22,6 +25,60 @@ pub struct UpstreamErrorBody {
     )]
     pub truncated: bool,
 }
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum NotFoundTarget {
+    Model,
+    Unspecified,
+    Other,
+}
+
+pub fn not_found_target(text: &str, model: &str) -> NotFoundTarget {
+    use NotFoundTarget::{Model, Other, Unspecified};
+    if text.len() > 64 * 1024 {
+        return Other;
+    }
+    if !text.trim_start().starts_with(['{', '[', '"']) {
+        return Unspecified;
+    }
+    let Ok(body) = serde_json::from_str::<Value>(text) else {
+        return Other;
+    };
+    let root = body.get(0).unwrap_or(&body);
+    let mut target = Unspecified;
+    for error in [root, &root["error"]] {
+        if !error["param"].is_null() {
+            if error["param"] != "model" {
+                return Other;
+            }
+            target = Model;
+        }
+        for key in ["route", "path", "endpoint"] {
+            if error[key].as_str().is_some_and(|s| !s.is_empty()) {
+                return Other;
+            }
+        }
+        for key in ["model", "model_id"] {
+            if let Some(id) = error[key].as_str().filter(|id| !id.is_empty()) {
+                if id != model {
+                    return Other;
+                }
+                target = Model;
+            }
+        }
+        for key in ["code", "error_code", "type", "reason", "status"] {
+            if let Some(code) = error[key].as_str() {
+                match code.to_ascii_lowercase().as_str() {
+                    "route_not_found" | "path_not_found" => return Other,
+                    "model_not_found" => target = Model,
+                    _ => {}
+                }
+            }
+        }
+    }
+    target
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct ClientSafeErrorMessageOptions {
     pub upstream_message: bool,
@@ -325,6 +382,7 @@ pub fn upstream_error_body(status: u16, text: &str, secrets: &[Option<&str>]) ->
     {
         return UpstreamErrorBody {
             status,
+            not_found: None,
             body: "[redacted: unparseable after scrub]".into(),
             message: None,
             truncated: true,
@@ -360,6 +418,7 @@ pub fn upstream_error_body(status: u16, text: &str, secrets: &[Option<&str>]) ->
         .filter(|message| !message.is_empty());
     UpstreamErrorBody {
         status,
+        not_found: None,
         body,
         message,
         truncated,

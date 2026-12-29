@@ -50,6 +50,10 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['global.anthropic.claude-sonnet-5', ['image']],
     ['global.anthropic.claude-sonnet-5-5', ['image']],
   ]) },
+  { providerId: 'amazon-bedrock', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'amazon-bedrock-runtime-chat-completions', models: new Map([
+    ['global.moonshotai.kimi-k3.1', ['image']],
+    ['global.zai.glm-5.4', ['image']],
+  ]) },
   { providerId: 'amazon-bedrock', providerDialectId: 'openai.responses', operationId: 'responses', providerApiId: 'amazon-bedrock-runtime-responses', models: new Map([
     ['global.amazon.ergo-1.0', []],
   ]) },
@@ -120,6 +124,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['zai-org/GLM-5.3-Flash', ['image']],
   ]) },
   { providerId: 'baseten', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'baseten-messages', models: new Map([
+    ['deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast', ['image']],
     ['zai-org/GLM-5.4', ['image']],
   ]) },
   { providerId: 'bitdeer', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'bitdeer-chat-completions', models: new Map([
@@ -144,6 +149,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
   { providerId: 'coreweave', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'coreweave-chat-completions', models: new Map([
     ['Qwen/Qwen3.6-35B-A3B', []],
     ['Qwen/Qwen3.8-27B', ['image']],
+    ['Qwen/Qwen4-35B-A3B', ['image']],
     ['deepseek-ai/DeepSeek-V4-Flash-0731', []],
     ['deepseek-ai/DeepSeek-V4.1-Flash-1017', []],
     ['deepseek-ai/DeepSeek-V4.1-Flash-1214', ['image']],
@@ -152,7 +158,6 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['ibm-granite/granite-4.2-8b', []],
     ['meta-llama/Llama-3.3-70B-Instruct', []],
     ['moonshotai/Kimi-K2.7-Code', ['image']],
-    ['nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B', []],
     ['nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B', []],
     ['nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B', []],
     ['openai/gpt-oss-120b', []],
@@ -166,9 +171,13 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['zai-org/GLM-5.4', ['image']],
   ]) },
   { providerId: 'databricks', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'databricks-chat-completions', models: new Map([
-    ['databricks-glm-5-3-flash', []],
+    ['system.ai.deepseek-v4-1-flash-1214', ['image']],
+    ['system.ai.glm-5-3-flash', []],
+    ['system.ai.kimi-k3-1-pro', ['image']],
+    ['system.ai.kimi-k3-1-pro-fast', ['image']],
   ]) },
   { providerId: 'databricks', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'databricks-messages', models: new Map([
+    ['system.ai.deepseek-v4-1-flash-1214-fast', ['image']],
     ['system.ai.glm-5-4', ['image']],
   ]) },
   { providerId: 'deepinfra', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'deepinfra-chat-completions', models: new Map([
@@ -228,6 +237,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
   ]) },
   { providerId: 'deepinfra', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'deepinfra-messages', models: new Map([
     ['Qwen/Qwen4-35B-A3B', ['image']],
+    ['meta-models/Muse-Glimmer-1.5-30B', ['image']],
   ]) },
   { providerId: 'deepseek', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'deepseek-chat-completions', models: new Map([
     ['deepseek-flash', []],
@@ -236,6 +246,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
   { providerId: 'digitalocean', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'digitalocean-chat-completions', models: new Map([
     ['deepseek-v4-pro-0813', []],
     ['deepseek-v4.1-flash-1017', []],
+    ['deepseek-v4.1-flash-1214', ['image']],
     ['glm-5.3', []],
     ['glm-5.3-flash', ['image']],
     ['inkling-2-small', ['image']],
@@ -253,7 +264,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['accounts/fireworks/models/hy4-flash', ['image']],
     ['accounts/fireworks/models/kimi-k3', ['image']],
     ['accounts/fireworks/models/kimi-k3p1-pro', ['image']],
-    ['accounts/fireworks/models/minimax-m3', []],
+    ['accounts/fireworks/models/minimax-m3', ['image']],
     ['accounts/fireworks/models/minimax-m3p1-flash', []],
     ['accounts/fireworks/models/muse-spark-open', ['image']],
     ['accounts/fireworks/models/nemotron-3-ultra-nvfp4', []],
@@ -303,9 +314,6 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['deepseek-ai/DeepSeek-V4.1-Flash-1214', ['image']],
     ['zai-org/GLM-5.3-Flash', ['image']],
   ]) },
-  { providerId: 'makora', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'makora-messages', models: new Map([
-    ['Qwen/Qwen4-35B-A3B', ['image']],
-  ]) },
   { providerId: 'meta', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'meta-chat-completions', models: new Map([
     ['muse-ember-1.0', ['image']],
     ['muse-spark-1.1', ['image']],
@@ -317,10 +325,10 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['muse-ember-1.1', ['image']],
   ]) },
   { providerId: 'minimax', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'minimax-chat-completions', models: new Map([
-    ['MiniMax-M3', ['image']],
     ['MiniMax-M3.1-Flash', ['image']],
   ]) },
   { providerId: 'minimax', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'minimax-messages', models: new Map([
+    ['MiniMax-M3', ['image']],
     ['MiniMax-M4', []],
   ]) },
   { providerId: 'mistral', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'mistral-chat-completions', models: new Map([
@@ -331,23 +339,24 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['mistral-5-0-nano', ['image']],
     ['mistral-large-4-0', ['image']],
     ['mistral-small-2603', ['image']],
+    ['zai-glm-5-4', ['image']],
   ]) },
   { providerId: 'multiverse-computing', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'multiverse-computing-chat-completions', models: new Map([
     ['glm-5-3', []],
+    ['glm-5-4', ['image']],
   ]) },
   { providerId: 'nebius', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'nebius-chat-completions', models: new Map([
-    ['MiniMaxAI/MiniMax-M3', ['image']],
     ['Qwen/Qwen3.8-27B', ['image']],
     ['deepseek-ai/DeepSeek-V4-Pro-0813', []],
     ['deepseek-ai/DeepSeek-V4.1-Flash-1017', ['image']],
     ['moonshotai/Kimi-K3.1-Pro', ['image']],
-    ['nvidia/Nemotron-3-Ultra-550b-a55b', []],
     ['nvidia/Nemotron-3.5-Super-VL', ['image']],
     ['nvidia/Nemotron-3_5-Lightning', []],
     ['openai/gpt-oss-120b', []],
     ['reflection/beam', []],
     ['zai-org/GLM-5.3', []],
     ['zai-org/GLM-5.3-Flash', []],
+    ['zai-org/GLM-5.4', ['image']],
   ]) },
   { providerId: 'novita', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'novita-chat-completions', models: new Map([
     ['deepseek/deepseek-v4-flash-0731', []],
@@ -429,12 +438,14 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['Qwen/Qwen3.8-27B', []],
     ['deepseek-ai/DeepSeek-V4-Pro-0813', []],
     ['deepseek-ai/DeepSeek-V4.1-Flash-1017', []],
+    ['deepseek-ai/DeepSeek-V4.1-Flash-1214', ['image']],
     ['google/gemma-4-26B-A4B-it', []],
     ['meituan-longcat/LongCat-2.0', []],
     ['moonshotai/Kimi-K3.1-Pro', ['image']],
     ['zai-org/GLM-5.3-Flash', []],
   ]) },
   { providerId: 'stepfun', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'stepfun-chat-completions', models: new Map([
+    ['step-5', ['image']],
     ['step-5-preview', ['image']],
   ]) },
   { providerId: 'tencent', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'tencent-chat-completions', models: new Map([
@@ -461,6 +472,9 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['zai-org/GLM-5.3', []],
     ['zai-org/GLM-5.3-Flash', ['image']],
   ]) },
+  { providerId: 'togetherai', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'togetherai-messages', models: new Map([
+    ['deepseek-ai/DeepSeek-V4.1-Flash-1214-fast', ['image']],
+  ]) },
   { providerId: 'upstage', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'upstage-chat-completions', models: new Map([
     ['solar-pro4-260806', []],
   ]) },
@@ -486,6 +500,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['DeepSeek-V4.1-Flash-1214', ['image']],
     ['GLM-5.3', []],
     ['GLM-5.3-Flash', ['image']],
+    ['Kimi-K3.1-Pro', ['image']],
     ['Qwen3.8-27B', ['image']],
   ]) },
   { providerId: 'wafer', providerDialectId: 'openai.responses', operationId: 'responses', providerApiId: 'wafer-responses', models: new Map([

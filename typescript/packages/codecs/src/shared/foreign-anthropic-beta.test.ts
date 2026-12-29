@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { CanonicalResponseRequest, FidelityPolicy, ProviderRequestAnalysis } from '@tokedex/core/ir';
-import { analyzeGeminiRequest } from '../google/canonical.js';
-import { analyzeOpenAiChatRequest } from '../openai-chat/provider-canonical.js';
-import { analyzeResponsesRequest } from '../responses/canonical.js';
+import { analyzeGeminiRequest } from '../google/provider/analyze-request.js';
+import { analyzeOpenAiChatRequest } from '../openai-chat/provider/analyze-request.js';
+import { analyzeResponsesRequest } from '../responses/provider/analyze-request.js';
 
 const TARGETS: readonly [string, string, (request: CanonicalResponseRequest, policy: FidelityPolicy) => ProviderRequestAnalysis][] = [
   ['OpenAI Chat', 'openai', (request, policy) => analyzeOpenAiChatRequest(request, undefined, policy)],

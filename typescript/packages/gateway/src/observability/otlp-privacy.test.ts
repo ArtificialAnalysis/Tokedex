@@ -109,7 +109,7 @@ describe('an OTLP HTTP drain is bounded', () => {
     let cancelled = false;
     const stalled: typeof fetch = async () => new Response(new ReadableStream({ cancel: () => { cancelled = true; } }), { status: 200 });
     const drain = createOtelHttpDrain({ url: 'https://collector.invalid/v1/traces', fetchImpl: stalled });
-    await drain.export(payload, undefined as never);
+    await drain.export(payload, undefined);
     assert.equal(cancelled, true);
   });
 
@@ -119,7 +119,7 @@ describe('an OTLP HTTP drain is bounded', () => {
     const first = Promise.resolve(drain.export(payload, undefined as never)).catch(() => undefined);
     await assert.rejects(Promise.resolve(drain.export(payload, undefined as never)), /1 exports in flight; dropped 1 span$/);
     // Within the minute a drop is silent.
-    await drain.export(payload, undefined as never);
+    await drain.export(payload, undefined);
     clock = 60_000;
     await assert.rejects(Promise.resolve(drain.export(payload, undefined as never)), /dropped 2 spans$/);
     void first;

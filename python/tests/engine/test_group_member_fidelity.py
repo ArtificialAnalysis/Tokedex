@@ -18,7 +18,7 @@ from tokedex.engine.runtime import (
     CallOptions,
     _exact_control_features,  # pyright: ignore[reportPrivateUsage]
     _group_operation_fidelity,  # pyright: ignore[reportPrivateUsage]
-    _member_admission,  # pyright: ignore[reportPrivateUsage]
+    _narrowed_admission,  # pyright: ignore[reportPrivateUsage]
 )
 
 DIALECT = "invented.client"
@@ -97,26 +97,18 @@ def test_members_merge_a_shared_decision_and_refuse_a_conflicting_one() -> None:
         _group_operation_fidelity([eligible, other], PROJECTION)
 
 
-def test_a_defaulted_request_reaches_a_member_only_through_its_own_best_effort_default() -> None:
+def test_omitted_fidelity_admits_only_the_members_own_reviewed_decisions() -> None:
     lossy_strict_default = member("strict", ["strict", "best_effort"], [decision("drop-right")])
     mixed = member(
         "best_effort",
         ["strict", "best_effort"],
         [decision("drop-left"), decision("drop-right", eligible=False)],
     )
-    # A caller naming best effort gets each member's own narrowed decisions.
-    assert _member_admission(lossy_strict_default, CEILING, defaulted=False)[
-        "degradationDecisions"
-    ] == [decision("drop-right")]
-    # A caller naming no mode gets none from a member that defaults to strict, and only the
-    # default-eligible ones from a member that defaults to best effort.
-    assert (
-        _member_admission(lossy_strict_default, CEILING, defaulted=True)["degradationDecisions"]
-        == []
-    )
-    assert _member_admission(mixed, CEILING, defaulted=True)["degradationDecisions"] == [
-        decision("drop-left")
-    ]
+    for operation in (lossy_strict_default, mixed):
+        own = operation["fidelityAdmission"]
+        narrowed = _narrowed_admission(own, CEILING)
+        assert narrowed["defaultMode"] == "best_effort"
+        assert narrowed["degradationDecisions"] == own["degradationDecisions"]
 
 
 @pytest.fixture
@@ -235,14 +227,18 @@ async def test_a_member_is_judged_by_its_own_admission_and_a_defaulted_request_b
         assert [loss.code for loss in decision.degradations] == [
             "provider.degradation.fixture.beta_dropped"
         ]
-    # A defaulted request takes no decision a member keeps out of its default.
+    # Previously opt-in losses still need the serving member’s own approval.
     admit(
         two_member_group,
         "fixture-beta",
         "best_effort",
         [metadata_rule("beta_dropped", eligible=False)],
     )
-    sent, refused = await served(two_member_group, CallOptions())
+    omitted = await served(two_member_group, CallOptions())
+    explicit = await served(two_member_group, CallOptions(fidelity="best_effort"))
+    assert omitted == explicit
+    assert omitted[0] == ["fixture-beta"]
+    sent, refused = await served(two_member_group, CallOptions(fidelity="strict"))
     assert sent == [] and isinstance(refused, FidelityError)
 
 
@@ -261,7 +257,7 @@ async def test_a_retry_goes_only_to_a_member_reporting_the_same_degradations(
         assert isinstance(result, Exception)
 
 
-async def test_a_fallback_group_serves_a_defaulted_request_in_the_root_groups_mode(
+async def test_a_fallback_group_uses_best_effort_for_omitted_fidelity(
     two_member_group: Json,
 ) -> None:
     groups = {row["groupId"]: row for row in two_member_group["deploymentGroups"]}
@@ -306,7 +302,7 @@ async def test_a_fallback_group_serves_a_defaulted_request_in_the_root_groups_mo
                 CallOptions(on_fidelity_decision=decisions.append),
             )
     assert sent == ["fixture-alpha", "fixture-beta"]
-    assert decisions[-1].policy == "strict"
+    assert decisions[-1].policy == "best_effort"
 
 
 async def test_a_lossless_strict_only_member_serves_a_defaulted_request_in_the_groups_mode(

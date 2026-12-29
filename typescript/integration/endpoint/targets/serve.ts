@@ -4,9 +4,9 @@ import { TARGET_KINDS, startTarget } from "./index.ts";
 /**
  * Serve one Node gateway target for a manual live run:
  *
- *   node targets/serve.ts --kind gateway --live [--port N]
- *   node targets/serve.ts --kind gateway-compiled --live [--port N]
- *   node targets/serve.ts --kind engine --provider-endpoint http://127.0.0.1:PORT
+ *   node --import tsx targets/serve.ts --kind gateway --live [--port N]
+ *   node --import tsx targets/serve.ts --kind gateway-compiled --live [--port N]
+ *   node --import tsx targets/serve.ts --kind engine --provider-endpoint http://127.0.0.1:PORT
  *
  * With --live the provider keys come from this process's environment and
  * traffic goes upstream; with --provider-endpoint they go to a loopback proxy.
@@ -15,7 +15,7 @@ import { TARGET_KINDS, startTarget } from "./index.ts";
  */
 function usage(message: string): never {
   console.error(
-    `${message}\nusage: node targets/serve.ts --kind <${TARGET_KINDS.join("|")}> (--live | --provider-endpoint <origin>) [--port <n>]`,
+    `${message}\nusage: node --import tsx targets/serve.ts --kind <${TARGET_KINDS.join("|")}> (--live | --provider-endpoint <origin>) [--port <n>]`,
   );
   process.exit(2);
 }

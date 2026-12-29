@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "provider-order/fixture-ordered-keeps-the-order-when-every-host-is-retiring-messages-create",
+  "source": "callers order a model's providers, and follow-up turns retry in place, in both SDK modes > fixture/ordered keeps the order when every host is retiring messages.create",
+  "authority": "differential-provider-order",
+  "credentials": {
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key",
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "nowMs": 1801526400000
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "fixture/ordered",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          }
+        ],
+        "max_tokens": 64
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 429,
+      "headers": {
+        "retry-after": "0"
+      },
+      "json": {
+        "error": {
+          "message": "fixture rate limit"
+        }
+      }
+    },
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "google/gemma-4-26B-A4B-it",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 2
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -92,6 +92,7 @@
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "deepseek-chat-completions--deepseek-flash--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"deepseek:openai-chat\"}",
           "x-tokedex-model": "deepseek-flash",
           "x-tokedex-provider": "deepseek",
           "x-tokedex-strategy": "routing.ordered.v1"
@@ -1108,5 +1109,5 @@
       }
     ]
   },
-  "caseDigest": "6615431bd47698f20b6e9d15bbd6aa5e9427fa92b3a8842aeea72cc853c4fddc"
+  "caseDigest": "c815dded4d6a97303779a3ac255c0b074c51c8db4bfea5c9711e8dd48a106bf2"
 }

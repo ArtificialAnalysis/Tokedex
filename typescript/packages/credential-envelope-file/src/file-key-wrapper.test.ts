@@ -152,11 +152,10 @@ describe('FileKeyWrapper — restart survival', () => {
   });
 
   it.skipIf(isRoot ? 'running as root' : false)('TIGHTENS a too-open directory and file on REOPEN, not only on create', async () => {
-    // The `0700`/`0600` promise used to be applied only on the path
-    // that CREATED custody, so a KEK restored from a backup, unpacked from a tar,
-    // materialised by a config-management tool or copied by an operator kept
-    // whatever mode it arrived with — and the tier's whole claim is that the key
-    // file is not readable by other local users. Reproduced by loosening both.
+    // A KEK restored from a backup, unpacked from a tar, materialised by a
+    // config-management tool or copied by an operator keeps whatever mode it
+    // arrived with, and the tier's whole claim is that the key file is not
+    // readable by other local users. Reproduced by loosening both.
     const dir = custodyDir('reopen-perms');
     const first = new FileKeyWrapper({ dir });
     const envelope = await sealEnvelope(SECRET, ACME, first);
@@ -221,10 +220,10 @@ describe('FileKeyWrapper — a concurrent ROTATION', () => {
     const leftSealed = await sealEnvelope(SECRET, ACME, left);
     assert.equal(leftSealed.kekVersion, leftVersion);
 
-    // BEFORE THE FIX: `right` wrote `{1, 2}` from its stale in-memory set, so
-    // the file's generation 2 became RIGHT's key and `leftSealed` could never be
-    // opened again by anything. The version it mints must therefore advance past
-    // what is already on disk, not re-mint a number already in use.
+    // Writing `{1, 2}` from `right`'s stale in-memory set would make the file's
+    // generation 2 RIGHT's key, and `leftSealed` could never be opened again by
+    // anything. The version it mints must therefore advance past what is already
+    // on disk, not re-mint a number already in use.
     const rightVersion = right.rotateKek();
     assert.notEqual(rightVersion, leftVersion, 'the second rotation re-minted a version that already exists on disk');
     const rightSealed = await sealEnvelope(SECRET, GLOBEX, right);
@@ -330,10 +329,10 @@ describe('FileKeyWrapper — a concurrent FIRST boot', () => {
   // boot, told it has corruption that does not exist.
 
   const RACERS = 16;
-  // Rounds, because the window is small: the create-then-write bug this replaced
-  // reproduced on roughly one round in ten, so one round would be a test that
-  // usually passes against broken code. Twelve makes the miss rate ~1 in 4 for a
-  // regression while costing ~2s, and the fixed code is deterministic.
+  // Rounds, because the window is small: a create-then-write publish fails on
+  // roughly one round in ten, so one round would be a test that usually passes
+  // against broken code. Twelve makes the miss rate ~1 in 4 for a regression
+  // while costing ~2s, and correct code is deterministic.
   const ROUNDS = 12;
 
   /** Runs in a worker: import, wait on the barrier, then establish custody. */

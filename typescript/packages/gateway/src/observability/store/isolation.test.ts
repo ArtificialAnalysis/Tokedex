@@ -33,7 +33,7 @@ describe('hot-path isolation: a failing embedded store never affects the request
     // Flood far beyond capacity — export must stay O(1) and never throw.
     assert.doesNotThrow(() => {
       for (let i = 0; i < 10_000; i += 1) {
-        d.drain.export({ resourceSpans: [] }, {
+        void d.drain.export({ resourceSpans: [] }, {
           start: { requestId: `r${i}`, trajectoryId: `r${i}`, endpoint: 'chat_completions', provider: 'openai', model: 'm', startedAt: '2026-07-01T00:00:00.000Z', tags: [], requestSummary: { messageCount: 0, hasTools: false, hasImages: false, hasReasoning: false, toolCount: 0 }, captureText: false }, terminal: { endedAt: '2026-07-01T00:00:01.000Z', durationMs: 1, finishReason: 'stop', usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } }, traceEvents: [],
         });
       }

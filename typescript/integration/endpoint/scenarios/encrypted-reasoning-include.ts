@@ -4,7 +4,7 @@ import type { ProbeResponse } from "../run/types.ts";
 
 export const ENCRYPTED_REASONING_INCLUDE_SCENARIO =
   "non-agent-encrypted-reasoning-include";
-// OpenAI's own Responses Groups now run over its Responses API, so an
+// OpenAI's own Responses Groups run over its Responses API, so an
 // OpenAI-compatible host's Chat-served Responses route carries the contract.
 export const ENCRYPTED_REASONING_INCLUDE_MODEL = "mistralai/mistral-large-4-0";
 const ENCRYPTED_REASONING_INCLUDE_PROVIDER = "mistral";

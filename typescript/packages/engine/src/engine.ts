@@ -1,29 +1,37 @@
 import {
-  bindEngineFacade,
   CompiledGroupEngine,
-  type CompiledForeignMembers,
-  type CompiledUnplacedForeignMembers,
-  type CompiledEnginePorts,
-  type CompileCompiledGroupsOptions,
-  type CompiledExecutionContext,
-  type CompiledDiscoveryContext,
-  type CompiledGroupInventory,
-  type CompiledDeploymentProfile,
-  type CompiledRoutes,
-  type CompiledModelGroupInventory,
-  type ModelGroupReadiness,
-  type ModelGroupReadinessInput,
+} from './compiled-group-engine.js';
+import type {
+  CompileCompiledGroupsOptions,
+} from './loading/group-loading.js';
+import {
+  bindEngineFacade,
   type CompiledConfigurationIdentity,
-  type CompiledPublicAddress,
   type CompiledPublicGroup,
   type CompiledPublicTarget,
-  type CompiledProjectedStreamEvent,
-  type CompiledProjectedResponse,
   type CompiledInputTokenCount,
-  type CompiledBatchContext,
-} from './catalogue/compiled-groups.js';
-import type { CompiledBatchJob, CompiledBatchLocator, CompiledBatchSubmission } from './serving/native-batch.js';
-import type { NativeBatchLifecycle } from './serving/native-batch-wire.js';
+} from './groups/approved-groups.js';
+import type {
+  CompiledForeignMembers,
+  CompiledUnplacedForeignMembers,
+  CompiledGroupInventory,
+  CompiledDeploymentProfile,
+  CompiledRoutes,
+  CompiledModelGroupInventory,
+  ModelGroupReadiness,
+  ModelGroupReadinessInput,
+} from './host/inventory-types.js';
+import type { CompiledEnginePorts } from './host/engine-ports.js';
+import type {
+  CompiledExecutionContext,
+  CompiledDiscoveryContext,
+  CompiledPublicAddress,
+  CompiledProjectedStreamEvent,
+  CompiledProjectedResponse,
+  CompiledBatchContext,
+} from './host/execution-context.js';
+import type { CompiledBatchJob, CompiledBatchLocator, CompiledBatchSubmission } from './batch/native-batch.js';
+import type { NativeBatchLifecycle } from './batch/native-batch-wire.js';
 import type { CompiledProviderFileAccount } from './files/provider-file-account.js';
 import type { CanonicalResponseRequest, ModelInvocationResult, ModelStreamEvent } from '@tokedex/core/ir';
 

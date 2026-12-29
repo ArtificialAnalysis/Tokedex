@@ -591,7 +591,7 @@ Options for calling providers yourself, such as `credentials`, [[customModels|cu
 
 :::
 
-A call's fidelity policy goes to the gateway, but a fidelity callback, [[onFidelityDecision|on_fidelity_decision]] or [[admitFidelity|admit_fidelity]], raises an error; read `x-tokedex-fidelity-v1` instead.
+A call's fidelity policy goes to the gateway. Read `x-tokedex-fidelity-v1` for the gateway's report. The embedded callbacks [[onFidelityDecision|on_fidelity_decision]], [[admitFidelity|admit_fidelity]] and [[onResponseProjectionReport|on_response_projection_report]] raise an error in gateway mode.
 
 ## Failed calls
 

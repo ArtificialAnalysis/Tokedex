@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import fc from 'fast-check';
 import { contentDigest } from './artifact-digests.js';
-import { compileOperatorModelGroupStrategy, compileReviewedModelGroupStrategy } from './compiler.js';
+import { compileOperatorModelGroupStrategy, compileReviewedModelGroupStrategy } from './compiler/strategy-identity.js';
 import { operatorStrategyIdentity, reviewedModelGroupStrategyIdentity } from './strategy.js';
 import type { JsonValue } from './canonical-json.js';
 import { AA_INTELLIGENCE_INDEX_METRIC } from './model-metadata.js';
@@ -39,11 +39,6 @@ function firstError(input: unknown, path: string, code: StrategyTreeErrorCode): 
   assert.equal(result.errors[0]?.path, path);
   assert.equal(result.errors[0]?.code, code);
 }
-
-function nested(depth: number): StrategyPredicate {
-  return depth === 1 ? leaf : { and: [nested(depth - 1)] };
-}
-
 
 const comparison = fc.constantFrom<StrategyComparison>('>=', '<=', '>', '<');
 const leafArbitrary: fc.Arbitrary<StrategyPredicate> = fc.oneof(

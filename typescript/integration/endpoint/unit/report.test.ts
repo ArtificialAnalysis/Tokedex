@@ -52,9 +52,6 @@ test("an all-debt replay saves every undispatched required cell and renders debt
         baseUrl: "https://example.invalid",
         contextWindow: 4096,
         requestHeaders: {},
-        codexBin: "codex",
-        claudeBin: "claude",
-        copilotBin: "copilot",
         stirrupPython: "python",
         temporaryRoot: join(root, "temporary"),
         mockReplayDiagnostics: true,
@@ -162,9 +159,6 @@ test("selected refusal rules agree in saved attempts and finalized summary", asy
         baseUrl: "https://example.invalid",
         contextWindow: 4096,
         requestHeaders: {},
-        codexBin: "codex",
-        claudeBin: "claude",
-        copilotBin: "copilot",
         stirrupPython: "python",
         temporaryRoot: root,
       },
@@ -275,9 +269,6 @@ test("attempt numbering continues from append-only evidence", async () => {
       baseUrl: "https://example.invalid",
       contextWindow: 4096,
       requestHeaders: {},
-      codexBin: "codex",
-      claudeBin: "claude",
-      copilotBin: "copilot",
       stirrupPython: "python",
       temporaryRoot: root,
     },
@@ -335,11 +326,11 @@ test("Vitest artifact summary counts preflight and prerequisite failures", () =>
     cells,
     attempts,
     ["model discovery failed"],
-    ["codex-cli missing"],
+    ["stirrup missing"],
   );
   assert.equal(summary.green_cells, 1);
   assert.equal(summary.assertion_failures, 2);
-  assert.deepEqual(summary.prerequisite_errors, ["codex-cli missing"]);
+  assert.deepEqual(summary.prerequisite_errors, ["stirrup missing"]);
 });
 
 test("the run manifest records the gateway variant the run drove", async () => {

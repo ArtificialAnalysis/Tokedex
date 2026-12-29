@@ -91,6 +91,8 @@ export interface CatalogueModelRow {
 }
 
 export interface CatalogueClientProfile {
+  /** Attachment kinds with at least one serving deployment. Admission still checks each complete request. */
+  readonly inputModalities?: readonly ('image' | 'file')[];
   readonly providerDialectIds: readonly string[];
   readonly reasoningEfforts: readonly string[];
   /** The efforts every member admits, where fewer than `reasoningEfforts`: what a setup sends. */

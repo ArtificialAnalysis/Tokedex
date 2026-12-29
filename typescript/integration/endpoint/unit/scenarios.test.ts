@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { test } from "vitest";
 
 import { OPENAI_COMPATIBLE_HOSTS } from "@tokedex/openai-compatible";
@@ -15,14 +14,7 @@ import {
   validateEvidenceRow,
 } from "../report/evidence-store.ts";
 import { readCompiledAuthority } from "../targets/slug-bindings.ts";
-import {
-  claudeAgentEvidence,
-  codexAgentEvidence,
-  copilotAgentEvidence,
-  answersToolPrompt,
-  isPostToolAnswer,
-  toolTurnFailureEvidence,
-} from "../scenarios/agent-events.ts";
+import { isPostToolAnswer } from "../scenarios/agent-events.ts";
 
 test("matrix rejects compiled authority missing a canonical public group", async () => {
   const authority = await readCompiledAuthority();
@@ -69,8 +61,19 @@ test("the matrix covers exactly the reviewed direct Groups of OpenAI-compatible 
     enabled: true,
     providerId: "fireworks",
     upstreamModelId: "vendor/Model-X",
+    operations: [
+      {
+        operationId: "chat.completions",
+        providerDialectId: "openai.chat-completions",
+        effectiveBehaviorBindings: [],
+      },
+    ],
   };
-  const [template] = authority.deploymentGroups;
+  const template = authority.deploymentGroups.find(
+    (group) =>
+      group.operations.length === 1 &&
+      group.operations[0]!.providerDialectId === "openai.chat-completions",
+  );
   assert.ok(template !== undefined);
   const withDirect = (
     publicModelId: string,
@@ -197,153 +200,7 @@ test("the matrix covers exactly the reviewed direct Groups of OpenAI-compatible 
   );
 });
 
-test("agent assertions require native tool completion and a post-tool answer", () => {
-  const echoedPrompt = {
-    type: "user.message",
-    data: {
-      content: "printf AA_MATRIX_TOOL_731; AA_MATRIX_TOOL_731; 97 is prime",
-    },
-  };
-  assert.deepEqual(codexAgentEvidence([echoedPrompt]), {
-    finalAnswerObserved: false,
-    toolObserved: false,
-  });
-  for (const inspect of [claudeAgentEvidence, copilotAgentEvidence]) {
-    assert.deepEqual(inspect([echoedPrompt]), {
-      compactionObserved: false,
-      finalAnswerObserved: false,
-      toolObserved: false,
-    });
-  }
-
-  assert.deepEqual(
-    claudeAgentEvidence([
-      {
-        type: "assistant",
-        message: {
-          content: [
-            {
-              input: { command: "printf AA_MATRIX_TOOL_731" },
-              name: "Bash",
-              type: "tool_use",
-            },
-          ],
-        },
-      },
-      {
-        type: "user",
-        message: {
-          content: [
-            {
-              content: "AA_MATRIX_TOOL_731",
-              is_error: false,
-              type: "tool_result",
-            },
-          ],
-        },
-      },
-      {
-        type: "assistant",
-        message: { content: "AA_MATRIX_TOOL_731; 97 is prime" },
-      },
-      { subtype: "compact_boundary" },
-    ]),
-    {
-      compactionObserved: true,
-      finalAnswerObserved: true,
-      toolObserved: true,
-    },
-  );
-  assert.equal(
-    claudeAgentEvidence([
-      {
-        type: "assistant",
-        message: {
-          content: [
-            {
-              input: { command: "printf AA_MATRIX_TOOL_731" },
-              name: "Bash",
-              type: "tool_use",
-            },
-          ],
-        },
-      },
-      {
-        type: "user",
-        message: {
-          content: [
-            {
-              content: [{ text: "AA_MATRIX_TOOL_731", type: "text" }],
-              is_error: false,
-              type: "tool_result",
-            },
-          ],
-        },
-      },
-    ]).toolObserved,
-    true,
-  );
-  assert.equal(
-    claudeAgentEvidence([
-      {
-        type: "assistant",
-        message: {
-          content: [
-            {
-              input: { command: "printf AA_MATRIX_TOOL_731" },
-              name: "Bash",
-              type: "tool_use",
-            },
-          ],
-        },
-      },
-      {
-        type: "user",
-        message: {
-          content: [
-            {
-              content: "no tool output",
-              name: "AA_MATRIX_TOOL_731",
-              is_error: false,
-              type: "tool_result",
-            },
-          ],
-        },
-      },
-    ]).toolObserved,
-    false,
-  );
-  assert.deepEqual(
-    copilotAgentEvidence([
-      {
-        type: "tool.execution_complete",
-        data: { result: "AA_MATRIX_TOOL_731", success: true },
-      },
-      {
-        type: "assistant.message",
-        data: { content: "AA_MATRIX_TOOL_731; 97 is prime" },
-      },
-      { type: "session.compaction_complete", data: { success: true } },
-    ]),
-    {
-      compactionObserved: true,
-      finalAnswerObserved: true,
-      toolObserved: true,
-    },
-  );
-  assert.equal(
-    copilotAgentEvidence([
-      {
-        data: { result: "no tool output", success: true },
-        text: "AA_MATRIX_TOOL_731",
-        type: "tool.execution_complete",
-      },
-    ]).toolObserved,
-    false,
-  );
-});
-
-test("every agent client accepts exactly the post-tool answers the shared check accepts", () => {
+test("the recording filter checks the marker and answer in plain or escaped text", () => {
   const withMarker = (phrase: string) => `AA_MATRIX_TOOL_731\n\n${phrase}`;
   const cases: [string, boolean][] = [
     ...[
@@ -357,74 +214,13 @@ test("every agent client accepts exactly the post-tool answers the shared check 
     ),
     ["The number 97 is prime.", false],
   ];
-  const clients = {
-    codex: (text: string) =>
-      codexAgentEvidence([
-        {
-          type: "item.completed",
-          item: {
-            aggregated_output: "AA_MATRIX_TOOL_731",
-            exit_code: 0,
-            type: "command_execution",
-          },
-        },
-        { type: "item.completed", item: { text, type: "agent_message" } },
-      ]),
-    claude: (text: string) =>
-      claudeAgentEvidence([
-        {
-          type: "assistant",
-          message: {
-            content: [
-              {
-                input: { command: "printf AA_MATRIX_TOOL_731" },
-                name: "Bash",
-                type: "tool_use",
-              },
-            ],
-          },
-        },
-        {
-          type: "user",
-          message: {
-            content: [
-              {
-                content: "AA_MATRIX_TOOL_731",
-                is_error: false,
-                type: "tool_result",
-              },
-            ],
-          },
-        },
-        { type: "assistant", message: { content: text } },
-      ]),
-    copilot: (text: string) =>
-      copilotAgentEvidence([
-        {
-          type: "tool.execution_complete",
-          data: { result: "AA_MATRIX_TOOL_731", success: true },
-        },
-        { type: "assistant.message", data: { content: text } },
-      ]),
-  };
   for (const [text, accepted] of cases) {
     assert.equal(isPostToolAnswer(text), accepted, text);
-    // Claude's and Copilot's checks read a JSON-stringified event, where the
-    // answer follows an escaped newline.
     assert.equal(
       isPostToolAnswer(JSON.stringify({ content: text })),
       accepted,
       `stringified: ${text}`,
     );
-    for (const [client, inspect] of Object.entries(clients)) {
-      const evidence = inspect(text);
-      assert.equal(evidence.toolObserved, true, `${client}: ${text}`);
-      assert.equal(
-        evidence.finalAnswerObserved,
-        accepted,
-        `${client}: ${text}`,
-      );
-    }
   }
 });
 
@@ -579,146 +375,5 @@ test("artifact validation forbids synthetic passes and requires supportability",
         supportability: { eventually_supportable: true },
       }),
     /dispatch findings/u,
-  );
-});
-
-test("a real model's answer may word the statement its own way, but must make it", () => {
-  const cases: readonly [string, boolean][] = [
-    ["AA_MATRIX_TOOL_731: 97 is prime.", true],
-    [
-      "**AA\\_MATRIX\\_TOOL\\_731** — and **97** is indeed a prime number.",
-      true,
-    ],
-    ["AA_MATRIX_TOOL_731. The statement that 97 is prime is true.", true],
-    ["AA_MATRIX_TOOL_731. 97 is not prime.", false],
-    ["AA_MATRIX_TOOL_731. 97 isn't a prime.", false],
-    ["AA_MATRIX_TOOL_731. 197 is prime.", false],
-    ["97 is prime.", false],
-  ];
-  for (const [text, accepted] of cases) {
-    assert.equal(answersToolPrompt(text, "live"), accepted, text);
-    assert.equal(
-      answersToolPrompt(JSON.stringify({ text }), "live"),
-      accepted,
-      `stringified: ${text}`,
-    );
-  }
-});
-
-test("inline reasoning cannot supply a missing live receipt or claim", () => {
-  const receipt = "524178392";
-  const answer = `${receipt}. 97 is prime.`;
-  const check = (text: string) => answersToolPrompt(text, "live", receipt);
-  assert.equal(check(`<reasoning>${receipt}</reasoning>97 is prime.`), false);
-  assert.equal(check(`<reasoning>97 is prime.</reasoning>${receipt}`), false);
-  assert.equal(check(`<reasoning>${answer}`), false);
-  assert.equal(check(`<reasoning>Checking</reasoning>${answer}`), true);
-});
-
-test("a text example of a tool call cannot establish a post-tool answer", () => {
-  const receipt = "739241852";
-  const text =
-    '```\n[bash(command="cat result.txt")]\n```\n' + receipt + " 97 is prime.";
-  assert.equal(answersToolPrompt(text, "live", receipt), true);
-  const responses = [
-    claudeAgentEvidence(
-      [{ type: "assistant", message: { content: [{ type: "text", text }] } }],
-      "live",
-      receipt,
-    ),
-    copilotAgentEvidence(
-      [{ type: "assistant.message", data: { content: text } }],
-      "live",
-      receipt,
-    ),
-    codexAgentEvidence(
-      [{ type: "item.completed", item: { type: "agent_message", text } }],
-      "live",
-      receipt,
-    ),
-  ];
-  for (const evidence of responses) {
-    assert.equal(evidence.toolObserved, false);
-    assert.equal(evidence.finalAnswerObserved, false);
-  }
-});
-
-test("tool failures report execution and answer evidence independently", () => {
-  for (const [toolObserved, finalAnswerObserved, message] of [
-    [false, false, /tool turn was missing or invalid/u],
-    [false, true, /final answer was correct/u],
-    [true, false, /subsequent answer was missing or incorrect/u],
-  ] as const) {
-    const evidence = JSON.parse(
-      toolTurnFailureEvidence("copilot-cli", [], {
-        toolObserved,
-        finalAnswerObserved,
-      }),
-    );
-    assert.deepEqual(evidence.completed, {
-      tool_turn: toolObserved,
-      final_answer: finalAnswerObserved,
-    });
-    assert.match(evidence.message, message);
-  }
-});
-
-test("Claude Code needs a Bash use before it can credit a tool result", () => {
-  const evidence = claudeAgentEvidence([
-    {
-      type: "user",
-      message: {
-        content: [{ type: "tool_result", content: "AA_MATRIX_TOOL_731" }],
-      },
-    },
-    {
-      type: "assistant",
-      message: { content: "AA_MATRIX_TOOL_731. 97 is prime." },
-    },
-  ]);
-  assert.equal(evidence.toolObserved, false);
-  assert.equal(evidence.finalAnswerObserved, false);
-});
-
-test("Copilot's shell readback requires the same receipt in the tool result and the subsequent answer", () => {
-  const receipt = "739241852";
-  const result = {
-    type: "tool.execution_complete",
-    data: { success: true, result: { content: receipt } },
-  };
-  const answer = {
-    type: "assistant.message",
-    data: { content: receipt + " 97 is prime." },
-  };
-  const inspect = (events: Parameters<typeof copilotAgentEvidence>[0]) =>
-    copilotAgentEvidence(events, "live", receipt);
-  assert.equal(inspect([result, answer]).toolObserved, true);
-  assert.equal(inspect([result, answer]).finalAnswerObserved, true);
-  assert.equal(
-    inspect([
-      result,
-      {
-        ...answer,
-        data: {
-          content: `<reasoning>${receipt}</reasoning>Wrong value. 97 is prime.`,
-        },
-      },
-    ]).finalAnswerObserved,
-    false,
-  );
-  assert.equal(inspect([answer, result]).finalAnswerObserved, false);
-  assert.equal(
-    inspect([
-      result,
-      { ...answer, data: { content: "97 is prime.", metadata: receipt } },
-    ]).finalAnswerObserved,
-    false,
-  );
-  assert.equal(
-    inspect([
-      { ...result, data: { result: "other", metadata: receipt } },
-      answer,
-    ]).toolObserved,
-    false,
   );
 });

@@ -31,6 +31,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hono } from 'hono';
+import { afterAll } from 'vitest';
 import { createInMemorySpendAlertStore, createInMemorySpendStore } from '@tokedex/ports';
 import { createHttpGuards } from './access/identity/http-guards.js';
 import { parseTrustedProxies } from './access/identity/client-address.js';
@@ -187,11 +188,9 @@ export const V2_VERIFIER_ROOT = 'f'.repeat(64);
  * registers it as a secret, so no surface may echo it.
  */
 export const CANARY_PASSWORD_PEPPER = '1:' + '9'.repeat(64);
-// The root is PASSED, not installed. This used to swap
-// `process.env[VERIFIER_ROOT_ENV]`, reset the memo, mint, and swap back — a
-// mutation of global state at module-import time, in a file every canary case
-// imports. `mintVirtualKey` takes the env it mints under, so the swap has nothing
-// left to do.
+// The root is PASSED, not installed: swapping `process.env[VERIFIER_ROOT_ENV]`
+// here would mutate global state at module-import time, in a file every canary
+// case imports.
 const minted = mintVirtualKey(undefined, { [VERIFIER_ROOT_ENV]: V2_VERIFIER_ROOT });
 /** The full bearer token — shown once at mint, and never legitimately again. */
 export const V2_VIRTUAL_KEY = minted.token;
@@ -223,7 +222,6 @@ const RUNTIME_SENTINELS: Sentinel[] = [
   },
 ];
 
-const BOOT_TIMEOUT_MS = 30_000;
 // Keep listening after the last request so whatever the runtime writes on the
 // way out — a flushed observability batch, a journal line, a late warning — is
 // captured rather than raced past.
@@ -379,10 +377,15 @@ export interface RunningGateway {
   stop(): Promise<void>;
 }
 
+/** Every gateway this file booted: a boot that hung, or a failed test, leaves one running. */
+const booted = new Set<ChildProcess>();
+afterAll(() => { for (const child of booted) child.kill('SIGKILL'); });
+
 /**
  * Boot the real CLI in `home` and resolve once it reports its listening address.
- * Rejects if it exits early or never gets there — a canary that scanned empty
- * output would "pass" while proving nothing.
+ * Rejects if it exits early — a canary that scanned empty output would "pass"
+ * while proving nothing. One that never gets there fails the hook or test that
+ * booted it at the suite's hang ceiling, and is killed when the file ends.
  */
 export function bootGateway(
   home: string,
@@ -406,6 +409,8 @@ export function bootGateway(
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
+    booted.add(child);
+
     let stdout = '';
     let stderr = '';
     let settled = false;
@@ -414,42 +419,23 @@ export function bootGateway(
     const fail = (err: Error): void => {
       if (settled) return;
       settled = true;
-      clearTimeout(deadline);
       child.kill('SIGKILL');
       reject(err);
     };
-
-    const deadline = setTimeout(() => {
-      fail(new Error(`gateway printed no listening banner within ${BOOT_TIMEOUT_MS}ms.\n${output()}`));
-    }, BOOT_TIMEOUT_MS);
 
     child.stdout?.on('data', (chunk: Buffer) => {
       stdout += chunk.toString('utf8');
       const match = /listening on (http:\/\/127\.0\.0\.1:\d+)/.exec(stdout);
       if (match !== null && !settled) {
         settled = true;
-        clearTimeout(deadline);
         const baseUrl = match[1]!;
-        // Readiness, and a correction to what this comment used
-        // to claim.
-        //
-        // The Python canary had a real defect: its CLI printed the banner and
-        // THEN called the blocking serve, so the banner led the socket and a
-        // probe could beat the bind under load. The note here previously said
-        // "Both gateway CLIs" do that. TYPESCRIPT DOES NOT, and it is worth
-        // being exact rather than symmetrical: both TS boot paths resolve
-        // INSIDE the listen callback and print afterwards —
-        // `cli.ts` for declarative mode and `runtime/standalone.ts` for store
-        // mode — so by the time this regex matches, the socket is accepting.
-        //
-        // The wait is kept anyway, and is now AWAITED rather than fired and
-        // forgotten. It cost nothing to keep (it returns on the first probe)
-        // and it converts an assumption into an enforced precondition: if the
-        // banner ever leads the bind again — a reordered await, a new boot
-        // path — this fails loudly and specifically instead of handing the
-        // canary a URL that nothing is listening on. An un-awaited readiness
-        // check is the shape this wave keeps finding: something that reads as a
-        // guarantee while sitting off the path it appears to guard.
+        // Both boot paths — `cli.ts` for declarative mode and
+        // `runtime/standalone.ts` for store mode — print the banner after they
+        // resolve INSIDE the listen callback, so the socket is accepting by the
+        // time this regex matches. The wait turns that into an enforced
+        // precondition, so it must be AWAITED: if the banner ever leads the bind —
+        // a reordered await, a new boot path — this fails loudly instead of
+        // handing the canary a URL that nothing is listening on.
         const started: RunningGateway = {
           baseUrl,
           output,
@@ -986,7 +972,7 @@ export async function exerciseUserManagement(baseUrl: string, user: SeededUserSe
   registerRevealedSecret('slack_url_hook', 'a Slack webhook URL\'s hook', slack.hook, 'a part of a Slack incoming-webhook URL, sealed at rest');
   registerRevealedSecret('slack_url_secret', 'a Slack webhook URL\'s secret', slack.secret, 'the secret part of a Slack incoming-webhook URL, sealed at rest');
   const hookUrl = `https://hooks.slack.com/services/${slack.team}/${slack.hook}/${slack.secret}`;
-  const createChannel = (body: unknown) => fetch(`${baseUrl}/control/v1/alert-channels`, { method: 'POST', headers: page!, body: JSON.stringify(body) });
+  const createChannel = (body: unknown) => fetch(`${baseUrl}/control/v1/alert-channels`, { method: 'POST', headers: page, body: JSON.stringify(body) });
   // Refusals name the field and never echo the URL.
   probes.push(await probeResult('POST /control/v1/alert-channels (Slack url with a query → 400)', await createChannel({
     kind: 'slack', name: 'canary refused', url: `${hookUrl}?token=${slack.secret}`,
@@ -1018,7 +1004,7 @@ export async function exerciseUserManagement(baseUrl: string, user: SeededUserSe
   registerRevealedSecret('slack_install_state', 'an Add to Slack state', roundTrip.state, 'the state an Add to Slack round trip is stored under, as a digest');
   registerRevealedSecret('slack_install_key', 'an Add to Slack completion key', roundTrip.completionKey, 'the completion key only the tab that started a round trip keeps');
   registerRevealedSecret('slack_install_code', 'a code Slack sent back', roundTrip.code, 'the single-use code Slack sends the browser back with');
-  const install = (path: string, body: unknown) => fetch(`${baseUrl}/control/v1/alert-slack/installs${path}`, { method: 'POST', headers: page!, body: JSON.stringify(body) });
+  const install = (path: string, body: unknown) => fetch(`${baseUrl}/control/v1/alert-slack/installs${path}`, { method: 'POST', headers: page, body: JSON.stringify(body) });
   probes.push(await probeResult('POST /control/v1/alert-slack/installs (no public URL → 409)', await install('', {})));
   probes.push(await probeResult('POST /control/v1/alert-slack/installs/complete (unknown round trip → 410)', await install('/complete', roundTrip)));
   probes.push(await probeResult('POST /control/v1/alert-slack/installs/cancel (unknown round trip → 204)', await install('/cancel', { state: roundTrip.state, completionKey: roundTrip.completionKey })));

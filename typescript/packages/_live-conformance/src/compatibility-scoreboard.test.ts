@@ -153,15 +153,12 @@ test('rich gateway capture requires every selected three-turn representative on 
   }
 });
 
-// The capture's runner moved from one node:test file read through Node's TAP
-// reporter to Vitest part files read through Vitest's JSON reporter. For the
-// same passing runs the evidence must not change. node-tap-capture-evidence.json
-// is what the TAP capture minted from a recorded run of the former single file;
-// node-vitest-report.json is a recorded report of the part files (normalized:
-// relative names, no timings). See fixtures/compatibility-scoreboard/README.md.
-// The TAP runner is retired, so a cell that became representative after it
-// has no TAP row: the Vitest report alone is its evidence. Every row the TAP
-// capture wrote must still map exactly, in order.
+// node-tap-capture-evidence.json is what the retired TAP capture minted from a
+// recorded run; node-vitest-report.json is a recorded Vitest report of the same
+// cases (normalized: relative names, no timings). Every row the TAP capture
+// wrote must map exactly, in order. A cell that became representative later has
+// no TAP row: the Vitest report alone is its evidence.
+// See fixtures/compatibility-scoreboard/README.md.
 test('a recorded Vitest report of the built Node CLI runner maps to the evidence the TAP capture wrote', () => {
   const fixture = (name: string) => readFileSync(new URL(`./fixtures/compatibility-scoreboard/${name}`, import.meta.url), 'utf8');
   const evidence = mapGatewayRunnerEvidence(source, COMPILED_PROVIDER_CONFIGURATION, NODE_GATEWAY_RUNNER,

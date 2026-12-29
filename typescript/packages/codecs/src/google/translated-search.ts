@@ -1,7 +1,7 @@
 import { createCanonicalIdGenerator, type Annotation, type CanonicalResponseRequest, type FidelityPolicy, type OutputItem } from '@tokedex/core/ir';
 import { isPublicSearchUrl } from '../shared/public-wire.js';
 import { GEMINI_BUILT_IN_TOOLS_EXTENSION, type GeminiServerToolPart } from './built-in-tools.js';
-import type { GeminiRequestContract } from './canonical.js';
+import type { GeminiRequestContract } from './provider/request-options.js';
 
 // The router admits only an unrestricted search on a deployment that supports
 // it. Reuse the native extension so Google receives all the client functions

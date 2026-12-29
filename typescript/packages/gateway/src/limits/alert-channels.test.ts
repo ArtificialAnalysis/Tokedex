@@ -173,7 +173,7 @@ describe('alert channels: written in a plan', () => {
   async function seeded(): Promise<{ readonly service: AccessService; readonly store: ReturnType<typeof createInMemoryAccessStore> }> {
     const { service, store } = await workspacesService();
     await write(service, (tx) => tx.alertChannels.create(draftOf(SLACK), SECRETS));
-    return { service, store: store as ReturnType<typeof createInMemoryAccessStore> };
+    return { service, store };
   }
 
   async function storedSecrets(store: ReturnType<typeof createInMemoryAccessStore>): Promise<StoredEntity | undefined> {

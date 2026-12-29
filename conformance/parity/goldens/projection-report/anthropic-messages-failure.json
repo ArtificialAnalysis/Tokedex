@@ -29,6 +29,7 @@
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "openai-responses--chat-latest--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"openai:responses\"}",
           "x-tokedex-model": "chat-latest",
           "x-tokedex-provider": "openai",
           "x-tokedex-strategy": "routing.single.v1"
@@ -88,8 +89,9 @@
             "data": {
               "type": "error",
               "error": {
+                "code": "provider_unavailable",
                 "type": "api_error",
-                "message": "stream failed: internal error"
+                "message": "upstream unavailable"
               },
               "x-tokedex-fidelity-v1": {
                 "policy": "best_effort",
@@ -143,8 +145,9 @@
     "accepted": false,
     "status": 200,
     "error": {
+      "code": "provider_unavailable",
       "type": "api_error",
-      "message": "stream failed: internal error",
+      "message": "upstream unavailable",
       "projectionReport": {
         "policy": "best_effort",
         "providerProfileId": "openai:responses",

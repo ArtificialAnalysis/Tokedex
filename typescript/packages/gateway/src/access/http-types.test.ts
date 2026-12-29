@@ -24,7 +24,7 @@ function authHeaders(response: Response): void {
   assert.equal(response.headers.get('content-type'), 'application/json');
 }
 
-test('public HTTP pilot: me retains principal branches, optional fields and wire dates', async (t) => {
+test('public HTTP pilot: me retains principal branches, optional fields and wire dates', async () => {
   const harness = await accessHarness({ dashboardAssets });
   onTestFinished(() => harness.close());
   const management = await mintManagementKey(harness, [{ permissions: ['status.read'], scope: {} }]);
@@ -58,7 +58,7 @@ test('public HTTP pilot: me retains principal branches, optional fields and wire
   assert.equal(harness.upstream.calls, 0);
 });
 
-test('public HTTP pilot: catalogue models keep their exact projected fields behind the gate', async (t) => {
+test('public HTTP pilot: catalogue models keep their exact projected fields behind the gate', async () => {
   const harness = await accessHarness({ dashboardAssets });
   onTestFinished(() => harness.close());
   const response = await harness.request('/control/v1/catalogue/models', { headers: MASTER_AUTH });
@@ -86,11 +86,15 @@ test('public HTTP pilot: catalogue models keep their exact projected fields behi
     }
     if (model.kind !== 'custom') {
       const profiles = model.clientProfiles as Record<string, Record<string, unknown>>;
-      keys(profiles, model.clientDialects as string[]);
+      keys(profiles, model.clientDialects);
       for (const profile of Object.values(profiles)) {
-        keys(profile, ['providerDialectIds', 'reasoningEfforts', 'reasoningModes', 'fidelityModes', ...['reasoningSummaries', 'functionTools', 'toolNamespaceModes', 'toolSearch', 'supportsScopedChatCaching', 'contextWindowTokens', 'maxOutputTokens'].filter((key) => profile[key] !== undefined)]);
+        keys(profile, ['providerDialectIds', 'reasoningEfforts', 'reasoningModes', 'fidelityModes', ...['inputModalities', 'reasoningSummaries', 'functionTools', 'toolNamespaceModes', 'toolSearch', 'supportsScopedChatCaching', 'contextWindowTokens', 'maxOutputTokens'].filter((key) => profile[key] !== undefined)]);
         assert.ok(Array.isArray(profile.providerDialectIds));
         assert.ok(profile.providerDialectIds.every((protocol: unknown) => typeof protocol === 'string'));
+        if (profile.inputModalities !== undefined) {
+          assert.ok(Array.isArray(profile.inputModalities) && profile.inputModalities.length > 0);
+          assert.ok(profile.inputModalities.every((kind: unknown) => kind === 'image' || kind === 'file'));
+        }
         assert.ok(Array.isArray(profile.reasoningEfforts));
         assert.ok(profile.reasoningEfforts.every((effort: unknown) => typeof effort === 'string'));
         assert.ok(Array.isArray(profile.reasoningModes));
@@ -115,7 +119,7 @@ test('public HTTP pilot: catalogue models keep their exact projected fields behi
   assert.equal(harness.upstream.calls, 0);
 });
 
-test('public HTTP pilot: session GET uses its cookie alone and retains the session wire shape', async (t) => {
+test('public HTTP pilot: session GET uses its cookie alone and retains the session wire shape', async () => {
   const harness = await accessHarness({ dashboardAssets });
   onTestFinished(() => harness.close());
   const page = await signIn(harness, MEMBER_USER);
@@ -147,7 +151,7 @@ test('public HTTP pilot: session GET uses its cookie alone and retains the sessi
   }
 });
 
-test('public HTTP pilot: password login keeps extras, cookie rotation and repeated headers', async (t) => {
+test('public HTTP pilot: password login keeps extras, cookie rotation and repeated headers', async () => {
   const harness = await accessHarness({ dashboardAssets });
   onTestFinished(() => harness.close());
   await setPassword(harness, MEMBER_USER);
@@ -174,7 +178,7 @@ test('public HTTP pilot: password login keeps extras, cookie rotation and repeat
   assert.equal(harness.upstream.calls, 0);
 });
 
-test('public HTTP pilot: gate, bounded body and field failures retain precedence', async (t) => {
+test('public HTTP pilot: gate, bounded body and field failures retain precedence', async () => {
   const harness = await accessHarness({ dashboardAssets });
   onTestFinished(() => harness.close());
   for (const { origin, headers, body, status, code, param } of [
@@ -209,7 +213,7 @@ test('public HTTP pilot: gate, bounded body and field failures retain precedence
   assert.ok(chunked.pulled() < AUTH_MAX_BODY_BYTES * 32);
 });
 
-test('public HTTP pilot: secure transport still precedes parsing a malformed login body', async (t) => {
+test('public HTTP pilot: secure transport still precedes parsing a malformed login body', async () => {
   const harness = await accessHarness({ dashboardAssets, planeEnv: { ...PLANE_ENV, TOKEDEX_ALLOW_HTTP_SIGN_IN: '' } });
   onTestFinished(() => harness.close());
   const response = await harness.request('/auth/v1/password/login', { method: 'POST', headers: JSON_POST, body: '{' });
@@ -219,7 +223,7 @@ test('public HTTP pilot: secure transport still precedes parsing a malformed log
   assert.equal(response.headers.get('set-cookie'), null);
 });
 
-test('public HTTP contracts: logout preserves gate precedence and accepts bounded malformed JSON without a response body', async (t) => {
+test('public HTTP contracts: logout preserves gate precedence and accepts bounded malformed JSON without a response body', async () => {
   const harness = await accessHarness({ dashboardAssets });
   onTestFinished(() => harness.close());
   const page = await signIn(harness, MEMBER_USER);
@@ -263,7 +267,7 @@ test('public HTTP contracts: logout preserves gate precedence and accepts bounde
   assert.equal(harness.upstream.calls, 0);
 });
 
-test('public HTTP contracts: status keeps its exact projection and credential-name authorization', async (t) => {
+test('public HTTP contracts: status keeps its exact projection and credential-name authorization', async () => {
   const harness = await accessHarness({ dashboardAssets, credentials: { OPENAI_API_KEY: 'synthetic-not-a-secret' } });
   onTestFinished(() => harness.close());
   const statusOnly = await mintManagementKey(harness, [{ permissions: ['status.read'], scope: {} }]);
@@ -299,7 +303,7 @@ test('public HTTP contracts: status keeps its exact projection and credential-na
   assert.equal(harness.upstream.calls, 0);
 });
 
-test('public HTTP contracts: features retain authority-sensitive fields and workspace stage branches', async (t) => {
+test('public HTTP contracts: features retain authority-sensitive fields and workspace stage branches', async () => {
   const seedDefaultWorkspace = async (store: AccessStore): Promise<void> => {
     const entity = workspaceEntity(DEFAULT_WORKSPACE_ID, 'Fixture harbor');
     await store.commit('00000000-0000-4000-8000-000000000002', [{ op: 'put_entity', entity: {
@@ -347,7 +351,7 @@ test('public HTTP contracts: features retain authority-sensitive fields and work
   assert.equal(harness.upstream.calls + solo.upstream.calls + multi.upstream.calls, 0);
 });
 
-test('public HTTP contracts: inference key reads retain exact fields, wire dates and secret metadata', async (t) => {
+test('public HTTP contracts: inference key reads retain exact fields, wire dates and secret metadata', async () => {
   const harness = await accessHarness({ dashboardAssets });
   onTestFinished(() => harness.close());
   const minted = await harness.request('/control/v1/inference-keys', {
@@ -394,7 +398,7 @@ test('public HTTP contracts: inference key reads retain exact fields, wire dates
   assert.equal(harness.upstream.calls, 0);
 });
 
-test('public HTTP contracts: key query first values and validation still follow authentication and authorization', async (t) => {
+test('public HTTP contracts: key query first values and validation still follow authentication and authorization', async () => {
   const harness = await accessHarness({ dashboardAssets });
   onTestFinished(() => harness.close());
   for (const [query, limit] of [
@@ -431,7 +435,7 @@ test('public HTTP contracts: key query first values and validation still follow 
   assert.equal(harness.upstream.calls, 0);
 });
 
-test('public HTTP contracts: captured inference create and revoke retain body validation and lifecycle replies', async (t) => {
+test('public HTTP contracts: captured inference create and revoke retain body validation and lifecycle replies', async () => {
   const harness = await accessHarness({ dashboardAssets });
   onTestFinished(() => harness.close());
   const headers = { ...MASTER_AUTH, ...JSON_POST };
@@ -460,7 +464,7 @@ test('public HTTP contracts: captured inference create and revoke retain body va
   assert.equal(await errorCode(refused), 'validation_failed'); assert.equal(harness.upstream.calls, 0);
 });
 
-test('public HTTP contracts: captured inference disable, enable and rotate retain body validation and lifecycle replies', async (t) => {
+test('public HTTP contracts: captured inference disable, enable and rotate retain body validation and lifecycle replies', async () => {
   const harness = await accessHarness({ dashboardAssets });
   onTestFinished(() => harness.close());
   const headers = { ...MASTER_AUTH, ...JSON_POST };
@@ -498,7 +502,7 @@ for (const { label, draft, status, code, param } of [
     owner: { kind: 'personal', userId: MEMBER_USER }, description: 42 }, status: 403, code: 'permission_denied', param: undefined },
   { label: 'unknown model before secretless validation', draft: { name: 'Synthetic invalid policy',
     allowedModels: ['invented-unknown-contract-model'], secretless: 'invalid' }, status: 400, code: 'unknown_model', param: 'allowedModels' },
-]) test(`public HTTP contracts: inference create preserves ${label}`, async (t) => {
+]) test(`public HTTP contracts: inference create preserves ${label}`, async () => {
   const harness = await accessHarness({ dashboardAssets });
   onTestFinished(() => harness.close());
   const response = await harness.request('/control/v1/inference-keys', {
@@ -513,7 +517,7 @@ for (const { label, draft, status, code, param } of [
 });
 
 for (const caller of ['master', 'management']) for (const kind of ['default', 'none', 'service', 'personal']) {
-  test(`public HTTP contracts: ${caller} secretless ${kind} owner is ${kind === 'personal' ? 'accepted' : 'a validation refusal'}`, async (t) => {
+  test(`public HTTP contracts: ${caller} secretless ${kind} owner is ${kind === 'personal' ? 'accepted' : 'a validation refusal'}`, async () => {
     const harness = await accessHarness({ dashboardAssets });
     onTestFinished(() => harness.close());
     const headers = caller === 'master' ? MASTER_AUTH : bearer((await mintManagementKey(harness,
@@ -537,7 +541,7 @@ for (const caller of ['master', 'management']) for (const kind of ['default', 'n
   });
 }
 
-test('public HTTP contracts: captured provider binding routes preserve sealed custody and public replies', async (t) => {
+test('public HTTP contracts: captured provider binding routes preserve sealed custody and public replies', async () => {
   const harness = await accessHarness({ dashboardAssets });
   onTestFinished(() => harness.close());
   const headers = { ...MASTER_AUTH, ...JSON_POST };

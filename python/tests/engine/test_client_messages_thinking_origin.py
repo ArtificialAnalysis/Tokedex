@@ -11,30 +11,48 @@ import pytest
 from tests.engine.support import ManagedEngine
 
 from tokedex.catalogue import content_digest, load_runtime, single_wire_operation
-from tokedex.codecs.anthropic.thinking_origin import native_thinking_origin
+from tokedex.codecs.anthropic.thinking_origin import foreign_thinking, native_thinking_origin
 from tokedex.core.ir import CanonicalResponse, FidelityError
 from tokedex.core.types import ChatRequest
 from tokedex.engine.chat_lane import helper_lane
 from tokedex.engine.errors import GatewayError
 from tokedex.engine.runtime import CallDeadline, CallOptions
-from tokedex.sdk import RouterCustomModel
+from tokedex.sdk import AsyncRouter, RouterCustomModel
 
 Json = dict[str, Any]
 
 
-def _inventory() -> list[tuple[Json, Json]]:
+def _inventory(*, signed: bool = False) -> list[tuple[Json, Json]]:
     compiled = load_runtime()["compiled"]
     deployments = {entry["deploymentId"]: entry for entry in compiled["deployments"]}
+    signed_contracts = {
+        row["behaviorContractId"]
+        for row in compiled["behaviorContractDefinitions"]
+        if row["capabilityId"] == "reasoning.signed-state"
+    }
     origins: dict[str, tuple[Json, Json]] = {}
     for group in compiled["deploymentGroups"]:
         if group["enabled"] and group["clientDialectId"] == "anthropic.messages":
+            if [wire["providerDialectId"] for wire in group["operations"]] != [
+                "anthropic.messages"
+            ]:
+                continue
+            wire = single_wire_operation(group)
             deployment = deployments[group["deploymentIds"][0]]
-            if single_wire_operation(group)["providerDialectId"] == "anthropic.messages":
-                origins.setdefault(deployment["trustedImplementationId"], (group, deployment))
+            # A Group can advertise signed replay through a different member.
+            if signed and not any(
+                binding["behaviorContractId"] in signed_contracts
+                for operation in deployment["operations"]
+                if operation["operationId"] == wire["operationId"]
+                for binding in operation["effectiveBehaviorBindings"]
+            ):
+                continue
+            origins.setdefault(deployment["trustedImplementationId"], (group, deployment))
     return list(origins.values())
 
 
 INVENTORY = _inventory()
+SIGNED_INVENTORY = _inventory(signed=True)
 
 
 def _credential(name: str) -> str | None:
@@ -42,7 +60,9 @@ def _credential(name: str) -> str | None:
 
 
 @pytest.mark.parametrize(
-    "group,deployment", INVENTORY, ids=[d["trustedImplementationId"] for _, d in INVENTORY]
+    "group,deployment",
+    SIGNED_INVENTORY,
+    ids=[d["trustedImplementationId"] for _, d in SIGNED_INVENTORY],
 )
 @pytest.mark.parametrize("streamed", [False, True])
 async def test_public_messages_signed_state_and_flat_signature_cannot_cross_provider_owners(
@@ -288,17 +308,7 @@ async def test_public_messages_signed_state_and_flat_signature_cannot_cross_prov
 
             for policy in policies:
                 count = len(sent)
-                # A member's omission that is not default-eligible refuses a request naming no
-                # mode as strict does.
-                if (
-                    foreign_rule is None
-                    or policy == "strict"
-                    or policy is None
-                    and foreign_rule.get("defaultEligible") is False
-                ):
-                    # Strict, or a default under a permission-only omission, keeps the
-                    # item, as a Group without the omission does: the Group refuses the
-                    # capability it lacks, or the codec the state it cannot carry.
+                if foreign_rule is None or policy == "strict":
                     with pytest.raises((GatewayError, FidelityError)) as caught:
                         await send_foreign(policy)
                     if isinstance(caught.value, GatewayError):
@@ -372,12 +382,7 @@ async def test_public_messages_signed_state_and_flat_signature_cannot_cross_prov
             else:
                 for policy in policies:
                     count = len(sent)
-                    if (
-                        policy == "strict"
-                        or policy is None
-                        and foreign_rule is not None
-                        and foreign_rule.get("defaultEligible") is False
-                    ):
+                    if policy == "strict":
                         # The item is kept, so the refusal is the one a Group without
                         # the omission gives: the capability, or the state the codec refuses.
                         with pytest.raises((GatewayError, FidelityError)) as caught:
@@ -698,7 +703,8 @@ async def test_public_google_replay_retains_reasoning_and_tool_signatures() -> N
         for group in authority["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "google.generate-content"
-        and single_wire_operation(group)["providerDialectId"] == "google.generate-content"
+        and [wire["providerDialectId"] for wire in group["operations"]]
+        == ["google.generate-content"]
     )
     group["publicModelId"] = "fixture-google-replay"
     authority["contentDigest"] = content_digest(
@@ -879,3 +885,99 @@ async def test_public_assistant_refusal_replay_keeps_content_and_refusal_separat
             )
     assert len(sent) == 2
     assert sent[1]["messages"] == [{"role": "assistant", "content": None, "refusal": "refused"}]
+
+
+def test_messages_label_needs_a_possible_issuer() -> None:
+    group = {"clientDialectId": "anthropic.messages", "canonicalModelId": "fixture-model"}
+    for domain in (
+        "anthropic.messages.conversation",
+        "minimax.messages.conversation",
+        "fixture.messages",
+    ):
+        deployment: Json = {
+            "providerId": "primary",
+            "operation": {
+                "providerDialectId": "anthropic.messages",
+                "continuationDomainId": domain,
+            },
+        }
+        for provider in ("primary", "backup", "unrelated"):
+            origin = {"provider": provider, "continuationDomain": domain, "model": "fixture-model"}
+            item: Json = {
+                "type": "reasoning",
+                "extensions": {"tokedex.reasoning-origin": origin},
+                "providerState": [{"type": "anthropic.redacted_thinking", "data": "opaque"}],
+            }
+            assert foreign_thinking(item, deployment, group, frozenset({"primary", "backup"})) == (
+                domain != "fixture.messages" or provider == "unrelated"
+            )
+
+
+@pytest.mark.parametrize("streamed", [False, True])
+async def test_strict_refuses_foreign_thinking_before_a_stream_the_member_cannot_serve(
+    streamed: bool,
+) -> None:
+    authority = load_runtime()["compiled"]
+    streaming = {
+        row["behaviorContractId"]
+        for row in authority["behaviorContractDefinitions"]
+        if row["capabilityId"] == "streaming.lifecycle"
+    }
+    group = next(
+        group
+        for group in authority["deploymentGroups"]
+        if group["enabled"]
+        and group["clientDialectId"] == "anthropic.messages"
+        and len(group["deploymentIds"]) == 1
+        and (wire := single_wire_operation(group))["providerDialectId"] == "anthropic.messages"
+        and wire["continuationDomainId"] != "anthropic.messages.conversation"
+        and any(
+            rule["degradationId"] == "drop-foreign-reasoning-replay"
+            for rule in wire["fidelityAdmission"]["degradationDecisions"]
+        )
+    )
+    group["publicModelId"] = "fixture-buffered"
+    group["capabilities"] = [
+        name for name in group["capabilities"] if name != "streaming.lifecycle"
+    ]
+    operation = single_wire_operation(group)
+    operation["effectiveBehaviorBindings"] = [
+        binding
+        for binding in operation["effectiveBehaviorBindings"]
+        if binding["behaviorContractId"] not in streaming
+    ]
+    authority["contentDigest"] = content_digest(
+        authority["schemaVersion"] + "/content",
+        {key: value for key, value in authority.items() if key != "contentDigest"},
+    )
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        raise AssertionError("a refused request must not reach the provider")
+
+    async with (
+        httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client,
+        AsyncRouter(authority=authority, credentials=_credential, http_client=client) as router,
+    ):
+        with pytest.raises(FidelityError) as caught:
+            response: Any = await router.messages.create(
+                model="fixture-buffered",
+                max_tokens=64,
+                stream=streamed,
+                fidelity="strict",
+                messages=[
+                    {"role": "user", "content": "hello"},
+                    {
+                        "role": "assistant",
+                        "content": [
+                            {"type": "thinking", "thinking": "private", "signature": "foreign"},
+                            {"type": "text", "text": "ready"},
+                        ],
+                    },
+                    {"role": "user", "content": "continue"},
+                ],
+            )
+            async for _ in response:
+                pass
+    assert [(issue.path, issue.feature) for issue in caught.value.issues] == [
+        ("$.input", "foreign signed reasoning item")
+    ]

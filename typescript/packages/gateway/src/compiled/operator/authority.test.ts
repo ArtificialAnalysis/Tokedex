@@ -1,5 +1,5 @@
 import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
-import { compileCatalogueAdapterBindings } from '../../../../engine/src/catalogue/compiled-bindings.js';
+import { compileCatalogueAdapterBindings } from '../../../../engine/src/bindings/compiled-bindings.js';
 import { createOperatorAdapterRegistry } from './composition.js';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration } from '../../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { createUpstreamCapabilityAuthority, sealArtifact } from '@tokedex/provider-configuration';

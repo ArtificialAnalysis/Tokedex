@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import type { InputItem } from '@tokedex/core/ir';
-import type { CompiledGroupInventory, CompiledModelGroupInventory, CompiledServingReceipt } from '../catalogue/compiled-groups.js';
+import type { CompiledGroupInventory, CompiledModelGroupInventory } from '../host/inventory-types.js';
+import type { CompiledServingReceipt } from '../contracts/receipts.js';
 import type { StoredResponseContinuation } from '../continuation/response-store.js';
 import {
   canonicalResponseHistory,

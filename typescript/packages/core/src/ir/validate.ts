@@ -11,17 +11,11 @@ import {
   ModelStreamEventSchema,
   OutputItemSchema,
 } from './schemas.js';
-import type {
-  CanonicalResponse,
-  CanonicalResponseRequest,
-  CanonicalInvocationRequest,
-  CanonicalInput,
-  CanonicalStreamEvent,
-  InputItem,
-  ModelInvocationResult,
-  ModelStreamEvent,
-  OutputItem,
-} from './types.js';
+import type { CanonicalResponse, ModelInvocationResult } from './response.js';
+import type { CanonicalResponseRequest, CanonicalInput } from './request.js';
+import type { CanonicalInvocationRequest } from './ingress.js';
+import type { CanonicalStreamEvent, ModelStreamEvent } from './stream-events.js';
+import type { InputItem, OutputItem } from './items.js';
 
 function assertSchema<T>(schema: ZodType<T>, value: unknown, path: string): asserts value is T {
   const parsed = schema.safeParse(value);

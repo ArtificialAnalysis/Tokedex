@@ -3,7 +3,9 @@
 // is called, so a broken document is never blamed on the provider.
 
 import { DocumentInputError, type DocumentInputReason } from '../errors.js';
-import type { CanonicalResponseRequest, InputContentPart, InputItem, OutputContentPart } from '../ir/types.js';
+import type { CanonicalResponseRequest } from '../ir/request.js';
+import type { InputContentPart, OutputContentPart } from '../ir/content.js';
+import type { InputItem } from '../ir/items.js';
 
 type DocumentPart = Extract<InputContentPart, { type: 'input_file' }> | Extract<OutputContentPart, { type: 'output_media' }>;
 
@@ -107,7 +109,7 @@ function replaceParts<Part extends InputContentPart | OutputContentPart>(
       return { ...item, [carrier]: replaced };
     });
   }
-  return changed ? { ...request, ...next } as CanonicalResponseRequest : request;
+  return changed ? { ...request, ...next } : request;
 }
 
 /** The request with each located document replaced; the same object when nothing changes. */

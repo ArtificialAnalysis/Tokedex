@@ -1,7 +1,6 @@
 import {
   canonicalJson,
   contentDigest,
-  type JsonValue,
 } from '@tokedex/provider-configuration';
 import * as z from 'zod';
 import { ContentDigestSchema } from './types.js';
@@ -32,6 +31,6 @@ export function implementationClosureDigest(entriesInput: readonly Implementatio
   if (new Set(entries.map((entry) => entry.repoRelativePath)).size !== entries.length) {
     throw new Error('Duplicate implementation closure path');
   }
-  canonicalJson(entries as unknown as JsonValue);
+  canonicalJson(entries);
   return contentDigest('live-conformance-implementation-closure.v1', { entries });
 }

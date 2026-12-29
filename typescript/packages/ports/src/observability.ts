@@ -2,18 +2,11 @@
 // batch of completed calls at a time) and a READ model the `/observability/v1`
 // API queries. The two are split because a shared backend serves them from
 // different connections and different query shapes, and because the read
-// side speaks the dashboard's wire DTOs while the write side speaks the
+// side speaks the read API's wire DTOs while the write side speaks the
 // storage record. The reference implementation below keeps both in memory
 // and is the semantics every adapter's conformance run is held to.
 
-// The dashboard DTOs below are referenced by type only. They are a
-// devDependency, not a dependency: a dependency would pull the dashboard into
-// the managed Worker's packed graph, and a registry peer breaks the gateway
-// image's production install (the dashboard is not published). A consumer
-// that type-checks this package's declarations installs
-// @tokedex/gateway-dashboard alongside it.
 import type {
-  RequestSummary,
   SpanDetail,
   TokenTotals,
   TraceDetail,
@@ -23,7 +16,7 @@ import type {
   UsageGroupBy,
   UsageRollupRow,
   UsageScopeSummary,
-} from '@tokedex/gateway-dashboard/observability';
+} from './observability-dto.js';
 
 import { PUBLIC_ERROR_CODES, PUBLIC_ERRORS } from '@tokedex/engine';
 
@@ -1024,7 +1017,7 @@ export function createInMemoryObservabilityStore(): ObservabilityWriteStore &
         costUsd: span.usage.costUsd,
       },
       tags: [...span.tags],
-      requestSummary: span.requestShape === null ? null : (span.requestShape as RequestSummary),
+      requestSummary: span.requestShape === null ? null : span.requestShape,
       error,
       captureText: span.captureText,
       toolCallNames: [...span.toolCallNames],

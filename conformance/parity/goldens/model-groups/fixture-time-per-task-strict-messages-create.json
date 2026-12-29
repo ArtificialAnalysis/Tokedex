@@ -26,7 +26,8 @@
         "headers": {
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "anthropic-messages--claude-fable-5-1--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
           "x-tokedex-model": "claude-fable-5-1",
           "x-tokedex-provider": "anthropic",
           "x-tokedex-strategy": "fixture-policy-time-per-task-strict"
@@ -97,5 +98,5 @@
       }
     }
   },
-  "caseDigest": "e9983921d6ea598b1cb8c163f5975aa47f343a620f6f23f207b241de423a294c"
+  "caseDigest": "7d5b1aa5f7f65f6d33ec61ecc2c804647c56f7c12055c4371027684e80ba804d"
 }

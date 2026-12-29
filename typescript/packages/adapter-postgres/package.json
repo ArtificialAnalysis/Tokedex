@@ -32,7 +32,6 @@
     "pg": "^8.13.0"
   },
   "devDependencies": {
-    "@tokedex/gateway-dashboard": "workspace:*",
     "@types/pg": "^8.11.0",
     "kysely": "^0.28.0",
     "pg": "^8.13.0"

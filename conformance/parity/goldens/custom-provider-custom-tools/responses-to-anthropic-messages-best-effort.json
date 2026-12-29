@@ -5,7 +5,7 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "url": "https://api.anthropic.com/v1/messages",
       "body": {
         "model": "fixture-unlisted-upstream",
         "messages": [
@@ -108,5 +108,5 @@
       }
     }
   },
-  "caseDigest": "baec14d2b643f8beb35c84cbcf9562d9df713df11664281496b543ae03bf36a1"
+  "caseDigest": "85a4ff2e1e67fc7e4d0b17a6254b0f80f792ac9d6c8ab0f444712a34c971a6bf"
 }

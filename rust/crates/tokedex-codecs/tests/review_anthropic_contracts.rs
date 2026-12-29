@@ -6,6 +6,7 @@ use tokedex_codecs::{
     anthropic::encode_stream,
     canonical::{chat_response, native_client},
     canonical_chat,
+    public_wire::validate_messages_policy_response,
 };
 use tokedex_core::{
     canonical_execution::CanonicalClient,
@@ -426,6 +427,133 @@ async fn anthropic_buffered_citations_preserve_native_annotation_payload() {
         response["output"][0]["content"][0]["annotations"],
         json!([{"type":"provider_citation","dialect":"anthropic.messages","citation":citation()}])
     );
+}
+#[tokio::test]
+async fn output_that_never_matched_the_schema_ends_as_length() {
+    let mut reply = buffered(json!([]), json!({"input_tokens":2,"output_tokens":1}));
+    reply["stop_reason"] = json!("schema_enforcement_failed");
+    validate_messages_policy_response(&reply, false).unwrap();
+    let mut packets = vec![start(json!({"input_tokens":2,"output_tokens":0}))];
+    let mut terminal = stop(json!({"output_tokens":1}), false);
+    terminal[0]["delta"]["stop_reason"] = json!("schema_enforcement_failed");
+    packets.extend(terminal);
+    let (client, _) = client(reply, packets);
+    let result = client
+        .respond(request(), RequestContext::default())
+        .await
+        .unwrap();
+    let created = serde_json::to_value(&result.responses[0]).unwrap();
+    let (_, streamed) = decoded(&client).await;
+    for response in [created, streamed] {
+        assert_eq!(response["termination"]["reason"], "length");
+        assert_eq!(
+            response["termination"]["nativeReason"],
+            "schema_enforcement_failed"
+        );
+    }
+}
+fn open_call(index: u64) -> Vec<Value> {
+    vec![
+        json!({"type":"content_block_start","index":index,"content_block":{"type":"tool_use","id":format!("call-{index}"),"name":"lookup","input":{}}}),
+        json!({"type":"content_block_delta","index":index,"delta":{"type":"input_json_delta","partial_json":"{"}}),
+    ]
+}
+fn finished_call(index: u64) -> Vec<Value> {
+    let mut call = open_call(index);
+    call.push(json!({"type":"content_block_delta","index":index,"delta":{"type":"input_json_delta","partial_json":"}"}}));
+    call.push(json!({"type":"content_block_stop","index":index}));
+    call
+}
+fn ended(blocks: &[Vec<Value>], reason: &str) -> Vec<Value> {
+    let mut packets = vec![start(json!({"input_tokens":2,"output_tokens":0}))];
+    packets.extend(blocks.concat());
+    let mut terminal = stop(json!({"output_tokens":1}), false);
+    terminal[0]["delta"]["stop_reason"] = json!(reason);
+    packets.extend(terminal);
+    packets
+}
+#[tokio::test]
+async fn an_interrupted_call_is_never_finished_and_stays_out_of_the_response() {
+    for reason in ["schema_enforcement_failed", "max_tokens"] {
+        let packets = ended(&[finished_call(0), open_call(1)], reason);
+        let (client, _) = client(Value::Null, packets);
+        let (events, response) = decoded(&client).await;
+        let of = |kind: &str| -> Vec<&Value> {
+            events
+                .iter()
+                .filter(|event| event["type"] == kind)
+                .collect()
+        };
+        assert_eq!(of("response.output_item.added").len(), 2, "{reason}");
+        let interrupted = &of("response.output_item.added")[1]["item"]["id"];
+        let deltas = of("response.function_call_arguments.delta");
+        assert_eq!(deltas.last().unwrap()["itemId"], *interrupted);
+        assert_eq!(deltas.last().unwrap()["delta"], "{");
+        for kind in [
+            "response.function_call_arguments.done",
+            "response.output_item.done",
+        ] {
+            assert_eq!(of(kind).len(), 1, "{reason}: {kind}");
+        }
+        assert_eq!(of("response.output_item.done")[0]["outputIndex"], 0);
+        assert_eq!(response["status"], "incomplete");
+        assert_eq!(
+            response["termination"],
+            json!({"reason":"length","nativeReason":reason})
+        );
+        let output = response["output"].as_array().unwrap();
+        assert_eq!(output.len(), 1, "{reason}");
+        assert_eq!(output[0]["callId"], "call-0");
+        assert_eq!(output[0]["arguments"], "{}");
+        assert_eq!(output[0]["status"], "completed");
+    }
+}
+#[tokio::test]
+async fn an_open_call_is_malformed_unless_it_is_last_and_the_ending_allows_it() {
+    let late_stop = |reason: &str| {
+        let mut packets = ended(&[open_call(0)], reason);
+        packets.insert(
+            packets.len() - 1,
+            json!({"type":"content_block_stop","index":0}),
+        );
+        packets
+    };
+    for (case, packets) in [
+        ("tool_use", ended(&[open_call(0)], "tool_use")),
+        ("end_turn", ended(&[open_call(0)], "end_turn")),
+        (
+            "not last",
+            ended(&[open_call(0), text(1)], "schema_enforcement_failed"),
+        ),
+        (
+            "two open",
+            ended(&[open_call(0), open_call(1)], "max_tokens"),
+        ),
+        ("stopped too late", late_stop("schema_enforcement_failed")),
+    ] {
+        let (client, _) = client(Value::Null, packets);
+        let events = client
+            .stream(request(), RequestContext::default())
+            .collect::<Vec<_>>()
+            .await;
+        assert!(events.last().unwrap().is_err(), "{case}");
+        assert!(
+            !events.iter().flatten().any(|event| matches!(
+                event.kind(),
+                "response.function_call_arguments.done"
+                    | "response.completed"
+                    | "response.incomplete"
+            )),
+            "{case}"
+        );
+    }
+}
+#[test]
+fn a_cryptanalysis_refusal_is_a_documented_category() {
+    let mut reply = buffered(json!([]), json!({"input_tokens":2,"output_tokens":0}));
+    reply["stop_reason"] = json!("refusal");
+    reply["stop_details"] = json!({"type":"refusal","category":"cryptanalysis","explanation":null});
+    validate_messages_policy_response(&reply, false).unwrap();
 }
 #[tokio::test]
 async fn anthropic_streamed_citations_are_ordered_and_preserved_in_terminal_response() {

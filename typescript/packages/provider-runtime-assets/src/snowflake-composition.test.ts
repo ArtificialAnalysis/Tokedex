@@ -67,7 +67,7 @@ function manifest(): AdapterManifest {
   return {
     schemaVersion: 'adapter-manifest.v1', adapterId: 'snowflake.chat-completions', adapterVersion: '1.0.0', trustedImplementationId: IMPLEMENTATION,
     operations: [{ ...operation, authProfileId: PROFILE_ID, behaviorCeiling: BEHAVIORS }],
-  } as AdapterManifest;
+  };
 }
 
 function serve(options: Options = {}) {
@@ -131,7 +131,7 @@ function serve(options: Options = {}) {
   const sent: { url: string; headers: Headers; body: Record<string, unknown>; redirect: RequestRedirect | undefined }[] = [];
   const registry = createRequestAuthorizerRegistry({ kinds: ['static-header', 'snowflake-keypair-jwt'], now: () => NOW_MS });
   const authentication: CompiledAuthenticationResolver = {
-    resolve: (identity, op) => registry.authorizer(resolveAuthProfile(op) as never,
+    resolve: (identity, op) => registry.authorizer(resolveAuthProfile(op),
       { tenantId: 'production', providerTenantId: identity.deployment.providerTenantId, reference: identity.deployment.credentialResolverRef.reference },
       {
         candidateId: 'fixture',
@@ -267,7 +267,7 @@ test('a Snowflake Chat stream is signed the same way and completes on its finish
   assert.equal(events.at(-1)?.type, 'response.completed');
   assert.equal(served.sent[0]?.url, CHAT_URL);
   assert.equal(served.sent[0]?.body['stream'], true);
-  assertSigned(served.sent[0]!.headers);
+  assertSigned(served.sent[0].headers);
 });
 
 // A Claude stream on Snowflake may end without a finish_reason. Until that
@@ -320,7 +320,7 @@ test('a missing Snowflake user or key fails authorization with nothing sent and 
     const error = await served.respond().then(() => undefined, (caught: unknown) => caught);
     assert.ok(error !== undefined, name);
     assert.equal(served.sent.length, 0, name);
-    const text = JSON.stringify(error, Object.getOwnPropertyNames(error as object)) + String(error);
+    const text = JSON.stringify(error, Object.getOwnPropertyNames(error)) + String(error);
     for (const secret of ['PRIVATE KEY', DER.toString('base64').slice(0, 32), USER]) assert.equal(text.includes(secret), false, `${name} leaks`);
   }
 });
@@ -337,7 +337,7 @@ test('Snowflake provider errors and redirects carry no JWT or key, and no redire
     assert.ok(error !== undefined, String(status));
     assert.equal(served.sent.length, 1, 'one send, no redirect followed');
     const jwt = assertSigned(served.sent[0]!.headers);
-    const text = JSON.stringify(error, Object.getOwnPropertyNames(error as object)) + String(error);
+    const text = JSON.stringify(error, Object.getOwnPropertyNames(error)) + String(error);
     for (const secret of [jwt, jwt.split('.')[2]!, 'PRIVATE KEY']) assert.equal(text.includes(secret), false, `${status} leaks`);
   }
 });
@@ -364,6 +364,6 @@ test("a Snowflake error's code, type and request id never echo the signed JWT", 
   }
   assert.ok(data !== undefined, 'a provider error with its upstream fields');
   assert.deepEqual([data['providerCode'], data['providerType'], data['requestId']], ['bad_jwt:[redacted]', 'auth:[redacted]', 'req-[redacted]']);
-  const text = JSON.stringify(error, Object.getOwnPropertyNames(error as object)) + String(error) + JSON.stringify(data);
+  const text = JSON.stringify(error, Object.getOwnPropertyNames(error)) + String(error) + JSON.stringify(data);
   for (const secret of [jwt, jwt.split('.')[2]!]) assert.equal(text.includes(secret), false);
 });

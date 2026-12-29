@@ -1,4 +1,4 @@
-import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
+import { memberSlice } from '@tokedex/provider-configuration/group-operations';
 import { type UpstreamCapabilityAuthority } from '@tokedex/provider-configuration';
 import {
   contentDigest,
@@ -53,7 +53,7 @@ export function resolveSealedCaseAuthorityV2(
     operation.providerDialectId !== route.providerDialectId ||
     operation.authProfileId !== route.authProfileId ||
     !group.deploymentIds.includes(deployment.deploymentId) ||
-    singleWireOperation(group).operationId !== operation.operationId ||
+    memberSlice(group, deployment).operationId !== operation.operationId ||
     input.binding.groupId !== input.caseBinding.groupId ||
     input.binding.groupAuthorityDigest !== groupAuthorityDigest ||
     input.caseBinding.groupAuthorityDigest !== groupAuthorityDigest

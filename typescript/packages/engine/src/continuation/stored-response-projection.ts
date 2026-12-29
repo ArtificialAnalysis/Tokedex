@@ -4,6 +4,7 @@ import {
   type ModelInvocationResult,
   type OutputItem,
 } from '@tokedex/core/ir';
+import { failedItsSchema } from './schema-failure.js';
 import type { StoredResponseContinuation } from './response-store.js';
 
 /**
@@ -17,12 +18,13 @@ export function projectStoredCanonicalResponse(
   committedRecord: StoredResponseContinuation,
 ): ModelInvocationResult {
   const response = result.responses[0];
+  const output = response === undefined || failedItsSchema(response) ? [] : response.output;
   if (
     result.responses.length !== 1 || response === undefined
     || committedRecord.compiledCanonicalHistory === undefined
     || committedRecord.responseId !== response.id
-    || committedRecord.history.length < response.output.length
-    || canonicalStringify(committedRecord.history.slice(committedRecord.history.length - response.output.length)) !== canonicalStringify(response.output)
+    || committedRecord.history.length < output.length
+    || canonicalStringify(committedRecord.history.slice(committedRecord.history.length - output.length)) !== canonicalStringify(output)
   ) {
     throw new FidelityError([{ path: '$.response', feature: 'unbound canonical response custody', fidelity: 'unsupported' }]);
   }
@@ -47,7 +49,7 @@ export function withoutOpaqueContentReplayState(result: ModelInvocationResult): 
           const { providerState: _providerState, ...visible } = part;
           return visible;
         }),
-      } as OutputItem;
+      };
     }
     if (item.type === 'reasoning') {
       return {

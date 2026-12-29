@@ -59,6 +59,8 @@ You need: an admin key with the `admin` preset in `TOKEDEX_ADMIN_KEY`, and `expo
 | Base URL | Your server's base URL, without a trailing `/v1`. |
 | Upstream model ID | The model ID your server expects. |
 | Credential | None, an environment variable, a key stored on **Providers**, or a [key pool](#give-your-server-several-keys). The gateway sends it as a bearer token, or as `x-api-key` on Messages. |
+| Session header | Optional. The header your server reads a conversation's session ID from. [Send a session ID or extra headers](#send-a-session-id-or-extra-headers) |
+| Extra headers | Optional. Fixed headers sent with every request. |
 | Price | Input and output US dollars per million tokens, with optional cache read and cache write rates, or free. Required when you add the model. |
 
 Protect your server with a key and give the gateway that key as the credential, so the server answers only callers that hold it. Enter a price that reflects what the server costs you, so spend and budgets count its use; a free model never counts toward a budget.
@@ -71,7 +73,7 @@ To reach a server on a private network or over plain `http`, such as `localhost`
 
 :::when interface=dashboard
 
-The form's fields are **Public model ID**, **Native protocol** (**Chat Completions**, **Responses (stateless)** or **Messages**), **Base URL**, **Upstream model id**, **Credential** with its **Credential name**, **Price** and **Show in model list**. On Messages, also set **Maximum output tokens**, the ceiling used when a request sends none.
+The form's fields are **Public model ID**, **Native protocol** (**Chat Completions**, **Responses (stateless)** or **Messages**), **Base URL**, **Upstream model id**, **Credential** with its **Credential name**, **Session header**, **Extra headers**, **Price** and **Show in model list**. On Messages, also set **Maximum output tokens**, the ceiling used when a request sends none.
 
 For **Environment variable** or **Stored key (Providers page)**, the **Credential name** must start with `AA_OPERATOR_KEY_`; store such a key on **Providers** by choosing **Custom key…**, see [Provider credentials](/gateway/provider-credentials). A model saved earlier with a connected provider's key keeps that key. To add a model a connected provider serves, use [**Add a model from a provider**](#a-model-a-catalogue-provider-serves) instead.
 
@@ -84,6 +86,45 @@ Set `protocol` to `openai.chat-completions`, `openai.responses` or `anthropic.me
 Set `price` to `{ "input", "output" }`, with optional `cachedInput`, `cacheWrite` and `cacheWriteLong`, or `{ "free": true }`. A cache rate left out is charged at the input rate and an hour-long write at the cache write rate. `listed` puts the model in `GET /v1/models`.
 
 :::
+
+## Send a session ID or extra headers
+
+Some servers refuse a request that does not say which conversation it belongs to, or which client sent it. OpenCode Go, for example, needs a stable ID for each conversation in `x-opencode-session`, and asks clients to name themselves in `User-Agent`.
+
+:::when interface=dashboard
+
+Enter the header's name in **Session header**, and any fixed headers in **Extra headers**, one `Name: value` per line:
+
+```text
+User-Agent: my-gateway/1.0
+```
+
+:::
+
+:::when interface=http
+
+Add `sessionHeader` and `headers` to the declaration:
+
+```json
+{
+  "publicModelId": "<model-id>",
+  "baseUrl": "https://opencode.ai/inference/go/openai",
+  "upstreamModelId": "<your-server-model-id>",
+  "protocol": "openai.chat-completions",
+  "credential": { "environment": "AA_OPERATOR_KEY_OPENCODE" },
+  "sessionHeader": "x-opencode-session",
+  "headers": { "user-agent": "my-gateway/1.0" },
+  "price": { "input": "0.10", "output": "0.20" }
+}
+```
+
+:::
+
+- **Session ID.** The gateway sends its own ID, such as `ses_1f0c…`, never the one your client sent. Requests share an ID when they come from the same API key and name the same session, and Observability shows that ID. Claude Code, Codex, OpenCode and other coding agents [name theirs](/gateway/requests-and-sessions#follow-a-whole-session). From your own client, send a stable `x-session-id` for each conversation.
+- **Clients that name no session.** The gateway recognises the conversation by its system prompt and first user message, so conversations that open identically share an ID. A Responses request that continues from `previous_response_id` carries no opening, so send `x-session-id` with it.
+- **Extra headers.** You can set up to 16. Anyone who can view custom models can read them, so the gateway refuses names that suggest a key, such as `x-access-token`: use **Credential** for the server's key. It also refuses headers it sets itself, such as `Authorization` and `Content-Type`.
+
+The gateway forwards no other client headers to your server. Both fields apply to a model on your own server, not to a model from a provider.
 
 ## Give your server several keys
 
@@ -137,7 +178,7 @@ When a connected provider serves a model the catalogue does not list yet, add it
 :::when interface=dashboard
 
 1. Open **Models & Routing** and choose **+ Add model → Add a model from a provider**.
-2. Choose the **Provider**, and enter the **Provider model ID** (the provider's own ID for the model) and the **Gateway model ID** (the ID clients send). If the provider offers several APIs, choose the **Provider API**.
+2. Choose the **Provider**, and enter the **Provider model ID** (the provider's own ID for the model) and the **Gateway model ID** (the ID clients send). Leave **Provider API** on **Automatic** or choose a specific API.
 3. Tick **Images** or **Files** if the model takes them.
 4. Under **Price**, choose **Input and output rates** or **Free**, then choose **Add model**.
 
@@ -176,11 +217,12 @@ Run `tdx models custom providers` to list providers and their APIs. See the [CLI
 - The provider API determines which client APIs can call the model. Most providers serve OpenAI Responses, OpenAI Chat Completions and Anthropic Messages. Bedrock Converse serves OpenAI Responses. Vertex AI and Google AI Studio models using GenerateContent also serve native Gemini GenerateContent calls. [Gateway API reference](/gateway/api-reference)
 - The gateway translates calls made on a different supported API. It reports omissions in `x-tokedex-fidelity-v1` and drops a field only when every catalogue model on that provider API may drop it. A call that requires a loss and sends `x-tokedex-fidelity-policy: strict` receives `422`. [Check feature support](/gateway/models#check-feature-support)
 - Set reasoning on the client request. The provider's API determines which controls the gateway can send. These can include named effort, Responses summaries and context, Messages adaptive thinking or token budgets, and Gemini `thinkingBudget` and `includeThoughts`. If the route offers effort but cannot send the requested level, the gateway returns `422` with the available levels. The provider can still reject a forwarded control.
+- With `best_effort`, [web search](/gateway/models#check-web-search-support) depends on the provider API selected for this request. With Automatic, omitting the output limit can change which API the gateway uses and whether it can send the tool. With `strict`, the gateway refuses web search on custom models before dispatch.
 - It serves as soon as you register it, without a qualification test.
-- Include `protocol` when the provider offers more than one API. `inputs: ["image", "file"]` lets images or files through.
+- To use a provider’s Anthropic Messages API, declare the model with `protocol` set to `anthropic.messages`. The gateway sends the provider’s key as a bearer token or in `x-api-key`, as the provider requires. Automatic selection prefers Messages, then OpenAI Responses, then OpenAI Chat Completions. When neither the request nor the declaration sets an output limit, it skips Messages and reports why in `x-tokedex-api-selection`. If the provider refuses the model, choose another API with `protocol` or `--api`. The gateway does not retry the model on a different API. `inputs: ["image", "file"]` lets images or files through.
 - A call to a provider’s Messages API needs an output limit. For a model without a reviewed or configured limit, set `max_tokens` on Anthropic Messages, `max_completion_tokens` (or `max_tokens`) on OpenAI Chat Completions, or `max_output_tokens` on OpenAI Responses.
 - Any key whose permissions allow the model can call it, not only keys that list it.
-- A model the catalogue already serves on that provider is refused. Bedrock, Vertex AI, Azure, Google AI Studio, Cloudflare Workers AI and Databricks use the credentials and account settings you configure for the provider. The provider picker shows which APIs are ready. [Connect provider credentials](/gateway/provider-credentials)
+- A model the catalogue already serves on that provider is refused. Bedrock, Vertex AI, Azure, Google AI Studio, Cloudflare Workers AI and Databricks use the credentials and account settings you configure for the provider. On Databricks, set `upstreamModelId` to the Unity Catalog model service name, such as `system.ai.<model>`, not a serving endpoint name. The provider picker shows which APIs are ready. [Connect provider credentials](/gateway/provider-credentials)
 - Keep a price on a priced model when you edit it. A price on the model takes precedence over a [price override](/gateway/spend-and-usage#prices) for that provider model ID.
 - Existing unpriced models continue serving where the budget permits unpriced calls. Use **Set price** or a `PUT` with `price` to price one. You can also apply that price to earlier calls. [Price calls made with no price](/gateway/spend-and-usage#price-calls-made-with-no-price)
 

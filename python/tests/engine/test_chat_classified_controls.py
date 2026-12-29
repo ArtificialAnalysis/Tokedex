@@ -146,3 +146,87 @@ async def test_a_forced_choice_falls_back_to_the_member_that_honours_it(
     )
     assert all(isinstance(outcome, FidelityDecision) for outcome in outcomes)
     assert [body["model"] for body in bodies] == ["fixture-beta", "fixture-beta"]
+
+
+async def test_explicit_and_default_best_effort_use_the_same_reviewed_schema_loss(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document: Json = json.loads(GENERIC_AUTHORITY.read_text())
+    members = ["fixture-alpha", "fixture-beta"]
+    document["deploymentGroups"] = [
+        row for row in document["deploymentGroups"] if row["deploymentIds"] == members
+    ]
+    group = document["deploymentGroups"][0]
+    rows = [row for row in document["deployments"] if row["deploymentId"] in members]
+    document["parameterDomainDefinitions"].append(
+        {
+            "parameterDomainId": LOSS_DOMAIN,
+            "parameterId": "control.honoring",
+            "bindingScope": {
+                "kind": "upstreams",
+                "upstreams": [
+                    {
+                        "providerApiId": row["providerApiId"],
+                        "upstreamModelId": row["upstreamModelId"],
+                    }
+                    for row in rows
+                ],
+            },
+            "domain": {"kind": "enum", "values": ["LOSS_REQUIRED"]},
+        }
+    )
+    default_eligible: Json = {
+        "degradationId": "forward-unhonoured-json-schema",
+        "operationId": "chat.completions",
+        "when": {
+            "semanticFeatureId": "operational.json-schema-format",
+            "canonicalPath": "$.text.format.type",
+        },
+        "action": "forward_unhonoured",
+        "semanticClass": "operational",
+        "resultContract": {
+            "kind": "reported-degradation",
+            "reportCode": "provider.degradation.output.json_schema_unhonoured",
+        },
+        "clientDialectId": "openai.chat-completions",
+        "reportCarrierId": "fidelity-report-header",
+    }
+    grouped = single_wire_operation(group)
+    served = [(row["operations"][0], row["deploymentId"] == members[0]) for row in rows]
+    for operation, permission_only in [*served, (grouped, False)]:
+        for binding in operation["effectiveBehaviorBindings"]:
+            if binding["behaviorContractId"] == "chat.output.json-schema":
+                binding["parameterBindings"][0]["parameterDomainId"] = LOSS_DOMAIN
+        rule = {**default_eligible, **({"defaultEligible": False} if permission_only else {})}
+        for rules in (
+            operation["fidelityAdmission"]["degradationDecisions"],
+            operation.setdefault("reviewedDegradationApprovals", []),
+        ):
+            rules.append(copy.deepcopy(rule))
+    grouped["fidelityAdmission"].update(
+        defaultMode="best_effort", requestModes=["strict", "best_effort"]
+    )
+    runtime = load_runtime()
+    runtime["compiled"] = document
+    monkeypatch.setattr("tokedex.engine.runtime.load_runtime", lambda: copy.deepcopy(runtime))
+    omit_installed_router_rows(monkeypatch)
+
+    schema: Json = {
+        "text": {"format": {"type": "json_schema", "name": "city", "schema": {"type": "object"}}}
+    }
+    bodies, outcomes = await serve(
+        "fixture-fallback",
+        [
+            (schema, CallOptions(fidelity="best_effort")),
+            (schema, CallOptions()),
+            (schema, CallOptions(fidelity="strict")),
+        ],
+    )
+    assert [body["model"] for body in bodies] == [members[0], members[0]]
+    assert isinstance(outcomes[2], FidelityError)
+    assert outcomes[2].issues[0].path == "$.text.format.type"
+    for outcome in outcomes[:2]:
+        assert isinstance(outcome, FidelityDecision)
+        assert [loss.code for loss in outcome.degradations] == [
+            "provider.degradation.output.json_schema_unhonoured"
+        ]

@@ -180,13 +180,7 @@ pub fn validate(request: &Value, policy: Option<&Value>) -> Result<(), RouterErr
     extensions(request, "$")?;
     tools(&request["tools"], "$.tools", 0)?;
     let mut count = 0;
-    for (index, item) in request["input"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .enumerate()
-    {
-        let path = format!("$.input[{index}]");
+    for (item, path) in crate::pathed_items::pathed_items(request) {
         extensions(item, &path)?;
         if item["type"] == "additional_tools" || item["type"] == "tool_search_output" {
             tools(&item["tools"], &format!("{path}.tools"), 0)?;

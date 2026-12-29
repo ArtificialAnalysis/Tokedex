@@ -1,7 +1,7 @@
 //! Reviewed catalogue data shared by native providers and compiled execution.
 //! This crate has no dependency on a provider, engine, SDK or gateway.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 mod model_metadata;
@@ -28,6 +28,12 @@ pub struct Catalogue {
     runtime: Value,
     facts: Value,
     model_groups: Vec<Value>,
+    // The sealed arrays keep their authored order. These positions belong to
+    // this authority alone, including when with_compiled replaces it.
+    deployments: BTreeMap<String, usize>,
+    groups: BTreeMap<String, usize>,
+    groups_by_model: BTreeMap<String, Vec<usize>>,
+    domains_by_id: BTreeMap<String, Vec<usize>>,
 }
 
 fn fail(message: impl Into<String>) -> CatalogueError {
@@ -308,18 +314,26 @@ impl Catalogue {
                 return Err(fail(format!("{name} registry link mismatch")));
             }
         }
-        let mut ids = BTreeSet::new();
-        for deployment in list(compiled, "deployments")? {
+        let mut deployments = BTreeMap::new();
+        for (index, deployment) in list(compiled, "deployments")?.iter().enumerate() {
             let id = string(deployment, "deploymentId")?;
-            if !ids.insert(id) {
+            if deployments.insert(id.to_owned(), index).is_some() {
                 return Err(fail("duplicate deployment id"));
             }
             string(deployment, "providerApiOrigin")?;
             string(deployment, "upstreamModelId")?;
         }
-        let mut groups = BTreeSet::new();
-        for group in list(compiled, "deploymentGroups")? {
-            if !groups.insert(string(group, "groupId")?) {
+        let mut groups_by_model = BTreeMap::<String, Vec<usize>>::new();
+        let mut groups = BTreeMap::new();
+        for (index, group) in list(compiled, "deploymentGroups")?.iter().enumerate() {
+            let id = string(group, "groupId")?;
+            if let Some(model) = group["publicModelId"].as_str() {
+                groups_by_model
+                    .entry(model.to_owned())
+                    .or_default()
+                    .push(index);
+            }
+            if groups.insert(id.to_owned(), index).is_some() {
                 return Err(fail("duplicate group id"));
             }
             let members = list(group, "deploymentIds")?;
@@ -331,7 +345,7 @@ impl Catalogue {
                 if !seen.insert(id.as_str()) {
                     return Err(fail("duplicate group member"));
                 }
-                if !id.as_str().is_some_and(|id| ids.contains(id)) {
+                if !id.as_str().is_some_and(|id| deployments.contains_key(id)) {
                     return Err(fail("group references missing deployment"));
                 }
             }
@@ -340,6 +354,16 @@ impl Catalogue {
             return Err(fail("unsupported provider facts schema"));
         }
         validate_artifact("sdk-provider-facts.v1", &facts)?;
+        let mut domains_by_id = BTreeMap::<String, Vec<usize>>::new();
+        if let Some(domains) =
+            runtime["registries"]["behaviorContract"]["parameterDomains"].as_array()
+        {
+            for (index, domain) in domains.iter().enumerate() {
+                if let Some(id) = domain["parameterDomainId"].as_str() {
+                    domains_by_id.entry(id.to_owned()).or_default().push(index);
+                }
+            }
+        }
         let model_groups = compiled["modelGroups"]
             .as_array()
             .into_iter()
@@ -351,6 +375,10 @@ impl Catalogue {
             runtime,
             facts,
             model_groups,
+            deployments,
+            groups,
+            groups_by_model,
+            domains_by_id,
         })
     }
 
@@ -394,10 +422,28 @@ impl Catalogue {
         &self.facts
     }
     pub fn deployment(&self, id: &str) -> Option<&Value> {
-        self.compiled()["deployments"]
-            .as_array()?
-            .iter()
-            .find(|d| d["deploymentId"] == id)
+        self.compiled()["deployments"].get(*self.deployments.get(id)?)
+    }
+    /// The authored group. Eligibility, provider scope and readiness are
+    /// evaluated for the current request by the engine.
+    pub fn deployment_group(&self, id: &str) -> Option<&Value> {
+        self.compiled()["deploymentGroups"].get(*self.groups.get(id)?)
+    }
+    /// Return every group in authored order, without applying readiness or dialect filters.
+    pub fn groups_for_model(&self, model: &str) -> impl Iterator<Item = &Value> {
+        self.groups_by_model
+            .get(model)
+            .into_iter()
+            .flatten()
+            .map(|index| &self.compiled()["deploymentGroups"][*index])
+    }
+    /// The caller must still match the parameter and domain kind on the binding.
+    pub fn parameter_domains(&self, id: &str) -> impl Iterator<Item = &Value> {
+        self.domains_by_id
+            .get(id)
+            .into_iter()
+            .flatten()
+            .map(|index| &self.registries()["behaviorContract"]["parameterDomains"][*index])
     }
     pub fn model_fact<'a>(&'a self, provider: &str, key: &str, model: &str) -> Option<&'a Value> {
         self.facts[provider][key]
@@ -534,25 +580,25 @@ fn hydrate_operation(
 /// the compiler merges them.
 fn hydrate_group_operation(
     operation: &Value,
-    member_ids: &[Value],
-    deployments: &[Value],
+    group_members: &[&Value],
     registries: &Value,
 ) -> Result<Value, CatalogueError> {
     let operation_id = string(operation, "operationId")?;
-    let first = member_ids
-        .first()
-        .and_then(|id| deployments.iter().find(|d| d["deploymentId"] == *id))
-        .ok_or_else(|| fail("unknown wire slice member"))?;
-    let members: Vec<&Value> = member_ids
+    let served: Vec<(&Value, &Value)> = group_members
         .iter()
-        .filter_map(|id| deployments.iter().find(|d| d["deploymentId"] == *id))
         .filter_map(|deployment| {
-            list(deployment, "operations")
-                .ok()?
-                .iter()
-                .find(|member| member["operationId"] == operation["operationId"])
+            let member = list(deployment, "operations").ok()?.iter().find(|member| {
+                member["operationId"] == operation["operationId"]
+                    && member["providerDialectId"] == operation["providerDialectId"]
+            })?;
+            Some((*deployment, member))
         })
         .collect();
+    let first = served
+        .first()
+        .map(|(deployment, _)| *deployment)
+        .ok_or_else(|| fail("wire slice serves no member"))?;
+    let members: Vec<&Value> = served.into_iter().map(|(_, member)| member).collect();
     let resolve = |reference: &Value, rows: fn(&Value) -> &Value| {
         let declaring: Vec<&Value> = members
             .iter()
@@ -730,19 +776,22 @@ pub fn hydrate_compiled(encoded: &Value, registries: &Value) -> Result<Value, Ca
         .iter()
         .map(|group| {
             let mut hydrated = group.clone();
-            let slices = list(group, "operations")?;
-            let [slice] = slices.as_slice() else {
-                return Err(fail("group must have exactly one wire slice"));
-            };
-            if slice.get("deploymentIds").is_some() {
-                return Err(fail("expected a wire slice without deploymentIds"));
-            }
-            hydrated["operations"] = Value::Array(vec![hydrate_group_operation(
-                slice,
-                list(group, "deploymentIds")?,
-                &deployments,
-                registries,
-            )?]);
+            let member_ids = list(group, "deploymentIds")?;
+            let members = member_ids
+                .iter()
+                .filter_map(|id| deployments.iter().find(|d| d["deploymentId"] == *id))
+                .collect::<Vec<_>>();
+            hydrated["operations"] = Value::Array(
+                list(group, "operations")?
+                    .iter()
+                    .map(|slice| {
+                        if slice.get("deploymentIds").is_some() {
+                            return Err(fail("expected a wire slice without deploymentIds"));
+                        }
+                        hydrate_group_operation(slice, &members, registries)
+                    })
+                    .collect::<Result<_, _>>()?,
+            );
             for (reference_key, output, registry, rows, id_key, version_key) in [
                 (
                     "projectionContractRef",
@@ -892,6 +941,58 @@ mod tests {
             canonical_json(&json!({"b": 1, "a": 2, "_": 3, "B": 4, "9": 5, "10": 6, "": 7})),
             r#"{"":7,"10":6,"9":5,"B":4,"_":3,"a":2,"b":1}"#
         );
+    }
+
+    #[test]
+    fn replacement_looks_up_each_deployment_and_group_at_its_new_position() {
+        let original = Catalogue::bundled().unwrap();
+        let mut compiled = original.compiled().clone();
+        for key in ["deployments", "deploymentGroups"] {
+            compiled[key].as_array_mut().unwrap().reverse();
+        }
+        reseal_compiled(&mut compiled);
+        let replacement = original.with_compiled(compiled).unwrap();
+        for catalogue in [&replacement, original] {
+            for row in catalogue.compiled()["deployments"].as_array().unwrap() {
+                let found = catalogue
+                    .deployment(row["deploymentId"].as_str().unwrap())
+                    .unwrap();
+                assert!(std::ptr::eq(row, found));
+            }
+            for group in catalogue.compiled()["deploymentGroups"].as_array().unwrap() {
+                let found = catalogue
+                    .deployment_group(group["groupId"].as_str().unwrap())
+                    .unwrap();
+                assert!(std::ptr::eq(group, found));
+            }
+            assert!(catalogue.deployment("").is_none());
+            assert!(catalogue.deployment_group("").is_none());
+            let groups = catalogue.compiled()["deploymentGroups"].as_array().unwrap();
+            let models: std::collections::BTreeSet<_> = groups
+                .iter()
+                .filter_map(|group| group["publicModelId"].as_str())
+                .collect();
+            for model in models {
+                assert!(
+                    catalogue
+                        .groups_for_model(model)
+                        .eq(groups.iter().filter(|g| g["publicModelId"] == model))
+                );
+            }
+            let domains = catalogue.registries()["behaviorContract"]["parameterDomains"]
+                .as_array()
+                .unwrap();
+            for domain in domains {
+                let id = domain["parameterDomainId"].as_str().unwrap();
+                assert!(
+                    catalogue
+                        .parameter_domains(id)
+                        .eq(domains.iter().filter(|d| d["parameterDomainId"] == id))
+                );
+            }
+            assert_eq!(catalogue.groups_for_model("").count(), 0);
+            assert_eq!(catalogue.parameter_domains("").count(), 0);
+        }
     }
 
     #[test]

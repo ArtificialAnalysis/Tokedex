@@ -26,11 +26,9 @@ import type {
   AttributionEntityRef,
   AttributionEntityState,
   CallSummary,
-  IngestHealth,
   MoneyMode,
   Priced,
   RequestSummary,
-  RetentionStatus,
   SpanDetail,
   SpanError,
   SpanPrincipalKind,
@@ -54,12 +52,11 @@ import type {
   UsageWindow,
 } from './observability-dto.js';
 
-// Type-only import of the OBS0 control-event contract (a SEPARATE plane from the
+// Type-only import of the control-event contract (a SEPARATE plane from the
 // observability read DTOs — audit/operational journal, never inference traces).
 // Erased by tsc, so the served client.js carries no runtime dependency.
 import type {
   ControlEvent,
-  ControlEventList,
   ControlEventResource,
   ControlEventRevisions,
   ControlExporterStatus,
@@ -219,7 +216,7 @@ export function parseCompiledGroupReach(json: unknown): CompiledGroupReach {
     memberOnly: json.memberOnly.map((entry: unknown) => {
       if (!isObject(entry) || typeof entry.groupId !== 'string' || typeof entry.clientDialectId !== 'string' ||
         !Array.isArray(entry.usedBy) || !entry.usedBy.every((name) => typeof name === 'string')) return fail();
-      return { groupId: entry.groupId, clientDialectId: entry.clientDialectId, usedBy: entry.usedBy as string[] };
+      return { groupId: entry.groupId, clientDialectId: entry.clientDialectId, usedBy: entry.usedBy };
     }),
     unaddressed: json.unaddressed.map((groupId: unknown) => (typeof groupId === 'string' ? groupId : fail())),
   };
@@ -1089,7 +1086,7 @@ export function parseModels(json: unknown): ReadonlyArray<PublicModelView> {
     const { client_dialect_id: clientDialectId } = value;
     const unreviewed = value.trust === 'unreviewed' ? { unreviewed: true as const } : {};
     const providers = Array.isArray(value.provider_ids) && value.provider_ids.every((id) => typeof id === 'string')
-      ? { providerIds: value.provider_ids as string[] } : {};
+      ? { providerIds: value.provider_ids } : {};
     if (clientDialectId === undefined) return { id: value.id, ...unreviewed, ...providers };
     if (typeof clientDialectId !== 'string') throw new ClientError('unexpected public model protocol identity');
     return { id: value.id, clientDialectId, ...unreviewed, ...providers };
@@ -1127,7 +1124,7 @@ function parseNativeBatchCapabilities(value: unknown): readonly NativeBatchCapab
       || !['supported', 'unsupported', 'unverified'].includes(String(entry.status))
       || (entry.unavailableReason !== undefined && typeof entry.unavailableReason !== 'string')) return fail();
     return { operation: entry.operation, status: entry.status as NativeBatchCapability['status'], available: entry.available,
-      ...(entry.unavailableReason === undefined ? {} : { unavailableReason: entry.unavailableReason as string }) };
+      ...(entry.unavailableReason === undefined ? {} : { unavailableReason: entry.unavailableReason }) };
   });
 }
 
@@ -1195,8 +1192,8 @@ export function parseCompiledGroups(json: unknown): ReadonlyArray<CompiledGroupV
       addressable: value.addressable !== false,
       ...(value.addedAt === undefined ? {} : { addedAt: value.addedAt }),
       ...(typeof value.releaseSlug === 'string' ? { releaseSlug: value.releaseSlug } : {}),
-      ...(value.available === undefined ? {} : { available: value.available as boolean }),
-      ...(value.gatewayStatus === undefined ? {} : { gatewayStatus: value.gatewayStatus as CompiledGatewayStatus }),
+      ...(value.available === undefined ? {} : { available: value.available }),
+      ...(value.gatewayStatus === undefined ? {} : { gatewayStatus: value.gatewayStatus }),
       ...(value.nativeBatch === undefined ? {} : { nativeBatch: parseNativeBatchCapabilities(value.nativeBatch) }),
     };
   });
@@ -1322,8 +1319,8 @@ export function parseCompiledModelGroupInventory(json: unknown): ReadonlyArray<C
         return {
           clientDialectId: text(dialect.clientDialectId),
           available: dialect.available,
-          ...(dialect.gatewayStatus === undefined ? {} : { gatewayStatus: dialect.gatewayStatus as CompiledGatewayStatus }),
-          ...(dialect.unboundCandidateGroupIds === undefined ? {} : { unboundCandidateGroupIds: dialect.unboundCandidateGroupIds as string[] }),
+          ...(dialect.gatewayStatus === undefined ? {} : { gatewayStatus: dialect.gatewayStatus }),
+          ...(dialect.unboundCandidateGroupIds === undefined ? {} : { unboundCandidateGroupIds: dialect.unboundCandidateGroupIds }),
           ...(dialect.nativeBatch === undefined ? {} : { nativeBatch: parseNativeBatchCapabilities(dialect.nativeBatch) }),
           ...(typeof dialect.unavailableReason === 'string' ? { unavailableReason: dialect.unavailableReason } : {}),
           ...(dialect.readiness === undefined ? {} : { readiness: parseModelGroupReadiness(dialect.readiness, fail) }),
@@ -1490,7 +1487,7 @@ export interface CustomMemberStatus {
 function parseCustomMemberStatus(value: unknown, fail: () => never): CustomMemberStatus {
   if (!isObject(value) || typeof value.position !== 'number' || typeof value.customModel !== 'string' || typeof value.available !== 'boolean'
     || (value.reason !== undefined && typeof value.reason !== 'string')) return fail();
-  return { position: value.position, customModel: value.customModel, available: value.available, ...(value.reason === undefined ? {} : { reason: value.reason as string }) };
+  return { position: value.position, customModel: value.customModel, available: value.available, ...(value.reason === undefined ? {} : { reason: value.reason }) };
 }
 
 export interface CompiledAddressesView {
@@ -1513,7 +1510,7 @@ export function parseCompiledAddresses(json: unknown): CompiledAddressesView {
   const optionalString = (value: unknown) => (value === null || typeof value === 'string' ? value : fail());
   if (!isObject(json) || !Array.isArray(json.sources) || !isObject(json.intent) || !Array.isArray(json.addresses) ||
     !Array.isArray(json.problems)) throw new ClientError(shape);
-  const intent = json.intent as Record<string, unknown>;
+  const intent = json.intent;
   if (!isObject(intent.sourceEdits) || !isObject(intent.addresses)) fail();
   const sources = (json.sources as unknown[]).map((value): CompiledAddressSource => {
     if (!isObject(value) || typeof value.groupId !== 'string' || typeof value.publicModelId !== 'string' ||
@@ -1543,7 +1540,7 @@ export function parseCompiledAddresses(json: unknown): CompiledAddressesView {
       return [address, {
         target,
         ...(modelGroupId === undefined ? {} : { modelGroupId }),
-        replaces: optionalString(entry.replaces) as string | null,
+        replaces: optionalString(entry.replaces),
         ...(typeof entry.listed === 'boolean' ? { listed: entry.listed } : {}),
       }];
     }))];
@@ -1554,7 +1551,7 @@ export function parseCompiledAddresses(json: unknown): CompiledAddressesView {
     const row = value as Record<string, unknown>;
     return {
       clientDialectId: row.clientDialectId as string, address: row.address as string, groupId: row.groupId as string,
-      reviewedHolder: optionalString(row.reviewedHolder) as string | null, sourceGroupId: optionalString(row.sourceGroupId) as string | null,
+      reviewedHolder: optionalString(row.reviewedHolder), sourceGroupId: optionalString(row.sourceGroupId),
       ...(typeof row.modelGroupId === 'string' ? { modelGroupId: row.modelGroupId } : {}),
       origin: row.origin as CompiledAddressOrigin, ...(typeof row.listed === 'boolean' ? { listed: row.listed } : {}),
     };
@@ -1829,11 +1826,11 @@ export interface ModelGroupReadiness {
 
 function parseModelGroupReadiness(value: unknown, fail: () => never): ModelGroupReadiness {
   if (!isObject(value) || !Array.isArray(value.candidates) || (value.pick !== undefined && typeof value.pick !== 'string')) return fail();
-  return { ...(value.pick === undefined ? {} : { pick: value.pick as string }), candidates: value.candidates.map((candidate: unknown) => {
+  return { ...(value.pick === undefined ? {} : { pick: value.pick }), candidates: value.candidates.map((candidate: unknown) => {
     if (!isObject(candidate) || typeof candidate.modelId !== 'string' || typeof candidate.groupId !== 'string' || typeof candidate.available !== 'boolean'
       || (candidate.reason !== undefined && typeof candidate.reason !== 'string')) return fail();
     return { modelId: candidate.modelId, groupId: candidate.groupId, available: candidate.available,
-      ...(candidate.reason === undefined ? {} : { reason: candidate.reason as string }) };
+      ...(candidate.reason === undefined ? {} : { reason: candidate.reason }) };
   }) };
 }
 
@@ -1889,7 +1886,7 @@ export function parseModelGroupPreview(json: unknown): ModelGroupPreview {
         permittedProviders: strings(member.permittedProviders),
         ...(member.rankingPrice === undefined ? {} : { rankingPrice: typeof member.rankingPrice === 'number' && Number.isFinite(member.rankingPrice) ? member.rankingPrice : fail() }),
         sourceGroupIds: member.sourceGroupIds as Record<string, string>,
-        ...(member.rankingVariantId === undefined ? {} : { rankingVariantId: member.rankingVariantId as string }),
+        ...(member.rankingVariantId === undefined ? {} : { rankingVariantId: member.rankingVariantId }),
         rankingVariants: member.rankingVariants.map((variant: unknown): RankingVariant => {
           if (!isObject(variant) || typeof variant.variantId !== 'string' || typeof variant.reasoning !== 'boolean'
             || (variant.effort !== null && typeof variant.effort !== 'string')) return fail();
@@ -1900,7 +1897,7 @@ export function parseModelGroupPreview(json: unknown): ModelGroupPreview {
           if (time !== null && (!isObject(time) || typeof time.seconds !== 'number' || !Number.isFinite(time.seconds))) return fail();
           return {
             variantId: variant.variantId,
-            effort: variant.effort as string | null,
+            effort: variant.effort,
             reasoning: variant.reasoning,
             intelligenceIndex: index === null ? null : { value: index.value as number, estimated: index.estimated as boolean },
             costPerTask: cost === null ? null : { usd: cost.usd as string },
@@ -2139,7 +2136,7 @@ export function parseCompiledCapabilities(json: unknown): CompiledCapabilities {
   const stringList = (name: string): ReadonlyArray<string> => {
     const value = json[name];
     if (!Array.isArray(value) || !value.every((entry) => typeof entry === 'string')) throw new ClientError(shape);
-    return value as string[];
+    return value;
   };
   const strategies = json.modelGroupStrategies;
   if (!Array.isArray(strategies)) throw new ClientError(shape);
@@ -2189,6 +2186,9 @@ export interface CustomModelForm {
   readonly upstreamModelId: string;
   readonly protocol: string;
   readonly messages?: { readonly apiVersion: string; readonly maxOutputTokens: string };
+  /** Fixed headers as typed: one `Name: value` per line. */
+  readonly headers?: string;
+  readonly sessionHeader?: string;
   readonly credentialSource: '' | 'environment' | 'custody' | 'provider' | 'pool';
   readonly credentialName: string;
   readonly price?: CustomModelDeclaredPrice;
@@ -2235,9 +2235,15 @@ export interface CustomModelProviderChoice {
   readonly label: string;
   /** The APIs a model added from this provider can use; empty when it can use none. */
   readonly protocols: ReadonlyArray<ProviderHostedModelProtocol>;
+  readonly defaultProtocol?: ProviderHostedModelProtocol;
   readonly workspaceDependent: boolean;
   /** Why no model can be added from this provider now. */
   readonly unavailableReason?: string;
+}
+
+export function providerModelProtocol(choice: CustomModelProviderChoice | undefined, selected: ProviderHostedModelProtocol | ''): ProviderHostedModelProtocol | '' {
+  if (choice?.protocols.length === 1) return choice.protocols[0]!;
+  return selected || choice?.defaultProtocol || '';
 }
 
 export function customModelProvidersRequest(workspaceId?: string): RequestSpec {
@@ -2249,10 +2255,12 @@ export function parseCustomModelProviders(value: unknown): readonly CustomModelP
   return value.providers.map((choice) => {
     if (!isObject(choice) || typeof choice.providerId !== 'string' || typeof choice.label !== 'string'
       || !Array.isArray(choice.protocols) || !choice.protocols.every(isProviderHostedModelProtocol) || typeof choice.workspaceDependent !== 'boolean'
+      || (choice.defaultProtocol !== undefined && (!isProviderHostedModelProtocol(choice.defaultProtocol) || !choice.protocols.includes(choice.defaultProtocol)))
       || (choice.unavailableReason !== undefined && typeof choice.unavailableReason !== 'string')) {
       throw new ClientError('unexpected custom model provider choice');
     }
-    return { providerId: choice.providerId, label: choice.label, protocols: choice.protocols as ProviderHostedModelProtocol[], workspaceDependent: choice.workspaceDependent,
+    return { providerId: choice.providerId, label: choice.label, protocols: choice.protocols, workspaceDependent: choice.workspaceDependent,
+      ...(choice.defaultProtocol === undefined ? {} : { defaultProtocol: choice.defaultProtocol }),
       ...(choice.unavailableReason === undefined ? {} : { unavailableReason: choice.unavailableReason }) };
   });
 }
@@ -2287,6 +2295,20 @@ export function customModelStatusRequest(): RequestSpec {
   return get('/v1/compiled/custom-models');
 }
 
+/** One `Name: value` per line; the gateway judges the names and values. */
+function customModelHeaders(text: string): Record<string, string> {
+  const headers = new Map<string, string>();
+  for (const line of text.split('\n').map((entry) => entry.trim()).filter((entry) => entry !== '')) {
+    const colon = line.indexOf(':');
+    const name = line.slice(0, Math.max(colon, 0)).trim().toLowerCase();
+    const value = line.slice(colon + 1).trim();
+    if (name === '' || value === '') throw new ClientError('write each header as Name: value, one per line');
+    if (headers.has(name)) throw new ClientError(`the header ${name} is listed twice`);
+    headers.set(name, value);
+  }
+  return Object.fromEntries(headers);
+}
+
 function serverModelDeclaration(form: CustomModelForm, credentialPrefix: string): Record<string, unknown> {
   const name = form.credentialName.trim();
   if ((form.credentialSource === 'environment' || form.credentialSource === 'custody') && !name.startsWith(credentialPrefix)) {
@@ -2302,12 +2324,16 @@ function serverModelDeclaration(form: CustomModelForm, credentialPrefix: string)
     }
     messages = { apiVersion: required(form.messages.apiVersion, 'installed Messages API version'), maxOutputTokens };
   } else if (form.messages !== undefined) throw new ClientError('Messages profile requires the Messages protocol');
+  const headers = customModelHeaders(form.headers ?? '');
+  const sessionHeader = form.sessionHeader?.trim() ?? '';
   return {
     publicModelId: required(form.publicModelId, 'public model id'),
     baseUrl: required(form.baseUrl, 'base URL'),
     upstreamModelId: required(form.upstreamModelId, 'upstream model id'),
     protocol: form.protocol,
     ...(messages === undefined ? {} : { messages }),
+    ...(Object.keys(headers).length === 0 ? {} : { headers }),
+    ...(sessionHeader === '' ? {} : { sessionHeader }),
     ...(form.price === undefined ? {} : { price: 'free' in form.price ? { free: true } : ratesBody(form.price) }),
     ...(form.credentialSource === '' ? {} : { credential: { [form.credentialSource]: required(name,
       form.credentialSource === 'provider' ? 'provider' : form.credentialSource === 'pool' ? 'pool ID' : 'credential name') } }),
@@ -2333,7 +2359,7 @@ export interface ProviderModelForm {
   readonly publicModelId: string;
   readonly provider: string;
   readonly upstreamModelId: string;
-  /** The API it is served on; empty lets the gateway use the provider's only one. */
+  /** The API it is served on; empty lets the gateway choose the default. */
   readonly protocol: string;
   readonly inputs: ReadonlyArray<CustomModelInput>;
   readonly price?: CustomModelDeclaredPrice;
@@ -2361,7 +2387,7 @@ export function addProviderModelRequest(form: ProviderModelForm): RequestSpec {
 /** Replace a model added from a provider; it keeps serving, as it needs no test. */
 export function replaceProviderModelRequest(form: ProviderModelForm, existing: Pick<CustomModelRow, 'revision' | 'protocol' | 'messages' | 'price'>): RequestSpec {
   if (existing.price !== undefined && form.price === undefined) throw new ClientError('choose input and output rates or mark the model free');
-  const maxOutputTokens = form.protocol === 'anthropic.messages' && existing.protocol === form.protocol ? existing.messages?.maxOutputTokens : undefined;
+  const maxOutputTokens = existing.protocol === 'anthropic.messages' && (form.protocol === existing.protocol || form.protocol === '') ? existing.messages?.maxOutputTokens : undefined;
   return { url: `/control/compiled/custom-models/${encodeURIComponent(required(form.publicModelId, 'gateway model ID'))}${customModelMemberSearch(form.provider)}`, method: 'PUT', headers: JSON_HEADERS,
     body: JSON.stringify({ revision: required(existing.revision ?? '', 'declaration revision'), declaration: {
       ...providerModelDeclaration(form), ...(maxOutputTokens === undefined ? {} : { messages: { maxOutputTokens } }),
@@ -2423,6 +2449,7 @@ export const qualificationFailures = ['missing_credential', 'upstream_auth', 'up
 export const qualificationChecks = ['history', 'streaming', 'function_call', 'function_result'] as const;
 
 export interface CustomModelRow {
+  readonly implicitProtocol?: boolean;
   readonly publicModelId: string;
   /** The catalogue provider it was added from; absent for a model on your own server. */
   readonly provider?: string;
@@ -2435,6 +2462,9 @@ export interface CustomModelRow {
   readonly upstreamModelId: string;
   readonly protocol?: ProviderHostedModelProtocol;
   readonly messages?: { readonly apiVersion: string; readonly maxOutputTokens: number };
+  /** Fixed headers and the session header a model on your own server is sent, which an edit re-enters. */
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly sessionHeader?: string;
   readonly revision?: string;
   readonly price?: CustomModelDeclaredPrice;
   readonly qualificationEstimateUsd?: string;
@@ -2527,9 +2557,12 @@ export function parseCustomModels(declarations: unknown, status: unknown): Reado
       origin,
       upstreamModelId: value.upstreamModelId,
       protocol: value.protocol,
+      ...(value.implicitProtocol === true ? { implicitProtocol: true } : {}),
       ...(value.protocol === 'anthropic.messages' && isObject(value.messages) && typeof value.messages.apiVersion === 'string'
         && typeof value.messages.maxOutputTokens === 'number' && Number.isSafeInteger(value.messages.maxOutputTokens) && value.messages.maxOutputTokens > 0
         ? { messages: { apiVersion: value.messages.apiVersion, maxOutputTokens: value.messages.maxOutputTokens } } : {}),
+      ...(isObject(value.headers) ? { headers: Object.fromEntries(Object.entries(value.headers).filter((header): header is [string, string] => typeof header[1] === 'string')) } : {}),
+      ...(typeof value.sessionHeader === 'string' ? { sessionHeader: value.sessionHeader } : {}),
       ...(typeof value.revision === 'string' ? { revision: value.revision } : {}),
       ...(price === undefined ? {} : { price }),
       ...(typeof value.qualificationEstimateUsd === 'string' ? { qualificationEstimateUsd: value.qualificationEstimateUsd } : {}),
@@ -3513,14 +3546,14 @@ export function parseStoreStatus(json: unknown): StoreStatus {
       maxBytes: numOrNull(retention.maxBytes),
       maxTraces: numOrNull(retention.maxTraces),
       lastPrunedAt: strOrNull(retention.lastPrunedAt),
-    } as RetentionStatus,
+    },
     ingest: {
       queueDepth: num(ingest.queueDepth, 0),
       queueCapacity: num(ingest.queueCapacity, 0),
       droppedEvents: num(ingest.droppedEvents, 0),
       degraded: ingest.degraded === true,
       lastErrorAt: strOrNull(ingest.lastErrorAt),
-    } as IngestHealth,
+    },
   };
 }
 
@@ -3821,8 +3854,8 @@ export function formatCostTotal(usd: number, unpricedCalls: number | undefined):
 
 // --- display formatters (pure, unit-tested) ---------------------------------
 //
-// Ported from the console's number/date helpers. Deterministic (UTC dates, no
-// locale) so they are pinned by unit tests and render identically everywhere.
+// Deterministic (UTC dates, no locale) so they are pinned by unit tests and
+// render identically everywhere.
 
 // Whole number with thousands separators: 1234 -> "1,234".
 export function formatNumber(n: number): string {
@@ -3912,7 +3945,7 @@ function oneDecimal(x: number): string {
 
 // --- control events (/control/v1/*) request builders ------------------------
 //
-// The audit/operational journal read API (OBS0 contract). SEPARATE plane
+// The audit/operational journal read API. SEPARATE plane
 // from /observability/v1 — never inference traces. Master-key gated like the
 // rest of /control. Filters are AND-combined; the opaque `(journalId, sequence)`
 // keyset cursor is echoed verbatim. Empty/undefined filters are omitted.
@@ -3956,9 +3989,7 @@ export function controlEventDetailRequest(eventId: string): RequestSpec {
 }
 
 // GET /control/v1/status — journal mode/health, retained range, queue depth,
-// mutation readiness. The typed response DTO is pinned by OBS0 (#16); the parser
-// (`parseControlStatus`) is added once that type lands, but the request builder
-// is stable now.
+// mutation readiness.
 export function controlStatusRequest(): RequestSpec {
   return get('/control/v1/status');
 }
@@ -4040,7 +4071,7 @@ export function parseControlEvent(value: unknown): ControlEvent {
     ...(isObject(o.revisions) ? { revisions: parseControlRevisions(o.revisions) } : {}),
     // `data` is a strict, secret-free allowlist at the producer; pass it through
     // verbatim (coerced to an object) so the Raw tab is faithful.
-    data: (isObject(o.data) ? o.data : {}) as ControlEvent['data'],
+    data: (isObject(o.data) ? o.data : {}),
   };
 }
 

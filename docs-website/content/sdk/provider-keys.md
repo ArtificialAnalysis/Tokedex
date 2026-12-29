@@ -111,6 +111,16 @@ The Router reads a variable when a call needs it, so a key you set after creatin
 
 A model that more than one provider runs needs a key for at least one of them; set keys for two or more when you depend on it, so the Router has another provider to move to when one fails. The Router reads Google's key from `GEMINI_API_KEY` only. Your own model servers take their key in the custom model's [[apiKey|api_key]]; see [Custom models](/sdk/custom-models).
 
+Use `stepfun/step-5` for Step 5 and `stepfun/step-5-preview` for the preview. Both use `STEPFUN_API_KEY`. Leave the reasoning effort unset for Step 5.
+
+Use `moonshotai/kimi-k3.1-pro` for standard service on Wafer or Databricks. Wafer defaults to `high` and Databricks defaults to `max`. Set `max` explicitly for the same effort on both. For Databricks Fast or Amazon Bedrock, use `moonshotai/kimi-k3.1-pro-highspeed`. Fallback stays within the address you choose.
+
+To use `qwen/qwen4-35b-a3b` on CoreWeave, set `COREWEAVE_API_KEY`. Leave the effort unset for `xhigh` or choose `none` to turn reasoning off. Choose another provider if you need a different reasoning level.
+
+For `z-ai/glm-5.4` on Amazon Bedrock, Mistral, Nebius or Multiverse Computing, choose `low`, `high` or `max`. The default is `max`. Bedrock requires an eligible account. Use your AWS region and a key pair for signed requests. On Mistral, put instructions in a leading system message.
+
+To use `deepseek/deepseek-v4.1-flash-1214-fast`, set `TOGETHERAI_API_KEY` or `BASETEN_API_KEY`. With both keys, the Router tries Together first and can fall back to Baseten. Omit the thinking setting to see reasoning from either provider. For the lowest supported reasoning effort, choose `low`.
+
 ## Pass keys in code
 
 ```ts tab=keys-credentials

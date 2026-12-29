@@ -16,8 +16,6 @@ from tokedex.core.ir import FidelityError
         ("empty-signature", "$.input[1].providerState", "Google thought-signature replay"),
         ("malformed", "$.input[1].arguments", "malformed/non-finite function arguments"),
         ("non-object", "$.input[1].arguments", "non-object function arguments"),
-        ("named-user", "$.input[0]", "named user message"),
-        ("named-assistant", "$.input[0]", "named assistant message"),
     ],
 )
 def test_google_history_controls(policy: str, case: str, path: str, feature: str) -> None:
@@ -35,13 +33,8 @@ def test_google_history_controls(policy: str, case: str, path: str, feature: str
         call["providerState"] = [
             {"type": "google.thought_signature", "signature": "", "encoding": "base64"}
         ]
-    elif case in {"malformed", "non-object"}:
-        call["arguments"] = "{" if case == "malformed" else "[]"
     else:
-        message["role"] = case.removeprefix("named-")
-        message["name"] = "fixture-name"
-        if message["role"] == "assistant":
-            message["assistantMessageId"] = "assistant-named"
+        call["arguments"] = "{" if case == "malformed" else "[]"
     with pytest.raises(FidelityError) as caught:
         encode_request(
             {"model": "fixture-model", "input": [message, call]},

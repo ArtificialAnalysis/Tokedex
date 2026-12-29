@@ -1,5 +1,9 @@
 pub mod base64;
 pub mod errors;
+pub(crate) mod inert_fields;
 pub mod json;
 pub mod sse;
+pub mod termination;
 pub mod tool_call_signature;
+pub(crate) mod unknown_event;
+pub mod unknown_members;

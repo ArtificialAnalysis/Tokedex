@@ -18,33 +18,24 @@ import {
   type ProviderProfile,
   type SensitiveReference,
 } from "@tokedex/core/ir";
-import {
-  createChatSdkStreamProjector,
-  decodeChatSdkRequest,
-  encodeChatSdkResponse,
-  encodeReplayableChatSdkResponse,
-} from "./openai-chat/canonical.js";
-import {
-  analyzeOpenAiChatRequest,
-  createOpenAiChatStreamDecoder,
-  decodeOpenAiChatResponse,
-  encodeOpenAiChatRequest as encodeOpenAiChatRequestCanonical,
-  OPENAI_CHAT_PROFILE,
-} from "./openai-chat/provider-canonical.js";
-import {
-  analyzeResponsesRequest,
-  createResponsesStreamDecoder,
-  decodeResponsesEvent,
-  encodeResponsesRequest as encodeResponsesRequestCanonical,
-  OPENAI_RESPONSES_PROFILE,
-} from "./responses/canonical.js";
-import {
-  ANTHROPIC_MESSAGES_PROFILE,
-  analyzeAnthropicRequest as analyzeAnthropicRequestCanonical,
-  createAnthropicStreamDecoder,
-  decodeAnthropicResponse,
-  encodeAnthropicRequest as encodeAnthropicRequestCanonical,
-} from "./anthropic/canonical.js";
+import { createChatSdkStreamProjector } from './openai-chat/sdk/stream-projector.js';
+import { decodeChatSdkRequest } from './openai-chat/sdk/decode-request.js';
+import { encodeChatSdkResponse, encodeReplayableChatSdkResponse } from './openai-chat/sdk/encode-response.js';
+import { analyzeOpenAiChatRequest } from './openai-chat/provider/analyze-request.js';
+import { createOpenAiChatStreamDecoder } from './openai-chat/provider/stream-decoder.js';
+import { decodeOpenAiChatResponse } from './openai-chat/provider/decode-response.js';
+import { encodeOpenAiChatRequest as encodeOpenAiChatRequestCanonical } from './openai-chat/provider/encode-request.js';
+import { OPENAI_CHAT_PROFILE } from './openai-chat/provider/profile.js';
+import { analyzeResponsesRequest } from './responses/provider/analyze-request.js';
+import { createResponsesStreamDecoder } from './responses/provider/stream-decoder.js';
+import { decodeResponsesEvent } from './responses/provider/decode-event.js';
+import { encodeResponsesRequest as encodeResponsesRequestCanonical } from './responses/provider/encode-request.js';
+import { OPENAI_RESPONSES_PROFILE } from './responses/provider/profile.js';
+import { ANTHROPIC_MESSAGES_PROFILE } from './anthropic/provider/profile.js';
+import { analyzeAnthropicRequest as analyzeAnthropicRequestCanonical } from './anthropic/provider/analyze-request.js';
+import { createAnthropicStreamDecoder } from './anthropic/provider/stream-decoder.js';
+import { decodeAnthropicResponse } from './anthropic/provider/decode-response.js';
+import { encodeAnthropicRequest as encodeAnthropicRequestCanonical } from './anthropic/provider/encode-request.js';
 import type { AnthropicMessagesWire } from "./anthropic/messages-wire.js";
 import { messagesWireForModel, reviewedMessagesWire } from "./anthropic/messages-wire.fixtures.js";
 import {
@@ -53,14 +44,12 @@ import {
   REVIEWED_ANTHROPIC_MODEL_ALIASES,
 } from "./anthropic/reviewed-anthropic-facts.generated.js";
 import { decodeRequest as decodeAnthropicPublicRequest } from "./anthropic/decode-request.js";
-import {
-  analyzeGeminiRequest,
-  createGeminiStreamDecoder,
-  decodeGeminiResponse,
-  encodeGeminiRequest as encodeGeminiRequestCanonical,
-  type GeminiRequestOptions,
-  GEMINI_PROFILE,
-} from "./google/canonical.js";
+import { analyzeGeminiRequest } from './google/provider/analyze-request.js';
+import { createGeminiStreamDecoder } from './google/provider/stream-decoder.js';
+import { decodeGeminiResponse } from './google/provider/decode-response.js';
+import { encodeGeminiRequest as encodeGeminiRequestCanonical } from './google/provider/encode-request.js';
+import type { GeminiRequestOptions } from './google/provider/request-options.js';
+import { GEMINI_PROFILE } from './google/provider/profile.js';
 
 const target = "https://provider.test/v1/generate";
 
@@ -94,7 +83,7 @@ describe('SDK assistant replay projection', () => {
     const chat = encodeReplayableChatSdkResponse(result);
     assert.equal(chat.assistant?.replay?.items[0]?.type, 'message');
     assert.equal(chat.assistant?.replay?.items[1]?.type, 'function_call');
-    const decoded = decodeChatSdkRequest({ model: 'gemini-test', messages: [chat.assistant!] });
+    const decoded = decodeChatSdkRequest({ model: 'gemini-test', messages: [chat.assistant] });
     assert.deepEqual(decoded.input, chat.assistant?.replay?.items);
   });
 
@@ -126,7 +115,7 @@ describe('SDK assistant replay projection', () => {
     };
     const chat = encodeReplayableChatSdkResponse(result);
     assert.equal(chat.assistant?.reasoning, 'summary');
-    assert.deepEqual(decodeChatSdkRequest({ model: 'gpt-test', messages: [chat.assistant!] }).input, chat.assistant?.replay?.items);
+    assert.deepEqual(decodeChatSdkRequest({ model: 'gpt-test', messages: [chat.assistant] }).input, chat.assistant?.replay?.items);
   });
 
   it('uses content-or-summary per ordered reasoning item for the replay convenience view', () => {
@@ -145,7 +134,7 @@ describe('SDK assistant replay projection', () => {
     };
     const chat = encodeReplayableChatSdkResponse(result);
     assert.equal(chat.assistant?.reasoning, 'contentsummarykept');
-    assert.deepEqual(decodeChatSdkRequest({ model: 'gpt-test', messages: [chat.assistant!] }).input, chat.assistant?.replay?.items);
+    assert.deepEqual(decodeChatSdkRequest({ model: 'gpt-test', messages: [chat.assistant] }).input, chat.assistant?.replay?.items);
   });
 
   it('attaches the same content-or-summary replay turn at a replayable stream terminal', () => {
@@ -161,7 +150,7 @@ describe('SDK assistant replay projection', () => {
     projector.project(wrap({ type: 'response.created', sequenceNumber: 0, responseId: response.id, response: { ...response, status: 'in_progress', output: [] } }));
     const terminal = projector.project(wrap({ type: 'response.completed', sequenceNumber: 1, responseId: response.id, response }))[0];
     assert.equal(terminal?.assistant?.reasoning, 'content');
-    assert.deepEqual(decodeChatSdkRequest({ model: 'gpt-test', messages: [terminal!.assistant!] }).input, terminal?.assistant?.replay?.items);
+    assert.deepEqual(decodeChatSdkRequest({ model: 'gpt-test', messages: [terminal.assistant] }).input, terminal?.assistant?.replay?.items);
   });
 
   it('admits signed output text in both SDK stream projectors and carries the signature only in canonical replay', () => {
@@ -1904,13 +1893,9 @@ describe("Anthropic canonical codec", () => {
     assert.deepEqual(refusal({ effort: "none", mode: "adaptive" }), [{ path: "$.reasoning.mode", feature: "adaptive thinking with reasoning effort none" }]);
     assert.deepEqual(refusal({ effort: "none", mode: "manual", budgetTokens: 1024 }), [{ path: "$.reasoning.mode", feature: "manual thinking with reasoning effort none" }]);
     assert.deepEqual(refusal({ effort: "none", budgetTokens: 1024 }), [{ path: "$.reasoning.budgetTokens", feature: "a thinking budget with reasoning effort none" }]);
-    for (const namespace of ["anthropic.messages", "openai.responses"]) {
-      assert.deepEqual(
-        refusal({ effort: "none", extensions: { [namespace]: { thinking: { type: "enabled", budget_tokens: 1024 } } } }),
-        [{ path: "$.reasoning.extensions", feature: "a reasoning extension with reasoning effort none" }],
-        namespace,
-      );
-    }
+    const extended = (namespace: string) => refusal({ effort: "none", extensions: { [namespace]: { thinking: { type: "enabled", budget_tokens: 1024 } } } });
+    assert.deepEqual(extended("anthropic.messages"), [{ path: "$.reasoning.extensions", feature: "a reasoning extension with reasoning effort none" }]);
+    assert.deepEqual(extended("openai.responses"), [{ path: "$.reasoning.extensions.openai.responses.thinking", feature: "raw Responses field thinking" }]);
     assert.deepEqual(refusal({ effort: "none", display: "omitted" }), [{ path: "$.reasoning.display", feature: "Anthropic thinking display without a thinking mode" }]);
   });
 

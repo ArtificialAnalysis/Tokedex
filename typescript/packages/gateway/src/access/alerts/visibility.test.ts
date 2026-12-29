@@ -81,15 +81,15 @@ describe('spend alerts: who sees which alert', () => {
     await budget('org', { kind: 'org' });
     await budget('search', { kind: 'workspace', id: nw.search });
     await budget('support', { kind: 'workspace', id: nw.support });
-    await budget('danKey', { kind: 'key', id: keys['dan']! });
-    await budget('graceKey', { kind: 'key', id: keys['grace']! });
-    await budget('supportBotKey', { kind: 'key', id: keys['supportBot']! });
+    await budget('danKey', { kind: 'key', id: keys['dan'] });
+    await budget('graceKey', { kind: 'key', id: keys['grace'] });
+    await budget('supportBotKey', { kind: 'key', id: keys['supportBot'] });
     await budget('perKey', { kind: 'each', member: 'key' }, 'week');
     await budget('perSupportKey', { kind: 'each', member: 'key', within: { kind: 'workspace', id: nw.support } }, 'day');
-    spend(keys['dan']!, nw.search, DAN);
-    spend(keys['grace']!, nw.search, GRACE);
-    spend(keys['searchBot']!, nw.search, null);
-    spend(keys['supportBot']!, nw.support, null);
+    spend(keys['dan'], nw.search, DAN);
+    spend(keys['grace'], nw.search, GRACE);
+    spend(keys['searchBot'], nw.search, null);
+    spend(keys['supportBot'], nw.support, null);
     await h.runtime.limits.ledger.flush();
     const raised = await h.plane.alerts.evaluateNow();
     // Three workspace or org budgets, three keys' own, a default per key, and Support's default for its key.

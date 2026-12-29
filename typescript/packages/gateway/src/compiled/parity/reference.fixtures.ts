@@ -11,8 +11,8 @@ import {
 import { buildCorpus } from './corpus.fixtures.js';
 import { runReference, runTypescriptReference, startParityGateway, stepRequest, type ReferenceRun } from './gateway.fixtures.js';
 
-export const corpus = buildCorpus();
-/** Each case's file text by id: what the reference writes, and what the manifest pins. */
+export const corpus = await buildCorpus();
+/** Each case's file text by id: what the reference writes, and what each golden's `caseDigest` pins. */
 export const caseFiles = new Map(corpus.cases.map((kase) => [kase.id, canonicalJson(kase)]));
 
 export const REGENERATE = 'pnpm -C typescript exec vitest run --update --project parity:gateway';
@@ -41,6 +41,16 @@ function checkReference(kase: ParityCase, run: ReferenceRun): void {
     const body = run.upstream[0]?.body as JsonObject;
     for (const [key, value] of Object.entries(expected.upstreamBody as JsonObject)) expect(body[key], `upstream ${key}`).toEqual(value);
   }
+}
+
+/**
+ * A golden's text with the served configuration's own digests named rather
+ * than spelled. Every catalogue change moves them, and nothing else in a
+ * golden. A digest that is not the served configuration's keeps its value, so
+ * the golden still says the gateway reports the configuration it serves.
+ */
+function withoutConfigurationDigests(golden: string, { revision, contentDigest }: { readonly revision: string; readonly contentDigest: string }): string {
+  return golden.replaceAll(`"${revision}"`, '"$configuration-revision"').replaceAll(`"${contentDigest}"`, '"$configuration-content-digest"');
 }
 
 /** The start of the name of each reference test file that runs one driver file's cases. */
@@ -74,8 +84,8 @@ export function describeReferenceCases(testFileUrl: string): void {
         try {
           checkReference(kase, run);
           await corpus.referenceChecks.get(kase.id)?.(run);
-          const golden = { ...run.golden, caseDigest: sha256(caseText) };
-          await expect(canonicalJson(golden)).toMatchFileSnapshot(goldenPath(kase.id));
+          const golden = canonicalJson({ ...run.golden, caseDigest: sha256(caseText) });
+          await expect(withoutConfigurationDigests(golden, authority)).toMatchFileSnapshot(goldenPath(kase.id));
         } catch (error) {
           if (error instanceof Error) {
             error.message += `\n\nIf the catalogue or the case definition changed, regenerate the corpus: ${REGENERATE}`;

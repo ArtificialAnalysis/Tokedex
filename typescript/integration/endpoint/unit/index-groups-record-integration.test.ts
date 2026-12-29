@@ -540,7 +540,7 @@ test("named index approval refuses changed bindings, scenarios and scope; unrela
     { ...scope, bindings: binding },
     { ...scope, cells: [...oldCells, ...scope.cells] },
     { ...scope, cells: [...completedCurlCells, ...scope.cells] },
-    { ...scope, cells: scope.cells.slice(0, 1) },
+    { ...scope, cells: [] },
     {
       ...scope,
       requestBudgets: {
@@ -699,7 +699,7 @@ test("named dynamic-body reservations refuse provider/global overspend, bad requ
     "wrong-post-tool-key",
     "failed-forward",
   ] as const) {
-    const cell = scope.cells.find((cell) => cell.client === "codex-cli")!;
+    const cell = scope.cells.find((cell) => cell.client === "stirrup-agent")!;
     const envelope = recordScopeEnvelope(scope).find(
       (entry) => entry.cellId === cell.id,
     )!;

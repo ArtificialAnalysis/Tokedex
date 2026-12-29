@@ -66,7 +66,7 @@ function manifest(entry: HostCase): AdapterManifest {
   return {
     ...installed, adapterId: entry.adapterId, trustedImplementationId: entry.host.implementationId,
     operations: [{ ...operation, authProfileId: entry.authProfileId, behaviorCeiling: BEHAVIORS }],
-  } as AdapterManifest;
+  };
 }
 
 const ENV: Readonly<Record<string, string>> = {

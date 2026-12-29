@@ -30,7 +30,7 @@ curl "$TOKEDEX_URL/v1/responses" \
 
 `"allowedModels": null` permits every reviewed model the key's workspace allows; supply a list of model ids to narrow its scope. A custom model needs its own step: an API key reaches it only when its list names it. You can also create an API key under **Workspaces** in the dashboard.
 
-Use a public model id returned by discovery. Credentials and per-dialect admission determine availability. The ranked routes are `aa/cheapest`, `aa/fastest`, and `aa/most-intelligent`. A real inference request may incur provider charges.
+Use a public model id returned by discovery. Credentials and per-dialect admission determine availability. The built-in routers, such as `aa/cheapest`, `aa/fastest` and `aa/most-intelligent`, are listed under [Built-in routers](https://tokedex.artificialanalysis.ai/gateway/router#built-in-routers). A real inference request may incur provider charges.
 
 ## Installing a release artifact
 

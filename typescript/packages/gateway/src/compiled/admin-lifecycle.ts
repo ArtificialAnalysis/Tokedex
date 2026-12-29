@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { GatewayError, isGatewayError } from '@tokedex/engine';
 import { providerHostedClientDialects } from '@tokedex/custom-models';
-import { contentDigest, type CompiledProviderConfiguration, type JsonValue } from '@tokedex/provider-configuration';
+import { contentDigest, privateCopy, type CompiledProviderConfiguration, type JsonValue } from '@tokedex/provider-configuration';
 import type { StoreState } from '../config/store-state.js';
 import { storeRevisionIdentity } from '../config/store-state.js';
 import {
@@ -12,9 +12,9 @@ import {
   previewAdminTransition,
   authoringDigest,
   emptyAdminIntent,
-  isCustomMember,
   type AdminConfiguration,
 } from './admin-configuration.js';
+import { isCustomMember } from './admin-intent.js';
 import { compileStoredAuthoring, type CompiledGatewayAuthoring } from './authoring.js';
 import { narrowOperatorDeclaration, publicModelIdKey, storedOperatorModelId } from './operator/declarations.js';
 import { checkAdminStrategyChanges } from './admin-model-groups.js';
@@ -42,8 +42,8 @@ function preparedEntry(installed: AdminInstalledAuthority, generated: ReturnType
   authority: PreparedAdminConfiguration['authority'], baseline: CompiledGatewayAuthoring = installed.authoring) {
   return {
     admit: installed.admit,
-    baseline: structuredClone(baseline),
-    prepared: { authority, ...structuredClone({ adminConfiguration: generated.adminConfiguration, compiledAuthoring: generated.compiledAuthoring }) },
+    ...privateCopy({ baseline }),
+    prepared: { authority, ...privateCopy({ adminConfiguration: generated.adminConfiguration, compiledAuthoring: generated.compiledAuthoring }) },
   };
 }
 
@@ -72,7 +72,7 @@ export function deriveAdmittedAdminConfiguration(
     generated,
     authority,
     copy(): Pick<StoreState, 'adminConfiguration' | 'compiledAuthoring'> {
-      const copied = structuredClone({ adminConfiguration: entry.prepared.adminConfiguration, compiledAuthoring: entry.prepared.compiledAuthoring });
+      const copied = privateCopy({ adminConfiguration: entry.prepared.adminConfiguration, compiledAuthoring: entry.prepared.compiledAuthoring });
       preparedConfigurations.set(copied.adminConfiguration, entry);
       return copied;
     },
@@ -94,7 +94,7 @@ export function preparedAdminConfiguration(state: Pick<StoreState, 'adminConfigu
   const prepared = preparedFor(state, installed);
   if (prepared === undefined) return undefined;
   const { authority, adminConfiguration, compiledAuthoring } = prepared;
-  return { authority, ...structuredClone({ adminConfiguration, compiledAuthoring }) };
+  return { authority, ...privateCopy({ adminConfiguration, compiledAuthoring }) };
 }
 
 /** The admitted authority of an owned preparation for these exact inputs, without copying the preparation. */
@@ -305,7 +305,7 @@ export function prepareAdminUpdate(
   aliases = state.adminConfiguration?.aliases,
 ) {
   verifyAdminState(state, installed);
-  const generated = createAdminConfiguration(installed.authoring, aliases!, state.adminConfiguration?.customModels, installed.memberRoots);
+  const generated = createAdminConfiguration(installed.authoring, aliases, state.adminConfiguration?.customModels, installed.memberRoots);
   installed.admit(generated.compiled);
   const candidate = { ...state, adminConfiguration: generated.adminConfiguration,
     compiledAuthoring: generated.compiledAuthoring, catalogueAuthoring: installed.authoring };

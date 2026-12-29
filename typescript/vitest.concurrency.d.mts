@@ -1,1 +1,1 @@
-export function testConcurrency(): number | undefined;
+export function testConcurrency(options?: { env?: Record<string, string | undefined>; cores?: number }): number | undefined;

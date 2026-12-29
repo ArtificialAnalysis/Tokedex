@@ -387,6 +387,8 @@ function isExpectedFidelityRejection(
       rule.clientLimitation !== undefined ||
       (rule.unservedOnly === true && !unserved(row, rule)) ||
       !matchesRule(row, rule, runtime, row.target_kind) ||
+      (rule.toolEchoRefusalAfter !== undefined &&
+        !refusedToolEcho(row, rule)) ||
       (rule.requireStatus !== false &&
         rejectionStatus(row) !== (rule.status ?? 400))
     ) {
@@ -482,6 +484,45 @@ function modelAnswers(row: DispositionRow) {
   return (row.proxy_answers ?? []).filter((answer) =>
     answer.path.startsWith("/v1/"),
   );
+}
+
+function refusedToolEcho(row: DispositionRow, rule: Readonly<FidelityRule>) {
+  const answers = modelAnswers(row);
+  const [first, result] = answers;
+  if (
+    row.provider_dispatched !== false ||
+    row.serving_deployment_answered !== true ||
+    row.proxy_model_requests !== 2 ||
+    answers.length !== 2 ||
+    row.replay_fallback?.length ||
+    first?.path !== "/v1/chat/completions" ||
+    first.status !== 200 ||
+    !first.completed ||
+    first.terminal !== "success" ||
+    first.route?.deployment !== rule.toolEchoRefusalAfter ||
+    first.route?.fidelity_policy !== "strict" ||
+    first.admitted_fidelity_policy !== "strict" ||
+    first.output?.tool_calls.join() !== "exec_command" ||
+    result?.path !== first.path ||
+    !result.strictChatToolEcho ||
+    !result.completed ||
+    result.route?.deployment ||
+    result.status !== 422 ||
+    row.proxy_error_status !== 422 ||
+    row.proxy_error_code !== "unsupported"
+  )
+    return false;
+  try {
+    const { error } = JSON.parse(result.error_body ?? "");
+    return (
+      error.code === "unsupported" &&
+      error.type === "invalid_request_error" &&
+      error.message ===
+        `request cannot be represented by this deployment without losing required state: ${rule.paths?.[0]}`
+    );
+  } catch {
+    return false;
+  }
 }
 
 /**

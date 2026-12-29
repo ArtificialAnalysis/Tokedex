@@ -27,7 +27,7 @@ function rotatingResolver(): { resolve: () => string; calls: () => number } {
  * the real OpenAI behaviour this whole layer exists for.
  */
 function echoingUnauthorized(seen: { key?: string | undefined }): typeof fetch {
-  return (async (_input: unknown, init?: RequestInit) => {
+  return async (_input: unknown, init?: RequestInit) => {
     const authorization = (init?.headers as Record<string, string> | undefined)?.Authorization;
     seen.key = authorization?.replace(/^Bearer /, '');
     return new Response(
@@ -40,7 +40,7 @@ function echoingUnauthorized(seen: { key?: string | undefined }): typeof fetch {
       }),
       { status: 401, headers: { 'Content-Type': 'application/json' } }
     );
-  }) as unknown as typeof fetch;
+  };
 }
 
 async function drain(iterable: AsyncIterable<ChatDelta>): Promise<unknown> {

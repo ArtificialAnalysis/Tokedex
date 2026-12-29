@@ -26,6 +26,12 @@ export interface AnthropicMessagesWire {
   readonly toolChoice?: 'ignored' | 'refused' | 'unsupported' | undefined;
   readonly parallelToolUse?: 'ignored' | undefined;
   readonly stopSequences?: 'ignored' | undefined;
+  /** Ignored, or no evidence either way (absent): the host takes a manual thinking budget, but only best effort sends it. */
+  readonly thinkingBudget?: 'ignored' | 'absent' | undefined;
+  /** The model takes a named output effort but does not honour it. */
+  readonly reasoningEffort?: 'ignored' | undefined;
+  /** The host bounds thinking by this field and ignores `budget_tokens`, so a budget is sent in both. */
+  readonly thinkingBudgetField?: 'extra_params.thinking_token_budget' | undefined;
   /**
    * Refused: the host refuses a thinking budget beside an output effort, so
    * best effort sends adaptive thinking at that effort and reports the
@@ -46,6 +52,13 @@ export function reviewedAnthropicModel(model: string): string {
 
 export function reviewedAnthropicMessagesWire(model: string, explicit?: AnthropicMessagesWire): AnthropicMessagesWire | undefined {
   return explicit ?? REVIEWED_ANTHROPIC_MESSAGES_WIRE.get(REVIEWED_ANTHROPIC_MODEL_ALIASES.get(model) ?? model);
+}
+
+/** A body whose thinking budget also reaches the field this host reads; a value the caller set there stands. */
+export function withThinkingBudgetField<T extends Readonly<Record<string, unknown>>>(body: T, wire: AnthropicMessagesWire | undefined): T {
+  const thinking = body['thinking'] as { readonly type?: unknown; readonly budget_tokens?: unknown } | null | undefined;
+  if (wire?.thinkingBudgetField === undefined || thinking?.type !== 'enabled' || typeof thinking.budget_tokens !== 'number') return body;
+  return { ...body, extra_params: { thinking_token_budget: thinking.budget_tokens, ...(body['extra_params'] as Record<string, unknown> | undefined) } };
 }
 
 // Without a record, a request that needs one of these decisions is refused

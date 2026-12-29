@@ -306,7 +306,7 @@ describe('SDK direct routes: canonical execution', () => {
     assert.equal(calls, 1);
   });
 
-  it('defaults to strict and retains best-effort degradation metadata on sync and stream execution', async () => {
+  it('refuses strict and discloses the same best-effort degradation by default on sync and stream execution', async () => {
     const profile: ProviderProfile = {
       id: 'test:verbosity-degradation', provider: 'test', dialect: 'test.degradation', capabilities: {},
       usage: { inputTokens: 'cache_inclusive', outputTokens: 'reasoning_inclusive', streaming: 'cumulative' },
@@ -340,7 +340,7 @@ describe('SDK direct routes: canonical execution', () => {
     });
     const router = createRouter({ routes: [{ provider, model: 'native-test' }] });
     await assert.rejects(
-      () => createResponse(router, { model: 'public', input: 'hello', text: { verbosity: 'low' } }),
+      () => createResponse(router, { model: 'public', input: 'hello', fidelity: 'strict', text: { verbosity: 'low' } }),
       (error: unknown) => error instanceof FidelityError && error.issues[0]?.code === 'provider.degradation.test.verbosity',
     );
     assert.equal(calls, 0);
@@ -365,7 +365,7 @@ describe('SDK direct routes: canonical execution', () => {
     assert.deepEqual(observedResult?.fidelity, syncDecision);
     assert.deepEqual(observedResult?.invocation?.fidelity, syncDecision);
     const events = [];
-    for await (const event of streamResponseEvents(router, { model: 'public', input: 'hello', fidelity: 'best_effort', text: { verbosity: 'low' } })) events.push(event);
+    for await (const event of streamResponseEvents(router, { model: 'public', input: 'hello', text: { verbosity: 'low' } })) events.push(event);
     assert.ok(events.length > 0);
     assert.deepEqual(streamDecision, syncDecision);
   });
@@ -483,7 +483,7 @@ describe('SDK direct routes: canonical execution', () => {
         (error: unknown) => error instanceof FidelityError && error.issues[0]?.code === 'gateway.fidelity_report_too_large',
       );
       assert.equal(syncCalls, 0);
-      assert.deepEqual(observedDecision, { policy: 'strict', providerProfileId: 'test', fidelity: 'native', degradations: [] });
+      assert.deepEqual(observedDecision, { policy: 'best_effort', providerProfileId: 'test', fidelity: 'native', degradations: [] });
 
       await assert.rejects(async () => {
         for await (const _event of streamResponseEvents(router, { model: 'public', input: 'hello' }, {
@@ -937,7 +937,7 @@ describe('SDK direct routes: canonical execution', () => {
       { requestIdOverride: 'req_chat_stream' },
     )) deltas.push(delta);
 
-    assert.equal(deltas[0]?.fidelity?.policy, 'strict', 'the first delta reports the decision');
+    assert.equal(deltas[0]?.fidelity?.policy, 'best_effort', 'the first delta reports the decision');
     assert.deepEqual(deltas.map(withoutDecision), [
       { text: 'hel' }, { text: 'lo' },
       { finishReason: 'stop', usage: { inputTokens: 2, outputTokens: 3, totalTokens: 5 }, assistant: {

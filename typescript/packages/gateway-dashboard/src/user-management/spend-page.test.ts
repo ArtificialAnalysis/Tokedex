@@ -88,7 +88,7 @@ describe('the meter at the top of the page', () => {
   });
 
   it('keeps a budget whose amounts are hidden, without a track', () => {
-    const hidden = spendMeter({ budget: budget({ limit: null, progress: { spent: null, state: 'warning', windowStart: null, resetsAt: null } } as Partial<BudgetView>), workspaceName: 'Atlas', monthSpent: null, solo: false });
+    const hidden = spendMeter({ budget: budget({ limit: null, progress: { spent: null, state: 'warning', windowStart: null, resetsAt: null } }), workspaceName: 'Atlas', monthSpent: null, solo: false });
     assert.equal(hidden.text, 'A monthly budget applies; its amounts are hidden from you.');
     assert.equal(hidden.percent, null);
     assert.equal(hidden.tone, 'warn');

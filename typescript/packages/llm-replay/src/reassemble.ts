@@ -1,3 +1,4 @@
+import { cohereBody, converseBody } from "./provider-streams.js";
 import { asArray, isRecord } from "./json.js";
 import type { JsonRecord } from "./json.js";
 
@@ -60,8 +61,8 @@ function reassembleMessagesStream(sseText: string): JsonRecord {
       if (delta.type === "thinking_delta") {
         block.thinking = `${String(block.thinking ?? "")}${String(delta.thinking)}`;
       }
-      if (delta.type === "signature_delta") {
-        block.signature = `${String(block.signature ?? "")}${String(delta.signature)}`;
+      if (delta.type === "signature_delta" && typeof delta.signature === "string") {
+        block.signature = `${String(block.signature ?? "")}${delta.signature}`;
       }
       if (delta.type === "input_json_delta") {
         block.__partial_json = `${String(block.__partial_json ?? "")}${String(delta.partial_json)}`;
@@ -221,13 +222,17 @@ function reassembleChatStream(sseText: string): JsonRecord {
         const calls = (folded.message.tool_calls ??= []) as JsonRecord[];
         const callIndex =
           typeof call.index === "number" ? call.index : callPosition;
-        const existing = (calls[callIndex] ??= {
-          type: "function",
-          function: { name: "", arguments: "" },
-        });
-        const fn = existing.function as JsonRecord;
+        const existing = (calls[callIndex] ??= { type: "function" });
         if (typeof call.id === "string") existing.id = call.id;
         if (typeof call.type === "string") existing.type = call.type;
+        if (isRecord(call.custom) || existing.type === "custom") {
+          const custom = (existing.custom ??= { name: "", input: "" }) as JsonRecord;
+          const delta = isRecord(call.custom) ? call.custom : {};
+          if (typeof delta.name === "string") custom.name = String(custom.name) + delta.name;
+          if (typeof delta.input === "string") custom.input = String(custom.input) + delta.input;
+          continue;
+        }
+        const fn = (existing.function ??= { name: "", arguments: "" }) as JsonRecord;
         const deltaFn = isRecord(call.function) ? call.function : {};
         if (typeof deltaFn.name === "string") {
           fn.name = `${String(fn.name ?? "")}${deltaFn.name}`;
@@ -274,6 +279,10 @@ function reassembleChatStream(sseText: string): JsonRecord {
 /** Rebuild the terminal JSON for one provider wire's SSE transcript. */
 function reassembleStream(wire: string, sseText: string): JsonRecord {
   switch (wire) {
+    case "chat":
+      return cohereBody(dataPayloads(sseText));
+    case "converse":
+      return converseBody(sseText);
     case "responses":
       return reassembleResponsesStream(sseText);
     case "chat-completions":

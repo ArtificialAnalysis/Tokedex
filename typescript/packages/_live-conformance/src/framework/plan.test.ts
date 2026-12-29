@@ -99,7 +99,7 @@ test('planner rejects every route contract identity mismatch', () => {
     ['fidelityAdmissionDigest', contentDigest('other-fidelity', { changed: true })],
   ];
   for (const [key, value] of replacements) {
-    const scenario = { ...original, route: { ...original.route, [key]: value } } as ScenarioCase;
+    const scenario = { ...original, route: { ...original.route, [key]: value } };
     const manifest = createScenarioManifest(manifestBody([scenario]));
     assert.throws(
       () => planScenarios(manifest, compiled),

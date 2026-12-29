@@ -110,7 +110,7 @@ const { scopeName, targetKind, cellsFile } = parseMockArguments(args, {
   targetKinds: ["gateway", "gateway-compiled"],
   allowCells: true,
   usage:
-    "usage: node mock/run-mockgen.ts [--scope <name> | --cells <file>] [--slugs <file>] [--record-hosts <host,...>] [--dry-run] [--capture-only [--capture-root <directory>] [--artifact-root <directory>]] [--max-forward-calls <n>] [--max-request-bytes <n>] [--max-output-tokens <n>] [--max-hosted-calls <tool>=<n>,...] [--target <kind>] | --capture-cover <file> [--dry-run] [--target gateway-compiled]",
+    "usage: node --import tsx mock/run-mockgen.ts [--scope <name> | --cells <file>] [--slugs <file>] [--record-hosts <host,...>] [--dry-run] [--capture-only [--capture-root <directory>] [--artifact-root <directory>]] [--max-forward-calls <n>] [--max-request-bytes <n>] [--max-output-tokens <n>] [--max-hosted-calls <tool>=<n>,...] [--target <kind>] | --capture-cover <file> [--dry-run] [--target gateway-compiled]",
 });
 if (
   recordHosts !== undefined &&

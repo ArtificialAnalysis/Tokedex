@@ -7,6 +7,9 @@ license.workspace = true
 repository.workspace = true
 description = "Text streaming helpers for Tokedex."
 
+[lints]
+workspace = true
+
 [dependencies]
 tokedex-core = { workspace = true }
 futures-util = { workspace = true }

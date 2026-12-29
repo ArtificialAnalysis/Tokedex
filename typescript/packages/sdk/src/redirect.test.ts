@@ -45,9 +45,6 @@ for (const provider of providers) for (const stream of [false, true]) {
   });
 }
 
-for (const provider of providers) for (const stream of [false, true]) {
-}
-
 // Core's Chat lane, and the SDK Chat projection over canonical execution that the compiled Router serves.
 for (const lane of ['chat', 'canonical-chat', 'stream', 'canonical-stream']) {
   test(`core provider execution ${lane}: deterministic redirects fail over without retry or Retry-After sleep; ordinary 5xx keeps its policy`, async () => {

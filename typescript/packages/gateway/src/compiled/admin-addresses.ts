@@ -22,10 +22,12 @@ import {
   narrowAdminModelGroupEdit,
   narrowAdminModelGroupId,
   narrowAdminClientDialectId,
-  isCustomMember,
   deploymentProviders,
   groupProviders,
   takesProviderOrder,
+} from './admin-configuration.js';
+import {
+  isCustomMember,
   type AdminAddressEntry,
   type AdminSourceRouting,
   type AdminCatalogueMember,
@@ -33,7 +35,7 @@ import {
   type AdminIntent,
   type AdminModelGroupEdit,
   type AdminSourceEdit,
-} from './admin-configuration.js';
+} from './admin-intent.js';
 import {
   disabledAdminEntries,
   assertAdminStateInitialized,
@@ -170,7 +172,7 @@ function reviewedSources(installed: AdminInstalledAuthority): readonly AdminAddr
     attemptCeilings.set(installed.authoring, ceilings);
   }
   return narrowTenantConfiguration(installed.authoring.tenantConfiguration).deploymentGroups.map((group) => {
-    const totalNativeAttemptCeiling = ceilings!.get(group.groupId);
+    const totalNativeAttemptCeiling = ceilings.get(group.groupId);
     return {
       groupId: group.groupId,
       publicModelId: group.publicModelId,
@@ -366,7 +368,6 @@ export function createAdminAddressManager(installed: AdminInstalledAuthority): C
       // Standalone supplies its content-keyed, verified resolver. The mutation
       // already admitted this publication before activation and response reads.
       const authority = installed.resolve?.(state);
-      const admitted = authority?.input as CompiledProviderConfiguration | undefined;
       const plan = authority?.composition.admittedPlan;
       const detached = plan?.installedRouters.map((definition) => {
         const row = plan.modelGroups.find(({ modelGroupId }) => modelGroupId === definition.modelGroupId);
@@ -562,7 +563,7 @@ export function createAdminAddressManager(installed: AdminInstalledAuthority): C
         change.entry === null ? 'delete' : savedEntry(intent, change) === undefined ? 'create' : 'update'));
       const holders = new Set(reviewedSources(installed).map((source) => `${source.clientDialectId}\0${source.publicModelId}`));
       return {
-        action: kinds.size === 1 ? [...kinds][0]! as AdminAddressAudit['action'] : 'update',
+        action: kinds.size === 1 ? [...kinds][0]! : 'update',
         reviewedAddressChanged: changes.some((change) => holders.has(`${change.clientDialectId}\0${change.address}`)),
       };
     },

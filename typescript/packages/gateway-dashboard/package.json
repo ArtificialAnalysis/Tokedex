@@ -13,9 +13,6 @@
     "./client": {
       "import": "./dist/client.js"
     },
-    "./observability": {
-      "import": "./dist/observability-dto.js"
-    },
     "./control-events": {
       "import": "./dist/control-events.js"
     },
@@ -41,8 +38,6 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "vitest run",
-    "test:client-groups": "vitest run --config vitest.group-clients.config.mts",
-    "test:clients": "vitest run --config vitest.clients.config.mts",
     "test:browser": "playwright test",
     "test:operations": "cd ../.. && vitest run --project self-host packages/gateway-dashboard/test/operations-documentation.test.mjs"
   },
@@ -53,6 +48,9 @@
     "hono": "^4.13.16"
   },
   "devDependencies": {
+    "@tokedex/credential-envelope": "workspace:*",
+    "@tokedex/credential-envelope-file": "workspace:*",
+    "@tokedex/ports": "workspace:*",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "github-slugger": "^2.0.0",

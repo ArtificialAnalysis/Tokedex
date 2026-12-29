@@ -39,10 +39,11 @@ export interface RequestLogEntry {
   readonly modelGroupRefusals?: readonly { readonly groupId: string; readonly code: string }[];
   /**
    * Diagnostic (`modelGroupAdmissionLog`), on a ModelGroup request only:
-   * each candidate's admission, with a closed refusal code where it refused.
+   * each candidate's admission, with a closed refusal code or the admitted
+   * deployments and their projection codes, before readiness and dispatch.
    * Never reason text.
    */
-  readonly modelGroupAdmissions?: readonly { readonly groupId: string; readonly admitted: boolean; readonly code?: string }[];
+  readonly modelGroupAdmissions?: readonly { readonly groupId: string; readonly admitted: boolean; readonly code?: string; readonly members?: readonly { readonly deploymentId: string; readonly degradations: readonly string[] }[] }[];
   /**
    * Diagnostic (`modelGroupAdmissionLog`), on a ModelGroup request only: the
    * sha256 of what admission reads, the method, path, fidelity policy and

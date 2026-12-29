@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "member-custom-tool-approval/a-member-without-that-approval",
+  "source": "a custom tool sent as a function reaches only a member approved to send it so > a member without that approval",
+  "authority": "differential-member-custom-tool-approval",
+  "credentials": {
+    "DASHSCOPE_API_KEY": "obvious-custom-approval-fixture",
+    "BITDEER_API_KEY": "obvious-custom-approval-fixture",
+    "DEEPINFRA_API_KEY": "obvious-custom-approval-fixture"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "qwen/qwen4-35b-a3b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call lookup."
+          }
+        ],
+        "tools": [
+          {
+            "type": "custom",
+            "custom": {
+              "name": "lookup"
+            }
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-provider": "alibaba",
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort",
+      "providers": [
+        "alibaba"
+      ]
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "gateway-client"
+  ]
+}

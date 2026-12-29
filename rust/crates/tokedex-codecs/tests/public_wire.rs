@@ -5,6 +5,20 @@ use tokedex_codecs::{
     public_wire::*,
 };
 use tokedex_core::ir::{CanonicalResponse, CanonicalStreamEvent};
+#[test]
+fn responses_compaction_stays_in_the_assistant_group() {
+    let request = decode_responses_request(&json!({"model":"fixture","input":[
+        {"type":"compaction","encrypted_content":"kept"},
+        {"type":"message","role":"user","content":"next"}
+    ]}))
+    .unwrap();
+    let items = serde_json::to_value(request).unwrap()["input"].clone();
+    assert_eq!(items[0]["encryptedContent"], "kept");
+    assert_eq!(items[0]["type"], "compaction");
+    assert!(items[0]["assistantMessageId"].is_string());
+    assert!(items[1].get("assistantMessageId").is_none());
+}
+
 fn response(output: Value) -> CanonicalResponse {
     serde_json::from_value(json!({"id":"response-fixture","providerResponseId":"upstream-fixture","object":"response","provider":"fixture","model":"fixture-model","createdAt":1,"status":"completed","termination":{"reason":"stop"},"output":output,"usage":{"inputTokens":8,"outputTokens":3,"totalTokens":11,"inputTokensDetails":{"cachedTokens":2,"cacheWriteTokens":1},"outputTokensDetails":{"reasoningTokens":1}}})).unwrap()
 }
@@ -133,7 +147,25 @@ fn native_chat_retains_refusal_and_cache_write_usage() {
 #[test]
 fn native_chat_refuses_foreign_reasoning_state_and_interleaving() {
     let reasoning = json!({"type":"reasoning","id":"reasoning-fixture","assistantMessageId":"turn-fixture","content":[],"summary":[{"type":"summary_text","text":"summary"}],"providerState":[{"type":"xai.reasoning","encryptedContent":"fixture-cipher"}]});
-    assert!(encode_chat_response(&response(json!([reasoning])), "public-fixture").is_err());
+    let blocked = response(json!([reasoning]));
+    let mut stream = ChatProjector::new("public-fixture");
+    stream
+        .project(&event(
+            "response.created",
+            json!({"response":response(json!([]))}),
+        ))
+        .unwrap();
+    for error in [
+        encode_chat_response(&blocked, "public-fixture").unwrap_err(),
+        stream
+            .project(&event("response.completed", json!({"response":blocked})))
+            .unwrap_err(),
+    ] {
+        let tokedex_core::errors::RouterError::FidelityError(error) = error else {
+            panic!("unexpected {error}")
+        };
+        assert_eq!(error.phase, tokedex_core::errors::FidelityPhase::Response);
+    }
     let mut output = message(json!({"type":"output_text","text":"hello","annotations":[]}));
     output.as_array_mut().unwrap().push(json!({"type":"reasoning","id":"reasoning-fixture","assistantMessageId":"turn-fixture","content":[{"type":"reasoning_text","text":"later"}],"summary":[]}));
     assert!(encode_chat_response(&response(output), "public-fixture").is_err());
@@ -965,4 +997,257 @@ fn generated_defaults_survive_search_schema_reordering() {
         ]),
         json!(["auto", "auto", "minimal"])
     );
+}
+
+#[test]
+fn chat_stream_emits_whole_reasoning_parts_exactly_once() {
+    let mut stream = ChatProjector::new("public-fixture");
+    stream
+        .project(&event(
+            "response.created",
+            json!({"response":response(json!([]))}),
+        ))
+        .unwrap();
+    let mut item = json!({"type":"reasoning","id":"r","assistantMessageId":"turn","content":[{"type":"reasoning_text","text":"visible"}],"summary":[]});
+    let first = stream
+        .project(&event(
+            "response.output_item.added",
+            json!({"outputIndex":0,"item":item}),
+        ))
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(first).unwrap()[0]["choices"][0]["delta"]["reasoning_content"],
+        "visible"
+    );
+    assert!(
+        stream
+            .project(&event(
+                "response.output_item.done",
+                json!({"outputIndex":0,"item":item})
+            ))
+            .unwrap()
+            .is_empty()
+    );
+    item["id"] = json!("s");
+    for fragment in ["v", "isible"] {
+        assert_eq!(
+            stream
+                .project(&event(
+                    "response.reasoning_text.delta",
+                    json!({"outputIndex":1,"itemId":"s","contentIndex":0,"delta":fragment})
+                ))
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+    assert!(
+        stream
+            .project(&event(
+                "response.output_item.done",
+                json!({"outputIndex":1,"item":item})
+            ))
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn messages_preserves_redacted_state_present_at_block_start() {
+    let item = json!({"type":"reasoning","id":"reasoning-fixture","assistantMessageId":"turn-fixture","content":[],"summary":[],"providerState":[{"type":"anthropic.redacted_thinking","data":"opaque"}]});
+    let mut projector = MessagesProjector::new("public");
+    projector
+        .project(&event(
+            "response.created",
+            json!({"response":response(json!([]))}),
+        ))
+        .unwrap();
+    let mut frames = Vec::new();
+    for kind in ["response.output_item.added", "response.output_item.done"] {
+        frames.extend(
+            projector
+                .project(&event(kind, json!({"outputIndex":0,"item":item})))
+                .unwrap(),
+        );
+    }
+    assert_eq!(frames.len(), 2);
+    assert_eq!(
+        frames[0].fields["content_block"],
+        json!({"type":"redacted_thinking","data":"opaque"})
+    );
+    assert_eq!(frames[1].kind, "content_block_stop");
+    assert_eq!(frames[0].index, Some(0));
+    assert_eq!(frames[0].index, frames[1].index);
+}
+
+#[test]
+fn approved_history_omission_preserves_unrelated_native_messages() {
+    let native = json!({"model":"fixture","messages":[
+        {"role":"user","content":"start"},
+        {"role":"assistant","content":[{"type":"thinking","thinking":"remove","signature":"foreign"},{"type":"text","text":"keep"}]},
+        {"role":"user","content":"again"}
+    ]});
+    let snapshot = MessagesRequestSnapshot::decode(&native).unwrap();
+    let mut admitted = serde_json::to_value(snapshot.request()).unwrap();
+    admitted["input"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|item| item["type"] != "reasoning");
+    let snapshot = snapshot
+        .without_foreign_reasoning(MessagesThinkingOrigin::MiniMax)
+        .unwrap();
+    let restore = |value: &Value| {
+        snapshot
+            .restore(
+                value,
+                &json!({"model":"upstream"}),
+                false,
+                MessagesThinkingOrigin::MiniMax,
+                None,
+                false,
+            )
+            .unwrap()
+    };
+    let body = restore(&admitted).expect("admitted native syntax");
+    assert_eq!(
+        body["messages"],
+        json!([native["messages"][0],{"role":"assistant","content":[{"type":"text","text":"keep"}]},native["messages"][2]])
+    );
+    assert_eq!(
+        native["messages"][1]["content"].as_array().unwrap().len(),
+        2
+    );
+    admitted["input"].as_array_mut().unwrap().pop();
+    assert!(restore(&admitted).is_none());
+}
+
+#[test]
+fn chat_refuses_redacted_state_before_a_terminal_event() {
+    let mut stream = ChatProjector::new("fixture");
+    stream
+        .project(&event(
+            "response.created",
+            json!({"response":response(json!([]))}),
+        ))
+        .unwrap();
+    let item = json!({"type":"reasoning","id":"opaque","assistantMessageId":"turn","content":[],"summary":[],"providerState":[{"type":"anthropic.redacted_thinking","data":"secret-state"}]});
+    let error = stream
+        .project(&event(
+            "response.output_item.added",
+            json!({"outputIndex":0,"item":item}),
+        ))
+        .unwrap_err();
+    let tokedex_core::errors::RouterError::FidelityError(error) = error else {
+        panic!("expected fidelity refusal")
+    };
+    assert_eq!(error.phase, tokedex_core::errors::FidelityPhase::Response);
+}
+
+#[test]
+fn chat_and_messages_end_a_stream_unless_it_failed_or_was_cut_short_without_a_reason() {
+    fn ending<T: serde::Serialize, E>(
+        mut project: impl FnMut(&CanonicalStreamEvent) -> Result<Vec<T>, E>,
+        kind: &str,
+        terminal: &CanonicalResponse,
+    ) -> Result<String, E> {
+        project(&event(
+            "response.created",
+            json!({"response":response(json!([]))}),
+        ))
+        .ok()
+        .expect("a stream starts");
+        project(&event(kind, json!({"response":terminal}))).map(|parts| json!(parts).to_string())
+    }
+    for (kind, reason, ends) in [
+        ("response.completed", Some("unknown"), true),
+        ("response.completed", None, true),
+        ("response.incomplete", Some("unknown"), true),
+        ("response.incomplete", None, false),
+        ("response.incomplete", Some("length"), true),
+        ("response.completed", Some("cancelled"), false),
+    ] {
+        let mut terminal = json!(response(json!([])));
+        terminal["status"] = json!(kind.strip_prefix("response.").unwrap());
+        terminal.as_object_mut().unwrap().remove("termination");
+        if let Some(reason) = reason {
+            terminal["termination"] = json!({"reason":reason});
+        }
+        let terminal: CanonicalResponse = serde_json::from_value(terminal).unwrap();
+        let mut chat = ChatProjector::new("public-fixture");
+        let mut messages = MessagesProjector::new("public-fixture");
+        let chat = ending(|event| chat.project(event), kind, &terminal);
+        let messages = ending(|event| messages.project(event), kind, &terminal);
+        let stopped = match (kind, reason) {
+            ("response.incomplete", _) => [
+                r#""finish_reason":"length""#,
+                r#""stop_reason":"max_tokens""#,
+            ],
+            (_, Some("unknown")) => [r#""finish_reason":"stop""#, r#""stop_reason":"end_turn""#],
+            _ => [r#""finish_reason":"stop""#, r#""stop_reason":null"#],
+        };
+        for (projected, stopped) in [chat, messages].into_iter().zip(stopped) {
+            match projected {
+                Ok(parts) => assert!(
+                    ends && parts.contains(stopped),
+                    "{kind} {reason:?}: {parts}"
+                ),
+                Err(error) => assert!(!ends, "{kind} {reason:?}: {error}"),
+            }
+        }
+    }
+}
+
+#[test]
+fn chat_and_messages_refuse_media_they_have_no_part_for() {
+    for modality in ["image", "file"] {
+        let media = json!({"type":"output_media","modality":modality,"source":{"type":"base64","mediaType":"image/png","data":"AQID"}});
+        let answer = response(message(media.clone()));
+        assert!(encode_chat_response(&answer, "public-fixture").is_err());
+        assert!(encode_messages_response(&answer, "public-fixture").is_err());
+        let created = event("response.created", json!({"response":response(json!([]))}));
+        let part = event(
+            "response.content_part.added",
+            json!({"itemId":"item-fixture","outputIndex":0,"contentIndex":0,"part":media}),
+        );
+        let mut chat = ChatProjector::new("public-fixture");
+        let mut messages = MessagesProjector::new("public-fixture");
+        chat.project(&created).unwrap();
+        messages.project(&created).unwrap();
+        for refused in [
+            chat.project(&part).unwrap_err(),
+            messages.project(&part).unwrap_err(),
+        ] {
+            assert!(refused.to_string().contains("output_media"), "{refused}");
+        }
+    }
+}
+
+#[test]
+fn responses_refuses_media_it_has_no_part_for() {
+    for modality in ["image", "file"] {
+        let media = json!({"type":"output_media","modality":modality,"source":{"type":"base64","mediaType":"image/png","data":"AQID"}});
+        let output = message(media.clone());
+        let buffered =
+            encode_responses_response(&response(output.clone()), "public-fixture").map(|_| ());
+        let events = [
+            event(
+                "response.output_item.done",
+                json!({"outputIndex":0,"item":output[0]}),
+            ),
+            event(
+                "response.content_part.done",
+                json!({"itemId":"item-fixture","outputIndex":0,"contentIndex":0,"part":media}),
+            ),
+        ];
+        let streamed = events
+            .iter()
+            .map(|event| encode_responses_event(event, "public-fixture").map(|_| ()));
+        for error in std::iter::once(buffered).chain(streamed) {
+            let Err(tokedex_core::errors::RouterError::FidelityError(error)) = error else {
+                panic!("{modality}: {error:?}")
+            };
+            assert_eq!(error.phase, tokedex_core::errors::FidelityPhase::Response);
+            assert_eq!(error.issues[0].feature, "output_media");
+        }
+    }
 }

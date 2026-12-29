@@ -1,21 +1,13 @@
 import type {
   createCompiledGatewayDepsFromStore,
   createInstalledCompiledGatewayAuthority,
-} from "./compiled-gateway-dist.ts";
+} from "./compiled-gateway.ts";
 import type { CompiledClientProfile } from "@tokedex/engine";
 import type { CatalogueRuntime } from "@tokedex/provider-configuration/catalogue-file";
-import type { ImageFact } from "../clients/compiled-client-review-witness.ts";
-import type { AgentCharge } from "../run/agent-cost.ts";
-import type { AgentProviderWire } from "../run/agent-provider-wire.ts";
 
 export type TargetKind =
-  | "worker"
-  | "gateway"
-  | "gateway-compiled"
-  | "worker-compiled"
-  | "compiled-client";
+  "worker" | "gateway" | "gateway-compiled" | "worker-compiled";
 export type TargetOptions = {
-  agentWire?: AgentProviderWire;
   /** Local recorder request boundary; absent from ordinary targets. */
   captureRequest?: (
     request: Request,
@@ -31,8 +23,6 @@ export type TargetOptions = {
   onRequest?: NonNullable<
     Parameters<typeof createCompiledGatewayDepsFromStore>[0]["logger"]
   >;
-  /** One terminal provider attempt, including calls without a price or usage. */
-  onCost?: (charge: AgentCharge) => void;
   /** Internal, proxy-only proof projection; not a client routing option. */
   memberProof?: {
     expected: CatalogueRuntime;
@@ -73,13 +63,6 @@ export type TargetOptions = {
    * for the suite to narrow predicted replay fallbacks with.
    */
   admissionLogPath?: string;
-  routeId?: string;
-  client?: string;
-  fixtureDiffPath?: string;
-  fixtureDiffSha256?: string;
-  fixtureImagePath?: string;
-  fixtureImage?: ImageFact;
-  reviewProfile?: string;
 };
 export type Target = {
   kind: string;

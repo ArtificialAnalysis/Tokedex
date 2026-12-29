@@ -272,6 +272,7 @@ async fn run_call_with_deadline(
 
         if deadline.expired()
             || err.is_fidelity_admission_veto()
+            || crate::schema_failure::is_error(&err)
             || matches!(
                 err,
                 RouterError::DocumentInput(_)

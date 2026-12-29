@@ -376,6 +376,54 @@ async fn delegated_native_output_and_owned_tool_replay_keep_the_primary_dispatch
     }
 }
 #[tokio::test]
+async fn a_delegated_turn_keeps_an_interrupted_call_open_and_only_a_cut_short_one_can_continue() {
+    for (reason, continues) in [("max_tokens", true), ("schema_enforcement_failed", false)] {
+        let data = authority();
+        let call = json!([{"type":"tool_use","id":"call-fixture","name":"echo","input":{"value":"hello"}}]);
+        let mut first = response(&data.primary, call.clone());
+        first["stop_reason"] = json!(reason);
+        let mut sent = frames(&first);
+        let ending = sent.len() - 2;
+        sent.splice(ending..ending, [
+            json!({"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"call-interrupted","name":"echo","input":{}}}),
+            json!({"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{"}}),
+        ]);
+        let mut replies = vec![sse(&sent)];
+        if continues {
+            replies
+                .push(response(&data.primary, json!([{"type":"text","text":"done"}])).to_string());
+        }
+        let (router, transport, _) = router(replies);
+        let tools = json!([{"name":"echo","input_schema":{"type":"object"}}]);
+        let events = execute(
+            &router,
+            request(json!({"fallbacks":"default","tools":tools})),
+            true,
+        )
+        .await
+        .unwrap();
+        let received = events.as_array().unwrap();
+        assert_eq!(received.len(), sent.len(), "{reason}");
+        assert_eq!(
+            received[1..],
+            sent[1..],
+            "{reason}: the provider's own events"
+        );
+        let followup = request(
+            json!({"fallbacks":"default","tools":tools,"messages":[{"role":"user","content":"hello"},{"role":"assistant","content":call},{"role":"user","content":[{"type":"tool_result","tool_use_id":"call-fixture","content":"result"}]}]}),
+        );
+        assert_eq!(
+            router.messages().create(followup).await.is_ok(),
+            continues,
+            "{reason}"
+        );
+        assert_eq!(
+            transport.requests.lock().unwrap().len(),
+            1 + usize::from(continues)
+        );
+    }
+}
+#[tokio::test]
 async fn native_custody_refuses_changed_prefix_or_foreign_credit_history() {
     let data = authority();
     let content = json!([{"type":"tool_use","id":"call-fixture","name":"echo","input":{}}]);
@@ -441,6 +489,28 @@ async fn native_policy_refuses_invalid_controls_before_dispatch() {
         );
     }
     assert!(transport.requests.lock().unwrap().is_empty());
+}
+#[tokio::test]
+async fn native_observation_rejects_an_answer_without_usage() {
+    let data = authority();
+    for usage in [None, Some(Value::Null), Some(json!({}))] {
+        let without = |mut value: Value| {
+            match &usage {
+                None => drop(value.as_object_mut().unwrap().shift_remove("usage")),
+                Some(usage) => value["usage"] = usage.clone(),
+            }
+            value
+        };
+        let whole = response(&data.primary, json!([{"type":"text","text":"hello"}]));
+        let mut streamed = frames(&whole);
+        let ends = streamed.len() - 2;
+        streamed[ends] = without(streamed[ends].clone());
+        for (stream, reply) in [(false, without(whole).to_string()), (true, sse(&streamed))] {
+            let (router, _, _) = router(vec![reply]);
+            let answer = execute(&router, request(json!({"fallbacks":"default"})), stream).await;
+            assert!(answer.is_err(), "{usage:?} streamed: {stream}: {answer:?}");
+        }
+    }
 }
 #[tokio::test]
 async fn native_observation_rejects_unobserved_usage_and_forged_boundaries() {
@@ -676,8 +746,12 @@ async fn signed_tool_custody_restores_across_clients_and_refuses_foreign_or_chan
             );
             let mut changed = followup.clone();
             changed["messages"][0]["content"] = json!("changed prefix");
+            let strict = resumed.with_options(
+                tokedex::RequestOptions::default()
+                    .fidelity(tokedex_core::ir::FidelityPolicy::Strict),
+            );
             assert!(
-                google_call(&resumed, changed, messages, false)
+                google_call(&strict, changed, messages, false)
                     .await
                     .is_err()
             );
@@ -722,6 +796,103 @@ async fn signed_tool_custody_restores_across_clients_and_refuses_foreign_or_chan
             assert_eq!(parts[1], json!({"text":"","thoughtSignature":"Q0xPU0U="}));
             assert_eq!(parts.as_array().unwrap().len(), 2);
         }
+    }
+}
+
+/// A caching client marks the newest messages each turn and no older one. Gemini takes no mark, so
+/// each turn reports it, and the signed history is still found.
+#[tokio::test]
+async fn signed_tool_custody_is_kept_by_a_caller_that_moves_its_cache_marks_and_names_its_turns() {
+    for messages in [false, true] {
+        let transport = Arc::new(Transport {
+            replies: Mutex::new((0..4).map(|_| google_reply(true, false)).collect()),
+            ..Default::default()
+        });
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let observed = told.clone();
+        let router = Router::new(RouterOptions {
+            authority: Some(google_authority()),
+            transport: Some(transport.clone()),
+            credentials: fixture_credentials(),
+            continuation: tokedex::RouterContinuationOptions {
+                owner_key: Some("fixture-owner".into()),
+                ..Default::default()
+            },
+            ..Default::default()
+        })
+        .unwrap()
+        .with_options(tokedex::RequestOptions {
+            on_fidelity_decision: Some(Arc::new(move |decision| {
+                observed.lock().unwrap().push(json!(decision).to_string());
+            })),
+            ..Default::default()
+        });
+        let mark = json!({"type":"ephemeral"});
+        let mut history = vec![json!({"role":"user","content":[{"type":"text","text":"lookup"}]})];
+        for turn in 1..=3 {
+            let mut asked = google_request(messages);
+            asked["messages"] = json!(history);
+            let last = history.len() - 1;
+            for message in &mut asked["messages"].as_array_mut().unwrap()[last.saturating_sub(1)..]
+            {
+                if messages {
+                    message["content"][0]["cache_control"] = mark.clone();
+                } else {
+                    message["cache_control"] = mark.clone();
+                }
+            }
+            let reply = google_call(&router, asked, messages, false).await.unwrap();
+            let heard = told.lock().unwrap().last().unwrap().clone();
+            assert!(
+                heard.contains("cache_control_omitted"),
+                "messages={messages} turn {turn}"
+            );
+            assert_eq!(
+                heard.contains("message_name_omitted"),
+                !messages && turn > 1,
+                "messages={messages} turn {turn}"
+            );
+            let sent = transport.requests.lock().unwrap()[turn - 1]
+                .body
+                .to_string();
+            assert_eq!(sent.matches("U0lHTkVE").count(), turn - 1, "{sent}");
+            let handle = find_public_handle(&reply[0]).unwrap();
+            let args = json!({"key":"value","optional":false});
+            history.extend(if messages {
+                [
+                    json!({"role":"assistant","content":[{"type":"tool_use","id":handle,"name":"lookup","input":args}]}),
+                    json!({"role":"user","content":[{"type":"tool_result","tool_use_id":handle,"content":"answer"}]}),
+                ]
+            } else {
+                [
+                    json!({"role":"assistant","name":"helper","content":null,"tool_calls":[{"id":handle,"type":"function","function":{"name":"lookup","arguments":args.to_string()}}]}),
+                    json!({"role":"tool","tool_call_id":handle,"name":"lookup","content":"answer"}),
+                ]
+            });
+        }
+        let strict = router.with_options(tokedex::RequestOptions {
+            fidelity: Some(tokedex::FidelityPolicy::Strict),
+            ..Default::default()
+        });
+        let mut asked = google_request(messages);
+        if !messages {
+            asked["messages"] = json!(history);
+            assert!(
+                google_call(&strict, asked.clone(), messages, false)
+                    .await
+                    .is_err()
+            );
+            assert_eq!(transport.requests.lock().unwrap().len(), 3);
+        }
+        for message in &mut history {
+            if message["role"] == "assistant" {
+                message.as_object_mut().unwrap().remove("name");
+            }
+        }
+        asked["messages"] = json!(history);
+        google_call(&strict, asked, messages, false).await.unwrap();
+        let sent = transport.requests.lock().unwrap()[3].body.to_string();
+        assert_eq!(sent.matches("U0lHTkVE").count(), 3, "{sent}");
     }
 }
 
@@ -878,8 +1049,11 @@ async fn signed_tool_custody_best_effort_rewrites_only_the_preceding_prefix() {
         json!({"role":"assistant","content":null,"tool_calls":calls}),
         json!({"role":"tool","tool_call_id":id,"content":"answer"}),
     ]);
+    let strict = router.with_options(
+        tokedex::RequestOptions::default().fidelity(tokedex_core::ir::FidelityPolicy::Strict),
+    );
     assert!(
-        google_call(&router, request.clone(), false, false)
+        google_call(&strict, request.clone(), false, false)
             .await
             .is_err()
     );
@@ -894,9 +1068,7 @@ async fn signed_tool_custody_best_effort_rewrites_only_the_preceding_prefix() {
             .is_err()
     );
     assert_eq!(transport.requests.lock().unwrap().len(), 1);
-    google_call(&best_effort, request, false, false)
-        .await
-        .unwrap();
+    google_call(&router, request, false, false).await.unwrap();
     let sent = transport.requests.lock().unwrap();
     let body = sent[1].body.to_string();
     assert!(body.contains("rewritten prefix"));

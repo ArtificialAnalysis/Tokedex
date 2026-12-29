@@ -9,7 +9,9 @@ use crate::preparation::Prepared;
 use crate::routing::Target;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use tokedex_codecs::canonical::unsupported;
+use tokedex_codecs::canonical::{
+    items_without_cache_breakpoints, items_without_message_names, unsupported,
+};
 use tokedex_core::continuation::{ContinuationLeaseLookup, ContinuationLookupKey};
 use tokedex_core::ir::{
     CanonicalResponse, CanonicalStreamEvent, ToolArgumentDefaults, declared_tool_argument_defaults,
@@ -18,7 +20,7 @@ use tokedex_core::ir::{
 
 pub(super) const POLICY: &str = "public-tool-custody.v1";
 const PREFIX: &str = "tokedex_public_tool_";
-const MAX_STREAM_BYTES: usize = 12_000_000;
+pub(super) const MAX_STREAM_BYTES: usize = 12_000_000;
 
 fn refuse(message: &str) -> EngineError {
     unsupported("$.input", message).into()
@@ -78,6 +80,7 @@ pub(super) fn requires(request: &Value) -> bool {
             })
 }
 pub(super) fn supports(group: &Value) -> bool {
+    // Custody retains one replay contract, so a Group on several wires has none.
     let Ok(operation) = single_wire_operation(group) else {
         return false;
     };
@@ -100,6 +103,29 @@ pub(super) fn supports(group: &Value) -> bool {
                 .any(|binding| binding["behaviorContractId"] == *id)
         })
 }
+fn is_call(item: &Value) -> bool {
+    matches!(
+        item["type"].as_str(),
+        Some("function_call" | "custom_tool_call")
+    )
+}
+
+fn is_result(item: &Value) -> bool {
+    matches!(
+        item["type"].as_str(),
+        Some("function_call_output" | "custom_tool_call_output")
+    )
+}
+
+// A custom input is a literal string. Only function arguments are JSON.
+fn payload(item: &Value) -> &Value {
+    if item["type"] == "custom_tool_call" {
+        &item["input"]
+    } else {
+        &item["arguments"]
+    }
+}
+
 fn normalize(input: &[Value], calls: &[Value]) -> Vec<Value> {
     let mut groups = BTreeMap::new();
     let mut result = Vec::new();
@@ -139,7 +165,7 @@ fn normalize(input: &[Value], calls: &[Value]) -> Vec<Value> {
                 json!([{"type":"input_text","text":item["content"]}])
             };
         }
-        if item["type"] == "function_call_output" && item["output"].is_string() {
+        if is_result(&item) && item["output"].is_string() {
             item["output"] = json!([{"type":"input_text","text":item["output"]}]);
         }
         if let Some(id) = item["assistantMessageId"]
@@ -168,21 +194,71 @@ fn normalize(input: &[Value], calls: &[Value]) -> Vec<Value> {
     result
 }
 
+/// Chat has one text per message, so text a call interrupted comes back from the caller joined and
+/// before the calls. The recorded turn has to read the same way.
+fn as_chat_turn(turn: Vec<Value>, assistant: &str) -> Vec<Value> {
+    let (messages, calls): (Vec<_>, Vec<_>) =
+        turn.into_iter().partition(|item| item["type"] == "message");
+    let mut chat = Vec::with_capacity(calls.len() + 1);
+    if !messages.is_empty() {
+        let text: String = messages
+            .iter()
+            .filter_map(|message| message["content"].as_array())
+            .flatten()
+            .filter_map(|part| part["text"].as_str())
+            .collect();
+        chat.push(json!({"type":"message","role":"assistant","assistantMessageId":assistant,"content":[{"type":"output_text","text":text,"annotations":[]}]}));
+    }
+    chat.extend(calls);
+    chat
+}
+
+/// The caller's history without what it can change between turns and Gemini is never sent: a
+/// caching client moves its marks, and one that names its participants adds a name to the turn it
+/// was answered with. Custody records and compares neither.
+fn comparable(items: &[Value]) -> Vec<Value> {
+    items_without_message_names(items_without_cache_breakpoints(items))
+}
+
+/// One of the caller's cache marks and one of its message names, back on its restored history.
+/// Where they sit decides nothing: they are there for the encoder to report, or under strict to
+/// refuse.
+fn put_back_unsent_fields(history: &mut Vec<Value>, asked: &[Value]) {
+    let Some(last) = history.iter().rposition(is_call) else {
+        return;
+    };
+    if items_without_cache_breakpoints(asked) != asked {
+        history[last]["promptCacheBreakpoint"] = json!({"type":"prompt_cache_breakpoint"});
+    }
+    let name = asked
+        .iter()
+        .filter(|item| item["type"] == "message")
+        .find_map(|item| item["name"].as_str());
+    if let Some(name) = name {
+        // Where Chat ingress puts the name of a turn that is only calls: before the first of them.
+        let group = history[last]["assistantMessageId"].clone();
+        let first = history
+            .iter()
+            .position(|item| is_call(item) && item["assistantMessageId"] == group)
+            .unwrap_or(last);
+        history.insert(first, json!({"type":"message","role":"assistant","assistantMessageId":group,"name":name,"content":[]}));
+    }
+}
+
 impl CompiledEngine {
     pub(super) async fn restore_public_tools(
         &self,
         request: &mut Value,
         dialect: Option<&str>,
     ) -> Result<Option<StoredResponse>, EngineError> {
-        let public = rows(&request["input"]);
+        let asked = rows(&request["input"]);
+        let public = comparable(&asked);
         let mut newest = None;
         for item in &public {
-            if matches!(
-                item["type"].as_str(),
-                Some("function_call" | "function_call_output")
-            ) && let Some(id) = item["callId"].as_str()
+            if (is_call(item) || is_result(item))
+                && let Some(id) = item["callId"].as_str()
                 && let Some(record) = parse_handle(id)?
-                && item["type"] == "function_call"
+                && is_call(item)
             {
                 newest = Some(record);
             }
@@ -293,9 +369,7 @@ impl CompiledEngine {
             for call in retained_calls {
                 let matching: Vec<_> = public
                     .iter()
-                    .filter(|item| {
-                        item["type"] == "function_call" && item["callId"] == call["publicCallId"]
-                    })
+                    .filter(|item| is_call(item) && item["callId"] == call["publicCallId"])
                     .collect();
                 if matching.len() != 1 {
                     return Err(refuse(
@@ -305,9 +379,7 @@ impl CompiledEngine {
                 let actual = matching[0];
                 let stored = expected
                     .iter()
-                    .find(|item| {
-                        item["type"] == "function_call" && item["callId"] == call["publicCallId"]
-                    })
+                    .find(|item| is_call(item) && item["callId"] == call["publicCallId"])
                     .ok_or_else(|| refuse("invalid public tool custody call"))?;
                 if normalize(std::slice::from_ref(actual), &calls)
                     != normalize(std::slice::from_ref(stored), &calls)
@@ -361,7 +433,7 @@ impl CompiledEngine {
         let mut current = false;
         for item in &mut suffix {
             let id = item["callId"].as_str().unwrap_or("");
-            if item["type"] != "function_call_output" || !id.starts_with(PREFIX) {
+            if !is_result(item) || !id.starts_with(PREFIX) {
                 current = true;
                 continue;
             }
@@ -369,6 +441,9 @@ impl CompiledEngine {
                 return Err(refuse("public tool results must precede current input"));
             }
             if let Some(call) = calls.iter().find(|call| call["publicCallId"] == id) {
+                if (item["type"] == "custom_tool_call_output") != (call["custom"] == true) {
+                    return Err(refuse("public tool custody result type changed"));
+                }
                 if !seen.insert(id.to_owned()) {
                     return Err(refuse("public tool custody has duplicate tool results"));
                 }
@@ -378,7 +453,7 @@ impl CompiledEngine {
                 if record
                     .history
                     .iter()
-                    .any(|item| item["type"] == "function_call_output" && item["callId"] == native)
+                    .any(|item| is_result(item) && item["callId"] == native)
                 {
                     return Err(refuse("public tool custody result was already retained"));
                 }
@@ -416,6 +491,7 @@ impl CompiledEngine {
         }
         let mut history = record.history.clone();
         history.extend(suffix);
+        put_back_unsent_fields(&mut history, &asked);
         request["input"] = json!(history);
         Ok(Some(record))
     }
@@ -481,7 +557,7 @@ impl ToolCustody {
         Ok(Some(Self {
             record_id,
             reservation,
-            public_input: prepared.public_input.clone(),
+            public_input: comparable(&prepared.public_input),
             calls: Vec::new(),
             native: None,
             buffered: Vec::new(),
@@ -527,7 +603,11 @@ impl ToolCustody {
             .ok_or_else(|| config("invalid response output"))?;
         let native_calls: Vec<_> = output
             .iter()
-            .filter(|item| item["type"] == "function_call")
+            .filter(|item| {
+                item["type"] == "function_call"
+                    || (target.group["clientDialectId"] == "openai.chat-completions"
+                        && item["type"] == "custom_tool_call")
+            })
             .collect();
         let public = self
             .buffered
@@ -556,15 +636,27 @@ impl ToolCustody {
                 .flatten()
                 .find(|tool| tool["type"] == "function" && tool["name"] == item["name"])
                 .map(|tool| &tool["parameters"]);
-            self.calls.push(json!({"publicCallId":format!("{PREFIX}{}_{index}",self.record_id),"nativeCallId":item["callId"],"name":item["name"],"arguments":item["arguments"],"argumentDefaults":schema.and_then(declared_tool_argument_defaults)}));
+            self.calls.push(json!({
+                "publicCallId":format!("{PREFIX}{}_{index}",self.record_id),
+                "nativeCallId":item["callId"],"name":item["name"],
+                "custom":item["type"]=="custom_tool_call","arguments":payload(item),
+                "argumentDefaults":schema.and_then(declared_tool_argument_defaults)
+            }));
         }
         self.native = Some(raw.clone());
         let projected = self.project_response(json!(public))?;
         let assistant = tokedex_core::ir::create_canonical_id("msg");
         let mut visible = self.public_input.clone();
         for item in projected["output"].as_array().expect("canonical output") {
-            if item["type"] == "function_call" {
-                visible.push(json!({"type":"function_call","assistantMessageId":assistant,"callId":item["callId"],"callIdSource":"provider","name":item["name"],"arguments":item["arguments"]}));
+            if is_call(item) {
+                let mut call = json!({"type":item["type"],"assistantMessageId":assistant,"callId":item["callId"],"callIdSource":"provider","name":item["name"]});
+                let field = if item["type"] == "custom_tool_call" {
+                    "input"
+                } else {
+                    "arguments"
+                };
+                call[field] = payload(item).clone();
+                visible.push(call);
             } else if item["type"] == "message" {
                 let mut parts = Vec::new();
                 for part in item["content"].as_array().into_iter().flatten() {
@@ -582,7 +674,11 @@ impl ToolCustody {
                 ));
             }
         }
-        let mut history = prepared.history.clone();
+        if target.group["clientDialectId"] == "openai.chat-completions" {
+            let turn = visible.split_off(self.public_input.len());
+            visible.extend(as_chat_turn(turn, &assistant));
+        }
+        let mut history = comparable(&prepared.history);
         history.extend(output.iter().cloned());
         let now = (engine.inner.now)();
         let mut expires_at = now.saturating_add(target.replay_ttl(engine.inner.ttl)).min(
@@ -682,14 +778,15 @@ impl ToolCustody {
     }
     fn project_item(&self, mut item: Value) -> Result<Value, EngineError> {
         let final_item = self.final_item(&item["id"])?;
-        if item["type"] == "function_call" {
+        if is_call(&item) {
             let call = self
                 .calls
                 .iter()
                 .find(|call| call["nativeCallId"] == item["callId"])
                 .ok_or_else(|| refuse("stream tool call is outside its committed response"))?;
             if item["name"] != call["name"]
-                || item["arguments"]
+                || (item["type"] == "custom_tool_call") != (call["custom"] == true)
+                || payload(&item)
                     .as_str()
                     .is_none_or(|args| !call["arguments"].as_str().unwrap_or("").starts_with(args))
             {
@@ -747,7 +844,13 @@ impl ToolCustody {
                 }
                 continue;
             }
-            if raw["type"] == "response.function_call_arguments.delta" {
+            if matches!(
+                raw["type"].as_str(),
+                Some(
+                    "response.function_call_arguments.delta"
+                        | "response.custom_tool_call_input.delta"
+                )
+            ) {
                 let id = raw["itemId"].as_str().unwrap_or("");
                 if done.contains(id) {
                     return Err(refuse("tool argument delta follows completion"));
@@ -758,23 +861,34 @@ impl ToolCustody {
                         .as_str()
                         .ok_or_else(|| refuse("invalid tool argument delta"))?,
                 );
-                if self.final_item(&raw["itemId"])?["arguments"]
-                    .as_str()
-                    .is_none_or(|args| !args.starts_with(next.as_str()))
+                let item = self.final_item(&raw["itemId"])?;
+                if (item["type"] == "custom_tool_call")
+                    != (raw["type"] == "response.custom_tool_call_input.delta")
+                    || payload(item)
+                        .as_str()
+                        .is_none_or(|args| !args.starts_with(next.as_str()))
                 {
                     return Err(refuse(
                         "tool argument delta differs from committed response",
                     ));
                 }
             }
-            if raw["type"] == "response.function_call_arguments.done" {
+            if matches!(
+                raw["type"].as_str(),
+                Some(
+                    "response.function_call_arguments.done"
+                        | "response.custom_tool_call_input.done"
+                )
+            ) {
                 let item = self.final_item(&raw["itemId"])?;
                 let id = raw["itemId"].as_str().unwrap_or("");
-                if raw["value"] != item["arguments"]
-                    || raw["name"] != item["name"]
+                if (item["type"] == "custom_tool_call")
+                    != (raw["type"] == "response.custom_tool_call_input.done")
+                    || raw["value"] != *payload(item)
+                    || (item["type"] == "function_call" && raw["name"] != item["name"])
                     || arguments
                         .get(id)
-                        .is_some_and(|args| item["arguments"] != *args)
+                        .is_some_and(|args| *payload(item) != *args)
                 {
                     return Err(refuse(
                         "completed tool arguments differ from committed response",

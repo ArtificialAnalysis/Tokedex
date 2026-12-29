@@ -1,5 +1,5 @@
 import { z } from '../../typescript/node_modules/zod/index.js';
-import { Router, runTools, streamTools } from '../../typescript/packages/sdk/dist/index.js';
+import { Router, runTools, streamTools } from 'tokedex';
 import { isInvokedAsMain } from '../../typescript/scripts/invoked-as-main.mjs';
 import { createScenarioConsumer } from './consumer-runner.mjs';
 export { dispatch } from './consumer-runner.mjs';
@@ -11,6 +11,7 @@ export function createConsumer(configuration) {
     const { providerOrder: _callOrder, providers: _callProviders, routerProviders, ...routerOptions } = options;
     const router = new Router(options.gateway ?? {
       ...routerOptions,
+      ...(options.routingTimeMs === undefined ? {} : { now: () => options.routingTimeMs }),
       ...(routerProviders === undefined ? {} : { providers: routerProviders }),
     });
     return async (operation, value, call, lookup) => {

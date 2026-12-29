@@ -2,7 +2,7 @@
 
 The Node gateway serves the sealed reviewed catalogue.
 Request execution (Groups, ModelGroups, fidelity admission, custody) lives
-in the Engine, in `packages/engine/src/catalogue`. This directory is the
+in the Engine, in `packages/engine/src`. This directory is the
 gateway around it:
 
 - HTTP framing, authentication, errors and headers;

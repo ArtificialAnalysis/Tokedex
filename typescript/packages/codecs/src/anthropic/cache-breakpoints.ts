@@ -6,19 +6,18 @@ import type {
   PromptCacheBreakpoint,
   ToolDefinition,
 } from '@tokedex/core/ir';
-import { hasNativeRequestEnvelope } from './compiled-native.js';
+import { hasNativeRequestEnvelope } from './native/request-state.js';
 import { hasForeignCacheBreakpoints } from '../shared/foreign-cache-breakpoint.js';
 
 // Anthropic 4-breakpoint cache placement strategy.
 //
-// Lore (ported from AA's Python `providers/anthropic_caching.py`):
 // Anthropic allows up to 4 `cache_control: { type: "ephemeral" }`
 // breakpoints across a single Messages-API call. The breakpoints stack
 // cumulatively — the longest prefix wins — so placing them on the
 // stable parts of the request (system prompt, early tool definitions,
 // early conversation turns) maximizes cache hit rate.
 //
-// Allocation strategy (v0.1, deliberately simple):
+// Allocation strategy (deliberately simple):
 //   • If a system message exists → 1 breakpoint on the last system msg.
 //   • If tools exist → 1 breakpoint on the LAST tool definition (caches
 //     the whole tools array prefix).
@@ -215,5 +214,5 @@ function withBreakpoint(item: InputItem): InputItem {
   return {
     ...item,
     content: content.map((part, index) => index === last ? { ...part, promptCacheBreakpoint: SYNTHESIZED_BREAKPOINT } : part),
-  } as InputItem;
+  };
 }

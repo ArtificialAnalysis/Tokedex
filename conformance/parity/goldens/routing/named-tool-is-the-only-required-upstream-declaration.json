@@ -11,7 +11,7 @@
           "authorization": "Bearer $api-key"
         },
         "body": {
-          "model": "moonshotai/kimi-k3.1-pro-highspeed",
+          "model": "moonshotai/kimi-k3.1-pro",
           "messages": [
             {
               "role": "user",
@@ -52,18 +52,18 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "kimi-chat-completions--kimi-k3.1-pro-highspeed--default",
+          "x-tokedex-deployment": "kimi-chat-completions--kimi-k3.1-pro--default",
           "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"lossless_transform\",\"issues\":[{\"code\":\"provider.openai_compatible.named_tool_choice_as_required\",\"path\":\"$.toolChoice\",\"feature\":\"named tool choice\",\"fidelity\":\"lossless_transform\",\"reason\":\"This host refuses a named tool_choice, so the choice is sent as \\\"required\\\" with the named tool the only one declared.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"kimi:openai-chat\"}",
-          "x-tokedex-model": "kimi-k3.1-pro-highspeed",
+          "x-tokedex-model": "kimi-k3.1-pro",
           "x-tokedex-provider": "kimi",
-          "x-tokedex-strategy": "routing.single.v1"
+          "x-tokedex-strategy": "routing.ordered.v1"
         },
         "body": {
           "id": "upstream-fixture",
           "object": "chat.completion",
           "created": 1767225600,
-          "model": "moonshotai/kimi-k3.1-pro-highspeed",
+          "model": "moonshotai/kimi-k3.1-pro",
           "choices": [
             {
               "index": 0,
@@ -89,7 +89,7 @@
       "method": "POST",
       "url": "https://api.moonshot.ai/v1/chat/completions",
       "body": {
-        "model": "kimi-k3.1-pro-highspeed",
+        "model": "kimi-k3.1-pro",
         "messages": [
           {
             "role": "user",
@@ -138,7 +138,7 @@
       ],
       "created": "$clock",
       "id": "upstream-fixture",
-      "model": "moonshotai/kimi-k3.1-pro-highspeed",
+      "model": "moonshotai/kimi-k3.1-pro",
       "object": "chat.completion",
       "usage": {
         "completion_tokens": 2,
@@ -147,5 +147,5 @@
       }
     }
   },
-  "caseDigest": "06c84a895cb7dbe22cbac6af1cbbb5a25fa948a54c7d3e65d200b2166907a484"
+  "caseDigest": "d865b4937f8a9d304908b56f51ead5b3c6f2ced53566c69a537141d644215697"
 }

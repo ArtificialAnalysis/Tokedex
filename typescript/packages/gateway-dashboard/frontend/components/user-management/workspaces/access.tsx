@@ -14,6 +14,7 @@ import {
   ORG_ROLES,
   WORKSPACE_ROLES,
   accessEditBody,
+  accessEditOf,
   accessEditPlan,
   accessEditUnsaved,
   accessEditable,
@@ -21,12 +22,11 @@ import {
   accessEndOfEntry,
   accessEndTitle,
   accessEndsAt,
-  accessEntriesOf,
   accessEntryOffers,
-  accessOrgRoleOf,
   accessOrgRoleOffered,
   endedRolesCleared,
   endedRolesNotice,
+  keepAccessEdits,
   managesAssignment,
   offboardingRoleText,
   orgRoleOf,
@@ -47,6 +47,7 @@ import { CopyAsCurl } from '../copy-as-curl.js';
 import type { Column } from '../data-table.js';
 import { useRequiredUserManagement } from '../features.js';
 import { useQueryState } from '../page.js';
+import { useDraft } from '../use-draft.js';
 import { useAction } from '../use-loaded.js';
 import { AccessEndDialog } from './access-end.js';
 import { displayName, useWorkspacesData } from './data.js';
@@ -131,10 +132,11 @@ export function WorkspaceAccessEditor({ user, onChanged }: { user: UserView; onC
   const query = useQueryState();
   const data = useWorkspacesData();
   const { names } = data;
-  // When the editor read the person: its org role is the one running then (`accessEditBody`).
-  const [startedAt, setStartedAt] = useState(() => Date.now());
-  const [orgRole, setOrgRole] = useState<OrgRole | null>(() => accessOrgRoleOf(user, startedAt));
-  const [entries, setEntries] = useState<readonly AccessEntry[]>(() => accessEntriesOf(user));
+  // What the editor starts from, and when it read the person: the org role is the one running then (`accessEditBody`).
+  const read = useMemo(() => accessEditOf(user, Date.now()), [user]);
+  const draft = useDraft(read, { start: read, keep: keepAccessEdits });
+  const { startedAt, orgRole, entries } = draft.value ?? read;
+  const setEntries = (changed: readonly AccessEntry[]) => draft.change({ entries: changed });
   const [adding, setAdding] = useState(() => query.get('addWorkspace'));
   // The role a workspace is added with, chosen beside it as among a workspace's people; still changeable in its row before saving.
   const [addingRole, setAddingRole] = useState<WorkspaceRole>('developer');
@@ -142,12 +144,6 @@ export function WorkspaceAccessEditor({ user, onChanged }: { user: UserView; onC
   const action = useAction();
   // Said under Save once a save went through, until the next edit.
   const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    const at = Date.now();
-    setStartedAt(at);
-    setOrgRole(accessOrgRoleOf(user, at));
-    setEntries(accessEntriesOf(user));
-  }, [user]);
   // A workspace admin changes the roles in their workspaces among its people on Members.
   const editable = accessEditable(um.me, user);
   const provided = user.assignments.filter((assignment) => assignment.source === 'idp');
@@ -183,7 +179,7 @@ export function WorkspaceAccessEditor({ user, onChanged }: { user: UserView; onC
           {um.disclosure.people ? 'Org role' : 'Access'}
         </label>
         {editable ? (
-          <select id={`${id}-org`} className="input input-narrow" value={orgRole ?? ''} disabled={!accessOrgRoleOffered(user, startedAt)} onChange={(event) => setOrgRole((event.target.value || null) as OrgRole | null)}>
+          <select id={`${id}-org`} className="input input-narrow" value={orgRole ?? ''} disabled={!accessOrgRoleOffered(user, startedAt)} onChange={(event) => draft.change({ orgRole: (event.target.value || null) as OrgRole | null })}>
             <option value="">None</option>
             {ORG_ROLES.map((role) => (
               <option key={role} value={role}>
@@ -312,6 +308,7 @@ export function WorkspaceAccessEditor({ user, onChanged }: { user: UserView; onC
                 void action.run(save).then((ok) => {
                   if (!ok) return;
                   setSaved(true);
+                  draft.saved({ orgRole, entries });
                   onChanged();
                 })
               }

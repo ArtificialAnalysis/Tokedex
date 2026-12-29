@@ -5,12 +5,7 @@ import { join } from "node:path";
 import { onTestFinished, test } from "vitest";
 
 import { runExchangeMinimum } from "../mock/run-shared.ts";
-import {
-  exchangeCountWarning,
-  exclusionRecord,
-  pinnedCell,
-  resolveScope,
-} from "../mock/scope.ts";
+import { exchangeCountWarning, resolveScope } from "../mock/scope.ts";
 import {
   MOCKED_GATE_COMPARES,
   MOCKED_GATE_STEPS,
@@ -32,10 +27,6 @@ import type {
   GateRunRecord,
   GateStep,
 } from "../mock/gate-evidence.ts";
-import { cellParityClass } from "../mock/parity-classes.ts";
-import { LIVE_EXCLUDED_SLUGS_ENV } from "../mock/scope.ts";
-import type { LiveSlugExclusion, ParityException } from "../mock/scope.ts";
-import { APPROVED_PARITY_EXCEPTION } from "../report/classify.ts";
 const FAMILY = new Set(["semantic_pass"]);
 const CLEAN_REPLAY: GateReplayRecord = {
   exchanges: 12,

@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/strict-refuses-signed-thinking-on-another-wire-on-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "deepinfra"
+        },
+        "body": {
+          "model": "fixture/two-wires",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "A plan.",
+                  "signature": "tokedex.minimax-thinking.v1:\"fixture-minimax-signature\""
+                },
+                {
+                  "type": "text",
+                  "text": "Yes, on fixture/two-wires."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ],
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "provider_not_served",
+            "type": "invalid_request_error",
+            "message": "None of the requested providers (deepinfra) can serve this request. Providers that can serve it here: minimax.",
+            "providers": [
+              "minimax"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "type": "invalid_request_error",
+      "message": "None of the requested providers (deepinfra) can serve this request. Providers that can serve it here: minimax.",
+      "providers": [
+        "minimax"
+      ]
+    }
+  },
+  "caseDigest": "ca63721fc321f817b5739bf75313083cc171ec4028882404aebc0b01da1e7b76"
+}

@@ -16,6 +16,7 @@ from tokedex.core.ir import FidelityError, output_text
 from tokedex.core.provider import FidelityAdmissionVeto
 from tokedex.core.types import ChatRequest
 from tokedex.engine.chat_lane import helper_lane
+from tokedex.engine.file_affinity import bind_file_references
 from tokedex.engine.provider_pin import ProviderNotServedError
 from tokedex.engine.runtime import CallDeadline, CallOptions
 
@@ -42,29 +43,65 @@ def authority(monkeypatch: pytest.MonkeyPatch) -> Json:
     return document
 
 
+def test_unavailable_file_owner_cannot_be_replaced_by_a_ready_sibling(authority: Json) -> None:
+    first, second = authority["deployments"][:2]
+    second["providerId"] = "other"
+    request = {
+        "input": [
+            {
+                "type": "message",
+                "role": "user",
+                "content": [
+                    {
+                        "type": "input_file",
+                        "source": {
+                            "type": "file_id",
+                            "fileId": "fixture",
+                            "provider": first["providerId"],
+                        },
+                    }
+                ],
+            }
+        ],
+    }
+    members = {row["deploymentId"]: row for row in (first, second)}
+    groups = authority["deploymentGroups"][:2]
+    with pytest.raises(FidelityError) as caught:
+        bind_file_references(request, groups, members, None, lambda member: member is second)
+    assert caught.value.issues[0].code == "router.file_reference.incompatible_route"
+    # With no available credentials the caller can report model unavailability.
+    assert bind_file_references(request, groups, members, None, lambda _: False) == {
+        first["deploymentId"]
+    }
+
+
+def install_model_group(authority: Json) -> None:
+    authority["modelGroups"] = [
+        {
+            "enabled": True,
+            "publicModelId": "fixture-model-group",
+            "modelGroupId": "fixture-model-group",
+            "clientDialects": [
+                {
+                    "clientDialectId": "openai.chat-completions",
+                    "candidates": [{"groupId": "fixture-alpha"}],
+                }
+            ],
+            "modelGroupStrategy": {"strategy": {"pipeline": []}},
+            "models": [{"modelId": authority["deploymentGroups"][0]["canonicalModelId"]}],
+            "fallbackEligibleFailureClasses": ["provider-unavailable"],
+            "maxRequestNativeAttempts": 2,
+        }
+    ]
+
+
 @pytest.mark.parametrize("identity", ["same", "credential", "slots"])
 @pytest.mark.parametrize("model_group", [False, True])
 async def test_unready_cross_group_account_is_still_part_of_file_ownership(
     authority: Json, identity: str, model_group: bool
 ) -> None:
     if model_group:
-        authority["modelGroups"] = [
-            {
-                "enabled": True,
-                "publicModelId": "fixture-model-group",
-                "modelGroupId": "fixture-model-group",
-                "clientDialects": [
-                    {
-                        "clientDialectId": "openai.chat-completions",
-                        "candidates": [{"groupId": "fixture-alpha"}],
-                    }
-                ],
-                "modelGroupStrategy": {"strategy": {"pipeline": []}},
-                "models": [{"modelId": authority["deploymentGroups"][0]["canonicalModelId"]}],
-                "fallbackEligibleFailureClasses": ["provider-unavailable"],
-                "maxRequestNativeAttempts": 2,
-            }
-        ]
+        install_model_group(authority)
     beta = authority["deployments"][1]
     if identity == "credential":
         beta["credentialResolverRef"]["reference"] = "UNREADY_FIXTURE_KEY"
@@ -498,3 +535,59 @@ async def test_a_capability_route_keeps_the_requests_provider_pin(authority: Jso
                 CallOptions(providers=("openai",)),
             )
     assert refused.value.providers == ("deepinfra",)
+
+
+async def test_ranked_members_can_be_ready_without_reaching_the_file_account(
+    authority: Json,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tokedex.catalogue import load_provider_facts
+
+    install_model_group(authority)
+    # Only the fallback account owns the file. The ranked group has its key.
+    ranked = authority["deployments"][0]
+    ranked["providerId"] = "other"
+    facts = load_provider_facts()
+    facts["providerBindings"].append(
+        {
+            "providerId": ranked["providerId"],
+            "trustedImplementationId": ranked["trustedImplementationId"],
+            "origin": ranked["providerApiOrigin"],
+            "providerTenantId": ranked["providerTenantId"],
+            "credential": "OPENAI_API_KEY",
+        }
+    )
+    monkeypatch.setattr("tokedex.engine.runtime.load_provider_facts", lambda: facts)
+    request: Json = {
+        "model": "fixture-model-group",
+        "input": [
+            {
+                "type": "message",
+                "role": "user",
+                "content": [
+                    {
+                        "type": "input_file",
+                        "source": {
+                            "type": "file_id",
+                            "provider": "openai",
+                            "fileId": "fixture",
+                            "mediaType": "application/pdf",
+                        },
+                    }
+                ],
+            }
+        ],
+    }
+
+    def unexpected(_: httpx2.Request) -> httpx2.Response:
+        pytest.fail("the file escaped its account")
+
+    async with (
+        httpx2.AsyncClient(transport=httpx2.MockTransport(unexpected)) as client,
+        ManagedEngine(credentials={"OPENAI_API_KEY": "fixture"}, http_client=client) as engine,
+    ):
+        with pytest.raises(FidelityError) as caught:
+            await engine.create(request)
+    (issue,) = caught.value.issues
+    assert issue.code == "router.file_reference.incompatible_route"
+    assert issue.path == "$.input[0].content[0].source"

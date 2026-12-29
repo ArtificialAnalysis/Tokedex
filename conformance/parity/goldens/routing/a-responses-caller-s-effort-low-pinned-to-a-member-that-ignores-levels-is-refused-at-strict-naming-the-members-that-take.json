@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-responses-caller-s-effort-low-pinned-to-a-member-that-ignores-levels-is-refused-at-strict-naming-the-members-that-take",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "minimax"
+        },
+        "body": {
+          "model": "fixture/responses-signer-first",
+          "input": "Hello",
+          "store": false,
+          "reasoning": {
+            "effort": "low"
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_not_served",
+            "message": "None of the requested providers (minimax) can serve this request. Providers that can serve it here: deepinfra, fireworks.",
+            "type": "invalid_request_error",
+            "param": "x-tokedex-provider",
+            "providers": [
+              "deepinfra",
+              "fireworks"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "message": "None of the requested providers (minimax) can serve this request. Providers that can serve it here: deepinfra, fireworks.",
+      "type": "invalid_request_error",
+      "param": "x-tokedex-provider",
+      "providers": [
+        "deepinfra",
+        "fireworks"
+      ]
+    }
+  },
+  "caseDigest": "b4fdf0eeaa3094b0a750d7804f027e7b0b2679029e6a9aa1ac1b2c43914254a8"
+}

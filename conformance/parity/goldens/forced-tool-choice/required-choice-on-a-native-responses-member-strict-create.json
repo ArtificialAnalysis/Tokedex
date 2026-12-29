@@ -10,10 +10,10 @@
           "content-type": "application/json",
           "authorization": "Bearer $api-key",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-provider": "openai"
+          "x-tokedex-provider": "azure"
         },
         "body": {
-          "model": "openai/gpt-5.5",
+          "model": "x-ai/grok-4.20",
           "input": "Call lookup.",
           "store": false,
           "max_output_tokens": 64,
@@ -41,17 +41,17 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-responses--gpt-5.5--default",
+          "x-tokedex-deployment": "azure-responses--grok-4-20-reasoning--default",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "gpt-5.5",
-          "x-tokedex-provider": "openai",
+          "x-tokedex-model": "grok-4-20-reasoning",
+          "x-tokedex-provider": "azure",
           "x-tokedex-strategy": "routing.ordered.v1"
         },
         "body": {
           "id": "$identity-0",
           "object": "response",
           "created_at": 1,
-          "model": "openai/gpt-5.5",
+          "model": "x-ai/grok-4.20",
           "status": "completed",
           "output": [
             {
@@ -82,9 +82,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.openai.com/v1/responses",
+      "url": "https://fixture-tenant.services.ai.azure.com/openai/v1/responses",
       "body": {
-        "model": "gpt-5.5",
+        "model": "grok-4-20-reasoning",
         "input": "Call lookup.",
         "tools": [
           {
@@ -122,7 +122,7 @@
     "result": {
       "created_at": 1,
       "id": "$identity-0",
-      "model": "openai/gpt-5.5",
+      "model": "x-ai/grok-4.20",
       "object": "response",
       "output": [
         {
@@ -149,5 +149,5 @@
       }
     }
   },
-  "caseDigest": "fc50fd90d1d42753a9eccdf8870bdc36efa32dd64feda44c9b63247994bc9d4e"
+  "caseDigest": "096cc473ba68a65a04a2e1b0ae37f3a621bdfd5b6a5bbd091dd6f3f78fa40f63"
 }

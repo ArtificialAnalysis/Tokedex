@@ -1,6 +1,6 @@
 // Renders the CLI's public command schema as the docs site's command reference:
 // an index page, one page per top-level command and the sidebar's page list.
-import type { CommandNode, ConstraintSpec, InputSpec, OptionSpec } from '../src/schema.js';
+import type { CommandNode, ConstraintSpec, InputSpec, OptionSpec } from '../src/schema/types.js';
 
 export interface SharedNote { id: string; title: string; text: string }
 

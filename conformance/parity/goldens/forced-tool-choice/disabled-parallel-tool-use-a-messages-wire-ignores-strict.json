@@ -10,7 +10,7 @@
           "content-type": "application/json",
           "authorization": "Bearer $api-key",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-provider": "makora"
+          "x-tokedex-provider": "alibaba"
         },
         "body": {
           "model": "qwen/qwen4-35b-a3b",
@@ -69,5 +69,5 @@
       "message": "request cannot be represented by this deployment without losing required state: $.parallelToolCalls; this model cannot guarantee parallel_tool_calls: false; omit it"
     }
   },
-  "caseDigest": "5c3d51e5e8744efcc2b7622da2043c47f49678ff96c182c043f42b376ecd9821"
+  "caseDigest": "e92fd3ea40306ce32eb605afc89293d5b46a4d4f788ae5350f69deb6c5ff19be"
 }

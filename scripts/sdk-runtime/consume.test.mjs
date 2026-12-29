@@ -106,7 +106,7 @@ createInterface({ input: process.stdin }).on('line', line => {
 
 afterAll(async () => {
   closeConsumers();
-  // The regression deliberately exposes an orphaned replacement on the old code.
+  // A failing run can orphan a replacement consumer, so kill every one seen.
   for (const pid of childPids) {
     try { process.kill(pid); }
     catch (error) { if (error.code !== 'ESRCH') throw error; }
@@ -170,6 +170,41 @@ for (const operation of ['tools.run', 'tools.stream']) test(`Python qualificatio
   assert.equal(output.ok, true, JSON.stringify(output.error));
   assert.equal(output.requests.length, 3, operation);
   assert.ok(JSON.stringify(output.result).includes('max_steps'), operation);
+});
+
+test('stopping a call closes its provider connection in every language, and the next call works', async () => {
+  let arrived;
+  let answering = false;
+  const server = createServer((request, reply) => {
+    if (answering) {
+      reply.writeHead(200, { 'content-type': 'application/json' });
+      reply.end(JSON.stringify({ id: 'resp_next', model: 'fixture-native', status: 'completed', output: [], usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } }));
+    } else arrived(new Promise((resolve) => { reply.on('close', resolve); }));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const command = { credentials: { FIXTURE_KEY: 'obvious-local-fixture-key' }, live: true, timeoutMs: 600_000,
+      coreProvider: { providerId: 'openai', dialect: 'openai.responses', model: 'fixture-native', origin, credential: 'FIXTURE_KEY' },
+      operation: 'responses.create', input: { model: 'fixture-native', input: 'ready', store: false } };
+    for (const language of ['typescript', 'python', 'rust']) {
+      answering = false;
+      const request = new Promise((resolve) => { arrived = (closed) => resolve({ closed }); });
+      const stop = new AbortController();
+      const outcome = consume(language, command, process.env, { signal: stop.signal }).then(({ ok }) => ok, (error) => error.message);
+      const { closed } = await request;
+      stop.abort(new Error('stopped'));
+      await closed;
+      assert.equal(await outcome, language === 'typescript' ? false : 'stopped', language);
+      await assert.rejects(consume(language, command, process.env, { signal: stop.signal }), /stopped/u, `${language}: no call starts once stopped`);
+      answering = true;
+      const next = await consume(language, command, process.env, { signal: new AbortController().signal });
+      assert.equal(next.ok, true, `${language}: ${JSON.stringify(next.error)}`);
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test('an old child closing cannot remove the replacement consumer session', async () => {

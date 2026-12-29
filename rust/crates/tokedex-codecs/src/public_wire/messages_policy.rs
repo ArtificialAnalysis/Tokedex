@@ -1,9 +1,36 @@
 //! Native-only controls retained by an invocation-local Messages snapshot.
 use super::{
-    MessagesRequestSnapshot, RouterError, bad, messages::decode_native_messages, object, serial,
+    MessagesRequestSnapshot, RouterError, bad,
+    messages::{cache_marker, decode_native_messages},
+    object, serial,
 };
+use crate::shared::inert_fields::without_inert_fields;
 use serde_json::{Value, json};
+use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::sync::LazyLock;
+
+static INERT_FIELDS: LazyLock<Value> = LazyLock::new(|| {
+    json!({
+        "cache_control": [null],
+        "container": [null],
+        "context_management": [null, {"edits": []}],
+        "fallback_credit_token": [null],
+        "fallbacks": [null, []],
+        "inference_geo": [null],
+        "mcp_servers": [[]],
+        "metadata": [null, {}],
+        "service_tier": [null, "auto"],
+        "speed": [null, "standard"],
+        "top_k": [null],
+    })
+});
+
+/// What a Messages body asks for, for the checks and translations that refuse a field. A Messages
+/// provider still gets the body as sent.
+pub(super) fn asked(body: &Value) -> Cow<'_, Value> {
+    without_inert_fields(Cow::Borrowed(body), &INERT_FIELDS)
+}
 
 pub(crate) fn validate_messages_fallback_block(block: &Value) -> Result<(), RouterError> {
     keys(
@@ -44,6 +71,7 @@ pub(crate) fn validate_messages_fallback_block(block: &Value) -> Result<(), Rout
         &block["trigger"]["category"],
         &[
             "cyber",
+            "cryptanalysis",
             "bio",
             "frontier_llm",
             "reasoning_extraction",
@@ -68,6 +96,7 @@ fn active(value: &Value, key: &str) -> bool {
     value.get(key).is_some_and(|value| !value.is_null())
 }
 pub(super) fn protected_controls(value: &Value) -> bool {
+    let value = &*asked(value);
     active(value, "fallbacks")
         || active(value, "fallback_credit_token")
         || value["messages"]
@@ -289,6 +318,16 @@ impl MessagesRequestSnapshot {
             None
         }
     }
+    /// The canonical declaration omits the search version. Compare the caller's
+    /// wire tool with the version the Messages encoder emits.
+    pub fn uses_basic_search(&self) -> bool {
+        self.body["tools"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|tool| tool["type"] == crate::canonical::MESSAGES_SEARCH_TOOL)
+    }
+
     /// Whether the native history carries system-message effort overrides.
     pub fn has_message_effort(&self) -> bool {
         self.body["messages"]
@@ -419,7 +458,7 @@ impl MessagesRequestSnapshot {
             .ok_or_else(|| bad("$.fallbacks", "missing selected fallback"))?;
         let path = format!("$.fallbacks[{index}]");
         keys(
-            &self.body,
+            &asked(&self.body),
             &[
                 "model",
                 "system",
@@ -487,7 +526,7 @@ impl MessagesRequestSnapshot {
             return Err(bad(&path, "fallback context edits are not installed"));
         }
         fn cache_block(value: &Value) -> bool {
-            value.get("cache_control").is_some()
+            cache_marker(value).is_some()
                 || value["type"] == "tool_result"
                     && value["content"]
                         .as_array()

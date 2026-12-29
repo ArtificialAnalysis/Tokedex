@@ -70,7 +70,10 @@ function supportedAuth(operation: CompiledOperationContract, scope: ProviderHost
     const auth = resolveAuthProfile(operation);
     if (auth.type === 'aws-sigv4' || auth.type === 'oauth2-jwt-bearer') return scope === 'declared';
     switch (operation.providerDialectId) {
-      case 'anthropic.messages': return auth.type === 'api-key' && auth.header === 'x-api-key';
+      case 'anthropic.messages':
+        // Only a declaration confirms that this upstream model speaks the host's Messages API.
+        return (auth.type === 'api-key' && auth.header === 'x-api-key')
+          || (scope === 'declared' && auth.type === 'bearer' && auth.header === 'authorization');
       case 'google.generate-content': return auth.type === 'api-key' && auth.header === 'x-goog-api-key';
       case 'openai.chat-completions':
       case 'openai.responses': return auth.type === 'bearer' && auth.header === 'authorization';
@@ -136,7 +139,10 @@ function unambiguous(templates: readonly ProviderHostedTemplate[]): boolean {
 
 /** The protocols a provider can host a custom model on, in the installed protocol order. */
 export function providerHostedProtocols(deployments: readonly CompiledDeployment[], providerId: string, scope?: ProviderHostedScope): readonly ProviderHostedProtocol[] {
-  const byProtocol = candidates(deployments, providerId, scope);
+  return eligibleProtocols(candidates(deployments, providerId, scope));
+}
+
+function eligibleProtocols(byProtocol: ReturnType<typeof candidates>): readonly ProviderHostedProtocol[] {
   return PROVIDER_HOSTED_PROTOCOLS.filter((protocol) => {
     const templates = byProtocol.get(protocol);
     return templates !== undefined && unambiguous(templates);
@@ -168,21 +174,48 @@ export function providerHostedUnavailableReason(deployments: readonly CompiledDe
   return native.map(deploymentUnavailableReason).find((reason) => reason !== undefined) ?? 'it serves each API from more than one address or key';
 }
 
-/**
- * The reviewed API a provider-hosted model is served through. Without a
- * protocol, the provider must offer exactly one; a provider with several asks
- * the declaration to choose.
- */
+/** Prefer the richest eligible API for a declaration. Passthrough chooses by caller API. */
+export function defaultHostedProtocol(protocols: readonly ProviderHostedProtocol[]): ProviderHostedProtocol | undefined {
+  return (['anthropic.messages', 'openai.responses', 'openai.chat-completions'] as const)
+    .find((protocol) => protocols.includes(protocol)) ?? (protocols.length === 1 ? protocols[0] : undefined);
+}
+
+/** Choose before admission. A provider refusal never triggers a second API attempt. */
+export function withoutMessagesLimit(declaration: {
+  readonly implicitProtocol?: boolean;
+  readonly provider?: string;
+  readonly protocol: ProviderHostedProtocol;
+  readonly messages?: unknown;
+}): ProviderHostedTemplate | undefined {
+  if (!declaration.implicitProtocol || declaration.provider === undefined || declaration.protocol !== 'anthropic.messages' || declaration.messages !== undefined) return undefined;
+  const eligible = providerHostedProtocols(getInstalledRuntime().compiled.deployments, declaration.provider);
+  const api = (['openai.responses', 'openai.chat-completions'] as const).find((value) => eligible.includes(value));
+  return api === undefined ? undefined : installedProviderHostedTemplate(declaration.provider, api);
+}
+
+export function apiSelectionReason(protocol: ProviderHostedProtocol): string {
+  return `${protocol} because Messages requires an output limit`;
+}
+
 export function providerHostedTemplate(deployments: readonly CompiledDeployment[], providerId: string, protocol?: ProviderHostedProtocol, scope?: ProviderHostedScope): ProviderHostedTemplate {
-  const protocols = providerHostedProtocols(deployments, providerId, scope);
+  const byProtocol = candidates(deployments, providerId, scope);
+  const protocols = eligibleProtocols(byProtocol);
+  if (protocol !== undefined) {
+    const entries = byProtocol.get(protocol);
+    if (!entries) {
+      const alternatives = protocols.length === 0 ? '' : `; it can on ${protocols.join(', ')}`;
+      throw new ProviderHostedError(`provider ${providerId} cannot serve a custom model on ${protocol}${alternatives}`);
+    }
+    if (!protocols.includes(protocol)) throw new ProviderHostedError(`provider ${providerId} has ambiguous API or credential bindings for ${protocol}`);
+    return entries[0]!;
+  }
   if (protocols.length === 0) {
     const reason = scope === 'passthrough' ? 'it needs an eligible API with one static key' : providerHostedUnavailableReason(deployments, providerId);
     throw new ProviderHostedError(`provider ${providerId} has no API that can serve a custom model: ${reason}`);
   }
-  const chosen = protocol ?? (protocols.length === 1 ? protocols[0] : undefined);
+  const chosen = scope === 'passthrough' && protocols.length > 1 ? undefined : defaultHostedProtocol(protocols);
   if (chosen === undefined) throw new ProviderHostedError(`provider ${providerId} serves ${protocols.join(', ')}; choose the protocol`);
-  if (!protocols.includes(chosen)) throw new ProviderHostedError(`provider ${providerId} cannot serve a custom model on ${chosen}; it can on ${protocols.join(', ')}`);
-  return candidates(deployments, providerId, scope).get(chosen)![0]!;
+  return byProtocol.get(chosen)![0]!;
 }
 
 /**
@@ -195,8 +228,27 @@ export function providerHostedTemplate(deployments: readonly CompiledDeployment[
 export function providerHostedDegradations(deployments: readonly CompiledDeployment[], template: ProviderHostedTemplate, scope?: ProviderHostedScope): readonly CompiledDegradationDecision[] {
   const key = (decision: CompiledDegradationDecision) => `${decision.degradationId}\u0000${decision.clientDialectId}\u0000${decision.reportCarrierId}`;
   const siblings = candidates(deployments, template.deployment.providerId, scope).get(template.protocol) ?? [template];
-  const shared = siblings.map(({ operation }) => new Set(operation.fidelityAdmission.degradationDecisions.map(key)));
-  return Object.freeze(template.operation.fidelityAdmission.degradationDecisions.filter((decision) => shared.every((approved) => approved.has(key(decision)))));
+  const decisionsOf = siblings.map(({ operation }) => operation.fidelityAdmission.degradationDecisions);
+  const offered = [...new Map([...template.operation.fidelityAdmission.degradationDecisions, ...decisionsOf.flat().filter(explicitCustomTool)]
+    // Custom models receive adaptive thinking and manual budgets unchanged.
+    // A sibling's need for conversion or failure to honour a budget applies only to that model.
+    .filter(({ degradationId }) => degradationId !== 'approximate-adaptive-thinking-manual-budget'
+      && degradationId !== 'forward-unhonoured-thinking-budget')
+    .map((decision) => [key(decision), decision])).values()];
+  const shared = offered.filter((decision) => decisionsOf.every((approved) => approved.some((candidate) => key(candidate) === key(decision)
+    || (explicitCustomTool(decision) && candidate.defaultEligible !== false && sameLoss(candidate, decision)))));
+  return Object.freeze(shared.filter((decision) => !explicitCustomTool(decision)
+    || !shared.some((other) => other.defaultEligible !== false && sameLoss(other, decision))));
+}
+
+/** A reviewed model approving a custom tool's string function by default also approves it on explicit request. */
+function explicitCustomTool(decision: CompiledDegradationDecision): boolean {
+  return decision.defaultEligible === false && decision.when.semanticFeatureId === 'operational.custom-tool';
+}
+
+function sameLoss(left: CompiledDegradationDecision, right: CompiledDegradationDecision): boolean {
+  return left.clientDialectId === right.clientDialectId && left.reportCarrierId === right.reportCarrierId && left.action === right.action
+    && left.when.semanticFeatureId === right.when.semanticFeatureId && left.when.canonicalPath === right.when.canonicalPath;
 }
 
 /** A model may return the same opaque proof that every reviewed model on the API can replay. */

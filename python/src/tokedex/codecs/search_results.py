@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -163,22 +164,35 @@ def _message_action(data: Json, *, history: bool) -> Json:
     return result
 
 
-def message_evidence(blocks: list[Json], partial: bool, *, history: bool = False) -> list[Json]:
-    calls: dict[str, Json] = {}
+def message_evidence(
+    blocks: list[Json],
+    partial: bool,
+    *,
+    history: bool = False,
+    search_id: Callable[[Json, Json], str] | None = None,
+) -> list[Json]:
+    signed = history and any(
+        b["type"] == "redacted_thinking" or (b["type"] == "thinking" and b.get("signature"))
+        for b in blocks
+    )
+    calls: dict[str, tuple[int, Json]] = {}
     seen: set[str] = set()
     result: list[Json] = []
-    for block in blocks:
+    for index, block in enumerate(blocks):
         if block["type"] == "server_tool_use" and block.get("name") == "web_search":
             key = block["id"]
             if not key or key in seen:
                 raise ValueError("Duplicate server search")
             seen.add(key)
-            calls[key] = block
+            calls[key] = (index, block)
         elif block["type"] == "web_search_tool_result":
             key = block["tool_use_id"]
             if key not in calls:
                 raise ValueError("Unmatched server search result")
-            call = calls.pop(key)
+            call_index, call = calls.pop(key)
+            # Collapsing a pair across another block would reorder the signed prefix.
+            if signed and call_index + 1 != index:
+                raise ValueError("signed web search history requires adjacent calls and results")
             data = json.loads(call["_arguments"]) if call.get("_arguments") else call["input"]
             action = _message_action(data, history=history)
             content = block["content"]
@@ -188,15 +202,26 @@ def message_evidence(blocks: list[Json], partial: bool, *, history: bool = False
                 action["sources"] = [_source(row["url"]) for row in content]
             elif content.get("type") != "web_search_tool_result_error":
                 raise ValueError("Invalid search failure")
-            result.append(
-                {
-                    "type": "web_search_call",
-                    "status": "completed" if is_array(content) else "failed",
-                    "action": action,
-                    "id": key,
-                    "idSource": "provider",
-                }
-            )
+            item: Json = {
+                "type": "web_search_call",
+                "status": "completed" if is_array(content) else "failed",
+                "action": action,
+                "id": key,
+                "idSource": "provider",
+            }
+            if search_id is not None:
+                native = {k: v for k, v in call.items() if k != "_arguments"}
+                native["input"] = data
+                item["id"] = search_id(item, {"call": native, "result": block})
+                item["idSource"] = "router"
+            elif history:
+                mark = block.get("cache_control") or call.get("cache_control")
+                if mark is not None and not signed:
+                    # Sent as one piece of text, the pair keeps one breakpoint, at its end.
+                    call = {k: v for k, v in call.items() if k != "cache_control"}
+                    block = {**block, "cache_control": mark}
+                item["extensions"] = {"anthropic.messages": {"call": call, "result": block}}
+            result.append(item)
         else:
             result.append(block)
     if calls and not partial:
@@ -353,6 +378,19 @@ def visible_history(item: Json) -> Json:
             if is_object(s) and public_url(s.get("url"))
         ]
         summary = json.dumps(visible, ensure_ascii=False, separators=(",", ":"))
+        content: Any = f"Web search ({item['status']}): {summary}"
+        native = item.get("extensions", {}).get("anthropic.messages", {})
+        mark = native.get("result", {}).get("cache_control")
+        if mark is not None:
+            # A Messages caller's cache breakpoint on the search stays at the end of its text.
+            content = [
+                {
+                    "type": "output_text",
+                    "text": content,
+                    "annotations": [],
+                    "promptCacheBreakpoint": {**mark, "type": "prompt_cache_breakpoint"},
+                }
+            ]
         return {
             "type": "message",
             "role": "assistant",
@@ -361,7 +399,7 @@ def visible_history(item: Json) -> Json:
                 if "assistantMessageId" in item
                 else {}
             ),
-            "content": f"Web search ({item['status']}): {summary}",
+            "content": content,
         }
     if item["type"] == "message" and item["role"] == "assistant" and is_array(item.get("content")):
         for part in array_value(item.get("content")):

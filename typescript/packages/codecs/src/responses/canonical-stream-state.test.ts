@@ -2,12 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 
 import type { CanonicalStreamEvent, ProviderIngressContext } from '@tokedex/core/ir';
-import {
-  createResponsesStreamDecoder,
-  decodeResponsesResponseObject,
-  OPENAI_RESPONSES_PROFILE,
-  type ResponsesStreamDecoder,
-} from './canonical.js';
+import { createResponsesStreamDecoder, type ResponsesStreamDecoder } from './provider/stream-decoder.js';
+import { decodeResponsesResponseObject } from './provider/decode-response.js';
+import { OPENAI_RESPONSES_PROFILE } from './provider/profile.js';
 
 function context(responseId = 'resp_public'): ProviderIngressContext {
   return {

@@ -8,7 +8,7 @@ import { onTestFinished, test } from 'vitest';
 import { walkAdminCommands } from './commands.js';
 import { home, environment, gateway, errorCode, requiredArgs } from './run.fixtures.js';
 
-test('reads on an absent store refuse and create nothing', async (t) => {
+test('reads on an absent store refuse and create nothing', async () => {
   const root = home();
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
   const absent = join(root, 'elsewhere', 'config.json');

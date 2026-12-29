@@ -1,4 +1,4 @@
-import type { FidelityDecision, FidelityIssue } from './types.js';
+import type { FidelityDecision, FidelityIssue } from './fidelity-types.js';
 
 /** Thrown when a canonical value fails validation; the message is prefixed with the failing path. */
 export class CanonicalValidationError extends TypeError {

@@ -7,6 +7,7 @@ from typing import Any, cast
 import pytest
 
 from tokedex.core._ir_usage import USAGE_DISCLOSURE_EXTENSION
+from tokedex.core._ir_validation import schema_validator
 from tokedex.core.ir import (
     REQUEST_CONTROL_MAX_ITEMS,
     CanonicalResponse,
@@ -31,6 +32,42 @@ from tokedex.core.ir import (
     output_text,
     request_dict,
 )
+
+
+def test_tagged_items_keep_untagged_alternatives_and_complete_error_paths() -> None:
+    from jsonschema import Draft202012Validator
+
+    alternatives = [
+        {"properties": {"type": {"const": "image"}}},
+        {"properties": {"type": {"enum": ["text", "note"]}}, "required": ["body"]},
+        {"properties": {"type": {"const": "text"}}, "required": ["parts"]},
+        {"required": ["opaque"]},
+    ]
+    schema: dict[str, Any] = {"type": "array", "items": {"oneOf": alternatives}}
+    expected = Draft202012Validator(schema)
+    actual = schema_validator("InputItemSchema").evolve(schema=schema)
+
+    def errors(validator: Any, item: Any) -> list[Any]:
+        return [
+            (error.validator, list(error.path), [list(c.schema_path) for c in error.context])
+            for error in validator.iter_errors([item])
+        ]
+
+    cases: list[Any] = [
+        {"type": "image"},
+        {"type": "text", "body": "ok"},
+        {"type": "note", "body": "ok"},
+        {"type": "text", "parts": []},
+        {"type": "text", "body": "x", "parts": []},
+        {"type": "text", "body": "x", "opaque": True},
+        {"type": "unknown", "opaque": True},
+        {"type": "text"},
+        {"type": []},
+        {},
+        None,
+    ]
+    for item in cases:
+        assert errors(actual, item) == errors(expected, item)
 
 
 def response(

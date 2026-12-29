@@ -13,6 +13,7 @@ from tokedex.core import (
     ResponseCallOptions,
     RetryPolicy,
     Route,
+    TokedexRouter,
     create_router,
     respond,
     run_stream,
@@ -25,8 +26,14 @@ from tokedex.core.errors import (
     DocumentInputError,
     ProviderErrorData,
     RateLimitError,
+    ServerError,
 )
-from tokedex.core.ir import CanonicalResponseRequest, ModelInvocationResult, ModelStreamEvent
+from tokedex.core.ir import (
+    CanonicalResponseRequest,
+    CanonicalStreamEvent,
+    ModelInvocationResult,
+    ModelStreamEvent,
+)
 from tokedex.core.observers import RouterLifecycleEvent
 from tokedex.core.provider import RequestContext, define_provider
 from tokedex.core.run_stream import AnyRunEvent
@@ -285,3 +292,142 @@ async def test_an_error_event_before_anything_is_committed_is_the_providers_clas
         "rate_limit_error",
         "fixture",
     )
+
+
+async def test_a_provider_error_event_after_output_is_classified_as_one_before_it() -> None:
+    async def events(
+        request: CanonicalResponseRequest, context: RequestContext
+    ) -> AsyncIterator[ModelStreamEvent]:
+        opening = {**_answer("fixture", "first"), "status": "in_progress"}
+        for index, event in enumerate(
+            [
+                {"type": "response.created", "response": opening},
+                {"type": "error", "error": {"code": "rate_limit_error", "message": "slow down"}},
+            ]
+        ):
+            yield _stream_event({**event, "responseId": "first", "sequenceNumber": index})
+
+    provider = define_provider(
+        name="fixture", capabilities=[], chat=_unused_chat, stream_events=events
+    )
+    options = ResponseCallOptions(
+        classify_stream_failure=lambda error: {"subkind": "RateLimit", "status_code": 429}
+    )
+    router = create_router(routes=[Route(provider=provider, model="first")])
+    seen: list[str] = []
+    with pytest.raises(RateLimitError) as caught:
+        async for event in stream_response(
+            router, CanonicalResponseRequest(model="public", input="hello"), options
+        ):
+            seen.append(event.event.type)
+    assert seen[0] == "response.created", "the first event commits the stream"
+    assert caught.value.data.provider_code == "rate_limit_error"
+
+
+def _answer(provider: str, model: str, **fields: object) -> dict[str, object]:
+    return {
+        "id": model,
+        "object": "response",
+        "provider": provider,
+        "model": model,
+        "createdAt": 0,
+        "status": "completed",
+        "output": [],
+        **fields,
+    }
+
+
+def _stream_event(event: dict[str, object]) -> ModelStreamEvent:
+    return ModelStreamEvent.model_validate(
+        {"responseIndex": 0, "inputIndex": 0, "candidateIndex": 0, "event": event}
+    )
+
+
+def _failing_first(*, models: tuple[str, ...], **failed: object) -> TokedexRouter:
+    """A router whose model ``first`` answers with a failed response, and any other completes."""
+
+    def answer(model: str) -> dict[str, object]:
+        fields = {"status": "failed", **failed} if model == "first" else {}
+        return _answer("fixture", model, **fields)
+
+    async def invoke(
+        request: CanonicalResponseRequest, context: RequestContext
+    ) -> ModelInvocationResult:
+        return ModelInvocationResult.model_validate(
+            {
+                "coordinates": [{"responseIndex": 0, "inputIndex": 0, "candidateIndex": 0}],
+                "responses": [answer(request.model)],
+            }
+        )
+
+    async def events(
+        request: CanonicalResponseRequest, context: RequestContext
+    ) -> AsyncIterator[ModelStreamEvent]:
+        response = answer(request.model)
+        yield _stream_event(
+            {
+                "type": f"response.{response['status']}",
+                "responseId": request.model,
+                "sequenceNumber": 0,
+                "response": response,
+            }
+        )
+
+    provider = define_provider(
+        name="fixture", capabilities=[], chat=_unused_chat, invoke=invoke, stream_events=events
+    )
+    return create_router(
+        routes=[Route(provider=provider, model=model) for model in models],
+        retries=RetryPolicy(max_attempts=1),
+    )
+
+
+async def _served(
+    router: TokedexRouter, options: ResponseCallOptions, streaming: bool
+) -> tuple[str, str]:
+    request = CanonicalResponseRequest(model="public", input="hello")
+    if not streaming:
+        response = (await respond(router, request, options)).responses[0]
+        return response.model, response.status
+    (event,) = [event.event async for event in stream_response(router, request, options)]
+    assert isinstance(event, CanonicalStreamEvent) and event.response is not None
+    return event.response.model, event.response.status
+
+
+_FAILURE = {"error": {"code": "server_error", "message": "busy"}}
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+async def test_a_failed_response_is_a_result_unless_the_caller_cannot_read_one(
+    streaming: bool,
+) -> None:
+    hides = ResponseCallOptions(failed_response_is_failure=True)
+    both = _failing_first(models=("first", "sibling"), **_FAILURE)
+    assert await _served(both, ResponseCallOptions(), streaming) == ("first", "failed")
+    assert await _served(both, hides, streaming) == ("sibling", "completed")
+    with pytest.raises(ServerError) as caught:
+        await _served(_failing_first(models=("first",), **_FAILURE), hides, streaming)
+    data = caught.value.data
+    assert (data.provider, data.provider_code, data.message) == ("fixture", "server_error", "busy")
+
+
+async def test_a_buffered_answer_written_before_the_failure_is_kept_unless_it_names_an_error() -> (
+    None
+):
+    hides = ResponseCallOptions(failed_response_is_failure=True)
+    message: dict[str, object] = {
+        "type": "message",
+        "id": "msg_1",
+        "assistantMessageId": "msg_1",
+        "role": "assistant",
+        "status": "completed",
+        "content": [{"type": "output_text", "text": "yes", "annotations": []}],
+    }
+    cases: list[tuple[dict[str, object], str]] = [
+        ({"output": [message]}, "first"),
+        ({"output": []}, "sibling"),
+        ({"output": [message], **_FAILURE}, "sibling"),
+    ]
+    for failed, served in cases:
+        router = _failing_first(models=("first", "sibling"), **failed)
+        assert (await _served(router, hides, streaming=False))[0] == served

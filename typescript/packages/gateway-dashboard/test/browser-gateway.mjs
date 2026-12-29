@@ -1,83 +1,133 @@
-// A disposable built gateway for one browser suite, with no wizard, no live
-// credentials and its own temporary state. Playwright starts one per suite,
-// or one per worker of the dashboard suite, through
-// browser-gateway-server.mjs; the docs screenshots
-// (../scripts/docs-screenshots.mjs) start one in-process. It runs from the
+// A disposable built gateway: a fresh install with no wizard, no live
+// credentials and its own temporary state. Each browser test starts one
+// through browser-gateway-host.mjs (node-test-context.mjs says which share
+// one); the docs screenshots (../scripts/docs-screenshots.mjs) start theirs
+// in-process. It runs from the
 // gateway's `dist`, so build first (`pnpm build:gateway-dashboard && pnpm
 // build:refs` from typescript/).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { subscribe } from 'node:diagnostics_channel';
+import { rmSync } from 'node:fs';
+import { cp, mkdtemp, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { computeMasterKeyVerifier } from '../../gateway/dist/auth/master-key.js';
-import { initializeAdminState } from '../../gateway/dist/compiled/admin-lifecycle.js';
-import { createInstalledCompiledGatewayAuthority } from '../../gateway/dist/compiled/installed-authority.js';
-import { compiledCredentials } from '../../gateway/dist/control-plane/wizard.js';
-import { installFingerprintKey } from '../../gateway/dist/fingerprint-key.js';
-import { accessStoresOf, createBackendsFromEnv } from '../../gateway/dist/runtime/backends.js';
-import { startStandaloneServer } from '../../gateway/dist/runtime/standalone.js';
-import { QUICK_START_PROVIDERS } from '../dist/quick-start.js';
+import { computeMasterKeyVerifier } from '../../gateway/src/auth/master-key.ts';
+import { initializeAdminState } from '../../gateway/src/compiled/admin-lifecycle.ts';
+import { createInstalledCompiledGatewayAuthority } from '../../gateway/src/compiled/installed-authority.ts';
+import { compiledCredentials } from '../../gateway/src/control-plane/wizard.ts';
+import { installFingerprintKey } from '../../gateway/src/fingerprint-key.ts';
+import { accessStoresOf, createBackendsFromEnv } from '../../gateway/src/runtime/backends.ts';
+import { startStandaloneServer } from '../../gateway/src/runtime/standalone.ts';
+import { QUICK_START_PROVIDERS } from '../src/quick-start.ts';
 import { docsScreenshotsProvider } from '../scripts/docs-screenshots-provider.mjs';
 
-/** Every suite that boots a gateway of its own. */
-export const BROWSER_GATEWAY_SUITES = [
-  'dashboard',
-  'user-management',
-  'alerts',
-  'documentation',
-  'roles',
-  'roles-snapshot',
-  'workspaces-onboarding',
-  'workspaces-team',
-  // The CLI stages a binding change that a person approves on /approve.
-  'staged-approval',
-  // The one suite whose model calls reach an upstream: the fake one below.
-  'playground',
-  // Not a test: seeds a gateway and photographs its dashboard for the public docs. Its upstream is a fake of its own.
-  'docs-screenshots',
-];
+// A connection a caller keeps open stays open for the whole test. By default
+// Node closes one five seconds after its last reply, and a gateway that a busy
+// computer holds up for longer than that closes it with the caller's next
+// request unread: ECONNRESET for a call from the test, which does not retry
+// as a browser does. Once the gateway closes, a connection still answering is
+// kept no longer than its answer, or the close would wait all that time for it.
+const servers = new Set();
+subscribe('http.server.request.start', ({ server }) => {
+  if (servers.has(server)) return;
+  servers.add(server);
+  server.keepAliveTimeout = 600_000;
+});
+function hangUp() {
+  for (const server of servers) server.keepAliveTimeout = 1;
+}
+
+const now = () => Date.UTC(2026, 0, 2);
+
+/** What tells a gateway to keep all its state in `stateDir`. */
+const stateEnv = (stateDir) => ({
+  TOKEDEX_KEK_DIR: join(stateDir, 'auth'),
+  TOKEDEX_VERIFIER_ROOT_DIR: join(stateDir, 'auth'),
+  TOKEDEX_CONTROL_JOURNAL_DIR: join(stateDir, 'events'),
+  TOKEDEX_OBSERVABILITY_STORE_PATH: join(stateDir, 'observability.sqlite'),
+});
 
 /**
- * Boots the gateway for `suite` in this process and answers with its address,
- * its master key, the Playground's model (for that suite) and `close`.
+ * Installs this process has written, by name, as their files: a gateway
+ * starts from a copy of one, which costs a fraction of writing it again.
  */
-export async function startBrowserGateway(suite, { masterKey = `browser-test-master-${randomUUID()}` } = {}) {
-  assert.ok(BROWSER_GATEWAY_SUITES.includes(suite), `unknown browser suite ${suite}: one of ${BROWSER_GATEWAY_SUITES.join(', ')}`);
+const installs = new Map();
+process.once('exit', () => {
+  for (const { dir } of installs.values()) rmSync(dir, { recursive: true, force: true });
+});
+
+/** An install nobody has started yet. */
+async function newInstall(installed) {
+  const dir = await mkdtemp(join(tmpdir(), 'aa-router-browser-install-'));
+  const masterKey = `browser-test-master-${randomUUID()}`;
+  const env = stateEnv(dir);
+  installFingerprintKey(env);
+  const backends = await createBackendsFromEnv(env, { storePath: join(dir, 'config.json') });
+  try {
+    const initial = initializeAdminState({
+      config: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier(masterKey, env) } },
+    }, { ...installed, now });
+    assert.equal(await backends.configStore.createIfAbsent(initial), true);
+  } finally {
+    await backends.close();
+  }
+  return { dir, masterKey };
+}
+
+/**
+ * Boots a gateway in this process and answers with its address, its master
+ * key, its sign-in discovery document, the Playground's model (for that suite)
+ * and `close`, which can keep what the gateway holds by then as an install for
+ * a later gateway to start `from`. Three suites need more than a fresh
+ * install: `playground`, the one whose model calls reach an upstream (the fake
+ * one below); `staged-approval`, where the CLI stages a binding change that a
+ * person approves on /approve; and `docs-screenshots`, no test, which
+ * photographs its dashboard for the public docs and has a fake upstream of its
+ * own.
+ */
+export async function startBrowserGateway(kind, from = 'new') {
+  const installed = createInstalledCompiledGatewayAuthority();
+  if (from === 'new' && !installs.has(from)) installs.set(from, await newInstall(installed));
+  const { dir, masterKey } = installs.get(from);
   const stateDir = await mkdtemp(join(tmpdir(), 'aa-router-browser-'));
-  const env = {
-    TOKEDEX_KEK_DIR: join(stateDir, 'auth'),
-    TOKEDEX_VERIFIER_ROOT_DIR: join(stateDir, 'auth'),
-    TOKEDEX_CONTROL_JOURNAL_DIR: join(stateDir, 'events'),
-    TOKEDEX_OBSERVABILITY_STORE_PATH: join(stateDir, 'observability.sqlite'),
-  };
+  const env = stateEnv(stateDir);
   let backends;
   let server;
-  const stalls = watchForStalls(stateDir);
+  let stalls;
+  let keep;
   // The last step of the gateway's own shutdown, so a SIGTERM, whose handler
   // there exits the process once the shutdown ends, removes the state too.
   const removeState = async () => {
     try {
       await backends?.close();
+      if (keep !== undefined) {
+        const kept = `${stateDir}-install`;
+        await rename(stateDir, kept);
+        installs.set(keep, { dir: kept, masterKey });
+      }
     } finally {
       await rm(stateDir, { recursive: true, force: true });
     }
   };
-  const close = async () => {
+  const close = async (keepAs) => {
+    keep = keepAs;
     clearInterval(stalls);
+    hangUp();
     // A gateway that never started has no shutdown to do it.
     if (server === undefined) await removeState();
     else await server.close();
   };
   try {
+    await cp(dir, stateDir, { recursive: true });
     // Telemetry also uses a process-wide fingerprint cache: prime it from this install.
     installFingerprintKey(env);
-    const installed = createInstalledCompiledGatewayAuthority();
     // The Playground suite calls a model end to end, and the docs screenshots a few; every other suite must not reach a provider.
-    const served = suite === 'playground' ? chatModel(installed) : null;
+    const served = kind === 'playground' ? chatModel(installed) : null;
     const compiled = {
       ...installed,
-      fetchImpl: suite === 'docs-screenshots'
+      now,
+      fetchImpl: kind === 'docs-screenshots'
         ? docsScreenshotsProvider
         : served === null
           ? async () => { throw new Error('browser tests must not call providers'); }
@@ -86,10 +136,10 @@ export async function startBrowserGateway(suite, { masterKey = `browser-test-mas
     // Key-creation forms need ready catalogue models; synthetic bindings enable discovery only.
     for (const { name, providers } of compiledCredentials(compiled.authoring).filter(({ kind }) => kind === 'key')) {
       // The docs show an install with a few providers connected: the ones the quick start features.
-      if (suite === 'docs-screenshots' && !providers.some((provider) => QUICK_START_PROVIDERS.includes(provider))) continue;
+      if (kind === 'docs-screenshots' && !providers.some((provider) => QUICK_START_PROVIDERS.includes(provider))) continue;
       env[name] = 'browser-test-provider-key';
     }
-    if (suite === 'staged-approval') {
+    if (kind === 'staged-approval') {
       // A provider whose groups a workspace may bind. With no public URL its single sign-on stays off, so the sign-in card is unchanged.
       env.TOKEDEX_OIDC_PROVIDERS_FILE = join(stateDir, 'identity-providers.json');
       await writeFile(env.TOKEDEX_OIDC_PROVIDERS_FILE, JSON.stringify({ providers: [
@@ -97,10 +147,6 @@ export async function startBrowserGateway(suite, { masterKey = `browser-test-mas
       ] }));
     }
     backends = await createBackendsFromEnv(env, { storePath: join(stateDir, 'config.json') });
-    const initial = initializeAdminState({
-      config: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier(masterKey, env) } },
-    }, compiled);
-    assert.equal(await backends.configStore.createIfAbsent(initial), true);
     server = await startStandaloneServer({
       store: backends.configStore,
       baseEnv: env,
@@ -112,7 +158,8 @@ export async function startBrowserGateway(suite, { masterKey = `browser-test-mas
     const base = `http://127.0.0.1:${server.port}`;
     const discovery = await fetch(`${base}/auth/v1/config`);
     assert.equal(discovery.status, 200, 'the built gateway has user management');
-    assert.equal((await discovery.json()).firstRun, true, 'the suite starts on a fresh install');
+    const config = await discovery.json();
+    if (from === 'new') assert.equal(config.firstRun, true, 'the test starts on a fresh install');
     if (served !== null) {
       // $0.10 a token, so the fake call's 3 prompt and 2 completion tokens cost exactly $0.50,
       // and a person's $1-a-day playground allowance holds two of them.
@@ -123,7 +170,8 @@ export async function startBrowserGateway(suite, { masterKey = `browser-test-mas
       });
       assert.equal(priced.status, 201, `the fake model is priced: ${await priced.text()}`);
     }
-    return { base, masterKey, playgroundModel: served?.model, close };
+    stalls = watchForStalls(stateDir);
+    return { base, masterKey, config, playgroundModel: served?.model, close };
   } catch (error) {
     await close();
     throw error;

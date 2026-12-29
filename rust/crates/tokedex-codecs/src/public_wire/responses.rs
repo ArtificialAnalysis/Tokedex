@@ -1,5 +1,10 @@
 use super::*;
+use crate::responses_items::in_assistant_message;
+use crate::shared::inert_fields::without_inert_fields;
+use crate::shared::unknown_event::leave_out_event;
 use serde_json::json;
+use std::borrow::Cow;
+use std::sync::LazyLock;
 use tokedex_core::ir::{CanonicalResponse, CanonicalStreamEvent};
 
 const DIALECT: &str = "openai.responses";
@@ -30,6 +35,8 @@ const KEYS: &[(&str, &str)] = &[
     ("allowed_tools", "allowedTools"),
     ("require_approval", "requireApproval"),
     ("defer_loading", "deferLoading"),
+    ("output_schema", "outputSchema"),
+    ("allowed_callers", "allowedCallers"),
     ("expires_at", "expiresAt"),
     ("start_index", "startIndex"),
     ("end_index", "endIndex"),
@@ -58,6 +65,36 @@ const CONTROLS: &[(&str, &str)] = &[
     ("audio", "audio"),
     ("seed", "seed"),
 ];
+// `store: false` is not here: OpenAI stores a response unless told not to.
+static INERT_FIELDS: LazyLock<Value> = LazyLock::new(|| {
+    json!({
+        "background": [null, false],
+        "context_management": [null, []],
+        "include": [null, []],
+        "metadata": [null, {}],
+        "modalities": [null, ["text"]],
+        "moderation": [null],
+        "prompt_cache_key": [null],
+        "prompt_cache_retention": [null],
+        "reasoning": [null, {}],
+        "safety_identifier": [null],
+        "service_tier": [null, "auto"],
+    })
+});
+
+/// A null member of `reasoning` asks for nothing, and so does `reasoning` with no other member.
+fn asked(body: &Value) -> Cow<'_, Value> {
+    let mut body = Cow::Borrowed(body);
+    if body["reasoning"]
+        .as_object()
+        .is_some_and(|reasoning| reasoning.values().any(Value::is_null))
+        && let Some(reasoning) = body.to_mut()["reasoning"].as_object_mut()
+    {
+        reasoning.retain(|_, member| !member.is_null());
+    }
+    without_inert_fields(body, &INERT_FIELDS)
+}
+
 fn rename(value: &Value, to_wire: bool) -> Result<Value, RouterError> {
     Ok(Value::Object(
         object(value, "$")?
@@ -88,6 +125,134 @@ fn extension(value: &Value, result: &mut Value, known: &[&str]) -> Result<(), Ro
         result["extensions"] = json!({DIALECT:rest});
     }
     Ok(())
+}
+/// A value's fields under their canonical names, with any the router has no name for kept raw.
+fn named(value: &Value, known: &[&str]) -> Result<Value, RouterError> {
+    let fields = object(value, "$")?
+        .iter()
+        .filter(|(key, _)| known.contains(&key.as_str()))
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect();
+    let mut result = rename(&Value::Object(fields), false)?;
+    extension(value, &mut result, known)?;
+    Ok(result)
+}
+
+/// The fields the router has a name for on an item that can carry others.
+fn item_fields(kind: &str) -> Option<&'static [&'static str]> {
+    Some(match kind {
+        "reasoning" => &[
+            "type",
+            "id",
+            "content",
+            "summary",
+            "encrypted_content",
+            "status",
+        ],
+        "function_call" => &[
+            "type",
+            "id",
+            "call_id",
+            "name",
+            "arguments",
+            "namespace",
+            "caller",
+            "status",
+            "extra_content",
+        ],
+        "function_call_output" | "custom_tool_call_output" => &[
+            "type",
+            "id",
+            "call_id",
+            "output",
+            "is_error",
+            "name",
+            "namespace",
+            "caller",
+            "created_by",
+            "status",
+        ],
+        "custom_tool_call" => &[
+            "type",
+            "id",
+            "call_id",
+            "name",
+            "input",
+            "namespace",
+            "caller",
+            "status",
+        ],
+        "item_reference" => &["type", "id"],
+        "additional_tools" => &["type", "id", "role", "tools"],
+        "context_compaction" => &["type", "id", "encrypted_content", "status"],
+        _ => return None,
+    })
+}
+
+/// The fields the router has a name for on a hosted tool's call or result.
+const HOSTED_ITEM_FIELDS: &[&str] = &[
+    "type",
+    "id",
+    "status",
+    "role",
+    "queries",
+    "results",
+    "action",
+    "actions",
+    "call_id",
+    "output",
+    "pending_safety_checks",
+    "acknowledged_safety_checks",
+    "container_id",
+    "code",
+    "outputs",
+    "result",
+    "server_label",
+    "name",
+    "arguments",
+    "error",
+    "approval_request_id",
+    "approve",
+    "reason",
+    "operation",
+    "environment",
+    "caller",
+    "created_by",
+    "max_output_length",
+    "execution",
+    "tools",
+    "fingerprint",
+    "encrypted_content",
+];
+
+/// The fields the router has a name for on a hosted tool.
+const HOSTED_TOOL_FIELDS: &[&str] = &[
+    "type",
+    "name",
+    "description",
+    "format",
+    "search_context_size",
+    "user_location",
+    "filters",
+    "vector_store_ids",
+    "max_num_results",
+    "ranking_options",
+    "display_width",
+    "display_height",
+    "environment",
+    "container",
+    "model",
+    "quality",
+    "size",
+    "output_format",
+    "output_compression",
+    "background",
+    "input_fidelity",
+    "moderation",
+];
+
+pub(crate) fn image_source(value: &Value) -> Result<Value, RouterError> {
+    source(value, "image")
 }
 fn source(value: &Value, family: &str) -> Result<Value, RouterError> {
     if let Some(url) = value.get(format!("{family}_url")).and_then(Value::as_str) {
@@ -127,12 +292,18 @@ fn source(value: &Value, family: &str) -> Result<Value, RouterError> {
         "expected a native media URL, file ID, or base64 source",
     ))
 }
-fn input_part(value: &Value) -> Result<Value, RouterError> {
+pub(crate) fn input_part(value: &Value) -> Result<Value, RouterError> {
     let mut part = match value["type"].as_str() {
         Some("input_text") => json!({"type":"input_text","text":value["text"]}),
         Some("input_image") => json!({"type":"input_image","source":source(value,"image")?}),
         Some("input_file") => json!({"type":"input_file","source":source(value,"file")?}),
         Some("input_audio") => {
+            if let Some((key, _)) = object(&value["input_audio"], "$.input_audio")?
+                .iter()
+                .find(|(key, value)| !matches!(key.as_str(), "data" | "format") && !value.is_null())
+            {
+                return Err(bad(&format!("$.input_audio.{key}"), "unsupported field"));
+            }
             let format = value["input_audio"]["format"]
                 .as_str()
                 .ok_or_else(|| bad("$.input_audio.format", "expected a format"))?;
@@ -145,12 +316,36 @@ fn input_part(value: &Value) -> Result<Value, RouterError> {
         }
         _ => return Err(bad("$.input.content", "unsupported Responses input part")),
     };
-    fields(
-        value,
-        &mut part,
-        &[("detail", "detail"), ("filename", "filename")],
-    );
-    if let Some(marker) = value.get("prompt_cache_breakpoint") {
+    let known: &[&str] = match value["type"].as_str() {
+        Some("input_text") => &["type", "text", "prompt_cache_breakpoint"],
+        Some("input_image") => &[
+            "type",
+            "image_url",
+            "file_id",
+            "media_type",
+            "detail",
+            "prompt_cache_breakpoint",
+        ],
+        Some("input_file") => &[
+            "type",
+            "file_url",
+            "file_id",
+            "file_data",
+            "media_type",
+            "filename",
+            "detail",
+        ],
+        _ => &["type", "input_audio"],
+    };
+    for key in ["detail", "filename"] {
+        if known.contains(&key) {
+            fields(value, &mut part, &[(key, key)]);
+        }
+    }
+    if let Some(marker) = value
+        .get("prompt_cache_breakpoint")
+        .filter(|_| known.contains(&"prompt_cache_breakpoint"))
+    {
         if marker != &json!({"mode":"explicit"}) {
             return Err(bad(
                 "$.prompt_cache_breakpoint",
@@ -159,27 +354,19 @@ fn input_part(value: &Value) -> Result<Value, RouterError> {
         }
         part["promptCacheBreakpoint"] = json!({"type":"prompt_cache_breakpoint"});
     }
-    extension(
-        value,
-        &mut part,
-        &[
-            "type",
-            "text",
-            "image_url",
-            "file_url",
-            "file_id",
-            "file_data",
-            "media_type",
-            "detail",
-            "filename",
-            "input_audio",
-            "prompt_cache_breakpoint",
-        ],
-    )?;
+    extension(value, &mut part, known)?;
     Ok(part)
 }
 fn output_part(value: &Value) -> Result<Value, RouterError> {
-    let mut part = rename(value, false)?;
+    let mut part = named(
+        value,
+        match value["type"].as_str() {
+            Some("output_text") => &["type", "text", "annotations", "logprobs"],
+            Some("refusal") => &["type", "refusal"],
+            Some("output_audio") => &["type", "id", "data", "transcript", "expires_at", "format"],
+            _ => &["type", "text"],
+        },
+    )?;
     match value["type"].as_str() {
         Some("output_text") => {
             part["annotations"] = Value::Array(value["annotations"].as_array().into_iter().flatten().map(|annotation| {
@@ -204,6 +391,9 @@ fn output_part(value: &Value) -> Result<Value, RouterError> {
         );
     }
     Ok(part)
+}
+pub(crate) fn read_tool(value: &Value) -> Result<Value, RouterError> {
+    tool(value, &[])
 }
 fn tool(
     value: &Value,
@@ -231,52 +421,84 @@ fn tool(
         value["type"].as_str(),
         Some("web_search" | "web_search_preview")
     ) {
-        let known = ["type", "search_context_size", "user_location", "filters"];
-        let fields = object(value, "$.tools[]")?
-            .iter()
-            .filter(|(k, _)| known.contains(&k.as_str()))
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect();
-        let mut tool = rename(&Value::Object(fields), false)?;
-        extension(value, &mut tool, &known)?;
-        return Ok(tool);
+        return named(
+            value,
+            &["type", "search_context_size", "user_location", "filters"],
+        );
     }
-    let mut tool = rename(value, false)?;
-    if matches!(
+    if value["type"] == "function" {
+        return named(
+            value,
+            &[
+                "type",
+                "name",
+                "description",
+                "parameters",
+                "strict",
+                "output_schema",
+                "allowed_callers",
+                "defer_loading",
+            ],
+        );
+    }
+    if value["type"] == "custom" {
+        return named(value, &["type", "name", "description", "format"]);
+    }
+    if value["type"] == "mcp" {
+        return named(
+            value,
+            &[
+                "type",
+                "server_label",
+                "server_url",
+                "connector_id",
+                "authorization",
+                "headers",
+                "allowed_tools",
+                "require_approval",
+            ],
+        );
+    }
+    if !matches!(
         value["type"].as_str(),
         Some("namespace" | "tool_search" | "deferred")
     ) {
-        let explicit = value.get("config");
-        if explicit.is_some()
-            && object(value, "$.tools[]")?
-                .keys()
-                .any(|key| key != "type" && key != "config")
-        {
-            return Err(bad(
-                "$.tools[]",
-                "cannot combine config with top-level configured-tool fields",
-            ));
+        let mut tool = named(value, HOSTED_TOOL_FIELDS)?;
+        // A Code Interpreter container lists the files to mount as `file_ids`.
+        if value["type"] == "code_interpreter" && value["container"].is_object() {
+            tool["container"] = rename(&value["container"], false)?;
         }
-        let raw = explicit.unwrap_or(value);
-        let mut config = object(&rename(raw, false)?, "$.tools[].config")?.clone();
-        config.remove("type");
-        if let Some(tools) = raw.get("tools") {
-            let tools = tools
-                .as_array()
-                .ok_or_else(|| bad("$.tools[].config.tools", "expected array"))?;
-            config.insert(
-                "tools".into(),
-                Value::Array(
-                    tools
-                        .iter()
-                        .map(|tool| self::tool(tool, references))
-                        .collect::<Result<_, _>>()?,
-                ),
-            );
-        }
-        tool = json!({"type":value["type"],"config":config});
+        return Ok(tool);
     }
-    Ok(tool)
+    let explicit = value.get("config");
+    if explicit.is_some()
+        && object(value, "$.tools[]")?
+            .keys()
+            .any(|key| key != "type" && key != "config")
+    {
+        return Err(bad(
+            "$.tools[]",
+            "cannot combine config with top-level configured-tool fields",
+        ));
+    }
+    let raw = explicit.unwrap_or(value);
+    let mut config = object(&rename(raw, false)?, "$.tools[].config")?.clone();
+    config.remove("type");
+    if let Some(tools) = raw.get("tools") {
+        let tools = tools
+            .as_array()
+            .ok_or_else(|| bad("$.tools[].config.tools", "expected array"))?;
+        config.insert(
+            "tools".into(),
+            Value::Array(
+                tools
+                    .iter()
+                    .map(|tool| self::tool(tool, references))
+                    .collect::<Result<_, _>>()?,
+            ),
+        );
+    }
+    Ok(json!({"type":value["type"],"config":config}))
 }
 fn items(
     value: &Value,
@@ -293,21 +515,39 @@ fn items(
     let mut output = Vec::new();
     for (index, item) in input.iter().enumerate() {
         let kind = item["type"].as_str().unwrap_or("message");
-        let assistant = item["role"] == "assistant"
-            || matches!(
-                kind,
-                "reasoning"
-                    | "function_call"
-                    | "custom_tool_call"
-                    | "web_search_call"
-                    | "context_compaction"
-            );
+        let assistant = if kind == "message" {
+            item["role"] == "assistant"
+        } else {
+            in_assistant_message(item)
+        };
         if assistant && !in_assistant {
             assistant_group = format!("msg_input_{index}");
         }
         in_assistant = assistant;
-        let mut converted = rename(item, false)?;
+        let known = item_fields(kind);
+        let hosted = known.is_none() && !matches!(kind, "message" | "compaction_trigger");
+        if let Some(status) = item.get("status") {
+            if kind == "item_reference" {
+                return Err(bad("$.input.status", "unsupported for item_reference"));
+            }
+            let valid = match status.as_str() {
+                Some("in_progress" | "completed" | "incomplete") => true,
+                Some("searching" | "interpreting" | "generating" | "failed") => hosted,
+                _ => false,
+            };
+            if !valid && kind != "compaction_trigger" {
+                return Err(bad("$.input.status", "invalid Responses item status"));
+            }
+        }
+        let mut converted = match known {
+            Some(known) => named(item, known)?,
+            None if hosted => named(item, HOSTED_ITEM_FIELDS)?,
+            None => rename(item, false)?,
+        };
         converted["type"] = json!(kind);
+        if converted["caller"].is_null() {
+            converted.as_object_mut().expect("item").remove("caller");
+        }
         if assistant {
             converted["assistantMessageId"] = json!(assistant_group);
         }
@@ -322,14 +562,6 @@ fn items(
                 }
                 if let Some(name) = item["name"].as_str() {
                     converted["name"] = json!(name);
-                }
-                if let Some(status) = item.get("status")
-                    && !matches!(
-                        status.as_str(),
-                        Some("in_progress" | "completed" | "incomplete")
-                    )
-                {
-                    return Err(bad("$.input.status", "invalid Responses message status"));
                 }
                 let mut known = vec!["type", "role", "content", "id", "name", "phase"];
                 if assistant {
@@ -373,7 +605,12 @@ fn items(
                         .map(output_part)
                         .collect::<Result<_, _>>()?,
                 );
-                converted["summary"] = item.get("summary").cloned().unwrap_or(json!([]));
+                converted["summary"] = match item.get("summary") {
+                    Some(Value::Array(parts)) => {
+                        Value::Array(parts.iter().map(output_part).collect::<Result<_, _>>()?)
+                    }
+                    summary => summary.cloned().unwrap_or(json!([])),
+                };
                 // The no-replay-state marker is dropped on the way in, never
                 // forwarded upstream; anything else in its namespace, or the
                 // marker on an item the router did not issue, is refused.
@@ -502,6 +739,9 @@ fn items(
                     converted["output"] =
                         Value::Array(parts.iter().map(input_part).collect::<Result<_, _>>()?);
                 }
+                if !converted["createdBy"].is_string() {
+                    converted.as_object_mut().expect("item").remove("createdBy");
+                }
             }
             "additional_tools" | "tool_search_output" => {
                 if let Some(tools) = item["tools"].as_array() {
@@ -548,6 +788,8 @@ pub fn decode_responses_request_with_references(
     references: &[tokedex_core::ir::SensitiveReference],
 ) -> Result<CanonicalResponseRequest, RouterError> {
     object(value, "$")?;
+    let asked = asked(value);
+    let value = asked.as_ref();
     let mut request = json!({"model":value["model"],"input":items(value.get("input").unwrap_or(&json!([])), references)?});
     fields(value, &mut request, CONTROLS);
     for key in ["instructions", "text", "reasoning", "stream"] {
@@ -576,9 +818,6 @@ pub fn decode_responses_request_with_references(
                         ("context", "context"),
                     ],
                 );
-                if v.get("effort").is_some_and(Value::is_null) {
-                    return Err(bad("$.reasoning.effort", "expected a reasoning effort"));
-                }
                 extension(
                     v,
                     &mut reasoning,
@@ -694,6 +933,7 @@ pub fn decode_responses_request_with_references(
     typed_request(request)
 }
 fn part_to_wire(part: &Value) -> Result<Value, RouterError> {
+    refuse_media(part)?;
     let mut out = rename(part, true)?;
     out.as_object_mut().unwrap().remove("extensions");
     out.as_object_mut().unwrap().remove("providerState");
@@ -817,10 +1057,26 @@ fn item_to_wire_with(item: &Value, options: ResponsesEgressOptions) -> Result<Va
         "assistantMessageId",
         "idSource",
         "callIdSource",
+        "argumentsMalformed",
         "providerState",
         "extensions",
     ] {
         out.as_object_mut().unwrap().remove(key);
+    }
+    match item["type"].as_str() {
+        Some("tool_search_output" | "additional_tools") => {
+            out["tools"] = crate::canonical::responses_tools(&item["tools"], "$.output.tools", 0)?;
+        }
+        Some("computer_call_output") => {
+            out["output"] = crate::canonical::computer_screenshot(&item["output"]["source"])?;
+        }
+        Some("function_call_output" | "custom_tool_call_output") => {
+            if let Some(parts) = item["output"].as_array() {
+                out["output"] =
+                    crate::canonical::responses_input_parts(parts, "$.output", false, None)?;
+            }
+        }
+        _ => {}
     }
     if let Some(parts) = item["content"].as_array() {
         out["content"] = Value::Array(parts.iter().map(part_to_wire).collect::<Result<_, _>>()?);
@@ -1063,7 +1319,8 @@ pub fn encode_responses_event_with(
         out["sequence_number"] = value["sequenceNumber"].clone();
     } else if kind == "opaque" {
         if value["dialect"] != DIALECT {
-            return Err(bad("$.event", "foreign opaque event"));
+            leave_out_event(&value)?;
+            return Ok(Vec::new());
         }
         out = value["data"].clone();
         out["type"] = value["nativeType"].clone();

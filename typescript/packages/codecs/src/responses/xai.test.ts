@@ -20,7 +20,8 @@ import {
   type JsonObject,
   type OutputItem,
 } from '@tokedex/core/ir';
-import { decodeCanonicalResponsesRequest, encodeCanonicalResponsesResponse } from './public-canonical.js';
+import { decodeCanonicalResponsesRequest } from './public/decode-request.js';
+import { encodeCanonicalResponsesResponse } from './public/encode-response.js';
 import { XAI_DOCUMENT_TOOL_ANSWER, xaiDocumentToolResponse, xaiDocumentToolStream } from './xai-document-tool.fixtures.js';
 import {
   analyzeXaiResponsesRequest,
@@ -107,7 +108,7 @@ describe('xAI Responses reasoning state', () => {
       const body = encodeXaiResponsesRequest(toolTurn({
         type: 'reasoning', id: 'reasoning_router_1', idSource: 'router', assistantMessageId: 'am_1',
         content: [{ type: 'reasoning_text', text: 'list the files first' }], summary: [],
-      } as InputItem), egress(policy));
+      }), egress(policy));
       assert.deepEqual(wireInput(body)[1], { type: 'reasoning', summary: [], content: [{ type: 'reasoning_text', text: 'list the files first' }] }, policy);
     }
   });
@@ -120,7 +121,7 @@ describe('xAI Responses reasoning state', () => {
     ['an OpenAI compaction item', { type: 'compaction', assistantMessageId: 'am_1', encryptedContent: 'openai-compaction' }],
   ] as const) {
     it(`refuses ${label} under strict and drops it with disclosure under best effort`, () => {
-      const request = toolTurn(reasoning as InputItem);
+      const request = toolTurn(reasoning);
       assert.throws(() => encodeXaiResponsesRequest(request, egress('strict')), (error: unknown) => {
         assert.ok(error instanceof FidelityError);
         assert.equal(error.issues[0]?.code, 'provider.degradation.openai.foreign_reasoning_state_dropped');
@@ -242,7 +243,7 @@ describe('xAI Responses wire differences', () => {
     ['the encrypted reasoning include', ['reasoning.encrypted_content'], ['reasoning.encrypted_content'], false],
   ] as const) {
     it(`always asks xAI for encrypted reasoning, given ${label}, under every policy`, () => {
-      const request = { ...base, ...(include === undefined ? {} : { include: [...include] }) } as CanonicalResponseRequest;
+      const request = { ...base, ...(include === undefined ? {} : { include: [...include] }) };
       for (const policy of ['strict', 'best_effort'] as const) {
         const report = analyzeXaiResponsesRequest(request, XAI_RESPONSES_PROFILE, policy);
         assert.notEqual(report.fidelity, 'unsupported', policy);
@@ -477,15 +478,13 @@ describe('xAI Responses custom tools', () => {
 describe('xAI Responses document tool, which xAI runs itself', () => {
   const model = ingress().requestModel!;
   const wireOutput = xaiDocumentToolResponse(model)['output'] as Array<Record<string, unknown>>;
-  const [firstReasoning, documentCall, toolOutput, secondReasoning, message] = wireOutput as [
+  const [firstReasoning, documentCall, _toolOutput, secondReasoning, message] = wireOutput as [
     Record<string, unknown>, Record<string, unknown>, Record<string, unknown>, Record<string, unknown>, Record<string, unknown>,
   ];
   const nativeReasoningId = firstReasoning['id'] as string;
   const segments = [`rs_xai_${nativeReasoningId}`, `rs_xai_${nativeReasoningId}_seg2`];
   const encrypted = ['xai-encrypted-reasoning-1', 'xai-encrypted-reasoning-2'];
   const reported = { id: documentCall['id'], callId: documentCall['call_id'], name: 'pdf_browse', input: documentCall['input'], status: 'completed' };
-  // What the tool read, which a buffered response carries as a reasoning item named after the call.
-  const toolOutputText = (toolOutput['content'] as Array<{ readonly text: string }>).map((part) => part.text).join('');
   // The client's context for a request that declares no custom tools.
   const context = (customToolNames: ReadonlySet<string> = new Set()): XaiIngressContext => ({ ...ingress(), customToolNames });
   const xaiState = (encryptedContent: string) => [{ type: 'xai.reasoning', encryptedContent }];

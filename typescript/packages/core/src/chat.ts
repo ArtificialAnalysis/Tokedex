@@ -1,6 +1,6 @@
 import type { TokedexRouter } from './router.js';
 import type { ChatRequest, ChatResponse } from './types.js';
-import type { FidelityPolicy } from './ir/types.js';
+import type { FidelityPolicy } from './ir/fidelity-types.js';
 import type { ChatRequestContext } from './provider.js';
 import { ConfigurationError } from './errors.js';
 import { runCall } from './internal/run-call.js';

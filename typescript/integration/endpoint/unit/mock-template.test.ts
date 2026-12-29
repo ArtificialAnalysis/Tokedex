@@ -6,11 +6,7 @@ import {
   serveFixture as serveFixtureCore,
 } from "../mock/template.ts";
 import { CODEX_COMPACTION } from "../config/compaction.ts";
-import {
-  CODEX_PADDING_FILE,
-  codexPaddingPrompt,
-} from "../scenarios/prompts.ts";
-import { CODEX_CODE_MODE_DECLARATION } from "./codex-code-mode-declaration.ts";
+import { CODEX_PADDING_FILE } from "../scenarios/prompts.ts";
 import type { ServeFixtureOptions, Fixture } from "@tokedex/llm-replay";
 
 /**
@@ -331,100 +327,6 @@ test("agent tool calls retarget to the tools the request advertises", () => {
   assert.equal(block.input.command, "printf AA_MATRIX_TOOL_731");
 });
 
-test("headless agents' shell calls take the arguments their schemas declare", () => {
-  const fixture = {
-    key: "agent-tool",
-    provider: "openai",
-    responses: {
-      "fixture-model": {
-        body: {
-          choices: [
-            {
-              finish_reason: "tool_calls",
-              index: 0,
-              message: {
-                role: "assistant",
-                tool_calls: [
-                  {
-                    function: {
-                      arguments: '{"cmd":"printf AA_MATRIX_TOOL_731"}',
-                      name: "exec_command",
-                    },
-                    id: "call_mock",
-                    type: "function",
-                  },
-                ],
-              },
-            },
-          ],
-          id: "chatcmpl_mock",
-          model: "fixture-model",
-          usage: { completion_tokens: 0, prompt_tokens: 0, total_tokens: 0 },
-        },
-        status: 200,
-      },
-    },
-    schema: "aa-router.endpoint-mock/v2",
-    wire: "chat-completions",
-  };
-  const declare = (name: string, properties: readonly string[]) => ({
-    function: {
-      name,
-      parameters: {
-        properties: Object.fromEntries(
-          properties.map((property) => [property, { type: "string" }]),
-        ),
-        type: "object",
-      },
-    },
-    type: "function",
-  });
-  const served = (tools: unknown[]) => {
-    const [call] = serveFixture({
-      fixture,
-      requestBody: { tools },
-      requestChars: 100,
-      requestedModel: "fixture-model",
-    }).body.choices[0]!.message.tool_calls;
-    return [call!.function.name, JSON.parse(call!.function.arguments)];
-  };
-  const marker = "printf AA_MATRIX_TOOL_731";
-  // OpenCode lists glob before its shell tool.
-  assert.deepEqual(
-    served([declare("glob", ["pattern"]), declare("shell", ["command"])]),
-    ["shell", { command: marker }],
-  );
-  // Pi's bash takes no description; DeepSeek Harness's does.
-  assert.deepEqual(served([declare("bash", ["command", "timeout"])]), [
-    "bash",
-    { command: marker },
-  ]);
-  assert.deepEqual(served([declare("bash", ["command", "description"])]), [
-    "bash",
-    { command: marker, description: "Print the matrix marker" },
-  ]);
-  assert.deepEqual(
-    served([declare("run_terminal_command", ["command", "description"])]),
-    [
-      "run_terminal_command",
-      { command: marker, description: "Print the matrix marker" },
-    ],
-  );
-  assert.deepEqual(served([declare("Shell", ["command"])]), [
-    "Shell",
-    { command: marker },
-  ]);
-  // Cline runs a list of commands, and never ends the turn with its finish tool here.
-  assert.deepEqual(
-    served([
-      declare("read_files", ["paths"]),
-      declare("submit_and_exit", ["summary", "verified"]),
-      declare("run_commands", ["commands"]),
-    ]),
-    ["run_commands", { commands: [marker] }],
-  );
-});
-
 test("a recorded finish call is served as the finish tool the request declares", () => {
   const fixture = {
     key: "agent-finish",
@@ -539,29 +441,6 @@ const RECORDED_FUNCTION_CALL = {
   name: "exec_command",
   type: "function_call",
 };
-
-test("a request offering only Codex's code-mode exec is served a code-mode call", () => {
-  const served = serveFixtureCore({
-    fixture: recordedCallFixture(RECORDED_FUNCTION_CALL),
-    requestBody: { input: [CODEX_CODE_MODE_DECLARATION], tools: [] },
-    requestChars: 100,
-    requestedModel: "gpt-5.6-luna",
-  });
-  assert.ok(served);
-  assert.equal(served.mismatch, undefined);
-  assert.deepEqual((served.body as { output: unknown[] }).output, [
-    {
-      call_id: "call_recorded",
-      id: "fc_recorded",
-      input:
-        'text(await tools.exec_command({cmd:"printf AA_MATRIX_TOOL_731"}));',
-      name: "exec",
-      namespace: "functions",
-      status: "completed",
-      type: "custom_tool_call",
-    },
-  ]);
-});
 
 test("a recorded code-mode call is served as a function call where exec_command is offered", () => {
   const served = serveFixtureCore({
@@ -684,63 +563,4 @@ test("a seed call replays as a read of the padding in the cell's workspace", () 
     cmd: `cat ${CODEX_PADDING_FILE}`,
     max_output_tokens: CODEX_COMPACTION.toolOutputTokenLimit,
   });
-});
-
-test("a seed call states the output budget the padding needs in code mode too", () => {
-  // A recorded code-mode read may ask for less than the whole padding.
-  const served = serveFixture({
-    fixture: {
-      key: "agent-seed-tool",
-      provider: "openai",
-      responses: {
-        "gpt-5.6-luna": {
-          body: {
-            id: "resp_mock_fixture",
-            model: "gpt-5.6-luna",
-            output: [
-              {
-                call_id: "call_mock",
-                id: "ctc_mock",
-                input:
-                  'const r = await tools.exec_command({cmd:"cat AA_MATRIX_PADDING_731.txt",max_output_tokens:2000}); text(r.output);',
-                name: "exec",
-                namespace: "functions",
-                status: "completed",
-                type: "custom_tool_call",
-              },
-            ],
-            usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 },
-          },
-          status: 200,
-        },
-      },
-      schema: "aa-router.endpoint-mock/v2",
-      wire: "responses",
-    },
-    requestBody: { input: [CODEX_CODE_MODE_DECLARATION], tools: [] },
-    requestChars: 100,
-    requestedModel: "gpt-5.6-luna",
-  });
-  assert.ok(
-    CODEX_COMPACTION.toolOutputTokenLimit >= CODEX_COMPACTION.paddingChars / 4,
-  );
-  assert.deepEqual(served.body.output, [
-    {
-      call_id: "call_mock",
-      id: "ctc_mock",
-      input: `text(await tools.exec_command({cmd:"cat ${CODEX_PADDING_FILE}",max_output_tokens:${String(CODEX_COMPACTION.toolOutputTokenLimit)}}));`,
-      name: "exec",
-      namespace: "functions",
-      status: "completed",
-      type: "custom_tool_call",
-    },
-  ]);
-  // The seed prompt asks the live model for the same budget, as an integer.
-  assert.match(
-    codexPaddingPrompt(),
-    new RegExp(
-      `with max_output_tokens set to the integer ${String(CODEX_COMPACTION.toolOutputTokenLimit)} \\(no decimal point\\),`,
-      "u",
-    ),
-  );
 });

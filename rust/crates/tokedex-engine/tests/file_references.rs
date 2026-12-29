@@ -105,6 +105,60 @@ fn cross_provider_model() -> String {
         .into()
 }
 #[tokio::test]
+async fn names_the_unsupported_input_before_dispatch() {
+    let catalogue = Catalogue::bundled().unwrap();
+    let group = catalogue.compiled()["deploymentGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|g| {
+            g["enabled"] == true
+                && g["publicModelId"].is_string()
+                && g["clientDialectId"] == "openai.responses"
+                && g["deploymentIds"]
+                    .as_array()
+                    .is_some_and(|ids| ids.len() == 1)
+                && g["capabilities"].as_array().is_some_and(|caps| {
+                    !caps
+                        .iter()
+                        .any(|cap| cap == "input.image" || cap == "input.file")
+                })
+        })
+        .expect("a text-only address");
+    let model = group["publicModelId"].as_str().unwrap();
+    let recorded = Arc::new(Recorded::default());
+    let router = Router::new(RouterOptions {
+        credentials: Some(Arc::new(|_: &str| Some("fixture-key".into()))),
+        transport: Some(recorded.clone()),
+        ..Default::default()
+    })
+    .unwrap();
+    let image = CanonicalResponseRequest::from_value(json!({"model":model,"store":false,"input":[{"type":"message","role":"user","content":[{"type":"input_image","source":{"type":"url","url":"https://example.invalid/image.png"}}]}]})).unwrap();
+    for (request, expected) in [
+        (image, "input.image"),
+        (file(model, None), "file reference"),
+    ] {
+        let error = router.respond(request).await.unwrap_err();
+        let Error::Router(error) = error else {
+            panic!("expected an input refusal")
+        };
+        let data = serde_json::to_value(error.to_data()).unwrap();
+        assert!(
+            data["issues"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|issue| issue["feature"]
+                    .as_str()
+                    .is_some_and(|f| f.contains(expected))),
+            "{data}"
+        );
+        assert!(!data.to_string().contains("fixture-file"));
+    }
+    assert!(recorded.0.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn unowned_file_reference_refuses_an_ambiguous_model_before_dispatch() {
     for stream in [false, true] {
         let recorded = Arc::new(Recorded::default());
@@ -184,6 +238,30 @@ fn canonical_and_flat_sources_retain_provider_ownership() {
         serde_json::to_value(request).unwrap()["messages"][0]["content"][0]["source"]["provider"],
         "anthropic"
     );
+}
+
+#[tokio::test]
+async fn unavailable_file_owner_cannot_be_replaced_by_a_ready_sibling() {
+    let recorded = Arc::new(Recorded::default());
+    let router = Router::new(RouterOptions {
+        credentials: Some(Arc::new(|name: &str| {
+            (name == "ANTHROPIC_API_KEY").then(|| "fixture-key".into())
+        })),
+        transport: Some(recorded.clone()),
+        ..Default::default()
+    })
+    .unwrap();
+    let error = router
+        .respond(file(&cross_provider_model(), Some("openai")))
+        .await
+        .unwrap_err();
+    assert!(
+        issue_code(&error)
+            .iter()
+            .any(|code| code == "router.file_reference.incompatible_route"),
+        "{error}"
+    );
+    assert!(recorded.0.lock().unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -395,4 +473,31 @@ async fn anthropic_protocol_headers_are_owned_by_typed_options_case_insensitivel
     assert_eq!(headers["x-api-key"], "obvious-fixture-key");
     assert_eq!(headers["content-type"], "application/json");
     assert!(!serde_json::to_string(headers).unwrap().contains("ignored-"));
+}
+
+#[tokio::test]
+async fn an_unadmitted_model_group_names_the_request_control_before_file_affinity() {
+    let transport = Arc::new(Recorded::default());
+    let router = Router::new(RouterOptions {
+        credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+        transport: Some(transport.clone()),
+        ..Default::default()
+    })
+    .unwrap();
+    let mut value = serde_json::to_value(file(&cross_provider_model(), Some("anthropic"))).unwrap();
+    value["maxOutputTokens"] = json!(2_147_483_647);
+    value["fidelity"] = json!("strict");
+    let request = CanonicalResponseRequest::from_value(value).unwrap();
+    let mut stream = router.stream(request.clone());
+    let streamed = stream.next().await.expect("request refusal").unwrap_err();
+    assert!(stream.next().await.is_none());
+    let buffered = router.respond(request).await.unwrap_err();
+    for error in [streamed, buffered] {
+        let Error::Router(error) = error else {
+            panic!("expected request refusal: {error:?}")
+        };
+        let detail = serde_json::to_value(error.to_data()).unwrap();
+        assert_eq!(detail["issues"][0]["path"], "$.maxOutputTokens", "{detail}");
+    }
+    assert!(transport.0.lock().unwrap().is_empty());
 }

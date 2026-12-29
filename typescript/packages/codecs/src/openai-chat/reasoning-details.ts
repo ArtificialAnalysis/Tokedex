@@ -25,7 +25,6 @@ export interface ChatReasoningDetail {
   readonly tokedex: { readonly provider: string; readonly continuation_domain: string; readonly model: string };
 }
 
-type ReasoningOutput = Extract<OutputItem, { readonly type: 'reasoning' }>;
 type ReasoningInput = Extract<InputItem, { readonly type: 'reasoning' }>;
 
 function tag(origin: ReasoningOrigin): ChatReasoningDetail['tokedex'] {

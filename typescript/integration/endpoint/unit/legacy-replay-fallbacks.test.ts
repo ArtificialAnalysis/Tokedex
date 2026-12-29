@@ -19,10 +19,10 @@ import {
 } from "../mock/scope.ts";
 import { markReplayFallbacks, readAttempts } from "../report/evidence-store.ts";
 
-const SEED = "openai/responses/agent-seed";
+const SEED = "openai/responses/agent-summarize";
 const LUNA = "gpt-6-luna";
-const COPILOT_SEED_CELL =
-  "agent-native-compaction::copilot-cli::responses::openai/gpt-6-luna::strict";
+const STIRRUP_SUMMARY_CELL =
+  "agent-native-compaction::stirrup-agent::responses::openai/gpt-6-luna::strict";
 
 async function compiledCompaction() {
   const resolved = await resolveScope("compaction", { targetKind: "gateway" });
@@ -73,19 +73,19 @@ test("a compiled replay exposure predicts each slug's members, and the double's 
         ),
       )
       .map(([cellId]) => cellId);
-  assert.ok(seeded(predicted).includes(COPILOT_SEED_CELL));
+  assert.ok(seeded(predicted).includes(STIRRUP_SUMMARY_CELL));
   assert.deepEqual(seeded(await replayExposure(scope, withLuna)), []);
 
   const served = [
     { fixture: SEED, requestedModel: LUNA, servedModel: "gpt-4o-mini" },
   ];
   const marked = observedExposure(predicted, served);
-  assert.deepEqual(marked.get(COPILOT_SEED_CELL), [
+  assert.deepEqual(marked.get(STIRRUP_SUMMARY_CELL), [
     {
       fixture: SEED,
       requested_model: LUNA,
       served_model: predicted
-        .get(COPILOT_SEED_CELL)!
+        .get(STIRRUP_SUMMARY_CELL)!
         .find((entry) => entry.fixture === SEED)!.served_model,
     },
   ]);
@@ -192,7 +192,7 @@ test("compiled targets never excuse matching or differing replay fallbacks", () 
     targets = { left: "gateway", right: "worker" },
   ) =>
     cellParityClass({
-      cellId: COPILOT_SEED_CELL,
+      cellId: STIRRUP_SUMMARY_CELL,
       left,
       right,
       targets,
