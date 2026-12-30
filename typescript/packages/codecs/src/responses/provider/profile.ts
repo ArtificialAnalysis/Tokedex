@@ -5,6 +5,7 @@ import { foreignCacheBreakpointDegradation } from '../../shared/foreign-cache-br
 import { documentCitationsDegradation } from '../../shared/anthropic-document.js';
 import { messageNameDegradation } from '../../shared/message-name.js';
 import { unknownFieldDegradation } from '../../shared/unknown-fields.js';
+import { conversationDetailDegradation } from '../../shared/conversation-details.js';
 
 export const RESPONSES_DOCUMENT_CONTEXT_INLINED = 'provider.openai.document_context_inlined';
 
@@ -22,7 +23,7 @@ export const OPENAI_RESPONSES_PROFILE: ProviderProfile = {
   usage: { inputTokens: 'cache_inclusive', outputTokens: 'reasoning_inclusive', streaming: 'cumulative' },
   reasoningEffort: { named: [...REASONING_EFFORTS] },
   functionInputSchema: { presence: 'optional', nullability: 'nullable', topLevel: 'general_json_schema' },
-  degradations: [foreignAnthropicBetaDegradation('provider.degradation.openai.public_beta_omitted', 'OpenAI Responses'), foreignCacheBreakpointDegradation('provider.degradation.openai.cache_control_omitted', 'OpenAI Responses'), messageNameDegradation(...MESSAGE_NAME_OMITTED), unknownFieldDegradation('provider.degradation.openai.unknown_field_omitted', 'The Responses API'), {
+  degradations: [foreignAnthropicBetaDegradation('provider.degradation.openai.public_beta_omitted', 'OpenAI Responses'), foreignCacheBreakpointDegradation('provider.degradation.openai.cache_control_omitted', 'OpenAI Responses'), messageNameDegradation(...MESSAGE_NAME_OMITTED), unknownFieldDegradation('provider.degradation.openai.unknown_field_omitted', 'The Responses API'), conversationDetailDegradation('provider.degradation.openai.conversation_detail_omitted', 'This host\'s Responses API'), {
     code: 'provider.degradation.openai.context_compaction_marker_omitted',
     when: { all: ['responses.context_compaction_marker'] },
     path: '$.input',

@@ -78,6 +78,43 @@ test('native create stream overload and explicit stream yield protocol events', 
   assert.equal(blocks.filter((event) => event.type === 'content_block_delta' && event.delta.type === 'text_delta').map((event) => event.type === 'content_block_delta' && event.delta.type === 'text_delta' ? event.delta.text : '').join(''), 'fixture reply');
 });
 
+test('Chat streams let callers append to the first arguments string of each parallel call', async () => {
+  const chunk = (delta: object, finish_reason: string | null = null) => ({
+    id: 'completion', object: 'chat.completion.chunk', created: 1, model: 'fixture-native',
+    choices: [{ index: 0, delta, finish_reason }],
+  });
+  const frames = [
+    chunk({ role: 'assistant', tool_calls: [
+      { index: 0, id: 'first', type: 'function', function: { name: 'weather', arguments: '' } },
+      { index: 1, id: 'second', type: 'function', function: { name: 'weather', arguments: '{"city":' } },
+    ] }),
+    chunk({ tool_calls: [{ index: 0, function: { arguments: '{"city":' } }] }),
+    chunk({ tool_calls: [{ index: 1, function: { arguments: '"London"}' } }] }),
+    chunk({ tool_calls: [{ index: 0, function: { arguments: '"Paris"}' } }] }),
+    chunk({}, 'tool_calls'),
+  ];
+  const router = new Router({
+    authority, customModels: [{ model: 'fixture-native', baseUrl: 'https://fixture.invalid', protocol: 'openai.chat-completions' }],
+    fetch: async () => new Response(frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join('') + 'data: [DONE]\n\n',
+      { headers: { 'content-type': 'text/event-stream' } }),
+  });
+  const calls = [];
+  for await (const chunk of router.chat.completions.stream({
+    model: 'fixture-native', messages: [{ role: 'user', content: 'Weather in Paris and London?' }],
+    tools: [{ type: 'function', function: { name: 'weather', parameters: { type: 'object', properties: { city: { type: 'string' } } } } }],
+  })) calls.push(...chunk.choices[0]?.delta.tool_calls ?? []);
+
+  assert.deepEqual(calls[0], { index: 0, id: 'first', type: 'function', function: { name: 'weather', arguments: '' } });
+  const assembled: string[] = [];
+  for (const call of calls) {
+    const fragment = call.function?.arguments;
+    assert.ok(fragment !== undefined);
+    if (call.id !== undefined) assembled[call.index] = fragment;
+    else assembled[call.index] += fragment;
+  }
+  assert.deepEqual(assembled.map((args) => JSON.parse(args)), [{ city: 'Paris' }, { city: 'London' }]);
+});
+
 test('native resources consume general task metadata and refuse other task declarations', async () => {
   const chat = subject('openai.chat-completions');
   const responses = subject('openai.responses');

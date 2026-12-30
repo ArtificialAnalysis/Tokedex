@@ -5,6 +5,7 @@ import { foreignCacheBreakpointDegradation } from '../../shared/foreign-cache-br
 import { documentCitationsDegradation } from '../../shared/anthropic-document.js';
 import { messageNameDegradation } from '../../shared/message-name.js';
 import { unknownFieldDegradation } from '../../shared/unknown-fields.js';
+import { conversationDetailDegradation } from '../../shared/conversation-details.js';
 import { NON_LEADING_INSTRUCTION } from './instructions.js';
 
 export const MESSAGE_NAME_OMITTED = ['provider.degradation.openai.message_name_omitted', 'This Chat Completions host'] as const;
@@ -20,6 +21,7 @@ export const OPENAI_CHAT_PROFILE: ProviderProfile = {
     foreignCacheBreakpointDegradation('provider.degradation.openai.cache_control_omitted', 'OpenAI Chat Completions'),
     messageNameDegradation(...MESSAGE_NAME_OMITTED),
     unknownFieldDegradation('provider.degradation.openai.unknown_field_omitted', 'Chat Completions'),
+    conversationDetailDegradation('provider.degradation.openai.conversation_detail_omitted', 'Chat Completions'),
     {
       code: 'provider.degradation.openai.request_metadata_omitted',
       when: { all: ['request.metadata'] },

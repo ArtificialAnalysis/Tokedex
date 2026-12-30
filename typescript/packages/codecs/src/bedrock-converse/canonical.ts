@@ -51,12 +51,14 @@ import {
 } from '@tokedex/core/ir';
 import { foreignAnthropicBetaDegradation, foreignAnthropicBetaIssue, hasForeignAnthropicBetas, hasOtherAnthropicOptions } from '../shared/foreign-anthropic-beta.js';
 import { foreignCacheBreakpointDegradation, foreignCacheBreakpointIssue, hasForeignCacheBreakpoints } from '../shared/foreign-cache-breakpoint.js';
+import { imageDetailDegradation, imageDetailFeatures, imageDetailIssues, originalImageDetailIssues } from '../shared/image-detail.js';
 import { messageNameDegradation, omittedMessageNames } from '../shared/message-name.js';
-import { unsentFieldIssues } from '../shared/request-fields.js';
+import { asksFor, unsentFieldIssues } from '../shared/request-fields.js';
 import { omittedItemStatusIssues } from '../shared/item-status.js';
 import { omittedStrictTools, signedReasoningIssues, strictToolDegradation } from '../shared/strict-schema.js';
 import { UNKNOWN_FIELDS_EXTENSION, unknownFieldDegradation, unknownFieldIssues } from '../shared/unknown-fields.js';
 import { namesCaller } from '../shared/tool-caller.js';
+import { analyzedConversation, carriedConversation, conversationDetailDegradation, type ConversationPlaces } from '../shared/conversation-details.js';
 import { finite as number, object, string } from '../shared/wire.js';
 import { responseStatus } from '../shared/termination.js';
 import { carriesContent } from '../shared/unknown-event.js';
@@ -83,6 +85,7 @@ const PUBLIC_BETA_OMITTED = 'provider.degradation.bedrock.public_beta_omitted';
 const CACHE_CONTROL_OMITTED = 'provider.degradation.bedrock.cache_control_omitted';
 const REQUEST_METADATA_OMITTED = 'provider.degradation.bedrock.request_metadata_omitted';
 const CONTEXT_MANAGEMENT_NOOP = 'provider.degradation.bedrock.context_management_noop';
+const IMAGE_DETAIL_OMITTED = ['provider.degradation.bedrock.image_detail_omitted', 'Converse has no image detail level, so the provider chooses the resolution.'] as const;
 const MESSAGE_NAME_OMITTED = ['provider.degradation.bedrock.message_name_omitted', TARGET] as const;
 const STRICT_TOOLS_OMITTED = ['provider.degradation.bedrock.strict_tool_schema_omitted', 'Converse strict tool schemas are not carried in v1, so a call may not match the schema.'] as const;
 const INSTRUCTION_HOISTED = 'provider.degradation.bedrock.non_leading_instruction_hoisted';
@@ -104,8 +107,6 @@ const REASONS: Partial<Record<keyof CanonicalResponseRequest, string>> = {
   logitBias: 'Converse has no logit bias.',
   serviceTier: 'Converse service tiers are not carried in v1.',
 };
-const NEUTRAL: Partial<Record<keyof CanonicalResponseRequest, unknown>> = { serviceTier: 'auto', store: false, truncation: 'disabled' };
-
 const IMAGE_FORMATS: Readonly<Record<string, string>> = { 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/gif': 'gif', 'image/webp': 'webp' };
 
 type Role = 'user' | 'assistant';
@@ -131,7 +132,6 @@ function textOf(parts: readonly { readonly text: string }[]): string {
 }
 
 function image(part: Extract<InputContentPart, { type: 'input_image' }>, path: string, issues: Issues): Record<string, unknown> | undefined {
-  if (part.detail != null && part.detail !== 'auto') issues.add(`${path}.detail`, 'image detail', 'Converse has no image detail level.');
   if (part.source.type !== 'base64') {
     issues.add(`${path}.source`, `${part.source.type} image source`, 'Converse takes inline image bytes only in v1.');
     return undefined;
@@ -208,37 +208,29 @@ function hasSigned(item: InputItem): boolean {
   return item.type === 'reasoning' && (item.providerState?.[0]?.type === 'bedrock.reasoning' || item.providerState?.[0]?.type === 'bedrock.redacted_reasoning');
 }
 
-function asksForSomething(control: object | null | undefined): boolean {
-  return Object.values(control ?? {}).some((value) => value != null);
-}
-
 interface Built { readonly body: Record<string, unknown>; readonly features: Set<ProviderRequestFeature> }
 
 function build(request: CanonicalResponseRequest, profile: ProviderProfile, wire: ConverseWire, issues: Issues): Built {
   const features = new Set<ProviderRequestFeature>();
   for (const key of Object.keys(request)) {
-    const value = (request as unknown as Record<string, unknown>)[key];
-    if (value == null) continue;
-    if (UNCARRIED.includes(key as keyof CanonicalResponseRequest)) {
-      const neutral = own(NEUTRAL, key);
-      if (key === 'logprobs' ? request.logprobs?.enabled !== false : neutral === undefined || value !== neutral) issues.add(`$.${key}`, key, own(REASONS, key) ?? `Converse has no carrier for ${key}.`);
-    }
+    const setting = UNCARRIED.find((each) => each === key);
+    if (setting !== undefined && asksFor(request, setting)) issues.add(`$.${key}`, key, own(REASONS, key) ?? `Converse has no carrier for ${key}.`);
   }
   const foreign = (node: Pick<CanonicalResponseRequest, 'extensions'>) => Object.keys(node.extensions ?? {}).some((dialect) => dialect !== 'openai.responses' && dialect !== UNKNOWN_FIELDS_EXTENSION);
   if (foreign(request)) issues.add('$.extensions', 'request extensions', 'Converse has no carrier for wire extensions.');
   const unknown = unknownFieldIssues(request, profile, 'bedrock.converse', TARGET);
   for (const feature of unknown.features) features.add(feature);
   issues.list.push(...unknown.issues, ...omittedItemStatusIssues(request, 'provider.bedrock.item_status_omitted', TARGET));
-  for (const key of Object.keys(request.providerOptions ?? {})) {
-    if (key === 'anthropic' && !hasOtherAnthropicOptions(request)) continue;
+  for (const [key, options] of Object.entries(request.providerOptions ?? {})) {
+    if (Object.keys(options).length === 0 || key === 'anthropic' && !hasOtherAnthropicOptions(request)) continue;
     issues.add(`$.providerOptions.${key}`, `${key} provider options`, 'Converse v1 takes no native provider options.');
   }
   if (request.streamOptions?.includeUsage === false) issues.add('$.streamOptions.includeUsage', 'usage left out of the stream', 'Converse always ends a stream with its usage.');
   if (request.streamOptions?.includeObfuscation === true) issues.add('$.streamOptions.includeObfuscation', 'stream obfuscation', 'Converse has no stream obfuscation.');
-  if (request.candidateCount != null && request.candidateCount !== 1) issues.add('$.candidateCount', 'several candidates', 'Converse returns one candidate.');
+  if (asksFor(request, 'candidateCount')) issues.add('$.candidateCount', 'several candidates', 'Converse returns one candidate.');
   if (request.parallelToolCalls === false) issues.add('$.parallelToolCalls', 'serial tool calls', 'Converse has no control over parallel tool calls.');
   // A hint or a reasoning control whose every member is null asks for nothing.
-  if (asksForSomething(request.promptCache)) {
+  if (request.promptCache != null) {
     features.add('prompt_cache.transport_hint');
     issues.add('$.promptCache', 'promptCache', 'Converse prompt caching (cachePoint) is not carried in v1.', PROMPT_CACHE_HINT_OMITTED);
   }
@@ -250,6 +242,8 @@ function build(request: CanonicalResponseRequest, profile: ProviderProfile, wire
     features.add('prompt_cache.breakpoint');
     issues.list.push(foreignCacheBreakpointIssue(CACHE_CONTROL_OMITTED, TARGET));
   }
+  issues.list.push(...originalImageDetailIssues(request, TARGET), ...imageDetailIssues(request, ...IMAGE_DETAIL_OMITTED));
+  for (const feature of imageDetailFeatures(request)) features.add(feature);
   const names = omittedMessageNames(request, ...MESSAGE_NAME_OMITTED);
   issues.list.push(...names.issues);
   for (const feature of names.features) features.add(feature);
@@ -257,11 +251,11 @@ function build(request: CanonicalResponseRequest, profile: ProviderProfile, wire
     features.add('request.metadata');
     issues.add('$.metadata', 'metadata', 'Converse request metadata is not carried in v1.', REQUEST_METADATA_OMITTED);
   }
-  if (request.contextManagement != null) {
+  if (asksFor(request, 'contextManagement')) {
     features.add('request.context_management');
     issues.add('$.contextManagement', 'contextManagement', 'Converse has no context-management edits.', CONTEXT_MANAGEMENT_NOOP);
   }
-  if (asksForSomething(request.reasoning)) {
+  if (request.reasoning != null) {
     issues.add('$.reasoning', 'reasoning control', 'Converse has no portable reasoning control; each model takes its own fields.', 'provider.fidelity.bedrock.reasoning_control');
   }
   const include = request.include ?? [];
@@ -423,22 +417,27 @@ function build(request: CanonicalResponseRequest, profile: ProviderProfile, wire
   return { body, features };
 }
 
+// Converse refuses a past call or result in a request that declares no tools.
+const PLACES: ConversationPlaces = { dialect: 'bedrock.converse', citations: () => false, textToolResults: true, toolHistoryNeedsTools: true };
+
 export function analyzeConverseRequest(
   request: CanonicalResponseRequest,
   profile: ProviderProfile = BEDROCK_CONVERSE_PROFILE,
   policy: FidelityPolicy = 'strict',
   wire: ConverseWire = {},
 ): ProviderRequestAnalysis {
-  const issues = new Issues();
-  const { features } = build(request, profile, wire, issues);
-  const providerProfileId = profile.id;
-  return { ...applyProviderDegradations(profile, features, issues.list.map((issue) => ({ ...issue, providerProfileId })), policy), features };
+  return analyzedConversation(request, profile, policy, PLACES, (carried) => {
+    const issues = new Issues();
+    const { features } = build(carried, profile, wire, issues);
+    const providerProfileId = profile.id;
+    return { ...applyProviderDegradations(profile, features, issues.list.map((issue) => ({ ...issue, providerProfileId })), policy), features };
+  });
 }
 
 /** The Converse body for a request; the model id and stream choice ride the path. */
 export function encodeConverseRequest(request: CanonicalResponseRequest, context: ProviderEgressContext, wire: ConverseWire = {}): ConverseBody {
   const issues = new Issues();
-  const { body, features } = build(request, context.profile, wire, issues);
+  const { body, features } = build(carriedConversation(request, context.profile, context.fidelity.policy, PLACES), context.profile, wire, issues);
   const report = applyProviderDegradations(context.profile, features, issues.list, context.fidelity.policy);
   if (report.fidelity === 'unsupported') throw new FidelityError(report.issues);
   return body;
@@ -841,9 +840,11 @@ export const BEDROCK_CONVERSE_PROFILE: ProviderProfile = {
   },
   foreignAnthropicBetaDegradation(PUBLIC_BETA_OMITTED, TARGET),
   foreignCacheBreakpointDegradation(CACHE_CONTROL_OMITTED, TARGET),
+  imageDetailDegradation(...IMAGE_DETAIL_OMITTED),
   messageNameDegradation(...MESSAGE_NAME_OMITTED),
   strictToolDegradation(...STRICT_TOOLS_OMITTED),
   unknownFieldDegradation('provider.degradation.bedrock.unknown_field_omitted', TARGET),
+  conversationDetailDegradation('provider.degradation.bedrock.conversation_detail_omitted', TARGET),
   {
     code: REQUEST_METADATA_OMITTED,
     when: { all: ['request.metadata'] },

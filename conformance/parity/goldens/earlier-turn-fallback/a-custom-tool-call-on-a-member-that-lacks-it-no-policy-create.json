@@ -1,0 +1,145 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "earlier-turn-fallback/a-custom-tool-call-on-a-member-that-lacks-it-no-policy-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "novita"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4-pro-0813",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Patch it."
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "call_first",
+                  "type": "custom",
+                  "custom": {
+                    "name": "patch",
+                    "input": "ready"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "call_first",
+              "content": "patched"
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "novita-chat-completions--deepseek/deepseek-v4-pro-0813--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.conversation_detail_omitted\",\"action\":\"omit\",\"path\":\"$.input\",\"relatedPaths\":[\"$.input[*]\"],\"feature\":\"conversation detail\",\"source\":\"input.conversation_detail\",\"target\":\"provider_default\",\"reason\":\"This model takes no such tool, so its earlier calls and results are sent as ordinary text.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"novita:openai-chat\"}",
+          "x-tokedex-model": "deepseek/deepseek-v4-pro-0813",
+          "x-tokedex-provider": "novita",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "upstream-fixture",
+          "object": "chat.completion",
+          "created": 1767225600,
+          "model": "deepseek/deepseek-v4-pro-0813",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "ready λ"
+              },
+              "finish_reason": "stop",
+              "logprobs": null
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 3,
+            "completion_tokens": 2,
+            "total_tokens": 5
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.novita.ai/openai/v1/chat/completions",
+      "body": {
+        "model": "deepseek/deepseek-v4-pro-0813",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Patch it."
+          },
+          {
+            "role": "assistant",
+            "content": "Tool call call_first (patch): ready"
+          },
+          {
+            "role": "user",
+            "content": "Tool result call_first: patched"
+          },
+          {
+            "role": "user",
+            "content": "Go on."
+          }
+        ],
+        "separate_reasoning": true,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": "ready λ",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "upstream-fixture",
+      "model": "deepseek/deepseek-v4-pro-0813",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "e335edadb40c28f5a2e2c44714360467a9eb9061c7e631f6cb5bd433b472d8b2"
+}

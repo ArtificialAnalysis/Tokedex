@@ -10,7 +10,7 @@ use crate::request_fields::unsent_raw_fields;
 use crate::request_issues::RESPONSES;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
-use tokedex_core::ir::{FidelityIssue, unsupported};
+use tokedex_core::ir::{Fidelity, FidelityIssue, unsupported};
 
 pub(crate) const FEATURE: &str = "input.unknown_field";
 /// The one path a compiled degradation decision can name.
@@ -139,7 +139,7 @@ pub(crate) fn unread_issues(request: &Value, dialect: &str) -> Vec<FidelityIssue
             issues.push(unsupported(
                 &format!("$.extensions.{dialect}.stream"),
                 "raw stream field",
-                Some("The call sets how the answer is delivered: use the streaming method, or `stream` on the request."),
+                Some(CALL_SETS_DELIVERY),
             ));
         }
         "openai.chat-completions" => {
@@ -161,6 +161,49 @@ pub(crate) fn unread_issues(request: &Value, dialect: &str) -> Vec<FidelityIssue
     }
     issues
 }
+
+/// Whether a raw `stream` asks for the answer in another way than the call does. The client sends
+/// the call's own.
+pub(crate) fn contradicts_the_call(request: &Value, stream: &Value) -> bool {
+    !stream.is_null() && stream.as_bool() != Some(request["stream"] == true)
+}
+
+/// A raw `stream` among the residual options that contradicts the call. Best effort serves the
+/// request without it. One in the request's `extensions` is refused.
+pub(crate) fn overridden_stream_issues(
+    request: &Value,
+    dialect: &str,
+    host: &str,
+) -> Vec<FidelityIssue> {
+    let family = match dialect {
+        "openai.chat-completions" => "openai",
+        "anthropic.messages" => "anthropic",
+        _ => return Vec::new(),
+    };
+    crate::chat_scope::bags(request, dialect, host)
+        .into_iter()
+        .filter(|(location, _, fields)| {
+            *location == "providerOptions.other"
+                && fields
+                    .get("stream")
+                    .is_some_and(|stream| contradicts_the_call(request, stream))
+        })
+        .map(|(location, name, _)| {
+            let mut issue = unsupported(
+                &format!("$.{location}.{name}.stream"),
+                "raw stream field",
+                Some(CALL_SETS_DELIVERY),
+            );
+            if request["fidelity"] == "best_effort" {
+                issue.code = Some(format!("provider.{family}.raw_stream_omitted"));
+                issue.fidelity = Fidelity::LosslessTransform;
+            }
+            issue
+        })
+        .collect()
+}
+
+const CALL_SETS_DELIVERY: &str = "The call sets how the answer is delivered: use the streaming method, or `stream` on the request.";
 
 /// The refusal of a raw field on an attachment that has no reviewed meaning on Gemini's Part.
 fn gemini_part_issues(request: &Value) -> Vec<FidelityIssue> {

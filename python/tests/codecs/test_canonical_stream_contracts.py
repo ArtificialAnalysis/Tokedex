@@ -594,6 +594,61 @@ def test_chat_stream_keeps_call_fields_that_later_deltas_empty_null_or_repeat() 
     ]
 
 
+@pytest.mark.parametrize(
+    ("opening", "deltas", "arguments_done", "arguments"),
+    [
+        ('{"x":', ["1}"], True, '{"x":1}'),
+        ('{"x":', ['{"x":', "1}"], True, '{"x":1}'),
+        ('{"x":', ["{", '"y":1}}'], True, '{"x":{"y":1}}'),
+        ('{"x":1}', ['{"x":', "1}"], True, '{"x":1}'),
+        ('{"x":1}', ["{", '"x"', ":", "1", "}"], True, '{"x":1}'),
+        ('{"x":1}', ["", '{"x":', "", "1}"], True, '{"x":1}'),
+        ('{"x":1}', [], True, '{"x":1}'),
+        ("", [""], True, '{"x":1}'),
+        ("", [], True, '{"x":1}'),
+        ("", [], False, '{"x":1}'),
+    ],
+)
+def test_responses_arguments_reach_chat_once(
+    opening: str, deltas: list[str], arguments_done: bool, arguments: str
+) -> None:
+    decoder = NativeStream(RESPONSES, "openai", "fixture-model")
+    projector = ChatCompletionsProjector("fixture-model")
+    item = {
+        "type": "function_call",
+        "id": "fc_fixture",
+        "call_id": "call_fixture",
+        "name": "lookup",
+        "arguments": arguments,
+    }
+    address = {"output_index": 0, "item_id": item["id"]}
+    packets: list[Json] = [
+        {
+            "type": "response.output_item.added",
+            "output_index": 0,
+            "item": {**item, "arguments": opening},
+        },
+        *(
+            {"type": "response.function_call_arguments.delta", **address, "delta": part}
+            for part in deltas
+        ),
+    ]
+    if arguments_done:
+        packets.append(
+            {"type": "response.function_call_arguments.done", **address, "arguments": arguments}
+        )
+    packets.append({"type": "response.output_item.done", "output_index": 0, "item": item})
+    fragments = [
+        chunk["choices"][0]["delta"]["tool_calls"][0]["function"]
+        for packet in packets
+        for event in decoder.feed(packet)
+        for chunk in projector(CanonicalStreamEvent.model_validate(event))
+    ]
+    assert fragments[0] == {"name": "lookup", "arguments": opening}
+    assert fragments[1:].count({"arguments": ""}) == deltas.count("")
+    assert "".join(fragment["arguments"] for fragment in fragments) == arguments
+
+
 def test_chat_stream_starts_a_new_call_when_a_named_delta_reuses_an_index() -> None:
     assert _streamed_calls(
         [

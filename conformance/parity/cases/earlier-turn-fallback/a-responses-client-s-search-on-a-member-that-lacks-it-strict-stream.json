@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "earlier-turn-fallback/a-responses-client-s-search-on-a-member-that-lacks-it-strict-stream",
+  "source": "all SDK paths decide for each member of a Group what of a conversation's earlier turns it takes, and report what the serving member lost > a Responses client's search on a member that lacks it strict stream",
+  "authority": "differential-earlier-turn-fallback",
+  "credentials": {
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "BITDEER_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_WORKSPACE": "fixture-tenant",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
+    "WAFER_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "qwen/qwen4-35b-a3b",
+        "input": [
+          {
+            "role": "user",
+            "content": "Search."
+          },
+          {
+            "type": "web_search_call",
+            "id": "ws_first",
+            "status": "completed",
+            "action": {
+              "type": "search",
+              "query": "ready"
+            }
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "Found it."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Go on."
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-provider": "bitdeer",
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict",
+      "providers": [
+        "bitdeer"
+      ]
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

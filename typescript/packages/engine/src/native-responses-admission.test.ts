@@ -58,6 +58,7 @@ const DIRECT = NATIVE.filter((view) => !view.group.publicModelId.startsWith('aa/
 const CACHED = DIRECT.filter((view) => has(view, CACHE)).map((view) => view.group.publicModelId);
 const UNCACHED_NATIVE = DIRECT.filter((view) => !has(view, CACHE)).map((view) => view.group.publicModelId);
 const UNCACHED = RESPONSES.filter((view) => !has(view, CACHE)).map((view) => view.group.publicModelId);
+const MESSAGES_WIRE = new Set(selectGroups(authority, traits.onClientDialect('openai.responses'), traits.onProviderApi('anthropic-messages')).map((view) => view.group.publicModelId));
 const CODEX_TOOLS = ['tools.function-roundtrip', 'tools.custom-roundtrip', 'tools.web-search', 'tools.namespace', 'tools.tool-search'];
 const CODEX_TOOL_MODELS = NATIVE.filter((view) => CODEX_TOOLS.every((capability) => has(view, capability))).map((view) => view.group.publicModelId);
 // A native model that binds every hosted family; one that binds namespaces but not custom tools or tool search.
@@ -277,7 +278,7 @@ describe('native Responses admission', () => {
     }
   });
 
-  it('refuses assistant output markers and five image markers before credentials or dispatch', async () => {
+  it('refuses assistant output markers and five image markers under strict before credentials or dispatch, and drops them under best effort', async () => {
     const marker = { mode: 'explicit' };
     const inputs = [
       [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'unhonoured', prompt_cache_breakpoint: marker }] }],
@@ -285,27 +286,26 @@ describe('native Responses admission', () => {
     ];
     for (const model of CACHED) {
       const h = harness();
-      for (const policy of ['strict', 'best_effort'] as const) {
-        for (const input of inputs) {
-          await assert.rejects(h.run(model, { input, prompt_cache_options: { mode: 'explicit', ttl: '30m' } }, policy), FidelityError);
-        }
-      }
+      for (const input of inputs) await assert.rejects(h.run(model, { input, prompt_cache_options: { mode: 'explicit', ttl: '30m' } }, 'strict'), FidelityError);
       assert.equal(h.calls.length, 0);
       assert.equal(h.credentials(), 0);
+      for (const input of inputs) {
+        await h.run(model, { input, prompt_cache_options: { mode: 'explicit', ttl: '30m' } }, 'best_effort');
+        assert.doesNotMatch(JSON.stringify(h.calls.at(-1)), /prompt_cache/);
+      }
     }
   });
 
-  it('refuses image cache markers on every Responses Group that does not bind them, before credentials or dispatch', async () => {
+  it('refuses image cache markers under strict on every Responses Group whose provider has no such mark, before credentials or dispatch', async () => {
     const input = [{ type: 'message', role: 'user', content: [{
       type: 'input_image', image_url: 'https://image.test/cache.png', prompt_cache_breakpoint: { mode: 'explicit' },
     }] }];
     for (const model of UNCACHED) {
       const h = harness();
-      for (const policy of ['strict', 'best_effort'] as const) {
-        for (const stream of [false, true]) {
-          for (const controls of [{}, { prompt_cache_options: { mode: 'explicit', ttl: '30m' } }]) {
-            await assert.rejects(h.run(model, { input, stream, ...controls }, policy), refused('does not admit requested behavior conversation.explicit-cache-breakpoints', 'capability-unadmitted'));
-          }
+      for (const stream of [false, true]) {
+        // Messages marks an image the same way, but has no such request-wide controls.
+        for (const controls of [...(MESSAGES_WIRE.has(model) ? [] : [{}]), { prompt_cache_options: { mode: 'explicit', ttl: '30m' } }]) {
+          await assert.rejects(h.run(model, { input, stream, ...controls }, 'strict'), refused('does not admit requested behavior conversation.explicit-cache-breakpoints', 'capability-unadmitted'), model);
         }
       }
       assert.equal(h.calls.length, 0, model);
@@ -313,18 +313,19 @@ describe('native Responses admission', () => {
     }
   });
 
-  it('refuses cache markers and options on native Groups that do not bind them, before credentials', async () => {
+  it('refuses cache markers and options under strict on native Groups that do not bind them, before credentials, and drops them under best effort', async () => {
     const markedInput = [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'cached', prompt_cache_breakpoint: { mode: 'explicit' } }] }];
     const options = { mode: 'explicit', ttl: '30m' };
     for (const model of UNCACHED_NATIVE) {
       const h = harness();
-      for (const policy of ['strict', 'best_effort'] as const) {
-        for (const body of [{ input: markedInput }, { prompt_cache_options: options }, { input: markedInput, prompt_cache_options: options }]) {
-          await assert.rejects(h.run(model, body, policy), refused('does not admit requested behavior conversation.explicit-cache-breakpoints', 'capability-unadmitted'));
-        }
-      }
+      const bodies = [{ input: markedInput }, { prompt_cache_options: options }, { input: markedInput, prompt_cache_options: options }];
+      for (const body of bodies) await assert.rejects(h.run(model, body, 'strict'), refused('does not admit requested behavior conversation.explicit-cache-breakpoints', 'capability-unadmitted'));
       assert.equal(h.calls.length, 0);
       assert.equal(h.credentials(), 0);
+      for (const body of bodies) {
+        await h.run(model, body, 'best_effort');
+        assert.doesNotMatch(JSON.stringify(h.calls.at(-1)), /prompt_cache/, model);
+      }
     }
   });
 
@@ -761,7 +762,8 @@ describe('native Responses admission', () => {
       const address = { tenantId: 'production', clientDialectId: 'openai.responses', publicModelId: model } as const;
       for (const policy of ['strict', 'best_effort'] as const) {
         await assert.rejects(h.run(model, { tools: [{ type: 'code_interpreter', container: { type: 'auto' } }] }, policy), refused('Group request has an unadmitted tool family', 'unadmitted-tool'));
-        await assert.rejects(h.run(model, { input: [{ type: 'web_search_call', id: 'search_1', status: 'completed', action: { type: 'search', query: 'test' } }] }, policy), refusedToolControl('Group request has an unadmitted input-contained tool family', '$.input[0]', 'web_search_call'));
+        // Best effort sends an earlier search as text.
+        if (policy === 'strict') await assert.rejects(h.run(model, { input: [{ type: 'web_search_call', id: 'search_1', status: 'completed', action: { type: 'search', query: 'test' } }] }, policy), refusedToolControl('Group request has an unadmitted input-contained tool family', '$.input[0]', 'web_search_call'));
         await assert.rejects(h.run(model, { input: [{ role: 'user', content: 'hello' }, { type: 'code_interpreter_call', id: 'ci_fixture', status: 'completed', container_id: 'container_fixture', code: 'print(4)', outputs: [] }] }, policy), refusedToolControl('Group request has an unadmitted input-contained tool family', '$.input[1]', 'code_interpreter_call'));
         for (const type of ['code_interpreter', 'image_generation', 'web_search', 'web_search_preview'] as const) {
           for (const choice of [{ type }, { type: 'allowed_tools', mode: 'required', tools: [{ type: 'function', name: 'lookup' }, { type }] }] as const) {

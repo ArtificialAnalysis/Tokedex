@@ -89,14 +89,20 @@
         ],
         "created": 1700000000,
         "id": "chatcmpl_mock_f890130324945fd6",
-        "metadata": { "weight_version": "default" },
+        "metadata": {
+          "weight_version": "default"
+        },
         "model": "MiniMaxAI/MiniMax-M3.1-Flash",
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -207,7 +213,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -265,7 +273,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -323,7 +333,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -381,7 +393,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -440,7 +454,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -498,7 +514,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -730,7 +748,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -788,13 +808,62 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
             "created_cache_tokens": 0,
             "multimodal_tokens": null
           },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "The command output was AA_MATRIX_TOOL_731. Now I need to call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Executed `printf AA_MATRIX_TOOL_731` exactly once; the command printed AA_MATRIX_TOOL_731 to stdout. It changed no files, so the paths array is empty.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_3889268ec9a8c087_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_3889268ec9a8c087",
+        "metadata": null,
+        "model": "zai-org/GLM-5.4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
           "total_tokens": 0
         }
       },

@@ -21,6 +21,7 @@ import { namesCaller } from '../../shared/tool-caller.js';
 import { json } from './json-value.js';
 import { customToolsCarried, CUSTOM_TOOL_INPUT } from './tools.js';
 import { isGeminiServerToolItem } from '../built-in-tools.js';
+import type { ConversationPlaces } from '../../shared/conversation-details.js';
 
 function hasNativeFunctionResponse(item: InputItem): boolean {
   const native = item.extensions?.["google.gemini"]?.functionResponse;
@@ -204,6 +205,11 @@ function outputPart(part: OutputContentPart, path: string): unknown {
   throw new FidelityError([
     { path, feature: part.type, fidelity: "unsupported" },
   ]);
+}
+
+/** What Gemini has a place for in a conversation. */
+export function geminiPlaces(requestContract: GeminiRequestContract): ConversationPlaces {
+  return { dialect: "google.gemini", reasoningText: true, textState: true, customToolCalls: customToolsCarried(requestContract), citations: isAnthropicCitation };
 }
 
 export function encodeContents(

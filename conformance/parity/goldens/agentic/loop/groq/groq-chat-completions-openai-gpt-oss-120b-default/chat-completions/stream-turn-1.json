@@ -549,7 +549,8 @@
                         "id": "fc_12647646-8764-426e-a2e0-d725902ce4c6",
                         "type": "function",
                         "function": {
-                          "name": "lookup"
+                          "name": "lookup",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -1102,6 +1103,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "lookup"
                   },
                   "id": "fc_12647646-8764-426e-a2e0-d725902ce4c6",

@@ -614,7 +614,7 @@ fn streamed_string_functions_cannot_switch_tool_kinds_after_the_first_delta() {
 }
 
 #[test]
-fn google_rejects_a_programs_custom_tool_calls_and_results() {
+fn google_is_sent_a_programs_custom_tool_calls_and_results_without_the_program() {
     let mut policy = policy("vertex", "google.generate-content");
     policy.request_contract_id = Some("google.generate-content.request.v2".into());
     let request = json!({
@@ -625,18 +625,15 @@ fn google_rejects_a_programs_custom_tool_calls_and_results() {
             {"type":"custom_tool_call_output","callId":"call","output":"done"}
         ]
     });
-    encode_request(&request, &policy).expect("plain custom tool history can be replayed");
+    let plain = encode_request(&request, &policy).expect("custom tool history can be replayed");
     for index in [0, 1] {
         let mut replay = request.clone();
         replay["input"][index]["caller"] = json!({"type":"direct"});
         encode_request(&replay, &policy).expect("the model's own call asks nothing of Gemini");
         replay["input"][index]["caller"] = json!({"type":"program","callerId":"prog_1"});
-        let RouterError::FidelityError(error) = encode_request(&replay, &policy).unwrap_err()
-        else {
-            panic!("expected a refusal to discard custom tool caller metadata")
-        };
-        assert_eq!(error.issues[0].path, format!("$.input[{index}]"));
-        assert_eq!(error.issues[0].fidelity, Fidelity::Unsupported);
+        assert_eq!(encode_request(&replay, &policy).unwrap(), plain);
+        replay["fidelity"] = json!("strict");
+        assert!(encode_request(&replay, &policy).is_err());
     }
 }
 

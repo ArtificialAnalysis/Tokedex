@@ -4430,6 +4430,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -4455,6 +4456,70 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "custom_tool_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "input": "date",
+                "fixture_fieldName": "kept"
+              },
+              {
+                "type": "custom_tool_call_output",
+                "call_id": "call_custom",
+                "output": "done"
+              },
+              {
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ]
+          },
+          "sent": {
+            "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "role": "assistant",
+                "content": null,
+                "tool_calls": [
+                  {
+                    "id": "call_custom",
+                    "type": "function",
+                    "function": {
+                      "name": "exec",
+                      "arguments": "{\"input\":\"date\"}"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "tool_call_id": "call_custom",
+                "content": "done"
+              },
+              {
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.unknown_field_omitted",
+            "$.input[1] provider.degradation.openai.custom_tool_as_string_function"
+          ]
         },
         {
           "fields": {
@@ -4500,6 +4565,7 @@
           }
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -4521,6 +4587,51 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Reply ready."
+                  },
+                  {
+                    "type": "input_text",
+                    "text": "Read this.",
+                    "prompt_cache_breakpoint": {
+                      "mode": "explicit"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "sent": {
+            "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Reply ready."
+                  },
+                  {
+                    "type": "text",
+                    "text": "Read this."
+                  }
+                ]
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.promptCacheBreakpoint provider.degradation.openai.cache_control_omitted"
+          ]
         },
         {
           "fields": {
@@ -4565,6 +4676,7 @@
           }
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -4585,6 +4697,53 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Reply ready."
+                  },
+                  {
+                    "type": "input_file",
+                    "file_data": "data:application/pdf;base64,JVBERi0xLjQK",
+                    "filename": "page.pdf",
+                    "detail": "low"
+                  }
+                ]
+              }
+            ]
+          },
+          "sent": {
+            "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Reply ready."
+                  },
+                  {
+                    "type": "file",
+                    "file": {
+                      "filename": "page.pdf",
+                      "file_data": "data:application/pdf;base64,JVBERi0xLjQK"
+                    }
+                  }
+                ]
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.conversation_detail_omitted"
+          ]
         },
         {
           "fields": {
@@ -4631,6 +4790,7 @@
           }
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -4664,6 +4824,234 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Search."
+              },
+              {
+                "type": "web_search_call",
+                "id": "ws_1",
+                "status": "completed",
+                "action": {
+                  "type": "search",
+                  "query": "ready",
+                  "fixture_fieldName": "kept"
+                }
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Search."
+              },
+              {
+                "role": "assistant",
+                "content": "Web search (completed): {\"type\":\"search\",\"query\":\"ready\",\"urls\":[]}Done."
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.conversation_detail_omitted"
+          ]
+        },
+        {
+          "fidelity": "strict",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "reasoning",
+                "id": "rs_tokedex_0123456789abcdef0123456789abcdef",
+                "summary": [
+                  {
+                    "type": "summary_text",
+                    "text": "A thought."
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "reasoning",
+                "id": "rs_tokedex_0123456789abcdef0123456789abcdef",
+                "summary": [
+                  {
+                    "type": "summary_text",
+                    "text": "A thought."
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "role": "assistant",
+                "content": "Done."
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.foreign_reasoning_state_dropped"
+          ]
+        },
+        {
+          "fidelity": "strict",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": "A thought."
+                  },
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": "A thought."
+                  },
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "role": "assistant",
+                "content": "Done."
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.conversation_detail_omitted"
+          ]
         },
         {
           "fidelity": "strict",
@@ -4760,6 +5148,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -4790,6 +5179,69 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Look it up."
+              },
+              {
+                "type": "function_call",
+                "call_id": "call_1",
+                "name": "lookup",
+                "arguments": "{\"key\":\"a\"}",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              },
+              {
+                "type": "function_call_output",
+                "call_id": "call_1",
+                "output": "found",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              }
+            ]
+          },
+          "sent": {
+            "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Look it up."
+              },
+              {
+                "role": "assistant",
+                "content": null,
+                "tool_calls": [
+                  {
+                    "id": "call_1",
+                    "type": "function",
+                    "function": {
+                      "name": "lookup",
+                      "arguments": "{\"key\":\"a\"}"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "tool_call_id": "call_1",
+                "content": "found"
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.conversation_detail_omitted"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -4818,6 +5270,69 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "custom_tool_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "input": "date",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              },
+              {
+                "type": "custom_tool_call_output",
+                "call_id": "call_custom",
+                "output": "done",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              }
+            ]
+          },
+          "sent": {
+            "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "role": "assistant",
+                "content": null,
+                "tool_calls": [
+                  {
+                    "id": "call_custom",
+                    "type": "function",
+                    "function": {
+                      "name": "exec",
+                      "arguments": "{\"input\":\"date\"}"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "tool_call_id": "call_custom",
+                "content": "done"
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.conversation_detail_omitted",
+            "$.input[1] provider.degradation.openai.custom_tool_as_string_function"
+          ]
         },
         {
           "fields": {
@@ -5717,6 +6232,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "instructions": [
               {
@@ -5738,6 +6254,66 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "instructions": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "custom_tool_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "input": "date",
+                "fixture_fieldName": "kept"
+              },
+              {
+                "type": "custom_tool_call_output",
+                "call_id": "call_custom",
+                "output": "done"
+              }
+            ]
+          },
+          "sent": {
+            "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "role": "assistant",
+                "content": null,
+                "tool_calls": [
+                  {
+                    "id": "call_custom",
+                    "type": "function",
+                    "function": {
+                      "name": "exec",
+                      "arguments": "{\"input\":\"date\"}"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "tool_call_id": "call_custom",
+                "content": "done"
+              },
+              {
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.unknown_field_omitted",
+            "$.instructions[1] provider.degradation.openai.custom_tool_as_string_function"
+          ]
         },
         {
           "fields": {
@@ -7595,12 +8171,34 @@
           }
         },
         {
+          "fidelity": "strict",
           "fields": {
             "prompt_cache_options": {
               "mode": "explicit"
             }
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "prompt_cache_options": {
+              "mode": "explicit"
+            }
+          },
+          "sent": {
+            "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.promptCacheBreakpoint provider.degradation.openai.cache_control_omitted"
+          ]
         },
         {
           "fields": {
@@ -8363,6 +8961,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -8408,6 +9007,74 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "server_tool_use",
+                    "id": "srvtoolu_1",
+                    "name": "web_search",
+                    "input": {
+                      "query": "ready"
+                    }
+                  },
+                  {
+                    "type": "web_search_tool_result",
+                    "tool_use_id": "srvtoolu_1",
+                    "content": [
+                      {
+                        "type": "web_search_result",
+                        "url": "https://example.com",
+                        "title": "Example",
+                        "encrypted_content": "U0lHTkVE",
+                        "page_age": "1 day"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "role": "assistant",
+                "content": "Web search (completed): {\"type\":\"search\",\"query\":\"ready\",\"urls\":[\"https://example.com\"]}Done."
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ],
+            "max_completion_tokens": 4096,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.conversation_detail_omitted"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -8459,6 +9126,81 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "server_tool_use",
+                    "id": "srvtoolu_1",
+                    "name": "web_search",
+                    "input": {
+                      "query": "ready"
+                    },
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  },
+                  {
+                    "type": "web_search_tool_result",
+                    "tool_use_id": "srvtoolu_1",
+                    "content": [
+                      {
+                        "type": "web_search_result",
+                        "url": "https://example.com",
+                        "title": "Example",
+                        "encrypted_content": "U0lHTkVE",
+                        "page_age": "1 day"
+                      }
+                    ],
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "role": "assistant",
+                "content": "Web search (completed): {\"type\":\"search\",\"query\":\"ready\",\"urls\":[\"https://example.com\"]}Done."
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ],
+            "max_completion_tokens": 4096,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.conversation_detail_omitted",
+            "$.promptCacheBreakpoint provider.degradation.openai.cache_control_omitted"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -8492,6 +9234,62 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "fallback",
+                    "from": {
+                      "model": "first"
+                    },
+                    "to": {
+                      "model": "second"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "role": "assistant",
+                "content": "Done."
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ],
+            "max_completion_tokens": 4096,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.conversation_detail_omitted"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -8537,6 +9335,88 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Look it up."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "thinking",
+                    "thinking": "A thought.",
+                    "signature": "U0lHTkVE"
+                  },
+                  {
+                    "type": "tool_use",
+                    "id": "toolu_1",
+                    "name": "lookup",
+                    "input": {
+                      "key": "a"
+                    },
+                    "signature": "U0lHTkVE",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "toolu_1",
+                    "content": "not found",
+                    "is_error": true,
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "sent": {
+            "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Look it up."
+              },
+              {
+                "role": "assistant",
+                "content": null,
+                "tool_calls": [
+                  {
+                    "id": "toolu_1",
+                    "type": "function",
+                    "function": {
+                      "name": "lookup",
+                      "arguments": "{\"key\":\"a\"}"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "tool_call_id": "toolu_1",
+                "content": "Error: not found"
+              }
+            ],
+            "max_completion_tokens": 4096,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.foreign_reasoning_state_dropped",
+            "$.input[2].isError provider.openai.tool_error_flag_inlined",
+            "$.promptCacheBreakpoint provider.degradation.openai.cache_control_omitted"
+          ]
         },
         {
           "fields": {
@@ -14089,6 +14969,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -14118,6 +14999,67 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "reasoning",
+                "id": "rs_fixture",
+                "summary": [],
+                "encrypted_content": "U0lHTkVE"
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ]
+          },
+          "sent": {
+            "model": "chat-latest",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done.",
+                    "annotations": []
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.foreign_reasoning_state_dropped"
+          ]
         },
         {
           "fields": {
@@ -14416,6 +15358,7 @@
           }
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -14441,6 +15384,64 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "custom_tool_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "input": "date",
+                "fixture_fieldName": "kept"
+              },
+              {
+                "type": "custom_tool_call_output",
+                "call_id": "call_custom",
+                "output": "done"
+              },
+              {
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ]
+          },
+          "sent": {
+            "model": "chat-latest",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "function_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "arguments": "{\"input\":\"date\"}",
+                "fixture_fieldName": "kept"
+              },
+              {
+                "type": "function_call_output",
+                "call_id": "call_custom",
+                "output": "done"
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.input[1] provider.degradation.openai.custom_tool_as_string_function"
+          ]
         },
         {
           "fields": {
@@ -14493,6 +15494,7 @@
           }
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -14514,6 +15516,52 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Reply ready."
+                  },
+                  {
+                    "type": "input_text",
+                    "text": "Read this.",
+                    "prompt_cache_breakpoint": {
+                      "mode": "explicit"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "sent": {
+            "model": "chat-latest",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Reply ready."
+                  },
+                  {
+                    "type": "input_text",
+                    "text": "Read this."
+                  }
+                ]
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.promptCacheBreakpoint provider.degradation.openai.cache_control_omitted"
+          ]
         },
         {
           "fields": {
@@ -14692,6 +15740,165 @@
             ],
             "stream": false
           }
+        },
+        {
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "reasoning",
+                "id": "rs_tokedex_0123456789abcdef0123456789abcdef",
+                "summary": [
+                  {
+                    "type": "summary_text",
+                    "text": "A thought."
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "chat-latest",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "reasoning",
+                "summary": [
+                  {
+                    "type": "summary_text",
+                    "text": "A thought."
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done.",
+                    "annotations": []
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Go on."
+              }
+            ],
+            "stream": false
+          }
+        },
+        {
+          "fidelity": "strict",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": "A thought."
+                  },
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": "A thought."
+                  },
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "chat-latest",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done.",
+                    "annotations": []
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Go on."
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.conversation_detail_omitted"
+          ]
         },
         {
           "fields": {
@@ -15697,6 +16904,7 @@
           }
         },
         {
+          "fidelity": "strict",
           "fields": {
             "instructions": [
               {
@@ -15718,6 +16926,60 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "instructions": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "custom_tool_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "input": "date",
+                "fixture_fieldName": "kept"
+              },
+              {
+                "type": "custom_tool_call_output",
+                "call_id": "call_custom",
+                "output": "done"
+              }
+            ]
+          },
+          "sent": {
+            "model": "chat-latest",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "function_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "arguments": "{\"input\":\"date\"}",
+                "fixture_fieldName": "kept"
+              },
+              {
+                "type": "function_call_output",
+                "call_id": "call_custom",
+                "output": "done"
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.instructions[1] provider.degradation.openai.custom_tool_as_string_function"
+          ]
         },
         {
           "fields": {
@@ -17688,12 +18950,35 @@
           }
         },
         {
+          "fidelity": "strict",
           "fields": {
             "prompt_cache_options": {
               "mode": "explicit"
             }
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "prompt_cache_options": {
+              "mode": "explicit"
+            }
+          },
+          "sent": {
+            "model": "chat-latest",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ],
+            "stream": false
+          },
+          "told": [
+            "$.promptCacheBreakpoint provider.degradation.openai.cache_control_omitted"
+          ]
         },
         {
           "fields": {
@@ -17896,7 +19181,20 @@
               "fixture_fieldName": "kept"
             }
           },
-          "refused": true
+          "sent": {
+            "model": "chat-latest",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ],
+            "reasoning": {
+              "fixture_fieldName": "kept"
+            },
+            "stream": false
+          }
         },
         {
           "fields": {
@@ -18576,6 +19874,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -18621,6 +19920,89 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "server_tool_use",
+                    "id": "srvtoolu_1",
+                    "name": "web_search",
+                    "input": {
+                      "query": "ready"
+                    }
+                  },
+                  {
+                    "type": "web_search_tool_result",
+                    "tool_use_id": "srvtoolu_1",
+                    "content": [
+                      {
+                        "type": "web_search_result",
+                        "url": "https://example.com",
+                        "title": "Example",
+                        "encrypted_content": "U0lHTkVE",
+                        "page_age": "1 day"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "chat-latest",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": "Web search (completed): {\"type\":\"search\",\"query\":\"ready\",\"urls\":[\"https://example.com\"]}"
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done.",
+                    "annotations": []
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Go on."
+              }
+            ],
+            "store": false,
+            "max_output_tokens": 4096,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.conversation_detail_omitted"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -18672,6 +20054,96 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "server_tool_use",
+                    "id": "srvtoolu_1",
+                    "name": "web_search",
+                    "input": {
+                      "query": "ready"
+                    },
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  },
+                  {
+                    "type": "web_search_tool_result",
+                    "tool_use_id": "srvtoolu_1",
+                    "content": [
+                      {
+                        "type": "web_search_result",
+                        "url": "https://example.com",
+                        "title": "Example",
+                        "encrypted_content": "U0lHTkVE",
+                        "page_age": "1 day"
+                      }
+                    ],
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "chat-latest",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": "Web search (completed): {\"type\":\"search\",\"query\":\"ready\",\"urls\":[\"https://example.com\"]}"
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done.",
+                    "annotations": []
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Go on."
+              }
+            ],
+            "store": false,
+            "max_output_tokens": 4096,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.conversation_detail_omitted",
+            "$.promptCacheBreakpoint provider.degradation.openai.cache_control_omitted"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -18705,6 +20177,72 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "fallback",
+                    "from": {
+                      "model": "first"
+                    },
+                    "to": {
+                      "model": "second"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "chat-latest",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done.",
+                    "annotations": []
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Go on."
+              }
+            ],
+            "store": false,
+            "max_output_tokens": 4096,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.conversation_detail_omitted"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -18750,6 +20288,82 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Look it up."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "thinking",
+                    "thinking": "A thought.",
+                    "signature": "U0lHTkVE"
+                  },
+                  {
+                    "type": "tool_use",
+                    "id": "toolu_1",
+                    "name": "lookup",
+                    "input": {
+                      "key": "a"
+                    },
+                    "signature": "U0lHTkVE",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "toolu_1",
+                    "content": "not found",
+                    "is_error": true,
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "sent": {
+            "model": "chat-latest",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Look it up."
+              },
+              {
+                "type": "function_call",
+                "call_id": "toolu_1",
+                "name": "lookup",
+                "arguments": "{\"key\":\"a\"}"
+              },
+              {
+                "type": "function_call_output",
+                "call_id": "toolu_1",
+                "output": "Error: not found"
+              }
+            ],
+            "store": false,
+            "max_output_tokens": 4096,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.openai.foreign_reasoning_state_dropped",
+            "$.input[2].isError provider.openai.tool_error_flag_inlined",
+            "$.promptCacheBreakpoint provider.degradation.openai.cache_control_omitted"
+          ]
         },
         {
           "fields": {
@@ -20720,6 +22334,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -20742,6 +22357,71 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Do it."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "refusal",
+                    "refusal": "No."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Why?"
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-fable-5-1",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Do it.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "No."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Why?"
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.conversation_detail_omitted",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
         },
         {
           "fields": {
@@ -25348,6 +27028,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -25375,6 +27056,85 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "custom_tool_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "input": "date",
+                "fixture_fieldName": "kept"
+              },
+              {
+                "type": "custom_tool_call_output",
+                "call_id": "call_custom",
+                "output": "done"
+              },
+              {
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-fable-5-1",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Run it.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "tool_use",
+                    "id": "call_custom",
+                    "name": "exec",
+                    "input": {
+                      "input": "date"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "call_custom",
+                    "content": "done"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Reply ready."
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.unknown_field_omitted",
+            "$.input[1] provider.degradation.anthropic.custom_tool_as_string_function",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -25400,6 +27160,72 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Do it."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "refusal",
+                    "refusal": "No."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-fable-5-1",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Do it.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "No."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Reply ready."
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.conversation_detail_omitted",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
+        },
+        {
           "fields": {
             "input": [
               {
@@ -25420,7 +27246,32 @@
               }
             ]
           },
-          "refused": true
+          "sent": {
+            "model": "claude-fable-5-1",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Reply ready."
+                  },
+                  {
+                    "type": "text",
+                    "text": "Read this.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
         },
         {
           "fidelity": "strict",
@@ -25494,6 +27345,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -25514,6 +27366,57 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Reply ready."
+                  },
+                  {
+                    "type": "input_file",
+                    "file_data": "data:application/pdf;base64,JVBERi0xLjQK",
+                    "filename": "page.pdf",
+                    "detail": "low"
+                  }
+                ]
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-fable-5-1",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Reply ready."
+                  },
+                  {
+                    "type": "document",
+                    "source": {
+                      "type": "base64",
+                      "media_type": "application/pdf",
+                      "data": "JVBERi0xLjQK"
+                    },
+                    "title": "page.pdf"
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.conversation_detail_omitted",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
         },
         {
           "fields": {
@@ -25664,6 +27567,218 @@
               },
               {
                 "type": "reasoning",
+                "id": "rs_tokedex_0123456789abcdef0123456789abcdef",
+                "summary": [
+                  {
+                    "type": "summary_text",
+                    "text": "A thought."
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "reasoning",
+                "id": "rs_tokedex_0123456789abcdef0123456789abcdef",
+                "summary": [
+                  {
+                    "type": "summary_text",
+                    "text": "A thought."
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-fable-5-1",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Think.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Go on."
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.foreign_reasoning_state_dropped",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
+        },
+        {
+          "fidelity": "strict",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": "A thought."
+                  },
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": "A thought."
+                  },
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-fable-5-1",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Think.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Go on."
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.conversation_detail_omitted",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
+        },
+        {
+          "fidelity": "strict",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "reasoning",
                 "id": "rs_fixture",
                 "summary": [
                   {
@@ -25769,6 +27884,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -25799,6 +27915,83 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Look it up."
+              },
+              {
+                "type": "function_call",
+                "call_id": "call_1",
+                "name": "lookup",
+                "arguments": "{\"key\":\"a\"}",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              },
+              {
+                "type": "function_call_output",
+                "call_id": "call_1",
+                "output": "found",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-fable-5-1",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Look it up.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "tool_use",
+                    "id": "call_1",
+                    "name": "lookup",
+                    "input": {
+                      "key": "a"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "call_1",
+                    "content": "found"
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.conversation_detail_omitted",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -25827,6 +28020,80 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "custom_tool_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "input": "date",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              },
+              {
+                "type": "custom_tool_call_output",
+                "call_id": "call_custom",
+                "output": "done",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-fable-5-1",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Run it."
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "tool_use",
+                    "id": "call_custom",
+                    "name": "exec",
+                    "input": {
+                      "input": "date"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "call_custom",
+                    "content": "done"
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.conversation_detail_omitted",
+            "$.input[1] provider.degradation.anthropic.custom_tool_as_string_function",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
         },
         {
           "fields": {
@@ -26989,6 +29256,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "instructions": [
               {
@@ -27012,6 +29280,81 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "instructions": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "custom_tool_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "input": "date",
+                "fixture_fieldName": "kept"
+              },
+              {
+                "type": "custom_tool_call_output",
+                "call_id": "call_custom",
+                "output": "done"
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-fable-5-1",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Run it.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "tool_use",
+                    "id": "call_custom",
+                    "name": "exec",
+                    "input": {
+                      "input": "date"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "call_custom",
+                    "content": "done"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Reply ready."
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.unknown_field_omitted",
+            "$.instructions[1] provider.degradation.anthropic.custom_tool_as_string_function",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "instructions": [
               {
@@ -27031,6 +29374,68 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "instructions": [
+              {
+                "role": "user",
+                "content": "Do it."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "refusal",
+                    "refusal": "No."
+                  }
+                ]
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-fable-5-1",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Do it.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "No."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Reply ready."
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.conversation_detail_omitted",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
         },
         {
           "fields": {
@@ -30234,6 +32639,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -30283,6 +32689,101 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "server_tool_use",
+                    "id": "srvtoolu_1",
+                    "name": "web_search",
+                    "input": {
+                      "query": "ready"
+                    },
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  },
+                  {
+                    "type": "web_search_tool_result",
+                    "tool_use_id": "srvtoolu_1",
+                    "content": [
+                      {
+                        "type": "web_search_result",
+                        "url": "https://example.com",
+                        "title": "Example",
+                        "encrypted_content": "U0lHTkVE",
+                        "page_age": "1 day"
+                      }
+                    ],
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-fable-5-1",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Think."
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Web search (completed): {\"type\":\"search\",\"query\":\"ready\",\"urls\":[\"https://example.com\"]}",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Go on."
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 4096,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.hosted_web_search_translated"
+          ]
         },
         {
           "fields": {
@@ -30349,6 +32850,7 @@
           }
         },
         {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -30394,6 +32896,101 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Look it up."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "thinking",
+                    "thinking": "A thought.",
+                    "signature": "U0lHTkVE"
+                  },
+                  {
+                    "type": "tool_use",
+                    "id": "toolu_1",
+                    "name": "lookup",
+                    "input": {
+                      "key": "a"
+                    },
+                    "signature": "U0lHTkVE",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "toolu_1",
+                    "content": "not found",
+                    "is_error": true,
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-fable-5-1",
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Look it up."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "thinking",
+                    "thinking": "A thought.",
+                    "signature": "U0lHTkVE"
+                  },
+                  {
+                    "type": "tool_use",
+                    "id": "toolu_1",
+                    "name": "lookup",
+                    "input": {
+                      "key": "a"
+                    },
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "toolu_1",
+                    "content": "not found",
+                    "is_error": true,
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.foreign_reasoning_state_dropped"
+          ]
         },
         {
           "fields": {
@@ -32409,6 +35006,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -32431,6 +35029,71 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Do it."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "refusal",
+                    "refusal": "No."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Why?"
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-opus-5",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Do it.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "No."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Why?"
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.conversation_detail_omitted",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
         },
         {
           "fields": {
@@ -37145,6 +39808,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -37172,6 +39836,85 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "custom_tool_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "input": "date",
+                "fixture_fieldName": "kept"
+              },
+              {
+                "type": "custom_tool_call_output",
+                "call_id": "call_custom",
+                "output": "done"
+              },
+              {
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-opus-5",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Run it.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "tool_use",
+                    "id": "call_custom",
+                    "name": "exec",
+                    "input": {
+                      "input": "date"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "call_custom",
+                    "content": "done"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Reply ready."
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.unknown_field_omitted",
+            "$.input[1] provider.degradation.anthropic.custom_tool_as_string_function",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -37197,6 +39940,72 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Do it."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "refusal",
+                    "refusal": "No."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-opus-5",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Do it.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "No."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Reply ready."
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.conversation_detail_omitted",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
+        },
+        {
           "fields": {
             "input": [
               {
@@ -37217,7 +40026,32 @@
               }
             ]
           },
-          "refused": true
+          "sent": {
+            "model": "claude-opus-5",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Reply ready."
+                  },
+                  {
+                    "type": "text",
+                    "text": "Read this.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
         },
         {
           "fidelity": "strict",
@@ -37291,6 +40125,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -37311,6 +40146,57 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Reply ready."
+                  },
+                  {
+                    "type": "input_file",
+                    "file_data": "data:application/pdf;base64,JVBERi0xLjQK",
+                    "filename": "page.pdf",
+                    "detail": "low"
+                  }
+                ]
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-opus-5",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Reply ready."
+                  },
+                  {
+                    "type": "document",
+                    "source": {
+                      "type": "base64",
+                      "media_type": "application/pdf",
+                      "data": "JVBERi0xLjQK"
+                    },
+                    "title": "page.pdf"
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.conversation_detail_omitted",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
         },
         {
           "fields": {
@@ -37461,6 +40347,218 @@
               },
               {
                 "type": "reasoning",
+                "id": "rs_tokedex_0123456789abcdef0123456789abcdef",
+                "summary": [
+                  {
+                    "type": "summary_text",
+                    "text": "A thought."
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "reasoning",
+                "id": "rs_tokedex_0123456789abcdef0123456789abcdef",
+                "summary": [
+                  {
+                    "type": "summary_text",
+                    "text": "A thought."
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-opus-5",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Think.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Go on."
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.foreign_reasoning_state_dropped",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
+        },
+        {
+          "fidelity": "strict",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": "A thought."
+                  },
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": "A thought."
+                  },
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-opus-5",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Think.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Go on."
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.conversation_detail_omitted",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
+        },
+        {
+          "fidelity": "strict",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "reasoning",
                 "id": "rs_fixture",
                 "summary": [
                   {
@@ -37566,6 +40664,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -37596,6 +40695,83 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Look it up."
+              },
+              {
+                "type": "function_call",
+                "call_id": "call_1",
+                "name": "lookup",
+                "arguments": "{\"key\":\"a\"}",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              },
+              {
+                "type": "function_call_output",
+                "call_id": "call_1",
+                "output": "found",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-opus-5",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Look it up.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "tool_use",
+                    "id": "call_1",
+                    "name": "lookup",
+                    "input": {
+                      "key": "a"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "call_1",
+                    "content": "found"
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.conversation_detail_omitted",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -37624,6 +40800,80 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "custom_tool_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "input": "date",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              },
+              {
+                "type": "custom_tool_call_output",
+                "call_id": "call_custom",
+                "output": "done",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-opus-5",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Run it."
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "tool_use",
+                    "id": "call_custom",
+                    "name": "exec",
+                    "input": {
+                      "input": "date"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "call_custom",
+                    "content": "done"
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.conversation_detail_omitted",
+            "$.input[1] provider.degradation.anthropic.custom_tool_as_string_function",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
         },
         {
           "fields": {
@@ -38786,6 +42036,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "instructions": [
               {
@@ -38809,6 +42060,81 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "instructions": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "custom_tool_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "input": "date",
+                "fixture_fieldName": "kept"
+              },
+              {
+                "type": "custom_tool_call_output",
+                "call_id": "call_custom",
+                "output": "done"
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-opus-5",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Run it.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "tool_use",
+                    "id": "call_custom",
+                    "name": "exec",
+                    "input": {
+                      "input": "date"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "call_custom",
+                    "content": "done"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Reply ready."
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.unknown_field_omitted",
+            "$.instructions[1] provider.degradation.anthropic.custom_tool_as_string_function",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "instructions": [
               {
@@ -38828,6 +42154,68 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "instructions": [
+              {
+                "role": "user",
+                "content": "Do it."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "refusal",
+                    "refusal": "No."
+                  }
+                ]
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-opus-5",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Do it.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "No."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Reply ready."
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 128000,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.conversation_detail_omitted",
+            "$.maxOutputTokens provider.max_output_tokens.provider_default"
+          ]
         },
         {
           "fields": {
@@ -42137,6 +45525,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -42186,6 +45575,101 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "server_tool_use",
+                    "id": "srvtoolu_1",
+                    "name": "web_search",
+                    "input": {
+                      "query": "ready"
+                    },
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  },
+                  {
+                    "type": "web_search_tool_result",
+                    "tool_use_id": "srvtoolu_1",
+                    "content": [
+                      {
+                        "type": "web_search_result",
+                        "url": "https://example.com",
+                        "title": "Example",
+                        "encrypted_content": "U0lHTkVE",
+                        "page_age": "1 day"
+                      }
+                    ],
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-opus-5",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Think."
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Web search (completed): {\"type\":\"search\",\"query\":\"ready\",\"urls\":[\"https://example.com\"]}",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Go on."
+                  }
+                ]
+              }
+            ],
+            "max_tokens": 4096,
+            "stream": false
+          },
+          "told": [
+            "$.input provider.degradation.hosted_web_search_translated"
+          ]
         },
         {
           "fields": {
@@ -42252,6 +45736,7 @@
           }
         },
         {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -42297,6 +45782,101 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Look it up."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "thinking",
+                    "thinking": "A thought.",
+                    "signature": "U0lHTkVE"
+                  },
+                  {
+                    "type": "tool_use",
+                    "id": "toolu_1",
+                    "name": "lookup",
+                    "input": {
+                      "key": "a"
+                    },
+                    "signature": "U0lHTkVE",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "toolu_1",
+                    "content": "not found",
+                    "is_error": true,
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "sent": {
+            "model": "claude-opus-5",
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Look it up."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "thinking",
+                    "thinking": "A thought.",
+                    "signature": "U0lHTkVE"
+                  },
+                  {
+                    "type": "tool_use",
+                    "id": "toolu_1",
+                    "name": "lookup",
+                    "input": {
+                      "key": "a"
+                    },
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "toolu_1",
+                    "content": "not found",
+                    "is_error": true,
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "told": [
+            "$.input provider.degradation.anthropic.foreign_reasoning_state_dropped"
+          ]
         },
         {
           "fields": {
@@ -44354,6 +47934,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -44376,6 +47957,61 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Do it."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "refusal",
+                    "refusal": "No."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Why?"
+              }
+            ]
+          },
+          "sent": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Do it."
+                  }
+                ]
+              },
+              {
+                "role": "model",
+                "parts": [
+                  {
+                    "text": "No."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Why?"
+                  }
+                ]
+              }
+            ]
+          },
+          "told": [
+            "$.input provider.degradation.google.conversation_detail_omitted"
+          ]
         },
         {
           "fields": {
@@ -49034,6 +52670,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -49061,6 +52698,88 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "custom_tool_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "input": "date",
+                "fixture_fieldName": "kept"
+              },
+              {
+                "type": "custom_tool_call_output",
+                "call_id": "call_custom",
+                "output": "done"
+              },
+              {
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ]
+          },
+          "sent": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Run it."
+                  }
+                ]
+              },
+              {
+                "role": "model",
+                "parts": [
+                  {
+                    "functionCall": {
+                      "id": "call_custom",
+                      "name": "exec",
+                      "args": {
+                        "input": "date"
+                      }
+                    },
+                    "thoughtSignature": "c2tpcF90aG91Z2h0X3NpZ25hdHVyZV92YWxpZGF0b3I="
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "functionResponse": {
+                      "id": "call_custom",
+                      "name": "exec",
+                      "response": {
+                        "result": "done"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Reply ready."
+                  }
+                ]
+              }
+            ]
+          },
+          "told": [
+            "$.input provider.degradation.google.thought_signature_substituted",
+            "$.input provider.degradation.google.unknown_field_omitted",
+            "$.input[1] provider.degradation.google.custom_tool_as_string_function"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -49086,6 +52805,63 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Do it."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "refusal",
+                    "refusal": "No."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Reply ready."
+              }
+            ]
+          },
+          "sent": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Do it."
+                  }
+                ]
+              },
+              {
+                "role": "model",
+                "parts": [
+                  {
+                    "text": "No."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Reply ready."
+                  }
+                ]
+              }
+            ]
+          },
+          "told": [
+            "$.input provider.degradation.google.conversation_detail_omitted"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -49107,6 +52883,47 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Reply ready."
+                  },
+                  {
+                    "type": "input_text",
+                    "text": "Read this.",
+                    "prompt_cache_breakpoint": {
+                      "mode": "explicit"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "sent": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Reply ready."
+                  },
+                  {
+                    "text": "Read this."
+                  }
+                ]
+              }
+            ]
+          },
+          "told": [
+            "$.promptCacheBreakpoint provider.degradation.google.cache_control_omitted"
+          ]
         },
         {
           "fidelity": "strict",
@@ -49173,6 +52990,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -49193,6 +53011,50 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Reply ready."
+                  },
+                  {
+                    "type": "input_file",
+                    "file_data": "data:application/pdf;base64,JVBERi0xLjQK",
+                    "filename": "page.pdf",
+                    "detail": "low"
+                  }
+                ]
+              }
+            ]
+          },
+          "sent": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Reply ready."
+                  },
+                  {
+                    "inlineData": {
+                      "mimeType": "application/pdf",
+                      "data": "JVBERi0xLjQK"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "told": [
+            "$.input provider.degradation.google.conversation_detail_omitted",
+            "$.input[0].content[1].filename provider.google.file_name_omitted"
+          ]
         },
         {
           "fields": {
@@ -49349,6 +53211,168 @@
               },
               {
                 "type": "reasoning",
+                "id": "rs_tokedex_0123456789abcdef0123456789abcdef",
+                "summary": [
+                  {
+                    "type": "summary_text",
+                    "text": "A thought."
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "reasoning",
+                "id": "rs_tokedex_0123456789abcdef0123456789abcdef",
+                "summary": [
+                  {
+                    "type": "summary_text",
+                    "text": "A thought."
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Think."
+                  }
+                ]
+              },
+              {
+                "role": "model",
+                "parts": [
+                  {
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Go on."
+                  }
+                ]
+              }
+            ]
+          },
+          "told": [
+            "$.input provider.degradation.google.foreign_reasoning_state_dropped"
+          ]
+        },
+        {
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": "A thought."
+                  },
+                  {
+                    "type": "output_text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Think."
+                  }
+                ]
+              },
+              {
+                "role": "model",
+                "parts": [
+                  {
+                    "text": "A thought.",
+                    "thought": true
+                  },
+                  {
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Go on."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "fidelity": "strict",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "type": "reasoning",
                 "id": "rs_fixture",
                 "summary": [
                   {
@@ -49444,6 +53468,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -49474,6 +53499,82 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Look it up."
+              },
+              {
+                "type": "function_call",
+                "call_id": "call_1",
+                "name": "lookup",
+                "arguments": "{\"key\":\"a\"}",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              },
+              {
+                "type": "function_call_output",
+                "call_id": "call_1",
+                "output": "found",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              }
+            ]
+          },
+          "sent": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Look it up."
+                  }
+                ]
+              },
+              {
+                "role": "model",
+                "parts": [
+                  {
+                    "functionCall": {
+                      "id": "call_1",
+                      "name": "lookup",
+                      "args": {
+                        "key": "a"
+                      }
+                    },
+                    "thoughtSignature": "c2tpcF90aG91Z2h0X3NpZ25hdHVyZV92YWxpZGF0b3I="
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "functionResponse": {
+                      "id": "call_1",
+                      "name": "lookup",
+                      "response": {
+                        "result": "found"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "told": [
+            "$.input provider.degradation.google.conversation_detail_omitted",
+            "$.input provider.degradation.google.thought_signature_substituted"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "input": [
               {
@@ -49502,6 +53603,82 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "input": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "custom_tool_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "input": "date",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              },
+              {
+                "type": "custom_tool_call_output",
+                "call_id": "call_custom",
+                "output": "done",
+                "caller": {
+                  "type": "program",
+                  "caller_id": "prog_1"
+                }
+              }
+            ]
+          },
+          "sent": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Run it."
+                  }
+                ]
+              },
+              {
+                "role": "model",
+                "parts": [
+                  {
+                    "functionCall": {
+                      "id": "call_custom",
+                      "name": "exec",
+                      "args": {
+                        "input": "date"
+                      }
+                    },
+                    "thoughtSignature": "c2tpcF90aG91Z2h0X3NpZ25hdHVyZV92YWxpZGF0b3I="
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "functionResponse": {
+                      "id": "call_custom",
+                      "name": "exec",
+                      "response": {
+                        "result": "done"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "told": [
+            "$.input provider.degradation.google.conversation_detail_omitted",
+            "$.input provider.degradation.google.thought_signature_substituted",
+            "$.input[1] provider.degradation.google.custom_tool_as_string_function"
+          ]
         },
         {
           "fields": {
@@ -50627,6 +54804,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "instructions": [
               {
@@ -50650,6 +54828,84 @@
           "refused": true
         },
         {
+          "fidelity": "best_effort",
+          "fields": {
+            "instructions": [
+              {
+                "role": "user",
+                "content": "Run it."
+              },
+              {
+                "type": "custom_tool_call",
+                "call_id": "call_custom",
+                "name": "exec",
+                "input": "date",
+                "fixture_fieldName": "kept"
+              },
+              {
+                "type": "custom_tool_call_output",
+                "call_id": "call_custom",
+                "output": "done"
+              }
+            ]
+          },
+          "sent": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Run it."
+                  }
+                ]
+              },
+              {
+                "role": "model",
+                "parts": [
+                  {
+                    "functionCall": {
+                      "id": "call_custom",
+                      "name": "exec",
+                      "args": {
+                        "input": "date"
+                      }
+                    },
+                    "thoughtSignature": "c2tpcF90aG91Z2h0X3NpZ25hdHVyZV92YWxpZGF0b3I="
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "functionResponse": {
+                      "id": "call_custom",
+                      "name": "exec",
+                      "response": {
+                        "result": "done"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Reply ready."
+                  }
+                ]
+              }
+            ]
+          },
+          "told": [
+            "$.input provider.degradation.google.thought_signature_substituted",
+            "$.input provider.degradation.google.unknown_field_omitted",
+            "$.instructions[1] provider.degradation.google.custom_tool_as_string_function"
+          ]
+        },
+        {
+          "fidelity": "strict",
           "fields": {
             "instructions": [
               {
@@ -50669,6 +54925,58 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "instructions": [
+              {
+                "role": "user",
+                "content": "Do it."
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "refusal",
+                    "refusal": "No."
+                  }
+                ]
+              }
+            ]
+          },
+          "sent": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Do it."
+                  }
+                ]
+              },
+              {
+                "role": "model",
+                "parts": [
+                  {
+                    "text": "No."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Reply ready."
+                  }
+                ]
+              }
+            ]
+          },
+          "told": [
+            "$.input provider.degradation.google.conversation_detail_omitted"
+          ]
         },
         {
           "fields": {
@@ -52660,12 +56968,36 @@
           }
         },
         {
+          "fidelity": "strict",
           "fields": {
             "prompt_cache_options": {
               "mode": "explicit"
             }
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "prompt_cache_options": {
+              "mode": "explicit"
+            }
+          },
+          "sent": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Reply ready."
+                  }
+                ]
+              }
+            ]
+          },
+          "told": [
+            "$.promptCacheBreakpoint provider.degradation.google.cache_control_omitted"
+          ]
         },
         {
           "fields": {
@@ -53755,6 +58087,7 @@
           ]
         },
         {
+          "fidelity": "strict",
           "fields": {
             "messages": [
               {
@@ -53786,6 +58119,73 @@
             ]
           },
           "refused": true
+        },
+        {
+          "fidelity": "best_effort",
+          "fields": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Think."
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "fallback",
+                    "from": {
+                      "model": "first"
+                    },
+                    "to": {
+                      "model": "second"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "Go on."
+              }
+            ]
+          },
+          "sent": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Think."
+                  }
+                ]
+              },
+              {
+                "role": "model",
+                "parts": [
+                  {
+                    "text": "Done."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Go on."
+                  }
+                ]
+              }
+            ],
+            "generationConfig": {
+              "maxOutputTokens": 4096
+            }
+          },
+          "told": [
+            "$.input provider.degradation.google.conversation_detail_omitted"
+          ]
         },
         {
           "fidelity": "strict",
@@ -56011,6 +60411,124 @@
                         "output": "found"
                       }
                     }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "fields": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Work it out."
+                  }
+                ]
+              },
+              {
+                "role": "model",
+                "parts": [
+                  {
+                    "executableCode": {
+                      "language": "PYTHON",
+                      "code": "print(1)"
+                    }
+                  },
+                  {
+                    "codeExecutionResult": {
+                      "outcome": "OUTCOME_OK",
+                      "output": "1"
+                    }
+                  },
+                  {
+                    "toolCall": {
+                      "id": "search_1",
+                      "toolType": "GOOGLE_SEARCH_WEB",
+                      "args": {
+                        "queries": [
+                          "ready"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "toolResponse": {
+                      "id": "search_1",
+                      "toolType": "GOOGLE_SEARCH_WEB",
+                      "response": {}
+                    }
+                  },
+                  {
+                    "text": "ready"
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Go on."
+                  }
+                ]
+              }
+            ]
+          },
+          "sent": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Work it out."
+                  }
+                ]
+              },
+              {
+                "role": "model",
+                "parts": [
+                  {
+                    "executableCode": {
+                      "language": "PYTHON",
+                      "code": "print(1)"
+                    }
+                  },
+                  {
+                    "codeExecutionResult": {
+                      "outcome": "OUTCOME_OK",
+                      "output": "1"
+                    }
+                  },
+                  {
+                    "toolCall": {
+                      "id": "search_1",
+                      "toolType": "GOOGLE_SEARCH_WEB",
+                      "args": {
+                        "queries": [
+                          "ready"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "toolResponse": {
+                      "id": "search_1",
+                      "toolType": "GOOGLE_SEARCH_WEB",
+                      "response": {}
+                    }
+                  },
+                  {
+                    "text": "ready"
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "Go on."
                   }
                 ]
               }

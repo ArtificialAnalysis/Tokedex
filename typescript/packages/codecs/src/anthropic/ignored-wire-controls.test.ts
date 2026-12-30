@@ -27,6 +27,24 @@ const analyze = (extra: Partial<CanonicalResponseRequest>, wire: AnthropicMessag
   analyzeAnthropicRequest(request(extra), ANTHROPIC_MESSAGES_PROFILE, policy, wire);
 
 describe('Messages wire controls the model ignores', () => {
+  it('keeps a host rejection distinct from a budget the host accepts but ignores', () => {
+    const wire: AnthropicMessagesWire = { ...HONOURED, thinkingBlock: 'accepted', thinkingBudget: 'ignored',
+      minimumThinkingBudgetWithoutEffort: 2048, refusedEffortWithThinking: 'medium' };
+    const budget = (budgetTokens: number) => ({ reasoning: { mode: 'manual', budgetTokens }, maxOutputTokens: 4096 } as const);
+    for (const policy of ['strict', 'best_effort'] as const) {
+      assert.equal(analyze(budget(2047), wire, policy).fidelity, 'unsupported');
+      assert.equal(analyze({ reasoning: { mode: 'adaptive', effort: 'medium' } }, wire, policy).fidelity, 'unsupported');
+      assert.notEqual(analyze({ reasoning: { effort: 'medium' } }, wire, policy).fidelity, 'unsupported');
+    }
+    assert.notEqual(analyze(budget(1024), { ...HONOURED, thinkingBlock: 'accepted' }, 'strict').fidelity, 'unsupported');
+    for (const extra of [budget(2048), { ...budget(1024), providerOptions: { anthropic: { outputConfig: { effort: 'high' } } } }]) {
+      assert.equal(analyze(extra, wire, 'strict').fidelity, 'unsupported');
+      const report = analyze(extra, wire, 'best_effort');
+      assert.notEqual(report.fidelity, 'unsupported');
+      assert.deepEqual(report.degradations.map((loss) => loss.code), ['provider.degradation.reasoning.thinking_budget_unhonoured']);
+    }
+  });
+
   for (const [name, extra, code, path] of CASES) {
     it(`${name}: strict refuses, best effort sends it unchanged and reports the loss`, () => {
       const strict = analyze(extra, IGNORING, 'strict');

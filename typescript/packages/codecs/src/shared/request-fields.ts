@@ -33,6 +33,58 @@ const REQUEST: ReadonlySet<string> = new Set<keyof CanonicalResponseRequest>([
   'providerOptions', 'fidelity', 'extensions',
 ]);
 
+const empty = (value: unknown): boolean => typeof value === 'object' && value !== null && Object.keys(value).length === 0;
+// What every API does anyway, so one with no field for the setting loses nothing.
+const USUAL: { readonly [K in keyof CanonicalResponseRequest]?: (value: NonNullable<CanonicalResponseRequest[K]>) => boolean } = {
+  background: (value) => !value,
+  candidateCount: (value) => value === 1,
+  contextManagement: empty,
+  include: empty,
+  logitBias: empty,
+  logprobs: (value) => value.enabled === false,
+  modalities: (value) => value.every((modality) => modality === 'text'),
+  store: (value) => !value,
+  serviceTier: (value) => value === 'auto',
+  truncation: (value) => value === 'disabled',
+};
+
+/** Whether a setting asks for anything beyond what an API does without it. */
+export function asksFor<K extends keyof CanonicalResponseRequest>(request: CanonicalResponseRequest, setting: K): boolean {
+  const value = request[setting];
+  return value !== undefined && value !== null && USUAL[setting]?.(value) !== true;
+}
+
+const SETTINGS = ['reasoning', 'text', 'promptCache', 'logprobs', 'streamOptions', 'providerOptions'] as const;
+const OPTIONS = ['openai', 'anthropic', 'google'] as const;
+
+/** The settings without their null members. Null leaves a setting to the provider, as leaving it out does. */
+function stated<T extends object>(settings: T): T | undefined {
+  const kept = Object.entries(settings).filter(([, value]) => value !== null && value !== undefined);
+  if (kept.length === 0) return undefined;
+  return kept.length === Object.keys(settings).length ? settings : Object.fromEntries(kept) as T;
+}
+
+/** The request without the settings it leaves to the provider, which no API needs a field for. */
+export function withoutNullSettings(request: CanonicalResponseRequest): CanonicalResponseRequest {
+  const result: Record<string, unknown> = { ...request };
+  let changed = false;
+  const settle = (into: Record<string, unknown>, name: string): void => {
+    const value = into[name];
+    if (typeof value !== 'object' || value === null) return;
+    const kept = stated(value);
+    if (kept === value) return;
+    changed = true;
+    if (kept === undefined) delete into[name]; else into[name] = kept;
+  };
+  if (request.providerOptions != null) {
+    const options: Record<string, unknown> = { ...request.providerOptions };
+    for (const name of OPTIONS) settle(options, name);
+    if (changed) result['providerOptions'] = options;
+  }
+  for (const name of SETTINGS) settle(result, name);
+  return changed ? result as unknown as CanonicalResponseRequest : request;
+}
+
 const CONTROLS: Readonly<Record<string, readonly string[]>> = {
   reasoning: ['mode', 'effort', 'summary', 'context', 'budgetTokens', 'display', 'includeThoughts'],
   text: ['format', 'verbosity'],
@@ -205,7 +257,7 @@ export function unsentFieldIssues(
   const refused = (path: string, field: string): FidelityIssue => ({ path: `${path}.${field}`, feature: field, fidelity: 'unsupported' });
   return [
     ...Object.entries(top)
-      .filter(([field, value]) => value != null && !REQUEST.has(field) && !answered.some((known) => known === field))
+      .filter(([field]) => asksFor(request, field as keyof CanonicalResponseRequest) && !REQUEST.has(field) && !answered.some((known) => known === field))
       .map(([field]) => refused('$', field)),
     ...nodesOf(top, api).filter((node) => !whole.has(node.path) || node.place === 'control').flatMap((node) => {
       const sent = sentFields(api, node);

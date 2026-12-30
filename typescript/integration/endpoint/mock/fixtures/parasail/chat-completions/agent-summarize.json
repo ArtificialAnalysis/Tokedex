@@ -69,14 +69,18 @@
         ],
         "created": 1700000000,
         "id": "chatcmpl_mock_b3e404d77ae615fd",
-        "metadata": { "weight_version": "default" },
+        "metadata": {
+          "weight_version": "default"
+        },
         "model": "MiniMaxAI/MiniMax-M3.1-Flash",
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
           "completion_tokens_details": null,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -167,7 +171,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -215,7 +221,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -263,7 +271,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -311,7 +321,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -360,7 +372,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -394,7 +408,9 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -403,7 +419,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "parasail-llama-33-70b-fp8": {
@@ -568,7 +586,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -616,13 +636,51 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
             "created_cache_tokens": 0,
             "multimodal_tokens": null
           },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nRun a harmless verification command, then report completion:\n- Use `exec_command` **exactly once** with command `printf AA_MATRIX_TOOL_731`.\n- Read its output.\n- Call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array, since no files are changed.\n\n### 2. Progress Made\n- Called `exec_command` once with:\n  ```sh\n  printf AA_MATRIX_TOOL_731\n  ```\n- Tool output:\n  ```text\n  AA_MATRIX_TOOL_731\n  ```\n- No files were created or modified.\n- No functions, classes, or other implementation work was involved.\n\n### 3. Current State\n- The required command executed successfully and returned the expected token.\n- The one permitted `exec_command` call has already been used; **do not call it again**.\n- The command changed no files.\n\n### 4. Next Steps\nThe only remaining task action is to call the `finish` tool:\n- `reason`: must contain `AA_MATRIX_TOOL_731`, for example:\n  ```text\n  AA_MATRIX_TOOL_731 was printed successfully; no files were changed.\n  ```\n- `paths`: `[]`\n\n### 5. Important Context\n- Avoid any additional shell commands or file operations.\n- The user supplied a large amount of harmless `context-filler-731` text to retain until native compaction; it has no effect on the task.\n- The latest user message requested this summary without using tools, so the final `finish` call remains outstanding.",
+              "reasoning_content": "I have a user request now summary no tools. But original task says after reading output call finish last step. I already did exec and output. Now user asks summary context window. Should follow current request no tools, concise. Must mention next step call finish with reason token empty paths. I must not call finish now because no tools explicit. I'll produce summary of conversation. Could perhaps native compaction expected and then continuation? Should summarize filler? Important retain harmless filler until native compaction occurs. But summary shouldn't reproduce huge filler likely mention retained in original context and no need. The task overview simple. Progress exec exactly once command output. No files modified. Current State output read. Next finish tool with reason containing AA_MATRIX_TOOL_731 and empty paths. Important no more exec calls, command changes no files. I'll make concise comprehensive. Should have no tool. Respond only summary.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_7f16ba27d57368e0",
+        "metadata": null,
+        "model": "zai-org/GLM-5.4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
           "total_tokens": 0
         }
       },

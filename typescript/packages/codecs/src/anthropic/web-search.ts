@@ -144,7 +144,8 @@ export class AnthropicSearches {
 
   get hasCompletedSearch(): boolean { return this.#completed; }
 
-  constructor(private readonly source: 'provider' | 'history' = 'provider', private readonly retain = false) {}
+  /** An answer keeps the original pair beside the action, so that it can be sent back. The compiled host protects the pair before publishing the action. */
+  constructor(private readonly source: 'provider' | 'history' = 'provider', private readonly retain = source === 'provider') {}
 
   capture(block: Record<string, unknown>, inputJson = ''): void {
     const id = string(block['id'], 'Anthropic web search id');

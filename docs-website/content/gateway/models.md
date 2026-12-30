@@ -584,9 +584,13 @@ Omit the header or leave it empty to use `best_effort`. Models on their maker's 
 | `x-tokedex-fidelity-policy` | The policy the gateway applied |
 | `x-tokedex-fidelity-v1` | Sent for `best_effort` (including the default) or when the gateway changed the request. A JSON report in which `fidelity` is `native` when the model received the request as sent, and each entry in `degradations` names a field the gateway dropped or approximated |
 
+If a route only supports `strict`, the report shows `strict` even when you asked for `best_effort`. If you see `provider.degradation.output.json_schema_unhonoured`, the provider received the schema but may ignore it. Validate the reply before using it.
+
 The report also covers [unusual answers from a provider](/sdk/translation#unusual-answers-from-a-provider), such as a new stop reason or missing token usage. A stream carries that part of the report in its last event. The gateway records missing usage as unknown, never as zero, and budgets charge the most the call could have cost.
 
 The default permits reviewed changes. These can include dropping another model's reasoning from history (such as thinking blocks or Gemini thought signatures), turning off reasoning for a required or named `tool_choice` on models that cannot combine both, and mapping a thinking budget to the nearest effort level. On Chat Completions, a buffered reply can also [group text, reasoning and tool calls](/sdk/translation#fields-with-no-equivalent) that the provider interleaved.
+
+The gateway checks combinations of reasoning controls before it contacts a provider. For example, it skips Novita for `z-ai/glm-5.4` when you send a Messages budget below 2,048 tokens without an effort, or `medium` effort with enabled or adaptive thinking. See [thinking budgets and fidelity](/sdk/translation#fields-with-no-equivalent).
 
 When you turn thinking off, both policies require a provider that can keep it off for your request. If the provider leaves thinking off by default for the first user turn, you can still send system or developer instructions with that turn. Tools, conversation history or provider overrides can change which providers qualify.
 
@@ -596,7 +600,7 @@ A required or named `tool_choice` is never relaxed, even under `best_effort`. Th
 
 ## Check web search support
 
-Tokedex keeps the web search you request or returns an error before contacting an incompatible provider. Choose a compatible model or turn off search in your client if it supports that option. Declaring the tool with `tool_choice: "none"` still requires the provider to accept it and prevent calls on that turn. Functions your client runs itself are unaffected.
+Tokedex keeps the web search you request or returns an error before contacting an incompatible provider. Choose a compatible model or turn off search in your client if it supports that option. Declaring the tool with `tool_choice: "none"` still requires the provider to accept it and prevent calls on that turn. Functions your client runs itself are unaffected. A search in an earlier turn doesn't limit the providers once you stop declaring the tool: with `best_effort`, a provider that can't take the search back is [sent it as text](/sdk/translation#what-an-earlier-turn-holds).
 
 Use `strict` when you need the exact search behaviour you requested. With `best_effort`, the gateway can use a provider's own search and reports `provider.degradation.hosted_web_search_translated` in `x-tokedex-fidelity-v1`. It checks each fallback separately and leaves functions that your client runs under your control. Live queries can reach the public web and incur fees.
 

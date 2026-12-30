@@ -448,6 +448,60 @@
       "request_parameters": {},
       "status": 200
     },
+    "thinkingmachines/Inkling-2-Small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 200006,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Noted—violet-731 is on the radar. I'll keep the codename in mind for the rest of the conversation.",
+              "function_call": null,
+              "reasoning_content": "The user asks to acknowledge some context: project codename violet-731. This is benign; no need for refusal. Need acknowledge briefly. Must ensure not reveal hidden thinking; final should be brief. Also note codename itself isn't sensitive per given. We can say noted. Need maybe avoid claiming knowledge beyond provided. Final concise.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a9947d7ab6b008ee",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 108,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "thinkingmachines/Inkling-2-Small",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "zai-org/GLM-5.3": {
       "body": {
         "choices": [

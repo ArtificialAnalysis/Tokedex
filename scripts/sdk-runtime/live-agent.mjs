@@ -3,14 +3,15 @@
 // `lookup` calls itself and sending the results back with everything the model
 // returned (reasoning, signatures, tool calls), until the model answers. A pass
 // means every turn went to the expected deployment, the model called `lookup`
-// for both keys, the request the router sent for its last turn carried every
-// code the tool returned, and the model answered with text; what it said is not
-// judged. A model that answers before it has looked up every key is reminded to,
-// on the same host. A `handoff` cell pins each tool-calling turn to the next
-// host, carrying the tool exchange and any signed thinking across providers.
+// for every key, and each following request carried those calls and their
+// results through to a normal end. The final reply may be empty. A model
+// that answers early gets a reminder on the same host. A `handoff` cell pins
+// each tool-calling turn to the next host, carrying the tool exchange and
+// any signed thinking across providers.
 // live-cell.mjs runs it.
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 
 export const AGENT_KEYS = Object.freeze(['alpha', 'beta']);
 /** The reasoning a handoff asks every host for, so each hands on signed thinking. */
@@ -72,54 +73,103 @@ const toolResult = (values, key) => `${values[key].code} ${values[key].number}`;
  * may name it only by the function.
  */
 function toolExchange(body) {
-  const calls = new Map();
-  const remember = (id, input) => {
-    const key = argumentsOf(input)?.key;
-    if (typeof id === 'string' && typeof key === 'string') calls.set(id, [...calls.get(id) ?? [], key]);
-  };
+  const calls = [];
   const results = [];
-  const visit = (node) => {
-    if (Array.isArray(node)) { node.forEach(visit); return; }
-    if (node === null || typeof node !== 'object') return;
-    for (const call of Array.isArray(node.tool_calls) ? node.tool_calls : []) remember(call.id, call.function?.arguments);
-    if (node.type === 'tool_use') remember(node.id, node.input);
-    if (node.type === 'function_call') remember(node.call_id, node.arguments);
-    if (node.functionCall) remember(node.functionCall.id ?? `function:${node.functionCall.name}`, node.functionCall.args);
-    if (node.toolUse) remember(node.toolUse.toolUseId, node.toolUse.input);
-    if (node.role === 'tool' && typeof node.tool_call_id === 'string') results.push({ id: node.tool_call_id, payload: node.content });
-    else if (node.type === 'tool_result' && typeof node.tool_use_id === 'string') results.push({ id: node.tool_use_id, payload: node.content });
-    else if (node.type === 'function_call_output' && typeof node.call_id === 'string') results.push({ id: node.call_id, payload: node.output });
-    else if (typeof node.functionResponse?.name === 'string') results.push({ id: node.functionResponse.id ?? `function:${node.functionResponse.name}`, payload: node.functionResponse.response });
-    else if (typeof node.toolResult?.toolUseId === 'string') results.push({ id: node.toolResult.toolUseId, payload: node.toolResult.content });
-    Object.values(node).forEach(visit);
-  };
-  visit(body);
+  const call = (id, name, input) => calls.push({ id, name, input: argumentsOf(input) });
+  const result = (id, payload) => results.push({ id, payload, precedingCalls: calls.length });
+  // Read only the transcript. A code or even a call-shaped object in another
+  // field cannot prove the result reached the model.
+  for (const item of body.messages ?? body.input ?? body.contents ?? []) {
+    if (item.role === 'assistant') {
+      for (const tool of item.tool_calls ?? []) call(tool.id, tool.type === 'function' && tool.function?.name, tool.function?.arguments);
+      for (const block of Array.isArray(item.content) ? item.content : []) {
+        if (block.type === 'tool_use') call(block.id, block.name, block.input);
+        if (block.toolUse) call(block.toolUse.toolUseId, block.toolUse.name, block.toolUse.input);
+      }
+    }
+    if (item.role === 'tool') result(item.tool_call_id, item.content);
+    if (item.role === 'user') {
+      for (const block of Array.isArray(item.content) ? item.content : []) {
+        if (block.type === 'tool_result') result(block.tool_use_id, block.is_error ? undefined : block.content);
+        if (block.toolResult) result(block.toolResult.toolUseId, block.toolResult.status === 'error' ? undefined : block.toolResult.content);
+      }
+    }
+    if (item.type === 'function_call') call(item.call_id, item.name, item.arguments);
+    if (item.type === 'function_call_output') result(item.call_id, item.output);
+    for (const { functionCall: fn, functionResponse: reply } of item.parts ?? []) {
+      if (item.role === 'model' && fn) call(fn.id, fn.name, fn.args);
+      if (item.role === 'user' && reply) result(reply.id, reply.name === 'lookup' ? reply.response?.result : undefined);
+    }
+  }
   return { calls, results };
 }
 
-/** Whether a provider request declares the lookup tool and its key parameter, in each wire format above. */
-export function agentToolOffered(body) {
-  const declared = (body.tools ?? body.toolConfig?.tools ?? []).flatMap((tool) => tool.functionDeclarations ?? [tool.toolSpec ?? tool.function ?? tool]);
-  return declared.some((tool) => tool.name === 'lookup'
-    && (tool.input_schema ?? tool.inputSchema?.json ?? tool.parametersJsonSchema ?? tool.parameters)?.properties?.key?.type?.toLowerCase() === 'string');
+/** Require the entire lookup declaration, including the required key. */
+export function agentToolOffered(body, dialect) {
+  const tools = dialect === 'bedrock.converse' ? body.toolConfig?.tools : body.tools;
+  if (tools?.length !== 1) return false;
+  const [item] = tools;
+  let tool, schema;
+  if (dialect === 'anthropic.messages') {
+    tool = item;
+    schema = tool.input_schema;
+  } else if (dialect === 'google.generate-content') {
+    if (item.functionDeclarations?.length !== 1) return false;
+    [tool] = item.functionDeclarations;
+    schema = tool.parametersJsonSchema ?? tool.parameters;
+  } else if (dialect === 'bedrock.converse') {
+    tool = item.toolSpec;
+    schema = tool?.inputSchema?.json;
+  } else {
+    if (item.type !== 'function') return false;
+    tool = dialect === 'openai.responses' ? item : item.function;
+    schema = tool?.parameters;
+  }
+  return tool?.name === 'lookup' && tool.description === DESCRIPTION && isDeepStrictEqual(schema, PARAMETERS);
+}
+
+// Explicit Chat selection alternates between a named call and "none". Other
+// requests leave the choice to the model and must not be silently forced.
+export function agentChoiceMatches(body, requested) {
+  if (requested !== undefined) return isDeepStrictEqual(body.tool_choice, requested);
+  const choice = body.tool_choice ?? body.toolConfig?.functionCallingConfig ?? body.toolConfig?.toolChoice;
+  return choice === undefined || choice === 'auto' || isDeepStrictEqual(choice, { type: 'auto' }) || isDeepStrictEqual(choice, { mode: 'AUTO' });
+}
+
+/** Accept only the exact tool response in its provider's text or document wrapper. */
+function resultText(payload) {
+  if (!Array.isArray(payload)) return payload;
+  if (payload.length !== 1) return undefined;
+  const [part] = payload;
+  return part.text ?? part.document?.data ?? part.json?.result;
 }
 
 /**
- * Whether the request the router sent the provider carries every code the tool
- * returned in a tool result that answers a call in the same request: proof the
- * tool results reached it. A code anywhere else, such as an earlier answer that
- * repeats it, is not evidence of delivery.
+ * Every result must follow and answer its original call. When the earlier
+ * responses are available, compare against those too, so changing a call
+ * and its paired result together cannot pass.
  */
-export function agentDelivered(cell, values, body, keys = agentKeys(cell)) {
+export function agentDelivered(cell, values, body, keys = agentKeys(cell), history) {
   let parsed = body;
   if (typeof body === 'string') {
     try { parsed = JSON.parse(body); } catch { return false; }
   }
   const { calls, results } = toolExchange(parsed);
+  if (calls.length !== results.length || (history !== undefined && !isDeepStrictEqual(calls, history.flat()))) return false;
   const delivered = new Set();
-  for (const { id, payload } of results) {
-    const key = calls.get(id)?.shift();
-    if (key !== undefined && Object.hasOwn(values, key) && JSON.stringify(payload ?? null).includes(toolResult(values, key))) delivered.add(key);
+  let expectedCalls = 0;
+  let turn = 0;
+  for (const [index, { id, payload, precedingCalls }] of results.entries()) {
+    const call = calls[index];
+    const key = call.input?.key;
+    if (history !== undefined) {
+      if (index === expectedCalls) expectedCalls += history[turn++].length;
+      if (precedingCalls !== expectedCalls) return false;
+    }
+    if ((id == null && !parsed.contents) || precedingCalls <= index || id !== call.id
+      || call.name !== 'lookup' || !Object.hasOwn(values, key)) return false;
+    if (resultText(payload) !== toolResult(values, key)) return false;
+    delivered.add(key);
   }
   return [...keys].every((key) => delivered.has(key));
 }
@@ -195,6 +245,74 @@ export function chatContent(content) {
   return { text, reasoning };
 }
 
+// A missing or malformed reply must not look like a valid empty one. Check
+// both sides before agentTurn reads optional fields or fills in defaults.
+export function assertAgentReply(dialect, reply, { upstream = false } = {}) {
+  const ids = new Set();
+  const checkCall = (id, name, input) => {
+    if (id != null || dialect !== 'google.generate-content') {
+      assert.ok(typeof id === 'string' && id.trim() && !ids.has(id), 'expected a distinct ID for each tool call');
+      ids.add(id);
+    }
+    if (typeof input === 'string' && dialect.startsWith('openai.')) {
+      try { input = JSON.parse(input); } catch { assert.fail('expected JSON arguments in the tool call'); }
+    }
+    assert.ok(typeof name === 'string' && name && input && typeof input === 'object' && !Array.isArray(input),
+      'expected a tool name and a JSON object for its arguments');
+  };
+  const checkText = (text) => assert.ok(typeof text === 'string', 'expected text in the agent reply');
+  if (dialect === 'openai.chat-completions') {
+    const choice = reply?.choices?.[0];
+    const message = choice?.message;
+    assert.ok(reply?.choices?.length === 1 && message?.role === 'assistant'
+      && (Object.hasOwn(message, 'content') || message.tool_calls?.length), 'expected a complete assistant message');
+    for (const call of message.tool_calls ?? []) {
+      assert.ok(call.type === 'function', 'expected a function call');
+      checkCall(call.id, call.function?.name, call.function?.arguments);
+    }
+  } else if (dialect === 'anthropic.messages') {
+    assert.ok(reply?.role === 'assistant' && Array.isArray(reply.content), 'expected assistant message content');
+    for (const block of reply.content) {
+      if (block.type === 'tool_use') checkCall(block.id, block.name, block.input);
+      else if (block.type === 'text') checkText(block.text);
+      else assert.ok(['thinking', 'redacted_thinking'].includes(block.type), 'unexpected agent message block');
+    }
+  } else if (dialect === 'openai.responses') {
+    assert.ok(Array.isArray(reply?.output), 'expected response output');
+    for (const item of reply.output) {
+      if (item.type === 'function_call') checkCall(item.call_id, item.name, item.arguments);
+      else if (item.type === 'message') {
+        for (const part of item.content) {
+          if (part.type === 'output_text') checkText(part.text);
+          else assert.ok(part.type === 'refusal', 'unexpected response content');
+        }
+      } else assert.ok(item.type === 'reasoning', 'unexpected agent response item');
+    }
+  } else {
+    const candidate = reply?.candidates?.[0];
+    assert.ok(Array.isArray(reply?.candidates) && reply.candidates.length === 1
+      && typeof candidate?.finishReason === 'string' && candidate.finishReason.trim(), 'expected one terminal candidate');
+    // Gemini can omit an empty content message or its repeated parts. The public
+    // response still carries a parts array. Compare stop and usage on both sides.
+    const content = candidate.content;
+    if (upstream && (content === undefined || (content !== null && typeof content === 'object' && !Array.isArray(content)
+      && Object.keys(content).every((key) => key === 'role' && content.role === 'model')))) return;
+    assert.ok(Array.isArray(content?.parts), 'expected a candidate with content');
+    for (const part of content.parts) {
+      if (part.functionCall) checkCall(part.functionCall.id, part.functionCall.name, part.functionCall.args);
+      else checkText(part.text);
+    }
+  }
+}
+
+/** Only a normal end can complete a tool loop, with or without prose. */
+export function agentAnswered(dialect, reply) {
+  if (dialect === 'openai.chat-completions') return reply.choices[0].finish_reason === 'stop' && !reply.choices[0].message.refusal;
+  if (dialect === 'anthropic.messages') return ['end_turn', 'stop_sequence'].includes(reply.stop_reason);
+  if (dialect === 'openai.responses') return reply.status === 'completed' && !reply.output.some((item) => item.content?.some((part) => part.type === 'refusal'));
+  return reply.candidates[0].finishReason === 'STOP';
+}
+
 /**
  * Read one turn: the tool calls the model made, its text, whether it carried
  * signed reasoning, the transcript entries that send everything back, and
@@ -256,9 +374,11 @@ export function explicitLookupPrompt(key) {
   return key === undefined ? 'Reply briefly using the lookup results.' : `Call lookup with exactly ${JSON.stringify({ key })}.`;
 }
 
-/** The user turn that reminds the model to call the tool for `key`. */
-export function agentReminder(dialect, key) {
-  const text = `Call the lookup tool for the key "${key}" now, before you answer.`;
+/** A reminder stays in the conversation, so keep the later hosts' lookups in it. */
+export function agentReminder(dialect, key, later) {
+  const text = `Call the lookup tool for the key "${key}" now` + (later.length
+    ? `. Then continue with ${later.join(', ')}, one lookup per turn. Reply only after all lookups.`
+    : ', before you answer.');
   return dialect === 'google.generate-content' ? { role: 'user', parts: [{ text }] } : { role: 'user', content: text };
 }
 
@@ -271,17 +391,13 @@ export const admitsSignedThinking = (cell) => cell.behaviorBindings.some((bindin
 /**
  * Recorded provider answers for replay, in each turn's deployment's own
  * dialect: the tool calls a model makes for this scenario, then its answer.
- * A handoff's turns before the last carry thinking, signed unless a later host
- * does not admit signed thinking: that host refuses it, so only a conversation
- * whose earlier hosts leave thinking unsigned reaches it.
+ * A handoff's turns before the last carry signed thinking.
  */
 export function agentFixtures(cell, answer = 'The lookups are complete.') {
   const keys = agentKeys(cell);
   const turns = cell.scenario === 'handoff' || cell.requiresExplicitToolChoice ? [...keys.map((key) => [key]), []] : [['alpha', 'beta'], []];
-  // The last host serves every turn from its own on, so it receives its own thinking too.
-  const signsAt = (turn) => turns.every((_, later) => later <= turn || admitsSignedThinking(turnCell(cell, later)));
   return turns.map((keys, index) => providerTurn(turnCell(cell, index), keys, keys.length === 0 ? answer : '',
-    cell.scenario === 'handoff' && keys.length > 0 ? { signature: signsAt(index) ? `fixture-signature-${index}` : '' } : undefined, index));
+    cell.scenario === 'handoff' && keys.length > 0 ? { signature: `fixture-signature-${index}` } : undefined, index));
 }
 
 function providerTurn(cell, keys, text, thinking, turn) {

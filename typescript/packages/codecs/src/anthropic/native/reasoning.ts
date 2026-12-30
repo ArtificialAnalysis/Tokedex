@@ -13,6 +13,7 @@ import {
   headersByCapability,
   bodiesByCapability,
   fingerprint,
+  type NativeRequestBodyState,
   hasCompiledAnthropicMessageEffort,
 } from './request-state.js';
 import { ANTHROPIC_BETA_HEADER } from '../beta-header.js';
@@ -60,12 +61,36 @@ export function omitCompiledAnthropicReasoning(request: CanonicalResponseRequest
   if (headers?.betas !== undefined) wireHeaders.set(ANTHROPIC_BETA_HEADER, headers.betas.join(','));
   const decoded = decodeCompiledAnthropicRequest(originalBody, marker.association, wireHeaders);
   const decodedState = bodiesByCapability.get(nativeRequestPreservationCapability(decoded)!)!;
-  const result = { ...request, input };
-  const capability = issueNativeRequestPreservationMarker(result, marker);
   const remaining = state.reasoningSlots.filter((slot) => !removedIds.has(slot.id));
-  bodiesByCapability.set(capability, Object.freeze({ originalBody, fingerprint: fingerprint(result), reasoningSlots: decodedState.reasoningSlots.map((slot, index) => ({ ...slot, id: remaining[index]!.id })) }));
+  return rebound(request, { ...request, input }, { originalBody, reasoningSlots: decodedState.reasoningSlots.map((slot, index) => ({ ...slot, id: remaining[index]!.id })) });
+}
+
+/** Preservation rebound to `result`, whose body is `state`'s. */
+function rebound(request: CanonicalResponseRequest, result: CanonicalResponseRequest, state: Omit<NativeRequestBodyState, 'fingerprint'>): CanonicalResponseRequest {
+  const capability = issueNativeRequestPreservationMarker(result, nativeRequestPreservation(request)!);
+  bodiesByCapability.set(capability, Object.freeze({ ...state, fingerprint: fingerprint(result) }));
+  const headers = headersByCapability.get(nativeRequestPreservationCapability(request)!);
   if (headers !== undefined) headersByCapability.set(capability, headers);
   return result;
+}
+
+/**
+ * The request with `input`, whose calls lost their signatures, and with the
+ * signatures off its preserved body too. Messages has one signature on a call:
+ * Gemini's, which no target of a preserved body reads.
+ */
+export function withoutCompiledAnthropicCallSignatures(request: CanonicalResponseRequest, input: readonly InputItem[]): CanonicalResponseRequest {
+  if (!hasNativeRequestEnvelope(request)) return { ...request, input };
+  const state = protectedBody(request, nativeRequestPreservation(request)!.association)!;
+  if (state.originalBody.fallback_credit_token != null) throw new FidelityError([{ path: '$.input', feature: 'signature omission changes a fallback-credit matched field', fidelity: 'unsupported' }]);
+  const messages = (state.originalBody.messages as readonly JsonObject[]).map((message) => !Array.isArray(message.content) ? message : {
+    ...message, content: (message.content as readonly JsonObject[]).map((block) => {
+      if (block.type !== 'tool_use') return block;
+      const { signature: _signature, ...call } = block;
+      return call;
+    }),
+  });
+  return rebound(request, { ...request, input }, { ...state, originalBody: { ...state.originalBody, messages } });
 }
 
 /**
@@ -99,12 +124,7 @@ export function withCompiledAnthropicReasoning(request: CanonicalResponseRequest
   const state = protectedBody(request, marker.association)!;
   const ids = new Map([...replacements].map(([from, to]) => [from.type === 'reasoning' ? from.id : undefined, to.id]));
   if (ids.has(undefined) || [...ids.values()].some((id) => id === undefined)) throw new FidelityError([{ path: '$.input', feature: 'native reasoning rewrite integrity', fidelity: 'unsupported' }]);
-  const result = { ...request, input };
-  const capability = issueNativeRequestPreservationMarker(result, marker);
-  bodiesByCapability.set(capability, Object.freeze({ ...state, fingerprint: fingerprint(result), reasoningSlots: state.reasoningSlots.map((slot) => ({ ...slot, id: ids.get(slot.id) ?? slot.id })) }));
-  const headers = headersByCapability.get(nativeRequestPreservationCapability(request)!);
-  if (headers !== undefined) headersByCapability.set(capability, headers);
-  return result;
+  return rebound(request, { ...request, input }, { ...state, reasoningSlots: state.reasoningSlots.map((slot) => ({ ...slot, id: ids.get(slot.id) ?? slot.id })) });
 }
 
 /**
@@ -128,12 +148,7 @@ export function withCompiledAnthropicDefaultEffort(request: CanonicalResponseReq
   const config = body.output_config;
   if (config !== undefined && (typeof config !== 'object' || config === null || Array.isArray(config) || Object.hasOwn(config, 'effort'))) refused('$.output_config');
   if (hasCompiledAnthropicMessageEffort(request)) refused('$.messages');
-  const result = { ...request, reasoning: { ...request.reasoning, effort } };
-  const capability = issueNativeRequestPreservationMarker(result, marker);
-  bodiesByCapability.set(capability, Object.freeze({ ...state, originalBody: { ...body, output_config: { ...(config as JsonObject | undefined), effort } }, fingerprint: fingerprint(result) }));
-  const headers = headersByCapability.get(nativeRequestPreservationCapability(request)!);
-  if (headers !== undefined) headersByCapability.set(capability, headers);
-  return result;
+  return rebound(request, { ...request, reasoning: { ...request.reasoning, effort } }, { ...state, originalBody: { ...body, output_config: { ...(config as JsonObject | undefined), effort } } });
 }
 
 export function withOmittedReasoning(wire: JsonObject, messagesWire: AnthropicMessagesWire | undefined): JsonObject {

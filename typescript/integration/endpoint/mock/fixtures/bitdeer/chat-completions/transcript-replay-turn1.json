@@ -40,6 +40,56 @@
       },
       "status": 200
     },
+    "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Acknowledged. Project codename: violet-731.",
+              "function_call": null,
+              "reasoning_content": "The user wants me to acknowledge the context that the project codename is \"violet-731\" for later in the conversation. They asked for a brief acknowledgment.\n\nI should simply confirm that I've noted the project codename is violet-731. Keep it short and professional.",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_1ad8bd77a810227e",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_1ad8bd77a810227e",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "zai-org/GLM-5.3": {
       "body": {
         "choices": [
@@ -68,6 +118,51 @@
           ]
         },
         "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "Noted — the project codename is **violet-731**. I'll keep that in mind for the rest of our conversation. What would you like to discuss?",
+              "reasoning_content": "The user has given me some context: the project codename is \"violet-731\" and asks me to acknowledge briefly. This is a simple acknowledgment request. There's nothing problematic here - it's just a codename for a project. I should acknowledge briefly as requested.\n\nThe instruction says \"for later in this conversation\" - so they want me to remember this codename for future reference within this conversation. I should acknowledge it briefly, as requested. No need for a long response.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_437c5e3277022519",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 138,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "zai-org/GLM-5.4",
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,

@@ -22,7 +22,6 @@ export {
   analyzeResponsesRequest,
   analyzeCompiledResponsesRequest,
 } from './provider/analyze-request.js';
-export { assertCompiledResponsesCacheBreakpoints } from './provider/cache-breakpoints.js';
 export {
   assertCompiledOpenAiResponsesNamespacedCustomTools,
   assertCompiledOpenAiResponsesCustomTools,

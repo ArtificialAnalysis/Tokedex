@@ -1,0 +1,232 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "earlier-turn-fallback/a-custom-tool-call-on-a-member-that-lacks-it-best-effort-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "novita",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4-pro-0813",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Patch it."
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "call_first",
+                  "type": "custom",
+                  "custom": {
+                    "name": "patch",
+                    "input": "ready"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "call_first",
+              "content": "patched"
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "novita-chat-completions--deepseek/deepseek-v4-pro-0813--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.conversation_detail_omitted\",\"action\":\"omit\",\"path\":\"$.input\",\"relatedPaths\":[\"$.input[*]\"],\"feature\":\"conversation detail\",\"source\":\"input.conversation_detail\",\"target\":\"provider_default\",\"reason\":\"This model takes no such tool, so its earlier calls and results are sent as ordinary text.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"novita:openai-chat\"}",
+          "x-tokedex-model": "deepseek/deepseek-v4-pro-0813",
+          "x-tokedex-provider": "novita",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "events": [
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "deepseek/deepseek-v4-pro-0813",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "role": "assistant"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "deepseek/deepseek-v4-pro-0813",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "ready λ"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "deepseek/deepseek-v4-pro-0813",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "deepseek/deepseek-v4-pro-0813",
+              "choices": [],
+              "usage": {
+                "prompt_tokens": 3,
+                "completion_tokens": 2,
+                "total_tokens": 5
+              }
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.novita.ai/openai/v1/chat/completions",
+      "body": {
+        "model": "deepseek/deepseek-v4-pro-0813",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Patch it."
+          },
+          {
+            "role": "assistant",
+            "content": "Tool call call_first (patch): ready"
+          },
+          {
+            "role": "user",
+            "content": "Tool result call_first: patched"
+          },
+          {
+            "role": "user",
+            "content": "Go on."
+          }
+        ],
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "separate_reasoning": true
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "choices": [
+          {
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "deepseek/deepseek-v4-pro-0813",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {
+              "content": "ready λ"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "deepseek/deepseek-v4-pro-0813",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {},
+            "finish_reason": "stop",
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "deepseek/deepseek-v4-pro-0813",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "deepseek/deepseek-v4-pro-0813",
+        "object": "chat.completion.chunk",
+        "usage": {
+          "completion_tokens": 2,
+          "prompt_tokens": 3,
+          "total_tokens": 5
+        }
+      }
+    ]
+  },
+  "caseDigest": "a49662bb3ebba60c0ce6a518e206f90c79aa88d0c3b5b950c32cb09e54a3fd9d"
+}

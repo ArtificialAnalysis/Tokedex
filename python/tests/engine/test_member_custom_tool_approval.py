@@ -84,12 +84,18 @@ async def _calls(
     model: str,
     policy: FidelityPolicy,
     providers: tuple[str, ...],
-) -> list[str]:
-    hosts: list[str] = []
+    failing: str | None = None,
+) -> list[tuple[str, bool]]:
+    """Each host the turn reached, and whether it was sent the past call as a function call."""
+    calls: list[tuple[str, bool]] = []
 
     def respond(request: httpx2.Request) -> httpx2.Response:
-        hosts.append(request.url.host)
-        return _message(json.loads(request.content))
+        body = json.loads(request.content)
+        calls.append((request.url.host, '"tool_use"' in json.dumps(body)))
+        assert "a patch" in json.dumps(body)
+        if request.url.host == failing:
+            return httpx2.Response(401, json={"error": {"message": "fixture invalid key"}})
+        return _message(body)
 
     runtime = load_runtime()
     runtime["compiled"] = authority
@@ -111,10 +117,10 @@ async def _calls(
                 )
             except FidelityError:
                 pass
-    return hosts
+    return calls
 
 
-async def test_custom_history_reaches_only_a_member_approved_to_send_it_as_a_function(
+async def test_custom_history_is_a_function_call_only_for_a_member_approved_to_send_it_so(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     authority, model, unapproved, approved = _authority()
@@ -122,11 +128,17 @@ async def test_custom_history_reaches_only_a_member_approved_to_send_it_as_a_fun
         row["providerId"]: httpx2.URL(row["providerApiOrigin"]).host
         for row in authority["deployments"]
     }
+    as_text, as_call = (origin[unapproved], False), (origin[approved], True)
     both = (unapproved, approved)
-    assert await _calls(monkeypatch, authority, model, "best_effort", both) == [origin[approved]]
-    assert await _calls(monkeypatch, authority, model, "strict", both) == []
-    for policy in ("best_effort", "strict"):
-        assert await _calls(monkeypatch, authority, model, policy, (unapproved,)) == []
+    assert await _calls(monkeypatch, authority, model, "best_effort", both) == [as_text]
+    assert await _calls(monkeypatch, authority, model, "best_effort", (approved,)) == [as_call]
+    # Neither form keeps the turn from the other member when the first one fails.
+    for order, expected in ((both, [as_text, as_call]), (both[::-1], [as_call, as_text])):
+        failing = expected[0][0]
+        calls = await _calls(monkeypatch, authority, model, "best_effort", order, failing)
+        assert calls == expected
+    for providers in (both, (unapproved,)):
+        assert await _calls(monkeypatch, authority, model, "strict", providers) == []
 
 
 def _member(dialect: str, domain: str) -> tuple[Json, Json]:

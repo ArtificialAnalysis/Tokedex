@@ -11,6 +11,7 @@ import asyncio
 from typing import Any
 
 import pytest
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex.core.capabilities import ProviderCapability
 from tokedex.core.errors import ConfigurationError
@@ -59,7 +60,7 @@ async def test_cancel_token_wait_returns_immediately_when_already_aborted() -> N
     token = CancelToken()
     token.abort()
     # Should resolve without hanging.
-    await asyncio.wait_for(token.wait(), timeout=1.0)
+    await asyncio.wait_for(token.wait(), timeout=HANG_LIMIT_SECONDS)
 
 
 async def test_cancel_token_wait_blocks_until_aborted() -> None:
@@ -68,7 +69,7 @@ async def test_cancel_token_wait_blocks_until_aborted() -> None:
     await asyncio.sleep(0)
     assert not waiter.done()
     token.abort()
-    await asyncio.wait_for(waiter, timeout=1.0)
+    await asyncio.wait_for(waiter, timeout=HANG_LIMIT_SECONDS)
     assert waiter.done()
 
 

@@ -13,6 +13,7 @@ from typing import Any, Literal
 
 import httpx2
 import pytest
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex import AsyncRouter, RouterCustomModel
 from tokedex.core.ir import FidelityDecision
@@ -237,7 +238,7 @@ async def _sync_worker_guard() -> None:
     release = threading.Event()
 
     def close_later() -> None:
-        assert release.wait(2)
+        assert release.wait(HANG_LIMIT_SECONDS)
         with pytest.raises(RuntimeError, match="reentered"):
             runtime.close()
 
@@ -273,10 +274,11 @@ _SCENARIOS: dict[str, Callable[[], Awaitable[None]]] = {
 @pytest.mark.parametrize("scenario", _SCENARIOS)
 def test_owner_operation_lifetimes(scenario: str) -> None:
     result = subprocess.run(
-        [sys.executable, str(Path(__file__).resolve()), scenario],
+        [sys.executable, "-m", "tests.sdk.test_owner_reentrancy", scenario],
+        cwd=Path(__file__).parents[2],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_LIMIT_SECONDS,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -285,10 +287,11 @@ def test_owner_operation_lifetimes(scenario: str) -> None:
 @pytest.mark.parametrize("scenario", [name for name in _SCENARIOS if name != "sync-worker-guard"])
 def test_owner_operation_lifetimes_with_eager_tasks(scenario: str) -> None:
     result = subprocess.run(
-        [sys.executable, str(Path(__file__).resolve()), scenario, "eager"],
+        [sys.executable, "-m", "tests.sdk.test_owner_reentrancy", scenario, "eager"],
+        cwd=Path(__file__).parents[2],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_LIMIT_SECONDS,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 

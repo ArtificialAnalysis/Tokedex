@@ -9756,6 +9756,127 @@
             "functionResponse"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "executableCode": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "language": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "language",
+                "code"
+              ],
+              "additionalProperties": false
+            },
+            "thoughtSignature": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "executableCode"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "codeExecutionResult": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "type": "string"
+                },
+                "output": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "outcome"
+              ],
+              "additionalProperties": false
+            },
+            "thoughtSignature": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "codeExecutionResult"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "toolCall": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "toolType": {
+                  "type": "string"
+                },
+                "args": {
+                  "$ref": "#/$defs/Readonly"
+                }
+              },
+              "required": [
+                "toolType"
+              ],
+              "additionalProperties": false
+            },
+            "thoughtSignature": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "toolCall"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "toolResponse": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "toolType": {
+                  "type": "string"
+                },
+                "response": {
+                  "$ref": "#/$defs/Readonly"
+                }
+              },
+              "required": [
+                "toolType"
+              ],
+              "additionalProperties": false
+            },
+            "thoughtSignature": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "toolResponse"
+          ],
+          "additionalProperties": false
         }
       ]
     },

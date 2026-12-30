@@ -267,6 +267,42 @@
       "request_parameters": {},
       "status": 200
     },
+    "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "## Summary\n\n### Task Overview\nRun `printf AA_MATRIX_TOOL_731` exactly once using `exec_command`, read the output, then call the `finish` tool with `reason=\"AA_MATRIX_TOOL_731\"` and an empty `paths=[]` array (no files were created or modified).\n\n### Progress Made\n- Called `exec_command` with `cmd=\"printf AA_MATRIX_TOOL_731\"`.\n- Output received: `AA_MATRIX_TOOL_731`.\n\n### Current State\n- Command executed successfully; output verified as `AA_MATRIX_TOOL_731`.\n- No files created or modified.\n\n### Next Steps\n- Call the `finish` tool with `reason=\"AA_MATRIX_TOOL_731\"` and `paths=[]`.\n\n### Important Context\n- This is a harmless filler task; no native compaction has occurred yet.\n- The `finish` tool must be called in a separate turn.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d20de320c68e0ece",
+        "model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "openai/gpt-oss-120b": {
       "body": {
         "choices": [

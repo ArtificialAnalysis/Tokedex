@@ -14,6 +14,9 @@ const bindings = new DialectRouteTable([...nativeBindings, googleGenerateContent
 const invalid = (message) => new ConfigurationError({ kind: 'Configuration', subkind: 'InvalidConfig', message });
 const refusal = (reason) => new GatewayError(reason.kind === 'previous-response-not-found' ? 'PreviousResponseNotFound' : reason.kind === 'missing-serving-handle' ? 'ProviderInvalidResponse' : reason.kind === 'continuation-unavailable' ? 'ServiceUnavailable' : 'BadRequest', reason.kind === 'previous-response-not-found' ? 'previousResponseId is missing, expired, or belongs to another owner or model' : reason.kind === 'missing-serving-handle' ? 'the provider returned no response handle to continue from' : reason.kind);
 
+/** A canonical caller is handed the provider's own items, so its answer is never written for a client API that may have no place for one. */
+const canonicalBinding = (binding) => ({ ...binding, codec: { ...binding.codec, encode: () => ({}) }, continuation: binding.continuation ?? { kind: 'responses' } });
+
 let installedPlan;
 
 /** The installed authority, admitted once per process: each client serves its compiled Groups through fresh ports. */
@@ -97,7 +100,7 @@ export function createEngineClient(options = {}) {
       const address = { tenantId: selected.tenantId, clientDialectId: binding.clientDialectId, publicModelId: request.model };
       const target = routeTarget(selected.plan, address);
       if (target === undefined) continue;
-      return serveCompiled({ ...selected, address, target, binding: !chat && binding.continuation === undefined ? { ...binding, continuation: { kind: 'responses' } } : binding,
+      return serveCompiled({ ...selected, address, target, binding: chat ? binding : canonicalBinding(binding),
         request: withRequestedFidelity(request, request.fidelity === 'strict' || options.fidelity === 'strict' ? 'strict' : options.fidelity ?? request.fidelity),
         ownerKey, exposureScope: { kind: 'unrestricted' },
         continuation: { store, now, ttlMs, reservationTtlMs: Math.min(ttlMs, 5 * 60_000) },

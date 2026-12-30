@@ -74,6 +74,13 @@ export function assertLiveDispatch(cell, allRequests, maximum = 1, streamed = fa
     // A host that takes the model in the path (Bedrock's InvokeModel and Converse) carries none in the body; the path check above names it.
     else if (cell.nativeTransport?.messagesEnvelope?.model === 'path' || cell.dialect === 'bedrock.converse') assert.equal(request.body.model, undefined, 'a path-addressed host must not repeat the model in the body');
     else assert.equal(request.body.model, cell.upstreamModelId, 'dispatch must use the selected installed deployment');
+    // On a shared endpoint the path alone cannot prove which mode was sent.
+    // Check before attributing a deadline or refusal to the provider.
+    const stream = request.body.stream;
+    if (cell.dialect === 'google.generate-content' || cell.dialect === 'bedrock.converse' || cell.nativeTransport?.messagesEnvelope?.stream === 'path') {
+      assert.ok(stream === undefined, 'a path-addressed stream must not repeat the stream flag in the body');
+    } else if (streamed) assert.ok(stream === true, 'the provider was not asked to stream');
+    else assert.ok(stream === undefined || stream === false, 'a buffered dispatch must omit stream or set it to false');
   }
   return requests.length === 0 ? undefined : cell.deploymentId;
 }

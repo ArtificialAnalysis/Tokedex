@@ -229,7 +229,7 @@ test('the role models keep the fidelity and continuation traits these tests rely
   const operation = (modelId: string, clientDialectId: string) => singleWireOperation(directCompiledGroup(modelId, clientDialectId));
   const modes = (modelId: string, clientDialectId: string) => operation(modelId, clientDialectId).fidelityAdmission.requestModes;
   assert.deepEqual(modes(OPENAI_STRICT, 'openai.chat-completions'), ['strict']);
-  for (const dialect of ['openai.chat-completions', 'anthropic.messages']) assert.deepEqual(modes(ANTHROPIC, dialect), ['strict'], dialect);
+  assert.deepEqual(modes(ANTHROPIC, 'openai.chat-completions'), ['strict']);
   for (const dialect of DIALECTS) assert.ok(modes(ANTHROPIC_LENIENT, dialect).includes('best_effort'), dialect);
   assert.ok(modes(OPENAI, 'openai.chat-completions').includes('best_effort'));
   for (const model of [OPENAI, OPENAI_STRICT]) assert.equal(directCompiledGroup(model, 'openai.responses').continuationPolicyId, 'preserve-provider-state', model);
@@ -523,7 +523,6 @@ test('a ModelGroup echoes the fidelity policy its serving member was admitted un
   const plan = modelGroupPlan([
     { modelGroupId: 'test-pair', publicModelId: 'test/pair', models: [OPENAI_STRICT, ANTHROPIC_LENIENT] },
     { modelGroupId: 'test-lenient', publicModelId: 'test/lenient', models: [ANTHROPIC_LENIENT, ANTHROPIC] },
-    { modelGroupId: 'test-strict', publicModelId: 'test/strict', models: [ANTHROPIC, ANTHROPIC_LENIENT] },
   ]);
   const failing = new Set<string>();
   const harness = provider(failing);
@@ -545,12 +544,13 @@ test('a ModelGroup echoes the fidelity policy its serving member was admitted un
   failing.clear();
   assert.equal(await echo(bestEffort(streamed)), 'strict');
 
-  const count = (model: string) => bestEffort({
+  const count = (model: string) => ({
     method: 'POST', headers: { ...MASTER, 'anthropic-version': '2023-06-01' },
     body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Hi' }] }),
   });
-  assert.equal(await echo(count('test/lenient'), '/v1/messages/count_tokens'), 'best_effort', 'the counting candidate’s policy');
-  assert.equal(await echo(count('test/strict'), '/v1/messages/count_tokens'), 'strict');
+  assert.equal(await echo(bestEffort(count('test/lenient')), '/v1/messages/count_tokens'), 'best_effort', 'the counting candidate’s policy');
+  const strictly = count('test/lenient');
+  assert.equal(await echo({ ...strictly, headers: { ...strictly.headers, [ECHO]: 'strict' } }, '/v1/messages/count_tokens'), 'strict');
   // A member addressed directly keeps its Group's admitted policy echo.
   assert.equal(await echo(bestEffort(chat(OPENAI_STRICT))), 'strict');
 });

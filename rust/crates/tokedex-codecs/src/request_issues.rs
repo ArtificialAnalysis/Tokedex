@@ -287,15 +287,15 @@ pub(crate) fn cache_field_notes(request: &Value) -> Vec<FidelityIssue> {
         .collect()
 }
 
-/// Signed text and tool calls sent to Responses without the signature another provider put on
-/// them. Strict refuses such a call instead.
-pub(crate) fn signature_notes(request: &Value, calls_sent: bool) -> Vec<FidelityIssue> {
+/// Signed text, tool calls and reasoning sent to Responses without the signature another provider
+/// put on them. Strict refuses such a call or reasoning item instead.
+pub(crate) fn signature_notes(request: &Value, items_sent: bool) -> Vec<FidelityIssue> {
     let signed = |node: &Value| {
         node["providerState"]
             .as_array()
             .is_some_and(|states| !states.is_empty())
     };
-    let (mut text, mut calls) = (Vec::new(), Vec::new());
+    let (mut text, mut calls, mut reasoning) = (Vec::new(), Vec::new(), Vec::new());
     for (item, path) in crate::pathed_items::pathed_items(request) {
         if item["type"] == "message" && item["role"] == "assistant" {
             for (index, part) in item["content"].as_array().into_iter().flatten().enumerate() {
@@ -303,8 +303,10 @@ pub(crate) fn signature_notes(request: &Value, calls_sent: bool) -> Vec<Fidelity
                     text.push(format!("{path}.content[{index}].providerState"));
                 }
             }
-        } else if calls_sent && item["type"] == "function_call" && signed(item) {
+        } else if items_sent && item["type"] == "function_call" && signed(item) {
             calls.push(format!("{path}.providerState"));
+        } else if items_sent && drops_reasoning_signature(item) {
+            reasoning.push(format!("{path}.providerState"));
         }
     }
     let omitted = |paths: &[String], kind: &str, feature: &str, noun: &str| {
@@ -327,7 +329,31 @@ pub(crate) fn signature_notes(request: &Value, calls_sent: bool) -> Vec<Fidelity
             "signed tool call",
             "tool call",
         ))
+        .chain(omitted(
+            &reasoning,
+            "reasoning",
+            "signed reasoning",
+            "reasoning item",
+        ))
         .collect()
+}
+
+/// Whether reasoning goes to the Responses API as its text alone, without the signature another
+/// provider put on it. What OpenAI made goes whole, and the rest is refused where it is written.
+pub(crate) fn drops_reasoning_signature(item: &Value) -> bool {
+    item["type"] == "reasoning"
+        && item["providerState"][0]["type"]
+            .as_str()
+            .is_some_and(|state| {
+                !matches!(
+                    state,
+                    "openai.reasoning"
+                        | "xai.reasoning"
+                        | "minimax.thinking"
+                        | "bedrock.reasoning"
+                        | "bedrock.redacted_reasoning"
+                )
+            })
 }
 
 /// Failed tool results, for a protocol whose tool results have no error flag.

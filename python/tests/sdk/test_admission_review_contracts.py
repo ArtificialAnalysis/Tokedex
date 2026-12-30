@@ -128,7 +128,6 @@ async def test_xai_grammar_custom_tools_tell_the_model_their_grammar(syntax: str
     ("field", "value"),
     [
         ("budgetTokens", 128),
-        ("budgetTokens", None),
         ("includeThoughts", True),
         ("includeThoughts", False),
     ],
@@ -158,10 +157,9 @@ async def test_xai_foreign_reasoning_controls_refuse_before_dispatch(
 
 
 @pytest.mark.parametrize("policy", ["strict", "best_effort"])
-@pytest.mark.parametrize("background", [True, False])
 @pytest.mark.parametrize("dialect", ["chat", "messages", "google"])
 async def test_non_responses_background_control_refuses_before_dispatch(
-    policy: FidelityPolicy, background: bool, dialect: Dialect
+    policy: FidelityPolicy, dialect: Dialect
 ) -> None:
     sent: list[httpx2.Request] = []
 
@@ -180,7 +178,7 @@ async def test_non_responses_background_control_refuses_before_dispatch(
                     "model": "fixture-public",
                     "input": "hello",
                     "maxOutputTokens": 32,
-                    "background": background,
+                    "background": True,
                 },
                 ResponseCallOptions(fidelity=policy),
             )

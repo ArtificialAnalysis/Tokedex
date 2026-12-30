@@ -148,6 +148,7 @@ function createGoogleClient(
   const inputPolicy: InputModalityPolicy | undefined = requestGuard !== undefined ? undefined : {
     providerId: 'google',
     providerDialectId: 'google.generate-content',
+    other: providerId,
     ...(declared !== undefined ? { declared } : {}),
     unreviewed: 'refuse',
   };
@@ -231,7 +232,7 @@ function createGoogleClient(
     const merged = mergeCanonicalRequestDefaults(request, opts.defaultArgs);
     requestGuard?.(merged);
     if (inputPolicy !== undefined) refuseUnsupportedInput(merged, inputPolicy, { conversation: chatLane });
-    return encodingProviderRequest(() => encodeGeminiRequest(sentOnLane(merged, chatLane), providerEgressContext(profile, targetUrl, ctx.secrets, ctx.fidelity), { requestContract, ...(chatLane ? { passthroughWins: true } : {}) }));
+    return encodingProviderRequest(() => encodeGeminiRequest(sentOnLane(merged, chatLane, providerId), providerEgressContext(profile, targetUrl, ctx.secrets, ctx.fidelity), { requestContract, ...(chatLane ? { passthroughWins: true } : {}) }));
   }
 
   async function postChecked(
@@ -313,7 +314,7 @@ function createGoogleClient(
 
   function analyzeRequest(request: CanonicalResponseRequest, policy?: FidelityPolicy, chatLane = false) {
     const merged = mergeCanonicalRequestDefaults(request, opts.defaultArgs);
-    const analysis = analyzeGeminiRequest(sentOnLane(merged, chatLane), profile, policy, { requestContract, ...(chatLane ? { passthroughWins: true } : {}) });
+    const analysis = analyzeGeminiRequest(sentOnLane(merged, chatLane, providerId), profile, policy, { requestContract, ...(chatLane ? { passthroughWins: true } : {}) });
     return withInputModalityIssues(analysis, merged, inputPolicy, { conversation: chatLane });
   }
 
@@ -370,11 +371,9 @@ function providerIngressContext(profile: ProviderProfile, request: CanonicalResp
   };
 }
 
-const CHAT_LANE_ENCODING = rawEncoding('google.generate-content', { conversation: true });
-
 /** The request the Chat-lane encoder sends, without the items a winning raw field replaces. */
-function sentOnLane(request: CanonicalResponseRequest, chatLane: boolean): CanonicalResponseRequest {
-  return chatLane ? sentRequest(request, CHAT_LANE_ENCODING) : request;
+function sentOnLane(request: CanonicalResponseRequest, chatLane: boolean, host: string): CanonicalResponseRequest {
+  return chatLane ? sentRequest(request, rawEncoding('google.generate-content', { conversation: true, other: host })) : request;
 }
 
 function mergeCanonicalRequestDefaults(

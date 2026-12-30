@@ -155,6 +155,10 @@ const DEGRADABLE_SEMANTIC_FEATURES: Readonly<Record<string, {
     canonicalPath: '$.input',
     semanticClass: 'operational',
   },
+  'operational.conversation-detail': {
+    canonicalPath: '$.input',
+    semanticClass: 'operational',
+  },
 };
 
 function canonicalPathSegments(path: string): readonly string[] {

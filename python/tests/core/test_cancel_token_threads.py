@@ -6,6 +6,7 @@ import asyncio
 import threading
 
 import pytest
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex.core import CancelToken
 
@@ -21,7 +22,7 @@ def test_abort_wakes_waiters_on_distinct_event_loops() -> None:
             task = asyncio.create_task(token.wait())
             await asyncio.sleep(0)
             ready[index].set()
-            await asyncio.wait_for(task, 5)
+            await asyncio.wait_for(task, HANG_LIMIT_SECONDS)
             completed.append(index)
 
         try:
@@ -33,12 +34,12 @@ def test_abort_wakes_waiters_on_distinct_event_loops() -> None:
     for thread in threads:
         thread.start()
     try:
-        assert all(event.wait(5) for event in ready)
+        assert all(event.wait(HANG_LIMIT_SECONDS) for event in ready)
         token.abort()
     finally:
         token.abort()
         for thread in threads:
-            thread.join(6)
+            thread.join(HANG_LIMIT_SECONDS)
     assert not any(thread.is_alive() for thread in threads)
     assert not failures
     assert sorted(completed) == [0, 1]
@@ -53,5 +54,5 @@ async def test_cancelled_waiter_does_not_affect_other_waiters() -> None:
     with pytest.raises(asyncio.CancelledError):
         await cancelled
     await asyncio.to_thread(token.abort)
-    await asyncio.wait_for(active, 1)
+    await asyncio.wait_for(active, HANG_LIMIT_SECONDS)
     await token.wait()

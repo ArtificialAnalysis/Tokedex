@@ -147,7 +147,7 @@ fn typed_tool_deltas_preserve_identity_signatures_and_argument_fragments() {
     assert_eq!(delta.id.as_deref(), Some("call-fixture"));
     assert_eq!(delta.name.as_deref(), Some("lookup"));
     assert_eq!(delta.signature.as_deref(), Some("opaque-test-signature"));
-    assert!(delta.arguments_chunk.is_none());
+    assert_eq!(delta.arguments_chunk.as_deref(), Some(""));
     let arguments = event(
         "response.function_call_arguments.delta",
         json!({
@@ -161,6 +161,95 @@ fn typed_tool_deltas_preserve_identity_signatures_and_argument_fragments() {
         .unwrap();
     assert_eq!(delta.arguments_chunk.as_deref(), Some("{\"key\":"));
     assert!(delta.id.is_none());
+}
+
+#[test]
+fn chat_projects_initial_arguments_replays_and_done_only_values_once_per_call() {
+    let mut public = tokedex_codecs::public_wire::ChatProjector::new("fixture");
+    let mut portable = ChatProjection::default();
+    let mut initial = response();
+    initial.output.clear();
+    initial.status = tokedex_core::ir::ResponseStatus::InProgress;
+    let opened = event("response.created", json!({"response":initial}));
+    public.project(&opened).unwrap();
+    portable.push(&opened, decision()).unwrap();
+    let item = |index: u64, arguments: &str| {
+        json!({"outputIndex":index,"item":{
+            "type":"function_call","id":format!("item-{index}"),"assistantMessageId":"turn",
+            "callId":format!("call-{index}"),"callIdSource":"provider","name":"lookup","arguments":arguments
+        }})
+    };
+    let added = |index, args| event("response.output_item.added", item(index, args));
+    let delta = |index: u64, text: &str| {
+        event(
+            "response.function_call_arguments.delta",
+            json!({"itemId":format!("item-{index}"),"outputIndex":index,"delta":text}),
+        )
+    };
+    let done = |index: u64, text: &str| {
+        event(
+            "response.function_call_arguments.done",
+            json!({"itemId":format!("item-{index}"),"outputIndex":index,"name":"lookup","value":text}),
+        )
+    };
+    for (packet, expected) in [
+        (added(0, "{\"x\":"), Some((0, "{\"x\":"))),
+        (added(1, ""), Some((1, ""))),
+        (delta(0, ""), Some((0, ""))),
+        (delta(0, "{\"x\":"), None),
+        (done(1, "{}"), Some((1, "{}"))),
+        (delta(0, "{\"x\":"), Some((0, "{\"x\":"))),
+        (delta(0, "1}}"), Some((0, "1}}"))),
+        (done(0, "{\"x\":{\"x\":1}}"), None),
+        (added(2, ""), Some((2, ""))),
+        (
+            event("response.output_item.done", item(2, "{}")),
+            Some((2, "{}")),
+        ),
+        (added(3, r#"{"x":1}"#), Some((3, r#"{"x":1}"#))),
+        (added(4, r#"{"x":"#), Some((4, r#"{"x":"#))),
+        (delta(3, r#"{"x":"#), None),
+        (delta(4, "{"), Some((4, "{"))),
+        (delta(3, ""), Some((3, ""))),
+        (delta(3, "1"), None),
+        (delta(4, r#""y":1}}"#), Some((4, r#""y":1}}"#))),
+        (delta(3, "}"), None),
+        (done(3, r#"{"x":1}"#), None),
+        (done(4, r#"{"x":{"y":1}}"#), None),
+    ] {
+        let chunks = public.project(&packet).unwrap();
+        let calls: Vec<_> = chunks
+            .iter()
+            .flat_map(|c| &c.choices)
+            .flat_map(|c| c.delta.tool_calls.iter().flatten())
+            .map(|c| {
+                (
+                    c.index as u32,
+                    c.function.as_ref().unwrap().arguments.as_deref().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(calls, expected.as_slice());
+        let fragment = portable
+            .push(&packet, decision())
+            .unwrap()
+            .and_then(|d| d.tool_call_delta);
+        assert_eq!(
+            fragment
+                .as_ref()
+                .map(|c| (c.index, c.arguments_chunk.as_deref().unwrap())),
+            expected
+        );
+    }
+
+    let signature = event(
+        "response.provider_replay_state.added",
+        json!({"itemId":"item-0","outputIndex":0,
+            "state":{"type":"google.thought_signature","signature":"opaque-test-signature","encoding":"base64"}}),
+    );
+    let chunks = public.project(&signature).unwrap();
+    let delta = json!(chunks[0].choices[0].delta);
+    assert_eq!(delta["tool_calls"][0]["function"], json!({}));
 }
 
 #[test]

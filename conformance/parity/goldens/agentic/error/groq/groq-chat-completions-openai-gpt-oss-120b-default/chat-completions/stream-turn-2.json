@@ -143,7 +143,8 @@
                         "id": "fc_0c7c8e5f-240b-43fc-84d7-0d34e6ad5c7f",
                         "type": "function",
                         "function": {
-                          "name": "lookup"
+                          "name": "lookup",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -341,6 +342,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "lookup"
                   },
                   "id": "fc_0c7c8e5f-240b-43fc-84d7-0d34e6ad5c7f",

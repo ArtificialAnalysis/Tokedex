@@ -369,7 +369,7 @@ pub(super) fn losses(request: &Value, profile: &Value) -> (BTreeSet<String>, Vec
     found.note(given("maxOutputTokens"), MAX_OUTPUT_TOKENS);
     found.note(!request["text"]["verbosity"].is_null(), VERBOSITY);
     found.omit(
-        summary.is_some_and(|summary| summary.is_null() || summary == "concise"),
+        summary.is_some_and(|summary| summary == "concise"),
         "xai.reasoning_summary",
     );
     found.note(request["truncation"] == "auto", TRUNCATION);

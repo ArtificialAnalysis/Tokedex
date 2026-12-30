@@ -3,7 +3,8 @@ import { type OpenAiChatHostConventions, closedSchemaReason, OMITTED_STREAM_OPTI
 import { analyzeOpenAiChatRequest, encodeTextFormat, openAiRequestOptionsBody } from './analyze-request.js';
 import { openAiChatPassthroughBags, passthroughPath } from '../../shared/passthrough.js';
 import { namedChoiceAsRequired, encodeTool, encodeToolChoice } from './tools.js';
-import { encodeMessages } from './messages.js';
+import { chatPlaces, encodeMessages } from './messages.js';
+import { carriedConversation } from '../../shared/conversation-details.js';
 
 export type OpenAiChatCanonicalBody = Readonly<Record<string, unknown>>;
 
@@ -12,6 +13,7 @@ export function encodeOpenAiChatRequest(request: CanonicalResponseRequest, conte
   const profile = context.profile;
   const report = analyzeOpenAiChatRequest(request, profile, context.fidelity.policy, conventions);
   if (report.fidelity === 'unsupported') throw new FidelityError(report.issues);
+  request = carriedConversation(request, profile, context.fidelity.policy, chatPlaces(conventions));
   const forced = namedChoiceAsRequired(request, conventions);
   const body: Record<string, unknown> = {
     model: request.model,
@@ -21,7 +23,7 @@ export function encodeOpenAiChatRequest(request: CanonicalResponseRequest, conte
     ...(request.maxOutputTokens != null ? { [maxTokensField]: request.maxOutputTokens } : {}),
     ...(request.stop != null ? { stop: request.stop } : {}),
     ...(request.stream === true ? { stream: true } : {}),
-    ...(request.streamOptions?.includeUsage != null && conventions.omitStreamOptions !== true
+    ...(request.stream === true && request.streamOptions?.includeUsage != null && conventions.omitStreamOptions !== true
       ? { stream_options: { include_usage: request.streamOptions.includeUsage } }
       : {}),
     ...(request.tools != null ? { tools: request.tools.flatMap((tool, index) => forced === undefined || ((tool.type === 'function' || tool.type === 'custom') && tool.name === forced) ? [encodeTool(tool, index, conventions, context.fidelity.policy)] : []) } : {}),

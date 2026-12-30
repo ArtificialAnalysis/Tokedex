@@ -193,8 +193,7 @@ def message_evidence(
             # Collapsing a pair across another block would reorder the signed prefix.
             if signed and call_index + 1 != index:
                 raise ValueError("signed web search history requires adjacent calls and results")
-            data = json.loads(call["_arguments"]) if call.get("_arguments") else call["input"]
-            action = _message_action(data, history=history)
+            action = _message_action(call["input"], history=history)
             content = block["content"]
             if is_array(content):
                 if any(row.get("type") != "web_search_result" for row in content):
@@ -210,13 +209,12 @@ def message_evidence(
                 "idSource": "provider",
             }
             if search_id is not None:
-                native = {k: v for k, v in call.items() if k != "_arguments"}
-                native["input"] = data
-                item["id"] = search_id(item, {"call": native, "result": block})
+                item["id"] = search_id(item, {"call": call, "result": block})
                 item["idSource"] = "router"
-            elif history:
+            else:
+                # Kept beside the action, so that Claude can be sent its own blocks back.
                 mark = block.get("cache_control") or call.get("cache_control")
-                if mark is not None and not signed:
+                if history and mark is not None and not signed:
                     # Sent as one piece of text, the pair keeps one breakpoint, at its end.
                     call = {k: v for k, v in call.items() if k != "cache_control"}
                     block = {**block, "cache_control": mark}
@@ -359,63 +357,6 @@ def chat_output(items: list[Json]) -> tuple[list[Json], str]:
         )
     items[:] = [item for item in items if item["type"] != "web_search_call"]
     return annotations, appendix
-
-
-def visible_history(item: Json) -> Json:
-    """Replay public evidence only. A prior server call cannot be resumed on another host."""
-    if item["type"] == "web_search_call":
-        if item.get("status") not in ("completed", "failed"):
-            raise ValueError("Unfinished web search cannot be translated")
-        action = item["action"]
-        visible: Json = {k: action[k] for k in ("type", "query") if isinstance(action.get(k), str)}
-        if is_array(action.get("queries")):
-            visible["queries"] = [q for q in action["queries"] if isinstance(q, str)]
-        if public_url(action.get("url")):
-            visible["url"] = action["url"]
-        visible["urls"] = [
-            s["url"]
-            for s in array_value(action.get("sources"))
-            if is_object(s) and public_url(s.get("url"))
-        ]
-        summary = json.dumps(visible, ensure_ascii=False, separators=(",", ":"))
-        content: Any = f"Web search ({item['status']}): {summary}"
-        native = item.get("extensions", {}).get("anthropic.messages", {})
-        mark = native.get("result", {}).get("cache_control")
-        if mark is not None:
-            # A Messages caller's cache breakpoint on the search stays at the end of its text.
-            content = [
-                {
-                    "type": "output_text",
-                    "text": content,
-                    "annotations": [],
-                    "promptCacheBreakpoint": {**mark, "type": "prompt_cache_breakpoint"},
-                }
-            ]
-        return {
-            "type": "message",
-            "role": "assistant",
-            **(
-                {"assistantMessageId": item["assistantMessageId"]}
-                if "assistantMessageId" in item
-                else {}
-            ),
-            "content": content,
-        }
-    if item["type"] == "message" and item["role"] == "assistant" and is_array(item.get("content")):
-        for part in array_value(item.get("content")):
-            if part["type"] == "output_text":
-                urls = dict.fromkeys(
-                    a["url"]
-                    for a in array_value(part.get("annotations"))
-                    if a["type"] == "url_citation"
-                    and public_url(a.get("url"))
-                    and a["url"] not in part["text"]
-                )
-                part["text"] = "\n".join([part["text"], *urls])
-                part["annotations"] = [
-                    a for a in array_value(part.get("annotations")) if a["type"] != "url_citation"
-                ]
-    return item
 
 
 class OrchestratedSearch:

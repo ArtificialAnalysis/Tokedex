@@ -250,6 +250,43 @@ async def test_invalid_200_shapes_are_terminal_provider_failures(body: Any) -> N
 # ── request encoding ─────────────────────────────────────────────────────────
 
 
+@pytest.mark.parametrize("streaming", [False, True])
+@pytest.mark.parametrize("defaults", [None, {"temperature": 0.3}])
+async def test_chat_serializes_model_before_schema(
+    streaming: bool, defaults: dict[str, Any] | None
+) -> None:
+    client, calls = recording(
+        lambda _req, _i: sse_response(STREAM_DONE) if streaming else json_response(200, VANILLA)
+    )
+    schema: dict[str, Any] = {"type": "object", "properties": {}, "additionalProperties": False}
+    request = ChatRequest.model_validate(
+        {
+            "model": "m",
+            "messages": [{"role": "user", "content": "Hi"}],
+            "responseFormat": {"jsonSchema": schema, "name": "answer", "strict": True},
+        }
+    )
+    async with client:
+        provider = openai_compatible(base_url="http://x", http_client=client, default_args=defaults)
+        if streaming:
+            stream_fn = getattr(provider, "stream")
+            deltas, err = await drain_stream(stream_fn(request, ctx()))
+            assert err is None
+            assert deltas
+        else:
+            await provider.chat(request, ctx())
+    (sent,) = calls
+    assert sent.content.startswith(b'{"model":"m",')
+    body = json.loads(sent.content)
+    assert body["stream"] is streaming
+    assert body["response_format"] == {
+        "type": "json_schema",
+        "json_schema": {"name": "answer", "schema": schema, "strict": True},
+    }
+    if defaults:
+        assert body["temperature"] == 0.3
+
+
 async def test_strict_admission_refuses_unavailable_options_before_dispatch() -> None:
     client, calls = recording(lambda _req, _i: json_response(200, VANILLA))
     async with client:

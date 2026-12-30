@@ -176,13 +176,15 @@ describe('google client: URL + auth', () => {
     assert.equal(calls.length, 0);
   });
 
-
-  test('google() refuses a caller-set includeThoughts, which its request contract decides itself', async () => {
+  test('google() sends a caller-set includeThoughts, and asks for thoughts when only the thinking is set', async () => {
     const { fetch: f, calls } = recordingFetch(() => new Response(JSON.stringify(okBody), { status: 200 }));
     const provider = google({ apiKey: 'k', fetch: f });
-    await assert.rejects(provider.chat({ ...basicReq, reasoning: { budgetTokens: 256, includeThoughts: true } }, ctx()),
-      (error: unknown) => error instanceof RouterError && error.data.kind === 'Configuration' && error.data.subkind === 'UnsupportedRequest');
-    assert.equal(calls.length, 0);
+    for (const reasoning of [{ budgetTokens: 256 }, { budgetTokens: 256, includeThoughts: false }, { includeThoughts: true }]) await provider.chat({ ...basicReq, reasoning }, ctx());
+    assert.deepEqual(calls.map(({ bodyText }) => JSON.parse(bodyText!).generationConfig), [
+      { thinkingConfig: { thinkingBudget: 256, includeThoughts: true } },
+      { thinkingConfig: { thinkingBudget: 256, includeThoughts: false } },
+      { thinkingConfig: { includeThoughts: true } },
+    ]);
   });
 });
 

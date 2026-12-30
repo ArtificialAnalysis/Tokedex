@@ -18,6 +18,7 @@ regex = { workspace = true }
 async-trait = { workspace = true }
 
 [dev-dependencies]
+tokedex-catalogue = { workspace = true }
 bytes = { workspace = true }
 wiremock = { workspace = true }
 tokio = { workspace = true }

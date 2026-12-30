@@ -256,7 +256,6 @@ describe('xAI Responses wire differences', () => {
   for (const [label, change, path] of [
     ['a function and a custom tool of one name', { tools: [{ type: 'function', name: 'shell' }, { type: 'custom', name: 'shell' }] }, '$.tools[1].name'],
     ['a namespace tool', { tools: [{ type: 'namespace', name: 'clock', description: 'c', tools: [] }] }, '$.tools[0]'],
-    ['a hosted web search', { tools: [{ type: 'web_search' }] }, '$.tools[0]'],
     ['an allowed_tools choice', { toolChoice: { type: 'allowed_tools', mode: 'auto', tools: [{ type: 'function', name: 'f' }] } }, '$.toolChoice'],
     ['a background response', { background: true }, '$.background'],
     ['previous response chaining', { previousResponseId: 'resp_1' }, '$.previousResponseId'],
@@ -279,7 +278,6 @@ describe('xAI Responses wire differences', () => {
   for (const [label, change, code, wireKey] of [
     ['metadata', { metadata: { a: 'b' } }, 'provider.degradation.xai.metadata_omitted', 'metadata'],
     ['a concise summary', { reasoning: { effort: 'low', summary: 'concise' } }, 'provider.degradation.xai.reasoning_summary_detailed', 'reasoning.summary'],
-    ['no summary', { reasoning: { effort: 'low', summary: null } }, 'provider.degradation.xai.reasoning_summary_detailed', 'reasoning.summary'],
     ['raw metadata', { extensions: { 'openai.responses': { metadata: { a: 'b' } } } }, 'provider.degradation.xai.metadata_omitted', 'metadata'],
     ['prompt cache retention', { promptCache: { key: 'k', retention: '24h' } }, 'provider.degradation.xai.prompt_cache_options_omitted', 'prompt_cache_retention'],
     ['raw prompt cache options', { extensions: { 'openai.responses': { prompt_cache_options: { mode: 'explicit', ttl: '30m' } } } }, 'provider.degradation.xai.prompt_cache_options_omitted', 'prompt_cache_options'],

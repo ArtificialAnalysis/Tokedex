@@ -42,11 +42,10 @@ def test_a_plain_call_and_its_result_are_admitted(field: str, responses: bool) -
     [
         ({**CALL, "input": 7}, "[1]"),
         ({**CALL, "callIdSource": "router"}, "[1]"),
-        ({**CALL, **EXTRA}, "[1].extensions"),
         ({**OUTPUT, "isError": True}, "[1].isError"),
         ({**OUTPUT, "output": [{"type": "refusal", "refusal": "no"}]}, "[1].output[0]"),
     ],
-    ids=["input", "id-source", "extra-field", "error-flag", "part"],
+    ids=["input", "id-source", "error-flag", "part"],
 )
 def test_an_item_outside_the_contract_is_refused_where_it_stands(
     field: str, item: Json, path: str
@@ -58,11 +57,12 @@ def test_an_item_outside_the_contract_is_refused_where_it_stands(
 
 @pytest.mark.parametrize("field", ["instructions", "input"])
 @pytest.mark.parametrize("item", [CALL, OUTPUT], ids=["call", "output"])
-def test_what_made_a_call_is_only_for_a_responses_target_to_judge(field: str, item: Json) -> None:
-    _admit(field, {**item, **PROGRAM})
-    with pytest.raises(FidelityError) as raised:
-        _admit(field, {**item, **PROGRAM}, responses=False)
-    assert [issue.path for issue in raised.value.issues] == [f"$.{field}[0].caller"]
+@pytest.mark.parametrize("detail", [PROGRAM, EXTRA], ids=["caller", "unknown-field"])
+@pytest.mark.parametrize("responses", [True, False])
+def test_a_detail_of_a_past_call_is_left_for_the_codec_to_judge(
+    field: str, item: Json, detail: Json, responses: bool
+) -> None:
+    _admit(field, {**item, **detail}, responses=responses)
 
 
 def test_a_call_the_router_named_is_admitted_only_where_its_tool_is_translated() -> None:

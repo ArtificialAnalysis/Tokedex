@@ -244,3 +244,14 @@ it('admits a member under a cost ceiling only when some measured variant costs a
   assert.deepEqual(ceiling(2), { members: ['aster', 'birch'], filtered: ['cedar'] });
   assert.deepEqual(ceiling(4), { members: ['aster', 'birch', 'cedar'], filtered: [] });
 });
+
+it('restricts providers only for the selected router member', () => {
+  const result = resolveShadowRouterPool({
+    ...fixture, definition: { ...fixture.definition, memberProviders: { aster: ['north'] } },
+  });
+  assert.equal(result.state, 'resolved');
+  assert.deepEqual(result.row.models.map(({ modelId, providers }) => [modelId, providers]), [
+    ['aster', ['north']], ['birch', undefined],
+  ]);
+  assert.equal(result.row.providers, undefined);
+});

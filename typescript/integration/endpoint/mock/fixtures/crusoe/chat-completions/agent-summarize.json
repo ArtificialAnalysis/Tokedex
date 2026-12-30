@@ -55,6 +55,56 @@
       },
       "status": 200
     },
+    "nvidia/NVIDIA-Nemotron-3.5-Super-VL": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "## Summary\n\n**Task Overview:** Execute `printf AA_MATRIX_TOOL_731` exactly once via `exec_command`, then call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array (no files changed).\n\n**Progress Made:**\n- Called `exec_command` with `printf AA_MATRIX_TOOL_731` exactly once.\n- Output verified: `AA_MATRIX_TOOL_731`.\n- No files created or modified.\n\n**Current State:** The command has been executed and its output confirmed. The task is complete and ready to be finalized.\n\n**Next Steps:** Call the `finish` tool with reason `AA_MATRIX_TOOL_731` and an empty `paths` array.\n\n**Important Context:** The command changes no files; `paths` must be `[]`. The context contains a large amount of harmless filler text (`context-filler-731`) that should be retained until native compaction occurs.",
+              "function_call": null,
+              "reasoning": "The user wants me to create a concise summary of the conversation so far. Let me review what happened:\n\n1. The task was to use exec_command exactly once with `printf AA_MATRIX_TOOL_731`, then call the finish tool with `AA_MATRIX_TOOL_731` in the reason and an empty paths array.\n\n2. I called exec_command with `printf AA_MATRIX_TOOL_731` and the output was `AA_MATRIX_TOOL_731`.\n\n3. The task is complete and ready to be finalized.\n\n4. Next step: Call the finish tool with reason `AA_MATRIX_TOOL_731` and empty paths array `[]`.\n\nLet me write a concise summary.",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_d18f1cc28b86be6b",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "zai-org/GLM-5.3-Flash": {
       "body": {
         "choices": [

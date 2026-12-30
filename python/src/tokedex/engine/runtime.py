@@ -64,16 +64,14 @@ from tokedex.codecs.canonical import (
     decode_invocation,
     decode_response,
     encode_request,
-    encrypted_reasoning_requested,
-    image_detail_paths,
     items,
     refuse,
     reviewed_chat_implementation,
 )
 from tokedex.codecs.custom_tools import (
     CustomToolStreamProjection,
+    custom_tool_names,
     restore_custom_calls,
-    xai_custom_tool_names,
 )
 from tokedex.codecs.hosted_search import (
     MESSAGES_SEARCH_TOOL,
@@ -97,6 +95,7 @@ from tokedex.codecs.public import (
     native_messages_controls,
     native_messages_snapshot,
 )
+from tokedex.codecs.request_issues import encrypted_reasoning_requested, image_detail_paths
 from tokedex.codecs.shared.answer_report import AnswerReport, answer_report, reports_answer
 from tokedex.codecs.shared.errors import anthropic_stream_failure
 from tokedex.codecs.shared.inert_fields import asked_messages_body
@@ -159,6 +158,7 @@ from tokedex.core.types import REASONING_EFFORTS
 from tokedex.engine import aws_sigv4, aws_sts, snowflake_keypair
 from tokedex.engine.accounts import AccountCache, DeploymentAccounts
 from tokedex.engine.admission import FidelityAdmission, caller_admitted, requested_policy
+from tokedex.engine.carried_history import HISTORY_AS_TEXT, codec_takes_cache_marks
 from tokedex.engine.credentials import CredentialLookup as CredentialLookup
 from tokedex.engine.credentials import CredentialSource
 from tokedex.engine.custom import (
@@ -176,6 +176,7 @@ from tokedex.engine.errors import (
     ResponseContinuationInputTooLargeError,
 )
 from tokedex.engine.fidelity import (
+    CALLS_WITHOUT_SIGNATURE,
     NATIVE_REPLAY_STATE_TYPES,
     admit_losses,
     chat_member_keeps_echo,
@@ -1192,6 +1193,15 @@ def _hosted_replay_requires_lease(
     )
 
 
+# The raw fields that set how a model reasons. Any other raw field beside `reasoning` is its
+# codec's to send or refuse.
+_RAW_REASONING_CONTROLS = frozenset({"effort", "mode", "summary", "context", "budget_tokens"})
+
+
+def _sets_reasoning(raw: Json) -> bool:
+    return any(not _RAW_REASONING_CONTROLS.isdisjoint(object_value(bag)) for bag in raw.values())
+
+
 def _server_custom(deployment: Json) -> bool:
     """A custom model on its own server URL: one API, strict, with no reviewed projection."""
     return bool(deployment.get("_custom")) and not deployment.get("_providerHosted")
@@ -1211,7 +1221,7 @@ def _scoped_group(group: Json, deployment: Json) -> Json:
 
 
 class _UnstableDegradationReport(Exception):
-    """A candidate would lose other things than the request's first admitted attempt."""
+    """A candidate would lose something the request's first admitted attempt did not."""
 
 
 # Hints one API carries and another has no field for: losing one never keeps a fallback away.
@@ -1219,6 +1229,7 @@ _HINT_LOSSES = frozenset(
     {
         "cache_control_omitted",
         "context_management_noop",
+        "conversation_detail_omitted",
         "image_detail_omitted",
         "message_name_omitted",
         "metadata_omitted",
@@ -1235,17 +1246,34 @@ _HINT_LOSSES = frozenset(
 )
 
 
-def _degradation_set(degradations: list[Any]) -> tuple[tuple[str, str], ...]:
+# How part of a conversation reaches a member that has no place for it: an earlier search or tool
+# call as text, a later instruction in the user's turn. The words still arrive, so that never keeps
+# a fallback away. At ``$.tools`` the same codes are about a tool this turn asks for. Reasoning
+# isn't here: while a member that can read it is only busy, the turn waits for that member.
+_CONVERSATION_LOSSES = frozenset(
+    {
+        "custom_tool_as_string_function",
+        "hosted_web_search_translated",
+        "non_leading_instruction_hoisted",
+        "tool_namespace_flattened",
+    }
+)
+_CONVERSATION_PATH = re.compile(r"\$\.(?:input|instructions)(?:$|\[)")
+
+
+def _degradation_set(degradations: list[Any]) -> frozenset[tuple[str, str]]:
     # Each API has its own code for one loss, so only the code's last segment is compared. A setting
     # left out and one sent but ignored are the same loss: the host runs at its own default.
     losses: set[tuple[str, str]] = set()
     for loss in degradations:
         name = loss.code.rpartition(".")[2]
-        if name in _HINT_LOSSES:
+        if name in _HINT_LOSSES or (
+            name in _CONVERSATION_LOSSES and _CONVERSATION_PATH.match(loss.path)
+        ):
             continue
         ignored = loss.action in {"provider_default", "forward_unhonoured"}
         losses.add((loss.path, "unhonoured" if ignored else name))
-    return tuple(sorted(losses))
+    return frozenset(losses)
 
 
 @dataclass(frozen=True)
@@ -4032,6 +4060,16 @@ class CompiledEngine:
                     if not deployment.get("_custom")
                 ),
             )
+        # A custom Messages model declares no replay, but takes back the thinking it was labelled
+        # as the origin of.
+        replay_caps = (
+            caps | _SIGNED_REPLAY_CAPABILITIES
+            if native_messages
+            and deployment.get("_custom")
+            and group["clientDialectId"] == deployment["operation"]["providerDialectId"] == MESSAGES
+            and any(thinking_label(item) for item in items(request))
+            else caps
+        )
         request, losses = project_request(
             request,
             deployment,
@@ -4051,6 +4089,7 @@ class CompiledEngine:
             if native_messages and not deployment.get("_custom")
             else frozenset(),
             native_controls=native_controls,
+            history_capabilities=replay_caps,
         )
         tool_limit = deployment["operation"].get("maxToolDefinitions")
         if tool_limit is not None and len(request.get("tools") or []) > tool_limit:
@@ -4062,8 +4101,17 @@ class CompiledEngine:
                 ],
                 "request",
             )
+        dialect = deployment["operation"]["providerDialectId"]
         required = required_input_capabilities(
-            request, group["clientDialectId"], deployment["operation"]["providerDialectId"]
+            request,
+            group["clientDialectId"],
+            dialect,
+            codec_takes_marks=codec_takes_cache_marks(
+                request,
+                dialect,
+                own_wire["fidelityAdmission"].get("degradationDecisions", []),
+                policy,
+            ),
         )
         # A member without streaming cannot reach reasoning replay. Keep
         # the delivery issue alongside the other unmet input requirements.
@@ -4074,18 +4122,7 @@ class CompiledEngine:
                 request,
                 deployment["operation"]["providerDialectId"],
                 group["groupId"],
-                caps | _SIGNED_REPLAY_CAPABILITIES
-                if native_messages
-                and deployment.get("_custom")
-                and group["clientDialectId"]
-                == deployment["operation"]["providerDialectId"]
-                == MESSAGES
-                and any(
-                    thinking_label(cast(Json, item))
-                    for item in request.get("input", [])
-                    if isinstance(item, dict)
-                )
-                else caps,
+                replay_caps,
             )
             admit_provider_state(
                 request,
@@ -4202,8 +4239,13 @@ class CompiledEngine:
         reasoning = request.get("reasoning")
         if (
             is_object(reasoning)
-            and any(key != "display" for key in reasoning)
             and "reasoning.control" not in caps
+            and any(
+                value is not None
+                and key != "display"
+                and (key != "extensions" or _sets_reasoning(value))
+                for key, value in reasoning.items()
+            )
         ):
             issues.append(
                 FidelityIssue(
@@ -4219,6 +4261,8 @@ class CompiledEngine:
         if len(losses) > 1:
             losses.sort(key=lambda loss: loss.path == "$.publicDialect.anthropicToolDeferral")
         if issues:
+            # Strict names the custom tool it can't send before anything the tool carries.
+            admit_losses([loss for loss in losses if loss.feature == "custom tool"], policy)
             raise namespaces.caller_position(FidelityError(issues, "request"), request.get("tools"))
         if group["clientDialectId"] == RESPONSES:
             admit_namespaced_responses_tools(
@@ -4922,13 +4966,20 @@ class CompiledEngine:
         # A call resuming a continuation lease is a follow-up even when its own items say not.
         follow_up = follow_up or bool(lookup["keys"])
         leases = await self._leases.resolve(lookup)
-        if request["model"] in self._hosted_model_groups and lookup["keys"]:
-            held = {
-                key["callId"]
-                for lease in leases
-                for key in lease["keys"]
-                if key["type"] == "tool_call"
+        held = {
+            key["callId"] for lease in leases for key in lease["keys"] if key["type"] == "tool_call"
+        }
+        if held:
+            called = {
+                item["callId"]
+                for item in items(request)
+                if item["type"] in {"function_call", "custom_tool_call"}
             }
+            if any(key["callId"] not in held | called for key in lookup["keys"]):
+                raise GatewayError(
+                    "UnsupportedRequest", "a tool result answers no call in this conversation"
+                )
+        if request["model"] in self._hosted_model_groups and lookup["keys"]:
             missing = any(key["callId"] not in held for key in lookup["keys"])
             targets = [self._deployments[key] for group in groups for key in group["deploymentIds"]]
             keyless_domains = self.facts["anthropic"]["keylessThinkingDomains"]
@@ -5349,7 +5400,7 @@ class CompiledEngine:
         *,
         chat_lane: bool,
         stream: bool,
-        fixed_degradations: tuple[tuple[str, str], ...] | None = None,
+        fixed_degradations: frozenset[tuple[str, str]] | None = None,
     ) -> _PreparedAttempt:
         if (
             not deployment.get("_countTokens")
@@ -5397,9 +5448,10 @@ class CompiledEngine:
                 if loss.path != "$.tools"
                 or loss.code != "provider.degradation.hosted_web_search_translated"
             ]
-        if deployment["operation"]["providerDialectId"] == MESSAGES and translates_search(
-            decision.degradations, include_history=True
-        ):
+        rebuilt = translates_search(decision.degradations, include_history=True) or any(
+            loss.source == HISTORY_AS_TEXT for loss in decision.degradations
+        )
+        if rebuilt and deployment["operation"]["providerDialectId"] == MESSAGES:
             admit_messages_rewrite(value)
         native_fallback = await self._native_fallback(value, request, deployment, group)
         if native_fallback is not None and decision.degradations:
@@ -5485,7 +5537,7 @@ class CompiledEngine:
         # It is compared on the final projection, before any caller hook sees it.
         if (
             fixed_degradations is not None
-            and _degradation_set(decision.degradations) != fixed_degradations
+            and not _degradation_set(decision.degradations) <= fixed_degradations
         ):
             raise _UnstableDegradationReport
         decision = report_reasoning(
@@ -5528,7 +5580,7 @@ class CompiledEngine:
         )
         native_body = (
             None
-            if translates_search(decision.degradations, include_history=True)
+            if rebuilt
             else native_messages_body(
                 value,
                 admitted,
@@ -5544,6 +5596,9 @@ class CompiledEngine:
                         for loss in decision.degradations
                     )
                     else None
+                ),
+                unsigned_calls=any(
+                    loss.target == CALLS_WITHOUT_SIGNATURE for loss in decision.degradations
                 ),
             )
         )
@@ -6335,8 +6390,8 @@ class CompiledEngine:
         )
         refused_storage = False
         # The first admitted attempt fixes the degradations the caller is told about; a retry or
-        # fallback goes only to a member that reports exactly the same set.
-        degradation_set: tuple[tuple[str, str], ...] | None = None
+        # fallback goes only to a member that would lose nothing else.
+        degradation_set: frozenset[tuple[str, str]] | None = None
         try:
             candidates = await self._candidates(
                 request,
@@ -7365,7 +7420,7 @@ class CompiledEngine:
             return {
                 **request,
                 "_customToolNames": (
-                    set(request.get("_customToolNames", set())) | xai_custom_tool_names(request)
+                    set(request.get("_customToolNames", set())) | custom_tool_names(request)
                 ),
             }
         return request

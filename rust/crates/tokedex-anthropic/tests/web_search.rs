@@ -193,12 +193,10 @@ impl Client {
     }
 }
 
-/// A strict stream is refused, as in TypeScript.
 fn runs() -> impl Iterator<Item = (FidelityPolicy, bool)> {
     POLICIES
         .into_iter()
         .flat_map(|policy| [(policy, false), (policy, true)])
-        .filter(|run| *run != (FidelityPolicy::Strict, true))
 }
 
 #[tokio::test]
@@ -313,10 +311,6 @@ async fn refuses_by_name_what_claudes_search_has_no_control_for() {
     }
     let search = json!([{"type":"web_search"}]);
     let strict = FidelityPolicy::Strict;
-    assert_eq!(
-        client.ask(json!({"tools":search}), strict, true).await,
-        Err(vec!["$.tools[0]".to_owned()])
-    );
     assert_eq!(
         client
             .ask(

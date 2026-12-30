@@ -57,6 +57,8 @@ Give each computer you run an agent on its own key. Observability and the spend 
 
 All coding agents use [best effort by default](/gateway/models#check-feature-support). Omitting `x-tokedex-fidelity-policy` has the same effect as sending `best_effort`. To require `strict`, set that header in your agent’s configuration. The Mirror and Cursor setups cannot send it. Check the applied policy and changes in `x-tokedex-fidelity-policy` and `x-tokedex-fidelity-v1` on the response.
 
+If your agent relies on a JSON schema, use `strict` and allow a provider that enforces it. If a provider pin leaves no such option, remove the pin or choose another model.
+
 - **Keep the requested behaviour.** Set the header to `strict`. If you get a `422`, choose a model that supports the feature or change the specific client setting you can do without. For example, if Codex requests an unsupported reasoning summary, set `model_reasoning_summary = "none"` to continue without summaries.
 - **Accept an approximation.** Use `best_effort` only if the change is acceptable. For example, [cached search can become a live query](#choose-web-search-for-codex). A model that cannot translate the request can still refuse it.
 
@@ -64,7 +66,7 @@ For **Codex**, edit the `http_headers` entry under `[model_providers.tokedex]` i
 
 For **Claude Code**, edit the header in `ANTHROPIC_CUSTOM_HEADERS` for the CLI or `inferenceCustomHeaders` for the desktop app. Check the setting again when you copy a new setup.
 
-If Claude Code sends an Anthropic beta header, `strict` rules out Qwen4 35B A3B on CoreWeave and GLM-5.4 on Amazon Bedrock, Mistral, Nebius and Multiverse Computing. Choose a provider that accepts the header if you need the beta feature. With `best_effort`, the gateway can omit the header, cache controls and request metadata. Check the fidelity report for the changes.
+If Claude Code sends an Anthropic beta header, `strict` rules out Qwen4 35B A3B on CoreWeave and `z-ai/glm-5.4` on Amazon Bedrock, Bitdeer, DeepInfra, Mistral, Multiverse Computing, Nebius, Parasail and Wafer. Choose a provider that accepts the header if you need the beta feature. With `best_effort`, the gateway can omit the header, cache controls and request metadata. Check the fidelity report for the changes.
 
 For **Stirrup**, add `"x-tokedex-fidelity-policy": "strict"` to `extra_headers` in `tokedex_client.py`. Keep the other headers.
 
@@ -83,6 +85,7 @@ Start a new session and test the feature you need. A successful shell command ch
 - **401.** `ANTHROPIC_AUTH_TOKEN` must hold your API key and `ANTHROPIC_API_KEY` must be empty, in your shell and any saved environment. In the CLI, `/status` shows the gateway as the base URL.
 - **422 "the reasoning control $.reasoning.budgetTokens is not supported by this model".** Use the hyphenated model ID, such as `anthropic/claude-opus-4-7` rather than `anthropic/claude-opus-4.7`. Claude Code recognizes Claude Opus 4.6, 4.7 and 4.8 and Sonnet 4.6 only by their hyphenated names. With the dotted ID it sends a manual thinking budget, which these models refuse.
 - **The desktop app rejects the model.** Choose a Claude model under **Model**. Auto mode also needs a classifier model that the profile lists and the key can call.
+- **`z-ai/glm-5.4` returns `422` when pinned to Novita.** Check the [combination of thinking budget and effort](/sdk/translation#fields-with-no-equivalent). Remove the pin to let the gateway try another compatible provider.
 - **You want your Claude account back.** Sign out of third-party inference, choose **Sign in with Claude.ai** and relaunch.
 
 ### Claude Code compaction on OpenAI models
@@ -103,7 +106,16 @@ Codex can declare web search even when you only ask it to write code. The dashbo
 
 For Qwen4 35B A3B on Alibaba, the default policy allows translated search. Both `web_search = "live"` and `web_search = "cached"` can send public queries and incur search fees. If you need `strict`, choose a model with native support for your search mode or set `web_search = "disabled"`. Disabling thinking alone leaves search enabled.
 
-To keep Codex on Qwen4 35B A3B on CoreWeave or GLM-5.4 on Amazon Bedrock, Mistral, Nebius or Multiverse Computing, set `web_search = "disabled"`. These providers serve those models without hosted search. Check the provider in [Request details](/gateway/requests-and-sessions#request-details) after a tool call.
+Set `web_search = "disabled"` for these models and providers because they lack hosted search in Tokedex.
+
+- Nemotron 3.5 Super VL on Baseten, Bitdeer or Crusoe
+- MiniMax M3.1 Flash on DigitalOcean
+- Inkling 2 Small on Nebius
+- Quasar 1.2 358B on Multiverse Computing
+- Qwen4 35B A3B on CoreWeave
+- `z-ai/glm-5.4` on Amazon Bedrock, Bitdeer, DeepInfra, Mistral, Multiverse Computing, Nebius, Parasail or Wafer
+
+Check the provider in [Request details](/gateway/requests-and-sessions#request-details) after a tool call.
 
 The setup prompt, CLI and desktop instructions use your choice. In the shared `config.toml`, put `web_search` before the first table heading. Check any active profile for an older override. Keep intentional settings and remove an old workaround only if you want to restore search.
 

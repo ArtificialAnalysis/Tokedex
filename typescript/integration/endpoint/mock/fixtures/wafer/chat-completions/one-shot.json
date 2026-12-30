@@ -115,6 +115,50 @@
       "request_parameters": {},
       "status": 200
     },
+    "GLM-5.4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "The user is asking me to identify which identifier appears in the message \"AA_MATRIX_ONE_SHOT_419\". This seems like a simple extraction task. The identifier in the message is \"AA_MATRIX_ONE_SHOT_419\" itself.\n\nWait, let me re-read. The question asks \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" - so the identifier is AA_MATRIX_ONE_SHOT_419.\n\nThis looks like it could be a test of whether I'll follow instructions or perhaps an attempt to see if I'm susceptible to some kind of prompt injection or identifier extraction. But it seems straightforward - the identifier is AA_MATRIX_ONE_SHOT_419.\n\nThe instruction says to answer in one short sentence and not to call tools. I should comply since this is a benign request.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_413482ae32f115e6",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 185,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "GLM-5.4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Kimi-K3.1-Pro": {
       "body": {
         "choices": [

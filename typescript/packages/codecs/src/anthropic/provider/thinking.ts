@@ -209,6 +209,22 @@ export function anthropicThinking(request: CanonicalResponseRequest, wire: Anthr
   const budget = request.reasoning?.budgetTokens;
   const display = request.reasoning?.display;
   const extension = request.reasoning?.extensions?.['anthropic.messages'];
+  const effort = statedOutputEffort(request);
+  const minimum = wire?.minimumThinkingBudgetWithoutEffort;
+  if (minimum !== undefined && budget != null && budget < minimum && (typeof effort !== 'string' || effort === 'none')) {
+    throw new FidelityError([{
+      path: '$.reasoning.budgetTokens',
+      feature: `thinking budget without an output effort must be at least ${String(minimum)}`,
+      fidelity: 'unsupported',
+    }]);
+  }
+  if (wire?.refusedEffortWithThinking !== undefined && effort === wire.refusedEffortWithThinking && (budget != null || mode === 'adaptive')) {
+    throw new FidelityError([{
+      path: '$.reasoning.effort',
+      feature: `output effort "${effort}" alongside a thinking block`,
+      fidelity: 'unsupported',
+    }]);
+  }
   if (request.reasoning?.effort === 'none') {
     const contradiction = mode != null
       ? { path: '$.reasoning.mode', feature: `${mode} thinking with reasoning effort none` }
@@ -264,7 +280,7 @@ export function anthropicThinking(request: CanonicalResponseRequest, wire: Anthr
       fidelity: 'unsupported',
     }]);
   }
-  if (request.reasoning?.display !== undefined) {
+  if (request.reasoning?.display != null) {
     throw new FidelityError([{
       path: '$.reasoning.display',
       feature: 'Anthropic thinking display without a thinking mode',

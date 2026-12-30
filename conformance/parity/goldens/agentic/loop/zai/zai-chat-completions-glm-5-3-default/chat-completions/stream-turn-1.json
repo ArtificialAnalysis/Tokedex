@@ -430,7 +430,8 @@
                         "id": "call_ed7039782a014bfca0932b0a",
                         "type": "function",
                         "function": {
-                          "name": "lookup"
+                          "name": "lookup",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -480,7 +481,8 @@
                         "id": "call_a426df12e43148d7994efb0a",
                         "type": "function",
                         "function": {
-                          "name": "lookup"
+                          "name": "lookup",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -930,6 +932,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "lookup"
                   },
                   "id": "call_ed7039782a014bfca0932b0a",
@@ -976,6 +979,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "lookup"
                   },
                   "id": "call_a426df12e43148d7994efb0a",

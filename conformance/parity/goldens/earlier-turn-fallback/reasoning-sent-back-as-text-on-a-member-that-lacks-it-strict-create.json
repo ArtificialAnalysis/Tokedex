@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "earlier-turn-fallback/reasoning-sent-back-as-text-on-a-member-that-lacks-it-strict-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "alibaba",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "qwen/qwen4-35b-a3b",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Think."
+            },
+            {
+              "role": "assistant",
+              "content": "Thought.",
+              "reasoning_content": "A first thought."
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_not_served",
+            "message": "None of the requested providers (alibaba) can serve this request. Providers that can serve it here: coreweave.",
+            "type": "invalid_request_error",
+            "param": "x-tokedex-provider",
+            "providers": [
+              "coreweave"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "message": "None of the requested providers (alibaba) can serve this request. Providers that can serve it here: coreweave.",
+      "type": "invalid_request_error",
+      "param": "x-tokedex-provider",
+      "providers": [
+        "coreweave"
+      ]
+    }
+  },
+  "caseDigest": "03036f9aeeb8e57b9725f4dfe450a66a0a2fb4c7e59477b57478c8ba1730f6b3"
+}

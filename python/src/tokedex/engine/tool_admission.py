@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, NoReturn
 
-from tokedex.codecs.request_issues import located_items, names_caller
+from tokedex.codecs.request_issues import located_items
 from tokedex.core._internal.json import array_value, is_array, is_object
 from tokedex.core.ir import FidelityError, FidelityIssue
 
@@ -27,6 +27,11 @@ def _closed(value: Json, fields: set[str], path: str) -> None:
             _refuse(path + "." + key, "unqualified custom tool control")
 
 
+#: What a tool, a call or a part may carry besides. Whether the target takes either is its codec's
+#: to judge.
+_JUDGED = {"promptCacheBreakpoint", "extensions"}
+
+
 def _definition(value: Any, path: str, depth: int) -> None:
     if depth >= 8:
         _refuse(path, "nested tool declaration exceeds the compiled depth limit")
@@ -40,7 +45,7 @@ def _definition(value: Any, path: str, depth: int) -> None:
             if kind == "function"
             else {"format"}
         )
-        _closed(tool, {"type", "name", "description"} | fields, path)
+        _closed(tool, {"type", "name", "description"} | fields | _JUDGED, path)
         if not isinstance(tool.get("name"), str):
             _refuse(
                 path,
@@ -111,7 +116,7 @@ def _output_part(value: Any, path: str, *, responses_target: bool = True) -> Non
     if not isinstance(kind, str):
         _refuse(path, "unsupported custom tool output part")
     if kind == "input_text":
-        _closed(part, {"type", "text"}, path)
+        _closed(part, {"type", "text"} | _JUDGED, path)
         if isinstance(part.get("text"), str):
             return
     elif kind in {"input_image", "input_file", "input_audio"}:
@@ -124,7 +129,8 @@ def _output_part(value: Any, path: str, *, responses_target: bool = True) -> Non
                 else {"filename", "detail"}
                 if kind == "input_file"
                 else {"detail"}
-            ),
+            )
+            | _JUDGED,
             path,
         )
         source = _record(part.get("source"), path + ".source")
@@ -184,10 +190,9 @@ def admit_custom_responses_tools(
         kind = item["type"]
         if kind not in {"custom_tool_call", "custom_tool_call_output"}:
             continue
-        fields = {"type", "id", "idSource", "callId", "status"}
-        # Each Responses host is judged by whether it takes the field; no other API has one.
-        if responses_target or not names_caller(item):
-            fields.add("caller")
+        # Whether the target takes `caller`, a result's `name` or an unknown field is its codec's
+        # to judge.
+        fields = {"type", "id", "idSource", "callId", "status", "caller"} | _JUDGED
         if kind == "custom_tool_call":
             fields |= {"assistantMessageId", "callIdSource", "name", "namespace", "input"}
             _closed(item, fields, path)
@@ -206,7 +211,7 @@ def admit_custom_responses_tools(
             ):
                 _refuse(path, "invalid custom tool call replay")
             continue
-        _closed(item, fields | {"output", "createdBy"}, path)
+        _closed(item, fields | {"output", "name", "createdBy"}, path)
         output = item.get("output")
         if not isinstance(item.get("callId"), str) or not (
             isinstance(output, str) or is_array(output)
@@ -279,11 +284,17 @@ def admit_namespaced_responses_tools(request: Json, *, same_native: bool) -> Non
         }:
             fields = {"type", "id", "idSource", "callId", "name", "namespace", "status", "caller"}
             fields |= (
-                {"output", "createdBy"}
+                {"output", "createdBy", "extensions"}
                 if kind == "function_call_output"
-                else {"assistantMessageId", "callIdSource", "arguments", "argumentsMalformed"}
+                else {
+                    "assistantMessageId",
+                    "callIdSource",
+                    "arguments",
+                    "argumentsMalformed",
+                    "extensions",
+                }
                 if kind == "function_call"
-                else {"assistantMessageId", "callIdSource", "input"}
+                else {"assistantMessageId", "callIdSource", "input"} | _JUDGED
             )
             _closed(item, fields, path)
             if not isinstance(item.get("callId"), str):

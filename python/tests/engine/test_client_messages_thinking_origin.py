@@ -534,8 +534,15 @@ async def test_public_assistant_replay_checks_supplied_convenience_fields(
                 None,
             )
             assert len(sent) == 1
-            assert sent[0]["messages"][0]["content"][0]["signature"] == signature
-            assert sent[0]["messages"][0]["content"][2]["input"] == {"a": 1, "b": 2}
+            *thinking, text, tool = sent[0]["messages"][0]["content"]
+            # A member that doesn't replay signed thinking is sent the turn without it.
+            replays = any(
+                deployment["deploymentId"] == member["deploymentId"]
+                for _, member in SIGNED_INVENTORY
+            )
+            assert [part["signature"] for part in thinking] == ([signature] if replays else [])
+            assert text == {"type": "text", "text": "ready"}
+            assert tool["input"] == {"a": 1, "b": 2}
             for field, value in [
                 ("reasoning", "different thought"),
                 ("reasoning", ""),
@@ -668,7 +675,7 @@ async def test_public_assistant_replay_checks_supplied_convenience_fields(
             ).chat(
                 ChatRequest.model_validate({"model": "fixture-replay", "messages": [large]}), None
             )
-            assert sent[-1]["messages"][0]["content"][2]["input"] == arguments
+            assert sent[-1]["messages"][0]["content"][-1]["input"] == arguments
             count = len(sent)
             for changed in [
                 {**arguments, "integer": 2**53 + 1},

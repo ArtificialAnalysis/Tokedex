@@ -7,7 +7,7 @@ import httpx2
 import pytest
 
 from tokedex.core.errors import ConfigurationError, ProviderError
-from tokedex.core.ir import CanonicalResponseRequest, FidelityError
+from tokedex.core.ir import CanonicalResponseRequest
 from tokedex.core.provider import CancelToken, RequestContext, RespondFn, ResponseStreamFn
 from tokedex.providers.openai import openai
 
@@ -60,12 +60,6 @@ async def test_openai_cache_scope(
             assert affinity is None or isinstance(affinity, str)
             return affinity
 
-        if api == "responses" and source != "canonical":
-            # Raw cache extensions are already forbidden on this encoder.
-            with pytest.raises(FidelityError):
-                await send("fixture-owner-one")
-            assert not bodies
-            return
         first = await send("fixture-owner-one")
         assert isinstance(first, str) and len(first) == 64 and first != key
         assert await send("fixture-owner-one") == first

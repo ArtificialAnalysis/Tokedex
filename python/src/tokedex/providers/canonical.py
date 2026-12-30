@@ -32,7 +32,8 @@ from tokedex.codecs.canonical import (
     refuse,
     to_chat,
 )
-from tokedex.codecs.custom_tools import xai_custom_tool_names
+from tokedex.codecs.custom_tools import custom_tool_names
+from tokedex.codecs.hosted_search import reads_search
 from tokedex.codecs.shared.errors import (
     classify_protocol_http_status,
     google_credential_fault,
@@ -92,7 +93,7 @@ from tokedex.providers.aws_event_stream import (
     converse_records,
 )
 from tokedex.providers.error_body import bounded_failure
-from tokedex.providers.request_analysis import RequestAnalysis
+from tokedex.providers.request_analysis import MessagesWire, RequestAnalysis
 
 # How a streamed body is framed: server-sent events, or AWS event-stream (Bedrock InvokeModel).
 StreamFraming = Literal["sse", "aws-event-stream", "converse"]
@@ -108,9 +109,10 @@ class _PreparedRequest:
     body: Json
     cache_headers: dict[str, str]
     sensitive: list[str]
+    reads_search: bool = False
 
 
-def _call_fidelity(request: CanonicalResponseRequest, ctx: RequestContext) -> FidelityPolicy:
+def call_fidelity(request: CanonicalResponseRequest, ctx: RequestContext) -> FidelityPolicy:
     return (
         ctx.fidelity.policy
         if isinstance(ctx.fidelity, FidelityDecision)
@@ -949,7 +951,7 @@ class CanonicalClient:
         model_path_segments: list[str] | None = None,
         authorize: Callable[[Json, RequestContext], Any] | None = None,
         max_output_tokens: int | None = None,
-        messages_wire: Mapping[str, str] | Callable[[str], Mapping[str, str]] | None = None,
+        messages_wire: MessagesWire | Callable[[str], MessagesWire] | None = None,
         metadata_namespace: str | None = None,
         declared_capabilities: tuple[ProviderCapability, ...] = (),
         fetch_document: httpx2.AsyncBaseTransport | None = None,
@@ -1138,7 +1140,7 @@ class CanonicalClient:
             self._analysis.prepare(
                 with_fetched_document_placeholders(prepared),
                 stream=stream,
-                fidelity=_call_fidelity(request, ctx),
+                fidelity=call_fidelity(request, ctx),
                 flat_chat=flat_chat,
             )
             prepared = await prepare_document_parts(
@@ -1149,7 +1151,7 @@ class CanonicalClient:
             stream=stream,
             prompt_cache_placement=ctx.prompt_cache_placement,
             flat_chat=flat_chat,
-            fidelity=_call_fidelity(request, ctx),
+            fidelity=call_fidelity(request, ctx),
         )
         sensitive = list(self._headers.values())
         body = _resolve_sensitive(body, ctx, sensitive)
@@ -1161,7 +1163,13 @@ class CanonicalClient:
             ctx.prompt_cache_scope
             or ("xai" if self.name == "xai" and self.dialect == "openai.responses" else None),
         )
-        return _PreparedRequest(prepared, body, cache_headers, sensitive)
+        return _PreparedRequest(
+            prepared,
+            body,
+            cache_headers,
+            sensitive,
+            reads_search(prepared, self.dialect, call_fidelity(request, ctx)),
+        )
 
     async def invoke(
         self, request: CanonicalResponseRequest, ctx: RequestContext, *, flat_chat: bool = False
@@ -1207,10 +1215,9 @@ class CanonicalClient:
                     self.dialect,
                     self.name,
                     request.model,
-                    custom_names=xai_custom_tool_names(native.request)
-                    if self.name == "xai" and self.dialect == "openai.responses"
-                    else None,
+                    custom_names=custom_tool_names(native.request),
                     chat_host=self._analysis.chat_host,
+                    translate_search=native.reads_search,
                 )
                 if self.name == "xai":
                     decoded = decoded.model_copy(
@@ -1246,7 +1253,7 @@ class CanonicalClient:
         body, _ = self._analysis.prepare(
             prepared,
             prompt_cache_placement=ctx.prompt_cache_placement,
-            fidelity=_call_fidelity(request, ctx),
+            fidelity=call_fidelity(request, ctx),
         )
         if self.dialect == MESSAGES:
             allowed = {"model", "messages", "system", "tools", "tool_choice", "thinking"}
@@ -1306,10 +1313,9 @@ class CanonicalClient:
             expected_candidates=int(native.request["candidateCount"])
             if native.request.get("candidateCount") is not None
             else None,
-            custom_names=xai_custom_tool_names(native.request)
-            if self.name == "xai" and self.dialect == "openai.responses"
-            else None,
+            custom_names=custom_tool_names(native.request),
             chat_host=self._analysis.chat_host,
+            translate_search=native.reads_search,
         )
         url = self._url(request.model, True)
         async with closing_stream(

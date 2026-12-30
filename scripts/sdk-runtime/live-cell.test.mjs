@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { generateKeyPairSync } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { onTestFinished, test } from 'vitest';
-import { REPLAY_TIME_MS, agenticCells, budgetCells, fixtureCredentials, liveDispatchAuthority, orderedCells, orderedDispatch, schemaCells, orderedQualificationAuthority, pinnedQualificationAuthority, qualificationAuthority, singletonQualificationAuthority } from './authority.mjs';
+import { REPLAY_TIME_MS, agenticCells, budgetCells, fixtureCredentials, liveDispatchAuthority, orderedCells, orderedDispatch, pinnedCells, schemaCells, orderedQualificationAuthority, pinnedQualificationAuthority, qualificationAuthority, singletonQualificationAuthority } from './authority.mjs';
 import { agentDelivered, agentFixtures, agentKeys, agentPrompt, agentRequest, agentValues } from './live-agent.mjs';
 import { retryAfterMs, retryInfoMs } from './consumer-runner.mjs';
 import { nativeFixture } from './fixtures.mjs';
@@ -25,8 +26,10 @@ const credentials = fixtureCredentials(authority, 'fixture-key');
 const replayed = (text) => (job) => [nativeFixture(job.cell, job.operation === 'stream', text)];
 const context = (cell, overrides = {}) => ({
   authority: singletonQualificationAuthority(authority, cell), credentials, environment: process.env,
-  timeoutMs: 60_000, maxOutputTokens: 64, retryDelayMs: 0, consume, consumeGateway, ...overrides,
+  timeoutMs: 60_000, maxOutputTokens: cell.scenario === 'thinking-budget' ? 8192 : 64, retryDelayMs: 0, consume, consumeGateway, ...overrides,
 });
+
+const chatBody = (cell) => ({ messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId, max_completion_tokens: 64 });
 
 // A buffered provider exchange for stand-in consumers. A test can return a
 // different client result to exercise loss or corruption in the integration.
@@ -51,17 +54,27 @@ test('every API format passes through every SDK and the gateway, buffered and st
   }
 });
 
-test('a JSON schema cell passes on a prose answer and fails as a stale fact when the host honours the schema', async () => {
+test('an unenforced schema requires disclosure and accepts either a match or prose on the first call', async () => {
   onTestFinished(closeConsumers);
-  const schema = schemaCells(authority, cells);
-  const cell = schema.find((candidate) => candidate.dialect === 'anthropic.messages' && !candidate.schemaHonoured);
-  assert.ok(cell, 'a Messages deployment whose route binds a JSON schema only with a loss');
-  for (const [answer, disposition] of [[ANSWER, 'passed'], ['{"greeting":"Hello."}', 'stale-fact']]) {
-    const job = { id: cellId('typescript', 'create', cell.key), surface: 'typescript', operation: 'create', cell };
-    const record = await runLiveCell(job, context(cell, { recorded: replayed(answer) }));
-    assert.equal(record.disposition, disposition, JSON.stringify(record.error));
-    assert.equal(record.attempts.length, disposition === 'passed' ? 1 : 3, 'only a reply that disagrees is asked for again');
-    if (disposition === 'stale-fact') assert.match(describeOutcome(record), /^stale-fact: .* on 3 of 3 calls: review the fact/u);
+  for (const dialect of ['anthropic.messages', 'openai.chat-completions']) {
+    const job = schemaJob(false, dialect);
+    assert.equal(nativeRequest(job.cell, 'create', 64).messages[0].content, 'Reply with just the plain text word hello. Do not use JSON.');
+    for (const [answer, observed] of [[ANSWER, 'outside'], [IN_SCHEMA, 'matched']]) {
+      const record = await runLiveCell(job, context(job.cell, { recorded: answers(answer, ANSWER) }));
+      assert.deepEqual([record.disposition, record.attempts.length], ['passed', 1], describeOutcome(record));
+      const { liveTransport, ...outcome } = liveOutcome(record);
+      assert.equal(liveTransport[0].complete, true);
+      assert.deepEqual(outcome, {
+        liveIntegration: 'passed', liveCapability: { control: 'json-schema', guaranteed: false, observations: [observed] },
+      });
+    }
+    const damaged = await runLiveCell(job, context(job.cell, { recorded: answers(IN_SCHEMA),
+      ...observedConsumers((output) => { output.decisions = []; }) }));
+    assert.equal(damaged.disposition, 'qualification-failure', describeOutcome(damaged));
+    assert.equal(liveOutcome(damaged).liveIntegration, undefined);
+    const mislabeled = await runLiveCell(job, context(job.cell, { recorded: answers(IN_SCHEMA),
+      ...observedConsumers((output) => { output.decisions.at(-1).fidelity = 'native'; }) }));
+    assert.equal(mislabeled.disposition, 'qualification-failure', describeOutcome(mislabeled));
   }
 });
 
@@ -74,7 +87,83 @@ test('a JSON schema cell on a host recorded as honouring it passes on a schema a
     const record = await runLiveCell(job, context(cell, { recorded: replayed(answer) }));
     assert.equal(record.disposition, disposition, JSON.stringify(record.error));
     assert.equal(record.attempts.length, disposition === 'passed' ? 1 : 3, 'only a reply that disagrees is asked for again');
+    const meta = liveOutcome(record);
+    assert.equal(meta.liveIntegration, 'passed');
+    assert.deepEqual(meta.liveCapability, { control: 'json-schema', guaranteed: true,
+      observations: disposition === 'passed' ? ['matched'] : ['outside', 'outside', 'outside'] });
     if (disposition === 'stale-fact') assert.match(describeOutcome(record), /^stale-fact: .* on 3 of 3 calls: review the fact/u);
+  }
+});
+
+test('an advertised schema or budget still requires a fidelity report on every surface', async () => {
+  onTestFinished(closeConsumers);
+  const budget = budgetCells(cells).find((cell) => cell.thinkingBudget === 'accepted');
+  assert.ok(budget);
+  for (const job of liveJobs([schemaJob(true).cell, budget])) {
+    const run = (inspect) => runLiveCell(job, context(job.cell, {
+      recorded: replayed(job.cell === budget ? '109' : IN_SCHEMA), ...observedConsumers(inspect),
+    }));
+    const intact = await run(() => {});
+    assert.equal(intact.disposition, 'passed', `${job.id}: ${describeOutcome(intact)}`);
+    const damaged = await run((output) => {
+      if (job.surface === 'gateway') delete output.fidelityReport;
+      else delete output.decisions;
+    });
+    assert.equal(damaged.disposition, 'qualification-failure', job.id);
+    assert.equal(liveOutcome(damaged).liveIntegration, undefined);
+    assert.equal(liveOutcome(damaged).liveCapability, undefined);
+  }
+});
+
+test('GenerateContent schema probes require the admitted policy for both strict-only and best-effort Groups', async () => {
+  onTestFinished(closeConsumers);
+  const schemas = schemaCells(authority, cells).filter((cell) => cell.dialect === 'google.generate-content' && cell.schemaHonoured);
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const account = JSON.stringify({ type: 'service_account', private_key_id: 'fixture-id', client_email: 'test@fixture.example',
+    private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
+  const token = { json: { access_token: 'fixture', expires_in: 3600, token_type: 'Bearer' } };
+  for (const expected of ['strict', 'best_effort']) {
+    const cell = schemas.find((candidate) => authority.deploymentGroups.some((group) => group.publicModelId === candidate.alias
+      && group.operations.some(({ fidelityAdmission }) => expected === 'strict'
+        ? fidelityAdmission.requestModes.join() === 'strict'
+        : fidelityAdmission.degradationDecisions.some((decision) => decision.degradationId === 'approximate-thinking-budget-as-level'))));
+    assert.ok(cell, `a GenerateContent Group serving ${expected} by default`);
+    const scoped = singletonQualificationAuthority(authority, cell);
+    const keys = fixtureCredentials(scoped, cell.tokenEndpoint ? account : 'fixture-key');
+    const fixtures = (stream) => [...(cell.tokenEndpoint ? [token] : []), nativeFixture(cell, stream, IN_SCHEMA)];
+    for (const job of liveJobs([cell])) {
+      const report = (output) => job.surface === 'gateway' ? output.fidelityReport : output.decisions.at(-1);
+      const probe = (inspect) => runLiveCell(job, { authority: scoped, credentials: keys, timeoutMs: 60_000, maxOutputTokens: 64,
+        recorded: () => fixtures(false), ...observedConsumers((output) => inspect(report(output))) });
+      const intact = await probe((decision) => assert.equal(decision?.policy, expected));
+      assert.equal(intact.disposition, 'passed', `${job.id}: ${describeOutcome(intact)}`);
+      const wrong = await probe((decision) => { decision.policy = expected === 'strict' ? 'best_effort' : 'strict'; });
+      assert.equal(wrong.disposition, 'qualification-failure', job.id);
+      assert.match(wrong.error.message, /the caller must receive the Group/u);
+      assert.equal(liveOutcome(wrong).liveIntegration, undefined);
+      // A real approximation distinguishes the default from strict even when both accept the original schema.
+      if (expected === 'strict') continue;
+      for (const fidelity of [undefined, 'best_effort', 'strict']) {
+        const input = nativeRequest(cell, 'stream', 4096);
+        input.generationConfig.thinkingConfig = { thinkingBudget: 1024 };
+        const command = { authority: scoped, credentials: keys, observeFidelity: true, operation: 'native.generate_content.stream',
+          input, fixtures: fixtures(true),
+          ...(fidelity && { fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } }) };
+        const output = job.surface === 'gateway' ? await consumeGateway(command) : await consume(job.surface, command);
+        if (fidelity === 'strict') {
+          assert.equal(output.ok, false, job.id);
+          assert.match(output.error.message, /reasoning|thinking/u);
+          assert.deepEqual(output.requests, [], job.id);
+          continue;
+        }
+        assert.equal(output.ok, true, `${job.id}: ${JSON.stringify(output.error)}`);
+        assert.deepEqual(output.requests.at(-1).body.generationConfig.thinkingConfig, { thinkingLevel: 'low' });
+        assert.equal(replyOutcome(cell.dialect, true, output.result).text, IN_SCHEMA);
+        assert.equal(report(output)?.policy, 'best_effort', job.id);
+        assert.deepEqual(report(output).degradations.map(({ code, source, target }) => ({ code, source, target })),
+          [{ code: 'provider.degradation.google.thinking_budget_as_level', source: '1024', target: 'low' }]);
+      }
+    }
   }
 });
 
@@ -84,15 +173,231 @@ test('a thinking budget cell fails as a stale fact when the thinking contradicts
   for (const honoured of [true, false]) {
     const cell = budgets.find((candidate) => (candidate.thinkingBudget === 'accepted') === honoured);
     assert.ok(cell, `a Messages deployment whose budget is ${honoured ? '' : 'not '}recorded as honoured`);
-    const [kept, past] = honoured ? ['passed', 'stale-fact'] : ['stale-fact', 'passed'];
+    const past = honoured ? 'stale-fact' : 'passed';
     // A long answer after bounded thinking still kept to the budget, and a model that thought briefly by itself shows nothing.
-    for (const [thinkingTokens, outputTokens, disposition, text = '109'] of [[1024, 4000, kept], [4000, 4096, past], [4096, 4096, past, ''], [300, 400, 'passed']]) {
+    for (const [thinkingTokens, outputTokens, disposition, text = '109'] of [[1024, 4000, 'passed'], [4000, 4096, past], [4096, 4096, honoured ? 'stale-fact' : 'provider-unavailable', ''], [300, 400, 'passed']]) {
       const job = { id: cellId('typescript', 'create', cell.key), surface: 'typescript', operation: 'create', cell };
       const fixture = nativeFixture(cell, false, text);
       fixture.json.usage = { ...fixture.json.usage, output_tokens: outputTokens, output_tokens_details: { thinking_tokens: thinkingTokens } };
       const record = await runLiveCell(job, context(cell, { recorded: () => [fixture] }));
       assert.equal(record.disposition, disposition, `honoured=${honoured} thinking=${thinkingTokens}: ${JSON.stringify(record.error)}`);
-      assert.equal(record.attempts.length, disposition === 'passed' ? 1 : 3, 'only thinking that disagrees is asked for again');
+      if (text === '') assert.equal(liveOutcome(record).liveIntegration, undefined, 'a count alone cannot verify reasoning delivery');
+      const count = disposition === 'stale-fact' ? 3 : 1;
+      assert.equal(record.attempts.length, count, 'only thinking that disagrees is asked for again');
+      const observation = thinkingTokens === 300 ? 'inconclusive' : thinkingTokens === 1024 ? 'within' : 'exceeded';
+      assert.deepEqual(liveOutcome(record).liveCapability, { control: 'thinking-budget', guaranteed: honoured, observations: Array(count).fill(observation) });
+    }
+  }
+});
+
+test('a Messages budget probe uses the standalone minimum and checks the corresponding thinking count', async () => {
+  onTestFinished(closeConsumers);
+  const cell = budgetCells(cells).find((candidate) => candidate.providerApiId === 'novita-messages');
+  assert.equal(cell?.thinkingBudget, 'ignored');
+  assert.equal(nativeRequest(cell, 'create', 6000).max_tokens, 6000);
+  assert.throws(() => nativeRequest(cell, 'create', 4096), /output limit above 4096/u);
+  const job = { id: cellId('typescript', 'create', cell.key), surface: 'typescript', operation: 'create', cell };
+  for (const [tokens, observation] of [[2048, 'within'], [8192, 'exceeded']]) {
+    const fixture = nativeFixture(cell, false, tokens === 8192 ? '' : '109');
+    fixture.json.usage = { input_tokens: 56, output_tokens: 8192, output_tokens_details: { thinking_tokens: tokens } };
+    if (tokens === 8192) {
+      fixture.json.content = [{ type: 'thinking', thinking: 'private', signature: 'fixture' }];
+      fixture.json.stop_reason = 'max_tokens';
+    }
+    const sent = [];
+    const result = await runLiveCell(job, context(cell, { maxOutputTokens: 8192, recorded: () => [fixture],
+      ...observedConsumers(({ requests }) => sent.push(requests[0].body)) }));
+    assert.equal(result.disposition, 'passed', describeOutcome(result));
+    assert.deepEqual(liveOutcome(result).liveCapability.observations, [observation]);
+    assert.equal(liveOutcome(result).liveReasoningExhausted, tokens === 8192 ? true : undefined);
+    assert.equal(sent.length, 1);
+    for (const damage of [
+      (output) => { output.decisions.at(-1).degradations[0].action = 'drop'; },
+      (output) => { delete output.result.usage.output_tokens_details; },
+    ]) {
+      const damaged = await runLiveCell(job, context(cell, { recorded: () => [fixture], ...observedConsumers(damage) }));
+      assert.equal(damaged.disposition, 'qualification-failure', describeOutcome(damaged));
+      assert.equal(liveOutcome(damaged).liveCapability, undefined);
+    }
+    for (const request of sent) {
+      assert.deepEqual(request.thinking, { type: 'enabled', budget_tokens: 2048 });
+      assert.equal(request.max_tokens, 8192);
+      assert.equal(request.output_config?.effort, undefined);
+    }
+  }
+});
+
+test('a Messages budget probe verifies the thinking blocks, limit and usage even without a thinking subtotal', async () => {
+  onTestFinished(closeConsumers);
+  const budgets = budgetCells(cells).filter((cell) => cell.thinkingBudget === 'ignored');
+  const signed = { type: 'thinking', thinking: 'private thought', signature: 'private signature' };
+  const opaque = { type: 'redacted_thinking', data: 'private data' };
+  const empty = { type: 'text', text: '' };
+  const usage = { input_tokens: 56, output_tokens: 4096 };
+  const counted = { ...usage, output_tokens_details: { thinking_tokens: 4096 } };
+  for (const [domain, content, counts] of [
+    ['alibaba.messages.conversation', [{ type: 'thinking', thinking: 'private thought' }, empty], usage],
+    ['zai.messages.conversation', [signed], usage],
+    ['minimax.messages.conversation', [signed], counted],
+    ['meta.messages.conversation', [opaque], counted],
+  ]) {
+    const cell = budgets.find((candidate) => candidate.continuationDomainId === domain && !candidate.minimumThinkingBudgetWithoutEffort);
+    assert.ok(cell, domain);
+    const fixture = nativeFixture(cell, false, '');
+    Object.assign(fixture.json, { content, usage: counts, stop_reason: 'max_tokens' });
+    for (const job of liveJobs([cell])) {
+      const run = (inspect) => runLiveCell(job, context(cell, { recorded: () => [fixture], ...observedConsumers(inspect) }));
+      const result = await run(() => {});
+      assert.equal(result.disposition, 'passed', `${job.id}: ${describeOutcome(result)}`);
+      const meta = liveOutcome(result);
+      assert.equal(meta.liveReasoningExhausted, true);
+      assert.equal(meta.liveIntegration, 'passed');
+      assert.deepEqual(meta.liveCapability, { control: 'thinking-budget', guaranteed: false, observations: ['exceeded'] });
+      const damaged = await run(({ result }) => {
+        const block = result.content[0];
+        if (block.type === 'redacted_thinking') block.data = 'changed';
+        else if (block.signature) block.signature = 'changed';
+        else block.thinking = 'changed';
+      });
+      assert.equal(damaged.disposition, 'qualification-failure', job.id);
+      assert.equal(liveOutcome(damaged).liveReasoningExhausted, undefined);
+      assert.doesNotMatch(JSON.stringify([result, damaged]), /private/u);
+    }
+  }
+  const guaranteed = budgetCells(cells).find((cell) => cell.thinkingBudget === 'accepted' && !cell.minimumThinkingBudgetWithoutEffort);
+  const [job] = liveJobs([guaranteed], { surfaces: ['typescript'] });
+  const fixture = nativeFixture(guaranteed, false, '');
+  Object.assign(fixture.json, { content: [signed], usage, stop_reason: 'max_tokens' });
+  const stale = await runLiveCell(job, context(guaranteed, { recorded: () => [fixture] }));
+  assert.equal(stale.disposition, 'stale-fact', describeOutcome(stale));
+  assert.equal(liveOutcome(stale).liveReasoningExhausted, true);
+  assert.deepEqual(liveOutcome(stale).liveCapability.observations, ['exceeded', 'exceeded', 'exceeded']);
+});
+
+test('every surface checks signed and redacted budget replies even beside visible text or an ambiguous cutoff', async () => {
+  onTestFinished(closeConsumers);
+  const budgets = budgetCells(cells).filter((cell) => cell.thinkingBudget === 'ignored' && !cell.minimumThinkingBudgetWithoutEffort);
+  const opaque = { type: 'redacted_thinking', data: 'private data' };
+  const signed = { type: 'thinking', thinking: 'private thought', signature: 'private signature' };
+  for (const [domain, block, text, stop_reason, output_tokens, thinking_tokens] of [
+    ['meta.messages.conversation', opaque, '109', 'end_turn', 1027, 1024],
+    ['zai.messages.conversation', signed, '10', 'max_tokens', 4096, 4094],
+    ['meta.messages.conversation', opaque, '', 'max_tokens', 4178, 4096],
+    ['zai.messages.conversation', signed, '', 'max_tokens', 4120, 4096],
+  ]) {
+    const cell = budgets.find((candidate) => candidate.continuationDomainId === domain);
+    assert.ok(cell, domain);
+    const fixture = nativeFixture(cell, false, text);
+    fixture.json.content = text ? [block, ...fixture.json.content] : [block];
+    fixture.json.stop_reason = stop_reason;
+    fixture.json.usage = { input_tokens: 54, output_tokens, output_tokens_details: { thinking_tokens } };
+    for (const job of liveJobs([cell])) {
+      const run = (inspect) => runLiveCell(job, context(cell, { recorded: () => [fixture], ...observedConsumers(inspect) }));
+      const intact = await run(() => {});
+      assert.equal(intact.disposition, text ? 'passed' : 'provider-unavailable', `${job.id}: ${describeOutcome(intact)}`);
+      const meta = liveOutcome(intact);
+      assert.equal(meta.liveIntegration, 'passed', job.id);
+      assert.equal(meta.liveReasoningExhausted, undefined);
+      assert.deepEqual(meta.liveCapability.observations, [thinking_tokens === 1024 ? 'within' : 'exceeded']);
+      if (!text) {
+        assert.equal(meta.liveOutcome, 'provider-unavailable');
+        assert.equal(meta.liveCapability.guaranteed, false);
+        assert.match(meta.liveReason, /more output tokens than requested/u);
+        assert.match(meta.liveReason, /thinking budget of 1024/u);
+        assert.ok(meta.liveReason.includes(`finish=max_tokens limit=4096 tokens(input=54 output=${output_tokens} total=? reasoning=4096) text=empty`));
+        assert.equal(intact.attempts.length, 1);
+        assert.doesNotMatch(JSON.stringify(meta), /private/u);
+        for (const damage of [
+          ({ result }) => { result.usage.output_tokens--; },
+          ({ result }) => { delete result.usage.output_tokens_details; },
+          ({ result }) => { result.stop_reason = 'end_turn'; },
+          ({ requests }) => { requests[0].body.thinking.budget_tokens++; },
+          (output) => { (output.fidelityReport ?? output.decisions.at(-1)).degradations = []; },
+        ]) {
+          const damaged = await run(damage);
+          assert.equal(damaged.disposition, 'qualification-failure', describeOutcome(damaged));
+          assert.equal(liveOutcome(damaged).liveIntegration, undefined);
+          assert.equal(liveOutcome(damaged).liveCapability, undefined);
+        }
+      }
+      const field = block.type === 'redacted_thinking' ? 'data' : 'signature';
+      for (const corrupt of [
+        (blocks) => { if (field === 'data') blocks.shift(); else delete blocks[0].signature; },
+        (blocks) => { blocks[0][field] = blocks[0][field].replace('private', 'changed'); },
+      ]) {
+        const damaged = await run(({ result }) => corrupt(result.content));
+        assert.equal(damaged.disposition, 'qualification-failure', job.id);
+        assert.equal(liveOutcome(damaged).liveCapability, undefined);
+        assert.equal(liveOutcome(damaged).liveIntegration, undefined);
+        assert.doesNotMatch(JSON.stringify(damaged), /private/u);
+      }
+    }
+  }
+});
+
+test('an incomplete or contradictory Messages budget reply cannot verify reasoning exhaustion', async () => {
+  onTestFinished(closeConsumers);
+  const cell = budgetCells(cells).find((candidate) => candidate.thinkingBudget === 'ignored' && !candidate.minimumThinkingBudgetWithoutEffort);
+  const [job] = liveJobs([cell], { surfaces: ['typescript'] });
+  const thought = { type: 'thinking', thinking: 'private thought' };
+  for (const [content, output_tokens, thinking_tokens, stop_reason = 'max_tokens'] of [
+    [[thought], 4096, 4095], [[thought], 4096, 0], [[thought], 4095], [[thought], 4096, undefined, 'end_turn'],
+    [[{ type: 'text', text: '' }], 4096, 4096], [[{ type: 'thinking', thinking: ' ' }], 4096],
+    [[{ type: 'redacted_thinking', data: 'private data' }], 4096],
+    [[{ type: 'redacted_thinking', data: 'private data' }], 4176],
+    [[{ type: 'redacted_thinking', data: 'private data' }], 4176, 0],
+    [[{ type: 'redacted_thinking', data: 'private data' }], 4176, 4095],
+    [[{ type: 'redacted_thinking', data: 'private data' }], 4176, 4096, 'end_turn'],
+    [[{ type: 'text', text: '' }], 4176, 4096],
+  ]) {
+    const fixture = nativeFixture(cell, false, '');
+    const usage = { input_tokens: 56, output_tokens, ...(thinking_tokens !== undefined && { output_tokens_details: { thinking_tokens } }) };
+    Object.assign(fixture.json, { content, usage, stop_reason });
+    const record = await runLiveCell(job, context(cell, { recorded: () => [fixture] }));
+    assert.equal(record.disposition, 'provider-unavailable', `${stop_reason} ${thinking_tokens}/${output_tokens} — ${describeOutcome(record)}`);
+    assert.equal(liveOutcome(record).liveReasoningExhausted, undefined);
+    assert.equal(liveOutcome(record).liveIntegration, undefined);
+  }
+  const fixture = nativeFixture(cell, false, '');
+  Object.assign(fixture.json, { content: [thought], stop_reason: 'max_tokens', usage: { input_tokens: 56, output_tokens: 4096 } });
+  for (const corrupt of [
+    (result) => { result.usage.output_tokens--; },
+    (result) => { result.usage.output_tokens_details = { thinking_tokens: 4096 }; },
+    (result) => { result.stop_reason = 'end_turn'; },
+    (result) => { result.content.push({ type: 'tool_use' }); },
+    (result) => { result.content.push({ type: 'redacted_thinking', data: ' ' }); },
+  ]) {
+    const record = await runLiveCell(job, context(cell, { recorded: () => [fixture], ...observedConsumers(({ result }) => corrupt(result)) }));
+    assert.equal(record.disposition, 'qualification-failure', describeOutcome(record));
+    assert.equal(liveOutcome(record).liveCapability, undefined);
+  }
+});
+
+test('a Messages pin checks the combination of budget and effort before dispatch on every surface', async () => {
+  onTestFinished(closeConsumers);
+  const pin = pinnedCells(authority, cells).find((cell) => cell.providerApiId === 'novita-messages' && cell.clientDialect === 'anthropic.messages');
+  assert.ok(pin);
+  const scoped = pinnedQualificationAuthority(authority, pin);
+  const enabled = (budget_tokens) => ({ type: 'enabled', budget_tokens });
+  const cases = [
+    [enabled(1024), undefined, false], [enabled(2047), undefined, false], [enabled(2048), undefined, true],
+    [enabled(1024), 'high', true], [enabled(2048), 'medium', false],
+    [{ type: 'adaptive' }, 'medium', false], [{ type: 'adaptive' }, 'high', true], [undefined, 'medium', true],
+  ];
+  for (const surface of SURFACES) for (const operation of ['create', 'stream']) for (const fidelity of [undefined, 'best_effort', 'strict']) {
+    for (const [thinking, effort, accepted] of cases) {
+      const input = { ...nativeRequest(pin, operation, 4096), ...(thinking && { thinking }), ...(effort && { output_config: { effort } }) };
+      const command = { authority: scoped, operation: 'native.messages.' + operation, credentials, providers: pin.pin.providers, input,
+        fixtures: [nativeFixture(pin, operation === 'stream', ANSWER)],
+        ...(fidelity && { fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } }) };
+      const output = surface === 'gateway' ? await consumeGateway(command) : await consume(surface, command);
+      const serves = accepted && !(thinking?.type === 'enabled' && fidelity === 'strict');
+      const label = JSON.stringify({ surface, operation, fidelity, thinking, effort, error: output.error });
+      assert.deepEqual([output.ok, output.requests.length], [serves, serves ? 1 : 0], label);
+      if (serves) {
+        assert.deepEqual(output.requests[0].body.thinking, thinking, label);
+        assert.equal(output.requests[0].body.output_config?.effort, effort, label);
+      } else assert.match(output.error.message, /reasoning|thinking|effort|budget/i, label);
     }
   }
 });
@@ -120,13 +425,16 @@ const cutOff = (text) => (fixture) => {
 const refusal = (status) => () => ({ status, json: { error: { type: 'fixture', message: 'refused' } } });
 
 test('a single reply that disagrees with a JSON schema fact leaves the cell unverified and is reported as mixed', async () => {
-  for (const honoured of [true, false]) {
-    const [agrees, disagrees] = honoured ? [IN_SCHEMA, ANSWER] : [ANSWER, IN_SCHEMA];
-    for (const [replies, calls] of [[[disagrees, agrees], '1 of 2'], [[disagrees, disagrees, agrees], '2 of 3']]) {
-      const job = schemaJob(honoured);
-      const record = await runLiveCell(job, context(job.cell, { recorded: answers(...replies) }));
-      assert.deepEqual([record.disposition, record.mixedFact, record.attempts.length], ['provider-unavailable', true, replies.length]);
-      assert.equal(liveOutcome(record).liveMixedFact, true);
+  onTestFinished(closeConsumers);
+  const { cell } = schemaJob(true);
+  for (const [replies, calls] of [[[ANSWER, IN_SCHEMA], '1 of 2'], [[ANSWER, ANSWER, IN_SCHEMA], '2 of 3']]) {
+    for (const job of liveJobs([cell])) {
+      const record = await runLiveCell(job, context(cell, { recorded: answers(...replies) }));
+      assert.deepEqual([record.disposition, record.mixedFact, record.attempts.length], ['provider-unavailable', true, replies.length], job.id);
+      const meta = liveOutcome(record);
+      assert.equal(meta.liveIntegration, 'passed');
+      assert.equal(meta.liveMixedFact, true);
+      assert.deepEqual(meta.liveCapability.observations, replies.map((reply) => reply === IN_SCHEMA ? 'matched' : 'outside'));
       assert.ok(describeOutcome(record).includes(`mixed replies, with ${calls} calls against the reviewed fact`), describeOutcome(record));
     }
   }
@@ -135,17 +443,15 @@ test('a single reply that disagrees with a JSON schema fact leaves the cell unve
 test('a thinking budget reply that disagrees once is asked for again and reported as mixed', async () => {
   const thought = (tokens) => (fixture) => ({ json: { ...fixture.json, usage: { ...fixture.json.usage, output_tokens: 4096, output_tokens_details: { thinking_tokens: tokens } } } });
   const [kept, past, short] = [thought(1024), thought(4000), thought(300)];
-  for (const honoured of [true, false]) {
-    const cell = budgetCells(cells).find((candidate) => (candidate.thinkingBudget === 'accepted') === honoured);
-    const job = { id: cellId('typescript', 'create', cell.key), surface: 'typescript', operation: 'create', cell };
-    const [agrees, disagrees] = honoured ? [kept, past] : [past, kept];
-    const run = (...replies) => runLiveCell(job, context(cell, { recorded: answers(...replies) }));
-    const mixed = await run(disagrees, agrees);
-    assert.deepEqual([mixed.disposition, mixed.mixedFact, mixed.attempts.length], ['provider-unavailable', true, 2]);
-    const unproved = await run(disagrees, short);
-    assert.deepEqual([unproved.disposition, unproved.mixedFact, unproved.attempts.length], ['provider-unavailable', undefined, 3], 'repeats that prove nothing never pass the cell');
-    assert.equal((await run(disagrees, short, disagrees)).disposition, 'stale-fact');
-  }
+  const cell = budgetCells(cells).find((candidate) => candidate.thinkingBudget === 'accepted');
+  const job = { id: cellId('typescript', 'create', cell.key), surface: 'typescript', operation: 'create', cell };
+  const run = (...replies) => runLiveCell(job, context(cell, { recorded: answers(...replies) }));
+  const mixed = await run(past, kept);
+  assert.deepEqual([mixed.disposition, mixed.mixedFact, mixed.attempts.length], ['provider-unavailable', true, 2]);
+  assert.deepEqual(liveOutcome(mixed).liveCapability.observations, ['exceeded', 'within']);
+  const unproved = await run(past, short);
+  assert.deepEqual([unproved.disposition, unproved.mixedFact, unproved.attempts.length], ['provider-unavailable', undefined, 3], 'repeats that prove nothing never pass the cell');
+  assert.equal((await run(past, short, past)).disposition, 'stale-fact');
 });
 
 test('a reply cut off at the output limit is an unverified warning, never evidence about the schema', async () => {
@@ -155,6 +461,8 @@ test('a reply cut off at the output limit is an unverified warning, never eviden
     const record = await runLiveCell(job, context(job.cell, { recorded: answers(blank) }));
     assert.deepEqual([record.disposition, record.mixedFact, record.attempts.length], ['provider-unavailable', undefined, 1]);
     assert.match(describeOutcome(record), /cut off at the output limit/u);
+    assert.match(record.warning, /finish=length limit=64 .*text=present/u);
+    assert.doesNotMatch(record.warning, /greeting/u);
   }
   const job = schemaJob(true);
   const run = (...replies) => runLiveCell(job, context(job.cell, { recorded: answers(...replies) }));
@@ -175,6 +483,7 @@ test('a repeat that fails keeps its own failure, and one the provider could not 
   const run = (...replies) => runLiveCell(job, context(job.cell, { recorded: answers(...replies), ...statuses }));
   const refused = await run(ANSWER, refusal(401));
   assert.deepEqual([refused.disposition, refused.attempts.length], ['provider-rejection', 2]);
+  assert.equal(liveOutcome(refused).liveIntegration, undefined);
   const payment = await run(ANSWER, refusal(402), ANSWER);
   assert.deepEqual([payment.disposition, payment.attempts.length], ['provider-unavailable', 2]);
   assert.equal((await run(ANSWER, refusal(429))).disposition, 'capacity');
@@ -189,7 +498,9 @@ test('a paid run is priced with the most calls a cell can make, on both passes',
   const retry = await calls({ retries: 0, capacityRetries: 0 }, ANSWER);
   assert.deepEqual([first, retry], [6, 3]);
   assert.equal(maxAttempts(job.cell), first + retry);
-  assert.equal(maxAttempts({ ...job.cell, scenario: 'thinking-budget' }), first + retry, 'a thinking budget reply is asked for again too');
+  assert.equal(maxAttempts({ scenario: 'thinking-budget', thinkingBudget: 'accepted' }), first + retry, 'a thinking budget reply is asked for again too');
+  assert.equal(maxAttempts(schemaJob(false).cell), 5);
+  assert.equal(maxAttempts({ scenario: 'thinking-budget', thinkingBudget: 'absent' }), 5);
   assert.equal(maxAttempts({ ...job.cell, scenario: undefined }), 5, 'four calls, then one on the retry pass');
 });
 
@@ -202,10 +513,11 @@ test('a call past its deadline is reported as a timeout with its length on every
     assert.equal((await runLiveCell(job, context(cell, { recorded: replayed(ANSWER) }))).disposition, 'passed');
     const stalled = () => [{ ...nativeFixture(cell, false, ANSWER), delayMs: 5_000 }];
     const record = await runLiveCell(job, context(cell, { recorded: stalled, timeoutMs: 300 }));
-    assert.deepEqual([record.disposition, record.attempts.length], ['timeout', 2], `${surface}: ${JSON.stringify(record.error)}`);
+    assert.deepEqual([record.disposition, record.attempts.length], ['timeout', 1], `${surface}: ${JSON.stringify(record.error)}`);
     assert.match(describeOutcome(record), /^timeout: the call did not finish within [\d.]+ s \(/u, `${surface} records how long the call ran`);
-    assert.equal(describeOutcome({ ...record, attempts: record.attempts.map((attempt) => ({ ...attempt, timedOutAfterMs: 180_120 })) }),
-      `timeout: the call did not finish within 180 s (${cell.providerId}, model ${cell.upstreamModelId}) (after 2 attempts)`);
+    const timing = liveOutcome(record).liveTransport[0];
+    assert.equal(timing.complete, false);
+    assert.equal(timing.phase, timing.dispatchMs === undefined ? 'before-dispatch' : 'awaiting-headers');
   }
 });
 
@@ -238,8 +550,8 @@ test('transient upstream failures get one retry, and any answer the model gives 
   const job = { id: cellId('typescript', 'create', cell.deploymentId), surface: 'typescript', operation: 'create', cell };
   const url = 'https://fixture.invalid/v1/chat/completions';
   const sequence = (...outputs) => { let index = 0; return async () => outputs[Math.min(index++, outputs.length - 1)]; };
-  const refused = (status) => ({ ok: false, error: { kind: 'Provider', message: `status ${status}` }, requests: [{ url, status, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }] });
-  const answered = withNativeJson({ ok: true, result: { choices: [{ message: { content: 'Hello' }, finish_reason: 'stop' }] }, requests: [{ url, status: 200, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }] });
+  const refused = (status) => ({ ok: false, error: { kind: 'Provider', message: `status ${status}` }, requests: [{ url, status, body: chatBody(cell) }] });
+  const answered = withNativeJson({ ok: true, result: { choices: [{ message: { content: 'Hello' }, finish_reason: 'stop' }] }, requests: [{ url, status: 200, body: chatBody(cell) }] });
   const keyed = { ...credentials, FIXTURE_KEY: 'fixture-key' };
   const replaysAfter429 = await runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(refused(429), answered) }));
   assert.equal(replaysAfter429.disposition, 'passed');
@@ -259,6 +571,11 @@ test('transient upstream failures get one retry, and any answer the model gives 
   ]) {
     const interrupted = { ok: false, error, requests: answered.requests };
     const recovered = await runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(interrupted, answered) }));
+    if (disposition === 'timeout') {
+      assert.deepEqual(recovered.attempts.map((attempt) => attempt.disposition), ['timeout'], 'a complete answer cannot justify a retry');
+      assert.equal(liveOutcome(recovered).liveTransport[0].phase, 'after-receipt');
+      continue;
+    }
     assert.deepEqual(recovered.attempts.map((attempt) => attempt.disposition), [disposition, 'passed']);
     const failed = await runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(interrupted) }));
     assert.deepEqual([failed.disposition, failed.attempts.length], [disposition, 2], error.message);
@@ -287,11 +604,11 @@ test('a no-visible-text warning reports only safe metadata from the provider rep
     providerId: 'fixture-provider', providerApiOrigin: 'https://fixture.invalid', credential: 'FIXTURE_KEY',
   };
   const [job] = liveJobs([cell], { surfaces: ['gateway'], operations: ['create'] });
-  const requests = [{ url: 'https://fixture.invalid/v1/chat/completions', status: 200, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }];
+  const requests = [{ url: 'https://fixture.invalid/v1/chat/completions', status: 200, body: chatBody(cell) }];
   const run = (message, finish_reason, usage, content = message.content) => runLiveCell(job, {
     credentials: { FIXTURE_KEY: 'fixture-key' }, timeoutMs: 60_000, maxOutputTokens: 64,
     consumeGateway: async () => withNativeJson({
-      ok: true, servedDeployment: cell.deploymentId, requests, result: { choices: [{ message: { content }, finish_reason: 'stop' }] },
+      ok: true, servedDeployment: cell.deploymentId, requests, result: { choices: [{ message: { content, reasoning_content: message.reasoning }, finish_reason }], usage },
     }, { id: 'private-id', choices: [{ message, finish_reason }], usage }),
   });
   const empty = await run({ content: ' \n', reasoning: 'private reasoning' }, 'length', {
@@ -300,15 +617,203 @@ test('a no-visible-text warning reports only safe metadata from the provider rep
   assert.equal(empty.attempts.length, 1);
   assert.deepEqual(liveOutcome(empty), {
     liveOutcome: 'provider-unavailable', liveProvider: cell.providerId, liveDeployment: cell.deploymentId,
-    liveReason: 'provider-unavailable: 200 the provider supplied no visible text (finish=length tokens(input=12 output=64 total=76 reasoning=62) text=whitespace(2) shape=message.content:string+reasoning)',
+    liveReason: 'provider-unavailable: 200 the provider supplied no visible text (finish=length limit=64 tokens(input=12 output=64 total=76 reasoning=62) text=whitespace(2) shape=message.content:string+reasoning)',
   });
   const untrusted = await run({ content: null, refusal: 'private refusal', tool_calls: [{ function: { arguments: 'private arguments' } }] },
-    'private\nfixture-key', { prompt_tokens: 'private count', completion_tokens: 0 });
-  assert.equal(untrusted.warning, 'the provider supplied no visible text (finish=other tokens(input=? output=0 total=?) text=empty shape=message.content:null+tool_calls+refusal)');
-  assert.doesNotMatch(JSON.stringify([empty, untrusted]), /private|fixture-key/u);
+    'private\nfixture-key', { prompt_tokens: 5, completion_tokens: 0, total_tokens: 5 });
+  assert.equal(untrusted.warning, 'the provider supplied no visible text (finish=other limit=64 tokens(input=5 output=0 total=5) text=empty shape=message.content:null+tool_calls+refusal)');
+  const malformed = await run({ content: null }, 'stop', { prompt_tokens: 'private count', completion_tokens: 0 });
+  assert.equal(malformed.disposition, 'qualification-failure');
+  assert.doesNotMatch(JSON.stringify([empty, untrusted, malformed]), /private|fixture-key/u);
+  const thoughts = { content: '', reasoning: 'private' };
+  const counts = (completion, reasoning) => ({ prompt_tokens: 12, completion_tokens: completion, total_tokens: 12 + completion,
+    completion_tokens_details: { reasoning_tokens: reasoning } });
+  for (const ambiguous of [
+    await run(thoughts, 'length', undefined),
+    await run(thoughts, 'length', counts(64, undefined)),
+    await run(thoughts, 'length', counts(64, 63)),
+    await run(thoughts, 'length', counts(63, 63)),
+    await run(thoughts, 'stop', counts(64, 64)),
+    await run({ ...thoughts, refusal: 'private' }, 'length', counts(64, 64)),
+    await run({ reasoning: ' ' }, 'length', counts(64, 64)),
+  ]) {
+    assert.equal(ambiguous.disposition, 'provider-unavailable');
+    assert.equal(ambiguous.attempts[0].reasoningExhausted, undefined);
+    assert.doesNotMatch(JSON.stringify(ambiguous), /private/u);
+  }
   const dropped = await run({ content: 'private answer' }, 'stop', undefined, '');
   assert.equal(dropped.disposition, 'qualification-failure');
   assert.equal(dropped.warning, undefined);
+});
+
+test('reasoning without a visible answer at a normal stop stays unverified on every surface', async () => {
+  onTestFinished(closeConsumers);
+  const { cell: schema } = schemaJob(true);
+  const basic = cells.find((cell) => cell.deploymentId === schema.deploymentId);
+  for (const job of liveJobs([basic, schema], { operations: ['create'] })) {
+    const fixture = nativeFixture(job.cell, false, '');
+    fixture.json.choices[0].message.reasoning_content = 'private';
+    fixture.json.choices[0].finish_reason = 'stop';
+    const reasoning = job.cell === schema ? 62 : 63;
+    fixture.json.usage = { prompt_tokens: 12, completion_tokens: 63, total_tokens: 75, completion_tokens_details: { reasoning_tokens: reasoning } };
+    const run = (inspect) => runLiveCell(job, context(job.cell, { recorded: () => [fixture], ...observedConsumers(inspect) }));
+    const record = await run(() => {});
+    const meta = liveOutcome(record);
+    assert.equal(record.attempts.length, 1);
+    assert.equal(meta.liveOutcome, 'provider-unavailable', `${job.id}: ${describeOutcome(record)}`);
+    assert.equal(meta.liveIntegration, undefined);
+    assert.equal(meta.liveReasoningExhausted, undefined);
+    assert.deepEqual(meta.liveCapability?.observations, job.cell === schema ? ['inconclusive'] : undefined);
+    assert.ok(meta.liveReason.includes(`finish=stop limit=64 tokens(input=12 output=63 total=75 reasoning=${reasoning})`));
+    assert.doesNotMatch(JSON.stringify(meta), /private/u);
+    const lost = await run(({ result }) => { delete result.choices[0].message.reasoning_content; });
+    assert.equal(lost.disposition, 'qualification-failure', job.id);
+    assert.match(lost.error.message, /reasoning text/u);
+  }
+});
+
+test('a Chat reply spent entirely on reasoning passes only if the caller receives the reasoning and the output limit', async () => {
+  onTestFinished(closeConsumers);
+  const schemas = schemaCells(authority, cells);
+  const pin = pinnedCells(authority, cells).find((cell) => cell.dialect === 'openai.chat-completions' && cell.clientDialect === 'openai.responses'
+    && !cell.tokenEndpoint && !cell.nativeTransport && streams(cell) && schemas.some((schema) => schema.deploymentId === cell.deploymentId));
+  assert.ok(pin, 'a streaming Chat host with a schema fact and a Responses pin');
+  const schema = schemas.find((cell) => cell.deploymentId === pin.deploymentId);
+  const basic = cells.find((cell) => cell.deploymentId === pin.deploymentId);
+  const usage = { prompt_tokens: 18, completion_tokens: 64, total_tokens: 82, completion_tokens_details: { reasoning_tokens: 64 } };
+  const recorded = ({ cell, operation }) => {
+    const { json } = nativeFixture(cell, false, null);
+    if (operation === 'create') {
+      json.choices[0].message[cell.scenario === 'json-schema' ? 'reasoning_content' : 'reasoning'] = 'private';
+      json.choices[0].finish_reason = 'length';
+      return [{ json: { ...json, usage } }];
+    }
+    const chunk = (choices, extra) => `data: ${JSON.stringify({ ...json, object: 'chat.completion.chunk', choices, usage: extra })}\n\n`;
+    return [{ text: chunk([{ index: 0, delta: { role: 'assistant', reasoning: 'private' }, finish_reason: null }])
+      + chunk([{ index: 0, delta: {}, finish_reason: 'length' }]) + chunk([], usage) + 'data: [DONE]\n\n' }];
+  };
+  for (const job of liveJobs([basic, pin, schema])) {
+    const scoped = job.cell.pin ? pinnedQualificationAuthority(authority, pin) : singletonQualificationAuthority(authority, job.cell);
+    const run = (change) => runLiveCell(job, { authority: scoped, credentials, environment: process.env, recorded,
+      timeoutMs: 60_000, maxOutputTokens: 64, retryDelayMs: 0, ...observedConsumers((output) => {
+        if (change) {
+          output.result = structuredClone(output.result);
+          change(output.result);
+        }
+      }) });
+    const intact = await run();
+    assert.deepEqual([intact.disposition, intact.attempts.length, intact.attempts[0].reasoningExhausted], ['passed', 1, true],
+      `${job.id}: ${describeOutcome(intact)}`);
+    const meta = liveOutcome(intact);
+    assert.equal(meta.liveReasoningExhausted, true);
+    assert.deepEqual(meta.liveCapability?.observations, job.cell === schema ? ['cut-off'] : undefined);
+    assert.equal(intact.attempts[0].fact, undefined, 'reasoning alone cannot establish schema enforcement');
+    if (job.surface !== 'typescript') continue;
+    const dropped = await run((result) => {
+      if (job.cell.pin) result.output = [];
+      else if (job.operation === 'stream') result.find((event) => event.choices[0]?.delta.reasoning_content).choices[0].delta.reasoning_content = '';
+      else delete result.choices[0].message.reasoning_content;
+    });
+    const completed = await run((result) => {
+      if (job.cell.pin) result.incomplete_details.reason = 'content_filter';
+      else if (job.operation === 'stream') result.find((event) => event.choices[0]?.finish_reason).choices[0].finish_reason = 'stop';
+      else result.choices[0].finish_reason = 'stop';
+    });
+    const lostUsage = await run((result) => {
+      const counts = (job.operation === 'stream' ? result.find((event) => event.usage) : result).usage;
+      delete (counts.completion_tokens_details ?? counts.output_tokens_details).reasoning_tokens;
+    });
+    const lostTotal = await run((result) => {
+      delete (job.operation === 'stream' ? result.find((event) => event.usage) : result).usage.total_tokens;
+    });
+    const changedOutput = await run((result) => {
+      if (job.cell.pin) result.usage.output_tokens--;
+      else (job.operation === 'stream' ? result.find((event) => event.usage) : result).usage.completion_tokens--;
+    });
+    const invalidTerminal = await run((result) => {
+      if (job.cell.pin) result.status = 'in_progress';
+      else if (job.operation === 'stream') result.push(result.find((event) => event.choices[0]?.finish_reason));
+      else result.choices[0].finish_reason = null;
+    });
+    const extra = await run((result) => {
+      if (job.cell.pin) result.output.push({ type: 'message', content: [{ type: 'refusal', refusal: 'private' }] });
+      else if (job.operation === 'stream') result[0].choices[0].delta.tool_calls = [{ index: 0, type: 'function' }];
+      else result.choices[0].message.refusal = 'private';
+    });
+    for (const failed of [dropped, completed, lostUsage, lostTotal, changedOutput, invalidTerminal, extra]) {
+      assert.equal(failed.disposition, 'qualification-failure', `${job.id}: ${describeOutcome(failed)}`);
+      assert.equal(failed.attempts[0].reasoningExhausted, undefined);
+    }
+    assert.match(dropped.error.message, /reasoning text/u);
+    assert.match(completed.error.message, /output limit/u);
+    assert.match(lostUsage.error.message, /reasoning token usage/u);
+    assert.match(changedOutput.error.message, /generated token usage/u);
+    assert.match(extra.error.message, /only the provider’s reasoning/u);
+    if (job.operation === 'stream') assert.match(invalidTerminal.error.message, /finish exactly once/u);
+    assert.doesNotMatch(JSON.stringify([intact, dropped, completed, extra]), /private/u);
+  }
+});
+
+test('Messages and Responses expose plain reasoning at the output limit in buffered and streamed replies', () => {
+  const message = {
+    content: [{ type: 'thinking', thinking: 'one two' }], stop_reason: 'max_tokens',
+    usage: { input_tokens: 6, output_tokens: 64, output_tokens_details: { thinking_tokens: 64 } },
+  };
+  const events = [
+    { type: 'message_start', message: { usage: { input_tokens: 6 } } },
+    { type: 'content_block_start', content_block: { type: 'thinking', thinking: 'one ' } },
+    { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'two' } },
+    { type: 'content_block_stop' },
+    { type: 'message_delta', delta: { stop_reason: 'max_tokens' }, usage: message.usage },
+    { type: 'message_stop' },
+  ];
+  const response = {
+    output: [{ type: 'reasoning', content: [{ type: 'reasoning_text', text: 'one two' }] }],
+    status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' },
+    usage: { input_tokens: 6, output_tokens: 64, output_tokens_details: { reasoning_tokens: 64 } },
+  };
+  for (const [dialect, buffered, streamed] of [
+    ['anthropic.messages', message, events],
+    ['openai.responses', response, [{ type: 'response.incomplete', response }]],
+  ]) {
+    for (const reply of [buffered, streamed]) {
+      assert.deepEqual(replyOutcome(dialect, Array.isArray(reply), reply), { reasoning: 'one two', cutOff: true, text: '', terminals: 1 });
+      assert.equal(usageOutcome(dialect, Array.isArray(reply), reply).reasoningTokens, 64);
+    }
+  }
+  assert.equal(replyOutcome('anthropic.messages', false, { ...message, stop_reason: 'model_context_window_exceeded' }).cutOff, undefined);
+  assert.equal(replyOutcome('openai.responses', false, { ...response, output: [{ type: 'reasoning', summary: [{ text: 'one two' }] }] }).reasoning, undefined);
+});
+
+test('a Responses stream must preserve reasoning deltas and the incomplete event even with an intact final snapshot', async () => {
+  const cell = { dialect: 'openai.responses', alias: 'fixture', upstreamModelId: 'fixture-model', deploymentId: 'fixture-deployment',
+    providerId: 'fixture-provider', providerApiOrigin: 'https://fixture.invalid', credential: 'FIXTURE_KEY' };
+  const job = { id: 'typescript/stream/fixture', surface: 'typescript', operation: 'stream', cell };
+  const delta = { type: 'response.reasoning_text.delta', delta: 'private reasoning' };
+  const terminal = { type: 'response.incomplete', response: {
+    status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' },
+    output: [{ type: 'reasoning', content: [{ type: 'reasoning_text', text: delta.delta }] }],
+    usage: { input_tokens: 6, output_tokens: 64, total_tokens: 70, output_tokens_details: { reasoning_tokens: 64 } },
+  } };
+  const run = (result, upstream = [delta, terminal]) => runLiveCell(job, {
+    credentials: { FIXTURE_KEY: 'fixture-key' }, timeoutMs: 60_000, maxOutputTokens: 64,
+    consume: async (_, { input }) => ({ ok: true, result, requests: [{
+      url: 'https://fixture.invalid/v1/responses', status: 200, body: { ...input, model: cell.upstreamModelId, stream: true },
+      nativeResponse: { status: 200, complete: true, text: upstream.map((event) => 'data: ' + JSON.stringify(event) + '\n\n').join('') },
+    }] }),
+  });
+  const delivered = await run([{ ...delta, delta: 'private ' }, { ...delta, delta: 'reasoning' }, terminal]);
+  assert.equal(delivered.disposition, 'passed', describeOutcome(delivered));
+  assert.equal(liveOutcome(delivered).liveReasoningExhausted, true);
+  const completed = { ...terminal, type: 'response.completed' };
+  for (const damaged of [
+    await run([terminal]), await run([{ ...delta, delta: 'changed' }, terminal]),
+    await run([delta, completed]), await run([delta, completed], [delta, completed]),
+  ]) {
+    assert.equal(damaged.disposition, 'qualification-failure');
+    assert.equal(liveOutcome(damaged).liveReasoningExhausted, undefined);
+    assert.doesNotMatch(JSON.stringify(damaged), /private reasoning/u);
+  }
 });
 
 test('a provider out of capacity is told apart from a real failure', () => {
@@ -334,8 +839,8 @@ test('a provider still out of capacity after three more attempts ends the cell a
   const job = { id: cellId('typescript', 'create', cell.deploymentId), surface: 'typescript', operation: 'create', cell };
   const url = 'https://fixture.invalid/v1/chat/completions';
   const sequence = (...outputs) => { let index = 0; return async () => outputs[Math.min(index++, outputs.length - 1)]; };
-  const refused = (status, error = {}, request = {}) => ({ ok: false, error: { kind: 'Provider', message: `status ${status}`, ...error }, requests: [{ url, status, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId }, ...request }] });
-  const answered = withNativeJson({ ok: true, result: { choices: [{ message: { content: 'Hello' }, finish_reason: 'stop' }] }, requests: [{ url, status: 200, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }] });
+  const refused = (status, error = {}, request = {}) => ({ ok: false, error: { kind: 'Provider', message: `status ${status}`, ...error }, requests: [{ url, status, body: chatBody(cell), ...request }] });
+  const answered = withNativeJson({ ok: true, result: { choices: [{ message: { content: 'Hello' }, finish_reason: 'stop' }] }, requests: [{ url, status: 200, body: chatBody(cell) }] });
   const keyed = { ...credentials, FIXTURE_KEY: 'fixture-key' };
   const run = (...outputs) => runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(...outputs) }));
   const overloaded = await run(refused(529, { message: 'System is overloaded' }, { nativeResponse: { complete: true, status: 529, text: JSON.stringify({ error: { type: 'overloaded_error' } }) } }));
@@ -372,7 +877,7 @@ test('only an attributed provider rejection warns, after validating its actual r
   const run = (status, upstreamError, overrides = {}, kind = 'Provider') => runLiveCell(job, context(cell, {
     credentials: { ...credentials, FIXTURE_KEY: 'fixture-key' }, retries: 0, capacityRetries: 0,
     consume: async () => ({ ok: false, error: { kind, message: 'the call failed' }, requests: [{
-      url: 'https://fixture.invalid/v1/chat/completions', body: { model: cell.upstreamModelId, messages: [{ role: 'user', content: PROMPT }] },
+      url: 'https://fixture.invalid/v1/chat/completions', body: chatBody(cell),
       status, nativeResponse: { complete: true, status, text: JSON.stringify({ error: upstreamError }) }, ...overrides,
     }] }),
   }));
@@ -411,7 +916,7 @@ test('the live stream preserves the usage in its own upstream reply, including z
 
 test('a provider that fails its stream after answering 200 is out of capacity on every surface, and an unreadable response never is', async () => {
   const cell = { ...byDialect('openai.chat-completions'), providerId: 'fixture-provider', providerApiOrigin: 'https://fixture.invalid', nativeTransport: undefined, credential: 'FIXTURE_KEY' };
-  const requests = [{ url: 'https://fixture.invalid/v1/chat/completions', status: 200, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId, stream: true }, nativeResponse: { complete: true, status: 200, text: 'data: {"error":{"type":"overloaded_error"}}\n\n' } }];
+  const requests = [{ url: 'https://fixture.invalid/v1/chat/completions', status: 200, body: { ...chatBody(cell), stream: true, stream_options: { include_usage: true } }, nativeResponse: { complete: true, status: 200, text: 'data: {"error":{"type":"overloaded_error"}}\n\n' } }];
   const run = (surface, error) => {
     const failed = async () => ({ ok: false, error, requests });
     const job = { id: cellId(surface, 'stream', cell.deploymentId), surface, operation: 'stream', cell };
@@ -460,7 +965,7 @@ test('the gateway harness tells a provider error event in a 200 stream from a st
 test('a gateway harness fault after a recorded 429 is a hard failure, never retried or capacity', async () => {
   const cell = { ...byDialect('openai.chat-completions'), providerId: 'fixture-provider', providerApiOrigin: 'https://fixture.invalid', nativeTransport: undefined, credential: 'FIXTURE_KEY' };
   const job = { id: cellId('gateway', 'create', cell.deploymentId), surface: 'gateway', operation: 'create', cell };
-  const requests = [{ url: 'https://fixture.invalid/v1/chat/completions', status: 429, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }];
+  const requests = [{ url: 'https://fixture.invalid/v1/chat/completions', status: 429, body: chatBody(cell) }];
   let calls = 0;
   // gateway-consumer.mjs's own shape when the harness throws after the upstream answered.
   const harnessFault = async () => { calls += 1; return { ok: false, harnessError: true, error: { kind: 'SyntaxError', message: 'Unexpected end of JSON input' }, requests }; };
@@ -491,7 +996,7 @@ test('capacity retries wait 10, 30 and 60 s with jitter, or as long as the provi
   assert.deepEqual([1, 2, 3].map((index) => retryDelay({ disposition: 'provider-rejection', requests: [{ status: 500 }] }, index, 5_000, middle)), CAPACITY_WAITS_MS, 'an outage waits as capacity does');
 });
 
-test('a call the provider leaves unanswered is an outage on every surface, and one held up inside Tokedex never is', async () => {
+test('a deadline without a provider response or after a complete reply stays a failure on every surface', async () => {
   onTestFinished(closeConsumers);
   const cell = byDialect('openai.chat-completions');
   const stalled = () => [{ ...nativeFixture(cell, false, ANSWER), delayMs: 120_000 }];
@@ -500,7 +1005,8 @@ test('a call the provider leaves unanswered is an outage on every surface, and o
     const run = (overrides) => runLiveCell(job, context(cell, { retries: 0, ...overrides }));
     const unanswered = await run({ recorded: stalled, timeoutMs: 5_000 });
     assert.equal(unanswered.disposition, 'timeout', `${surface}: ${describeOutcome(unanswered)}`);
-    assert.equal(isProviderOutage(unanswered.attempts[0]), true, surface);
+    assert.equal(isProviderOutage(unanswered.attempts[0]), false, 'a connection attempt alone cannot prove an upstream outage');
+    assert.equal(liveOutcome(unanswered).liveTransport[0].phase, 'awaiting-headers');
     // The same failure with no request sent, or with the provider's whole answer already in.
     const late = (requests) => async () => {
       if (surface === 'gateway') throw Object.assign(new Error('no answer within 5000 ms'), { liveTimeout: true, requests });
@@ -572,7 +1078,8 @@ test('transient classification', () => {
   const status = (value) => ({ disposition: 'provider-rejection', requests: [{ status: value }] });
   for (const value of [408, 425, 429, 500, 503, 529]) assert.equal(isTransient(status(value)), true, String(value));
   for (const value of [400, 401, 403, 404, 422]) assert.equal(isTransient(status(value)), false, String(value));
-  assert.equal(isTransient({ disposition: 'timeout' }), true);
+  assert.equal(isTransient({ disposition: 'timeout' }), false);
+  assert.equal(isTransient({ disposition: 'timeout', awaitingProvider: true }), true);
   assert.equal(isTransient({ disposition: 'network-unavailable' }), true);
   assert.equal(isTransient({ disposition: 'sdk-failure', error: { kind: 'Provider', subkind: 'RateLimited' } }), true);
   assert.equal(isTransient({ disposition: 'sdk-failure', error: { kind: 'Provider', subkind: 'InvalidRequest' } }), false);
@@ -624,9 +1131,10 @@ test("a model's generation its host could not parse is asked again in a tool loo
     providerId: 'fixture-provider', providerApiOrigin: 'https://fixture.invalid', nativeTransport: undefined, credential: 'FIXTURE_KEY' };
   const job = { id: cellId('typescript', 'agent', cell.key), surface: 'typescript', operation: 'agent', cell };
   const url = 'https://fixture.invalid/v1/chat/completions';
-  const call = (keys) => ({ ok: true, requests: [{ url, status: 200, body: { messages: [{ role: 'user', content: agentPrompt(cell) }], model: cell.upstreamModelId, tools: agentRequest(cell, cell.dialect, [], 64).tools } }],
+  const served = [{ provider: cell.providerId, deployment: cell.deploymentId }];
+  const call = (keys) => ({ ok: true, served, requests: [{ url, status: 200, body: { ...agentRequest(cell, cell.dialect, [{ role: 'user', content: agentPrompt(cell) }], 64), model: cell.upstreamModelId } }],
     result: { choices: [{ message: { role: 'assistant', content: null, tool_calls: keys.map((key, index) => ({ id: `call_${index}`, type: 'function', function: { name: 'lookup', arguments: JSON.stringify({ key }) } })) }, finish_reason: 'tool_calls' }] } });
-  const unparsed = { ok: false, requests: [{ url, status: 400, body: { tools: agentRequest(cell, cell.dialect, [], 64).tools, messages: [{ role: 'user', content: agentPrompt(cell) }], model: cell.upstreamModelId } }],
+  const unparsed = { ok: false, requests: [{ url, status: 400, body: { ...agentRequest(cell, cell.dialect, [{ role: 'user', content: agentPrompt(cell) }], 64), model: cell.upstreamModelId } }],
     error: { kind: 'Provider', subkind: 'InvalidRequest', message: "Parsing failed. The model generated output that could not be parsed. Please adjust your prompt. See 'failed_generation' for more details." } };
   // Each attempt draws fresh values; the answer quotes whatever the tool returned this attempt.
   let turn = 0;
@@ -635,7 +1143,7 @@ test("a model's generation its host could not parse is asked again in a tool loo
     if (turn === 1) return unparsed;
     if (turn === 2) return withNativeJson(call(['alpha', 'beta']));
     const results = command.input.messages.filter((message) => message.role === 'tool').map((message) => message.content.split(' ')[0]);
-    return withNativeJson({ ok: true, requests: [{ url, status: 200, body: { model: cell.upstreamModelId, tools: command.input.tools, messages: command.input.messages } }], result: { choices: [{ message: { role: 'assistant', content: results.join('-') }, finish_reason: 'stop' }] } });
+    return withNativeJson({ ok: true, served, requests: [{ url, status: 200, body: { ...command.input, model: cell.upstreamModelId } }], result: { choices: [{ message: { role: 'assistant', content: results.join('-') }, finish_reason: 'stop' }] } });
   };
   const record = await runLiveCell(job, context(cell, { credentials: { ...credentials, FIXTURE_KEY: 'fixture-key' }, consume: consumeTurns }));
   assert.deepEqual(record.attempts.map((attempt) => attempt.disposition), ['provider-rejection', 'passed'], JSON.stringify(record.error));
@@ -706,6 +1214,10 @@ test('chat completions preserve visible text and thinking across strings and str
   ]);
   assert.deepEqual(streamed, { text: 'AB', reasoning: 'hidden', terminals: 1 });
   assert.deepEqual(replyOutcome(dialect, false, { choices: [{ message: { content: 'A', reasoning_content: 'hidden' }, finish_reason: 'stop' }] }), buffered);
+  for (const fields of [{ reasoning: 'hidden' }, { reasoning: 'hidden', reasoning_content: 'hidden' }]) {
+    const event = { choices: [{ message: { content: 'A', ...fields }, finish_reason: 'stop' }] };
+    assert.deepEqual(replyOutcome(dialect, false, event, { upstream: true }), buffered);
+  }
 });
 
 test('only equivalent upstream chat finishes coalesce and trailing deltas cannot add content', () => {
@@ -1190,6 +1702,9 @@ test('a model that answers before calling the tool is reminded on the same host,
     assert.equal(record.attempts[0].reminders, 1);
     assert.equal(record.attempts[0].turns, (cell.scenario === 'handoff' ? agentKeys(cell).length + 1 : 2) + 1, 'one turn more than without the reminder');
     assert.match(bodies[1], /Call the lookup tool for the key \\"alpha\\" now/u, 'the reminder names the key still to look up');
+    if (cell.scenario === 'handoff') {
+      assert.match(bodies[1], /Then continue with beta/u, 'the reminder retains the rest of the handoff');
+    }
     // Recorded URLs carry redacted placeholders, so compare their origins as text.
     const hosts = record.attempts[0].requests.map((request) => request.url.split('/').slice(0, 3).join('/'));
     assert.equal(hosts[1], hosts[0], 'the reminder goes to the host that answered');
@@ -1304,17 +1819,17 @@ test('an ordered cell whose first provider is out of capacity ends as capacity e
     row.deploymentId === source.deploymentId ? { ...row, deprecatedAt: '2027-01-22' } : row) }, source);
   const run = (...outputs) => runLiveCell(job, { authority: scoped, credentials: { ...credentials, FIXTURE_KEY: 'fixture-key' },
     environment: process.env, timeoutMs: 60_000, maxOutputTokens: 64, retryDelayMs: 0, consume: sequence(...outputs), consumeGateway });
-  const failedOver = await run(answered([{ url, status: 429, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }, next]));
+  const failedOver = await run(answered([{ url, status: 429, body: chatBody(cell) }, next]));
   assert.deepEqual([failedOver.disposition, failedOver.attempts.length], ['capacity', 4], 'judged by the first member, retried as capacity');
   assert.ok(failedOver.attempts.every((attempt) => attempt.requests.length === 1 && attempt.requests[0].status === 429), 'only the first member\'s refusal is recorded');
-  const refusedThenServed = await run(answered([{ url, status: 400, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }, next]));
+  const refusedThenServed = await run(answered([{ url, status: 400, body: chatBody(cell) }, next]));
   assert.deepEqual([refusedThenServed.disposition, refusedThenServed.attempts.length], ['provider-rejection', 1], 'a first member\'s refusal is a failure, even when another served');
-  const billingRefusal = answered([{ url, status: 403, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }, next]);
+  const billingRefusal = answered([{ url, status: 403, body: chatBody(cell) }, next]);
   const error = { kind: 'Provider', insufficientBalance: true };
   assert.equal((await run({ ...billingRefusal, lifecycle: [{ stage: 'error', routeIndex: 0, error }] })).disposition, 'provider-unavailable');
   assert.equal((await run({ ...billingRefusal, lifecycle: [{ stage: 'error', routeIndex: 1, error }] })).disposition, 'provider-rejection');
-  const recovered = await run(answered([{ url, status: 503, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }, next]),
-    { ...answered([{ url, status: 200, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }]), served: [{ provider: cell.providerId }] });
+  const recovered = await run(answered([{ url, status: 503, body: chatBody(cell) }, next]),
+    { ...answered([{ url, status: 200, body: chatBody(cell) }]), served: [{ provider: cell.providerId }] });
   assert.equal(recovered.disposition, 'passed', 'a later attempt the first member serves passes');
   const wrongFirst = await run(answered([next]));
   assert.deepEqual([wrongFirst.disposition, wrongFirst.attempts.length], ['qualification-failure', 1], 'a first call to another member fails at once');
@@ -1371,22 +1886,24 @@ test('a follow-up its Group retried in place is judged by its last call and a tu
   const bound = followUpAttempts(scoped, cell);
   // A call's body forwards the turn's transcript when `command` is given, as a router does.
   const call = (status, command) => ({ url: 'https://fixture.invalid/v1/messages', ...(status === undefined ? {} : { status }),
-    body: { messages: [{ role: 'user', content: agentPrompt(cell) }], model: cell.upstreamModelId, tools: agentRequest(cell, cell.dialect, [], 64).tools, ...(command === undefined ? {} : { messages: command.input.messages }) } });
-  const served = [{ provider: cell.providerId }];
-  const lookup = { ok: true, requests: [call(200)], served, result: { choices: [{ message: { role: 'assistant', content: null,
-    tool_calls: agentKeys(cell).map((key, index) => ({ id: `call_${index}`, type: 'function', function: { name: 'lookup', arguments: JSON.stringify({ key }) } })) }, finish_reason: 'tool_calls' }] } };
+    body: { ...agentRequest(cell, cell.dialect, command?.input.messages ?? [{ role: 'user', content: agentPrompt(cell) }], 1024), model: cell.upstreamModelId } });
+  const served = [{ provider: cell.providerId, deployment: cell.deploymentId }];
   // The first turn of each attempt looks every key up; `followUp` answers the turn after it, given the codes the tool returned.
-  const consumeTurns = (followUp) => {
+  const consumeTurns = (followUp, keys = agentKeys(cell)) => {
     let followUps = 0;
     return async (_surface, command) => {
       const results = command.input.messages.filter((message) => message.role === 'tool');
-      if (results.length === 0) return withNativeJson(lookup, { content: agentKeys(cell).map((key, i) => ({ type: 'tool_use', id: `call_${i}`, name: 'lookup', input: { key } })), stop_reason: 'tool_use' });
+      if (results.length === 0) {
+        const tool_calls = keys.map((key, index) => ({ id: `call_${index}`, type: 'function', function: { name: 'lookup', arguments: JSON.stringify({ key }) } }));
+        return withNativeJson({ ok: true, requests: [call(200)], served, result: { choices: [{ message: { role: 'assistant', content: null, tool_calls }, finish_reason: 'tool_calls' }] } },
+          { role: 'assistant', content: keys.map((key, i) => ({ type: 'tool_use', id: `call_${i}`, name: 'lookup', input: { key } })), stop_reason: 'tool_use' });
+      }
       return followUp(followUps++, results.map((message) => message.content.split(' ')[0]).join('-'), command);
     };
   };
-  const run = (followUp) => runLiveCell(job, { authority: scoped, credentials: { ...credentials, FIXTURE_KEY: 'fixture-key' }, environment: process.env, timeoutMs: 60_000,
-    maxOutputTokens: 1024, retryDelayMs: 0, consume: consumeTurns(followUp), consumeGateway });
-  const answered = (requests, content) => withNativeJson({ ok: true, requests, served, result: { choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }] } }, { content: [{ type: 'text', text: content }], stop_reason: 'end_turn' });
+  const run = (followUp, keys) => runLiveCell(job, { authority: scoped, credentials: { ...credentials, FIXTURE_KEY: 'fixture-key' }, environment: process.env, timeoutMs: 60_000,
+    maxOutputTokens: 1024, retryDelayMs: 0, consume: consumeTurns(followUp, keys), consumeGateway });
+  const answered = (requests, content) => withNativeJson({ ok: true, requests, served, result: { choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }] } }, { role: 'assistant', content: [{ type: 'text', text: content }], stop_reason: 'end_turn' });
   // The follow-up's last call decides: one that carried every tool result passes, whatever the model said.
   const delivered = await run((_count, _codes, command) => answered([call(429, command), call(200, command)], 'no idea'));
   assert.equal(delivered.disposition, 'passed', JSON.stringify(delivered.error));
@@ -1401,9 +1918,9 @@ test('a follow-up its Group retried in place is judged by its last call and a tu
   const beyond = await run(() => ({ ok: false, requests: Array.from({ length: bound + 1 }, () => call(429)), error: { kind: 'Provider', subkind: 'RateLimited', message: 'status 429' } }));
   assert.deepEqual([beyond.disposition, beyond.attempts.length], ['qualification-failure', 1]);
   assert.match(beyond.error.message, /dispatch bound/u);
-  // An empty reply, asked again, leaves the next turn's dispatch failure the engine's fault, not retried.
+  // An empty reply before the second lookup requires another turn. A dispatch failure on that turn still fails the cell.
   const afterEmpty = await run((count, _codes, command) => count === 0 ? answered([call(200, command)], '')
-    : { ok: false, requests: Array.from({ length: bound + 1 }, () => call(429)), error: { kind: 'Provider', subkind: 'RateLimited', message: 'status 429' } });
+    : { ok: false, requests: Array.from({ length: bound + 1 }, () => call(429)), error: { kind: 'Provider', subkind: 'RateLimited', message: 'status 429' } }, ['alpha']);
   assert.deepEqual([afterEmpty.disposition, afterEmpty.attempts.length], ['qualification-failure', 1], JSON.stringify(afterEmpty.attempts.map((attempt) => attempt.error)));
   assert.match(afterEmpty.error.message, /dispatch bound/u);
 });

@@ -3,10 +3,14 @@
 // against the self-hosted gateway, in its own API format, buffered and streamed, one test per cell. Each call gets
 // a catalogue narrowed to that deployment with a single attempt; a pass means
 // one request went to its address and model, the response finished once and
-// carried the model's text, and, through the gateway, the response named it.
-// What the model answers is not judged, except in the schema and budget cells: a
-// reply that disagrees with the reviewed catalogue fact is asked for again, and
-// the cell fails only when the repeats disagree too.
+// preserved the provider's text, stop and usage, and the gateway named the
+// serving deployment. Tool loops check every exchange and handoff, even
+// when a completed loop ends without prose. liveTransport records upstream
+// progress for each turn and retry, without any request or response content.
+// Schema and budget probes separately record the host's reply. Only advertised
+// guarantees can be contradicted. Confirm a violation on repeat calls before
+// failing it. A model that spends its whole limit on reasoning can still verify
+// delivery when the reasoning, stop and usage survive the round trip.
 // When every cell has run, the ones a provider outage failed run once more
 // (../live-passes.mjs); a test reports its cell's final outcome.
 // Each provider of a model several providers serve also gets a pinned cell: the
@@ -106,8 +110,8 @@ const context = {
   maxOutputTokens: number('TOKEDEX_LIVE_MAX_OUTPUT_TOKENS', 8192),
   ...(live ? {} : { recorded: (job) => job.operation === 'agent' ? agentFixtures(job.cell) : replayed(job), retryDelayMs: 0 }),
 };
-const run = (job, { retry, signal }) => lend((slot) => runLiveCell(job, {
-  ...context, ...(retry ? { retries: 0, capacityRetries: 0 } : {}), signal, authority: narrowed(job.cell),
+const run = (job, { retry, signal, onPending }) => lend((slot) => runLiveCell(job, {
+  ...context, onPending, ...(retry ? { retries: 0, capacityRetries: 0 } : {}), signal, authority: narrowed(job.cell),
   consume: (language, command, environment, options) => consume(language, command, environment, { ...options, slot }),
 }));
 let outcomes;
@@ -134,7 +138,7 @@ for (const job of jobs) {
     task.meta.liveProvider = record.providerId;
     task.meta.liveDeployment = record.deploymentId;
     // A failure names the host it happened on too: a handoff's cell starts on another.
-    if (record.disposition !== 'passed') Object.assign(task.meta, liveOutcome(record));
+    Object.assign(task.meta, liveOutcome(record));
     // Report unavailable cells without crediting a pass in the ledger.
     if (['capacity', 'provider-unavailable'].includes(record.disposition)) {
       console.warn(`Warning: ${job.id} (${task.meta.liveProvider}): ${task.meta.liveReason.replace(/[\r\n]+/gu, ' ')}`);

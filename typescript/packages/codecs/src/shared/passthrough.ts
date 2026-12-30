@@ -24,10 +24,17 @@ export function messagesPassthroughBags(request: CanonicalResponseRequest): read
   ].map((bag) => ({ ...bag, values: messagesFieldsToWire(bag.values) }));
 }
 
-/** Gemini spreads the residual `google` options, then the `google.gemini` extension over them. */
-export function geminiPassthroughBags(request: CanonicalResponseRequest): readonly PassthroughBag[] {
+/** One bag: the host's own residual options, else those under the name of the API's maker. */
+function hostBag(request: CanonicalResponseRequest, host: string, maker: string): readonly PassthroughBag[] {
+  const other = request.providerOptions?.other;
+  const namespace = other?.[host] != null ? host : maker;
+  return passthroughBag('providerOptions.other', namespace, other?.[namespace]);
+}
+
+/** Gemini spreads its host's residual options, then the `google.gemini` extension over them. */
+export function geminiPassthroughBags(request: CanonicalResponseRequest, host: string): readonly PassthroughBag[] {
   return [
-    ...passthroughBag('providerOptions.other', 'google', request.providerOptions?.other?.['google']),
+    ...hostBag(request, host, 'google'),
     ...passthroughBag('extensions', 'google.gemini', request.extensions?.['google.gemini']),
   ];
 }
@@ -37,11 +44,9 @@ export function geminiSystemItem(item: InputItem): item is InputMessageItem & { 
   return item.type === 'message' && (item.role === 'system' || item.role === 'developer');
 }
 
-/** Chat Completions spreads one bag: its host's residual options, else OpenAI's. */
+/** Chat Completions spreads its host's residual options alone. */
 export function openAiChatPassthroughBags(request: CanonicalResponseRequest, host: string): readonly PassthroughBag[] {
-  const other = request.providerOptions?.other;
-  const namespace = other?.[host] != null ? host : 'openai';
-  return passthroughBag('providerOptions.other', namespace, other?.[namespace]);
+  return hostBag(request, host, 'openai');
 }
 
 /** Where the caller wrote a bag's field. */

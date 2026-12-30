@@ -34,6 +34,14 @@ fn analyze(target: Target, request: &Value) -> FidelityReport {
     analyze_native_request(target.0, target.1, &request).unwrap()
 }
 
+/// Whether the report says that part of the conversation was left out.
+fn left_out(report: &FidelityReport) -> bool {
+    report
+        .degradations
+        .iter()
+        .any(|loss| loss.code.ends_with(".conversation_detail_omitted"))
+}
+
 /// The path and feature of each refusal and loss, in the order the analysis lists them.
 fn listed(report: &FidelityReport) -> Vec<(&str, &str)> {
     report
@@ -256,7 +264,7 @@ fn original_image_detail_is_sent_to_openai_and_to_a_chat_model_reviewed_for_it()
 }
 
 #[test]
-fn a_replayed_calls_caller_is_refused_where_only_responses_has_it() {
+fn a_replayed_calls_caller_is_left_out_where_only_responses_has_it() {
     let caller = json!({"type": "program", "callerId": "caller_1"});
     let replay = "function call metadata/replay state";
     let turn = |target: Target, item: usize| {
@@ -278,24 +286,27 @@ fn a_replayed_calls_caller_is_refused_where_only_responses_has_it() {
             "function result metadata",
         ),
     ] {
-        for fidelity in POLICIES {
-            for (item, feature) in [(1, call), (2, result)] {
-                let asked = request(fidelity, json!({"input": turn(target, item)}));
-                assert_eq!(
-                    listed(&analyze(target, &asked)),
-                    [(format!("$.input[{item}]").as_str(), feature)],
-                    "{target:?} {fidelity}"
-                );
-            }
+        for (item, feature) in [(1, call), (2, result)] {
+            let asked = request("strict", json!({"input": turn(target, item)}));
+            assert_eq!(
+                listed(&analyze(target, &asked)),
+                [(format!("$.input[{item}]").as_str(), feature)],
+                "{target:?}"
+            );
+            let asked = request("best_effort", json!({"input": turn(target, item)}));
+            assert!(listed(&analyze(target, &asked)).is_empty(), "{target:?}");
+            assert!(left_out(&analyze(target, &asked)), "{target:?}");
         }
     }
     for (item, feature) in [(1, replay), (2, "tool result metadata")] {
         let asked = request("strict", json!({"input": turn(CHAT, item)}));
-        let report = cohere::analyze_report(&asked, FidelityPolicy::BestEffort).unwrap();
+        let report = cohere::analyze_report(&asked, FidelityPolicy::Strict).unwrap();
         assert_eq!(
             listed(&report),
             [(format!("$.input[{item}]").as_str(), feature)]
         );
+        let report = cohere::analyze_report(&asked, FidelityPolicy::BestEffort).unwrap();
+        assert!(listed(&report).is_empty() && left_out(&report));
     }
 }
 
@@ -352,7 +363,7 @@ fn a_replayed_calls_caller_reaches_a_tokedex_gateway() {
 }
 
 #[test]
-fn a_replayed_calls_caller_is_refused_on_a_responses_host_that_does_not_document_it() {
+fn a_replayed_calls_caller_is_left_out_on_a_responses_host_that_does_not_document_it() {
     let paths = [
         "$.input[1].caller",
         "$.input[2].caller",
@@ -361,27 +372,28 @@ fn a_replayed_calls_caller_is_refused_on_a_responses_host_that_does_not_document
     ];
     for provider in ["amazon-bedrock", "upstage", "wafer", "fixture-host", "xai"] {
         let target = (provider, "openai.responses");
-        for fidelity in POLICIES {
-            let asked = request(
-                fidelity,
-                json!({"input": replayed_by(&json!({"type": "program", "caller_id": "prog_1"}))}),
-            );
-            let report = analyze(target, &asked);
-            assert_eq!(
-                listed(&report),
-                paths.map(|path| (path, "tool caller")),
-                "{provider} {fidelity}"
-            );
-            let code = (provider == "xai").then_some("provider.fidelity.xai.unsupported");
-            assert!(
-                report
-                    .issues
-                    .iter()
-                    .filter(|issue| issue.fidelity == Fidelity::Unsupported)
-                    .all(|issue| issue.code.as_deref() == code)
-            );
-            assert!(encode_request(&asked, &policy(target)).is_err());
-        }
+        let program =
+            json!({"input": replayed_by(&json!({"type": "program", "caller_id": "prog_1"}))});
+        let asked = request("strict", program.clone());
+        let report = analyze(target, &asked);
+        assert_eq!(
+            listed(&report),
+            paths.map(|path| (path, "tool caller")),
+            "{provider}"
+        );
+        let code = (provider == "xai").then_some("provider.fidelity.xai.unsupported");
+        assert!(
+            report
+                .issues
+                .iter()
+                .filter(|issue| issue.fidelity == Fidelity::Unsupported)
+                .all(|issue| issue.code.as_deref() == code)
+        );
+        assert!(encode_request(&asked, &policy(target)).is_err());
+        let asked = request("best_effort", program);
+        assert!(left_out(&analyze(target, &asked)), "{provider}");
+        let sent = encode_request(&asked, &policy(target)).unwrap();
+        assert!(!sent.to_string().contains("prog_1"), "{provider}: {sent}");
     }
 }
 
@@ -1168,7 +1180,7 @@ fn an_analysis_lists_everything_it_refuses_in_typescripts_order() {
         "maxToolCalls": 2,
         "providerOptions": {
             "anthropic": {"betas": ["fixture-2026-01-01"]},
-            "google": {},
+            "google": {"safetySettings": [{"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_NONE"}]},
             "other": {"elsewhere": {"flag": true}},
         },
     });
@@ -1242,7 +1254,7 @@ fn the_note_on_a_tool_results_name_follows_the_names_that_are_lost() {
         "strict",
         json!({
             "input": [call(), second, answered(&called, &name), answered("call_2", "other")],
-            "providerOptions": {"google": {}},
+            "providerOptions": {"google": {"safetySettings": [{"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_NONE"}]}},
         }),
     );
     for target in [CHAT, RESPONSES] {

@@ -7,6 +7,7 @@ import {
   fidelityReport,
   providerEgressContext,
   type CanonicalResponse,
+  type CanonicalResponseRequest,
   type ModelStreamEvent,
   type ProviderIngressContext,
   type ProviderProfile,
@@ -368,10 +369,14 @@ describe('canonical provider egress rejects silent fidelity loss', () => {
   it('Anthropic keeps the versioned web-search discriminator and rejects instruction hoisting', () => {
     const wire = encodeAnthropicRequest({ model: 'claude', input: 'hi', tools: [{ type: 'web_search_preview' }] });
     assert.equal((wire['tools'] as Array<Record<string, unknown>>)[0]?.['type'], 'web_search_20250305');
-    assert.equal(analyzeAnthropicRequest({ model: 'claude', input: 'hi', stream: true, tools: [{ type: 'web_search_preview' }] }).fidelity, 'unsupported');
-    assert.equal(analyzeAnthropicRequest({ model: 'claude', input: 'hi', stream: true, providerOptions: { anthropic: { mcpServers: [{ type: 'url', name: 'docs', url: 'https://mcp.invalid' }] } } }).fidelity, 'unsupported');
-    assert.equal(analyzeAnthropicRequest({ model: 'claude', input: 'hi', stream: true, extensions: { 'anthropic.messages': { mcp_servers: [{ type: 'url', name: 'docs', url: 'https://mcp.invalid' }] } } }).fidelity, 'unsupported');
-    assert.equal(analyzeAnthropicRequest({ model: 'claude', input: 'hi', stream: true, extensions: { 'anthropic.messages': { tools: [{ type: 'web_search_20250305', name: 'web_search' }] } } }).fidelity, 'unsupported');
+    // A stream carries every block a whole answer does, so it takes the same tools.
+    const cases: readonly Partial<CanonicalResponseRequest>[] = [
+      { tools: [{ type: 'web_search_preview' }] },
+      { providerOptions: { anthropic: { mcpServers: [{ type: 'url', name: 'docs', url: 'https://mcp.invalid' }] } } },
+      { extensions: { 'anthropic.messages': { mcp_servers: [{ type: 'url', name: 'docs', url: 'https://mcp.invalid' }] } } },
+      { extensions: { 'anthropic.messages': { tools: [{ type: 'web_search_20250305', name: 'web_search' }] } } },
+    ];
+    for (const asks of cases) assert.equal(analyzeAnthropicRequest({ model: 'claude', input: 'hi', stream: true, ...asks }).fidelity, analyzeAnthropicRequest({ model: 'claude', input: 'hi', ...asks }).fidelity, JSON.stringify(asks));
     assert.equal(analyzeAnthropicRequest({ model: 'claude', input: 'hi', stream: true, extensions: { 'anthropic.messages': { fallbacks: 'default' } } }).fidelity, 'unsupported');
     assert.throws(() => encodeAnthropicRequest({ model: 'claude', input: [
       { type: 'message', role: 'user', content: 'first' },

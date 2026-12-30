@@ -11,6 +11,7 @@ from typing import Any
 import httpx2
 import pytest
 from tests.engine.support import ManagedEngine, omit_installed_router_rows
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex.catalogue import load_runtime
 from tokedex.core.errors import ProviderError
@@ -191,10 +192,10 @@ async def test_task_cancel_during_observer_dispatches_nothing_and_the_next_call_
             request = {"model": "fixture-fallback", "input": "hello"}
             task = asyncio.create_task(_call(router, streaming, request))
             try:
-                await asyncio.wait_for(entered.wait(), 2)
+                await asyncio.wait_for(entered.wait(), HANG_LIMIT_SECONDS)
                 task.cancel()
                 with pytest.raises(asyncio.CancelledError):
-                    await asyncio.wait_for(task, 2)
+                    await asyncio.wait_for(task, HANG_LIMIT_SECONDS)
             finally:
                 if not task.done():
                     task.cancel()

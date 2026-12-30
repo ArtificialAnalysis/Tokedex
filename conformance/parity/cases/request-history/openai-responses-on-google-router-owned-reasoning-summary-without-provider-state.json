@@ -37,15 +37,46 @@
             "content": "Again"
           }
         ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
       }
     }
   ],
-  "upstream": [],
+  "upstream": [
+    {
+      "json": {
+        "responseId": "google_fixture",
+        "modelVersion": "gemini-3.1-pro-preview",
+        "candidates": [
+          {
+            "index": 0,
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "a thought",
+                  "thought": true
+                },
+                {
+                  "text": "ready λ"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 3,
+          "candidatesTokenCount": 2,
+          "totalTokenCount": 5
+        }
+      }
+    }
+  ],
   "expect": {
-    "accepted": false,
-    "dispatches": 0,
-    "status": 422,
-    "issuePath": "$.input[1].summary"
+    "accepted": true,
+    "dispatches": 1
   },
   "generatedClocks": [
     "completed_at",

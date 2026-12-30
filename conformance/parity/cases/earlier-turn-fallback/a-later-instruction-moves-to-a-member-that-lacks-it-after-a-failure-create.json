@@ -1,0 +1,108 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "earlier-turn-fallback/a-later-instruction-moves-to-a-member-that-lacks-it-after-a-failure-create",
+  "source": "all SDK paths decide for each member of a Group what of a conversation's earlier turns it takes, and report what the serving member lost > a later instruction moves to a member that lacks it after a failure create",
+  "authority": "differential-earlier-turn-fallback",
+  "credentials": {
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "BITDEER_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_WORKSPACE": "fixture-tenant",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
+    "WAFER_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "qwen/qwen3.8-27b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Do it."
+          },
+          {
+            "role": "assistant",
+            "content": "Done."
+          },
+          {
+            "role": "system",
+            "content": "Be brief."
+          },
+          {
+            "role": "user",
+            "content": "Go on."
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-provider": "deepinfra, wafer",
+        "x-tokedex-provider-order": "deepinfra, wafer"
+      },
+      "providers": [
+        "deepinfra",
+        "wafer"
+      ],
+      "providerOrder": [
+        "deepinfra",
+        "wafer"
+      ]
+    }
+  ],
+  "upstream": [
+    {
+      "status": 401,
+      "json": {
+        "error": {
+          "message": "fixture invalid key"
+        }
+      }
+    },
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "Qwen3.8-27B",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 2
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

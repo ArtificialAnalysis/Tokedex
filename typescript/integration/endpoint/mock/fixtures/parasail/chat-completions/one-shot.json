@@ -69,14 +69,20 @@
         ],
         "created": 1700000000,
         "id": "chatcmpl_mock_fbe8db547ae64ced",
-        "metadata": { "weight_version": "default" },
+        "metadata": {
+          "weight_version": "default"
+        },
         "model": "MiniMaxAI/MiniMax-M3.1-Flash",
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -167,7 +173,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -215,7 +223,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -263,7 +273,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -311,7 +323,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -360,7 +374,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -408,7 +424,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -600,7 +618,9 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -648,13 +668,51 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
             "created_cache_tokens": 0,
             "multimodal_tokens": null
           },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "The identifier that appears in the message is **AA_MATRIX_ONE_SHOT_419**.",
+              "reasoning_content": "The user is asking which identifier appears in the message \"AA_MATRIX_ONE_SHOT_419\". This is a simple reading comprehension question. The identifier is literally \"AA_MATRIX_ONE_SHOT_419\" itself, or perhaps they're asking what identifier appears within that string.\n\nThe message given is \"AA_MATRIX_ONE_SHOT_419\". The identifier that appears is AA_MATRIX_ONE_SHOT_419 itself. I should answer in one short sentence without calling tools.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_839ce01aacc83f63",
+        "metadata": null,
+        "model": "zai-org/GLM-5.4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
           "total_tokens": 0
         }
       },

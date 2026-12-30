@@ -88,7 +88,9 @@ impl CompiledEngine {
         if !invocation
             && !matches!(
                 request.candidate_count,
-                tokedex_core::ir::Presence::Absent | tokedex_core::ir::Presence::Value(1)
+                tokedex_core::ir::Presence::Absent
+                    | tokedex_core::ir::Presence::Null
+                    | tokedex_core::ir::Presence::Value(1)
             )
         {
             return Err(unsupported(
@@ -804,7 +806,7 @@ type ReportedSet = BTreeSet<(String, String)>;
 ///
 /// Context fitting chooses first, among the ready roots. With `stable`, the
 /// first root it keeps fixes what a Group request may lose: a retry or fallback
-/// goes only to a member that loses the same, and one that does not is dropped
+/// goes only to a member that loses nothing else, and any other is dropped
 /// before `ready` reads its credential or any hook sees it.
 fn select_ready(
     prepared: Vec<Target>,
@@ -846,10 +848,11 @@ fn select_ready(
         if !root && !ready_roots.contains(target.candidate_id()) {
             continue;
         }
-        if fixed
-            .as_ref()
-            .is_some_and(|first| reported.get(&target_identity(&target)) != Some(first))
-        {
+        if fixed.as_ref().is_some_and(|first| {
+            !reported
+                .get(&target_identity(&target))
+                .is_some_and(|losses| losses.is_subset(first))
+        }) {
             continue;
         }
         if !ready(&target) {
@@ -974,7 +977,7 @@ mod tests {
     }
 
     #[test]
-    fn a_retry_never_changes_the_degradations_a_best_effort_request_reports() {
+    fn a_retry_never_loses_what_a_best_effort_request_s_first_attempt_did_not() {
         for lossy_first in [true, false] {
             let lossy = target("fixture-lossy", 4000, &[]);
             let lossless = target("fixture-lossless", 4000, &[]);
@@ -1025,23 +1028,28 @@ mod tests {
                 .iter()
                 .map(|target| target_identity(target).1)
                 .collect();
-            let (first, other) = if lossy_first {
-                ("fixture-lossy", "fixture-lossless")
-            } else {
-                ("fixture-lossless", "fixture-lossy")
-            };
-            assert_eq!(kept, [first, "fixture-same"], "{lossy_first}");
-            // Root readiness is read once, for context fitting; the differing
-            // fallback member's credential is never read.
+            if lossy_first {
+                // Every other member loses the same or less.
+                assert_eq!(
+                    kept,
+                    [
+                        "fixture-lossy",
+                        "fixture-lossless",
+                        "fixture-same",
+                        "fixture-differing"
+                    ]
+                );
+                continue;
+            }
+            assert_eq!(kept, ["fixture-lossless", "fixture-same"]);
+            // Root readiness is read once, for context fitting; the credential of a
+            // fallback member that would lose more is never read.
             assert_eq!(
-                read.iter().filter(|id| *id == other).count(),
+                read.iter().filter(|id| *id == "fixture-lossy").count(),
                 1,
-                "{lossy_first}: {read:?}"
+                "{read:?}"
             );
-            assert!(
-                !read.iter().any(|id| id == "fixture-differing"),
-                "{lossy_first}: {read:?}"
-            );
+            assert!(!read.iter().any(|id| id == "fixture-differing"), "{read:?}");
         }
     }
 

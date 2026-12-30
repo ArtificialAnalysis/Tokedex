@@ -27,6 +27,10 @@ export const MessagesWireSchema = z.strictObject({
   // The model takes a named output effort but does not honour it.
   reasoningEffort: z.literal('ignored').optional(),
   thinkingBudgetField: z.literal('extra_params.thinking_token_budget').optional(),
+  // A manual budget can have a higher minimum when sent on its own.
+  minimumThinkingBudgetWithoutEffort: z.number().int().min(1024).optional(),
+  // An effort accepted by itself but refused alongside enabled or adaptive thinking.
+  refusedEffortWithThinking: z.literal('medium').optional(),
   // Refused: the host refuses a thinking budget beside an output effort, so
   // the pair is sent as adaptive thinking at that effort and the loss reported.
   budgetWithEffort: z.literal('refused').optional(),

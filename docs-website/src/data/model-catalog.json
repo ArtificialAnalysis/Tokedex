@@ -1,7 +1,7 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:2c0032dfdd189d9887d95f7befa5d9ec95108ce0d889acc108fb67251213dcf8",
-  "metadataDigest": "sha256:fa9a8afa208a20793f7ec56123300f713560002d913cc9c678d01a3b4759c0ae",
+  "authorityDigest": "sha256:62832768dde9408962909de77ebb5208ef76bdbc279bafbf97b80a8cc4667792",
+  "metadataDigest": "sha256:0c671f8865948fe592091cf361e04d9e9e435d84ab41be78ce989874450d5867",
   "deprecatedAtByDeployment": {
     "anthropic-messages--claude-opus-4-5-20251101--default": "2027-01-22",
     "novita-chat-completions--moonshotai/kimi-k2-0905--default": "2026-12-31",
@@ -2612,6 +2612,7 @@
       "deploymentIds": [
         "deepinfra-chat-completions--thinkingmachines/Inkling-2-Small--default",
         "digitalocean-chat-completions--inkling-2-small--default",
+        "nebius-chat-completions--thinkingmachines/Inkling-2-Small--default",
         "togetherai-chat-completions--thinkingmachines/Inkling-2-Small--default"
       ]
     },
@@ -2624,6 +2625,7 @@
       "deploymentIds": [
         "deepinfra-chat-completions--thinkingmachines/Inkling-2-Small--default",
         "digitalocean-chat-completions--inkling-2-small--default",
+        "nebius-chat-completions--thinkingmachines/Inkling-2-Small--default",
         "togetherai-chat-completions--thinkingmachines/Inkling-2-Small--default"
       ]
     },
@@ -2636,6 +2638,7 @@
       "deploymentIds": [
         "deepinfra-chat-completions--thinkingmachines/Inkling-2-Small--default",
         "digitalocean-chat-completions--inkling-2-small--default",
+        "nebius-chat-completions--thinkingmachines/Inkling-2-Small--default",
         "togetherai-chat-completions--thinkingmachines/Inkling-2-Small--default"
       ]
     },
@@ -2683,6 +2686,7 @@
       "listed": true,
       "deploymentIds": [
         "minimax-chat-completions--MiniMax-M3.1-Flash--default",
+        "digitalocean-chat-completions--minimax-m3.1-flash--default",
         "fireworks-chat-completions--accounts/fireworks/models/minimax-m3p1-flash--default",
         "novita-chat-completions--minimax/minimax-m3.1-flash--default",
         "parasail-chat-completions--MiniMaxAI/MiniMax-M3.1-Flash--default",
@@ -2699,6 +2703,7 @@
       "listed": true,
       "deploymentIds": [
         "minimax-chat-completions--MiniMax-M3.1-Flash--default",
+        "digitalocean-chat-completions--minimax-m3.1-flash--default",
         "fireworks-chat-completions--accounts/fireworks/models/minimax-m3p1-flash--default",
         "novita-chat-completions--minimax/minimax-m3.1-flash--default",
         "parasail-chat-completions--MiniMaxAI/MiniMax-M3.1-Flash--default",
@@ -2715,6 +2720,7 @@
       "listed": true,
       "deploymentIds": [
         "minimax-chat-completions--MiniMax-M3.1-Flash--default",
+        "digitalocean-chat-completions--minimax-m3.1-flash--default",
         "fireworks-chat-completions--accounts/fireworks/models/minimax-m3p1-flash--default",
         "novita-chat-completions--minimax/minimax-m3.1-flash--default",
         "parasail-chat-completions--MiniMaxAI/MiniMax-M3.1-Flash--default",
@@ -3929,15 +3935,48 @@
       ]
     },
     {
+      "groupId": "multiverse-computing-quasar-1-2-358b-chat-completions",
+      "publicModelId": "multiverse-computing/quasar-1.2-358b",
+      "clientDialectId": "openai.chat-completions",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "multiverse-computing-chat-completions--quasar-1-2-358b--default"
+      ]
+    },
+    {
+      "groupId": "multiverse-computing-quasar-1-2-358b-messages",
+      "publicModelId": "multiverse-computing/quasar-1.2-358b",
+      "clientDialectId": "anthropic.messages",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "multiverse-computing-chat-completions--quasar-1-2-358b--default"
+      ]
+    },
+    {
+      "groupId": "multiverse-computing-quasar-1-2-358b-responses",
+      "publicModelId": "multiverse-computing/quasar-1.2-358b",
+      "clientDialectId": "openai.responses",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "multiverse-computing-chat-completions--quasar-1-2-358b--default"
+      ]
+    },
+    {
       "groupId": "nebius-nemotron-3-5-super-vl-chat-completions",
       "publicModelId": "nvidia/nemotron-3.5-super-vl",
       "clientDialectId": "openai.chat-completions",
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "bitdeer-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B--default",
+        "crusoe-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL--default",
         "coreweave-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B--default",
         "deepinfra-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL--default",
         "togetherai-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL--default",
+        "baseten-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B--default",
         "digitalocean-chat-completions--nemotron-3.5-super-vl--default",
         "nebius-chat-completions--nvidia/Nemotron-3.5-Super-VL--default"
       ]
@@ -3949,9 +3988,12 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "bitdeer-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B--default",
+        "crusoe-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL--default",
         "coreweave-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B--default",
         "deepinfra-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL--default",
         "togetherai-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL--default",
+        "baseten-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B--default",
         "digitalocean-chat-completions--nemotron-3.5-super-vl--default",
         "nebius-chat-completions--nvidia/Nemotron-3.5-Super-VL--default"
       ]
@@ -3963,9 +4005,12 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "bitdeer-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B--default",
+        "crusoe-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL--default",
         "coreweave-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B--default",
         "deepinfra-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL--default",
         "togetherai-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL--default",
+        "baseten-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B--default",
         "digitalocean-chat-completions--nemotron-3.5-super-vl--default",
         "nebius-chat-completions--nvidia/Nemotron-3.5-Super-VL--default"
       ]
@@ -6028,6 +6073,9 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "deepinfra-chat-completions--zai-org/GLM-5.4--default",
+        "wafer-chat-completions--GLM-5.4--default",
+        "bitdeer-chat-completions--zai-org/GLM-5.4--default",
         "multiverse-computing-chat-completions--glm-5-4--default",
         "zai-messages--glm-5.4--default",
         "amazon-bedrock-runtime-chat-completions--global.zai.glm-5.4--default",
@@ -6039,6 +6087,7 @@
         "mistral-chat-completions--zai-glm-5-4--default",
         "nebius-chat-completions--zai-org/GLM-5.4--default",
         "novita-messages--zai-org/glm-5.4--default",
+        "parasail-chat-completions--zai-org/GLM-5.4--default",
         "verda-messages--glm-5-4--default"
       ]
     },
@@ -6049,6 +6098,9 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "deepinfra-chat-completions--zai-org/GLM-5.4--default",
+        "wafer-chat-completions--GLM-5.4--default",
+        "bitdeer-chat-completions--zai-org/GLM-5.4--default",
         "multiverse-computing-chat-completions--glm-5-4--default",
         "zai-messages--glm-5.4--default",
         "amazon-bedrock-runtime-chat-completions--global.zai.glm-5.4--default",
@@ -6060,6 +6112,7 @@
         "mistral-chat-completions--zai-glm-5-4--default",
         "nebius-chat-completions--zai-org/GLM-5.4--default",
         "novita-messages--zai-org/glm-5.4--default",
+        "parasail-chat-completions--zai-org/GLM-5.4--default",
         "verda-messages--glm-5-4--default"
       ]
     },
@@ -6070,6 +6123,9 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "deepinfra-chat-completions--zai-org/GLM-5.4--default",
+        "wafer-chat-completions--GLM-5.4--default",
+        "bitdeer-chat-completions--zai-org/GLM-5.4--default",
         "multiverse-computing-chat-completions--glm-5-4--default",
         "zai-messages--glm-5.4--default",
         "amazon-bedrock-runtime-chat-completions--global.zai.glm-5.4--default",
@@ -6081,6 +6137,7 @@
         "mistral-chat-completions--zai-glm-5-4--default",
         "nebius-chat-completions--zai-org/GLM-5.4--default",
         "novita-messages--zai-org/glm-5.4--default",
+        "parasail-chat-completions--zai-org/GLM-5.4--default",
         "verda-messages--glm-5-4--default"
       ]
     }
@@ -8047,6 +8104,25 @@
       }
     },
     {
+      "endpointId": "baseten-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B",
+      "prices": {
+        "input": "0.2",
+        "output": "0.5",
+        "cachedInput": "0.04",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.baseten.co/pricing/",
+          "retrievedAt": "2026-12-29"
+        }
+      }
+    },
+    {
       "endpointId": "baseten-chat-completions--openai/gpt-oss-120b",
       "prices": {
         "input": "0.1",
@@ -8192,6 +8268,25 @@
       }
     },
     {
+      "endpointId": "bitdeer-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B",
+      "prices": {
+        "input": "0.1",
+        "output": "0.4",
+        "cachedInput": "0.08",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.bitdeer.ai/services/pricing/ai-models",
+          "retrievedAt": "2026-12-29"
+        }
+      }
+    },
+    {
       "endpointId": "bitdeer-chat-completions--zai-org/GLM-5.3",
       "prices": {
         "input": "0.63",
@@ -8206,6 +8301,25 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-29"
+        }
+      }
+    },
+    {
+      "endpointId": "bitdeer-chat-completions--zai-org/GLM-5.4",
+      "prices": {
+        "input": "1.12",
+        "output": "4.4",
+        "cachedInput": "0.18",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.bitdeer.ai/services/pricing/ai-models",
+          "retrievedAt": "2026-12-29"
         }
       }
     },
@@ -8589,6 +8703,25 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-12-18"
+        }
+      }
+    },
+    {
+      "endpointId": "crusoe-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL",
+      "prices": {
+        "input": "0.1",
+        "output": "0.4",
+        "cachedInput": "0.08",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.crusoe.ai/models/nemotron-3-5-super-vl-120b-a12b",
+          "retrievedAt": "2026-12-29"
         }
       }
     },
@@ -9699,6 +9832,25 @@
       }
     },
     {
+      "endpointId": "deepinfra-chat-completions--zai-org/GLM-5.4",
+      "prices": {
+        "input": "1.19",
+        "output": "3.74",
+        "cachedInput": "0.221",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://deepinfra.com/models/text-generation",
+          "retrievedAt": "2026-12-29"
+        }
+      }
+    },
+    {
       "endpointId": "deepinfra-messages--Qwen/Qwen4-35B-A3B",
       "prices": {
         "input": "0.06",
@@ -9951,6 +10103,25 @@
           "kind": "reviewed",
           "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
           "retrievedAt": "2026-12-15"
+        }
+      }
+    },
+    {
+      "endpointId": "digitalocean-chat-completions--minimax-m3.1-flash",
+      "prices": {
+        "input": "0.15",
+        "output": "0.6",
+        "cachedInput": "0.015",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+          "retrievedAt": "2026-12-29"
         }
       }
     },
@@ -11165,6 +11336,25 @@
       }
     },
     {
+      "endpointId": "multiverse-computing-chat-completions--quasar-1-2-358b",
+      "prices": {
+        "input": "0.11",
+        "output": "0.33",
+        "cachedInput": "0.006",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://docs.compactif.ai/pricing/",
+          "retrievedAt": "2026-12-29"
+        }
+      }
+    },
+    {
       "endpointId": "nebius-chat-completions--Qwen/Qwen3.8-27B",
       "prices": {
         "input": "0.45",
@@ -11305,6 +11495,25 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-30"
+        }
+      }
+    },
+    {
+      "endpointId": "nebius-chat-completions--thinkingmachines/Inkling-2-Small",
+      "prices": {
+        "input": "0.3",
+        "output": "1",
+        "cachedInput": "0.06",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://tokenfactory.nebius.com/organization/prices",
+          "retrievedAt": "2026-12-29"
         }
       }
     },
@@ -12697,6 +12906,25 @@
       }
     },
     {
+      "endpointId": "parasail-chat-completions--zai-org/GLM-5.4",
+      "prices": {
+        "input": "1.4",
+        "output": "4.4",
+        "cachedInput": "0.26",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.parasail.io/models/glm-54",
+          "retrievedAt": "2026-12-29"
+        }
+      }
+    },
+    {
       "endpointId": "reka-ai-chat-completions--reka-flash-3",
       "prices": {
         "input": "0.1",
@@ -13590,6 +13818,25 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-18"
+        }
+      }
+    },
+    {
+      "endpointId": "wafer-chat-completions--GLM-5.4",
+      "prices": {
+        "input": "1.2",
+        "output": "4",
+        "cachedInput": "0.22",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://docs.wafer.ai/serverless",
+          "retrievedAt": "2026-12-29"
         }
       }
     },

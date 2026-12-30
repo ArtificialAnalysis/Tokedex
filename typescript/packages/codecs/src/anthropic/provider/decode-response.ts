@@ -98,7 +98,7 @@ export function decodeAnthropicResponse(raw: unknown, context: ProviderIngressCo
   const providerResponseId = typeof value['id'] === 'string' ? value['id'] : '';
   const id = context.publicResponseIdFor({ inputIndex: 0, candidateIndex: 0 }, providerResponseId || undefined);
   const assistantMessageId = createCanonicalIdGenerator().next('message');
-  const searches = options.translateWebSearch ? new AnthropicSearches('provider', options.retainSearch) : undefined;
+  const searches = options.translateWebSearch ? new AnthropicSearches() : undefined;
   const output: OutputItem[] = [];
   let answer: OutputContentPart[] | undefined;
   if (Array.isArray(value['content'])) value['content'].forEach((entry, index) => {
@@ -140,8 +140,6 @@ export function decodeAnthropicResponse(raw: unknown, context: ProviderIngressCo
 export interface AnthropicDecoderOptions {
   /** Convert paired native search blocks only for an admitted translation. */
   readonly translateWebSearch?: boolean;
-  /** The compiled host protects the original pair before publishing the action. */
-  readonly retainSearch?: boolean;
 }
 
 export function outputReasoningTokens(usage: Record<string, unknown>, host?: AnthropicStreamHost): number | undefined {

@@ -28,6 +28,42 @@ RESPONSES = {
     "data": {"type": "mcp_list_tools"},
 }
 CODE_TOOL = {"type": "code_interpreter", "container": "cntr_1"}
+AUDIO = {**TEXT, "content": [{"type": "output_audio", "data": "UklGRg=="}]}
+IMAGE = {
+    **TEXT,
+    "content": [
+        {
+            "type": "output_media",
+            "modality": "image",
+            "source": {"type": "base64", "mediaType": "image/png", "data": "iVBORw=="},
+        }
+    ],
+}
+CALL = {"type": "function_call", "id": "fc_1", "callId": "call_1", "name": "f", "arguments": "{}"}
+NAMESPACED = {**CALL, "namespace": "files"}
+PROGRAMMATIC = {**CALL, "caller": {"type": "code_execution_20260120", "tool_id": "srvtoolu_1"}}
+COMPACTION = {"type": "compaction", "id": "cmp_1", "encryptedContent": "sealed"}
+
+
+def _gemini(kind: str, body: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "type": "opaque",
+        "id": "item_1",
+        "dialect": "google.gemini",
+        "nativeType": kind,
+        "data": {kind: body},
+    }
+
+
+def _built_in(*tools: str) -> dict[str, Any]:
+    return {
+        "extensions": {"google.gemini.built-in-tools": {"tools": [{name: {}} for name in tools]}}
+    }
+
+
+CODE_RUN = _gemini("executableCode", {"language": "PYTHON", "code": "1"})
+GEMINI_SEARCH = _gemini("toolCall", {"toolType": "GOOGLE_SEARCH_WEB"})
+UNNAMED_TOOL = _gemini("toolCall", {"toolType": "NEW_TOOL"})
 ADDED = {"type": "additional_tools", "id": "at_1", "role": "developer", "tools": [CODE_TOOL]}
 REFUSED = FidelityError([FidelityIssue(path="$.output[0]", feature="opaque")])
 
@@ -41,11 +77,19 @@ UNREQUESTED: list[tuple[dict[str, Any], dict[str, Any]]] = [
     ({}, CLAUDE),
     ({}, RESPONSES),
     ({"tools": [{"type": "web_search"}]}, INTERPRETER),
+    ({}, AUDIO),
+    ({"modalities": ["text", "audio"]}, IMAGE),
+    ({"tools": [{"type": "function", "name": "f"}]}, NAMESPACED),
+    ({"tools": [{"type": "function", "name": "f"}]}, PROGRAMMATIC),
+    ({"contextManagement": []}, COMPACTION),
+    (_built_in("googleSearch"), CODE_RUN),
+    (_built_in("codeExecution"), GEMINI_SEARCH),
+    ({}, UNNAMED_TOOL),
 ]
 
 
 @pytest.mark.parametrize(("request_fields", "item"), UNREQUESTED)
-def test_a_tool_run_nobody_asked_for_is_an_invalid_provider_response(
+def test_output_nobody_asked_for_is_an_invalid_provider_response(
     request_fields: dict[str, Any], item: dict[str, Any]
 ) -> None:
     error = _reported(request_fields, item)
@@ -61,6 +105,14 @@ MAY_BE_ASKED_FOR: list[tuple[dict[str, Any], dict[str, Any]]] = [
     ({"providerOptions": {"other": {"fixture": {"tools": []}}}}, CLAUDE),
     ({"extensions": {"anthropic.messages": {"mcp_servers": []}}}, CLAUDE),
     ({}, TEXT),
+    ({}, CALL),
+    ({"modalities": ["text", "audio"]}, AUDIO),
+    ({"tools": [{"type": "namespace", "config": {"name": "files"}}]}, NAMESPACED),
+    ({"tools": [{"type": "programmatic", "config": {}}]}, PROGRAMMATIC),
+    ({"contextManagement": [{"type": "compaction"}]}, COMPACTION),
+    (_built_in("codeExecution"), CODE_RUN),
+    (_built_in("googleSearch"), GEMINI_SEARCH),
+    (_built_in("urlContext"), UNNAMED_TOOL),
 ]
 
 

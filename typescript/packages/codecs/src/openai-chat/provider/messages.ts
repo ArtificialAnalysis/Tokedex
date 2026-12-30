@@ -20,6 +20,8 @@ import { stringContentRefusal, hostContent, inputContent } from './content-parts
 import { withoutBreakpointParts } from '../../shared/foreign-cache-breakpoint.js';
 import { holdsOnlyAName } from '../../shared/message-name.js';
 import { namesCaller } from '../../shared/tool-caller.js';
+import type { ConversationPlaces } from '../../shared/conversation-details.js';
+import { isAnthropicCitation } from '../../shared/anthropic-document.js';
 
 export function encodeMessages(request: CanonicalResponseRequest, conventions: OpenAiChatHostConventions = {}): readonly unknown[] {
   const messages: Record<string, unknown>[] = [];
@@ -70,6 +72,11 @@ function withSingleCallTurns(messages: readonly Record<string, unknown>[]): Reco
     ));
   }
   return turns;
+}
+
+/** What a Chat host has a place for in a conversation. A closed schema (Mistral's) has no refusal. */
+export function chatPlaces(conventions: OpenAiChatHostConventions): ConversationPlaces {
+  return { dialect: 'openai.chat', refusals: conventions.requestFields === undefined, customToolCalls: conventions.customToolsAsStringFunctions === true, citations: isAnthropicCitation };
 }
 
 /** A closed schema has no name field; an instruction merged into the leading system message has nowhere to keep one. */

@@ -289,6 +289,16 @@ fn has_chat_overrides(request: &Value, deployment: &Value) -> bool {
             .is_some_and(|provider| filled(&other[provider]))
 }
 
+/// Whether raw fields beside `reasoning` set how a model reasons. Any other raw field there is its
+/// codec's to send or refuse.
+fn sets_reasoning(raw: &Value) -> bool {
+    raw.as_object().into_iter().flatten().any(|(_, bag)| {
+        ["effort", "mode", "summary", "context", "budget_tokens"]
+            .iter()
+            .any(|field| bag.get(field).is_some())
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn prepare(
     catalogue: &Catalogue,
@@ -318,8 +328,12 @@ pub(super) fn prepare(
     }
     let levelled = budget_as_level(request, slice, operation)?;
     let original = request.clone();
-    let empty = serde_json::Map::new();
-    let reasoning = original["reasoning"].as_object().unwrap_or(&empty);
+    // A null control asks for nothing.
+    let mut reasoning = original["reasoning"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    reasoning.retain(|_, value| !value.is_null());
     let mut bindings = paired(slice, operation);
     if hosted {
         let mut available = effort_domain(catalogue, &bindings);
@@ -400,9 +414,11 @@ pub(super) fn prepare(
     for (capability, requested) in [
         (
             "reasoning.control",
-            reasoning
-                .iter()
-                .any(|(key, _)| !matches!(key.as_str(), "display" | "includeThoughts")),
+            reasoning.iter().any(|(key, value)| match key.as_str() {
+                "display" | "includeThoughts" => false,
+                "extensions" => sets_reasoning(value),
+                _ => true,
+            }),
         ),
         (
             "reasoning.include-thoughts",

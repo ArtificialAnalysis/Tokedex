@@ -220,10 +220,25 @@ async def test_a_tool_result_is_served_without_state_no_member_can_read(
 async def test_thinking_a_host_takes_under_any_key_is_sent_to_a_group_on_several_keys(
     domain: str,
 ) -> None:
-    # A mixed Group can also serve Chat, which cannot replay Messages signatures.
-    # Leave several credentials ready in the domain under test.
+    # A mixed Group can also serve Chat, which cannot replay Messages signatures, and a host in the
+    # domain may not replay them itself. Leave several credentials ready for those that do.
+    replays = {
+        row["behaviorContractId"]
+        for row in load_runtime()["compiled"]["behaviorContractDefinitions"]
+        if row["capabilityId"] == "reasoning.signed-state"
+    }
     for group, members in _responses_groups():
-        keys = _credentials([member for member in members if member[0] == domain])
+        keys = _credentials(
+            [
+                (served, member)
+                for served, member in members
+                if served == domain
+                and any(
+                    binding["behaviorContractId"] in replays
+                    for binding in member["operations"][0]["effectiveBehaviorBindings"]
+                )
+            ]
+        )
         if len(keys) > 1:
             break
     else:
@@ -249,7 +264,11 @@ async def test_a_shared_hosted_id_takes_back_state_only_one_of_its_keys_is_sent(
     chat = _hosted("openai.chat-completions", "openai.chat-completions.conversation")
     vertex = _hosted("google.generate-content", "vertex.generate-content.conversation")
     turn = _tool_turn({"publicModelId": "team/shared"}, SIGNED_CALL)
-    sent, _ = await _respond(turn, hosted=(chat, gemini))
+    # The Chat host comes first. It reads no Google signature, so it is sent the call without one.
+    sent, decision = await _respond(turn, hosted=(chat, gemini))
+    assert GOOGLE_SIGNATURE not in json.dumps(sent)
+    assert [loss.feature for loss in decision.degradations] == ["foreign signed tool call"]
+    sent, _ = await _respond(turn, hosted=(chat, gemini), provider=gemini.provider)
     assert GOOGLE_SIGNATURE in json.dumps(sent)
     # Both of these read Google's signature, each under its own key.
     with pytest.raises(FidelityError, match="no owned continuation lease"):

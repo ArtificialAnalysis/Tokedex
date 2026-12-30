@@ -140,7 +140,11 @@ export function converseStream(body: JsonRecord): string {
       stream += delta({ text: block.text });
     } else if (isRecord(block.reasoningContent)) {
       const reasoning = block.reasoningContent;
-      stream += delta({ reasoningContent: reasoning.reasoningText ?? reasoning });
+      // The text and its signature arrive one after the other.
+      for (const [name, value] of Object.entries(
+        isRecord(reasoning.reasoningText) ? reasoning.reasoningText : reasoning,
+      ))
+        stream += delta({ reasoningContent: { [name]: value } });
     } else throw new Error("unsupported Converse content block");
     stream += record("contentBlockStop", { contentBlockIndex });
   }

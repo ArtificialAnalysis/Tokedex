@@ -1,5 +1,23 @@
 //! Inventory typed retention markers without traversing caller schemas or opaque JSON.
 use serde_json::{Map, Value, json};
+use tokedex_core::ir::{FidelityIssue, unsupported};
+
+/// The one feature a dropped breakpoint raises.
+pub(crate) const FEATURE: &str = "prompt_cache.breakpoint";
+
+/// The refusal of the breakpoints, in the words of the profile's rule that drops them.
+pub(crate) fn issue(profile: &Value) -> FidelityIssue {
+    let mut issue = unsupported("$.promptCacheBreakpoint", "prompt-cache breakpoint", None);
+    if let Some(rule) = crate::conversation_details::rule(profile, FEATURE) {
+        issue.code = rule["code"].as_str().map(str::to_owned);
+        issue.reason = rule["reason"].as_str().map(|reason| {
+            let carried = reason.split(", so").next().unwrap_or(reason);
+            format!("{}.", carried.trim_end_matches('.'))
+        });
+    }
+    issue
+}
+
 /// Where the Messages ingress keeps the `cache_control` of a block whose canonical item has no
 /// breakpoint field: an assistant text or tool call.
 pub const BLOCK_MARKER: &str = "/extensions/anthropic.messages/cache_control";
@@ -69,17 +87,24 @@ fn unmark(fields: &mut Map<String, Value>) {
     }
 }
 
-/// Takes out the breakpoints a target has no carrier for, leaving a caller's own schemas and
-/// arguments as they are.
+/// Takes out the breakpoints a target has no carrier for. It looks only in the lists one can be
+/// in: anything else may be the caller's own data, such as a schema with a property of that name.
 pub fn remove_breakpoints(value: &mut Value) {
     match value {
         Value::Array(values) => values.iter_mut().for_each(remove_breakpoints),
         Value::Object(fields) => {
             unmark(fields);
-            for (key, value) in fields {
-                if !matches!(key.as_str(), "parameters" | "arguments") {
-                    remove_breakpoints(value);
+            for list in ["instructions", "input", "tools", "content", "output"] {
+                if let Some(values @ Value::Array(_)) = fields.get_mut(list) {
+                    remove_breakpoints(values);
                 }
+            }
+            // A namespace keeps its tools in its configuration.
+            if let Some(values @ Value::Array(_)) = fields
+                .get_mut("config")
+                .and_then(|config| config.get_mut("tools"))
+            {
+                remove_breakpoints(values);
             }
         }
         _ => {}
@@ -159,5 +184,33 @@ fn joined(marked: &Value, plain: &Value) -> Value {
     match without_breakpoint_parts(marked) {
         Value::String(text) => text.into(),
         _ => plain.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_schema_with_a_property_named_like_the_mark_is_left_alone() {
+        let schema = json!({"type":"object","properties":{"promptCacheBreakpoint":{"type":"string"}},"required":["promptCacheBreakpoint"]});
+        let tool = json!({"type":"function","name":"mark","parameters":schema});
+        let part = json!({"type":"input_text","text":"Mark it."});
+        let request = |tool: &Value, part: &Value| {
+            json!({
+                "model":"fixture-model",
+                "input":[{"type":"message","role":"user","content":[part]}],
+                "tools":[tool,{"type":"namespace","config":{"name":"marks","tools":[tool]}}],
+                "text":{"format":{"type":"json_schema","name":"marks","schema":schema}},
+            })
+        };
+        let marked = |value: &Value| {
+            let mut value = value.clone();
+            value["promptCacheBreakpoint"] = json!({"type":"prompt_cache_breakpoint"});
+            value
+        };
+        let mut sent = request(&marked(&tool), &marked(&part));
+        remove_breakpoints(&mut sent);
+        assert_eq!(sent, request(&tool, &part));
     }
 }

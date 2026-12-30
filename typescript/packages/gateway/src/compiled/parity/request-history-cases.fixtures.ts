@@ -22,12 +22,18 @@ export function nativeRequestHistoryCases({ cells }: NativeData): any[] {
     cases.push(entry);
     return entry;
   }
+  /** Best effort sends what this provider has a place for. Strict refuses the rest. */
+  function addPartly(client: any, upstream: any, label: any, fields: any, issuePath?: any) {
+    add(client, upstream, label, fields);
+    if (issuePath === undefined) return;
+    Object.assign(add(client, upstream, `${label} under strict`, fields, issuePath), { fidelity: 'strict', nativeHeaders: { 'x-tokedex-fidelity-policy': 'strict' } });
+  }
   for (const upstream of ['chat', 'responses', 'messages', 'google']) {
     for (const [label, fields] of <any[]>[
       ['standalone refusal', { content: null, refusal: 'Nope' }],
       ['refusal content parts', { content: [{ type: 'refusal', refusal: 'No' }, { type: 'refusal', refusal: 'pe' }] }],
     ]) {
-      add(chat, upstream, label, { messages: history({ role: 'assistant', ...fields }) },
+      addPartly(chat, upstream, label, { messages: history({ role: 'assistant', ...fields }) },
         ['messages', 'google'].includes(upstream) ? partPath : undefined);
     }
     add(chat, upstream, 'named assistant history', { messages: [
@@ -37,7 +43,7 @@ export function nativeRequestHistoryCases({ cells }: NativeData): any[] {
       role: 'assistant', content: 'Okay', reasoning_content: 'I checked.',
     }) });
     const annotation = { type: 'url_citation', start_index: 0, end_index: 3, url: 'https://example.test', title: 'Example' };
-    add(responses, upstream, 'replayed URL citation', { input: history({
+    addPartly(responses, upstream, 'replayed URL citation', { input: history({
       type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'yes', annotations: [annotation] }],
     }) }, upstream === 'responses' ? undefined : upstream === 'messages' ? partPath + '.annotations' : partPath);
     if (upstream !== 'messages') {
@@ -102,8 +108,10 @@ export function nativeRequestHistoryCases({ cells }: NativeData): any[] {
   }, '$.input[1].providerState');
   exact.nativeHeaders = { 'x-tokedex-fidelity-policy': 'strict' };
   exact.fidelity = 'strict';
-  add(responses, 'google', 'router-owned reasoning summary without provider state', {
+  const owned = add(responses, 'google', 'router-owned reasoning summary without provider state', {
     input: history({ type: 'reasoning', id: 'rs_tokedex_0123456789abcdef0123456789abcdef', summary: [{ type: 'summary_text', text: 'detail' }] }),
-  }, '$.input[1].summary');
+  });
+  owned.fixtures[0].json.candidates[0].content.parts.unshift({ text: 'a thought', thought: true });
+  owned.nativeHeaders = { 'x-tokedex-fidelity-policy': 'best_effort' };
   return cases;
 }

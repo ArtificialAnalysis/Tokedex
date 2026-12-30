@@ -102,10 +102,17 @@ describe('openai-compatible Chat lane', () => {
 
   it("refuses OpenAI's own request options, which a generic host is not known to take", async () => {
     const { client, bodies } = recording();
-    for (const openai of [{ prompt_cache_key: 'k' }, { safety_identifier: 'u' }, { prediction: { type: 'content', content: 'draft' } }]) {
+    for (const openai of [{ safety_identifier: 'u' }, { prediction: { type: 'content', content: 'draft' } }]) {
       await assert.rejects(client.chat({ ...BASE, providerOptions: { openai } }, ctx()), refused('UnsupportedRequest'), JSON.stringify(openai));
     }
     assert.equal(bodies.length, 0);
+  });
+
+  it('leaves out a prompt cache hint, which a generic host is not known to take', async () => {
+    const { client, bodies } = recording();
+    await client.chat({ ...BASE, providerOptions: { openai: { prompt_cache_key: 'k' } } }, ctx());
+    assert.equal(bodies.length, 1);
+    assert.equal('prompt_cache_key' in bodies[0]!, false);
   });
 
   it('refuses a request for several choices before dispatch, so a stream never publishes half of one', async () => {

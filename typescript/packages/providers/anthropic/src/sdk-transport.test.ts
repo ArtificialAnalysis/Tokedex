@@ -396,64 +396,25 @@ describe('official Anthropic SDK transport boundary', () => {
     assert.equal(nativeCalls, 0);
   });
 
-  it('rejects unsupported typed and raw streamed MCP/server tools before resolving credentials or opening transport', async () => {
-    let resolverCalls = 0;
-    let nativeCalls = 0;
-    const provider = anthropic({ maxOutputTokens: 4096,
-      apiKey: () => {
-        resolverCalls += 1;
-        return 'sk-ant-must-not-be-used';
-      },
-      fetch: async () => {
-        nativeCalls += 1;
-        return jsonResponse(messageResponse);
-      },
-    });
-
-    await assert.rejects(
-      async () => {
-        for await (const _event of provider.streamEvents!(
-          {
-            model: 'claude-sonnet-5',
-            input: 'hello',
-            providerOptions: {
-              anthropic: {
-                mcpServers: [{ type: 'url', name: 'docs', url: 'https://mcp.invalid' }],
-              },
-            },
-          },
-          canonicalContext(provider.profile?.id ?? ''),
-        )) {
-          // Rejected before a first event can exist.
-        }
-      },
-      FidelityError,
-    );
-    assert.equal(resolverCalls, 0);
-    assert.equal(nativeCalls, 0);
-
-    for (const extension of [
-      { mcp_servers: [{ type: 'url', name: 'docs', url: 'https://mcp.invalid' }] },
-      { tools: [{ type: 'web_search_20250305', name: 'web_search' }] },
-    ]) {
-      await assert.rejects(
-        async () => {
-          for await (const _event of provider.streamEvents!(
-            {
-              model: 'claude-sonnet-5',
-              input: 'hello',
-              extensions: { 'anthropic.messages': extension },
-            },
-            canonicalContext(provider.profile?.id ?? ''),
-          )) {
-            // Rejected before a first event can exist.
-          }
-        },
-        FidelityError,
-      );
+  it('streams typed and raw MCP and server tools, as a whole answer has them', async () => {
+    const mcpServers = [{ type: 'url' as const, name: 'docs', url: 'https://mcp.invalid' }];
+    const cases: readonly (readonly [asks: Partial<CanonicalResponseRequest>, sent: Record<string, unknown>])[] = [
+      [{ providerOptions: { anthropic: { mcpServers } } }, { mcp_servers: mcpServers }],
+      [{ extensions: { 'anthropic.messages': { mcp_servers: mcpServers } } }, { mcp_servers: mcpServers }],
+      [{ extensions: { 'anthropic.messages': { tools: [{ type: 'web_search_20250305', name: 'web_search' }] } } }, { tools: [{ type: 'web_search_20250305', name: 'web_search' }] }],
+    ];
+    for (const [asks, sent] of cases) {
+      const bodies: Record<string, unknown>[] = [];
+      const provider = anthropic({ maxOutputTokens: 4096, apiKey: 'sk-ant-fixture', fetch: async (_input, init) => {
+        bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+        return new Response(anthropicSse(), { headers: { 'content-type': 'text/event-stream' } });
+      } });
+      const types: string[] = [];
+      for await (const { event } of provider.streamEvents!({ model: 'claude-sonnet-5', input: 'hello', ...asks }, canonicalContext(provider.profile?.id ?? ''))) types.push(event.type);
+      assert.equal(types.at(-1), 'response.completed');
+      assert.equal(bodies.length, 1);
+      assert.deepEqual(Object.fromEntries(Object.keys(sent).map((key) => [key, bodies[0]?.[key]])), sent);
     }
-    assert.equal(resolverCalls, 0);
-    assert.equal(nativeCalls, 0);
   });
 });
 

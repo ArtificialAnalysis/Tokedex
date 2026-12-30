@@ -147,7 +147,6 @@ fn every_chat_lane_discloses_only_the_exact_encrypted_reasoning_include() {
                 );
             }
             for include in [
-                json!([]),
                 json!(["unknown"]),
                 json!(["reasoning.encrypted_content", "reasoning.encrypted_content"]),
                 json!(["reasoning.encrypted_content", "unknown"]),
@@ -457,19 +456,12 @@ fn max_tokens_passthrough_is_refused_where_it_does_not_bound_reasoning() {
         assert_eq!(body["fixture_option"], 1);
         assert_eq!(body["max_completion_tokens"], 16);
     }
-    // A host without the rule keeps the generic reserved-field refusal.
+    // A host without the rule is sent the caller's own cap.
     let mut target = policy("openai.chat-completions");
     target.provider = plain.into();
     let value = json!({"model":"invented", "input":"hi",
         "providerOptions":{"other":{plain:{"max_tokens":16}}}});
-    let error = encode_request(&value, &target).unwrap_err();
-    let error = format!("{error:?}");
-    assert!(
-        !error.contains(code)
-            && error
-                .contains("provider options cannot replace canonical request or transport fields"),
-        "{plain}: {error}"
-    );
+    assert_eq!(encode_request(&value, &target).unwrap()["max_tokens"], 16);
 }
 
 #[test]
@@ -597,7 +589,8 @@ fn xai_takes_no_reasoning_summary_level_and_reports_a_level_it_cannot_honour() {
             .degradations
             .iter()
             .any(|loss| loss.code == "provider.degradation.xai.reasoning_summary_detailed");
-        assert_eq!(reported, summary != "detailed", "{summary}: {report:?}");
+        // Null leaves the level to xAI.
+        assert_eq!(reported, summary == "concise", "{summary}: {report:?}");
     }
 }
 
@@ -1020,6 +1013,75 @@ fn adaptive_thinking_above_the_budget_ladder_must_keep_the_output_effort() {
 }
 
 #[test]
+fn a_host_can_require_a_larger_budget_only_without_an_effort() {
+    let mut target = NativePolicy {
+        messages_wire: Some(json!({
+            "thinkingBlock": "accepted", "outputEffort": "accepted",
+            "minimumThinkingBudgetWithoutEffort": 2048,
+        })),
+        ..policy("anthropic.messages")
+    };
+    let mut request = json!({
+        "model":"fixture-model", "input":"hello", "maxOutputTokens":4096,
+        "fidelity":"best_effort", "reasoning":{"mode":"manual","budgetTokens":2047}
+    });
+    let Err(tokedex_core::errors::RouterError::FidelityError(error)) =
+        encode_request(&request, &target)
+    else {
+        panic!("a smaller standalone budget must be refused");
+    };
+    assert_eq!(error.issues[0].path, "$.reasoning.budgetTokens");
+    request["reasoning"]["budgetTokens"] = json!(2048);
+    let body = encode_request(&request, &target).unwrap();
+    assert_eq!(body["thinking"]["budget_tokens"], 2048);
+    assert!(body.get("output_config").is_none());
+    request["reasoning"]["budgetTokens"] = json!(1024);
+    let mut canonical = request.clone();
+    canonical["reasoning"]["effort"] = json!("high");
+    let mut native = request.clone();
+    native["providerOptions"] = json!({"anthropic":{"outputConfig":{"effort":"high"}}});
+    for pair in [canonical, native] {
+        let body = encode_request(&pair, &target).unwrap();
+        assert_eq!(body["thinking"]["budget_tokens"], 1024);
+        assert_eq!(body["output_config"]["effort"], "high");
+    }
+    target.messages_wire = Some(json!({"thinkingBlock": "accepted"}));
+    let body = encode_request(&request, &target).unwrap();
+    assert_eq!(body["thinking"]["budget_tokens"], 1024);
+}
+
+#[test]
+fn a_host_can_refuse_an_effort_only_with_thinking() {
+    let target = NativePolicy {
+        messages_wire: Some(json!({
+            "thinkingBlock": "accepted", "outputEffort": "accepted",
+            "adaptiveThinking": "accepted", "refusedEffortWithThinking": "medium",
+        })),
+        ..policy("anthropic.messages")
+    };
+    let request = json!({
+        "model":"fixture-model", "input":"hello", "maxOutputTokens":4096,
+        "fidelity":"best_effort", "reasoning":{"effort":"medium"}
+    });
+    let body = encode_request(&request, &target).unwrap();
+    assert_eq!(body["output_config"]["effort"], "medium");
+    assert!(body.get("thinking").is_none());
+    let mut adaptive = request.clone();
+    adaptive["reasoning"]["mode"] = json!("adaptive");
+    let mut manual = request;
+    manual["reasoning"] = json!({"mode":"manual","budgetTokens":2048});
+    manual["providerOptions"] = json!({"anthropic":{"outputConfig":{"effort":"medium"}}});
+    for pair in [adaptive, manual] {
+        let Err(tokedex_core::errors::RouterError::FidelityError(error)) =
+            encode_request(&pair, &target)
+        else {
+            panic!("an effort refused with thinking must not be sent");
+        };
+        assert_eq!(error.issues[0].path, "$.reasoning.effort");
+    }
+}
+
+#[test]
 fn a_budget_beside_an_effort_goes_out_as_adaptive_thinking_where_the_host_refuses_the_pair() {
     use tokedex_core::ir::CanonicalResponseRequest;
     let takes_pair = json!({"midConversationSystem":"accepted","thinkingBlock":"accepted","adaptiveThinking":"accepted","outputEffort":"accepted","disabledThinking":"accepted"});
@@ -1106,21 +1168,20 @@ fn a_budget_beside_an_effort_goes_out_as_adaptive_thinking_where_the_host_refuse
 }
 
 #[test]
-fn an_anthropic_output_config_without_an_encoded_effort_is_still_refused() {
+fn a_raw_anthropic_output_config_is_sent_as_the_caller_wrote_it() {
     let policy = policy("anthropic.messages");
+    let request = |config: &Value| {
+        json!({"model":"invented","input":"hi","maxOutputTokens":64,
+            "providerOptions":{"anthropic":{"outputConfig":config}}})
+    };
     for config in [
         json!({"format":{"type":"json_schema","schema":{"type":"object"}},"effort":"high"}),
         json!({"effort":"high"}),
-        json!("high"),
     ] {
-        let request = json!({"model":"invented","input":"hi","maxOutputTokens":64,
-            "providerOptions":{"anthropic":{"outputConfig":config}}});
-        let error = format!("{:?}", encode_request(&request, &policy).unwrap_err());
-        assert!(
-            error.contains("provider options cannot replace canonical request or transport fields"),
-            "{config}: {error}"
-        );
+        let body = encode_request(&request(&config), &policy).unwrap();
+        assert_eq!(body["output_config"], config);
     }
+    assert!(encode_request(&request(&json!("high")), &policy).is_err());
 }
 
 #[test]
@@ -1299,7 +1360,7 @@ fn google_thinking_case_and_thought_inclusion_follow_the_operation_contract() {
     );
     assert_eq!(
         v1["generationConfig"]["thinkingConfig"]["includeThoughts"],
-        true
+        false
     );
     policy.request_contract_id = Some("google.generate-content.request.v2".into());
     let v2 = encode_request(&request, &policy).unwrap();
@@ -1339,13 +1400,7 @@ fn google_thinking_case_and_thought_inclusion_follow_the_operation_contract() {
     )
     .unwrap();
     let report = client.analyze.unwrap()(&request).unwrap();
-    assert_eq!(report.fidelity, tokedex_core::ir::Fidelity::Unsupported);
-    assert!(
-        report
-            .issues
-            .iter()
-            .any(|issue| issue.path == "$.reasoning.includeThoughts")
-    );
+    assert_eq!(report.fidelity, tokedex_core::ir::Fidelity::Native);
 }
 
 #[test]

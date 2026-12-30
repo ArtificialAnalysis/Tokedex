@@ -922,7 +922,6 @@ test("encrypted Responses fixture preserves full interleaved terminal replay wir
   const reasoningB = { type: "reasoning", id: "rs-b", status: "completed", content: [], summary: [], encrypted_content: "sealed-b" };
   const messageContent = [
     { type: "output_text", text: "note", annotations },
-    { type: "reasoning_text", text: "visible thought" },
     { type: "refusal", refusal: "not used" },
     { type: "output_audio", id: "audio-a", data: "AA==", transcript: "note", expires_at: 1 },
   ];

@@ -50,7 +50,7 @@ async def test_every_chat_lane_discloses_only_the_exact_encrypted_reasoning_incl
         for provider in providers:
             router = create_router(routes=[Route(provider=provider, model="fixture-upstream")])
             options = ResponseCallOptions(fidelity=policy)
-            for include in [None, ["reasoning.encrypted_content"]]:
+            for include in [None, [], ["reasoning.encrypted_content"]]:
                 result = await respond(
                     router,
                     {
@@ -67,7 +67,7 @@ async def test_every_chat_lane_discloses_only_the_exact_encrypted_reasoning_incl
                     for issue in result.fidelity.issues or []
                     if issue.code == "provider.openai_compatible.reasoning_not_encrypted"
                 ]
-                assert len(notices) == (0 if include is None else 1)
+                assert len(notices) == (1 if include else 0)
                 if notices:
                     assert notices[0].path == "$.include"
                     assert notices[0].fidelity == "native"
@@ -75,7 +75,6 @@ async def test_every_chat_lane_discloses_only_the_exact_encrypted_reasoning_incl
                 assert "include" not in sent[-1]
             before = len(sent)
             for include in [
-                [],
                 ["unknown"],
                 ["reasoning.encrypted_content"] * 2,
                 ["reasoning.encrypted_content", "unknown"],

@@ -35,7 +35,6 @@ import { chatThroughCanonical, parseSse, streamThroughCanonical } from '@tokedex
 import {
   analyzeCompiledResponsesRequest,
   analyzeResponsesRequest,
-  assertCompiledResponsesCacheBreakpoints,
   createResponsesStreamDecoder,
   type ResponsesStreamHost,
   decodeResponsesResponse,
@@ -119,8 +118,8 @@ export interface CompiledOpenAiResponsesPolicy extends CompiledResponsesCacheBre
 
 const DEFAULT_BASE_URL = 'https://api.openai.com';
 
-// Honest capability list. `audioInput` is absent because the Chat encoder
-// refuses audio content parts. `logprobs` is pass-through-via-
+// Honest capability list. `audioInput` is absent because only Chat
+// Completions takes audio, not the default Responses API. `logprobs` is pass-through-via-
 // providerOptions only — declared once the response parser actually
 // surfaces logprob data. Adding a capability here requires its matching
 // strategy method on the returned object — enforced by `defineProvider`.
@@ -262,7 +261,6 @@ function createOpenAiClient(
     if (request.model !== compiledResponsesPolicy.deploymentModel) {
       throw new ConfigurationError({ kind: 'Configuration', subkind: 'InvalidConfig', message: 'openai: compiled Responses request model is outside the selected deployment' });
     }
-    assertCompiledResponsesCacheBreakpoints(request, compiledResponsesPolicy);
   }
 
   function rejectCompiledLegacyOperation(): never {
@@ -634,7 +632,7 @@ function createOpenAiClient(
     // clients keep refusing them, so the gateway is unchanged.
     // The Chat lane lets a passthrough option replace a field the encoder
     // writes, as the legacy translator did.
-    return { imageDetailOriginal: true, fileReferences: 'openai', openAiRequestOptions: requestGuard === undefined, ...(chatLane ? { passthroughWins: true } : {}), customToolsAsStringFunctions: requestGuard !== undefined && ctx.fidelity.degradations.some((loss) =>
+    return { imageDetailOriginal: true, fileReferences: 'openai', audioInput: 'input-audio', openAiRequestOptions: requestGuard === undefined, omitPromptCacheHint: requestGuard !== undefined, ...(chatLane ? { passthroughWins: true } : {}), customToolsAsStringFunctions: requestGuard !== undefined && ctx.fidelity.degradations.some((loss) =>
       loss.code === 'provider.degradation.openai.custom_tool_as_string_function' && loss.feature === 'custom tool') };
   }
 
@@ -642,7 +640,7 @@ function createOpenAiClient(
     const merged = mergeCanonicalChatDefaults(request, opts.defaultArgs);
     const sent = chatLane ? sentRequest(merged, CHAT_LANE_ENCODING) : merged;
     // A document URL it will fetch is judged as the inline PDF it becomes.
-    const analysis = analyzeOpenAiChatRequest(opts.fetchDocument === undefined ? sent : withFetchedDocumentPlaceholders(sent), chatProfile, policy, { imageDetailOriginal: true, fileReferences: 'openai', openAiRequestOptions: requestGuard === undefined, customToolsAsStringFunctions: requestGuard !== undefined });
+    const analysis = analyzeOpenAiChatRequest(opts.fetchDocument === undefined ? sent : withFetchedDocumentPlaceholders(sent), chatProfile, policy, { imageDetailOriginal: true, fileReferences: 'openai', audioInput: 'input-audio', openAiRequestOptions: requestGuard === undefined, omitPromptCacheHint: requestGuard !== undefined, customToolsAsStringFunctions: requestGuard !== undefined });
     return withInputModalityIssues(analysis, merged, chatInput, { conversation: chatLane });
   }
 

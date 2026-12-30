@@ -1,22 +1,25 @@
 // Where the SDKs' own requests are sent: to one deployment of each provider API
-// through the engine, and through each provider client on its own. Every
-// provider answers with an error, because only the request to it is compared.
+// through the engine, and through each provider client on its own. A provider
+// answers with an error, because only the request to it is compared, unless the
+// caller is to send its answer back.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { anthropic } from '@tokedex/anthropic';
 import { createRouter, respond, streamResponse, type ProviderClient } from '@tokedex/core';
-import { CanonicalValidationError, FidelityError, type CanonicalResponseRequest, type FidelityDecision, type FidelityPolicy } from '@tokedex/core/ir';
+import { CanonicalValidationError, FidelityError, type CanonicalResponseRequest, type FidelityDecision, type FidelityPolicy, type InputItem, type OutputItem } from '@tokedex/core/ir';
 import { google } from '@tokedex/google';
 import { openai } from '@tokedex/openai';
 import { OPENAI_COMPATIBLE_HOSTS, openAiCompatible, xai, type OpenAiCompatibleHostId } from '@tokedex/openai-compatible';
 import { resolveAuthProfile } from '@tokedex/provider-runtime-assets/trusted-composition';
 
+import { assertSingleCandidateRequest } from '../../../../engine/src/execution/single-response.js';
 import { createEngineClient } from '../../../../engine/src/serving/client.fixtures.js';
 import { cohere } from '../../../../providers/cohere/src/index.js';
 import { CORPUS_ROOT, normalizeRules, REPOSITORY_ROOT } from '../../../../sdk/src/parity.fixtures.js';
 import { fixtureCredentials, installedCatalogue, retainAuthorityClosure, servedAloneOn } from './authority.fixtures.js';
 import { PARITY_OWNER_KEY } from './gateway.fixtures.js';
+import type { ProviderAnswer } from './replayed-answers.fixtures.js';
 
 const KEY = 'fixture-key';
 /** A key made for the Rust engine's tests, which each SDK reads from its file to sign for an access token. */
@@ -32,6 +35,8 @@ export interface CanonicalCell {
   readonly model: string;
   /** The deployment that serves the cell through the engine. */
   readonly deployment?: string;
+  /** Whether the host frames a stream as AWS events. */
+  readonly framed?: true;
   /** Present for a provider client alone: the function that builds it, and what it is given. */
   readonly client?: { readonly factory: 'openai' | 'xai' | 'anthropic' | 'google' | 'cohere' | 'openai_compatible'; readonly baseUrl?: string; readonly reviewedHost?: string };
 }
@@ -55,7 +60,8 @@ export function providerApis() {
     const group = servedAloneOn(compiled, 'openai.responses', deployment.deploymentId);
     if (group === undefined) continue;
     const provider = deployment.providerId as string, api = deployment.operations[0].providerDialectId as string;
-    const cell = { provider, api, model: `fixture-${provider}-${api.replace('.', '-')}`, deployment: deployment.deploymentId as string };
+    const cell: CanonicalCell = { provider, api, model: `fixture-${provider}-${api.replace('.', '-')}`, deployment: deployment.deploymentId as string,
+      ...(deployment.nativeTransport?.messagesEnvelope?.streamFraming === 'aws-event-stream' ? { framed: true } : {}) };
     const name = cellName(cell), kept = place.get(name)?.deployment, rival = chosen.get(name);
     if (rival === undefined || deployment.deploymentId === kept || (rival.cell.deployment !== kept && behaviours(group) > behaviours(rival.group))) chosen.set(name, { deployment, group, cell });
   }
@@ -98,12 +104,14 @@ const serviceAccount = (): string => JSON.stringify({ type: 'service_account', c
 export interface Run { readonly request?: FidelityPolicy; readonly call?: FidelityPolicy; readonly stream?: true }
 export const runName = ({ request, call, stream }: Run): string => [...(request === undefined ? [] : [`request=${request}`]), ...(call === undefined ? [] : [`call=${call}`]), ...(stream === undefined ? [] : ['stream'])].join(' ');
 
-/** What one request did: what the provider was sent and the caller was told, or the paths the request was refused at. */
+/** What one request did: what the provider was sent and the caller was told, or the paths the request was refused at. With an answer, the request that sends it back. */
 export type CanonicalOutcome =
   | { readonly sent: Readonly<Record<string, unknown>>; readonly headers?: Readonly<Record<string, string>>; readonly told?: readonly string[] }
   | { readonly refused: readonly string[] }
   /** An error that isn't Tokedex's own. */
-  | { readonly crashed: true };
+  | { readonly crashed: true }
+  /** The provider's answer was never asked for, or the caller never got it. */
+  | { readonly unasked: true } | { readonly unanswered: true };
 
 /** Where a refusal says the request is wrong. One that names no field has no path. */
 function refusal(error: unknown): CanonicalOutcome {
@@ -126,7 +134,7 @@ function providerClient({ client, api, provider }: CanonicalCell & { readonly cl
     case 'xai': return xai({ ...common, api: api === 'openai.responses' ? 'responses' : 'chat_completions' });
     case 'anthropic': return anthropic(common);
     case 'google': return google(common);
-    case 'cohere': return cohere({ apiKey: KEY, fetch: fetchImpl });
+    case 'cohere': return cohere(common);
     case 'openai_compatible': return openAiCompatible({ ...common, name: provider, baseUrl: client.baseUrl!, ...(client.reviewedHost === undefined ? {} : { reviewedHost: client.reviewedHost as OpenAiCompatibleHostId }) });
   }
 }
@@ -136,13 +144,14 @@ const addressed = (fields: Readonly<Record<string, unknown>>, { model, provider 
   JSON.parse(JSON.stringify({ model, ...fields, fidelity }).replaceAll('"$provider"', JSON.stringify(provider)));
 
 /** Sends requests to a cell, one at a time, from the SDKs' TypeScript reference. */
-export function canonicalSender(): (cell: CanonicalCell) => (request: Readonly<Record<string, unknown>>, run: Run) => Promise<CanonicalOutcome> {
+export function canonicalSender(): (cell: CanonicalCell) => (request: Readonly<Record<string, unknown>>, run: Run, answer?: ProviderAnswer) => Promise<CanonicalOutcome> {
+  let answers: Response[] = [];
   let sent: { readonly body: Readonly<Record<string, unknown>>; readonly headers: Headers }[] = [];
   const provider = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const request = new Request(input, init);
     if (new URL(request.url).hostname === 'oauth2.googleapis.com') return Response.json({ access_token: 'fixture', expires_in: 3600, token_type: 'Bearer' });
     sent.push({ body: await request.json() as Readonly<Record<string, unknown>>, headers: request.headers });
-    return Response.json({ error: { message: 'stop', type: 'invalid_request_error' } }, { status: 400 });
+    return answers.shift() ?? Response.json({ error: { message: 'stop', type: 'invalid_request_error' } }, { status: 400 });
   };
   const { credentials, serviceAccounts } = canonicalCredentials();
   const engine = createEngineClient({ authority: providerApis().authority, credentials: { ...credentials, ...Object.fromEntries(serviceAccounts.map((name) => [name, serviceAccount()])) },
@@ -150,15 +159,40 @@ export function canonicalSender(): (cell: CanonicalCell) => (request: Readonly<R
   return (cell) => {
     const { client } = cell;
     const alone = client === undefined ? undefined : createRouter({ routes: [{ provider: providerClient({ ...cell, client }, provider), model: cell.model }] });
-    return async (fields, { request: inRequest, call, stream }) => {
+    return async (fields, { request: inRequest, call, stream }, answer) => {
       sent = [];
+      answers = [];
       const told: string[] = [];
       const request = addressed(fields, cell, inRequest);
       const report = ({ degradations, issues = [] }: FidelityDecision): void => { told.push(...[...degradations, ...issues].map(({ path, code }) => `${path} ${code}`)); };
       const options = { ...(call === undefined ? {} : { fidelity: call }), ...(alone === undefined ? { onFidelityDecision: report } : { admitFidelity: report }) };
+      /** The items of the answer. */
+      const ask = async (request: CanonicalResponseRequest): Promise<readonly OutputItem[] | undefined> => {
+        // The SDK's Router checks this before it asks the engine.
+        if (alone === undefined) assertSingleCandidateRequest(request);
+        if (stream === undefined) return alone === undefined ? (await engine.respond(request, options)).output : (await respond(alone, request, options)).responses[0]?.output;
+        let output: readonly OutputItem[] | undefined;
+        const ended = (event: { readonly type: string; readonly response?: { readonly output: readonly OutputItem[] } }): void => { if (event.type === 'response.completed') output = event.response?.output; };
+        if (alone === undefined) for await (const event of engine.streamResponse(request, options)) ended(event);
+        else for await (const { event } of streamResponse(alone, request, options)) ended(event);
+        return output;
+      };
+      let next = request;
+      if (answer !== undefined) {
+        answers = [stream === undefined ? Response.json(answer.body)
+          : new Response(typeof answer.stream === 'string' ? answer.stream : Buffer.from(answer.stream.base64, 'base64'), { headers: { 'content-type': typeof answer.stream === 'string' ? 'text/event-stream' : 'application/vnd.amazon.eventstream' } })];
+        const output = await ask(request).catch(() => undefined);
+        if (sent.length === 0) return { unasked: true };
+        if (output === undefined) return { unanswered: true };
+        sent = [];
+        told.length = 0;
+        // A caller answers only the calls it was given.
+        const given = new Set(output.flatMap((item) => 'callId' in item ? [item.callId] : []));
+        const then = (answer.then as readonly unknown[] as readonly InputItem[]).filter((item) => !('callId' in item) || given.has(item.callId));
+        next = { ...request, input: [...request.input as readonly InputItem[], ...output, ...then] };
+      }
       try {
-        if (stream === undefined) await (alone === undefined ? engine.respond(request, options) : respond(alone, request, options));
-        else for await (const _event of alone === undefined ? engine.streamResponse(request, options) : streamResponse(alone, request, options)) { /* The answer is not compared. */ }
+        await ask(next);
       } catch (error) {
         if (sent.length === 0) return refusal(error);
       }

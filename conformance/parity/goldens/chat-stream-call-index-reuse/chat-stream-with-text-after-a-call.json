@@ -121,7 +121,8 @@
                         "id": "call_write",
                         "type": "function",
                         "function": {
-                          "name": "write"
+                          "name": "write",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -188,7 +189,8 @@
                         "id": "call_run",
                         "type": "function",
                         "function": {
-                          "name": "run"
+                          "name": "run",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -365,6 +367,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "write"
                   },
                   "id": "call_write",
@@ -426,6 +429,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "run"
                   },
                   "id": "call_run",

@@ -397,6 +397,19 @@ impl CompiledEngine {
                 "Messages requires an output token limit, so the SDK sends its {limit}-token passthrough default"
             ));
         }
+        if options.messages_request.is_some()
+            && dialect == "anthropic.messages"
+            && effective["stream"] == true
+            && effective["providerOptions"]["anthropic"]["mcpServers"]
+                .as_array()
+                .is_some_and(|servers| !servers.is_empty())
+        {
+            return Err(unsupported(
+                "$.providerOptions.anthropic.mcpServers",
+                "the stream a Messages client is sent does not carry MCP tool-use and result blocks",
+            )
+            .into());
+        }
         // For cross-dialect Messages ingress the caller supplied cache_control.
         // Report that public control rather than the internal retention marker.
         if options.messages_request.is_some() && dialect != "anthropic.messages" {
@@ -637,6 +650,15 @@ impl CompiledEngine {
                 .messages_request
                 .as_ref()
                 .map(|snapshot| {
+                    let unsigned;
+                    let snapshot = if fidelity.degradations.iter().any(|loss| {
+                        loss.target.as_deref() == Some("provider_history_without_signature")
+                    }) {
+                        unsigned = snapshot.without_call_signatures()?;
+                        &unsigned
+                    } else {
+                        snapshot.as_ref()
+                    };
                     let rebound;
                     let snapshot = if fidelity.degradations.iter().any(|loss| {
                         loss.target.as_deref() == Some("provider_history_without_reasoning")

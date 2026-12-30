@@ -17,7 +17,8 @@ import { type CompiledGroupMember, type ApprovedCompiledGroup, sameJson, sameDec
 import type { CompiledDegradationDecision, FidelityAdmission } from './fidelity-decisions.js';
 import { DEFAULT_SUMMARY_BASE, REASONING_CONTROL_ORIGIN, carryRequestAdmission } from './request-admission-marks.js';
 import { requestsGeminiBuiltIn, namedSearch, admitsTranslatedSearch } from './hosted-search.js';
-import { chatProviderContinuationStatePath, namespaceNestingCustomTool, hostedToolWithForcedChoice, sameProtocolTarget, CANONICAL_REQUEST_CAPABILITIES, hasReasoningControl } from './request-state.js';
+import { codecTakesCacheMarks } from './carried-history.js';
+import { chatProviderContinuationStatePath, namespaceNestingCustomTool, hostedToolWithForcedChoice, sameProtocolTarget, CACHED_WEB_SEARCH, CANONICAL_REQUEST_CAPABILITIES, hasReasoningControl } from './request-state.js';
 import { customToolApproximated } from './tool-projection.js';
 import { readMessagesWire } from '@tokedex/provider-configuration/native-registry/anthropic-messages';
 
@@ -46,7 +47,6 @@ export function memberFidelityAdmission(deployment: FidelityAdmission, ceiling: 
 // Some reviewed parameters are code-owned policy or typed-state witnesses.
 // They are deliberately not decoded from an arbitrary public request field;
 // kinds are witnessed by canonical items and their native codec invariant.
-const CACHED_WEB_SEARCH = 'tools.cached-web-search';
 
 const CODE_OWNED_BEHAVIOR_CAPABILITIES = new Set<string>([CHAT_REASONING_OUTPUT.capabilityId, PROVIDER_MANAGED_NAMED_FALLBACK, PROVIDER_MANAGED_DEFAULT_FALLBACK, CACHED_WEB_SEARCH, ...CHAT_CONTROL_REQUIREMENTS.map((control) => control.capabilityId)]);
 
@@ -195,7 +195,7 @@ function requestedBehaviorParameters(
 ): readonly (readonly [string, unknown])[] {
   if (capabilityId === 'reasoning.include-thoughts') {
     const value = request.reasoning?.includeThoughts;
-    return value === undefined ? [] : [['reasoning.include-thoughts', value]];
+    return value == null ? [] : [['reasoning.include-thoughts', value]];
   }
   if (capabilityId !== 'reasoning.control') return [];
   const reasoning = request.reasoning;
@@ -674,14 +674,8 @@ function admitRequestBehavior(
     throw new FidelityError([{ path: '$.tools', feature: 'Declared tool count exceeds the deployment maximum', fidelity: 'unsupported' }], 'request');
   }
   const providerHosted = approvedProviderHosted(member.binding);
-  if (providerHosted || member.binding.deployment.providerId === 'operator') {
-    if (Object.keys(incoming.reasoning?.extensions ?? {}).length > 0) {
-      throw unsupportedRequestError('This custom model accepts only typed reasoning controls');
-    }
-    if (!providerHosted) {
-      const nullControl = Object.entries(CANONICAL_PARAMETER_EXTRACTORS).find(([, extract]) => extract(incoming) === null);
-      if (nullControl !== undefined) throw unadmittedReasoningControl('This custom model requires a value for an explicit reasoning control', nullControl[0]);
-    }
+  if ((providerHosted || member.binding.deployment.providerId === 'operator') && Object.keys(incoming.reasoning?.extensions ?? {}).length > 0) {
+    throw unsupportedRequestError('This custom model accepts only typed reasoning controls');
   }
   const own = memberFidelityAdmission(memberOperation.fidelityAdmission, group.group.projectionContract.fidelityCeiling);
   let request = withMemberDefaultEffort(group, slice, member, incoming);
@@ -959,7 +953,7 @@ function admitRequestBehavior(
     // public Responses Group interprets their presence as the compiled
     // Responses capability; Anthropic-native and cross-dialect paths retain
     // their existing target-codec classification.
-    if (capabilityId === 'conversation.explicit-cache-breakpoints' && group.group.clientDialectId !== 'openai.responses') continue;
+    if (capabilityId === 'conversation.explicit-cache-breakpoints' && (group.group.clientDialectId !== 'openai.responses' || codecTakesCacheMarks(slice, own, request))) continue;
     const chatContinuation = capabilityId === 'continuation.provider-state'
       && slice.providerDialectId === 'openai.chat-completions';
     const chatStatePath = chatContinuation ? chatProviderContinuationStatePath(request) : undefined;

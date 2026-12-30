@@ -1,6 +1,7 @@
 //! Native Gemini caller-side admission and projection.
 use super::{bad, fields, object, projection_error, serial, typed_request};
 use crate::canonical::names_caller;
+use crate::gemini_server_tools::{self, is_item};
 use crate::shared::unknown_event::leave_out_event;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
@@ -299,6 +300,10 @@ fn items(contents: &Value) -> Result<Vec<Value>> {
                         let mut call = json!({"type":"function_call","id":id("call"),"name":name,"arguments":args.to_string(),"callId":call_id,"callIdSource":if provided.is_some(){"provider"}else{"router"}});
                         signature(part, &mut call)?;
                         call
+                    } else if gemini_server_tools::is_part(part) {
+                        // It goes back to Gemini whole, signature and all.
+                        gemini_server_tools::item(part)
+                            .ok_or_else(|| bad("parts", "invalid server-side tool part"))?
                     } else {
                         only(part, &["text", "thought", "thoughtSignature"])?;
                         let thought = part
@@ -349,7 +354,7 @@ pub fn decode_gemini_request(
             "safetySettings",
         ],
     )?;
-    let mut request = json!({"model":model,"stream":stream,"fidelity":"strict","input":items(&body["contents"])?});
+    let mut request = json!({"model":model,"stream":stream,"input":items(&body["contents"])?});
     if let Some(s) = body.get("systemInstruction") {
         only(s, &["role", "parts"])?;
         if s.get("role").is_some_and(|role| !role.is_string()) {
@@ -610,6 +615,7 @@ fn check_has_part(item: &Value, index: u64) -> Result<()> {
         }
         Some("function_call") => "function-call metadata outside Gemini functionCall".to_owned(),
         Some("message" | "reasoning" | "web_search_call") => return Ok(()),
+        _ if is_item(item) => return Ok(()),
         kind => format!("{} output", kind.unwrap_or("unknown")),
     };
     Err(projection_error(&format!("$.output[{index}]"), &feature))
@@ -620,6 +626,8 @@ fn parts(output: &Value) -> Result<Vec<Value>> {
         check_has_part(item, index)?;
         if item["type"] == "function_call" {
             parts.push(function(item, &item["arguments"])?);
+        } else if is_item(item) {
+            parts.push(item["data"].clone());
         } else if item["type"] == "reasoning" || item["role"] == "assistant" {
             for p in item["content"].as_array().into_iter().flatten() {
                 let mut part = match p["type"].as_str() {
@@ -780,6 +788,8 @@ impl GeminiProjector {
                     .ok_or_else(|| bad("functionCall", "missing call"))?,
                 &e["value"],
             )?,
+            // A server-side tool's Part arrives whole, so it is sent as its item closes.
+            Some("response.output_item.done") if is_item(&e["item"]) => e["item"]["data"].clone(),
             // Media arrives whole. Text and thoughts open empty and follow as deltas.
             Some("response.content_part.added") if e["part"]["type"] == "output_media" => {
                 media_part(&e["part"])?

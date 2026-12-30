@@ -1,0 +1,280 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "returned-caller/a-call-a-program-made-moves-without-its-caller-to-gemini-best-effort-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-provider": "google"
+        },
+        "body": {
+          "model": "google/gemini-3.8-flash",
+          "store": false,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          ],
+          "input": [
+            {
+              "role": "user",
+              "content": "Look it up."
+            },
+            {
+              "type": "function_call",
+              "id": "fc_fixture",
+              "call_id": "call_1",
+              "name": "lookup",
+              "arguments": "{\"key\":\"a\"}",
+              "status": "completed",
+              "caller": {
+                "type": "program",
+                "caller_id": "prog_1"
+              }
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_1",
+              "output": "found",
+              "caller": {
+                "type": "program",
+                "caller_id": "prog_1"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "google-generate-content--gemini-3.8-flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.google.conversation_detail_omitted\",\"path\":\"$.input\",\"feature\":\"conversation detail\",\"action\":\"omit\",\"source\":\"input.conversation_detail\",\"target\":\"provider_default\",\"reason\":\"Gemini has no field for this part of the conversation, so it is left out. Any text in it is sent as ordinary text, except reasoning.\",\"providerProfileId\":\"google:ai-studio:gemini\",\"relatedPaths\":[\"$.input[*].caller\"]},{\"code\":\"provider.degradation.google.thought_signature_substituted\",\"path\":\"$.input\",\"feature\":\"replayed function call without its thought signature\",\"action\":\"approximate\",\"source\":\"responses.unsigned_replayed_call\",\"target\":\"google.skip_thought_signature_validator\",\"reason\":\"Gemini admits a replayed call without its thought signature only behind its documented validator placeholder. The router has none to send: a custom tool call's signature is dropped when the call is decoded, and a function call's is no longer held once the conversation before it changed.\",\"providerProfileId\":\"google:ai-studio:gemini\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"google:ai-studio:gemini\"}",
+          "x-tokedex-model": "gemini-3.8-flash",
+          "x-tokedex-provider": "google",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "google/gemini-3.8-flash",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "google:ai-studio:gemini",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.google.conversation_detail_omitted",
+                "path": "$.input",
+                "feature": "conversation detail",
+                "action": "omit",
+                "source": "input.conversation_detail",
+                "target": "provider_default",
+                "reason": "Gemini has no field for this part of the conversation, so it is left out. Any text in it is sent as ordinary text, except reasoning.",
+                "providerProfileId": "google:ai-studio:gemini",
+                "relatedPaths": [
+                  "$.input[*].caller"
+                ]
+              },
+              {
+                "code": "provider.degradation.google.thought_signature_substituted",
+                "path": "$.input",
+                "feature": "replayed function call without its thought signature",
+                "action": "approximate",
+                "source": "responses.unsigned_replayed_call",
+                "target": "google.skip_thought_signature_validator",
+                "reason": "Gemini admits a replayed call without its thought signature only behind its documented validator placeholder. The router has none to send: a custom tool call's signature is dropped when the call is decoded, and a function call's is no longer held once the conversation before it changed.",
+                "providerProfileId": "google:ai-studio:gemini"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+      "body": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Look it up."
+              }
+            ]
+          },
+          {
+            "role": "model",
+            "parts": [
+              {
+                "functionCall": {
+                  "id": "call_1",
+                  "name": "lookup",
+                  "args": {
+                    "key": "a"
+                  }
+                },
+                "thoughtSignature": "c2tpcF90aG91Z2h0X3NpZ25hdHVyZV92YWxpZGF0b3I="
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "functionResponse": {
+                  "id": "call_1",
+                  "name": "lookup",
+                  "response": {
+                    "result": "found"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "lookup",
+                "parametersJsonSchema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "completed_at": "$clock",
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "google/gemini-3.8-flash",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [
+          {
+            "action": "omit",
+            "code": "provider.degradation.google.conversation_detail_omitted",
+            "feature": "conversation detail",
+            "path": "$.input",
+            "providerProfileId": "google:ai-studio:gemini",
+            "reason": "Gemini has no field for this part of the conversation, so it is left out. Any text in it is sent as ordinary text, except reasoning.",
+            "relatedPaths": [
+              "$.input[*].caller"
+            ],
+            "source": "input.conversation_detail",
+            "target": "provider_default"
+          },
+          {
+            "action": "approximate",
+            "code": "provider.degradation.google.thought_signature_substituted",
+            "feature": "replayed function call without its thought signature",
+            "path": "$.input",
+            "providerProfileId": "google:ai-studio:gemini",
+            "reason": "Gemini admits a replayed call without its thought signature only behind its documented validator placeholder. The router has none to send: a custom tool call's signature is dropped when the call is decoded, and a function call's is no longer held once the conversation before it changed.",
+            "source": "responses.unsigned_replayed_call",
+            "target": "google.skip_thought_signature_validator"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "policy": "best_effort",
+        "providerProfileId": "google:ai-studio:gemini"
+      }
+    }
+  },
+  "caseDigest": "993e6dfe96cd1bb2382d59f6507cd72bcc07b92b839d61611e19d424d829ecbc"
+}

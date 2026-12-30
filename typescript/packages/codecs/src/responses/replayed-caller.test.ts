@@ -99,7 +99,12 @@ describe('the caller of a replayed tool call on Responses', () => {
 
   // Hosts that serve this API without documenting the field, and one nobody has reviewed.
   for (const provider of ['amazon-bedrock', 'upstage', 'wafer', 'fixture-host']) for (const policy of POLICIES) {
-    it(`is refused on ${provider} when it names a program, under ${policy}`, () => {
+    if (policy === 'best_effort') it(`is left off ${provider} and reported when it names a program, under ${policy}`, () => {
+      const report = analyzeResponsesRequest(request(PROGRAM), host(provider), policy);
+      assert.deepEqual(report.degradations?.map((entry) => [entry.path, entry.relatedPaths]), [['$.input', ['$.input[*].caller']]]);
+      assert.deepEqual(encodeResponsesRequest(request(PROGRAM), egress(host(provider), policy)), encodeResponsesRequest(request(undefined), egress(host(provider), policy)));
+    });
+    else it(`is refused on ${provider} when it names a program, under ${policy}`, () => {
       const report = analyzeResponsesRequest(request(PROGRAM), host(provider), policy);
       assert.equal(report.fidelity, 'unsupported');
       assert.deepEqual(report.issues.map((issue) => [issue.path, issue.feature]), CALLER_PATHS.map((path) => [path, 'tool caller']));
@@ -117,10 +122,10 @@ describe('the caller of a replayed tool call on Responses', () => {
     });
   }
 
-  it('is refused on a host without the field unless it says exactly that the model called the tool', () => {
+  it('counts as lost on a host without the field unless it says exactly that the model called the tool', () => {
     for (const caller of [{}, { type: 'agent' }, { type: 'direct', caller_id: 'prog_1' }]) {
-      const issues = analyzeResponsesRequest(request(caller), host('fixture-host'), 'best_effort').issues;
-      assert.deepEqual(issues.map((issue) => issue.path), CALLER_PATHS);
+      assert.deepEqual(analyzeResponsesRequest(request(caller), host('fixture-host'), 'strict').issues.map((issue) => issue.path), CALLER_PATHS);
+      assert.deepEqual(analyzeResponsesRequest(request(caller), host('fixture-host'), 'best_effort').degradations?.map((entry) => entry.path), ['$.input']);
     }
   });
 
@@ -129,11 +134,14 @@ describe('the caller of a replayed tool call on Responses', () => {
     const [user, ...calls] = history(PROGRAM);
     const state: InputItem = { type: 'compaction', assistantMessageId: 'a0', encryptedContent: 'state' };
     const asked = request(PROGRAM, { input: [user!, state, ...calls] });
-    const refused = analyzeXaiResponsesRequest(asked, XAI_RESPONSES_PROFILE, policy).issues
-      .filter((issue) => issue.feature === 'tool caller')
-      .map((issue) => [issue.path, issue.code]);
-    assert.deepEqual(refused, [2, 3, 4, 5].map((index) => [`$.input[${index}].caller`, 'provider.fidelity.xai.unsupported']));
-    assert.throws(() => encodeXaiResponsesRequest(request(PROGRAM), egress(XAI_RESPONSES_PROFILE, policy)), FidelityError);
+    const { issues, degradations = [] } = analyzeXaiResponsesRequest(asked, XAI_RESPONSES_PROFILE, policy);
+    if (policy === 'strict') {
+      assert.deepEqual(issues.filter((issue) => issue.feature === 'tool caller').map((issue) => [issue.path, issue.code]), [2, 3, 4, 5].map((index) => [`$.input[${index}].caller`, 'provider.fidelity.xai.unsupported']));
+      assert.throws(() => encodeXaiResponsesRequest(request(PROGRAM), egress(XAI_RESPONSES_PROFILE, policy)), FidelityError);
+    } else {
+      assert.deepEqual(degradations.filter((entry) => entry.feature === 'conversation detail').map((entry) => entry.relatedPaths), [['$.input[*].caller']]);
+      assert.deepEqual(encodeXaiResponsesRequest(request(PROGRAM), egress(XAI_RESPONSES_PROFILE, policy)), encodeXaiResponsesRequest(request(undefined), egress(XAI_RESPONSES_PROFILE, policy)));
+    }
 
     assert.deepEqual(analyzeXaiResponsesRequest(request(DIRECT), XAI_RESPONSES_PROFILE, policy).issues, analyzeXaiResponsesRequest(request(undefined), XAI_RESPONSES_PROFILE, policy).issues);
     assert.deepEqual(

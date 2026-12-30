@@ -289,6 +289,47 @@
       "request_parameters": {},
       "status": 200
     },
+    "minimax-m3.1-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "**Conversation Summary**\n\n1. **Task Overview**\n   - Execute a single, harmless shell command exactly once: `printf AA_MATRIX_TOOL_731`.\n   - After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` in the `reason` field and an empty `paths` array (the command creates/modifies no files).\n   - The user additionally included a long repeated harmless filler string (`context-filler-731 ...`) intended to be retained until native compaction occurs.\n\n2. **Progress Made**\n   - Called `exec_command` exactly once with `cmd: \"printf AA_MATRIX_TOOL_731\"`.\n   - Output received: `AA_MATRIX_TOOL_731` (expected; no errors).\n   - No files were created or modified; no functions/classes involved.\n\n3. **Current State**\n   - The command step is complete and verified.\n   - The only remaining required action is the `finish` tool call, which must be the last step:\n     - `reason`: must contain `AA_MATRIX_TOOL_731` (e.g., `\"AA_MATRIX_TOOL_731: printf command completed successfully; no files changed.\"`)\n     - `paths`: `[]` (empty array)\n\n4. **Next Steps**\n   - Call `finish` with the reason and empty paths array.\n   - Do not call `exec_command` again (the user required exactly one call).\n   - Do not use any other tools.\n\n5. **Important Context**\n   - Tool constraint: `exec_command` must only run `printf AA_MATRIX_TOOL_731` — already satisfied.\n   - The `finish` tool description notes it \"will need a separate turn to finish,\" so the finish call should be made as its own final action.\n   - No file paths, code artifacts, dependencies, or outstanding TODOs beyond the finish call.",
+              "reasoning_content": null,
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_47d8146329358000",
+        "model": "minimax-m3.1-flash",
+        "object": "chat.completion",
+        "usage": {
+          "cache_created_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_read_input_tokens": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "speed": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "nemotron-3.5-super-vl": {
       "body": {
         "choices": [

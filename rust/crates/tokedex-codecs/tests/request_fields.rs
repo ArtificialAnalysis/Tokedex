@@ -363,13 +363,140 @@ fn a_raw_field_that_would_replace_another_is_refused_by_name() {
                 refused(dialect, &extension),
                 [format!("$.extensions.{namespace}.{field}")]
             );
-            if dialect != RESPONSES {
+            if dialect != RESPONSES && field != "stream" {
                 let options = json!({"other": {provider: {field: value}}});
                 assert_eq!(
                     refused(dialect, &with("", "providerOptions", options)),
                     [format!("$.providerOptions.other.{provider}.{field}")]
                 );
             }
+        }
+    }
+}
+
+#[test]
+fn a_raw_stream_that_contradicts_the_call_is_left_out_and_reported() {
+    for (dialect, provider, family) in [
+        (CHAT, "fixture-host", "openai"),
+        (MESSAGES, "anthropic", "anthropic"),
+    ] {
+        let mut asked = with(
+            "",
+            "providerOptions",
+            json!({"other": {provider: {"stream": true}}}),
+        );
+        asked.as_object_mut().unwrap().remove("reasoning");
+        let mut plain = asked.clone();
+        plain.as_object_mut().unwrap().remove("providerOptions");
+        assert_eq!(encode(dialect, &asked), encode(dialect, &plain));
+        let analyze = |request: &Value| {
+            let request = CanonicalResponseRequest::from_value(request.clone()).unwrap();
+            analyze_native_request(provider, dialect, &request).unwrap()
+        };
+        let path = format!("$.providerOptions.other.{provider}.stream");
+        let note = |issue: &FidelityIssue| issue.path == path;
+        let report = analyze(&asked);
+        let noted = report.issues.iter().find(|issue| note(issue)).unwrap();
+        let code = format!("provider.{family}.raw_stream_omitted");
+        assert_eq!(noted.code.as_deref(), Some(code.as_str()));
+        asked["fidelity"] = json!("strict");
+        let report = analyze(&asked);
+        let refusal = report.issues.iter().find(|issue| note(issue)).unwrap();
+        assert_eq!(refusal.fidelity, Fidelity::Unsupported);
+    }
+}
+
+/// What each API is sent for a request that thinks as the model does by default.
+fn body(dialect: &str, request: &Value) -> Value {
+    let mut request = request.clone();
+    request.as_object_mut().unwrap().remove("reasoning");
+    if dialect == bedrock_converse::BEDROCK_CONVERSE {
+        return bedrock_converse::encode(&request, Default::default()).unwrap();
+    }
+    let policy = NativePolicy {
+        provider: "cohere".into(),
+        dialect: dialect.into(),
+        model: "fixture-model".into(),
+        catalogue_model: None,
+        max_output_tokens: Some(1024),
+        messages_wire: None,
+        caller_cache_placement: false,
+        messages_thinking_origin: MessagesThinkingOrigin::Anthropic,
+        request_contract_id: None,
+        reviewed_chat: false,
+        exact_reasoning_aliases: false,
+        chat_media: None,
+        responses_cache: None,
+        chat_wire: None,
+    };
+    if dialect == cohere::COHERE {
+        return encode_request(&request, &policy).unwrap();
+    }
+    encode(dialect, &request).unwrap()
+}
+
+const EVERY_API: [&str; 6] = [
+    CHAT,
+    RESPONSES,
+    MESSAGES,
+    GEMINI,
+    cohere::COHERE,
+    bedrock_converse::BEDROCK_CONVERSE,
+];
+
+/// A null setting is the provider's usual one. Only an API that takes null is sent it.
+#[test]
+fn a_null_setting_asks_for_nothing() {
+    let without = |node: &str, field: &str| {
+        let mut request = request();
+        request
+            .pointer_mut(node)
+            .unwrap()
+            .as_object_mut()
+            .unwrap()
+            .remove(field);
+        request
+    };
+    for (node, field) in [
+        ("", "temperature"),
+        ("", "topP"),
+        ("", "stop"),
+        ("", "metadata"),
+        ("", "serviceTier"),
+        ("", "safetyIdentifier"),
+        ("", "parallelToolCalls"),
+        ("/text", "verbosity"),
+        ("/text", "format"),
+        ("/promptCache", "key"),
+        ("/promptCache", "retention"),
+    ] {
+        let null = with(node, field, Value::Null);
+        for dialect in EVERY_API {
+            let sent = body(dialect, &null);
+            if dialect != RESPONSES {
+                let plain = body(dialect, &without(node, field));
+                assert_eq!(sent, plain, "{dialect} {node}/{field}");
+            }
+        }
+    }
+    let sent = body(RESPONSES, &with("/text", "verbosity", Value::Null));
+    assert_eq!(sent["text"].get("verbosity"), Some(&Value::Null));
+}
+
+#[test]
+fn options_that_say_nothing_are_for_no_provider() {
+    for options in [
+        json!({"google": {}}),
+        json!({"google": {"cachedContent": null}}),
+        json!({"anthropic": {}, "openai": {"prediction": null}}),
+    ] {
+        let asked = with("", "providerOptions", options);
+        for dialect in EVERY_API {
+            assert_eq!(
+                body(dialect, &asked),
+                body(dialect, &request()),
+                "{dialect}"
+            );
         }
     }
 }

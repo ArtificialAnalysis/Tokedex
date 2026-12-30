@@ -109,7 +109,8 @@
                         "id": "call_01a225c29c277cd2845b046a",
                         "type": "function",
                         "function": {
-                          "name": "lookup"
+                          "name": "lookup",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -300,6 +301,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "lookup"
                   },
                   "id": "call_01a225c29c277cd2845b046a",

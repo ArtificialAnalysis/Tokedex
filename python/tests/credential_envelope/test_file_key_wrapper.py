@@ -22,6 +22,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex.credential_envelope import (
     KEK_FILE_FORMAT,
@@ -512,11 +513,13 @@ def test_a_concurrent_boot_never_observes_a_partial_kek_file(tmp_path: Path) -> 
     watcher.start()
     try:
         # Poll from before the create starts, so the watcher overlaps it.
-        assert started.wait(timeout=5), "the watcher thread never started"
+        assert started.wait(timeout=HANG_LIMIT_SECONDS), "the watcher thread never started"
         FileKeyWrapper(custody)
         # The create can finish inside one GIL switch interval, before the
         # watcher runs again; let it look at the finished file before stopping.
-        assert seen.wait(timeout=5), "the watcher never saw the file; the test proved nothing"
+        assert seen.wait(timeout=HANG_LIMIT_SECONDS), (
+            "the watcher never saw the file; the test proved nothing"
+        )
     finally:
         stop.set()
         watcher.join()

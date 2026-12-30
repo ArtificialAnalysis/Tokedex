@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterator
 from typing import Any, NoReturn
 
 from tokedex.codecs.request_issues import located_items
-from tokedex.core._internal.json import array_value, is_array, is_object
+from tokedex.core._internal.json import array_value, is_array, is_object, object_value
 from tokedex.core.ir import FidelityError, FidelityIssue
 
 Json = dict[str, Any]
@@ -145,7 +146,53 @@ def drop_breakpoints(request: Json) -> None:
                 del node["extensions"]
 
 
-def assert_cache_breakpoints(request: Json, policy: Json | None) -> None:
+def without_cache_marks(request: Json) -> Json:
+    """The request with no cache mark and no mode or TTL for one.
+
+    An answer's text has no typed mark, so a caller's mark on one is a raw field of its part.
+    """
+    plain = copy.deepcopy(request)
+    nodes = [tool for tool, _ in _tools(plain.get("tools"), "$.tools")]
+    for item, path in located_items(plain):
+        nodes.append(item)
+        nodes.extend(tool for tool, _ in _tools(item.get("tools"), path + ".tools"))
+        parts = item.get("content" if item["type"] == "message" else "output")
+        for part in parts if is_array(parts) else []:
+            nodes.append(part)
+            if item.get("role") == "assistant":
+                raw = object_value(part.get("extensions")).get("openai.responses")
+                object_value(raw).pop("prompt_cache_breakpoint", None)
+    for node in nodes:
+        node.pop("promptCacheBreakpoint", None)
+    cache = plain.get("promptCache")
+    if is_object(cache):
+        kept = {key: value for key, value in cache.items() if key not in {"mode", "ttl"}}
+        if kept:
+            plain["promptCache"] = kept
+        else:
+            del plain["promptCache"]
+    return plain
+
+
+def compiled_cache_controls(request: Json, policy: Json, fidelity: str) -> tuple[Json, bool]:
+    """The request as a route with a reviewed cache policy takes it, and whether its marks went.
+
+    A mark only asks for caching, so best effort sends a request whose marks this route refuses
+    without any of them.
+    """
+    try:
+        assert_cache_breakpoints(request, policy)
+        return request, False
+    except FidelityError:
+        if fidelity != "best_effort":
+            raise
+    plain = without_cache_marks(request)
+    # Whatever is still refused was no mark.
+    assert_cache_breakpoints(plain, policy)
+    return plain, True
+
+
+def assert_cache_breakpoints(request: Json, policy: Json) -> None:
     def refuse(path: str, feature: str) -> NoReturn:
         raise FidelityError([FidelityIssue(path=path, feature=feature)], "request")
 
@@ -181,7 +228,7 @@ def assert_cache_breakpoints(request: Json, policy: Json | None) -> None:
                 continue
             location = f"{path}.{carrier}[{at}]"
             extensions(part, location)
-            if "promptCacheBreakpoint" not in part or policy is None:
+            if "promptCacheBreakpoint" not in part:
                 continue
             marker = part["promptCacheBreakpoint"]
             if (
@@ -210,11 +257,9 @@ def assert_cache_breakpoints(request: Json, policy: Json | None) -> None:
             if "ttl" in marker:
                 refuse(location + ".promptCacheBreakpoint.ttl", "per-part Responses cache TTL")
             count += 1
-    if policy is None:
-        return
     if count > policy["maxBreakpoints"]:
         refuse("$.input", "too many Responses cache breakpoints")
     cache: Json = request.get("promptCache") or Json()
-    if count or any(key in cache for key in ("mode", "ttl")):
+    if count or any(cache.get(key) is not None for key in ("mode", "ttl")):
         if cache.get("mode") != policy["mode"] or cache.get("ttl") != policy["ttl"]:
             refuse("$.promptCache", "unadmitted Responses cache controls")

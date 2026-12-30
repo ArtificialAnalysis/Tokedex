@@ -1500,8 +1500,9 @@ describe('canonical Responses public streaming egress', () => {
     const extended = { ...call, extensions: { 'openai.responses': { future: true } } } as const;
     for (const [place, request] of [['input', (item: InputItem) => ({ model: 'fixture', input: [item] })], ['instructions', (item: InputItem) => ({ model: 'fixture', input: 'hello', instructions: [item] })]] as const) {
       assert.doesNotThrow(() => assertCompiledOpenAiResponsesCustomTools(request(call), true));
-      assert.throws(() => assertCompiledOpenAiResponsesCustomTools(request(extended), true), (error: unknown) => error instanceof FidelityError && error.issues[0]?.path === `$.${place}[0].extensions`);
-      assert.throws(() => assertCompiledOpenAiResponsesCustomTools(request(call), false), (error: unknown) => error instanceof FidelityError && error.issues[0]?.path === '$.tools');
+      // The provider's codec sends an unknown field, leaves it out or refuses it.
+      assert.doesNotThrow(() => assertCompiledOpenAiResponsesCustomTools(request(extended), true));
+      assert.throws(() => assertCompiledOpenAiResponsesCustomTools(request(call), false), (error: unknown) => error instanceof FidelityError && error.issues[0]?.path === '$.tools', place);
     }
   });
 
@@ -1518,15 +1519,13 @@ describe('canonical Responses public streaming egress', () => {
     assert.doesNotThrow(() => assertCompiledOpenAiResponsesCustomTools(request, true, false));
   });
 
-  it('rejects decoded custom extensions before native egress', () => {
+  it('sends a field it does not know on a custom tool result as the caller wrote it', () => {
     const decodedOutput = decode({
       model: 'gpt-5.6-luna',
       input: [{ type: 'custom_tool_call_output', call_id: 'call_1', output: [{ type: 'input_text', text: 'ok', future: true }] }],
     }).request;
-    assert.throws(
-      () => assertCompiledOpenAiResponsesCustomTools(decodedOutput, true),
-      (error: unknown) => error instanceof FidelityError && error.issues[0]?.path === '$.input[0].output[0].extensions',
-    );
+    assert.doesNotThrow(() => assertCompiledOpenAiResponsesCustomTools(decodedOutput, true));
+    assert.deepEqual(encodeResponsesRequest(decodedOutput, openAiEgressContext())['input'], [{ type: 'custom_tool_call_output', call_id: 'call_1', output: [{ type: 'input_text', text: 'ok', future: true }] }]);
   });
 
   it('rejects detached same-dialect and foreign replay state instead of dropping it', () => {
@@ -1566,13 +1565,15 @@ describe('Responses item ids across a model switch', () => {
         { type: 'message', role: 'user', content: 'Weather in Canberra?' },
         { type: 'function_call', id: routerCall, call_id: 'toolu_fixture', name: 'get_weather', arguments: '{}' },
         { type: 'function_call_output', call_id: 'toolu_fixture', output: '22C' },
+        { type: 'reasoning', id: 'rs_tokedex_0123456789abcdef0123456789abcdef', summary: [{ type: 'summary_text', text: 'It is warm.' }] },
         { type: 'message', id: routerMessage, role: 'assistant', content: [{ type: 'output_text', text: 'Sunny.', annotations: [] }] },
+        { type: 'reasoning', id: 'rs_0412c0d6e3b41f3a', summary: [] },
         { type: 'function_call', id: openAiCall, call_id: 'call_fixture', name: 'get_weather', arguments: '{}' },
         { type: 'function_call_output', call_id: 'call_fixture', output: '23C' },
       ],
     });
     const sent = encodeResponsesRequest(request, openAiEgressContext()).input as readonly Record<string, unknown>[];
-    assert.deepEqual(sent.map((item) => item['id']), [undefined, undefined, undefined, undefined, openAiCall, undefined]);
+    assert.deepEqual(sent.map((item) => item['id']), [undefined, undefined, undefined, undefined, undefined, 'rs_0412c0d6e3b41f3a', openAiCall, undefined]);
   });
 
   it('keeps a namespaced tool round trip admissible when its ids are the router\'s', () => {

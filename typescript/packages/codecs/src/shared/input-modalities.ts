@@ -360,7 +360,7 @@ export function rawEncoding(providerDialectId: string, options: { readonly conve
   switch (providerDialectId) {
     case 'google.generate-content':
       return {
-        bags: geminiPassthroughBags,
+        bags: (request) => geminiPassthroughBags(request, options.other ?? 'google'),
         passthroughWins: conversation,
         carriers: [
           { key: 'systemInstruction', has: geminiContentHas, holds: geminiSystemItem },

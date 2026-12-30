@@ -10,6 +10,7 @@ from typing import Any, Literal, cast
 import httpx2
 import pytest
 from tests.engine.support import ManagedEngine
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex.core import (
     CancelToken,
@@ -29,10 +30,6 @@ from tokedex.providers.google import google
 from tokedex.providers.openai import openai
 from tokedex.providers.openai_compatible import openai_compatible
 from tokedex.sdk import RouterCustomModel
-
-# Only catches a hang. The first canonical call also loads its schema validator,
-# which can outlast a tight budget on a busy runner.
-HANG_LIMIT_SECONDS = 5
 
 Family = Literal["chat", "responses", "messages", "google"]
 FAMILIES: list[Family] = ["chat", "responses", "messages", "google"]

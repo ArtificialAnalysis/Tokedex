@@ -177,7 +177,8 @@
                         "id": "fc_9c64e344-a8bb-44c6-b645-e868b97ddf05",
                         "type": "function",
                         "function": {
-                          "name": "lookup"
+                          "name": "lookup",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -405,6 +406,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "lookup"
                   },
                   "id": "fc_9c64e344-a8bb-44c6-b645-e868b97ddf05",

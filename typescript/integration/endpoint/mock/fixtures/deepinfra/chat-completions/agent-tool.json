@@ -2264,6 +2264,53 @@
         }
       },
       "status": 200
+    },
+    "zai-org/GLM-5.4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "I need follow exact: use exec_command exactly once with printf AA_MATRIX_TOOL_731. After reading output call finish reason AA_MATRIX_TOOL_731 empty paths. Retain filler until native compaction occurs. I shouldn't produce filler? User explicitly asks retain harmless filler until native compaction; likely no need output, just don't remove? I need command exact. Tool schema exec command only cmd and description says Run only printf. I'll call once.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_80f1ef8c4efbf470_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_80f1ef8c4efbf470",
+        "model": "zai-org/GLM-5.4",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

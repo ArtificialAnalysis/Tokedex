@@ -1,30 +1,39 @@
 //! Whose fault it is when a client API cannot hold a provider's answer.
 //!
-//! A tool run nobody asked for is the provider's doing, so it is an invalid provider response and
-//! never the caller's mistake. Any other loss keeps its own error.
+//! The caller is told of a limit of that API only for output the request asked for. Whatever else
+//! the provider sent is the provider's doing, so the answer is an invalid provider response and
+//! never the caller's mistake.
 use crate::config::CallOptions;
 use crate::error::invalid_response;
+use crate::tool_admission::{native_google, sends_raw_tools};
+use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
+use tokedex_codecs::canonical::names_caller;
+use tokedex_codecs::gemini_server_tools;
 use tokedex_core::errors::RouterError;
 use tokedex_core::ir::{
-    CanonicalInput, CanonicalResponseRequest, CanonicalStreamEvent, JsonObject, OutputItem,
-    StreamEvent, ToolDefinition,
+    CanonicalInput, CanonicalResponseRequest, CanonicalStreamEvent, OutputItem, StreamEvent,
+    ToolDefinition,
 };
 
-const DETAIL: &str = "response holds a tool run the request did not ask for";
+const DETAIL: &str = "response holds output the request did not ask for";
 
-/// The tools one call asked for, and the provider that answered it.
-pub struct RequestedTools {
+/// The output one call asked for, and the provider that answered it.
+pub struct RequestedOutput {
     model: String,
     declared: BTreeSet<String>,
+    /// Gemini's own tools the request enables.
+    gemini: Vec<&'static str>,
+    audio: bool,
+    compaction: bool,
     /// Raw fields enable tools of the provider's own, whose items cannot be told apart.
     raw: bool,
     provider: Arc<OnceLock<String>>,
 }
 
-impl RequestedTools {
+impl RequestedOutput {
     /// Read the request before it is served, and hear from `options` who serves it.
     pub fn observe(request: &CanonicalResponseRequest, options: &mut CallOptions) -> Self {
         let provider = Arc::new(OnceLock::new());
@@ -35,10 +44,31 @@ impl RequestedTools {
                 observer(served);
             }
         }));
+        let tools = declared(request);
         Self {
             model: request.model.clone(),
-            declared: declared(request),
-            raw: sends_raw_tools(request),
+            gemini: tools
+                .iter()
+                .any(native_google)
+                .then_some("googleSearch")
+                .into_iter()
+                .collect(),
+            declared: tools
+                .iter()
+                .filter_map(|tool| tool["type"].as_str().map(str::to_owned))
+                .collect(),
+            audio: request
+                .modalities
+                .as_ref()
+                .is_some_and(|kinds| kinds.iter().any(|kind| kind == "audio")),
+            compaction: request
+                .context_management
+                .as_ref()
+                .is_some_and(|edits| !edits.is_empty()),
+            raw: sends_raw_tools(
+                &serde_json::to_value(&request.provider_options).unwrap_or_default(),
+                &serde_json::to_value(&request.extensions).unwrap_or_default(),
+            ),
             provider,
         }
     }
@@ -49,10 +79,34 @@ impl RequestedTools {
         error: RouterError,
         output: impl IntoIterator<Item = &'a OutputItem>,
     ) -> RouterError {
-        let theirs = matches!(error, RouterError::FidelityError(_))
-            && !self.raw
-            && output.into_iter().any(|item| self.unrequested(item));
-        if !theirs {
+        self.report(error, output)
+    }
+
+    /// The error for a stream event the client API could not hold.
+    pub fn event_error(&self, error: RouterError, event: &CanonicalStreamEvent) -> RouterError {
+        match &event.event {
+            StreamEvent::OutputItemAdded(event) | StreamEvent::OutputItemDone(event) => {
+                self.report(error, [&*event.item])
+            }
+            StreamEvent::ContentPartAdded(event) => self.report(error, [&event.part]),
+            StreamEvent::ResponseCompleted(event) | StreamEvent::ResponseIncomplete(event) => {
+                self.report(error, &event.response.output)
+            }
+            _ => error,
+        }
+    }
+
+    fn report(
+        &self,
+        error: RouterError,
+        output: impl IntoIterator<Item = impl Serialize>,
+    ) -> RouterError {
+        let caller = !matches!(error, RouterError::FidelityError(_))
+            || self.raw
+            || output
+                .into_iter()
+                .all(|item| self.asked_for(&serde_json::to_value(item).unwrap_or_default()));
+        if caller {
             return error;
         }
         let provider = self.provider.get().map_or("provider", String::as_str);
@@ -70,41 +124,38 @@ impl RequestedTools {
         failure
     }
 
-    /// The error for a stream event the client API could not hold.
-    pub fn event_error(&self, error: RouterError, event: &CanonicalStreamEvent) -> RouterError {
-        match &event.event {
-            StreamEvent::OutputItemAdded(event) | StreamEvent::OutputItemDone(event) => {
-                self.encoding_error(error, [&*event.item])
-            }
-            StreamEvent::ResponseCompleted(event) | StreamEvent::ResponseIncomplete(event) => {
-                self.encoding_error(error, &event.response.output)
-            }
-            _ => error,
+    /// Whether the request asked for an item, or a part of one. Any may be answered with text,
+    /// reasoning and calls to the caller's own tools.
+    fn asked_for(&self, item: &Value) -> bool {
+        if gemini_server_tools::is_item(item) {
+            return gemini_server_tools::tool_of(item)
+                .map_or(!self.gemini.is_empty(), |tool| self.gemini.contains(&tool));
         }
-    }
-
-    fn unrequested(&self, item: &OutputItem) -> bool {
-        let item = serde_json::to_value(item).unwrap_or_default();
-        let native = item["nativeType"].as_str();
-        let kinds = match (item["type"].as_str(), item["dialect"].as_str()) {
-            // Claude's hosted tools have no canonical declaration: only raw fields enable them.
-            (Some("opaque"), Some("anthropic.messages")) => {
-                return native.is_some_and(|kind| {
-                    kind.ends_with("_tool_use") || kind.ends_with("_tool_result")
-                });
+        let declares = |tool: &str| self.declared.contains(tool);
+        match item["type"].as_str().unwrap_or_default() {
+            "reasoning" | "output_text" | "refusal" | "reasoning_text" => true,
+            "output_audio" => self.audio,
+            "message" => item["content"]
+                .as_array()
+                .is_none_or(|parts| parts.iter().all(|part| self.asked_for(part))),
+            // Only a tool in a namespace has its name, and only a program of the provider's own is
+            // a call's caller.
+            "function_call" | "custom_tool_call" => {
+                (item["namespace"].is_null() || declares("namespace"))
+                    && (!names_caller(item) || declares("programmatic"))
             }
-            (Some("opaque"), _) => [native, item["data"]["type"].as_str()],
-            (kind, _) => [kind, None],
-        };
-        let families: Vec<_> = kinds
-            .into_iter()
-            .flatten()
-            .filter_map(declarations)
-            .collect();
-        !families.is_empty()
-            && !families
-                .iter()
-                .any(|family| family.iter().any(|tool| self.declared.contains(*tool)))
+            "compaction" | "context_compaction" => self.compaction,
+            kind => {
+                let native = (kind == "opaque" && item["dialect"] == "openai.responses")
+                    .then(|| [item["nativeType"].as_str(), item["data"]["type"].as_str()]);
+                native
+                    .unwrap_or([Some(kind), None])
+                    .into_iter()
+                    .flatten()
+                    .filter_map(declarations)
+                    .any(|tools| tools.iter().any(|tool| declares(tool)))
+            }
+        }
     }
 }
 
@@ -128,8 +179,8 @@ fn declarations(item: &str) -> Option<&'static [&'static str]> {
     })
 }
 
-/// The type of every tool the request declares, wherever its list is.
-fn declared(request: &CanonicalResponseRequest) -> BTreeSet<String> {
+/// Every tool the request declares, wherever its list is.
+fn declared(request: &CanonicalResponseRequest) -> Vec<Value> {
     let mut listed: Vec<Value> = request
         .tools
         .as_ref()
@@ -160,25 +211,8 @@ fn declared(request: &CanonicalResponseRequest) -> BTreeSet<String> {
                 .flatten();
             std::iter::once(tool).chain(members.into_iter().flatten())
         })
-        .filter_map(|tool| tool["type"].as_str().map(str::to_owned))
+        .cloned()
         .collect()
-}
-
-fn sends_raw_tools(request: &CanonicalResponseRequest) -> bool {
-    let names_tools =
-        |bag: &JsonObject| bag.contains_key("tools") || bag.contains_key("mcp_servers");
-    let options = request.provider_options.as_ref();
-    let other = options
-        .and_then(|options| options.get("other"))
-        .and_then(Value::as_object);
-    let servers =
-        options.and_then(|options| options.get("anthropic")?.get("mcpServers")?.as_array());
-    servers.is_some_and(|servers| !servers.is_empty())
-        || other.is_some_and(|bags| bags.values().filter_map(Value::as_object).any(names_tools))
-        || request
-            .extensions
-            .as_ref()
-            .is_some_and(|bags| bags.values().any(names_tools))
 }
 
 #[cfg(test)]
@@ -187,18 +221,43 @@ mod tests {
     use serde_json::json;
     use tokedex_core::errors::ProviderErrorSubkind;
 
-    fn reported(fields: Value, item: Value) -> RouterError {
+    fn observed(fields: &Value) -> RequestedOutput {
         let mut request = json!({"model": "fixture-model", "input": "Say ready."});
         for (name, value) in fields.as_object().expect("fields") {
             request[name] = value.clone();
         }
         let request = serde_json::from_value(request).expect("request");
-        let tools = RequestedTools::observe(&request, &mut CallOptions::default());
+        RequestedOutput::observe(&request, &mut CallOptions::default())
+    }
+    fn unsupported() -> RouterError {
+        tokedex_codecs::canonical::unsupported("$.output", "fixture")
+    }
+    fn reported(fields: Value, item: Value) -> RouterError {
         let item: OutputItem = serde_json::from_value(item).expect("item");
-        tools.encoding_error(
-            tokedex_codecs::canonical::unsupported("$.output", "fixture"),
-            [&item],
+        observed(&fields).encoding_error(unsupported(), [&item])
+    }
+    fn providers_fault(error: &RouterError) -> bool {
+        matches!(
+            error,
+            RouterError::Provider {
+                subkind: ProviderErrorSubkind::ServerError,
+                invalid_response: true,
+                ..
+            }
         )
+    }
+    fn said(part: Value) -> Value {
+        json!({"type": "message", "id": "msg_1", "role": "assistant", "content": [part], "assistantMessageId": "msg_1"})
+    }
+    fn called(field: &str, value: Value) -> Value {
+        let mut call = json!({"type": "function_call", "id": "fc_1", "callId": "call_1", "callIdSource": "provider",
+            "name": "lookup", "arguments": "{}", "assistantMessageId": "msg_1"});
+        call[field] = value;
+        call
+    }
+    /// A Part one of Gemini's own tools made.
+    fn gemini(kind: &str, body: Value) -> Value {
+        json!({"type": "opaque", "id": "item_1", "dialect": "google.gemini", "nativeType": kind, "data": {kind: body}})
     }
     fn interpreter() -> Value {
         json!({"type": "code_interpreter_call", "id": "ci_1"})
@@ -216,18 +275,78 @@ mod tests {
             (json!({"tools": [{"type": "web_search"}]}), interpreter()),
         ] {
             let error = reported(fields, item);
-            assert!(
-                matches!(
-                    &error,
-                    RouterError::Provider {
-                        subkind: ProviderErrorSubkind::ServerError,
-                        invalid_response: true,
-                        ..
-                    }
+            assert!(providers_fault(&error), "{error:?}");
+        }
+    }
+
+    /// Each kind of output is the caller's only where the request asked for that kind.
+    #[test]
+    fn output_is_the_callers_only_where_the_request_asked_for_its_kind() {
+        let search = json!({"tools": [{"type": "web_search"}]});
+        let program = json!({"type": "program", "callerId": "prog_1"});
+        for (item, asked) in [
+            (
+                said(
+                    json!({"type": "output_audio", "id": "au_1", "data": "AQID", "transcript": "Hi."}),
                 ),
-                "{error:?}"
+                json!({"modalities": ["text", "audio"]}),
+            ),
+            (
+                json!({"type": "compaction", "id": "cmp_1", "encryptedContent": "fixture"}),
+                json!({"contextManagement": [{"type": "compaction"}]}),
+            ),
+            (
+                called("namespace", json!("workspace")),
+                json!({"tools": [{"type": "namespace", "config": {"name": "workspace", "tools": []}}]}),
+            ),
+            (
+                called("caller", program),
+                json!({"tools": [{"type": "programmatic"}]}),
+            ),
+            (
+                gemini("toolCall", json!({"toolType": "GOOGLE_SEARCH_WEB"})),
+                json!({"tools": [{"type": "web_search", "extensions": {"google.generate-content": {"googleSearch": {}}}}]}),
+            ),
+        ] {
+            let error = reported(search.clone(), item.clone());
+            assert!(providers_fault(&error), "{item}: {error:?}");
+            let error = reported(asked, item.clone());
+            assert!(
+                matches!(&error, RouterError::FidelityError(_)),
+                "{item}: {error:?}"
             );
         }
+        // Nothing asks for a picture in the middle of an answer, or for a run of code.
+        for item in [
+            said(
+                json!({"type": "output_media", "modality": "image", "source": {"type": "url", "url": "https://fixture.invalid/a.png"}}),
+            ),
+            gemini(
+                "executableCode",
+                json!({"language": "PYTHON", "code": "print(1)"}),
+            ),
+        ] {
+            assert!(providers_fault(&reported(search.clone(), item)));
+        }
+    }
+
+    #[test]
+    fn a_part_that_opens_in_a_stream_is_judged_as_the_whole_answer_is() {
+        let event = |part: Value| -> CanonicalStreamEvent {
+            serde_json::from_value(json!({"type": "response.content_part.added", "sequenceNumber": 1,
+                "responseId": "resp_1", "itemId": "msg_1", "outputIndex": 0, "contentIndex": 0, "part": part}))
+            .expect("event")
+        };
+        let request = observed(&json!({}));
+        let picture = event(
+            json!({"type": "output_media", "modality": "image", "source": {"type": "url", "url": "https://fixture.invalid/a.png"}}),
+        );
+        assert!(providers_fault(
+            &request.event_error(unsupported(), &picture)
+        ));
+        let text = event(json!({"type": "output_text", "text": "", "annotations": []}));
+        let error = request.event_error(unsupported(), &text);
+        assert!(matches!(&error, RouterError::FidelityError(_)), "{error:?}");
     }
 
     #[test]

@@ -34,11 +34,19 @@ import uuid
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from tokedex.codecs.request_fields import unsent_field_issues
+from tokedex.codecs.conversation_details import (
+    analyzed_conversation,
+    carried_conversation,
+    conversation_detail_rule,
+    conversation_places,
+)
+from tokedex.codecs.request_fields import asks_for, unsent_field_issues
 from tokedex.codecs.request_issues import (
     MESSAGE_NAME_FEATURE,
     UNKNOWN_FIELD_FEATURE,
     UNKNOWN_FIELDS,
+    chat_reasoning_include_issues,
+    encrypted_reasoning_requested,
     failed_result_text,
     holds_call_metadata,
     implied_request_notes,
@@ -67,6 +75,8 @@ from tokedex.core.ir import (
     canonical_item_id_kind,
     create_canonical_id_generator,
     fidelity_decision,
+    fidelity_report,
+    merge_fidelity_reports,
 )
 
 Json = dict[str, Any]
@@ -167,6 +177,9 @@ PROFILE: Json = {
             ),
         },
         unknown_field_rule(COHERE),
+        conversation_detail_rule(
+            "provider.degradation.cohere.conversation_detail_omitted", "Cohere's Chat API"
+        ),
         {
             "code": REQUEST_METADATA_OMITTED,
             "when": {"all": [REQUEST_METADATA_FEATURE]},
@@ -255,6 +268,7 @@ _READ = {
     "parallelToolCalls",
     "candidateCount",
     "providerOptions",
+    "extensions",
     "fidelity",
 }
 
@@ -305,17 +319,10 @@ def analyze(request: Json) -> list[Json]:
             )
         ),
     ]
-    for key, value in request.items():
-        # Cohere stores nothing, so only a request to store is refused, as in TypeScript.
-        if key == "store" and value is False:
-            continue
-        if key == "logprobs" and _obj(value).get("enabled") is False:
-            continue
-        if key == "serviceTier" and value == "auto":
-            continue
-        if key == "extensions":
-            value = _other_extensions(value)
-        if key not in _READ and value is not None and value != {} and value != []:
+    for key in request:
+        # Encrypted reasoning is asked for as a favour, which the report says Cohere doesn't do.
+        served = key == "include" and encrypted_reasoning_requested(request)
+        if key not in _READ and asks_for(request, key) and not served:
             issues.append(
                 _issue(
                     f"$.{key}", f"request field {key}", "Cohere's Chat API has no carrier for it."
@@ -471,7 +478,7 @@ def analyze(request: Json) -> list[Json]:
         )
     if request.get("parallelToolCalls") is False:
         issues.append(_issue("$.parallelToolCalls", "serial tool calls"))
-    if request.get("candidateCount") not in (None, 1):
+    if asks_for(request, "candidateCount"):
         issues.append(_issue("$.candidateCount", "several candidates"))
     if _obj(request.get("streamOptions")).get("includeUsage") is False:
         issues.append(
@@ -512,11 +519,6 @@ def analyze(request: Json) -> list[Json]:
 REPLAYED_CITATIONS_CODE = "provider.cohere.replayed_citations_omitted"
 
 
-def _prompt_cache_hinted(request: Json) -> bool:
-    """A hint whose every member is null asks for nothing, so nothing is dropped."""
-    return any(value is not None for value in _obj(request.get("promptCache")).values())
-
-
 def analyze_report(request: Json, policy: FidelityPolicy) -> Json:
     """``analyze`` under ``policy``, with what Cohere never sends: best effort turns each
     loss the profile reviews into a reported degradation, and strict keeps it a refusal."""
@@ -527,7 +529,7 @@ def analyze_report(request: Json, policy: FidelityPolicy) -> Json:
         features.add(feature)
         issues.append(FidelityIssue(code=code, path=path, feature=label))
 
-    if _prompt_cache_hinted(request):
+    if request.get("promptCache") is not None:
         drop(PROMPT_CACHE_FEATURE, PROMPT_CACHE_HINT_OMITTED, "$.promptCache", "promptCache")
     if _obj(_obj(request.get("providerOptions")).get("anthropic")).get("betas"):
         drop(
@@ -550,10 +552,11 @@ def analyze_report(request: Json, policy: FidelityPolicy) -> Json:
         features.add(UNKNOWN_FIELD_FEATURE)
         issues.extend(unknown)
     issues.extend(implied_request_notes(request, COHERE))
+    issues.extend(chat_reasoning_include_issues(request, COHERE))
     issues.extend(tool_result_issues(request, COHERE))
     if request.get("metadata") is not None:
         drop(REQUEST_METADATA_FEATURE, REQUEST_METADATA_OMITTED, "$.metadata", "metadata")
-    if request.get("contextManagement") is not None:
+    if asks_for(request, "contextManagement"):
         drop(
             CONTEXT_MANAGEMENT_FEATURE,
             CONTEXT_MANAGEMENT_NOOP,
@@ -563,9 +566,18 @@ def analyze_report(request: Json, policy: FidelityPolicy) -> Json:
     return apply_provider_degradations(PROFILE, features, issues, policy)
 
 
+def carried(request: Json, policy: FidelityPolicy) -> Json:
+    """The request with the conversation Cohere can be sent."""
+    return carried_conversation(request, policy, conversation_places(COHERE, PROVIDER))
+
+
 def analysis(request: Json, policy: FidelityPolicy) -> Json:
     """The engine's analysis shape: the issues, and the decision when the request is admissible."""
+    request, left_out = analyzed_conversation(
+        request, PROFILE, policy, conversation_places(COHERE, PROVIDER)
+    )
     report = analyze_report(request, policy)
+    report = merge_fidelity_reports(fidelity_report([], policy, left_out), report)
     return {
         "issues": [
             issue.model_dump(by_alias=True, exclude_unset=True) for issue in report["issues"]
@@ -605,9 +617,11 @@ def _replay_issues(request: Json) -> list[Json]:
                 continue
             for part_index, part in enumerate(_arr(item.get("content"))):
                 part = _obj(part)
+                path = f"$.{root}[{index}].content[{part_index}]"
+                if part.get("providerState") is not None:
+                    issues.append(_issue(f"{path}.providerState", "signed content part"))
                 if part.get("type") != "output_text":
                     continue
-                path = f"$.{root}[{index}].content[{part_index}]"
                 annotations = [_obj(annotation) for annotation in _arr(part.get("annotations"))]
                 anthropic = [
                     annotation.get("type") == "provider_citation"

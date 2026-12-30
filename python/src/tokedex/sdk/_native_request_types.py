@@ -1863,6 +1863,10 @@ InputGeminiPart: TypeAlias = Union[
     "InputGeminiPartVariant2",
     "InputGeminiPartVariant3",
     "InputGeminiPartVariant4",
+    "InputGeminiPartVariant5",
+    "InputGeminiPartVariant6",
+    "InputGeminiPartVariant7",
+    "InputGeminiPartVariant8",
 ]
 
 InputGeminiPartVariant0 = TypedDict(
@@ -1972,6 +1976,82 @@ InputGeminiPartVariant4Functionresponse = TypedDict(
         "id": str,
         "name": Required[str],
         "response": Required["InputReadonly"],
+    },
+    total=False,
+)
+
+InputGeminiPartVariant5 = TypedDict(
+    "InputGeminiPartVariant5",
+    {
+        "executableCode": Required["InputGeminiPartVariant5Executablecode"],
+        "thoughtSignature": str,
+    },
+    total=False,
+)
+
+InputGeminiPartVariant5Executablecode = TypedDict(
+    "InputGeminiPartVariant5Executablecode",
+    {
+        "id": str,
+        "language": Required[str],
+        "code": Required[str],
+    },
+    total=False,
+)
+
+InputGeminiPartVariant6 = TypedDict(
+    "InputGeminiPartVariant6",
+    {
+        "codeExecutionResult": Required["InputGeminiPartVariant6Codeexecutionresult"],
+        "thoughtSignature": str,
+    },
+    total=False,
+)
+
+InputGeminiPartVariant6Codeexecutionresult = TypedDict(
+    "InputGeminiPartVariant6Codeexecutionresult",
+    {
+        "id": str,
+        "outcome": Required[str],
+        "output": str,
+    },
+    total=False,
+)
+
+InputGeminiPartVariant7 = TypedDict(
+    "InputGeminiPartVariant7",
+    {
+        "toolCall": Required["InputGeminiPartVariant7Toolcall"],
+        "thoughtSignature": str,
+    },
+    total=False,
+)
+
+InputGeminiPartVariant7Toolcall = TypedDict(
+    "InputGeminiPartVariant7Toolcall",
+    {
+        "id": str,
+        "toolType": Required[str],
+        "args": "InputReadonly",
+    },
+    total=False,
+)
+
+InputGeminiPartVariant8 = TypedDict(
+    "InputGeminiPartVariant8",
+    {
+        "toolResponse": Required["InputGeminiPartVariant8Toolresponse"],
+        "thoughtSignature": str,
+    },
+    total=False,
+)
+
+InputGeminiPartVariant8Toolresponse = TypedDict(
+    "InputGeminiPartVariant8Toolresponse",
+    {
+        "id": str,
+        "toolType": Required[str],
+        "response": "InputReadonly",
     },
     total=False,
 )

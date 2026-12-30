@@ -147,7 +147,7 @@ fn a_responses_moderation_setting_never_reaches_another_chat_host() {
 }
 
 #[test]
-fn a_pdf_page_resolution_is_refused_where_no_field_carries_it() {
+fn a_pdf_page_resolution_is_left_out_where_no_field_carries_it() {
     let file = |source: Value, detail: &str| json!({"type": "input_file", "source": source, "detail": detail});
     let pdf = json!({"type": "base64", "mediaType": "application/pdf", "data": "JVBERi0xLjQK"});
     let message = |part: Value| {
@@ -156,7 +156,18 @@ fn a_pdf_page_resolution_is_refused_where_no_field_carries_it() {
     let unnamed = json!({"type": "url", "url": "https://files.test/a"});
     for target in [CHAT, MESSAGES, GEMINI, ("xai", "openai.responses")] {
         for source in [&pdf, &unnamed] {
-            let asked = analyze(target, &message(file(source.clone(), "low")));
+            let mut asked = message(file(source.clone(), "low"));
+            let report = analyze(target, &asked);
+            assert!(
+                report.degradations.iter().any(|loss| {
+                    loss.code.ends_with(".conversation_detail_omitted")
+                        && loss.related_paths.as_deref()
+                            == Some(&["$.input[*].content[*].detail".to_owned()])
+                }),
+                "{target:?} {source} {report:?}"
+            );
+            asked["fidelity"] = json!("strict");
+            let asked = analyze(target, &asked);
             let issue = asked
                 .issues
                 .iter()

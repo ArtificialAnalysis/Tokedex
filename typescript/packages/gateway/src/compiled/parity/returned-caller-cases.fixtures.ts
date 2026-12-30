@@ -109,10 +109,17 @@ function build(): ReturnType<DifferentialFamily['build']> {
           assert.doesNotMatch(JSON.stringify((golden.exchanges as any[])[0].response), /caller/u);
         },
       });
-      // Its sibling family refuses a program's call on a Responses host with no field for it.
+      // Its sibling family covers a program's call on a Responses host with no field for it.
       if (wire === 'Responses') continue;
       cases.push({
-        name: `a call a program made is refused on ${wire} ${fidelity} ${delivery}`, ...step(PROGRAM), accepted: false, calls: 0, errorStatus: 422, fixtures: [],
+        name: `a call a program made ${fidelity === 'strict' ? 'is refused on' : 'moves without its caller to'} ${wire} ${fidelity} ${delivery}`, ...step(PROGRAM),
+        ...(fidelity === 'strict' ? { accepted: false, calls: 0, errorStatus: 422, fixtures: [] } : {
+          accepted: true, calls: 1, fixtures: [nativeFixture({ dialect, upstreamModelId: member.upstreamModelId }, stream)],
+          checkGateway: ({ upstream, golden }: ReferenceRun) => {
+            assert.doesNotMatch(JSON.stringify(upstream[0]!.body), /"caller"/u);
+            assert.match(JSON.stringify((golden.exchanges as any[])[0].response), /conversation_detail_omitted/u);
+          },
+        }),
       });
     }
   }

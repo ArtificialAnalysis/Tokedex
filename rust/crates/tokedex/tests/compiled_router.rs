@@ -335,7 +335,7 @@ async fn continuation_reservation_and_credential_rotation_refuse_before_dispatch
 }
 
 #[tokio::test]
-async fn compiled_router_refuses_multiple_or_null_candidates_before_dispatch() {
+async fn compiled_router_refuses_several_candidates_before_dispatch() {
     let transport = recorded(Vec::new());
     let router = Router::new(RouterOptions {
         transport: Some(transport.clone()),
@@ -346,14 +346,18 @@ async fn compiled_router_refuses_multiple_or_null_candidates_before_dispatch() {
         ..Default::default()
     })
     .unwrap();
-    for count in [json!(2), Value::Null] {
+    let respond = |count: Value| {
         let request = CanonicalResponseRequest::from_value(
             json!({"model":"fixture-single","input":"hello","candidateCount":count}),
         )
         .unwrap();
-        assert!(router.respond(request).await.is_err());
-    }
+        router.respond(request)
+    };
+    assert!(respond(json!(2)).await.is_err());
     assert!(transport.requests.lock().unwrap().is_empty());
+    // Null leaves the count to the provider, whose only answer is one.
+    let _ = respond(Value::Null).await;
+    assert_eq!(transport.requests.lock().unwrap().len(), 1);
 }
 
 #[tokio::test]

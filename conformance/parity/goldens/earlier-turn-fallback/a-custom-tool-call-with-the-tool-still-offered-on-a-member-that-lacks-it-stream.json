@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "earlier-turn-fallback/a-custom-tool-call-with-the-tool-still-offered-on-a-member-that-lacks-it-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "novita"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4-pro-0813",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Patch it."
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "call_first",
+                  "type": "custom",
+                  "custom": {
+                    "name": "patch",
+                    "input": "ready"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "call_first",
+              "content": "patched"
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ],
+          "tools": [
+            {
+              "type": "custom",
+              "custom": {
+                "name": "patch"
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_not_served",
+            "message": "None of the requested providers (novita) can serve this request. Providers that can serve it here: baseten, deepinfra, deepseek, digitalocean, nebius, siliconflow.",
+            "type": "invalid_request_error",
+            "param": "x-tokedex-provider",
+            "providers": [
+              "baseten",
+              "deepinfra",
+              "deepseek",
+              "digitalocean",
+              "nebius",
+              "siliconflow"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "message": "None of the requested providers (novita) can serve this request. Providers that can serve it here: baseten, deepinfra, deepseek, digitalocean, nebius, siliconflow.",
+      "type": "invalid_request_error",
+      "param": "x-tokedex-provider",
+      "providers": [
+        "baseten",
+        "deepinfra",
+        "deepseek",
+        "digitalocean",
+        "nebius",
+        "siliconflow"
+      ]
+    }
+  },
+  "caseDigest": "f3028d97d94212bc1d3e32c450327f13aa9092b5d4eabb7a6d1d84ce58f80278"
+}

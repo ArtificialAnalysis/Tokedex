@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 
 from tokedex.codecs import search_results as search
+from tokedex.codecs.conversation_details import visible_history
 from tokedex.codecs.public import messages_request
 from tokedex.codecs.responses_cache import carried_breakpoints, drop_breakpoints
 from tokedex.core.ir import request_dict
@@ -68,7 +69,7 @@ def test_messages_search_replay_keeps_visible_history_only(status: str) -> None:
     )
     item = request.model_dump(by_alias=True, exclude_unset=True)["input"][0]
     assert item["status"] == status
-    visible = search.visible_history(item)
+    visible = visible_history(item)
     assert visible["role"] == "assistant"
     assert (URL in visible["content"]) == (status == "completed")
     assert "server" not in visible["content"]

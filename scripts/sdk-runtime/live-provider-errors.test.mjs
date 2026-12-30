@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { openAiCompatibleHost } from '@tokedex/openai-compatible';
 import { test } from 'vitest';
 import { nativeFixture } from './fixtures.mjs';
-import { liveOutcome, runLiveCell, SURFACES } from './live-cell.mjs';
+import { liveOutcome, runLiveCell, sendsSchema, SURFACES } from './live-cell.mjs';
 import { runPasses } from './live-passes.mjs';
 import { providerSignal } from './live-provider-errors.mjs';
 
@@ -38,7 +39,10 @@ function run(providerId, status, message, {
     nativeTransport: { basePath: '/v1', requestPath: '/chat/completions' }, credential: 'FIXTURE_KEY', ...(next ? { order: {} } : {}) };
   const job = { id: [surface, operation, 'fixture'].join('/'), surface, operation, cell };
   const answer = async (command) => {
-    const requests = local ? [] : [{ url, status, body: { ...command.input, model }, nativeResponse }];
+    const { max_completion_tokens, ...input } = command.input;
+    const field = openAiCompatibleHost(providerId)?.maxTokensField ?? 'max_completion_tokens';
+    const body = { ...input, model, [field]: max_completion_tokens, stream: operation === 'stream' };
+    const requests = local ? [] : [{ url, status, body, nativeResponse }];
     if (next) requests.push(next);
     const refusal = { kind: 'Provider', status, ...error };
     return { ok: next?.status === 200, requests, error: surface === 'gateway'
@@ -66,10 +70,39 @@ test('account limits warn once on every surface, including the outage pass', asy
   }
 });
 
+test('a schema probe requires the closed object and the native enforcement controls on every wire', () => {
+  const schema = { type: 'object', required: ['greeting'], properties: { greeting: { type: 'string' } }, additionalProperties: false };
+  const format = { name: 'greeting', schema, strict: true };
+  const chat = (value) => sendsSchema('openai.chat-completions', { response_format: { type: 'json_schema', json_schema: value } });
+  const responses = (value) => sendsSchema('openai.responses', { text: { format: { type: 'json_schema', ...value } } });
+  const messages = (value) => sendsSchema('anthropic.messages', { output_config: { format: { type: 'json_schema', schema: value } } });
+  const google = (generationConfig) => sendsSchema('google.generate-content', { generationConfig });
+  for (const check of [chat, responses]) {
+    assert.equal(check(format), true);
+    assert.equal(check({ name: 'greeting', schema }), false);
+    assert.equal(check({ ...format, strict: false }), false);
+    assert.equal(check({ ...format, name: 'other' }), false);
+  }
+  assert.equal(messages(schema), true);
+  assert.equal(messages({ ...schema, properties: { greeting: { type: 'number' } } }), false);
+  assert.equal(google({ responseMimeType: 'application/json', responseJsonSchema: schema }), true);
+  assert.equal(google({ responseJsonSchema: schema }), false);
+  assert.equal(google({ responseMimeType: 'application/json', responseSchema: schema }), false);
+  assert.equal(google({ responseMimeType: 'application/json', responseSchema: schema, responseJsonSchema: schema }), false);
+});
+
 test('a missing schema or budget fails qualification on the first call or a repeat regardless of status', async () => {
-  for (const scenario of ['json-schema', 'thinking-budget']) {
+  for (const [scenario, damage] of [
+    ['json-schema', (body) => delete body.response_format],
+    ['json-schema', (body) => delete body.response_format.json_schema.strict],
+    ['json-schema', (body) => delete body.response_format.json_schema.schema.additionalProperties],
+    ['thinking-budget', (body) => delete body.thinking],
+    ['thinking-budget', (body) => { body.thinking.budget_tokens++; }],
+    ['thinking-budget', (body) => { body.max_tokens--; }],
+    ['thinking-budget', (body) => { body.output_config = { effort: 'high' }; }],
+  ]) {
     const schema = scenario === 'json-schema';
-    const cell = { providerId: 'anthropic', upstreamModelId: model, providerApiOrigin: 'https://fixture.invalid', credential: 'FIXTURE_KEY',
+    const cell = { alias: 'fixture', providerId: 'anthropic', upstreamModelId: model, providerApiOrigin: 'https://fixture.invalid', credential: 'FIXTURE_KEY',
       dialect: schema ? 'openai.chat-completions' : 'anthropic.messages', scenario, schemaHonoured: true, thinkingBudget: 'accepted' };
     const job = { id: 'typescript/create/fixture', surface: 'typescript', operation: 'create', cell };
     // A valid first request gets an answer that contradicts the reviewed fact, triggering a repeat.
@@ -78,17 +111,19 @@ test('a missing schema or budget fails qualification on the first call or a repe
     for (const at of [1, 2]) for (const code of [402, 429, 403, 200]) {
       let calls = 0;
       const result = await runLiveCell(job, {
+        authority: { deploymentGroups: [{ publicModelId: cell.alias, clientDialectId: cell.dialect, operations: [{ fidelityAdmission: { requestModes: ['strict', 'best_effort'] } }] }] },
         credentials: { FIXTURE_KEY: 'fixture-key' }, maxOutputTokens: 4096, retryDelayMs: 0, timeoutMs: 60_000,
         consume: async (_language, command) => {
-          const body = { ...command.input, model };
+          const body = { ...structuredClone(command.input), model };
           const broken = ++calls === at;
-          if (broken) delete body[schema ? 'response_format' : 'thinking'];
+          if (broken) damage(body);
           const status = broken ? code : 200;
           const nativeResponse = status === 200 ? { status, complete: true, text: JSON.stringify(reply) }
             : capture(status, status === 429 ? monthly : 'refused');
           const url = cell.providerApiOrigin + (schema ? '/v1/chat/completions' : '/v1/messages');
           const requests = [{ url, status, body, nativeResponse }];
-          return status === 200 ? { ok: true, requests, result: reply } : { ok: false, requests, error: { kind: 'Provider', status } };
+          return status === 200 ? { ok: true, requests, result: reply, decisions: [{ policy: 'best_effort', fidelity: 'native', degradations: [] }] }
+            : { ok: false, requests, error: { kind: 'Provider', status } };
         },
       });
       assert.deepEqual([result.disposition, result.attempts.length], ['qualification-failure', at],

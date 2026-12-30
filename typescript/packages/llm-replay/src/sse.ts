@@ -175,6 +175,13 @@ function messagesStream(body: JsonRecord): string {
         index,
         type: "content_block_delta",
       });
+      for (const citation of asArray(block.citations)) {
+        push({
+          delta: { citation, type: "citations_delta" },
+          index,
+          type: "content_block_delta",
+        });
+      }
     } else if (block.type === "thinking") {
       push({
         content_block: {
@@ -199,20 +206,16 @@ function messagesStream(body: JsonRecord): string {
           type: "content_block_delta",
         });
       }
-    } else if (block.type === "tool_use") {
+    } else if (isRecord(block.input)) {
+      // A client's tool, or one Claude runs itself: either streams its input.
       push({
-        content_block: {
-          id: block.id,
-          input: {},
-          name: block.name,
-          type: "tool_use",
-        },
+        content_block: { ...block, input: {} },
         index,
         type: "content_block_start",
       });
       push({
         delta: {
-          partial_json: JSON.stringify(block.input ?? {}),
+          partial_json: JSON.stringify(block.input),
           type: "input_json_delta",
         },
         index,
@@ -285,6 +288,9 @@ function chatStream(body: JsonRecord): string {
     }
     if (typeof message.refusal === "string" && message.refusal.length > 0) {
       chunk(index, { refusal: message.refusal });
+    }
+    if (Array.isArray(message.annotations) && message.annotations.length > 0) {
+      chunk(index, { annotations: message.annotations });
     }
     for (const [callIndex, call] of calls.entries()) {
       const custom = isRecord(call.custom) ? call.custom : undefined;

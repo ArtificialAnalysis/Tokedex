@@ -16,7 +16,7 @@ function configurationError(message: string): ConfigurationError {
 }
 
 export function assertSingleCandidateRequest(request: Pick<CanonicalResponseRequest, 'candidateCount'>): void {
-  if (request.candidateCount === undefined || request.candidateCount === 1) return;
+  if (request.candidateCount == null || request.candidateCount === 1) return;
   throw configurationError('Router responses resources require candidateCount to be 1');
 }
 

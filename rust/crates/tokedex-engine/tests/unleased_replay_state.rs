@@ -107,6 +107,24 @@ fn tool_groups() -> impl Iterator<Item = (&'static Value, Vec<&'static Value>)> 
     })
 }
 
+/// Whether a member takes back the thinking its domain's hosts sign.
+fn replays_thinking(member: &Value) -> bool {
+    let contracts = &Catalogue::bundled().unwrap().registries()["behaviorContract"];
+    let bound = member["operations"][0]["effectiveBehaviorBindings"]
+        .as_array()
+        .unwrap();
+    contracts["behaviorContracts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|contract| contract["capabilityId"] == "reasoning.signed-state")
+        .any(|contract| {
+            bound
+                .iter()
+                .any(|binding| binding["behaviorContractId"] == contract["behaviorContractId"])
+        })
+}
+
 /// A Responses Group with tools whose every member is in `domain`.
 fn group_in(domain: &str, several_credentials: bool) -> (&'static Value, Vec<&'static Value>) {
     tool_groups()
@@ -255,10 +273,14 @@ async fn state_no_member_can_read_does_not_hold_a_tool_result_to_one_credential(
 async fn thinking_a_host_takes_under_any_key_is_sent_to_any_of_them() {
     for domain in ["zai.messages.conversation", "alibaba.messages.conversation"] {
         // A mixed Group can also serve Chat, which cannot replay Messages
-        // signatures. Leave several credentials ready in the domain under test.
+        // signatures, and a host in the domain may not replay them itself. Leave
+        // several credentials ready for those that do.
         let (group, keys) = tool_groups()
             .find_map(|(group, mut members)| {
-                members.retain(|member| member["operations"][0]["continuationDomainId"] == domain);
+                members.retain(|member| {
+                    member["operations"][0]["continuationDomainId"] == domain
+                        && replays_thinking(member)
+                });
                 let keys = credentials(&members);
                 (keys.len() > 1).then_some((group, keys))
             })

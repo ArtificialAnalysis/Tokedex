@@ -1,5 +1,5 @@
 use super::*;
-use crate::canonical::names_caller;
+use crate::canonical::{chat::FunctionArguments, names_caller};
 #[cfg(feature = "openai-chat")]
 use crate::openai_chat::decode_request::only_fields;
 use crate::shared::{termination::named_reason, unknown_event::leave_out_event};
@@ -695,10 +695,16 @@ fn call_arguments(arguments: &Value) -> Value {
         Err(_) => arguments.clone(),
     }
 }
-fn call(item: &Value) -> Result<Value, RouterError> {
+fn call(item: &Value, streamed: bool) -> Result<Value, RouterError> {
     let mut call = match item["type"].as_str() {
         Some("function_call") => {
-            json!({"id":item["callId"],"type":"function","function":{"name":item["name"],"arguments":call_arguments(&item["arguments"])}})
+            // A stream opens with a fragment, including the empty string.
+            let arguments = if streamed {
+                item["arguments"].clone()
+            } else {
+                call_arguments(&item["arguments"])
+            };
+            json!({"id":item["callId"],"type":"function","function":{"name":item["name"],"arguments":arguments}})
         }
         Some("custom_tool_call") => {
             json!({"id":item["callId"],"type":"custom","custom":{"name":item["name"],"input":item["input"]}})
@@ -800,7 +806,7 @@ pub fn encode_chat_response(
                         .filter_map(|p| p["text"].as_str()),
                 );
             }
-            Some("function_call" | "custom_tool_call") => calls.push(call(item)?),
+            Some("function_call" | "custom_tool_call") => calls.push(call(item, false)?),
             _ => return Err(projection_error("$.output", "item has no Chat carrier")),
         }
     }
@@ -840,6 +846,7 @@ pub struct ChatProjector {
     terminal: bool,
     opening_usage: Option<Value>,
     calls: BTreeMap<String, (u64, bool)>,
+    arguments: FunctionArguments,
     /// Text parts, by item and content index, whose token logprobs have been sent.
     logprobs: std::collections::BTreeSet<(String, u64)>,
     // Full reasoning items may arrive without deltas or repeat them.
@@ -855,6 +862,7 @@ impl ChatProjector {
             terminal: false,
             opening_usage: None,
             calls: BTreeMap::new(),
+            arguments: FunctionArguments::default(),
             logprobs: std::collections::BTreeSet::new(),
             reasoning_parts: Default::default(),
         }
@@ -924,6 +932,7 @@ impl ChatProjector {
         if crate::search_results::pending_search_event(&value) {
             return Ok(vec![]);
         }
+        let continuation = self.arguments.continuation(&event.event);
         match kind {
             "response.output_text.delta" => {
                 out.push(self.chunk(json!({"content":value["delta"]}), None)?);
@@ -995,14 +1004,9 @@ impl ChatProjector {
                         let custom = item["type"] == "custom_tool_call";
                         self.calls
                             .insert(item["id"].as_str().unwrap_or("").into(), (index, custom));
-                        let mut call = call(item)?;
+                        let mut call = call(item, true)?;
                         if custom {
                             call["custom"]["input"] = json!("");
-                        } else {
-                            call["function"]
-                                .as_object_mut()
-                                .unwrap()
-                                .remove("arguments");
                         }
                         call["index"] = json!(index);
                         out.push(self.chunk(json!({"tool_calls":[call]}), None)?);
@@ -1016,15 +1020,28 @@ impl ChatProjector {
                     }
                 }
             }
-            "response.function_call_arguments.delta" | "response.custom_tool_call_input.delta" => {
+            "response.function_call_arguments.delta"
+            | "response.function_call_arguments.done"
+            | "response.output_item.done"
+            | "response.custom_tool_call_input.delta" => {
+                let (id, fragment) = if kind == "response.custom_tool_call_input.delta" {
+                    (
+                        value["itemId"].as_str().unwrap_or(""),
+                        value["delta"].as_str(),
+                    )
+                } else if let Some((id, _, text)) = continuation {
+                    (id, Some(text))
+                } else {
+                    return Ok(out);
+                };
                 let (index, custom) = self
                     .calls
-                    .get(value["itemId"].as_str().unwrap_or(""))
+                    .get(id)
                     .ok_or_else(|| projection_error("$.stream", "delta for unknown tool call"))?;
                 let nested = if *custom { "custom" } else { "function" };
                 let field = if *custom { "input" } else { "arguments" };
                 out.push(self.chunk(
-                    json!({"tool_calls":[{"index":index,nested:{field:value["delta"]}}]}),
+                    json!({"tool_calls":[{"index":index,nested:{field:fragment}}]}),
                     None,
                 )?);
             }
@@ -1083,13 +1100,11 @@ impl ChatProjector {
             }
             "response.in_progress"
             | "response.output_text.annotation.added"
-            | "response.output_item.done"
             | "response.reasoning_text.done"
             | "response.reasoning_summary_text.done"
             | "response.reasoning_summary_part.added"
             | "response.reasoning_summary_part.done"
             | "response.refusal.done"
-            | "response.function_call_arguments.done"
             | "response.custom_tool_call_input.done" => {}
             "response.content_part.added" | "response.content_part.done" => {
                 refuse_media(&value["part"])?;

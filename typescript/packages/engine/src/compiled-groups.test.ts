@@ -32,6 +32,7 @@ import {
 } from '@tokedex/provider-configuration';
 import { defineProvider as defineCoreProvider, extractRouterErrorData, NetworkError, ProviderError, RouterError, upstreamErrorBody, type CanonicalRequestContext, type ChatRequest, type ChatResponse, type ProviderClient } from '@tokedex/core';
 import {
+  CanonicalValidationError,
   createInMemoryContinuationLeaseStore,
   FidelityError,
   RequestBoundsError,
@@ -1824,10 +1825,10 @@ describe('homogeneous classified Chat control admission', () => {
     assert.deepEqual(implicit.fidelity?.degradations.map((degradation) => degradation.code), ['provider.degradation.output.json_schema_unhonoured']);
     assert.deepEqual(implicit.fidelity, explicit.fidelity);
   });
-  it('a retry never changes the degradations a best-effort request reports', async () => {
+  it('a retry never loses what a best-effort request\'s first attempt did not', async () => {
     // A best-effort member serves the control only with a reported loss, and
-    // two strict members serve it exactly. A retry stays among members that
-    // would report the same degradations.
+    // two strict members serve it exactly. A retry goes only to a member that
+    // loses nothing the first attempt did not.
     for (const lossyFirst of [false, true]) {
       const probe = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT'], true, { members: 3, mixed: true, mixedLossyBestEffort: true, retry: true });
       const source = structuredClone(probe.source);
@@ -1855,16 +1856,11 @@ describe('homogeneous classified Chat control admission', () => {
       const engine = new CompiledGroupEngine(sealed, setup, { ...enginePorts(), health, authentication: testStaticAuthentication(() => () => 'fixture-key') });
       const request = { ...REQUEST, ...requests[2], fidelity: 'best_effort' as const };
       assert.deepEqual(new Set(engine.admittingDeploymentIds(probe.address, request)), new Set([lossyId, ...exactIds]));
-      if (lossyFirst) {
-        // The lossy member fails, and no exact member may take over with a
-        // report that lost nothing: its own failure stands.
-        await assert.rejects(engine.respond(probe.address, request, executionContext()));
-        assert.deepEqual(served, []);
-      } else {
-        // An exact member fails, and the other exact member serves it.
-        await engine.respond(probe.address, request, executionContext());
-        assert.deepEqual(served, [exactIds[1]]);
-      }
+      const { fidelity } = await engine.respond(probe.address, request, executionContext());
+      // After the lossy member fails an exact one serves, and reports no loss.
+      // After an exact member fails the other exact one serves, not the lossy one.
+      assert.deepEqual(served, [exactIds[lossyFirst ? 0 : 1]]);
+      assert.deepEqual(fidelity?.degradations ?? [], []);
     }
   });
   it('mixed E/L retry never dispatches to L after a deliberately failing exact candidate in asymmetric order', async () => {
@@ -3727,7 +3723,7 @@ describe('CompiledGroupEngine', () => {
       fetchImpl: async () => { counters.fetches += 1; throw new Error('unexpected transport'); },
     });
     await assert.rejects(
-      () => rejectWithoutCache.respond(address, { model: address.publicModelId, input: 'hello', promptCache: { mode: 'explicit', ttl: '30m' } }, executionContext()),
+      () => rejectWithoutCache.respond(address, { model: address.publicModelId, input: 'hello', fidelity: 'strict', promptCache: { mode: 'explicit', ttl: '30m' } }, executionContext()),
       /conversation\.explicit-cache-breakpoints/,
     );
 
@@ -3745,7 +3741,7 @@ describe('CompiledGroupEngine', () => {
       fetchImpl: async () => { counters.fetches += 1; throw new Error('unexpected transport'); },
     });
     for (const unqualified of [
-      { model: address.publicModelId, input: [{ type: 'custom_tool_call_output', callId: 'call_1', output: 'result' }] },
+      { model: address.publicModelId, fidelity: 'strict', input: [{ type: 'custom_tool_call_output', callId: 'call_1', output: 'result' }] },
       { model: address.publicModelId, input: 'hello', toolChoice: { type: 'custom', name: 'grammar' } },
       { model: address.publicModelId, input: 'hello', tools: [{ type: 'function', name: 'lookup', parameters: { type: 'object' } }, { type: 'custom', name: 'grammar' }] },
     ] as const) await assert.rejects(() => rejectWithoutCustom.respond(address, unqualified, executionContext()), /tools.custom-roundtrip/);
@@ -3762,13 +3758,15 @@ describe('CompiledGroupEngine', () => {
     );
 
     const refusedPaths = [
-      '$.tools[0].extensions',
+      // No API names its own fields this way, so the tool itself is malformed.
+      '$.tools[0].extensions.future',
       '$.tools[0].format.future',
-      '$.input[0].extensions',
-      '$.input[0].output[0].extensions',
+      // So is the item.
+      '$.input',
+      '$.input',
       '$.input[0]',
       undefined,
-      '$.input[0].extensions',
+      '$.input',
       undefined,
     ];
     for (const [index, unqualified] of ([
@@ -3786,7 +3784,8 @@ describe('CompiledGroupEngine', () => {
       // A codec's refusal keeps the path it names; the rest are the Engine's own.
       (error: unknown) => refusedPaths[index] === undefined
         ? isCompiledGroupError(error) && error.kind === 'UnsupportedRequest'
-        : error instanceof FidelityError && error.phase === 'request' && error.issues.some((issue) => issue.path === refusedPaths[index]),
+        : error instanceof CanonicalValidationError ? error.path === refusedPaths[index]
+          : error instanceof FidelityError && error.phase === 'request' && error.issues.some((issue) => issue.path === refusedPaths[index]),
     );
     await assert.rejects(
       () => rejecting.respond(address, { model: address.publicModelId, input: 'hello', tools: [{ type: 'custom', name: 'grammar', searchContextSize: 'low' }] } as unknown as CanonicalResponseRequest, executionContext()),
@@ -4019,7 +4018,7 @@ describe('CompiledGroupEngine', () => {
       fetchImpl: async () => { rejectedFetches += 1; throw new Error('unexpected transport'); },
     });
     await assert.rejects(
-      () => rejectingEngine.respond(address, replay(bufferedOutput), executionContext()),
+      () => rejectingEngine.respond(address, { ...replay(bufferedOutput), fidelity: 'strict' }, executionContext()),
       /does not admit requested behavior continuation\.signed-tool-state/,
     );
     assert.equal(credentialResolutions, 0);

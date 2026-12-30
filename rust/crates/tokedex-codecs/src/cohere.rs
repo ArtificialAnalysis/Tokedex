@@ -20,9 +20,10 @@
 //! - Cohere takes no prompt-cache hint or breakpoint, Anthropic beta, message
 //!   name, request metadata or context-management edit: best effort drops each,
 //!   reported, and strict refuses it.
+use crate::conversation_details::{Citations, Places, analyzed, carried};
 use crate::message_name::Omits;
-use crate::request_fields::unsent_field_issues;
-use crate::request_issues::{CHAT, RESPONSES, call_metadata_issue, original_image_detail_issues};
+use crate::request_fields::{asks_nothing, unsent_field_issues};
+use crate::request_issues::{CHAT, call_metadata_issue, original_image_detail_issues};
 use crate::shared::unknown_event::carries_content;
 use crate::shared::unknown_members::{COHERE as COHERE_PLACES, UnknownMembers};
 use serde_json::{Map, Value, json};
@@ -83,6 +84,8 @@ const READ: &[&str] = &[
     "parallelToolCalls",
     "candidateCount",
     "providerOptions",
+    // A raw Responses field there is refused by name. Another API's asks Cohere for nothing.
+    "extensions",
     "fidelity",
 ];
 
@@ -97,6 +100,7 @@ pub fn profile() -> Value {
         },
         "usage": {"inputTokens": "cache_inclusive", "outputTokens": "infer_from_total", "streaming": "cumulative"},
         "functionInputSchema": {"presence": "optional", "nullability": "non_null", "topLevel": "general_json_schema"},
+        "reasoningEffort": {"named": ["none"]},
         "degradations": [{
             "code": PROMPT_CACHE_HINT_OMITTED,
             "when": {"all": [PROMPT_CACHE_FEATURE]},
@@ -128,7 +132,8 @@ pub fn profile() -> Value {
             "target": "provider_default",
             "reason": "Cohere's Chat API has no carrier for a caller-placed prompt-cache breakpoint, so every breakpoint is dropped and the provider caches as it would without one."
         }, crate::message_name::degradation(MESSAGE_NAME_OMITTED, TARGET),
-            crate::unknown_fields::degradation(UNKNOWN_FIELD_OMITTED, TARGET), {
+            crate::unknown_fields::degradation(UNKNOWN_FIELD_OMITTED, TARGET),
+            crate::conversation_details::degradation(PROVIDER, TARGET), {
             "code": REQUEST_METADATA_OMITTED,
             "when": {"all": [REQUEST_METADATA_FEATURE]},
             "path": "$.metadata",
@@ -152,13 +157,6 @@ pub fn profile() -> Value {
     })
 }
 
-/// A hint whose every member is null asks for nothing, so nothing is dropped.
-fn prompt_cache_hinted(request: &Value) -> bool {
-    obj(&request["promptCache"])
-        .values()
-        .any(|value| !value.is_null())
-}
-
 /// What the request carries that Cohere never sends: each drop's feature, with
 /// the issue strict refuses it by.
 fn omissions(request: &Value) -> Vec<(&'static str, FidelityIssue)> {
@@ -171,7 +169,7 @@ fn omissions(request: &Value) -> Vec<(&'static str, FidelityIssue)> {
     };
     [
         drop(
-            prompt_cache_hinted(request),
+            !request["promptCache"].is_null(),
             PROMPT_CACHE_FEATURE,
             PROMPT_CACHE_HINT_OMITTED,
             "$.promptCache",
@@ -201,7 +199,7 @@ fn omissions(request: &Value) -> Vec<(&'static str, FidelityIssue)> {
             "metadata",
         ),
         drop(
-            !request["contextManagement"].is_null(),
+            !asks_nothing("contextManagement", &request["contextManagement"]),
             CONTEXT_MANAGEMENT_FEATURE,
             CONTEXT_MANAGEMENT_NOOP,
             "$.contextManagement",
@@ -265,12 +263,6 @@ fn native_option_ok(key: &str, value: &Value) -> Option<bool> {
         "priority" => Some(int_in(value, 0, 999)),
         _ => None,
     }
-}
-
-fn set(value: &Value) -> bool {
-    !(value.is_null()
-        || value.as_object().is_some_and(Map::is_empty)
-        || value.as_array().is_some_and(Vec::is_empty))
 }
 
 fn replay_issues(request: &Value) -> Vec<FidelityIssue> {
@@ -349,25 +341,22 @@ pub fn analyze(request: &Value) -> Vec<FidelityIssue> {
     ));
     issues.extend(crate::unknown_fields::setting_issues(request, chat));
     issues.extend(unknown_field_issue(request));
+    let unencrypted = crate::canonical::encrypted_reasoning_requested(request);
+    if unencrypted {
+        let mut note = issue(
+            "$.include",
+            "encrypted reasoning request",
+            Some("This route returns no encrypted reasoning item."),
+        );
+        note.code = Some("provider.openai_compatible.reasoning_not_encrypted".into());
+        note.fidelity = Fidelity::Native;
+        issues.push(note);
+    }
     for (key, value) in obj(request) {
-        if key == "extensions"
-            && obj(value)
-                .keys()
-                .all(|key| key == RESPONSES || key == crate::unknown_fields::LISTED)
-        {
+        if key == "include" && unencrypted {
             continue;
         }
-        // Cohere stores nothing, so only a request to store is refused, as in TypeScript.
-        if key == "store" && value == &Value::Bool(false) {
-            continue;
-        }
-        if key == "logprobs" && value["enabled"] == false {
-            continue;
-        }
-        if key == "serviceTier" && value == "auto" {
-            continue;
-        }
-        if !READ.contains(&key.as_str()) && set(value) {
+        if !READ.contains(&key.as_str()) && !asks_nothing(key, value) {
             issues.push(issue(
                 &format!("$.{key}"),
                 &format!("request field {key}"),
@@ -376,6 +365,16 @@ pub fn analyze(request: &Value) -> Vec<FidelityIssue> {
         }
     }
     issues.extend(unsent_field_issues(request, COHERE));
+    // Raw fields for another API are not for this one.
+    for (field, value) in obj(&request["extensions"][COHERE]) {
+        if !value.is_null() {
+            issues.push(issue(
+                &format!("$.extensions.{COHERE}.{field}"),
+                &format!("raw field {field}"),
+                Some("Cohere is sent only the native fields in providerOptions.other.cohere."),
+            ));
+        }
+    }
     if request["input"].is_object() {
         issues.push(issue(
             "$.input",
@@ -544,7 +543,7 @@ pub fn analyze(request: &Value) -> Vec<FidelityIssue> {
     if request["parallelToolCalls"] == false {
         issues.push(issue("$.parallelToolCalls", "serial tool calls", None));
     }
-    if !request["candidateCount"].is_null() && request["candidateCount"] != 1 {
+    if !asks_nothing("candidateCount", &request["candidateCount"]) {
         issues.push(issue("$.candidateCount", "several candidates", None));
     }
     if request["streamOptions"]["includeUsage"] == false {
@@ -592,12 +591,27 @@ pub fn analyze(request: &Value) -> Vec<FidelityIssue> {
     issues
 }
 
+const PLACES: Places = Places {
+    citations: Citations::Claude,
+    ..Places::none(COHERE)
+};
+
 /// `analyze` under `policy`: best effort turns each loss the profile reviews
 /// into a reported degradation, and strict keeps it a refusal.
 pub fn analyze_report(
     request: &Value,
     policy: FidelityPolicy,
 ) -> Result<FidelityReport, RouterError> {
+    analyzed(
+        request,
+        &PLACES,
+        policy,
+        || Ok(profile()),
+        |carried| analyze_carried(carried, policy),
+    )
+}
+
+fn analyze_carried(request: &Value, policy: FidelityPolicy) -> Result<FidelityReport, RouterError> {
     let features = omissions(request)
         .into_iter()
         .map(|(feature, _)| feature)
@@ -785,6 +799,13 @@ fn messages(request: &Value) -> Result<Vec<Value>, RouterError> {
                             part["type"].as_str(),
                             Some("output_text" | "input_text" | "text")
                         ) {
+                            if !part["providerState"].is_null() {
+                                return Err(refuse(
+                                    &format!("{path}.content[{index}].providerState"),
+                                    "signed content part",
+                                    None,
+                                ));
+                            }
                             return Err(refuse(
                                 &format!("{path}.content[{index}]"),
                                 "assistant content",
@@ -891,11 +912,7 @@ fn messages(request: &Value) -> Result<Vec<Value>, RouterError> {
 /// the request's own policy is raised here too, so a request reaching
 /// execution without admission is still refused.
 pub fn prepare(request: &Value) -> Result<Value, RouterError> {
-    let policy = if request["fidelity"] == "best_effort" {
-        FidelityPolicy::BestEffort
-    } else {
-        FidelityPolicy::Strict
-    };
+    let policy = crate::canonical::fidelity_policy(request);
     let refused: Vec<_> = analyze_report(request, policy)?
         .issues
         .into_iter()
@@ -909,6 +926,7 @@ pub fn prepare(request: &Value) -> Result<Value, RouterError> {
 
 /// The Cohere body for an admitted request; anything without a carrier is refused.
 pub fn encode(request: &Value, stream: bool) -> Result<Value, RouterError> {
+    let request = &*carried(request, &PLACES);
     let mut body = json!({"model": request["model"], "messages": messages(request)?});
     for (field, wire) in [
         ("temperature", "temperature"),

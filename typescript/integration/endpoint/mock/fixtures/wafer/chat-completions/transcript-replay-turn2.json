@@ -117,6 +117,50 @@
       "request_parameters": {},
       "status": 200
     },
+    "GLM-5.4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning_content": "The user asked me to recall the project codename mentioned earlier. It was \"violet-731\". Simple recall, one short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_7ece8f59086242ad",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 41,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "GLM-5.4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Kimi-K3.1-Pro": {
       "body": {
         "choices": [

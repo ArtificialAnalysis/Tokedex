@@ -112,6 +112,61 @@
       },
       "request_parameters": {},
       "status": 200
+    },
+    "quasar-1-2-358b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Noted — the project codename is **violet-731**. I'll keep that in mind for our conversation.",
+              "function_call": null,
+              "reasoning": "The user is telling me that the project codename is \"violet-731\" and asking me to acknowledge it briefly. This is just a contextual note for later in the conversation. There's nothing problematic here - it's just a project codename. I should acknowledge it briefly as requested.\n\nI should note that this isn't a system or developer instruction - it's just user context that I can remember for the conversation. I'll acknowledge it briefly.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": 154827,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_24e4d1ab7c805ea6",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "quasar-1-2-358b",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_24e4d1ab7c805ea6",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

@@ -1,6 +1,7 @@
 //! Typed Chat projections over the canonical Responses representation.
 
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use tokedex_core::{
     errors::RouterError,
     ir::{
@@ -313,12 +314,79 @@ fn prepare_replay(items: &mut Value, provider: &str, model: &str) {
 
 /// Project a canonical event into its portable Chat delta, if it has one.
 pub fn delta(event: &CanonicalStreamEvent) -> Result<Option<ChatDelta>, RouterError> {
-    Ok(project(event)?.0)
+    ChatProjection::default().delta(event)
+}
+
+/// Providers may replay the opening arguments in deltas, or send them only at done.
+#[derive(Default)]
+pub(crate) struct FunctionArguments {
+    opening: BTreeMap<String, (String, usize)>,
+}
+
+impl FunctionArguments {
+    fn replayed(&mut self, id: &str, fragment: &str) -> bool {
+        let Some((opening, offset)) = self.opening.get_mut(id) else {
+            return false;
+        };
+        if fragment.is_empty() {
+            return false;
+        }
+        let remaining = &opening[*offset..];
+        let exact = remaining == fragment;
+        // A prefix of a partial opening can be a real continuation, e.g.
+        // a nested object. Check completeness only at the first split.
+        if !exact
+            && remaining.starts_with(fragment)
+            && (*offset != 0
+                || matches!(serde_json::from_str::<Value>(opening), Ok(Value::Object(_))))
+        {
+            *offset += fragment.len();
+            return true;
+        }
+        self.opening.remove(id);
+        exact
+    }
+
+    pub(crate) fn continuation<'a>(
+        &mut self,
+        event: &'a StreamEvent,
+    ) -> Option<(&'a str, u64, &'a str)> {
+        let (id, index, complete) = match event {
+            StreamEvent::OutputItemAdded(added) => {
+                if let OutputItemKind::FunctionCall(call) = &added.item.item {
+                    self.opening
+                        .insert(added.item.id.clone(), (call.arguments.clone(), 0));
+                }
+                return None;
+            }
+            StreamEvent::FunctionCallArgumentsDelta(args) => {
+                let fragment = args.delta.as_deref()?;
+                return (!self.replayed(&args.item_id, fragment)).then_some((
+                    &args.item_id,
+                    args.output_index,
+                    fragment,
+                ));
+            }
+            StreamEvent::FunctionCallArgumentsDone(args) => {
+                (&args.item_id, args.output_index, args.value.as_deref()?)
+            }
+            StreamEvent::OutputItemDone(done) => {
+                let OutputItemKind::FunctionCall(call) = &done.item.item else {
+                    return None;
+                };
+                (&done.item.id, done.output_index, call.arguments.as_str())
+            }
+            _ => return None,
+        };
+        let (opening, _) = self.opening.remove(id)?;
+        (opening.is_empty() && !complete.is_empty()).then_some((id, index, complete))
+    }
 }
 
 /// State shared by buffered-completion and ordinary Chat stream consumers.
 #[derive(Default)]
 pub struct ChatProjection {
+    arguments: FunctionArguments,
     decision_sent: bool,
     saw_call: bool,
     initial_usage: Option<Usage>,
@@ -326,6 +394,14 @@ pub struct ChatProjection {
 }
 
 impl ChatProjection {
+    /// Project the next event when the upstream supplied no fidelity decision.
+    pub fn delta(
+        &mut self,
+        event: &CanonicalStreamEvent,
+    ) -> Result<Option<ChatDelta>, RouterError> {
+        Ok(project(event, &mut self.arguments)?.0)
+    }
+
     /// Accept an event, attaching the invocation fidelity decision to the first delta.
     pub fn push(
         &mut self,
@@ -348,7 +424,7 @@ impl ChatProjection {
         {
             return Err(tokedex_core::schema_failure::error());
         }
-        let (mut delta, completion) = project(event)?;
+        let (mut delta, completion) = project(event, &mut self.arguments)?;
         if let Some(mut response) = completion {
             let mut report = fidelity.clone();
             if response
@@ -379,8 +455,10 @@ impl ChatProjection {
 
 fn project(
     event: &CanonicalStreamEvent,
+    arguments: &mut FunctionArguments,
 ) -> Result<(Option<ChatDelta>, Option<ChatResponse>), RouterError> {
     let mut completion = None;
+    let continuation = arguments.continuation(&event.event);
     let projected = match &event.event {
         StreamEvent::Error(_) => {
             return Err(tokedex_core::errors::FidelityError::new(
@@ -439,7 +517,7 @@ fn project(
                         index: added.output_index as u32,
                         id: Some(call.call_id.clone()),
                         name: Some(call.name.clone()),
-                        arguments_chunk: None,
+                        arguments_chunk: Some(call.arguments.clone()),
                         signature: match &call.provider_state {
                             Some(
                                 [
@@ -456,12 +534,14 @@ fn project(
             }
             _ => None,
         },
-        StreamEvent::FunctionCallArgumentsDelta(arguments) => Some(ChatDelta {
+        StreamEvent::FunctionCallArgumentsDelta(_)
+        | StreamEvent::FunctionCallArgumentsDone(_)
+        | StreamEvent::OutputItemDone(_) => continuation.map(|(_, index, fragment)| ChatDelta {
             tool_call_delta: Some(ToolCallDelta {
-                index: arguments.output_index as u32,
+                index: index as u32,
                 id: None,
                 name: None,
-                arguments_chunk: arguments.delta.clone(),
+                arguments_chunk: Some(fragment.to_owned()),
                 signature: None,
             }),
             ..Default::default()

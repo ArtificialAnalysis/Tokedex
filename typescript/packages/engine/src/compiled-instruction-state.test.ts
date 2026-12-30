@@ -147,13 +147,22 @@ for (const [kind, item] of Object.entries(replayItems)) {
 for (const fidelity of ['strict', 'best_effort'] as const) {
   test(`Chat encrypted history reports field-local indices and preserves input-first refusal order (${fidelity})`, async () => {
     const encrypted: InputItem = { type: 'reasoning', assistantMessageId: 'encrypted', content: [], summary: [], encryptedContent: 'OPAQUE-FIXTURE' };
+    // Best effort leaves the item out of input, and says so. The caller asks
+    // the model to follow instructions, so it is refused there.
+    const strict = fidelity === 'strict';
     for (const [input, instructions, path] of [
       [[again], [user, user, encrypted], '$.instructions[2].encryptedContent'],
-      [[again, encrypted], [user, user, encrypted], '$.input[1].encryptedContent'],
+      [[again, encrypted], [user, user, encrypted], strict ? '$.input[1].encryptedContent' : '$.instructions[2].encryptedContent'],
       ['Again.', [user, encrypted], '$.instructions[1].encryptedContent'],
-      [[again, encrypted], 'String instructions', '$.input[1].encryptedContent'],
+      [[again, encrypted], 'String instructions', strict ? '$.input[1].encryptedContent' : undefined],
     ] as const) {
       const observed = await observe('openai.chat-completions', { fidelity, input, instructions });
+      if (path === undefined) {
+        assert.equal(observed.error, undefined);
+        assert.doesNotMatch(JSON.stringify(observed.sent), /OPAQUE-FIXTURE/);
+        assert.deepEqual(observed.decisions[0]?.degradations.map(({ path: where, action }) => [where, action]), [['$.input', 'omit']]);
+        continue;
+      }
       assert.ok(observed.error instanceof FidelityError);
       assert.deepEqual(observed.error.issues, [{ path, feature: 'encrypted reasoning history', fidelity: 'unsupported', reason: 'This route cannot replay encrypted reasoning history.' }]);
       assert.deepEqual(observed.sent, []);

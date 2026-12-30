@@ -1,6 +1,7 @@
 // A Responses client replays a tool call that a program made. A model on two
-// hosts sends it to the one whose Responses API takes back what made a call,
-// and a pin to the other is refused before dispatch.
+// hosts sends it to the one whose Responses API takes back what made a call
+// under strict, and a pin to the other is refused before dispatch. Best effort
+// keeps the usual order, and says when it leaves out what made the call.
 import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 
@@ -27,6 +28,20 @@ function build(): ReturnType<DifferentialFamily['build']> {
   const cases: any[] = [];
   for (const [delivery, stream] of [['create', false], ['stream', true]] as const) for (const fidelity of ['strict', 'best_effort']) {
     const call = { operation: `responses.${delivery}`, fidelity, input: { model: group.publicModelId, store: false, input } };
+    const partly = (name: string, pinned: object) => ({
+      name: `${name} ${fidelity} ${delivery}`, ...call, ...pinned, fixtures: [nativeFixture({ dialect: RESPONSES, upstreamModelId: refusing.upstreamModelId }, stream)], accepted: true, calls: 1,
+      checkGateway: ({ upstream, golden }: ReferenceRun) => {
+        assert.equal((upstream[0]!.body as any).model, refusing.upstreamModelId);
+        assert.doesNotMatch(JSON.stringify(upstream[0]!.body), /caller/u);
+        assert.match(JSON.stringify((golden.exchanges as any[])[0].response), /conversation_detail_omitted.*\$\.input\[\*\]\.caller/u);
+      },
+    });
+    const best = { 'x-tokedex-fidelity-policy': 'best_effort' };
+    if (fidelity === 'best_effort') {
+      cases.push(partly("a program's call goes to the usual host without its caller", { nativeHeaders: best }),
+        partly("a program's call goes to a host with no field for its caller", { providers: [refusing.providerId], nativeHeaders: { ...best, 'x-tokedex-provider': refusing.providerId } }));
+      continue;
+    }
     cases.push({
       name: `a program's call goes to the host that takes its caller ${fidelity} ${delivery}`, ...call, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity },
       fixtures: [nativeFixture({ dialect: RESPONSES, upstreamModelId: taking.upstreamModelId }, stream)], accepted: true, calls: 1,
@@ -46,5 +61,5 @@ function build(): ReturnType<DifferentialFamily['build']> {
 }
 
 export const REPLAYED_CALLER_FAMILY: DifferentialFamily = {
-  family: 'replayed-caller', modes: ['embedded', 'gateway-client'], test: "all SDK paths send a program's tool call to a host that takes its caller, and refuse it on one that doesn't", build,
+  family: 'replayed-caller', modes: ['embedded', 'gateway-client'], test: "all SDK paths send a program's tool call to a host that takes its caller, and refuse it or say what they leave out on one that doesn't", build,
 };

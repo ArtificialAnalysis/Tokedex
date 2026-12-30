@@ -203,3 +203,49 @@ def test_an_extra_field_the_request_already_sets_is_refused() -> None:
     assert caught.value.issues[0].path == (
         '$.extensions["google.gemini.generation-config"].responseMimeType'
     )
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        {"executableCode": {"language": "PYTHON", "code": ""}, "thoughtSignature": "c2lnbmVk"},
+        {"codeExecutionResult": {"outcome": "OUTCOME_OK", "output": "1", "id": "run_1"}},
+        {"toolCall": {"toolType": "GOOGLE_SEARCH_WEB", "args": {"queries": ["rain"]}}},
+        {"toolResponse": {"toolType": "NEW_TOOL", "response": {}}},
+    ],
+)
+def test_a_part_of_geminis_own_tools_goes_back_as_it_came(part: Json) -> None:
+    held = {"type": "opaque", "dialect": "google.gemini", "nativeType": next(iter(part))}
+    turn = {"type": "message", "role": "user", "content": "Hi"}
+    item = {**held, "id": "item_1", "assistantMessageId": "a1", "data": part}
+    request = {"model": "fixture-model", "input": [turn, item, turn]}
+    assert wire(request)["contents"][1] == {"role": "model", "parts": [part]}
+
+
+SERVER_TOOL_PARTS: list[Json] = [
+    {"executableCode": {"language": "PYTHON", "code": ""}, "thoughtSignature": "c2lnbmVk"},
+    {"codeExecutionResult": {"outcome": "OUTCOME_OK", "output": "1", "id": "run_1"}},
+    {"toolCall": {"toolType": "GOOGLE_SEARCH_WEB", "args": {"queries": ["rain"]}}},
+    {"toolResponse": {"toolType": "NEW_TOOL", "response": {}}},
+]
+
+
+@pytest.mark.parametrize("part", SERVER_TOOL_PARTS)
+def test_a_gemini_caller_sends_a_part_of_geminis_own_tools_back(part: Json) -> None:
+    turns = [{"role": "user", "parts": [{"text": "Hi"}]}, {"role": "model", "parts": [part]}]
+    request = decode(contents=[*turns, turns[0]])
+    assert wire(request)["contents"][1] == turns[1]
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        {"executableCode": {"language": "PYTHON"}},
+        {"codeExecutionResult": {"outcome": ""}},
+        {"toolCall": {"toolType": "GOOGLE_SEARCH_WEB", "args": "rain"}},
+        {"toolResponse": {"toolType": "NEW_TOOL", "unknown": 1}},
+    ],
+)
+def test_a_part_gemini_could_not_have_written_is_refused(part: Json) -> None:
+    with pytest.raises(ValueError, match=r"Gemini|contents"):
+        decode(contents=[{"role": "model", "parts": [part]}])

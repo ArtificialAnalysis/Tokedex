@@ -259,7 +259,7 @@ export class StreamedResponse {
             const reports = report !== undefined && (view.event.type === 'response.incomplete' || (view.event.type === 'response.completed' && reportsAnswer(report)));
             return deepFreeze(structuredClone([...session.project(reports ? { ...view, fidelity: report } : view)]));
           } catch (error) {
-            const output = 'item' in event.event ? [event.event.item] : 'response' in event.event ? event.event.response.output : [];
+            const output = 'item' in event.event ? [event.event.item] : event.event.type === 'response.content_part.added' ? [event.event.part] : 'response' in event.event ? event.event.response.output : [];
             undeliverable = { error, reported: answerEncodingError(error, request, output, servingProvider) };
             throw error;
           }

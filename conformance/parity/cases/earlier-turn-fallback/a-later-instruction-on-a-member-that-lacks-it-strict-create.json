@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "earlier-turn-fallback/a-later-instruction-on-a-member-that-lacks-it-strict-create",
+  "source": "all SDK paths decide for each member of a Group what of a conversation's earlier turns it takes, and report what the serving member lost > a later instruction on a member that lacks it strict create",
+  "authority": "differential-earlier-turn-fallback",
+  "credentials": {
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "BITDEER_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_WORKSPACE": "fixture-tenant",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
+    "WAFER_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "qwen/qwen3.8-27b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Do it."
+          },
+          {
+            "role": "assistant",
+            "content": "Done."
+          },
+          {
+            "role": "system",
+            "content": "Be brief."
+          },
+          {
+            "role": "user",
+            "content": "Go on."
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-provider": "wafer",
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict",
+      "providers": [
+        "wafer"
+      ]
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

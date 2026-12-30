@@ -1,0 +1,134 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "earlier-turn-fallback/reasoning-claude-signed-never-moves-to-a-member-that-lacks-it-after-a-failure-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "baseten, togetherai",
+          "x-tokedex-provider-order": "baseten, togetherai"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash-1214-fast",
+          "input": [
+            {
+              "role": "user",
+              "content": "Think."
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_first",
+              "summary": [
+                {
+                  "type": "summary_text",
+                  "text": "A first thought."
+                }
+              ],
+              "encrypted_content": "tokedex.anthropic-thinking.v1:U0lHTkVEQllUSEVGSVJTVA=="
+            },
+            {
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "Thought."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 502,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}"
+        },
+        "body": {
+          "error": {
+            "code": "provider_configuration_error",
+            "message": "upstream provider credentials are not accepted",
+            "type": "api_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://inference.baseten.co/v1/messages",
+      "body": {
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Think.",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "A first thought.",
+                "signature": "U0lHTkVEQllUSEVGSVJTVA=="
+              },
+              {
+                "type": "text",
+                "text": "Thought."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Go on."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 1000000,
+        "stream": true
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 502,
+    "error": {
+      "code": "provider_configuration_error",
+      "message": "upstream provider credentials are not accepted",
+      "type": "api_error"
+    }
+  },
+  "caseDigest": "b91e828f450f2d29de0ec4e889c60c5a303f5b4ac66fc12b2b5bc98a13bb1973"
+}

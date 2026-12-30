@@ -1,39 +1,45 @@
 import { ProviderError } from '@tokedex/core';
-import { builtInToolOfPart, GEMINI_BUILT_IN_TOOLS_EXTENSION, geminiBuiltInTools, isGeminiServerToolItem } from '@tokedex/codecs/google';
-import { FidelityError, type CanonicalResponseRequest, type OutputItem } from '@tokedex/core/ir';
+import { builtInToolOfPart, geminiBuiltInTools, isGeminiServerToolItem } from '@tokedex/codecs/google';
+import { namesCaller } from '@tokedex/codecs/internal/conversation-details';
+import { FidelityError, type CanonicalResponseRequest, type OutputContentPart, type OutputItem } from '@tokedex/core/ir';
+import { sendsRawTools } from './hosted-search.js';
 import { inputToolFamily, nativeInputTypes, toolDeclarations } from '../contracts/tool-families.js';
 
-/** Whether a request hands the provider raw fields that enable tools of its own, whose items cannot be told apart. */
-function sendsRawTools(request: CanonicalResponseRequest): boolean {
-  const { [GEMINI_BUILT_IN_TOOLS_EXTENSION]: _builtIn, ...extensions } = request.extensions ?? {};
-  return [...Object.values(request.providerOptions?.other ?? {}), ...Object.values(extensions)].some((bag) => bag?.['tools'] !== undefined || bag?.['mcp_servers'] !== undefined)
-    || (request.providerOptions?.anthropic?.mcpServers ?? []).length > 0;
-}
-
-/** Whether an item is a tool run on the provider's side that nothing in the request asked for. */
-function unrequested(item: OutputItem, request: CanonicalResponseRequest): boolean {
-  if (isGeminiServerToolItem(item)) {
+/** Whether the request asked for an item, or a part of one. Any may be answered with text, reasoning and calls to the caller's own tools. */
+function requested(item: OutputItem | OutputContentPart, request: CanonicalResponseRequest): boolean {
+  if ('nativeType' in item && isGeminiServerToolItem(item)) {
     const enabled = geminiBuiltInTools(request);
     const tool = builtInToolOfPart(item);
-    return tool === undefined ? enabled.size === 0 : !enabled.has(tool);
+    return tool === undefined ? enabled.size > 0 : enabled.has(tool);
   }
-  // Claude's hosted tools have no canonical declaration: only raw fields enable them.
-  if (item.type === 'opaque' && item.dialect === 'anthropic.messages') return /_tool_(?:use|result)$/u.test(item.nativeType);
-  const families = nativeInputTypes(item).flatMap((type) => inputToolFamily(type) ?? []).filter((family) => family.id !== 'function' && family.id !== 'custom');
-  return families.length > 0 && !toolDeclarations(request).some(({ tool }) => families.some((family) => family.declarationTypes.includes(tool.type)));
+  const declares = (types: readonly string[]): boolean => toolDeclarations(request).some(({ tool }) => types.includes(tool.type));
+  switch (item.type) {
+    case 'reasoning': case 'output_text': case 'refusal': case 'reasoning_text': return true;
+    case 'output_audio': return request.modalities?.includes('audio') === true;
+    case 'output_media': return false;
+    case 'message': return typeof item.content === 'string' || item.content.every((part) => requested(part, request));
+    // Only a tool in a namespace has its name, and only a program of the provider's own is a call's caller.
+    case 'function_call': case 'custom_tool_call': return (item.namespace === undefined || declares(['namespace'])) && (!namesCaller(item) || declares(['programmatic']));
+    case 'compaction': case 'context_compaction': return (request.contextManagement ?? []).length > 0;
+    default: return nativeInputTypes(item).some((type) => {
+      const family = inputToolFamily(type);
+      return family !== undefined && family.id !== 'function' && family.id !== 'custom' && declares(family.declarationTypes);
+    });
+  }
 }
 
 /**
- * The error for an answer the client API could not hold. A tool run nobody
- * asked for is the provider's doing, so it is an invalid provider response and
- * never the caller's mistake. Any other loss keeps its own error.
+ * The error for an answer the client API could not hold. The caller is told of
+ * a limit of that API only for output the request asked for. Raw fields may
+ * ask for any. Whatever else the provider sent is the provider's doing, so the
+ * answer is an invalid provider response and never the caller's mistake.
  */
-export function answerEncodingError(error: unknown, request: CanonicalResponseRequest, output: readonly OutputItem[], provider: string): unknown {
+export function answerEncodingError(error: unknown, request: CanonicalResponseRequest, output: readonly (OutputItem | OutputContentPart)[], provider: string): unknown {
   if (!(error instanceof FidelityError) || error.phase !== 'response' || sendsRawTools(request)) return error;
-  if (!output.some((item) => unrequested(item, request))) return error;
+  if (output.every((item) => requested(item, request))) return error;
   return new ProviderError({
     kind: 'Provider', subkind: 'ServerError', provider, model: request.model, invalidResponse: true,
-    clientSafeDetail: 'response holds a tool run the request did not ask for',
-    message: `${provider}: upstream response holds a tool run the request did not ask for`,
+    clientSafeDetail: 'response holds output the request did not ask for',
+    message: `${provider}: upstream response holds output the request did not ask for`,
   });
 }

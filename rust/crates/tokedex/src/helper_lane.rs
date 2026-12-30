@@ -10,7 +10,7 @@ use tokedex_core::{
     transport::RequestDeadline,
     types::{ChatRequest, ChatResponse},
 };
-use tokedex_engine::{EngineError, RequestedTools};
+use tokedex_engine::{EngineError, RequestedOutput};
 
 fn failure_report(
     wire: &serde_json::Value,
@@ -71,7 +71,7 @@ impl Router {
                 return Ok(output);
             }
         };
-        let asked = RequestedTools::observe(&request, &mut options);
+        let asked = RequestedOutput::observe(&request, &mut options);
         let (response, fidelity) = engine.respond_with_fidelity(request, options, true).await?;
         let response = projection::response(&response, Some(fidelity))
             .map_err(|error| asked.encoding_error(error, &response.output))?;
@@ -110,7 +110,7 @@ impl Router {
                         saw_call |= matches!(&event.event, tokedex_core::ir::StreamEvent::OutputItemAdded(item) if schema_failure::caller_runs(&item.item));
                         match fidelity {
                             Some(decision) => projector.push(&event, decision.clone()),
-                            None => projection::delta(&event),
+                            None => projector.delta(&event),
                         }
                     };
                     while let Some(frame) = frames.next().await {
@@ -137,7 +137,7 @@ impl Router {
                     return;
                 }
             };
-            let asked = RequestedTools::observe(&canonical, &mut call);
+            let asked = RequestedOutput::observe(&canonical, &mut call);
             let mut events = engine.stream_with_fidelity(canonical, call, true);
             let mut projection = projection::ChatProjection::default();
             let mut refused = None;

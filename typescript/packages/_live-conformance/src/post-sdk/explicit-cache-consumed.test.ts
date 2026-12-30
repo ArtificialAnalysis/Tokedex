@@ -80,6 +80,6 @@ test('consumed core preserves explicit cache and all_turns reasoning through buf
   assert.ok(typeof completedItem.assistantMessageId === 'string' && completedItem.assistantMessageId.length > 0);
   assert.deepEqual(completed?.output, [{ type: 'message', id: 'msg_cache', assistantMessageId: completedItem.assistantMessageId, role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'done', annotations: [] }] }]);
   assert.deepEqual({ credentials, fetches }, { credentials: 2, fetches: 2 });
-  await assert.rejects(respond(router, { ...request, promptCache: { mode: 'explicit', ttl: '5m' } }));
+  await assert.rejects(respond(router, { ...request, fidelity: 'strict', promptCache: { mode: 'explicit', ttl: '5m' } }));
   assert.deepEqual({ credentials, fetches }, { credentials: 2, fetches: 2 });
 });

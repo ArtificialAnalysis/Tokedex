@@ -40,6 +40,8 @@ function rejectNativeSession(language, session, error) {
  * distinct `slot`s, each with a process of its own. Aborting `signal` cancels
  * the call and its provider request: a consumer process takes no cancellation,
  * so its call rejects, it is killed, and the next call starts another.
+ * With native capture, onTransport receives phase and request index before the
+ * final result. These messages survive a deadline that kills a stalled child.
  */
 export async function consume(language, input, environment = process.env, { slot = 0, signal } = {}) {
   const command = consumerCommand(input);
@@ -66,9 +68,23 @@ export async function consume(language, input, environment = process.env, { slot
     createInterface({ input: child.stdout }).on('line', (line) => {
       const pending = active.pending;
       if (!pending) { reject(new Error(`${language} SDK consumer emitted an unsolicited result`)); return; }
+      let result;
+      try { result = JSON.parse(line); }
+      catch { reject(new Error(`${language} SDK consumer emitted invalid JSON`)); child.kill(); return; }
+      if (result?.transportProgress !== undefined) {
+        const { transportProgress, index } = result;
+        if (!pending.onTransport || !['dispatch', 'response', 'waiting', 'progress', 'complete', 'interrupted'].includes(transportProgress)
+          || !Number.isSafeInteger(index) || index < 0) {
+          reject(new Error(`${language} SDK consumer emitted invalid transport progress`));
+          child.kill();
+          return;
+        }
+        try { pending.onTransport(transportProgress, index); }
+        catch (error) { reject(error); child.kill(); }
+        return;
+      }
       active.pending = undefined;
-      try { pending.resolve(JSON.parse(line)); }
-      catch { pending.reject(new Error(`${language} SDK consumer emitted invalid JSON`)); }
+      pending.resolve(result);
     });
   }
   if (session.pending !== undefined) throw new Error(`${language} consumer calls must be serialized`);
@@ -78,9 +94,10 @@ export async function consume(language, input, environment = process.env, { slot
       session.child.kill();
     };
     const settling = (settle) => (value) => { signal?.removeEventListener('abort', stop); settle(value); };
-    session.pending = { resolve: settling(resolve), reject: settling(reject) };
+    const onTransport = command.captureNativeResponse === true ? command.onTransport : undefined;
+    session.pending = { resolve: settling(resolve), reject: settling(reject), onTransport };
     signal?.addEventListener('abort', stop, { once: true });
-    session.child.stdin.write(`${JSON.stringify(command)}\n`);
+    session.child.stdin.write(`${JSON.stringify(onTransport ? { ...command, transportProgress: true } : command)}\n`);
   });
 }
 

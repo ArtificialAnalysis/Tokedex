@@ -117,6 +117,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['deepseek-ai/DeepSeek-V4.1-Flash-1214', ['image']],
     ['meta-models/muse-spark-open', ['image', 'audio', 'video']],
     ['moonshotai/Kimi-K3.1-Pro', ['image']],
+    ['nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B', ['image']],
     ['openai/gpt-oss-120b', []],
     ['reflection/Beam-1.0', []],
     ['zai-org/GLM-5.3', []],
@@ -129,7 +130,9 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
   ]) },
   { providerId: 'bitdeer', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'bitdeer-chat-completions', models: new Map([
     ['deepseek-ai/DeepSeek-V4.1-Flash-1214', ['image']],
+    ['nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B', ['image']],
     ['zai-org/GLM-5.3', []],
+    ['zai-org/GLM-5.4', ['image']],
   ]) },
   { providerId: 'bitdeer', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'bitdeer-messages', models: new Map([
     ['Qwen/Qwen4-35B-A3B', ['image']],
@@ -165,6 +168,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
   ]) },
   { providerId: 'crusoe', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'crusoe-chat-completions', models: new Map([
     ['deepseek-ai/DeepSeek-V4.1-Flash-1214', ['image']],
+    ['nvidia/NVIDIA-Nemotron-3.5-Super-VL', ['image']],
     ['zai-org/GLM-5.3-Flash', ['image']],
   ]) },
   { providerId: 'crusoe', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'crusoe-messages', models: new Map([
@@ -234,6 +238,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['zai-org/GLM-5.2', []],
     ['zai-org/GLM-5.3', []],
     ['zai-org/GLM-5.3-Flash', ['image', 'file']],
+    ['zai-org/GLM-5.4', ['image']],
   ]) },
   { providerId: 'deepinfra', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'deepinfra-messages', models: new Map([
     ['Qwen/Qwen4-35B-A3B', ['image']],
@@ -251,6 +256,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['glm-5.3-flash', ['image']],
     ['inkling-2-small', ['image']],
     ['kimi-k3.1-pro', ['image']],
+    ['minimax-m3.1-flash', ['image']],
     ['nemotron-3.5-super-vl', []],
     ['qwen3.8-max', []],
     ['reflection-beam', []],
@@ -344,6 +350,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
   { providerId: 'multiverse-computing', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'multiverse-computing-chat-completions', models: new Map([
     ['glm-5-3', []],
     ['glm-5-4', ['image']],
+    ['quasar-1-2-358b', []],
   ]) },
   { providerId: 'nebius', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'nebius-chat-completions', models: new Map([
     ['Qwen/Qwen3.8-27B', ['image']],
@@ -354,6 +361,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['nvidia/Nemotron-3_5-Lightning', []],
     ['openai/gpt-oss-120b', []],
     ['reflection/beam', []],
+    ['thinkingmachines/Inkling-2-Small', ['image']],
     ['zai-org/GLM-5.3', []],
     ['zai-org/GLM-5.3-Flash', []],
     ['zai-org/GLM-5.4', ['image']],
@@ -420,6 +428,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['parasail-qwen-3-next-80b-instruct', []],
     ['zai-org/GLM-5.3', []],
     ['zai-org/GLM-5.3-Flash', ['image']],
+    ['zai-org/GLM-5.4', ['image']],
   ]) },
   { providerId: 'reka-ai', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'reka-ai-chat-completions', models: new Map([
     ['reka-flash-3', []],
@@ -500,6 +509,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['DeepSeek-V4.1-Flash-1214', ['image']],
     ['GLM-5.3', []],
     ['GLM-5.3-Flash', ['image']],
+    ['GLM-5.4', ['image']],
     ['Kimi-K3.1-Pro', ['image']],
     ['Qwen3.8-27B', ['image']],
   ]) },

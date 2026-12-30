@@ -6,6 +6,7 @@ import { cacheControl } from './wire-values.js';
 import type { MessagesThinkingOrigin } from '../thinking-origin.js';
 import { isObject } from '../../shared/wire.js';
 import { namesCaller } from '../../shared/tool-caller.js';
+import type { ConversationPlaces } from '../../shared/conversation-details.js';
 import { CUSTOM_TOOL_INPUT } from './custom-tools.js';
 
 // An uploaded file goes by its Files API ID, as an image or a document; the
@@ -121,15 +122,25 @@ function isBlankTextBlock(block: unknown): boolean {
   return typeof text === 'string' && text.trim() === '';
 }
 
+/** Claude's own call and result, which an answer from it keeps beside the search it became. */
+function nativeSearch(item: Extract<InputItem, { readonly type: 'web_search_call' }>): readonly [JsonObject, JsonObject] | undefined {
+  const { call, result } = item.extensions?.['anthropic.messages'] ?? {};
+  return isObject(call) && isObject(result) && call['type'] === 'server_tool_use' && call['name'] === 'web_search' && call['id'] === item.id
+    && result['type'] === 'web_search_tool_result' && result['tool_use_id'] === item.id ? [call, result] : undefined;
+}
+
+/** What the Messages API has a place for in a conversation. */
+export const MESSAGES_PLACES: ConversationPlaces = {
+  dialect: 'anthropic.messages',
+  customToolCalls: true,
+  searches: (item) => nativeSearch(item) !== undefined,
+  citations: (annotation) => annotation.type === 'provider_citation' && annotation.dialect === 'anthropic.messages',
+};
+
 function assistantBlocks(item: InputItem, path: string, origin: MessagesThinkingOrigin): unknown[] {
   if (item.type === 'web_search_call') {
-    const pair = item.extensions?.['anthropic.messages'];
-    const call = pair?.['call'];
-    const result = pair?.['result'];
-    if (isObject(call) && isObject(result)) {
-      if (call['type'] === 'server_tool_use' && call['name'] === 'web_search' && call['id'] === item.id
-        && result['type'] === 'web_search_tool_result' && result['tool_use_id'] === item.id) return [call, result];
-    }
+    const pair = nativeSearch(item);
+    if (pair !== undefined) return [...pair];
     throw new FidelityError([{ path, feature: 'missing native web search result', fidelity: 'unsupported' }]);
   }
   if (item.type === 'message' && item.role === 'assistant') {

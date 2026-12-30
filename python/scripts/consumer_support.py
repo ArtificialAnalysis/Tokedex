@@ -153,6 +153,35 @@ class InterruptedBody(httpx2.AsyncByteStream):
         yield self._content[self._stall_at :]
 
 
+def _progress(phase: str, index: int) -> None:
+    # The parent times only these phase changes, even if no result ever arrives.
+    print(json.dumps({"transportProgress": phase, "index": index}), flush=True)
+
+
+class ObservedBody(httpx2.AsyncByteStream):
+    """Observe upstream reads without bypassing HTTP decoding or cleanup."""
+
+    def __init__(self, stream: httpx2.AsyncByteStream, index: int) -> None:
+        self._stream, self._index = stream, index
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        _progress("waiting", self._index)
+        try:
+            async for chunk in self._stream:
+                if chunk:
+                    _progress("progress", self._index)
+                yield chunk
+                _progress("waiting", self._index)
+        except (Exception, asyncio.CancelledError):
+            _progress("interrupted", self._index)
+            raise
+        # End the upstream wait before the client closes or decodes the body.
+        _progress("complete", self._index)
+
+    async def aclose(self) -> None:
+        await self._stream.aclose()
+
+
 async def consume(command: dict[str, Any], factory: Any) -> dict[str, Any]:
     if command.get("manualClock"):
         if command.get("live"):
@@ -171,12 +200,22 @@ async def _consume(
     command: dict[str, Any], factory: Any, clock: list[float] | None = None
 ) -> dict[str, Any]:
     requests: list[dict[str, Any]] = []
+    pending: dict[httpx2.Request, int] = {}
+    observe_transport = command.get("transportProgress") is True
     lifecycle: list[dict[str, Any]] = []
     decisions: list[dict[str, Any]] = []
+    answer_losses: list[dict[str, Any]] = []
     admissions: list[dict[str, Any]] = []
     served: list[dict[str, Any]] = []
     tool_executions = 0
     fixtures = iter(command.get("fixtures", []))
+
+    def observe_answer(report: FidelityDecision) -> None:
+        for loss in report.degradations:
+            if loss.code.startswith("provider.degradation.answer."):
+                answer_losses.append(
+                    {"code": loss.code, "action": loss.action, "target": loss.target}
+                )
 
     def observe(event: dict[str, Any]) -> None:
         recorded = {
@@ -207,6 +246,7 @@ async def _consume(
         fields = ["anthropic-beta", "content-type"]
         if not command.get("live"):
             fields.extend(("x-session-affinity", "x-grok-conv-id"))
+        index = pending[request] = len(requests)
         requests.append(
             {
                 "method": request.method,
@@ -216,10 +256,15 @@ async def _consume(
                 "headers": {key: request.headers[key] for key in fields if key in request.headers},
             }
         )
+        if observe_transport:
+            _progress("dispatch", index)
 
     async def response_record(response: httpx2.Response) -> None:
         if requests:
-            recorded = requests[-1]
+            index = pending.pop(response.request)
+            if observe_transport:
+                _progress("response", index)
+            recorded = requests[index]
             recorded["status"] = response.status_code
             recorded["requestId"] = response.headers.get(
                 "x-request-id", response.headers.get("request-id")
@@ -241,8 +286,17 @@ async def _consume(
                     "complete": False,
                 }
                 recorded["nativeResponse"] = captured
-                # Diagnostic capture buffers decoded protocol bytes, not stream timing.
+                # aread caches the decoded bytes for the SDK. A preloaded
+                # fixture has already consumed its stream before this hook.
+                preloaded = response.is_stream_consumed
+                if observe_transport and not preloaded:
+                    assert isinstance(response.stream, httpx2.AsyncByteStream)
+                    response.stream = ObservedBody(response.stream, index)
                 content = await response.aread()
+                if observe_transport and preloaded:
+                    if content:
+                        _progress("progress", index)
+                    _progress("complete", index)
                 if len(content) > 16 * 1024 * 1024:
                     raise RuntimeError("native capture exceeds byte limit")
                 if "application/vnd.amazon.eventstream" in response.headers.get("content-type", ""):
@@ -383,6 +437,9 @@ async def _consume(
                     if step.get("observeFidelity", command.get("observeFidelity"))
                     else None
                 ),
+                on_response_projection_report=observe_answer
+                if command.get("observeAnswer")
+                else None,
                 admit_fidelity=admit if admission is not None else None,
             )
             operation = step["operation"]
@@ -484,6 +541,7 @@ async def _consume(
                     "admissions": admissions,
                     "toolExecutions": tool_executions,
                     "served": served,
+                    **({"answerLosses": answer_losses} if command.get("observeAnswer") else {}),
                 }
             except Exception as error:
                 projection = getattr(error, "response_projection_report", None)
@@ -573,6 +631,7 @@ async def _consume(
                 outputs: list[dict[str, Any]] = []
                 for step in command["independentCalls"]:
                     requests, lifecycle, decisions, admissions = [], [], [], []
+                    answer_losses = []
                     tool_executions = 0
                     previous, previous_call, previous_call_item, transcript = None, None, None, []
                     outputs.append(await capture(step))

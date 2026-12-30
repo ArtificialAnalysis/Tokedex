@@ -10,8 +10,10 @@ pub mod canonical_chat;
 mod chat_scope;
 /// Cohere's v2 Chat dialect (`cohere.chat`).
 pub mod cohere;
+pub mod conversation_details;
 pub mod file_reference;
 mod foreign_cache;
+pub mod gemini_server_tools;
 pub mod inline_data;
 pub mod input_admission;
 mod instruction_items;

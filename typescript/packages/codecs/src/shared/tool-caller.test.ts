@@ -51,8 +51,11 @@ for (const [api, profile, encode, state] of TARGETS) for (const policy of ['stri
     assert.deepEqual(encode(request(direct, direct, state), context), encode(request(undefined, undefined, state), context));
   });
 
-  test(`${api} refuses a call or result that names a program, under ${policy}`, () => {
-    const program = { type: 'program', callerId: 'prog_1' };
+  const program = { type: 'program', callerId: 'prog_1' };
+  if (policy === 'best_effort') test(`${api} is sent a program's call without its caller, under ${policy}`, () => {
+    assert.deepEqual(encode(request(program, program, state), context), encode(request(undefined, undefined, state), context));
+  });
+  else test(`${api} refuses a call or result that names a program, under ${policy}`, () => {
     assert.throws(() => encode(request(program, undefined, state), context), FidelityError);
     assert.throws(() => encode(request(undefined, program, state), context), FidelityError);
   });

@@ -6544,11 +6544,12 @@ test('compiled native OpenAI Responses forwards the captured Codex all_turns con
     assert.equal(acceptedSummary.status, 200, JSON.stringify(reasoning));
     assert.deepEqual(provider.calls.at(-1)?.body.reasoning, reasoning);
   }
-  const unsupportedDisplay = await app.request('/v1/responses', {
+  const unknownField = await app.request('/v1/responses', {
     method: 'POST', headers: masterHeaders,
     body: JSON.stringify({ model: OPENAI_STRICT, input: 'hi', reasoning: { display: 'summarized' } }),
   });
-  assert.equal(unsupportedDisplay.status, 400, 'Responses ingress has no display field');
+  assert.equal(unknownField.status, 200, 'OpenAI judges a reasoning field Responses does not have');
+  assert.deepEqual(provider.calls.at(-1)?.body.reasoning, { display: 'summarized' });
   const malformed = await app.request('/v1/responses', {
     method: 'POST', headers: masterHeaders,
     body: JSON.stringify({ model: OPENAI_STRICT, input: 'hi', reasoning: { context: 'invalid' } }),
@@ -6561,9 +6562,9 @@ test('compiled native OpenAI Responses forwards the captured Codex all_turns con
     });
     assert.equal(unadmitted.status, 422, `${OPENAI} ${context}`);
   }
-  assert.equal(provider.credentialFactoryAcquisitions(), 6);
-  assert.equal(provider.secretReads(), 6);
-  assert.equal(provider.calls.length, 6);
+  assert.equal(provider.credentialFactoryAcquisitions(), 7);
+  assert.equal(provider.secretReads(), 7);
+  assert.equal(provider.calls.length, 7);
 });
 
 test('compiled Responses rejects foreign, expired, resealed, and forged canonical continuations before credentials', async () => {
@@ -8737,17 +8738,18 @@ for (const input of [
     { type: 'function_call', assistantMessageId: 'assistant', callIdSource: 'provider', callId: 'function', namespace: 'agents', name: 'exec', arguments: '{}' },
     { type: 'function_call_output', callId: 'function', namespace: 'agents', name: 'exec', output: 'done' },
   ],
-] satisfies CanonicalResponseRequest['input'][]) test(`public engine refuses unapproved namespace history alongside custom loss: ${input[0]!.type}`, async () => {
+] satisfies CanonicalResponseRequest['input'][]) test(`public engine sends namespace history as text alongside custom loss, and refuses it under strict: ${input[0]!.type}`, async () => {
   const provider = providerHarness();
   const admitted = compiled(provider, undefined, undefined, productionGatewayTestAuthority());
   const engine = createEngine({ mode: 'compiled', compiled: admitted.compiled });
   const address = { tenantId: admitted.tenantId, clientDialectId: 'openai.chat-completions', publicModelId: 'xiaomi/mimo-v2.6-flash' };
   await withBlockedAmbientFetch(async () => {
-    await assert.rejects(engine.respond(address, {
-      model: address.publicModelId, reasoning: { effort: 'low' }, maxOutputTokens: 2048,
-      fidelity: 'best_effort', input,
-    }, { ownerKey: 'history-owner' }), /namespace/iu);
+    const request = { model: address.publicModelId, reasoning: { effort: 'low' }, maxOutputTokens: 2048, input } as const;
+    await assert.rejects(engine.respond(address, { ...request, fidelity: 'strict' }, { ownerKey: 'history-owner' }), /namespace/iu);
     assert.deepEqual([provider.credentialFactoryAcquisitions(), provider.secretReads(), provider.calls.length], [0, 0, 0]);
+    const { fidelity } = await engine.respond(address, { ...request, fidelity: 'best_effort' }, { ownerKey: 'history-owner' });
+    assert.ok(fidelity?.degradations?.some(({ code }) => code === 'provider.degradation.openai.conversation_detail_omitted'));
+    assert.match(JSON.stringify(provider.calls[0]?.body['messages']), /Tool call \w+ \(agents\.exec\): /u);
   });
 });
 
@@ -9406,12 +9408,17 @@ test('Responses translates only automatic cached search on the reviewed member a
     ] }] },
     { type: 'message', role: 'user', content: 'summarise' },
   ] };
-  // With no cached tool on this turn, its translation grant cannot authorise history.
-  const beforeReplay = provider.calls.length;
-  const refused = await send('best_effort', prior);
+  // With no search on this turn, earlier searches reach the model as text.
+  const refused = await send('strict', prior);
   assert.equal(refused.status, 422);
   assert.equal((await refused.json() as { error: { message: string } }).error.message, SEARCH_REFUSAL);
-  assert.equal(provider.calls.length, beforeReplay);
+  const asText = await send('best_effort', prior);
+  assert.equal(asText.status, 200, await asText.text());
+  assert.match(asText.headers.get('x-tokedex-fidelity-v1')!, /conversation_detail_omitted/);
+  const sentAsText = JSON.stringify(provider.calls.at(-1)?.body);
+  assert.match(sentAsText, /Web search \(completed\): .*https:\/\/example\.org\/source/);
+  assert.doesNotMatch(sentAsText, /private\.example|opaque-value|web_search_20250305/);
+  const beforeReplay = provider.calls.length;
 
   const hosted = searchTranslationAuthority(true);
   const both = createCompiledGatewayApp(depsWithCompiledInput(provider, hosted.input, hosted.on));
@@ -10087,6 +10094,12 @@ test('shipped DeepInfra models read inline PDFs where reviewed, and GLM 5.3 refu
   });
 });
 
+function chatToolCallDeltas(wire: string) {
+  type CallDelta = { type?: string; function?: { name?: string; arguments?: string } };
+  const frames = sseFrames(wire) as readonly { choices: { delta: { tool_calls?: CallDelta[] } }[] }[];
+  return frames.flatMap(({ choices }) => choices.flatMap(({ delta }) => delta.tool_calls ?? []));
+}
+
 test('shipped DeepInfra DeepSeek V4.1 Flash gets a forced tool choice as sent and no effort, and the tool workflow completes', async () => {
   const shipped = productionGatewayTestAuthority();
   const upstreamModel = 'deepseek-ai/DeepSeek-V4.1-Flash';
@@ -10135,12 +10148,13 @@ test('shipped DeepInfra DeepSeek V4.1 Flash gets a forced tool choice as sent an
         assert.match(first, /"finish_reason":"tool_calls"/u, label);
         if (stream) {
           // Vibe's Chat decoder rejects an explicit null type on an argument fragment.
-          type CallDelta = { type?: string; function?: { arguments?: string } };
-          const frames = sseFrames(first) as readonly { choices: { delta: { tool_calls?: CallDelta[] } }[] }[];
-          const calls = frames.flatMap(({ choices }) => choices.flatMap(({ delta }) => delta.tool_calls ?? []));
+          const calls = chatToolCallDeltas(first);
           assert.equal(calls[0]?.type, 'function', label);
           assert.ok(calls.every((delta) => delta.type === undefined || delta.type === 'function'), label);
-          assert.equal(calls.map((delta) => delta.function?.arguments ?? '').join(''), call.function.arguments, label);
+          assert.deepEqual(calls.map((delta) => delta.function), [
+            { name: call.function.name, arguments: '' },
+            { arguments: call.function.arguments },
+          ], label);
         }
         const second = await post({ messages: [ask, { role: 'assistant', content: null, tool_calls: [call] }, { role: 'tool', tool_call_id: call.id, content: 'Memo: the vault code is LORIKEET-3150.' }] });
         assert.match(second, /LORIKEET-3150/u, label);
@@ -12318,7 +12332,13 @@ test('compiled Chat serves Anthropic signed thinking at best effort without its 
       assert.doesNotMatch(body, /c2lnbmVkLXRoaW5raW5n/u, label);
       assert.match(body, /"reasoning_content":"Run the command once\."/u, label);
       assert.match(body, /"name":"lookup"/u, label);
-      if (stream) assert.match(body, /data: \[DONE\]\n\n$/u, label);
+      if (stream) {
+        assert.deepEqual(chatToolCallDeltas(body).map((delta) => delta.function), [
+          { name: 'lookup', arguments: '' },
+          { arguments: '{"query":"x"}' },
+        ], label);
+        assert.match(body, /data: \[DONE\]\n\n$/u, label);
+      }
       assert.deepEqual(chatOutputReport(response, body, stream).degradations, [
         { code: EFFORT_MANUAL_BUDGET, path: '$.reasoning.effort' },
         { code: THINKING_SIGNATURE_OMITTED, path: '$.reasoning' },

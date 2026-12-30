@@ -795,6 +795,69 @@ def test_responses_history_grouping_and_application_json_are_not_renamed() -> No
     }
 
 
+def test_chat_stream_starts_each_parallel_call_with_appendable_arguments() -> None:
+    def chunk(*calls: Json) -> str:
+        choice = {
+            "index": 0,
+            "delta": {"tool_calls": calls} if calls else {},
+            "finish_reason": None if calls else "tool_calls",
+        }
+        return "data: " + json.dumps({"id": "fixture", "choices": [choice]}) + "\n\n"
+
+    def opening(index: int, arguments: str) -> Json:
+        return {
+            "index": index,
+            "id": f"call_{index}",
+            "type": "function",
+            "function": {"name": "weather", "arguments": arguments},
+        }
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        assert json.loads(request.content)["stream"] is True
+        return httpx2.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            text=(
+                chunk(opening(0, ""), opening(1, '{"city":'))
+                + chunk({"index": 0, "function": {"arguments": '{"city":'}})
+                + chunk({"index": 1, "function": {"arguments": '"Rome"}'}})
+                + chunk({"index": 0, "function": {"arguments": '"Paris"}'}})
+                + chunk()
+                + "data: [DONE]\n\n"
+            ),
+        )
+
+    with (
+        httpx2.Client(transport=httpx2.MockTransport(respond)) as client,
+        Router(
+            credentials={}, custom_models=[_model("openai.chat-completions")], http_client=client
+        ) as router,
+        router.chat.completions.stream(
+            model="native-test",
+            messages=[{"role": "user", "content": "Weather in Paris and Rome?"}],
+            tools=[{"type": "function", "function": {"name": "weather"}}],
+        ) as stream,
+    ):
+        calls = [
+            call
+            for chunk_event in stream
+            for choice in chunk_event.choices
+            for call in choice.delta.tool_calls or []
+        ]
+    assert calls[0].model_dump(exclude_unset=True) == opening(0, "")
+    assembled: dict[int, str] = {}
+    for call in calls:
+        assert call.function is not None and call.function.arguments is not None
+        if call.id is not None:
+            assembled[call.index] = call.function.arguments
+        else:
+            assembled[call.index] += call.function.arguments
+    assert {i: json.loads(s) for i, s in assembled.items()} == {
+        0: {"city": "Paris"},
+        1: {"city": "Rome"},
+    }
+
+
 def test_chat_native_stream_function_arguments_refusal_and_custom_calls() -> None:
     from tokedex.codecs.public import ChatCompletionsProjector
     from tokedex.core.ir import CanonicalStreamEvent
@@ -821,7 +884,10 @@ def test_chat_native_stream_function_arguments_refusal_and_custom_calls() -> Non
             },
         )
     )
-    assert first[0]["choices"][0]["delta"]["tool_calls"][0]["function"] == {"name": "echo"}
+    assert first[0]["choices"][0]["delta"]["tool_calls"][0]["function"] == {
+        "name": "echo",
+        "arguments": "",
+    }
     delta = projector(
         event(
             "response.function_call_arguments.delta",

@@ -114,6 +114,50 @@
       "request_parameters": {},
       "status": 200
     },
+    "GLM-5.4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "Acknowledged. Project codename: **violet-731**. I'll keep that in mind for the rest of our conversation.",
+              "reasoning_content": "The user has provided context: the project codename is \"violet-731\" and asked me to acknowledge briefly. There's no other request here. I should give a brief acknowledgment.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_65114ae5afee6cdf",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 69,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "GLM-5.4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Kimi-K3.1-Pro": {
       "body": {
         "choices": [

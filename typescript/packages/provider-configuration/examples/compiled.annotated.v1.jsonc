@@ -54,38 +54,38 @@
     // it.
     "revisionInputs": {
       // The reviewed source snapshot behind the catalogue.
-      "reviewedSourceDigest": "sha256:62784c327f09efb7d730231dd9ec3e604848ccb6bb01c4fa585b14b6453194f3",
+      "reviewedSourceDigest": "sha256:2e13df018802c900fb20212eaad605dd62e7f52fe65c0571647537025a54f36c",
 
       // The selector that chose what the catalogue kept.
       "selectorDigest": "sha256:fcc3a9f61c2f3d5aebf1ebd8e56f6f8d095f901872ad9554216e151d05f80261",
 
       // The catalogue that was compiled.
-      "catalogueDigest": "sha256:e4a0be747fe87cde53054f4c4dc3a32e733d7d08ee1294368d79a3551f19d816",
+      "catalogueDigest": "sha256:7381fbbcdde0dd4477014285513bd9049027fca727793aa73ee09c2e82a243c1",
 
       // The tenant authoring that was compiled.
-      "tenantConfigurationDigest": "sha256:652fbc99e2c312190bc568f156bfa4dd662ba398d17bfd67d35bff66b7e29c8b",
+      "tenantConfigurationDigest": "sha256:642a86ade0b0b2735e2965abb6d20ffbd5c65ed947d3d546e2994a68150df762",
 
       // The adapter registry snapshot the ceilings came from.
-      "adapterRegistryDigest": "sha256:19966e91650a57c8ed696322366df91c76a2421de1a80ec80d4dffb5a78f4544",
+      "adapterRegistryDigest": "sha256:0fdb6f122b9cfb00f6b4e843a1a19c4cf26d529cf85b163b602467a5d569cf8a",
 
       // The behavior registry snapshot the definitions came from.
       "behaviorContractRegistry": {
         // The registry snapshot's contentDigest, so the inlined vocabulary can be matched to its
         // source.
-        "contentDigest": "sha256:8a43679282805c0ed17291a1f09ede1d0da6f4b73e33d9dc091e14647dd4da77",
+        "contentDigest": "sha256:5933514f4ec1e4dab9162ef7fffa2b81dfd1ff6c2a093f2ff412bfa9ce4e371b",
 
         // The registry snapshot's revision, the digest of its own revisionInputs.
-        "revision": "sha256:b3f0b8541cc3361756c3308c5e5da97334faed1dd7b8ccb0402a1603249ff038"
+        "revision": "sha256:73ccbc6c63910cd8dd82821571004231bb20eec12b0f6fec6baad33495b23687"
       },
 
       // The projection registry snapshot the public contracts came from.
-      "projectionContractRegistryDigest": "sha256:7aba91531fd1c883fa70d0fdca8b0e0cb03280601a665f711bee93e6fa2ddc3f",
+      "projectionContractRegistryDigest": "sha256:83ddab5ff93d4ee9bdc3034a3933d274318a41ebff2dfd27c36915defd4950d0",
 
       // The routing registry snapshot the strategies came from.
-      "routingStrategyRegistryDigest": "sha256:ba72998a2704606c29bbc4511c71e97bb3e7927f0074a314f944663c72c74175",
+      "routingStrategyRegistryDigest": "sha256:66dda0acadc2aa2d0a6e9b913a8ad0a975a6709cddc2667796f4678900a2895b",
 
       // The ModelGroup strategy registry snapshot; present exactly when ModelGroups are.
-      "modelGroupStrategyRegistryDigest": "sha256:c19f8d9cc4ff721378a556f79e0342e69c2aecace852737fd7a8560300208786",
+      "modelGroupStrategyRegistryDigest": "sha256:d6151b4c328c34a3c8bc4f600b100c8e960cdf903b7622f3c6c7aa837d00e0a0",
 
       // The compiler contract that produced this plan.
       "compilerContractVersion": "provider-configuration-compiler.v1",
@@ -246,8 +246,12 @@
               ["default-adaptive-reasoning","anthropic.messages","fidelity-report-header"],
               ["drop-anthropic-no-op-beta","anthropic.messages","fidelity-report-header"],
               ["drop-anthropic-tool-deferral","anthropic.messages","fidelity-report-header"],
+              ["drop-conversation-detail","anthropic.messages","fidelity-report-header"],
+              ["drop-conversation-detail","openai.chat-completions","fidelity-report-header"],
+              ["drop-conversation-detail","openai.responses","fidelity-report-header"],
               ["drop-cross-dialect-cache-control","anthropic.messages","fidelity-report-header"],
               ["drop-cross-dialect-cache-control","openai.chat-completions","fidelity-report-header"],
+              ["drop-cross-dialect-cache-control","openai.responses","fidelity-report-header"],
               ["drop-document-citations","anthropic.messages","fidelity-report-header"],
               ["drop-encrypted-reasoning-request","openai.responses","fidelity-report-header"],
               ["drop-foreign-reasoning-replay","anthropic.messages","fidelity-report-header"],
@@ -295,7 +299,11 @@
                 ["default-adaptive-reasoning","anthropic.messages","fidelity-report-header"],
                 ["drop-anthropic-no-op-beta","anthropic.messages","fidelity-report-header"],
                 ["drop-anthropic-tool-deferral","anthropic.messages","fidelity-report-header"],
+                ["drop-conversation-detail","anthropic.messages","fidelity-report-header"],
+                ["drop-conversation-detail","openai.responses","fidelity-report-header"],
+                ["drop-conversation-detail","openai.chat-completions","fidelity-report-header"],
                 ["drop-cross-dialect-cache-control","anthropic.messages","fidelity-report-header"],
+                ["drop-cross-dialect-cache-control","openai.responses","fidelity-report-header"],
                 ["drop-cross-dialect-cache-control","openai.chat-completions","fidelity-report-header"],
                 ["drop-document-citations","anthropic.messages","fidelity-report-header"],
                 ["drop-encrypted-reasoning-request","openai.responses","fidelity-report-header"],
@@ -407,6 +415,9 @@
             "errorContractId": "anthropic.messages.error.v1",
             "reviewedDegradationApprovalRefs": [
               ["custom-tool-as-string-function","openai.responses","fidelity-report-header"],
+              ["drop-conversation-detail","anthropic.messages","fidelity-report-header"],
+              ["drop-conversation-detail","openai.responses","fidelity-report-header"],
+              ["drop-foreign-reasoning-replay","anthropic.messages","fidelity-report-header"],
               ["drop-foreign-reasoning-replay","openai.responses","fidelity-report-header"],
               ["drop-image-detail","openai.responses","fidelity-report-header"],
               ["drop-message-name","openai.responses","fidelity-report-header"],
@@ -420,7 +431,10 @@
               "defaultMode": "best_effort",
               "degradationDecisions": [
                 ["custom-tool-as-string-function","openai.responses","fidelity-report-header"],
+                ["drop-conversation-detail","openai.responses","fidelity-report-header"],
+                ["drop-conversation-detail","anthropic.messages","fidelity-report-header"],
                 ["drop-foreign-reasoning-replay","openai.responses","fidelity-report-header"],
+                ["drop-foreign-reasoning-replay","anthropic.messages","fidelity-report-header"],
                 ["drop-image-detail","openai.responses","fidelity-report-header"],
                 ["drop-message-name","openai.responses","fidelity-report-header"],
                 ["drop-reasoning-summary","openai.responses","fidelity-report-header"],
@@ -504,8 +518,12 @@
                 ["default-adaptive-reasoning", "anthropic.messages", "fidelity-report-header"],
                 ["drop-anthropic-no-op-beta", "anthropic.messages", "fidelity-report-header"],
                 ["drop-anthropic-tool-deferral", "anthropic.messages", "fidelity-report-header"],
+                ["drop-conversation-detail", "anthropic.messages", "fidelity-report-header"],
+                ["drop-conversation-detail", "openai.chat-completions", "fidelity-report-header"],
+                ["drop-conversation-detail", "openai.responses", "fidelity-report-header"],
                 ["drop-cross-dialect-cache-control", "anthropic.messages", "fidelity-report-header"],
                 ["drop-cross-dialect-cache-control", "openai.chat-completions", "fidelity-report-header"],
+                ["drop-cross-dialect-cache-control", "openai.responses", "fidelity-report-header"],
                 ["drop-document-citations", "anthropic.messages", "fidelity-report-header"],
                 ["drop-foreign-reasoning-replay", "anthropic.messages", "fidelity-report-header"],
                 ["drop-foreign-reasoning-replay", "openai.chat-completions", "fidelity-report-header"],
@@ -536,8 +554,12 @@
               ["default-adaptive-reasoning", "anthropic.messages", "fidelity-report-header"],
               ["drop-anthropic-no-op-beta", "anthropic.messages", "fidelity-report-header"],
               ["drop-anthropic-tool-deferral", "anthropic.messages", "fidelity-report-header"],
+              ["drop-conversation-detail", "anthropic.messages", "fidelity-report-header"],
+              ["drop-conversation-detail", "openai.chat-completions", "fidelity-report-header"],
+              ["drop-conversation-detail", "openai.responses", "fidelity-report-header"],
               ["drop-cross-dialect-cache-control", "anthropic.messages", "fidelity-report-header"],
               ["drop-cross-dialect-cache-control", "openai.chat-completions", "fidelity-report-header"],
+              ["drop-cross-dialect-cache-control", "openai.responses", "fidelity-report-header"],
               ["drop-document-citations", "anthropic.messages", "fidelity-report-header"],
               ["drop-foreign-reasoning-replay", "anthropic.messages", "fidelity-report-header"],
               ["drop-foreign-reasoning-replay", "openai.chat-completions", "fidelity-report-header"],
@@ -615,8 +637,12 @@
                 ["default-adaptive-reasoning", "anthropic.messages", "fidelity-report-header"],
                 ["drop-anthropic-no-op-beta", "anthropic.messages", "fidelity-report-header"],
                 ["drop-anthropic-tool-deferral", "anthropic.messages", "fidelity-report-header"],
+                ["drop-conversation-detail", "anthropic.messages", "fidelity-report-header"],
+                ["drop-conversation-detail", "openai.chat-completions", "fidelity-report-header"],
+                ["drop-conversation-detail", "openai.responses", "fidelity-report-header"],
                 ["drop-cross-dialect-cache-control", "anthropic.messages", "fidelity-report-header"],
                 ["drop-cross-dialect-cache-control", "openai.chat-completions", "fidelity-report-header"],
+                ["drop-cross-dialect-cache-control", "openai.responses", "fidelity-report-header"],
                 ["drop-document-citations", "anthropic.messages", "fidelity-report-header"],
                 ["drop-foreign-reasoning-replay", "anthropic.messages", "fidelity-report-header"],
                 ["drop-foreign-reasoning-replay", "openai.chat-completions", "fidelity-report-header"],
@@ -648,8 +674,12 @@
               ["default-adaptive-reasoning", "anthropic.messages", "fidelity-report-header"],
               ["drop-anthropic-no-op-beta", "anthropic.messages", "fidelity-report-header"],
               ["drop-anthropic-tool-deferral", "anthropic.messages", "fidelity-report-header"],
+              ["drop-conversation-detail", "anthropic.messages", "fidelity-report-header"],
+              ["drop-conversation-detail", "openai.chat-completions", "fidelity-report-header"],
+              ["drop-conversation-detail", "openai.responses", "fidelity-report-header"],
               ["drop-cross-dialect-cache-control", "anthropic.messages", "fidelity-report-header"],
               ["drop-cross-dialect-cache-control", "openai.chat-completions", "fidelity-report-header"],
+              ["drop-cross-dialect-cache-control", "openai.responses", "fidelity-report-header"],
               ["drop-document-citations", "anthropic.messages", "fidelity-report-header"],
               ["drop-foreign-reasoning-replay", "anthropic.messages", "fidelity-report-header"],
               ["drop-foreign-reasoning-replay", "openai.chat-completions", "fidelity-report-header"],
@@ -940,6 +970,7 @@
               ["default-adaptive-reasoning","anthropic.messages","fidelity-report-header"],
               ["drop-anthropic-no-op-beta","anthropic.messages","fidelity-report-header"],
               ["drop-anthropic-tool-deferral","anthropic.messages","fidelity-report-header"],
+              ["drop-conversation-detail","anthropic.messages","fidelity-report-header"],
               ["drop-cross-dialect-cache-control","anthropic.messages","fidelity-report-header"],
               ["drop-document-citations","anthropic.messages","fidelity-report-header"],
               ["drop-foreign-reasoning-replay","anthropic.messages","fidelity-report-header"],
@@ -960,6 +991,7 @@
                 ["default-adaptive-reasoning","anthropic.messages","fidelity-report-header"],
                 ["drop-anthropic-no-op-beta","anthropic.messages","fidelity-report-header"],
                 ["drop-anthropic-tool-deferral","anthropic.messages","fidelity-report-header"],
+                ["drop-conversation-detail","anthropic.messages","fidelity-report-header"],
                 ["drop-cross-dialect-cache-control","anthropic.messages","fidelity-report-header"],
                 ["drop-document-citations","anthropic.messages","fidelity-report-header"],
                 ["drop-foreign-reasoning-replay","anthropic.messages","fidelity-report-header"],
@@ -1071,6 +1103,8 @@
             ],
             // ApprovalRefSchema[]
             "reviewedDegradationApprovalRefs": [
+              ["drop-conversation-detail","openai.responses","fidelity-report-header"],
+              ["drop-cross-dialect-cache-control","openai.responses","fidelity-report-header"],
               ["drop-foreign-reasoning-replay","openai.responses","fidelity-report-header"],
               ["drop-message-name","openai.responses","fidelity-report-header"],
               ["drop-reasoning-summary","openai.responses","fidelity-report-header"],
@@ -1081,6 +1115,8 @@
               "defaultMode": "best_effort",
               "requestModes": ["strict", "best_effort"],
               "degradationDecisions": [
+                ["drop-conversation-detail","openai.responses","fidelity-report-header"],
+                ["drop-cross-dialect-cache-control","openai.responses","fidelity-report-header"],
                 ["drop-foreign-reasoning-replay","openai.responses","fidelity-report-header"],
                 ["drop-message-name","openai.responses","fidelity-report-header"],
                 ["drop-reasoning-summary","openai.responses","fidelity-report-header"],
@@ -1146,6 +1182,7 @@
             ],
             // ApprovalRefSchema[]
             "reviewedDegradationApprovalRefs": [
+              ["drop-conversation-detail","openai.chat-completions","fidelity-report-header"],
               ["drop-cross-dialect-cache-control","openai.chat-completions","fidelity-report-header"],
               ["drop-message-name","openai.chat-completions","fidelity-report-header"],
               ["drop-unbound-reasoning-effort","openai.chat-completions","fidelity-report-header"],
@@ -1155,6 +1192,7 @@
               "defaultMode": "best_effort",
               "requestModes": ["strict", "best_effort"],
               "degradationDecisions": [
+                ["drop-conversation-detail","openai.chat-completions","fidelity-report-header"],
                 ["drop-cross-dialect-cache-control","openai.chat-completions","fidelity-report-header"],
                 ["drop-message-name","openai.chat-completions","fidelity-report-header"],
                 ["drop-unbound-reasoning-effort","openai.chat-completions","fidelity-report-header"],
@@ -1944,11 +1982,11 @@
     },
 
     // Digest of revisionInputs alone; it changes only when the inputs change.
-    "revision": "sha256:64cf0933c33e01c400c7eab410110a4d4c15801a133695d36a7f0bb94962a85f",
+    "revision": "sha256:ba7df5ee4635e45acd852798e6f61d6e8939e46efb2ee4ac61a041ef979e3ba2",
 
     // Digest sealing every semantic field in this artifact; comments and formatting stay
     // deliberately outside it.
-    "contentDigest": "sha256:ce66da23409c84679d5e57f5fbc354ff4c32f611cdfd5971eae175fc06970cc9"
+    "contentDigest": "sha256:6166473ff7bde3da8462fb760703bafcedc3ab7859eefe5fcc4e957de90b293d"
   },
 
   // The five reviewed registries, each a sealed document stored verbatim. The compiled
@@ -1963,7 +2001,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:62784c327f09efb7d730231dd9ec3e604848ccb6bb01c4fa585b14b6453194f3"
+        "authorityRevision": "sha256:2e13df018802c900fb20212eaad605dd62e7f52fe65c0571647537025a54f36c"
       },
 
       // One manifest per reviewed adapter: the widest thing that adapter can do, before any tenant
@@ -2117,14 +2155,15 @@
                 {"action":"omit","degradationId":"drop-reasoning-summary","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.reasoning_summary_omitted"},"semanticClass":"advisory","when":{"canonicalPath":"$.reasoning.summary","semanticFeatureId":"advisory.reasoning-summary"}},
                 {"action":"approximate","degradationId":"flatten-tool-namespace","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.tool_namespace_flattened"},"semanticClass":"operational","when":{"canonicalPath":"$.tools","semanticFeatureId":"operational.tool-namespace"}},
                 {"action":"approximate","degradationId":"substitute-expired-tool-signature","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.thought_signature_substituted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.replayed-tool-signature"}},
-                {"action":"omit","degradationId":"drop-foreign-reasoning-replay","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.foreign_reasoning_state_dropped"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.foreign-reasoning-replay"}},
+                {"action":"omit","defaultEligible":false,"degradationId":"drop-foreign-reasoning-replay","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.foreign_reasoning_state_dropped"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.foreign-reasoning-replay"}},
                 {"action":"approximate","degradationId":"noop-omitted-reasoning-display","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.reasoning_display_noop"},"semanticClass":"advisory","when":{"canonicalPath":"$.reasoning.display","semanticFeatureId":"advisory.reasoning-display"}},
                 {"action":"omit","degradationId":"drop-unbound-reasoning-display","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.reasoning_display_omitted"},"semanticClass":"advisory","when":{"canonicalPath":"$.reasoning.display","semanticFeatureId":"advisory.reasoning-display"}},
                 {"action":"omit","degradationId":"drop-document-citations","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.document_citations_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.document-citations"}},
                 {"action":"omit","degradationId":"drop-image-detail","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.image_detail_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.image-detail"}},
                 {"action":"omit","degradationId":"drop-message-name","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.message_name_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.message-name"}},
                 {"action":"omit","degradationId":"drop-strict-tool-schema","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.strict_tool_schema_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.strictTools","semanticFeatureId":"operational.strict-tool-schema"}},
-                {"action":"omit","degradationId":"drop-unknown-field","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.unknown_field_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.unknown-field"}}
+                {"action":"omit","degradationId":"drop-unknown-field","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.unknown_field_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.unknown-field"}},
+                {"action":"omit","degradationId":"drop-conversation-detail","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.conversation_detail_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.conversation-detail"}}
               ],
 
               // The reviewed channels a degradation report may travel on.
@@ -2178,7 +2217,8 @@
             {"action":"omit","defaultEligible":false,"degradationId":"drop-foreign-reasoning-replay","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.anthropic.foreign_reasoning_state_dropped"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.foreign-reasoning-replay"}},
             {"action":"omit","degradationId":"drop-image-detail","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.anthropic.image_detail_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.image-detail"}},
             {"action":"omit","degradationId":"drop-message-name","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.anthropic.message_name_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.message-name"}},
-            {"action":"omit","degradationId":"drop-unknown-field","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.anthropic.unknown_field_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.unknown-field"}}
+            {"action":"omit","degradationId":"drop-unknown-field","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.anthropic.unknown_field_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.unknown-field"}},
+              {"action":"omit","degradationId":"drop-conversation-detail","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.anthropic.conversation_detail_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.conversation-detail"}}
             ],
             "reportCarriers": [{ "clientDialectId": "openai.responses", "contractVersion": "degradation-report.v1", "reportCarrierId": "fidelity-report-header" },
             { "clientDialectId": "anthropic.messages", "contractVersion": "degradation-report.v1", "reportCarrierId": "fidelity-report-header" }]
@@ -2333,7 +2373,8 @@
                   "when": {"canonicalPath": "$.reasoning.summary", "semanticFeatureId": "advisory.reasoning-summary"}
                 },
                 {"action":"omit","degradationId":"drop-message-name","operationId":"responses","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.openai.message_name_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.message-name"}},
-                {"action":"omit","degradationId":"drop-unknown-field","operationId":"responses","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.openai.unknown_field_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.unknown-field"}}
+                {"action":"omit","degradationId":"drop-unknown-field","operationId":"responses","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.openai.unknown_field_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.unknown-field"}},
+                {"action":"omit","degradationId":"drop-conversation-detail","operationId":"responses","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.openai.conversation_detail_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.conversation-detail"}}
               ],
               "errorContractId": "openai.responses.error.v1",
               "nativeOperationIds": ["openai.responses.create"],
@@ -2368,11 +2409,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:0e8ecb09d504fe9b204196c688e77a4614412fc68330402c17775236cf3915d7",
+      "revision": "sha256:14feb44f73e574daeaf90b26ab025d0a71342083ed613e24d31ecfadb676da08",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:a54dae05d69276627343380341f6ed2e1ee989ef0f17af537238d1eda46a891c"
+      "contentDigest": "sha256:4e78b1f5a6c56c213049f5c805c0091ec4874028e232ead93b644d7c5b08f360"
     },
 
     // The behavior registry: the vocabulary
@@ -2384,7 +2425,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:62784c327f09efb7d730231dd9ec3e604848ccb6bb01c4fa585b14b6453194f3"
+        "authorityRevision": "sha256:2e13df018802c900fb20212eaad605dd62e7f52fe65c0571647537025a54f36c"
       },
 
       // The vocabulary every binding elsewhere selects from: what a behavior means, independent of
@@ -2703,11 +2744,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:b3f0b8541cc3361756c3308c5e5da97334faed1dd7b8ccb0402a1603249ff038",
+      "revision": "sha256:73ccbc6c63910cd8dd82821571004231bb20eec12b0f6fec6baad33495b23687",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:61ddcb5f8c82b869b83ec761d361edd3c498dca1b15439b3c2da0761e089115a"
+      "contentDigest": "sha256:623c06e2cf971614b469df058e75b624125b00a85677b7dc45ab935b04d3f6a5"
     },
 
     // The projection registry: each installed
@@ -2720,7 +2761,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:62784c327f09efb7d730231dd9ec3e604848ccb6bb01c4fa585b14b6453194f3"
+        "authorityRevision": "sha256:2e13df018802c900fb20212eaad605dd62e7f52fe65c0571647537025a54f36c"
       },
 
       // One contract per installed client dialect: how it is encoded and the widest posture any
@@ -3028,11 +3069,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:ba44c409ab6619aa8d6ffb925fe2d8402ee8b30b37f88345ce02e75b132bc2fd",
+      "revision": "sha256:9fe07b2783099068f63eeb343b9e61b2e4c484bb24f42739dd1a158646523611",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:c3664f916f47ad841c2bb99262563af1657dd9448550733c0940325265ff9c32"
+      "contentDigest": "sha256:1a7ad9c4d50921acbfba7e03df7e7b2e7235ce9ffd70809f61725a44e2c982cf"
     },
 
     // The routing registry: the sealed retry
@@ -3044,7 +3085,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:62784c327f09efb7d730231dd9ec3e604848ccb6bb01c4fa585b14b6453194f3"
+        "authorityRevision": "sha256:2e13df018802c900fb20212eaad605dd62e7f52fe65c0571647537025a54f36c"
       },
 
       // The sealed retry and failover strategies; Group authoring may narrow one but never widen
@@ -3091,11 +3132,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:d231a7b3a45102309feaa477f6df3d6551929cecdb0db4e81e87c11e0a435b66",
+      "revision": "sha256:beb6a17f557fe1464abaa111f87de6444cb3271268a78b2d91ecf896b4f6e42e",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:ba72998a2704606c29bbc4511c71e97bb3e7927f0074a314f944663c72c74175"
+      "contentDigest": "sha256:66dda0acadc2aa2d0a6e9b913a8ad0a975a6709cddc2667796f4678900a2895b"
     },
 
     // The ModelGroup strategy registry: the
@@ -3108,7 +3149,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:62784c327f09efb7d730231dd9ec3e604848ccb6bb01c4fa585b14b6453194f3"
+        "authorityRevision": "sha256:2e13df018802c900fb20212eaad605dd62e7f52fe65c0571647537025a54f36c"
       },
 
       // The sealed cross-model selection strategies; a ModelGroup may narrow one but never widen
@@ -3219,11 +3260,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:2e446380f23721c2192b0c83bde22af542e9482a634a93772129b92a1d985df7",
+      "revision": "sha256:2fb310e372705f283ec2b5f54219ea50f6538246125149831c842e4fd5cc5dbe",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:c19f8d9cc4ff721378a556f79e0342e69c2aecace852737fd7a8560300208786"
+      "contentDigest": "sha256:d6151b4c328c34a3c8bc4f600b100c8e960cdf903b7622f3c6c7aa837d00e0a0"
     }
   },
 
@@ -3650,7 +3691,7 @@
         "kind": "source-projection",
 
         // The reviewed source snapshot the projection read.
-        "sourceSnapshotDigest": "sha256:62784c327f09efb7d730231dd9ec3e604848ccb6bb01c4fa585b14b6453194f3",
+        "sourceSnapshotDigest": "sha256:2e13df018802c900fb20212eaad605dd62e7f52fe65c0571647537025a54f36c",
 
         // The selector that decided what the projection kept.
         "selectorDigest": "sha256:fcc3a9f61c2f3d5aebf1ebd8e56f6f8d095f901872ad9554216e151d05f80261",
@@ -3857,6 +3898,7 @@
                 "drop-unbound-reasoning-display",
                 "drop-document-citations",
                 "drop-image-detail",
+                "drop-conversation-detail",
                 "drop-message-name",
                 "drop-strict-tool-schema",
                 "drop-unknown-field"
@@ -3905,6 +3947,7 @@
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
                 "drop-image-detail",
+                "drop-conversation-detail",
                 "drop-message-name",
                 "drop-unknown-field",
                 "custom-tool-as-string-function",
@@ -3944,11 +3987,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:163805c78514e9a715a722a9c66819c4788aaca71bd2df68e18b7902c090ff5f",
+      "revision": "sha256:f2075a93958f0203499989b8e7fc472e7909462666aa8c10285abaf818045275",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:963c288b2b8af5dfc0814834c064be5fe46bf266d590d447bea01435e44e384e"
+      "contentDigest": "sha256:dd1fcae6786b27ae0ee5adc72da84b43563a1c7043275b0ef7d6d322ba9d85b4"
     },
 
     // Tenant authoring: which accounts we
@@ -3961,7 +4004,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:62784c327f09efb7d730231dd9ec3e604848ccb6bb01c4fa585b14b6453194f3"
+        "authorityRevision": "sha256:2e13df018802c900fb20212eaad605dd62e7f52fe65c0571647537025a54f36c"
       },
 
       // The tenant this authoring belongs to.
@@ -4681,11 +4724,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:d7a02e1eb9fcb7202c1cbdf71debb61f95c025f22f5ee9bfae047c9feca44602",
+      "revision": "sha256:c1a37aa4d165c894d7f929209ffcc509437ee779a25d9cbe1090974cb64c022e",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:b4fb3e70dd72811c6e47a35c0f458d3cc8d3ed2d2bd6dc064727b10b3917ebb9"
+      "contentDigest": "sha256:3dceb5d9c207b5446ff78c3f416ed07b463bfadb51f0f52005909280be1cc90a"
     }
   }
 }

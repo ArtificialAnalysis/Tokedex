@@ -69,33 +69,31 @@ fn takes_controls(search: &Value) -> bool {
         })
 }
 
-fn searches(request: &Value) -> impl Iterator<Item = (usize, &Value)> {
-    let tools = request["tools"].as_array().into_iter().flatten();
-    tools
-        .enumerate()
-        .filter(|(_, tool)| tool["type"] == "web_search")
+fn is_search(tool: &Value) -> bool {
+    matches!(
+        tool["type"].as_str(),
+        Some("web_search" | "web_search_preview")
+    )
 }
 
-/// What Anthropic's client refuses about a search. As in TypeScript, strict takes neither a stream
-/// nor a forced search.
+fn searches(request: &Value) -> impl Iterator<Item = (usize, &Value)> {
+    let tools = request["tools"].as_array().into_iter().flatten();
+    tools.enumerate().filter(|(_, tool)| is_search(tool))
+}
+
+/// What Anthropic's client refuses about a search. As in TypeScript, strict takes no forced search.
 pub(crate) fn issues(request: &Value) -> Vec<FidelityIssue> {
     let best_effort = request["fidelity"] != "strict"
         && searches(request).count() == 1
         && searches(request).all(|(_, search)| takes_controls(search));
     let mut issues = Vec::new();
     for (index, search) in searches(request) {
-        let path = format!("$.tools[{index}]");
-        if request["stream"] == true && !best_effort {
-            issues.push(unsupported(
-                &path,
-                "streamed Anthropic server tools",
-                Some(
-                    "Streaming server tools require a best-effort web search translation with supported controls.",
-                ),
-            ));
-        }
         if !takes_controls(search) {
-            issues.push(unsupported(&path, "unsupported web search controls", None));
+            issues.push(unsupported(
+                &format!("$.tools[{index}]"),
+                "unsupported web search controls",
+                None,
+            ));
         }
     }
     if request["toolChoice"]["type"] == "web_search" && !best_effort {
@@ -116,12 +114,13 @@ pub(super) fn encode_client_request(
     refused.extend(crate::request_fields::unsent_field_issues(
         request, MESSAGES,
     ));
+    crate::request_fields::drop_repeated(&mut refused);
     if !refused.is_empty() {
         return Err(FidelityError::new(refused, FidelityPhase::Request).into());
     }
     let mut rest = request.clone();
     let tools = rest["tools"].as_array_mut().expect("declared searches");
-    tools.retain(|tool| tool["type"] != "web_search");
+    tools.retain(|tool| !is_search(tool));
     let alone = tools.is_empty();
     if alone {
         rest.as_object_mut().expect("request").remove("tools");

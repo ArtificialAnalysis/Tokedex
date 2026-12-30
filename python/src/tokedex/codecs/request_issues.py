@@ -244,6 +244,22 @@ def _caller_issues(request: Json, provider: str) -> Iterator[FidelityIssue]:
             )
 
 
+def _message_reasoning_issues(request: Json) -> Iterator[FidelityIssue]:
+    """Reasoning inside an assistant message, which OpenAI and xAI both answer with a 400."""
+    for item, path in located_items(request):
+        content = item.get("content")
+        if item.get("type") != "message" or item.get("role") != "assistant":
+            continue
+        for index, part in enumerate(content if is_array(content) else []):
+            if part.get("type") == "reasoning_text":
+                yield FidelityIssue(
+                    path=f"{path}.content[{index}]",
+                    feature="reasoning in a message",
+                    reason="The Responses API takes reasoning as an item of its own, "
+                    "not as part of a message.",
+                )
+
+
 #: Where Chat ingress lists the unknown fields of a conversation. No target takes one, so it
 #: keeps only their paths.
 UNKNOWN_FIELDS = "tokedex.unknown-fields"
@@ -568,12 +584,18 @@ def _google_tool_choice_issues(request: Json) -> Iterator[FidelityIssue]:
 
 
 def uncarried_request_issues(
-    request: Json, dialect: str, provider: str, custom_names: Collection[str] = ()
+    request: Json,
+    dialect: str,
+    provider: str,
+    custom_names: Collection[str] = (),
+    *,
+    to_gateway: bool = False,
 ) -> list[FidelityIssue]:
     """Every control the protocol has no place for, refused under both policies.
 
     Responses checks its other fields where it encodes them, and Converse and Cohere all of theirs.
-    ``custom_names`` are the custom tools the request already declares as functions.
+    ``custom_names`` are the custom tools the request already declares as functions. Another
+    Tokedex gateway judges a message's reasoning against the provider it selects.
     """
     issues = list(unsent_field_issues(request, dialect))
     if object_value(request.get("text")).get("verbosity") is not None:
@@ -587,6 +609,8 @@ def uncarried_request_issues(
         issues.extend(_raw_stream_issues(request, dialect))
     if dialect == _RESPONSES:
         issues.extend(_caller_issues(request, provider))
+        if not to_gateway:
+            issues.extend(_message_reasoning_issues(request))
     else:
         issues.extend(raw_setting_issues(request, dialect))
     if dialect == _MESSAGES:
@@ -619,19 +643,32 @@ def _detail_target(dialect: str, provider: str) -> str | None:
     return _OTHER_APIS.get(dialect)
 
 
+def asks_pdf_detail(part: Json) -> bool:
+    """Whether the file asks for a PDF page resolution. Auto leaves it to the provider."""
+    if part.get("type") != "input_file" or part.get("detail") not in {"low", "high"}:
+        return False
+    # A URL or file ID can name a PDF without declaring its type.
+    media_type = str(part["source"].get("mediaType") or "").split(";", 1)[0].strip().lower()
+    return media_type in {"", "application/pdf", "application/octet-stream"}
+
+
 def _pdf_detail_issues(request: Json, target: str) -> Iterator[FidelityIssue]:
-    """Low and high select a PDF page resolution. Auto leaves it to the provider."""
     for part, path in source_parts(request):
-        if part.get("type") != "input_file" or part.get("detail") not in {"low", "high"}:
-            continue
-        # A URL or file ID can name a PDF without declaring its type.
-        media_type = str(part["source"].get("mediaType") or "").split(";", 1)[0].strip().lower()
-        if media_type in {"", "application/pdf", "application/octet-stream"}:
+        if asks_pdf_detail(part):
             yield FidelityIssue(
                 path=path + ".detail",
                 feature="PDF detail",
                 reason=f"{target} has no reviewed PDF detail control",
             )
+
+
+def image_detail_paths(request: Json) -> list[str]:
+    """The images that ask for low or high detail; auto leaves the choice to the provider."""
+    return [
+        path + ".detail"
+        for part, path in source_parts(request)
+        if part.get("type") == "input_image" and part.get("detail") in {"low", "high"}
+    ]
 
 
 def original_image_detail_issues(
@@ -655,6 +692,7 @@ def original_image_detail_issues(
         _RESPONSES: "xAI Responses" if provider == "xai" else None,
         _MESSAGES: "Anthropic Messages",
         _GOOGLE: "Gemini",
+        _CONVERSE: "Converse",
     }.get(dialect, "This Chat Completions host")
     if target is None:
         return []
@@ -1036,13 +1074,24 @@ def _has_native_response(item: Json) -> bool:
     return is_object(native.get("functionResponse"))
 
 
-def signature_issues(request: Json, dialect: str, *, calls_sent: bool) -> list[FidelityIssue]:
-    """Signed text and tool calls sent to Responses without the signature another provider put
-    on them. Strict refuses such a call instead."""
+# Reasoning state OpenAI made, or that is refused where the item is written.
+_ANSWERED_REASONING = {
+    "openai.reasoning",
+    "xai.reasoning",
+    "minimax.thinking",
+    "bedrock.reasoning",
+    "bedrock.redacted_reasoning",
+}
+
+
+def signature_issues(request: Json, dialect: str, *, items_sent: bool) -> list[FidelityIssue]:
+    """Signed text, tool calls and reasoning sent to Responses without the signature another
+    provider put on them. Strict refuses such a call or reasoning item instead."""
     if dialect != _RESPONSES:
         return []
     text: list[str] = []
     calls: list[str] = []
+    reasoning: list[str] = []
     for item, path in located_items(request):
         if item["type"] == "message" and item.get("role") == "assistant":
             content = item.get("content")
@@ -1053,6 +1102,12 @@ def signature_issues(request: Json, dialect: str, *, calls_sent: bool) -> list[F
             )
         elif item["type"] == "function_call" and item.get("providerState"):
             calls.append(f"{path}.providerState")
+        elif (
+            item["type"] == "reasoning"
+            and item.get("providerState")
+            and item["providerState"][0]["type"] not in _ANSWERED_REASONING
+        ):
+            reasoning.append(f"{path}.providerState")
 
     def omitted(paths: list[str], kind: str, feature: str, noun: str) -> list[FidelityIssue]:
         return _note(
@@ -1068,7 +1123,10 @@ def signature_issues(request: Json, dialect: str, *, calls_sent: bool) -> list[F
 
     return [
         *omitted(text, "text", "signed text", "content part"),
-        *omitted(calls if calls_sent else [], "tool_call", "signed tool call", "tool call"),
+        *omitted(calls if items_sent else [], "tool_call", "signed tool call", "tool call"),
+        *omitted(
+            reasoning if items_sent else [], "reasoning", "signed reasoning", "reasoning item"
+        ),
     ]
 
 
@@ -1142,4 +1200,22 @@ def tool_result_issues(request: Json, dialect: str) -> list[FidelityIssue]:
             ),
         ),
         *inlined,
+    ]
+
+
+def encrypted_reasoning_requested(request: Json) -> bool:
+    return request.get("include") == ["reasoning.encrypted_content"]
+
+
+def chat_reasoning_include_issues(request: Json, dialect: str) -> list[FidelityIssue]:
+    if dialect not in {_CHAT, _COHERE} or not encrypted_reasoning_requested(request):
+        return []
+    return [
+        FidelityIssue(
+            code="provider.openai_compatible.reasoning_not_encrypted",
+            path="$.include",
+            feature="encrypted reasoning request",
+            fidelity="native",
+            reason="This route returns no encrypted reasoning item.",
+        )
     ]

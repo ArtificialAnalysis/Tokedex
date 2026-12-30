@@ -1,0 +1,92 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "earlier-turn-fallback/a-messages-client-s-search-with-the-tool-still-offered-on-a-member-that-lacks-it-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "bitdeer"
+        },
+        "body": {
+          "model": "qwen/qwen4-35b-a3b",
+          "max_tokens": 64,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Search."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "server_tool_use",
+                  "id": "srvtoolu_first",
+                  "name": "web_search",
+                  "input": {
+                    "query": "ready"
+                  }
+                },
+                {
+                  "type": "web_search_tool_result",
+                  "tool_use_id": "srvtoolu_first",
+                  "content": [
+                    {
+                      "type": "web_search_result",
+                      "url": "https://example.com",
+                      "title": "Example",
+                      "encrypted_content": "U0lHTkVEQllUSEVGSVJTVA==",
+                      "page_age": "1 day"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "Found it."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ],
+          "tools": [
+            {
+              "type": "web_search_20250305",
+              "name": "web_search"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "This route cannot preserve the requested web search. Choose a compatible model or turn off web search in your client if it supports that option."
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "This route cannot preserve the requested web search. Choose a compatible model or turn off web search in your client if it supports that option."
+    }
+  },
+  "caseDigest": "edef7f459c6715854522d42c98235d5126f0088a4e52c35d90654524373e86b4"
+}

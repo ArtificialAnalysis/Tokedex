@@ -19,6 +19,7 @@ from tokedex.codecs.public import (
     native_messages_controls,
 )
 from tokedex.core.ir import FidelityError, FidelityPolicy, request_dict
+from tokedex.engine.errors import GatewayError
 from tokedex.engine.fidelity import project_request
 
 Json = dict[str, Any]
@@ -115,7 +116,7 @@ TOOL_TURN: Json = {
         },
     ]
 }
-# Without the state that lets it go back as it came, a search and its results are one text.
+# A search and its results are one item, whose two marks count once.
 SEARCH_MARKED_TWICE: Json = {
     "messages": [
         {"role": "user", "content": "Hi"},
@@ -149,12 +150,8 @@ SEARCH_MARKED_TWICE: Json = {
             {"tools": [_tool(), _tool(name="late", defer_loading=True)]},
             ["$.tools[1].defer_loading"],
         ),
-        (
-            SEARCH_MARKED_TWICE,
-            [f"$.messages[1].content[{at}].cache_control" for at in (0, 1)],
-        ),
     ],
-    ids=["deferred-tool", "search-marked-twice"],
+    ids=["deferred-tool"],
 )
 def test_a_rebuilt_messages_request_refuses_what_its_canonical_form_drops(
     fields: Json, paths: list[str]
@@ -164,7 +161,11 @@ def test_a_rebuilt_messages_request_refuses_what_its_canonical_form_drops(
     assert _refused(raised) == paths
 
 
-@pytest.mark.parametrize("fields", [ASSISTANT_TEXT, TOOL_TURN], ids=["assistant-text", "tools"])
+@pytest.mark.parametrize(
+    "fields",
+    [ASSISTANT_TEXT, TOOL_TURN, SEARCH_MARKED_TWICE],
+    ids=["assistant-text", "tools", "search-marked-twice"],
+)
 def test_a_rebuilt_messages_request_keeps_the_marks_of_an_answer(fields: Json) -> None:
     admit_messages_rewrite(messages_request(_body(**fields)))
 
@@ -305,25 +306,22 @@ def _signatures(request: Json) -> int:
 
 
 @pytest.mark.parametrize("result", [{}, {"is_error": True}], ids=["found", "failed"])
-@pytest.mark.parametrize("policy", ["strict", "best_effort"])
-def test_a_messages_callers_signed_call_is_left_for_the_target_to_refuse(
-    policy: FidelityPolicy, result: Json
-) -> None:
-    body = _signed_turn(**result)
-    projected, losses = _project(body, policy, [SIGNATURE_RULE])
-    assert (_signatures(projected), losses) == (1, [])
-
-
-@pytest.mark.parametrize("result", [{}, {"is_error": True}], ids=["found", "failed"])
-@pytest.mark.parametrize("client", [RESPONSES, MESSAGES], ids=["responses", "search"])
-def test_another_caller_or_a_translated_search_drops_the_signature_and_says_so(
-    client: str, result: Json
+@pytest.mark.parametrize(
+    ("client", "searches"),
+    [(RESPONSES, False), (MESSAGES, False), (MESSAGES, True)],
+    ids=["responses", "messages", "search"],
+)
+def test_a_call_signature_the_target_cannot_read_is_dropped_and_reported_or_refused(
+    client: str, searches: bool, result: Json
 ) -> None:
     body = _signed_turn(**result)
     rules = [SIGNATURE_RULE]
-    if client == MESSAGES:
+    if searches:
         body["tools"] = [SEARCH_TOOL]
         rules.append(SEARCH_RULE)
     projected, losses = _project(body, "best_effort", rules, client)
     assert _signatures(projected) == 0
     assert SIGNATURE_RULE["resultContract"]["reportCode"] in [loss.code for loss in losses]
+    if not searches:
+        with pytest.raises(GatewayError, match=r"continuation\.signed-tool-state"):
+            _project(body, "strict", rules, client)

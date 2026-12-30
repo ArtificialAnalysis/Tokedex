@@ -28,12 +28,13 @@ import {
   anthropicThinking,
 } from './thinking.js';
 import { hasNativeRequestEnvelope } from '../native/request-state.js';
-import { translatesAnthropicWebSearch, encodeTool } from './custom-tools.js';
+import { encodeTool } from './custom-tools.js';
 import { duplicateToolNames } from '../../shared/tool-names.js';
 import { anthropicSearchOptions } from '../web-search.js';
 import { omittedItemStatusIssues } from '../../shared/item-status.js';
 import { rawSettingIssues, rawStreamIssues, responsesOnly, unknownFieldIssues, unreadExtensionIssues } from '../../shared/unknown-fields.js';
-import { encodeHistory } from './request-content.js';
+import { encodeHistory, MESSAGES_PLACES } from './request-content.js';
+import { analyzedConversation } from '../../shared/conversation-details.js';
 import { originalImageDetailIssues, imageDetailIssues, imageDetailFeatures } from '../../shared/image-detail.js';
 import { hasNonLeadingInstruction } from '../../shared/instruction-order.js';
 import { omittedMessageNames } from '../../shared/message-name.js';
@@ -42,7 +43,7 @@ import { unsupportedPdfDetailIssues } from '../../shared/file-detail.js';
 import { omittedFileNameIssues, isImageFile } from '../../shared/file-name.js';
 import { foreignFileReferenceIssues } from '../../shared/file-reference.js';
 import { messagesPassthroughBags, overriddenStreamIssues, passthroughPath } from '../../shared/passthrough.js';
-import { unsentFieldIssues } from '../../shared/request-fields.js';
+import { asksFor, unsentFieldIssues } from '../../shared/request-fields.js';
 
 const UNSUPPORTED: readonly (keyof CanonicalResponseRequest)[] = [
   'background', 'conversation', 'previousResponseId', 'prompt', 'store', 'truncation',
@@ -52,8 +53,6 @@ const UNSUPPORTED: readonly (keyof CanonicalResponseRequest)[] = [
 
 // Raw fields that add blocks to a stream its decoder does not read.
 const UNREAD_STREAMS = [
-  ['mcp_servers', 'streamed Anthropic MCP connectors', 'The reviewed Anthropic stream decoder does not yet preserve MCP tool-use and result blocks.'],
-  ['tools', 'streamed raw Anthropic tools', 'Raw Anthropic tools can select server-owned streamed block families outside the reviewed decoder subset.'],
   ['fallbacks', 'streamed Anthropic server-side fallback', 'The reviewed Anthropic stream decoder does not yet preserve fallback boundary blocks.'],
   ['fallback_credit_token', 'streamed Anthropic server-side fallback', 'The reviewed Anthropic stream decoder does not yet preserve fallback boundary blocks.'],
 ] as const;
@@ -126,6 +125,16 @@ export function analyzeAnthropicRequest(
   messagesWire?: AnthropicMessagesWire,
   origin: MessagesThinkingOrigin = 'anthropic',
 ): ProviderRequestAnalysis {
+  return analyzedConversation(request, profile, policy, MESSAGES_PLACES, (carried) => analyzeCarriedRequest(carried, profile, policy, messagesWire, origin));
+}
+
+function analyzeCarriedRequest(
+  request: CanonicalResponseRequest,
+  profile: ProviderProfile,
+  policy: FidelityPolicy,
+  messagesWire: AnthropicMessagesWire | undefined,
+  origin: MessagesThinkingOrigin,
+): ProviderRequestAnalysis {
   const issues: FidelityIssue[] = [...outputConfigIssues(request)];
   // Rewriting a named effort onto the manual budget has to happen before the
   // rest of the analysis reads the request. A refusal here is a verdict on
@@ -189,10 +198,7 @@ export function analyzeAnthropicRequest(
     });
   }
   for (const key of UNSUPPORTED) if (
-    request[key] != null
-    && !(key === 'store' && request.store === false)
-    && !(key === 'truncation' && request.truncation === 'disabled')
-    && !(key === 'logprobs' && request.logprobs?.enabled === false)
+    asksFor(request, key)
     && !(key === 'include' && encryptedReasoningInclude)
   ) issues.push({
     path: `$.${key}`, feature: key, fidelity: 'unsupported',
@@ -231,7 +237,6 @@ export function analyzeAnthropicRequest(
     code: 'provider.degradation.anthropic.non_leading_instruction_hoisted', path: '$.input', feature: 'non-leading system or developer instruction', fidelity: 'unsupported',
     reason: 'Anthropic accepts instructions only in its top-level system field, so a later instruction is sent as text in the adjacent user turn.',
   });
-  const translatesSearch = translatesAnthropicWebSearch(request, policy);
   request.tools?.forEach((tool, index) => {
     if (messagesWire?.webSearchClient === 'cli' && tool.type === 'web_search') {
       const options = anthropicSearchOptions(tool);
@@ -239,12 +244,6 @@ export function analyzeAnthropicRequest(
         issues.push({ path: `$.tools[${index}]`, feature: 'web search with domain filters or non-automatic tool choice', fidelity: 'unsupported' });
       }
     }
-    if (request.stream === true && !translatesSearch && (tool.type === 'web_search' || tool.type === 'web_search_preview')) issues.push({
-      path: `$.tools[${index}]`,
-      feature: 'streamed Anthropic server tools',
-      fidelity: 'unsupported',
-      reason: 'Streaming server tools require a best-effort web search translation with supported controls.',
-    });
   });
   if (request.reasoning?.mode != null && !['manual', 'adaptive'].includes(request.reasoning.mode)) issues.push({ path: '$.reasoning.mode', feature: request.reasoning.mode, fidelity: 'unsupported' });
   if (request.providerOptions?.openai !== undefined) issues.push({ path: '$.providerOptions.openai', feature: 'OpenAI options on Anthropic target', fidelity: 'unsupported' });
@@ -254,13 +253,12 @@ export function analyzeAnthropicRequest(
   request.providerOptions?.anthropic?.betas?.forEach((beta, index) => {
     if (!/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(beta)) issues.push({ path: `$.providerOptions.anthropic.betas[${index}]`, feature: 'invalid Anthropic beta header token', fidelity: 'unsupported' });
   });
-  if (request.stream === true && (request.providerOptions?.anthropic?.mcpServers?.length ?? 0) > 0) issues.push({
-    path: '$.providerOptions.anthropic.mcpServers',
-    feature: 'streamed Anthropic MCP connectors',
-    fidelity: 'unsupported',
-    reason: 'The reviewed Anthropic stream decoder does not yet preserve MCP tool-use and result blocks.',
-  });
   issues.push(...overriddenStreamIssues(request, messagesPassthroughBags(request), 'anthropic', policy));
+  // A Messages caller's own stream has no place yet for what a connector returned.
+  if (request.stream === true && hasNativeRequestEnvelope(request) && (request.providerOptions?.anthropic?.mcpServers?.length ?? 0) > 0) issues.push({
+    path: '$.providerOptions.anthropic.mcpServers', feature: 'streamed Anthropic MCP connectors', fidelity: 'unsupported',
+    reason: 'The stream a Messages client is sent does not carry MCP tool-use and result blocks.',
+  });
   if (request.stream === true) for (const bag of messagesPassthroughBags(request)) {
     for (const [field, feature, reason] of UNREAD_STREAMS) {
       if (field in bag.values) issues.push({ path: passthroughPath(bag, field), feature, fidelity: 'unsupported', reason });

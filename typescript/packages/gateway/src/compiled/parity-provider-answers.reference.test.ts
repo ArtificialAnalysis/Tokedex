@@ -8,7 +8,6 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, test } from 'vitest';
 
-import { inputToolFamily } from '../../../engine/src/contracts/tool-families.js';
 import { canonicalJson, CORPUS_ROOT } from '../../../sdk/src/parity.fixtures.js';
 import { fixtureCredentials, nativeAuthority, prepareAuthorities, type Cell } from './parity/authority.fixtures.js';
 import { FIXTURE_PROVIDER_KEY } from './parity/corpus.fixtures.js';
@@ -238,6 +237,7 @@ describe.each(named)('$title', ({ cell, title }) => {
           const answer = JSON.stringify({ ...members(json), candidates: [{ index: 0, finishReason: 'STOP', content: { role: 'model', parts: [part] } }] });
           for (const { parts, errors } of [await ask(kind, answer, false), await ask(kind, `data: ${answer}\n\n`, true)]) {
             if (errors.length === 0) expect(JSON.stringify(parts), kind).toContain(MEDIA_DATA);
+            else if (!blamesProvider(errors[0])) note('wrongBlame', kind, title);
           }
         }
       }
@@ -295,10 +295,9 @@ describe.each(named.filter(({ cell }) => cell.dialect === 'openai.responses'))('
         // A search is told of in the text and its citations. No other client API has a place for the rest, and the request asked for none of it.
         for (const item of EVERY_ITEM.filter(({ type }) => type !== 'web_search_call')) {
           const kind = `an item: ${String(item['type'])}`;
-          const family = inputToolFamily(String(item['type']))?.id ?? 'function';
           for (const { errors } of await send(kind, [item])) {
             expect(errors.length, JSON.stringify(item)).toBe(1);
-            if (family !== 'function' && family !== 'custom' && !blamesProvider(errors[0])) note('wrongBlame', kind, title);
+            if (!blamesProvider(errors[0])) note('wrongBlame', kind, title);
           }
         }
         return;
@@ -449,6 +448,44 @@ describe.each(named)('$title', ({ cell, title }) => {
   });
 });
 
+/** What each client sends back of an answer, before its next question. */
+function answered(clientDialect: string, { parts: [answer = {}] }: Received): Members {
+  const { messages, input, contents } = CLIENTS[clientDialect]!.base as Readonly<Record<string, readonly Json[]>>;
+  switch (clientDialect) {
+    case 'openai.chat-completions': return { messages: [...messages!, members(list(answer['choices'])[0])['message']!, ...messages!] };
+    case 'openai.responses': return { input: [...input!, ...list(answer['output']), ...input!] };
+    case 'anthropic.messages': return { messages: [...messages!, { role: 'assistant', content: answer['content']! }, ...messages!] };
+    default: return { contents: [...contents!, members(list(answer['candidates'])[0])['content']!, ...contents!] };
+  }
+}
+describe.each(named)('$title', ({ cell, title }) => {
+  test('takes back every kind of answer it gave the caller', async () => {
+    const { ask, sent, close } = open(cell, title);
+    try {
+      const { json } = nativeFixture(cell, false, TEXT) as { readonly json: Json };
+      const frames = (nativeFixture(cell, true, TEXT) as { readonly text: string }).text.split(/(?<=\n\n)/u);
+      const codeRun = JSON.stringify({ ...members(json), candidates: [{ index: 0, finishReason: 'STOP', content: { role: 'model', parts: [...CODE_RUN, { text: TEXT }] } }] });
+      for (const [kind, body, fields] of [
+        ['the documented answer', JSON.stringify(json), {}],
+        ...Object.entries(BEFORE[cell.dialect] ?? {}).map(([kind, { item, streamed }]) => [kind, withBefore(item, streamed, json, frames).body, {}] as const),
+        ...(cell.clientDialect === 'google.generate-content' ? [['a code run', codeRun, { tools: [{ codeExecution: {} }] }] as const] : []),
+      ] as const) {
+        const got = await ask(kind, body, false, fields);
+        expect(got, kind).toMatchObject({ status: 200, errors: [] });
+        const next = await ask(`${kind}, sent back`, JSON.stringify(json), false, { ...fields, ...answered(cell.clientDialect, got) });
+        if (next.status >= 400) note('notTakenBack', kind, title);
+        // What only the provider can read goes back to it, if the caller was given it.
+        else {
+          expect(sent(), kind).toContain(TEXT);
+          if (JSON.stringify(got.parts).includes(SEALED) && !sent().includes(SEALED)) expect(next.report, kind).toMatch(/_dropped/u);
+        }
+      }
+    } finally {
+      await close();
+    }
+  });
+});
+
 test('breaks a promise only where the ledger says so', () => {
   const ledger = Object.fromEntries(Object.entries(found).map(([gap, kinds]) => [gap, Object.fromEntries([...kinds].map(([kind, where]) => [kind, where.join(', ')]))]));
   // Fix a gap that appears here. Remove a row whose gap no longer does.
@@ -457,8 +494,14 @@ test('breaks a promise only where the ledger says so', () => {
 
 /** A tool ID the gateway made up: only the gateway that did can take it back. */
 const MADE_UP = /tokedex_public_tool_/u;
-/** An item ID each answer mints. */
-const MINTED = /call_[0-9a-f]{32}/gu;
+/** Gives the item IDs each answer mints the same ones in every run. */
+function withSettledIds<Row>(row: Row): Row {
+  const settled = new Map<string, string>();
+  return JSON.parse(JSON.stringify(row).replaceAll(/(?<=(?:call|msg|rs|rs_tokedex)_)[0-9a-f]{32}/gu, (id) => {
+    if (!settled.has(id)) settled.set(id, String(settled.size + 1).padStart(32, '0'));
+    return settled.get(id)!;
+  })) as Row;
+}
 
 test('the Python and Rust SDKs replay the same answers', async () => {
   const gaps = new Set(Object.entries(SDK_ANSWER_GAPS).flatMap(([language, kinds]) => Object.entries(kinds).flatMap(([kind, where]) => where.split(', ').map((title) => `${language}: ${kind}: ${title}`))));
@@ -474,9 +517,9 @@ test('the Python and Rust SDKs replay the same answers', async () => {
       const neverAsks = SDK_NEVER_ASKS[row.kind];
       if (neverAsks !== undefined) {
         unused.delete(row.kind);
-        expect(ANSWER_DECISIONS, 'an answer an SDK never asks for is a decision').toHaveProperty([row.kind]);
+        expect(ANSWER_DECISIONS, 'an answer an SDK never asks for is a decision').toHaveProperty([row.kind.replace(', sent back', '')]);
       }
-      return { ...JSON.parse(JSON.stringify(row).replace(MINTED, 'call_minted')) as Exchange, ...(differs.length === 0 ? {} : { differs }), ...(neverAsks === undefined ? {} : { neverAsks }) };
+      return { ...withSettledIds(row), ...(differs.length === 0 ? {} : { differs }), ...(neverAsks === undefined ? {} : { neverAsks }) };
     });
     return [title, { operation, model: cell.model, base, rows }];
   }));

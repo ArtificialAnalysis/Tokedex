@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any, cast
 
 import pytest
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex.core.errors import ProviderErrorData, RouterErrorData
 from tokedex.core.ir import CanonicalResponseRequest, InputItem, ModelInvocationResult
@@ -777,7 +778,7 @@ async def test_drains_export_concurrently_and_one_failure_does_not_block_another
             started += 1
             if started == 2:
                 both_started.set()
-            await asyncio.wait_for(both_started.wait(), timeout=1)
+            await asyncio.wait_for(both_started.wait(), timeout=HANG_LIMIT_SECONDS)
             if self.fail:
                 raise RuntimeError("drain failed")
             payloads.append(payload)

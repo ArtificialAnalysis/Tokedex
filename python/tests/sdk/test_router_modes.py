@@ -14,6 +14,7 @@ from typing import Any, Literal, TypedDict
 import httpx2
 import pytest
 from pydantic import SecretStr
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex import AsyncRouter, AsyncRouterOptions, ProviderNotServedError, Router, run_tools
 from tokedex.catalogue import load_runtime, single_wire_operation
@@ -356,7 +357,7 @@ async def test_rejected_batch_returns_while_input_file_cleanup_is_still_pending(
             batch_receipt_secret="obvious-receipt-fixture",
         ) as router:
             try:
-                async with asyncio.timeout(2):
+                async with asyncio.timeout(HANG_LIMIT_SECONDS):
                     with pytest.raises(BatchClientError) as failure:
                         await router.batches.create(
                             model=model,
@@ -367,7 +368,7 @@ async def test_rejected_batch_returns_while_input_file_cleanup_is_still_pending(
                 assert not deleted.is_set()
             finally:
                 finish_delete.set()
-            await asyncio.wait_for(deleted.wait(), timeout=2)
+            await asyncio.wait_for(deleted.wait(), timeout=HANG_LIMIT_SECONDS)
 
 
 def test_gateway_gemini_uses_url_model_and_helpers_use_discovered_protocol() -> None:

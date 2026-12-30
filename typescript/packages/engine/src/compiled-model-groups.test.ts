@@ -746,9 +746,12 @@ describe('compiled ModelGroup execution', () => {
     }
 
     // A strict-only candidate clamps a requested best effort to strict and serves exactly.
+    const strictOnly = structuredClone(plan);
+    const only = strictOnly.deploymentGroups.find((group) => group.groupId === memberGroup('fixture/fixture-anthropic-adaptive', 'anthropic.messages'))!;
+    only.operations = [{ ...singleWireOperation(only), fidelityAdmission: { defaultMode: 'strict', requestModes: ['strict'], degradationDecisions: [] } }];
     const clamped = harness();
     decisions.length = 0;
-    await engine(plan, clamped.fetchImpl).respond(address('anthropic.messages', 'test/clamp'), request('test/clamp', 'best_effort'), context({
+    await engine(strictOnly, clamped.fetchImpl, { validate: () => strictOnly }).respond(address('anthropic.messages', 'test/clamp'), request('test/clamp', 'best_effort'), context({
       onFidelityDecision: (decision: FidelityDecision) => { decisions.push(decision); },
     }));
     assert.deepEqual(clamped.models(), ['fixture-anthropic-adaptive']);

@@ -179,7 +179,7 @@ Supply `AWS_BEDROCK_REGION` with any of the three methods.
 
 For `moonshotai/kimi-k3.1-pro-highspeed`, use a key pair for signed requests to Bedrock Runtime. Check that your region supports the [global inference profile](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-moonshot-ai-kimi-k3-1-highspeed.html). The profile can route requests outside your region.
 
-For `z-ai/glm-5.4`, check that your account can use the [global inference profile for GLM-5.4](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-zai-glm-5-4.html) from your region. Use a key pair for signed requests to Bedrock Runtime. AWS limits this model to eligible customers. If you lack access, add credentials for another provider of the model.
+For `z-ai/glm-5.4`, check that your account can use the [global inference profile](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-zai-glm-5-4.html) from your region. Use a key pair for signed requests to Bedrock Runtime. AWS limits this model to eligible customers. If you lack access, add credentials for another provider of the model.
 
 - **Workload identity** uses `AWS_BEDROCK_WORKLOAD_IDENTITY`. Replace the example role ARN above with your own. The optional `roleSessionName` defaults to `tokedex`. [Provide a token file](/gateway/workload-identity#set-up-amazon-bedrock) on every replica before saving the principal.
 - **Key pair:** `AWS_BEDROCK_ACCESS_KEY_ID` and `AWS_BEDROCK_SECRET_ACCESS_KEY`, plus `AWS_BEDROCK_SESSION_TOKEN` for temporary credentials. The gateway signs each request with them.

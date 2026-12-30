@@ -766,11 +766,16 @@ fn items(
         // A client that switches model mid-conversation echoes the ids the router
         // minted for the previous provider. They identify nothing to the next one,
         // so they go no further than the router.
-        if !matches!(kind, "item_reference" | "reasoning")
-            && converted["id"]
-                .as_str()
-                .is_some_and(tokedex_core::ir::is_router_item_id)
-        {
+        // Reasoning with encrypted content is known by its id, whoever made that.
+        let minted = |id: &str| match kind {
+            "item_reference" => false,
+            "reasoning" => {
+                tokedex_core::ir::is_router_reasoning_id(id)
+                    && converted.get("providerState").is_none()
+            }
+            _ => tokedex_core::ir::is_router_item_id(id),
+        };
+        if converted["id"].as_str().is_some_and(minted) {
             converted["idSource"] = json!("router");
         }
         output.push(converted);

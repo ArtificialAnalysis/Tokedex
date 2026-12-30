@@ -1,7 +1,7 @@
 {
   "schemaVersion": "parity-case.v1",
   "id": "replayed-caller/a-program-s-call-goes-to-the-host-that-takes-its-caller-strict-create",
-  "source": "all SDK paths send a program's tool call to a host that takes its caller, and refuse it on one that doesn't > a program's call goes to the host that takes its caller strict create",
+  "source": "all SDK paths send a program's tool call to a host that takes its caller, and refuse it or say what they leave out on one that doesn't > a program's call goes to the host that takes its caller strict create",
   "authority": "differential-replayed-caller",
   "credentials": {
     "AZURE_API_KEY": "obvious-offline-fixture-key",

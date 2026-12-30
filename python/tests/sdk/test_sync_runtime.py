@@ -14,6 +14,7 @@ from typing import TypeVar
 
 import httpx2
 import pytest
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex.sdk._streams import AsyncOwner
 from tokedex.sdk._sync import SyncRuntime, SyncStream, async_client_from_sync
@@ -200,10 +201,10 @@ def test_runtime_close_cancels_active_call_before_finalizer() -> None:
 
     with ThreadPoolExecutor() as executor:
         pending = executor.submit(runtime.run, operation())
-        assert entered.wait(2)
+        assert entered.wait(HANG_LIMIT_SECONDS)
         runtime.close(finalize())
         with pytest.raises(asyncio.CancelledError):
-            pending.result(timeout=2)
+            pending.result(timeout=HANG_LIMIT_SECONDS)
     assert closed == ["operation", "finalizer"]
 
 
@@ -225,11 +226,11 @@ def test_stream_close_cancels_stalled_next_from_another_thread() -> None:
     try:
         with ThreadPoolExecutor() as executor:
             pending = executor.submit(next, stream)
-            assert entered.wait(2)
+            assert entered.wait(HANG_LIMIT_SECONDS)
             closing = executor.submit(stream.close)
-            closing.result(timeout=2)
+            closing.result(timeout=HANG_LIMIT_SECONDS)
             with pytest.raises(asyncio.CancelledError):
-                pending.result(timeout=2)
+                pending.result(timeout=HANG_LIMIT_SECONDS)
         assert closed.is_set()
         assert list(stream) == []
     finally:
@@ -340,12 +341,12 @@ def test_concurrent_close_finalizes_once_and_discards_unused_finalizer() -> None
 
     with ThreadPoolExecutor() as executor:
         first = executor.submit(runtime.close, finalize("first"))
-        assert entered.wait(2)
+        assert entered.wait(HANG_LIMIT_SECONDS)
         unused = finalize("second")
         second = executor.submit(runtime.close, unused)
         release.set()
-        first.result(timeout=2)
-        second.result(timeout=2)
+        first.result(timeout=HANG_LIMIT_SECONDS)
+        second.result(timeout=HANG_LIMIT_SECONDS)
     assert finalized == ["first"]
     assert inspect.getcoroutinestate(unused) == inspect.CORO_CLOSED
 
@@ -395,16 +396,16 @@ def test_stream_creation_racing_owner_close_does_not_escape_ownership() -> None:
 
     def factory() -> AsyncIterator[int]:
         constructing.set()
-        assert release.wait(2)
+        assert release.wait(HANG_LIMIT_SECONDS)
         return Stream()
 
     with ThreadPoolExecutor() as executor:
         opening = executor.submit(runtime.open_stream, factory)
-        assert constructing.wait(2)
+        assert constructing.wait(HANG_LIMIT_SECONDS)
         closing = executor.submit(runtime.close)
         release.set()
-        stream = opening.result(timeout=2)
-        closing.result(timeout=2)
+        stream = opening.result(timeout=HANG_LIMIT_SECONDS)
+        closing.result(timeout=HANG_LIMIT_SECONDS)
     assert closed.is_set()
     assert list(stream) == []
 
@@ -483,7 +484,7 @@ def test_cancelled_body_read_drains_worker_before_closing_and_keeps_loop_alive()
             reading.set()
             entered.set()
             try:
-                assert release.wait(3)
+                assert release.wait(HANG_LIMIT_SECONDS)
             finally:
                 reading.clear()
             yield b"ready"
@@ -516,15 +517,15 @@ def test_cancelled_body_read_drains_worker_before_closing_and_keeps_loop_alive()
 
         with ThreadPoolExecutor() as executor:
             pending = executor.submit(runtime.run, read())
-            assert entered.wait(2)
+            assert entered.wait(HANG_LIMIT_SECONDS)
             assert runtime.run(asyncio.sleep(0, result="loop alive")) == "loop alive"
             runtime.run(cancel())
             shutting_down = executor.submit(runtime.close, adapter.aclose())
             assert not closed.is_set()
             release.set()
-            shutting_down.result(timeout=3)
+            shutting_down.result(timeout=HANG_LIMIT_SECONDS)
             with pytest.raises(asyncio.CancelledError):
-                pending.result(timeout=2)
+                pending.result(timeout=HANG_LIMIT_SECONDS)
         assert closed.is_set()
         assert not borrowed.is_closed
 
@@ -543,7 +544,7 @@ def test_cancelled_send_closes_response_created_after_cancellation() -> None:
 
     def upstream(request: httpx2.Request) -> httpx2.Response:
         entered.set()
-        assert release.wait(3)
+        assert release.wait(HANG_LIMIT_SECONDS)
         return httpx2.Response(200, stream=Body())
 
     runtime = _OwnedRuntime()
@@ -563,13 +564,13 @@ def test_cancelled_send_closes_response_created_after_cancellation() -> None:
 
         with ThreadPoolExecutor() as executor:
             pending = executor.submit(runtime.run, request())
-            assert entered.wait(2)
+            assert entered.wait(HANG_LIMIT_SECONDS)
             runtime.run(cancel())
             shutting_down = executor.submit(runtime.close, adapter.aclose())
             release.set()
-            shutting_down.result(timeout=3)
+            shutting_down.result(timeout=HANG_LIMIT_SECONDS)
             with pytest.raises(asyncio.CancelledError):
-                pending.result(timeout=2)
+                pending.result(timeout=HANG_LIMIT_SECONDS)
         assert closed.is_set()
         assert not borrowed.is_closed
 
@@ -586,7 +587,7 @@ def test_stream_close_drains_pending_borrowed_body_read_before_returning() -> No
             reading.set()
             entered.set()
             try:
-                assert release.wait(3)
+                assert release.wait(HANG_LIMIT_SECONDS)
             finally:
                 reading.clear()
             yield b"ready"
@@ -625,15 +626,15 @@ def test_stream_close_drains_pending_borrowed_body_read_before_returning() -> No
         stream = runtime.open_stream(chunks)
         with ThreadPoolExecutor() as executor:
             pending = executor.submit(next, stream)
-            assert entered.wait(2)
+            assert entered.wait(HANG_LIMIT_SECONDS)
             closing = executor.submit(stream.close)
-            assert cancelled.wait(2)
+            assert cancelled.wait(HANG_LIMIT_SECONDS)
             assert not closing.done()
             assert not closed.is_set()
             release.set()
-            closing.result(timeout=3)
+            closing.result(timeout=HANG_LIMIT_SECONDS)
             with pytest.raises(asyncio.CancelledError):
-                pending.result(timeout=2)
+                pending.result(timeout=HANG_LIMIT_SECONDS)
         assert closed.is_set()
         runtime.close(adapter.aclose())
         assert not borrowed.is_closed
@@ -651,7 +652,7 @@ def test_public_sync_router_accepts_external_cancel_token_and_closes_pending_res
     class Body(httpx2.SyncByteStream):
         def __iter__(self) -> Iterator[bytes]:
             entered.set()
-            assert release.wait(3)
+            assert release.wait(HANG_LIMIT_SECONDS)
             yield b'{"choices":[{"message":{"role":"assistant","content":"late"}}]}'
 
         def close(self) -> None:
@@ -673,11 +674,11 @@ def test_public_sync_router_accepts_external_cancel_token_and_closes_pending_res
                         cancel=token,
                     )
                 )
-                assert entered.wait(2)
+                assert entered.wait(HANG_LIMIT_SECONDS)
                 token.abort()
                 release.set()
                 with pytest.raises(NetworkError) as caught:
-                    pending.result(timeout=3)
+                    pending.result(timeout=HANG_LIMIT_SECONDS)
             assert caught.value.data.subkind == "Abort"
             assert closed.is_set()
         assert not client.is_closed
@@ -719,7 +720,9 @@ def test_public_sync_router_timeout_runs_while_borrowed_transport_blocks(
         def __iter__(self) -> Iterator[bytes]:
             assert loop is not None
             loop.call_soon_threadsafe(expire_while_reading)
-            assert release.wait(5), "the owned loop must remain live during blocking I/O"
+            assert release.wait(HANG_LIMIT_SECONDS), (
+                "the owned loop must remain live during blocking I/O"
+            )
             yield b'{"choices":[{"message":{"role":"assistant","content":"late"}}]}'
 
         def close(self) -> None:
@@ -739,6 +742,6 @@ def test_public_sync_router_timeout_runs_while_borrowed_transport_blocks(
                     timeout_ms=10_000,
                 )
             assert caught.value.data.subkind == "Timeout"
-            assert release.wait(5), "the borrowed body read must be released"
-            assert closed.wait(5), "the borrowed body must be closed"
+            assert release.wait(HANG_LIMIT_SECONDS), "the borrowed body read must be released"
+            assert closed.wait(HANG_LIMIT_SECONDS), "the borrowed body must be closed"
         assert not client.is_closed

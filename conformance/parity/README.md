@@ -86,7 +86,7 @@ host or model is covered without a new test:
 |---|---|
 | `parity-request-fields` | A field that asks for something reaches the provider, changes the answer, is reported or is refused. A field that asks for nothing changes nothing. |
 | `parity-provider-answers` | An undocumented provider answer gives the caller the answer or one error that blames the provider, every token count, and a report of what was lost or unusual. A value nobody has named never reaches a client of another API. |
-| `parity-every-deployment` | On every deployment, a reasoning effort arrives as asked or the caller is told, and an instruction means the same wherever the caller puts it. |
+| `parity-every-deployment` | On every deployment, a reasoning effort arrives as asked or the caller is told, an instruction means the same wherever the caller puts it, and best effort serves any conversation the ledger doesn't refuse, on a member of a Group as on the same member alone. |
 | `parity-group-members`, `parity-router-models` | A Group serves what any of its members serves alone, and a router what any of its models does. |
 | `parity-canonical-requests` | What an SDK sends, reports or refuses is the same in all three languages, for every field of their own request type (below). |
 | `parity-unreviewed-host` | A host with no reviewed facts never loses anything the caller asked for without saying so. |

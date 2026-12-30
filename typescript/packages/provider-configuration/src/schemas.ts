@@ -879,6 +879,7 @@ export const DegradationRuleSchema = z.strictObject({
       'operational.message-name',
       'operational.strict-tool-schema',
       'operational.unknown-field',
+      'operational.conversation-detail',
     ]),
     canonicalPath: z.string().min(1).max(512),
   }),

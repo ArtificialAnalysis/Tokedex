@@ -120,7 +120,8 @@
                         "id": "toolu_01QYtNJJu76UdWdBRTFZ4LnH",
                         "type": "function",
                         "function": {
-                          "name": "lookup"
+                          "name": "lookup",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -260,7 +261,8 @@
                         "id": "toolu_01DwZYjWcjsMr2PrsSexa25S",
                         "type": "function",
                         "function": {
-                          "name": "lookup"
+                          "name": "lookup",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -501,6 +503,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "lookup"
                   },
                   "id": "toolu_01QYtNJJu76UdWdBRTFZ4LnH",
@@ -629,6 +632,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "lookup"
                   },
                   "id": "toolu_01DwZYjWcjsMr2PrsSexa25S",

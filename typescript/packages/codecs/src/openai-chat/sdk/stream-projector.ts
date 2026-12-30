@@ -10,10 +10,19 @@ import {
 } from '@tokedex/core/ir';
 import type { ChatDelta, Usage, ResponseLogprobs } from '@tokedex/core';
 import { leaveOutEvent } from '../../shared/unknown-event.js';
+import { isObject } from '../../shared/wire.js';
 import { chatProjectionIssues, itemProjectionIssues, contentPartProjectionIssues, hasExtensions } from './projection-issues.js';
 import { encodeProjectedChatResponse, finishReason, legacyUsage } from './encode-response.js';
 import { chatLogprobsFromTokens, chatLogprobs } from './logprobs.js';
 import { sameReplayState, signatureFor } from './assistant-replay.js';
+
+function completeArgumentObject(text: string): boolean {
+  try {
+    return isObject(JSON.parse(text));
+  } catch {
+    return false;
+  }
+}
 
 function terminalDelta(response: CanonicalResponse, strict = true): ChatDelta {
   const issues = chatProjectionIssues(response);
@@ -66,12 +75,7 @@ function createChatStreamProjector(replayable: boolean, publicWire: boolean) {
     /** Text parts whose token logprobs have been sent. */
     readonly logprobs: Set<number>;
     toolArguments: boolean;
-    /**
-     * Some providers include the complete function arguments on the item
-     * frame and then repeat that same value in the first arguments delta.
-     * Keep this one-shot marker so Chat does not publish the bytes twice,
-     * while still forwarding every genuinely subsequent delta.
-     */
+    /** The part of the opening arguments a provider may still repeat in deltas. */
     itemArgumentsReplayPending?: string;
     replayState?: ProviderReplayState;
     replayEvent: boolean;
@@ -317,9 +321,7 @@ function createChatStreamProjector(replayable: boolean, publicWire: boolean) {
                   index,
                   id: event.item.callId,
                   name: event.item.name,
-                  ...(event.item.arguments !== ""
-                    ? { argumentsChunk: event.item.arguments }
-                    : {}),
+                  argumentsChunk: event.item.arguments,
                   ...(signature !== undefined ? { signature } : {}),
                 },
               },
@@ -696,13 +698,20 @@ function createChatStreamProjector(replayable: boolean, publicWire: boolean) {
               "$.stream.delta",
               "missing function arguments delta",
             );
-          const replay = state.itemArgumentsReplayPending;
-          delete state.itemArgumentsReplayPending;
-          if (replay !== undefined && delta === replay) {
-            deltas = [];
-            break;
+          if (delta !== "") {
+            const replay = state.itemArgumentsReplayPending;
+            delete state.itemArgumentsReplayPending;
+            // A complete object may be replayed over several deltas. After a
+            // partial opening, a common prefix like "{" can start a nested object.
+            if (replay !== undefined && replay.startsWith(delta) &&
+              (delta === replay || replay !== state.item.arguments || completeArgumentObject(replay))) {
+              if (delta.length < replay.length)
+                state.itemArgumentsReplayPending = replay.slice(delta.length);
+              deltas = [];
+              break;
+            }
+            state.toolArguments = true;
           }
-          state.toolArguments = true;
           deltas = [{ toolCallDelta: { index, argumentsChunk: delta } }];
           break;
         }

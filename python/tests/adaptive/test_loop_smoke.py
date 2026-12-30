@@ -5,6 +5,8 @@ import os
 import subprocess
 import sys
 
+from tests.hang_limit import HANG_LIMIT_SECONDS
+
 from tokedex.adaptive.loop_detect import LoopDetector
 
 
@@ -22,7 +24,7 @@ def test_loop_state_is_stable_across_hash_seeds_and_still_escalates() -> None:
             [sys.executable, "-c", script],
             env=environment,
             text=True,
-            timeout=10,
+            timeout=HANG_LIMIT_SECONDS,
         ).strip()
 
     seed_one = run("1")

@@ -2,8 +2,8 @@ import { carrySearches } from '../continuation/search-replay.js';
 import type { ReasoningEffort } from '@tokedex/core';
 import type { reasoningSettings } from './reasoning-report.js';
 import type { CanonicalResponseRequest, FidelityDegradation } from '@tokedex/core/ir';
-import type { CompiledGroupOperation } from '@tokedex/provider-configuration';
 import type { CompiledPublicGroup } from '../groups/approved-groups.js';
+import type { SliceView } from './slice-view.js';
 
 /** Requests carrying the effort their ModelGroup ranking chose, in place of the request's own or its absence. */
 export const EFFORT_SELECTED_BY_ROUTER = new WeakMap<object, ReasoningEffort>();
@@ -26,13 +26,14 @@ export const REQUESTED_REASONING = new WeakMap<object, ReturnType<typeof reasoni
 
 export const REASONING_CONTROL_ORIGIN = new WeakMap<object, 'client' | 'group-default'>();
 
-/** The slice a request was prepared for and the request it was prepared from, where its Group has several. */
+/** The view of a slice a request was prepared for and the request it was prepared from, where its Group's members may need another. */
 export const SLICE_SOURCES = new WeakMap<object, {
   readonly group: CompiledPublicGroup;
-  readonly slice: CompiledGroupOperation;
+  readonly view: SliceView;
+  readonly needs: ReadonlySet<string>;
   readonly request: CanonicalResponseRequest;
-  /** Kept, so a member's preserved request has one capability from admission to dispatch. */
-  readonly prepared: Map<CompiledGroupOperation, CanonicalResponseRequest>;
+  /** By view. Kept, so a member's preserved request has one capability from admission to dispatch. */
+  readonly prepared: Map<string, CanonicalResponseRequest>;
 }>();
 
 // Custody restores history into a new request object, which is still the

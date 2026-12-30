@@ -121,12 +121,17 @@ class CustomToolStreamProjection:
         return ""
 
 
-def xai_custom_tool_names(request: Json) -> set[str]:
+def custom_tool_names(request: Json) -> set[str]:
     return {tool["name"] for tool in array_value(request.get("tools")) if tool["type"] == "custom"}
 
 
-def prepare_xai_custom_tools(request: Json) -> Json:
-    """xAI carries a custom tool as one function whose argument is a string."""
+def sends_custom_tools_as_functions(dialect: str, provider: str) -> bool:
+    """Whether a direct client sends a custom tool as a function and restores its calls."""
+    return dialect == "anthropic.messages" or provider == "xai"
+
+
+def custom_tools_as_functions(request: Json) -> Json:
+    """Each custom tool as one function whose argument is a string, for a provider without them."""
     result = copy.deepcopy(request)
     for tool in array_value(result.get("tools")):
         if tool["type"] != "custom":
@@ -148,8 +153,9 @@ def prepare_xai_custom_tools(request: Json) -> Json:
                 "additionalProperties": False,
             },
         }
-        if tool.get("description") is not None:
-            converted["description"] = tool["description"]
+        for field in ("description", "promptCacheBreakpoint"):
+            if tool.get(field) is not None:
+                converted[field] = tool[field]
         tool.clear()
         tool.update(converted)
     choice = result.get("toolChoice")
@@ -167,7 +173,7 @@ def prepare_xai_custom_tools(request: Json) -> Json:
     return result
 
 
-class XaiCustomToolStreamProjection:
+class WholeCustomToolStreamProjection:
     """Publish complete custom input only after its function carrier validates."""
 
     def __init__(self, names: set[str]) -> None:

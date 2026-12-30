@@ -23,7 +23,7 @@ function customToolProjectionFeature(): string | undefined {
   return typeof rule === 'object' ? rule.semanticFeatureId : undefined;
 }
 
-export function customToolApproximated(slice: CompiledGroupOperation): boolean {
+export function customToolApproximated(slice: Pick<CompiledGroupOperation, 'fidelityAdmission'>): boolean {
   const semanticFeatureId = customToolProjectionFeature();
   return semanticFeatureId !== undefined && toolProjectionDecision(slice, semanticFeatureId) !== undefined;
 }
@@ -46,7 +46,7 @@ function declaresToolProjection(slice: CompiledGroupOperation): boolean {
   return slice.fidelityAdmission.degradationDecisions.some((decision) => decision.when.canonicalPath === TOOL_PROJECTION_PATH);
 }
 
-export function toolProjectionDecision(slice: CompiledGroupOperation, semanticFeatureId: string) {
+export function toolProjectionDecision(slice: Pick<CompiledGroupOperation, 'fidelityAdmission'>, semanticFeatureId: string) {
   return slice.fidelityAdmission.degradationDecisions.find((decision) => (
     decision.when.canonicalPath === TOOL_PROJECTION_PATH && decision.when.semanticFeatureId === semanticFeatureId
   ));

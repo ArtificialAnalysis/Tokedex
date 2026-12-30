@@ -3,6 +3,7 @@ import {
   assertCanonicalResponseRequest,
   FidelityError,
   type FidelityDegradation,
+  type InputItem,
 } from '@tokedex/core/ir';
 import { type CompiledPublicGroup, type CompiledGroupMember, deepFreeze, sameJson, approvalOf } from '../groups/approved-groups.js';
 import {
@@ -31,9 +32,11 @@ import { compiledAnthropicFallbackIntent, usesBasicMessagesSearch } from '@toked
 import { reasoningSettings } from './reasoning-report.js';
 import { type MemberRefusal } from './candidate-refusals.js';
 import { searchDecision, admittedDegradation } from './hosted-search.js';
-import { assertProviderContinuationMetadata, assertRoundtripToolControls, hasReasoningControl } from './request-state.js';
-import { dropForeignReasoningState, adoptCarriedReasoning, withoutCarriedOrigins, gateCarriedReasoning, chatMemberKeepsEcho } from './replay-state.js';
+import { assertProviderContinuationMetadata, assertRoundtripToolControls, customRoundtripHistoryPath, hasReasoningControl } from './request-state.js';
+import { admittedCapabilities, dropForeignReasoningState, adoptCarriedReasoning, withoutCarriedOrigins, gateCarriedReasoning, chatMemberKeepsEcho } from './replay-state.js';
 import { projectUnsupportedToolFamilies } from './tool-projection.js';
+import { memberView, viewMembers, type SliceView } from './slice-view.js';
+import { hasHistoryTakenAsText, historyTakenAsText, withoutUnreadCacheControls } from './carried-history.js';
 import { degradationRefusal } from './fidelity-decisions.js';
 import {
   dropUnboundControls,
@@ -49,19 +52,37 @@ type RefusalOf = (refusals: readonly MemberRefusal[]) => unknown;
 
 const firstRefusal: RefusalOf = ([first]) => first?.error;
 
-/** The prepared request as `member`'s own slice admits it. */
+/**
+ * The prepared input with the signed state the engine put back on its tool
+ * calls after `request` was prepared, for members on the same API that take it.
+ */
+function withRestoredCalls(group: CompiledPublicGroup, source: SliceView, view: SliceView, prepared: CanonicalResponseRequest, request: CanonicalResponseRequest): CanonicalResponseRequest['input'] {
+  if (view.slice.providerDialectId !== source.slice.providerDialectId || !admittedCapabilities(group, view.slice).has('continuation.signed-tool-state')
+    || !Array.isArray(prepared.input) || !Array.isArray(request.input)) return prepared.input;
+  const restored = new Map((request.input as readonly InputItem[]).flatMap((item) => (item.type === 'function_call' && item.providerState !== undefined
+    ? [[item.callId, { arguments: item.arguments, providerState: item.providerState }] as const] : [])));
+  return restored.size === 0 ? prepared.input : (prepared.input as readonly InputItem[]).map((item) => (
+    item.type === 'function_call' && item.providerState === undefined ? { ...item, ...restored.get(item.callId) } : item));
+}
+
+/** The prepared request as `member`'s own slice admits it, with what of the conversation the member takes. */
 export function memberRequest(group: CompiledPublicGroup, member: CompiledGroupMember, request: CanonicalResponseRequest): CanonicalResponseRequest {
   const source = SLICE_SOURCES.get(request);
+  if (source === undefined) return request;
   const { providerDialectId } = memberSlice(group.group, member.binding.deployment);
-  if (source === undefined || source.slice.providerDialectId === providerDialectId) return request;
   // A fallback Group serves the same wires as the Group the request was prepared for.
   const slice = source.group.group.operations.find((candidate) => candidate.providerDialectId === providerDialectId);
-  if (slice === undefined) throw new CompiledGroupError(`Group ${source.group.group.groupId} has no ${providerDialectId} wire slice`);
-  const prepared = source.prepared.get(slice) ?? preparedForSlice(source.group, slice, source.request);
-  source.prepared.set(slice, prepared);
+  if (slice === undefined) {
+    if (source.group.group.operations.length === 1) return request;
+    throw new CompiledGroupError(`Group ${source.group.group.groupId} has no ${providerDialectId} wire slice`);
+  }
+  const view = memberView(source.group, slice, source.needs, member, group);
+  if (view.key === source.view.key) return request;
+  const prepared = source.prepared.get(view.key) ?? preparedForView(source.group, view, source.needs, source.request);
+  source.prepared.set(view.key, prepared);
   const effort = EFFORT_SELECTED_BY_ROUTER.get(request);
   const own = carryRequestAdmission(prepared, {
-    ...prepared, model: request.model, ...(request.stream === undefined ? {} : { stream: request.stream }),
+    ...prepared, input: withRestoredCalls(source.group, source.view, view, prepared, request), model: request.model, ...(request.stream === undefined ? {} : { stream: request.stream }),
     ...(effort === undefined ? {} : { reasoning: { ...prepared.reasoning, effort } }),
   });
   if (effort !== undefined) {
@@ -72,7 +93,8 @@ export function memberRequest(group: CompiledPublicGroup, member: CompiledGroupM
   return own;
 }
 
-export function preparedForSlice(group: CompiledPublicGroup, slice: CompiledGroupOperation, request: CanonicalResponseRequest, refusalOf: RefusalOf = firstRefusal): CanonicalResponseRequest {
+export function preparedForView(group: CompiledPublicGroup, view: SliceView, needs: ReadonlySet<string>, request: CanonicalResponseRequest, refusalOf: RefusalOf = firstRefusal): CanonicalResponseRequest {
+  const { slice } = view;
   const adopted = adoptCarriedReasoning(group, slice, request);
   const asserted = carryRequestAdmission(request, assertedRequest(group, slice, adopted.request));
   if (!REASONING_CONTROL_ORIGIN.has(asserted) && hasReasoningControl(request)) REASONING_CONTROL_ORIGIN.set(asserted, 'client');
@@ -88,9 +110,9 @@ export function preparedForSlice(group: CompiledPublicGroup, slice: CompiledGrou
   };
   // The Messages codec must verify its original envelope before projecting
   // a hosted declaration or result, even for a Messages-speaking provider.
-  const searchEnvelope = group.group.clientDialectId === 'anthropic.messages' && searchDecision(group, slice, asserted) !== undefined
-    && (asserted.tools?.some((tool) => tool.type === 'web_search')
-      || (Array.isArray(asserted.input) && asserted.input.some((item) => item.type === 'web_search_call')));
+  const searchEnvelope = group.group.clientDialectId === 'anthropic.messages' && (hasHistoryTakenAsText(group, slice, asserted)
+    || (searchDecision(group, slice, asserted) !== undefined && (asserted.tools?.some((tool) => tool.type === 'web_search')
+      || (Array.isArray(asserted.input) && asserted.input.some((item) => item.type === 'web_search_call')))));
   // Native server-side fallback requires the original Messages envelope.
   // Translating search would discard its target list or its credit token.
   if (searchEnvelope && compiledAnthropicFallbackIntent(asserted, {
@@ -107,18 +129,23 @@ export function preparedForSlice(group: CompiledPublicGroup, slice: CompiledGrou
   }
   carrySearches(asserted, source);
   const projectedTools = projectUnsupportedToolFamilies(group, slice, source, searchEnvelope && usesBasicMessagesSearch(asserted));
-  const carried = gateCarriedReasoning(group, slice, projectedTools.request);
+  const uncached = withoutUnreadCacheControls(group, slice, projectedTools.request);
+  const history = historyTakenAsText(group, slice, uncached.request);
+  const carried = gateCarriedReasoning(group, slice, history.request);
   const dropped = dropForeignReasoningState(group, slice, carried.request);
   const projectedReasoning = { request: dropped.request, degradations: [...adopted.degradations, ...carried.degradations, ...dropped.degradations] };
   const admitted = carryRequestAdmission(asserted, projectedReasoning.request);
-  if (projectedTools.degradations.length > 0) PROJECTION_DEGRADATIONS.set(admitted, projectedTools.degradations);
+  // A past custom call sent as text was never sent as a function.
+  const projections = customRoundtripHistoryPath(history.request) !== undefined ? projectedTools.degradations
+    : projectedTools.degradations.filter(({ path }) => path !== customRoundtripHistoryPath(source));
+  if (projections.length > 0) PROJECTION_DEGRADATIONS.set(admitted, projections);
   assertProviderContinuationMetadata(admitted);
   let behavior: RequestBehaviorAdmission;
   try {
     assertRoundtripToolControls(group, slice, admitted);
     // This has to precede projection preparation and route construction: a
     // Group may deliberately narrow a provider's broader behavior/domain.
-    behavior = publicRequestBehavior(group, slice, admitted, refusalOf);
+    behavior = publicRequestBehavior(group, slice, viewMembers(group, view, needs), admitted, refusalOf);
   } catch (error) {
     throw callerToolPosition(error, request, admitted);
   }
@@ -132,7 +159,9 @@ export function preparedForSlice(group: CompiledPublicGroup, slice: CompiledGrou
   // perform it and own its disclosure. A Group union is not that member.
   const pinned = translatedStateless(group, slice, withoutCarriedOrigins(withoutManualMode(slice, withoutUnbound.request)));
   const declared = [
-    ...projectedTools.degradations,
+    ...projections,
+    ...uncached.degradations,
+    ...history.degradations,
     ...projectedReasoning.degradations,
     ...withoutUnbound.degradations,
     ...('degradations' in result ? result.degradations : []),
@@ -175,11 +204,12 @@ export function preparedForSlice(group: CompiledPublicGroup, slice: CompiledGrou
   return prepared;
 }
 
-export function publicRequestBehavior(group: CompiledPublicGroup, slice: CompiledGroupOperation, request: CanonicalResponseRequest, refusalOf: RefusalOf): RequestBehaviorAdmission {
+export function publicRequestBehavior(group: CompiledPublicGroup, slice: CompiledGroupOperation, members: readonly CompiledGroupMember[], request: CanonicalResponseRequest, refusalOf: RefusalOf): RequestBehaviorAdmission {
+  // Only a fallback Group's member takes this view: it makes its own changes.
+  if (members.length === 0) return { dropped: [], approximated: [] };
   const approved = approvalOf(group);
   const admissions: RequestBehaviorAdmission[] = [];
   const refusals: MemberRefusal[] = [];
-  const members = approved.members.filter((member) => memberSlice(group.group, member.binding.deployment) === slice);
   for (const member of members) {
     const operation = member.binding.deployment.operations.find((candidate) => candidate.operationId === slice.operationId);
     if (operation === undefined) throw new CompiledGroupError('admitted member operation is missing');

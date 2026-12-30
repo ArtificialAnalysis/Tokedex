@@ -37,16 +37,16 @@
         }
       },
       "response": {
-        "status": 422,
+        "status": 502,
         "headers": {
           "content-type": "application/json"
         },
         "body": {
           "type": "error",
           "error": {
-            "code": "unsupported",
-            "type": "invalid_request_error",
-            "message": "response cannot be represented without losing required state"
+            "code": "invalid_upstream_response",
+            "type": "api_error",
+            "message": "upstream returned an invalid response"
           }
         }
       }
@@ -94,11 +94,11 @@
   ],
   "outcome": {
     "accepted": false,
-    "status": 422,
+    "status": 502,
     "error": {
-      "code": "unsupported",
-      "type": "invalid_request_error",
-      "message": "response cannot be represented without losing required state"
+      "code": "invalid_upstream_response",
+      "type": "api_error",
+      "message": "upstream returned an invalid response"
     }
   },
   "caseDigest": "275e3b78ab849d94c170d7c66ed985cdff263f968040843290fd4be339ccf42b"

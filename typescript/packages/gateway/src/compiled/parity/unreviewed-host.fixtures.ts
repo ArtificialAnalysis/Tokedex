@@ -74,6 +74,7 @@ export const SERVED_WITHOUT_FACTS: Readonly<Record<string, readonly string[]>> =
     "input with a message's unknown field",
     "input with a part's unknown field",
     "input with an assistant's refusal",
+    "input with a summary of the router's own reasoning",
     "input with reasoning's unknown field",
     'instructions="Be brief."',
     'instructions with a system message',
@@ -106,6 +107,7 @@ export const SERVED_WITHOUT_FACTS: Readonly<Record<string, readonly string[]>> =
     'moderation={"mode":"strict"}',
     'fixture_fieldName="kept"',
     'text.fixture_fieldName="kept"',
+    'reasoning.fixture_fieldName="kept"',
     'prompt_cache_options.fixture_fieldName="kept"',
   ],
   'anthropic.messages on responses': [
@@ -186,6 +188,7 @@ export const SERVED_WITHOUT_FACTS: Readonly<Record<string, readonly string[]>> =
   'openai.responses on google': [
     'input with a system message',
     'input with a developer message',
+    'input with reasoning in a message',
     'instructions="Be brief."',
     'instructions with a system message',
     'instructions with a developer message',
@@ -205,6 +208,7 @@ export const SERVED_WITHOUT_FACTS: Readonly<Record<string, readonly string[]>> =
   ],
   'google.generate-content on gemini': [
     'contents with an earlier answer',
+    'contents with code Gemini ran and a search it made',
     'systemInstruction={"parts":[{"text":"Be brief."}]}',
     'systemInstruction={"role":"user","parts":[{"text":"Be brief."}]}',
     'generationConfig.temperature=0.5',

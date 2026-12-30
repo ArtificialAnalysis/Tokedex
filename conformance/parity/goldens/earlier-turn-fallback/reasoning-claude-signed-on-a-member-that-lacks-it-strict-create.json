@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "earlier-turn-fallback/reasoning-claude-signed-on-a-member-that-lacks-it-strict-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "togetherai",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash-1214-fast",
+          "input": [
+            {
+              "role": "user",
+              "content": "Think."
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_first",
+              "summary": [
+                {
+                  "type": "summary_text",
+                  "text": "A first thought."
+                }
+              ],
+              "encrypted_content": "tokedex.anthropic-thinking.v1:U0lHTkVEQllUSEVGSVJTVA=="
+            },
+            {
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "Thought."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_not_served",
+            "message": "None of the requested providers (togetherai) can serve this request. Providers that can serve it here: baseten.",
+            "type": "invalid_request_error",
+            "param": "x-tokedex-provider",
+            "providers": [
+              "baseten"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "message": "None of the requested providers (togetherai) can serve this request. Providers that can serve it here: baseten.",
+      "type": "invalid_request_error",
+      "param": "x-tokedex-provider",
+      "providers": [
+        "baseten"
+      ]
+    }
+  },
+  "caseDigest": "cc9a3307e65a71be86914ba0645060971277557592af04f9f45f743f2f9bffc2"
+}
