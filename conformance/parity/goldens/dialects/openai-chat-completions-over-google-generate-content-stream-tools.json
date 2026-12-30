@@ -91,7 +91,8 @@
                         "id": "$identity-1",
                         "type": "function",
                         "function": {
-                          "name": "lookup"
+                          "name": "lookup",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -236,6 +237,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "lookup"
                   },
                   "id": "$identity-1",

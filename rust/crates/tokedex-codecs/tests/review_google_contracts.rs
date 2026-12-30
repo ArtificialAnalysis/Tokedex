@@ -358,3 +358,87 @@ async fn empty_text_signature_carriers_keep_their_own_replay_part() {
         );
     }
 }
+
+/// What Gemini's own tools add, and the media it makes, whole and streamed: a Gemini caller gets
+/// the Parts as they came, and a tool's Parts go back in the next turn.
+#[tokio::test]
+async fn geminis_own_tool_parts_and_media_reach_a_gemini_caller_and_tool_parts_go_back() {
+    let tools = [
+        json!([
+            {"executableCode":{"language":"PYTHON","code":"print(1)"},"thoughtSignature":"c2ln"},
+            {"codeExecutionResult":{"outcome":"OUTCOME_OK","output":"1"}},
+            {"text":"It printed 1."},
+        ]),
+        json!([
+            {"toolCall":{"toolType":"URL_CONTEXT","id":"tool_1","args":{"urls":["https://example.com"]}}},
+            {"toolResponse":{"toolType":"URL_CONTEXT","id":"tool_1","response":{"status":"ok"}}},
+            {"text":"It says hello."},
+        ]),
+    ];
+    let media = json!([
+        {"text":"Here."},
+        {"inlineData":{"mimeType":"image/png","data":"AQID"}},
+    ]);
+    for (parts, back) in tools
+        .into_iter()
+        .map(|parts| (parts, true))
+        .chain([(media, false)])
+    {
+        let (client, requests) = client(vec![packet(parts.clone())]);
+        let buffered = client
+            .respond(request(), RequestContext::default())
+            .await
+            .unwrap();
+        let public = tokedex_codecs::public_wire::encode_gemini_invocation(&buffered).unwrap();
+        assert_eq!(public["candidates"][0]["content"]["parts"], parts);
+
+        let (events, result) = streamed(&client).await.unwrap();
+        let mut projector = tokedex_codecs::public_wire::GeminiInvocationProjector::default();
+        let mut sent = Vec::new();
+        for event in events {
+            let event: ModelStreamEvent = serde_json::from_value(event).unwrap();
+            for chunk in projector.project(&event).unwrap() {
+                let parts = &chunk["candidates"][0]["content"]["parts"];
+                sent.extend(parts.as_array().cloned().unwrap_or_default());
+            }
+        }
+        sent.retain(|part| part["text"] != "");
+        assert_eq!(json!(sent), parts);
+
+        if !back {
+            continue;
+        }
+        for responses in [&buffered.responses, &result.responses] {
+            let output = serde_json::to_value(&responses[0]).unwrap()["output"].clone();
+            let replay = CanonicalResponseRequest::from_value(
+                json!({"model":"fixture-model","input":output,"fidelity":"strict"}),
+            )
+            .unwrap();
+            client
+                .respond(replay, RequestContext::default())
+                .await
+                .unwrap();
+            assert_eq!(
+                requests.lock().unwrap().last().unwrap()["contents"],
+                json!([{"role":"model","parts":parts}])
+            );
+        }
+        // The same Parts a Gemini caller sends back itself.
+        let body = json!({"contents":[{"role":"user","parts":[{"text":"Go."}]},{"role":"model","parts":parts}]});
+        let decoded = tokedex_codecs::public_wire::decode_gemini_request(
+            &body,
+            "fixture-model",
+            false,
+            "google.generate-content.request.v2",
+        )
+        .unwrap();
+        client
+            .respond(decoded, RequestContext::default())
+            .await
+            .unwrap();
+        assert_eq!(
+            requests.lock().unwrap().last().unwrap()["contents"],
+            body["contents"]
+        );
+    }
+}

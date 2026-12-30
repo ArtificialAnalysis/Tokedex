@@ -28,6 +28,9 @@ pub struct CohereOptions {
     pub transport: Option<Arc<dyn tokedex_core::transport::HttpTransport>>,
     /// Attach the verbatim provider body as `ChatResponse.raw`.
     pub keep_raw: bool,
+    /// The input kinds a model the catalogue does not review accepts. Absent, a request carrying
+    /// image input to an unreviewed model is refused before dispatch.
+    pub input_modalities: Option<Vec<tokedex_core::types::InputModality>>,
 }
 
 fn config(message: String) -> RouterError {
@@ -111,6 +114,13 @@ pub fn cohere(opts: CohereOptions) -> Result<CohereProvider, RouterError> {
         stream_usage_option: false,
         redact_decoded: Some(codec::redact_decoded),
     };
+    tokedex_codecs::input_admission::bind(
+        &mut canonical,
+        PROVIDER_NAME,
+        codec::COHERE,
+        opts.input_modalities.as_deref(),
+        true,
+    )?;
     canonical.bind_transport_policy(opts.authorize.clone(), None, None, false);
     Ok(CohereProvider {
         inner: Arc::new(Inner {

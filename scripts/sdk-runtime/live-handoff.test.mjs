@@ -1,8 +1,9 @@
 // Replays the live suite's handoffs whose Messages hosts share signed thinking
 // under a Tokedex label, on every SDK and the gateway. Each turn is pinned to
-// the next host of one model, so each host must accept thinking that a provider
-// outside the turn's own pin issued. live-cell.test.mjs covers Claude's
-// handoffs, whose signatures travel without a label.
+// the next host of one model, so each host is sent thinking that a provider
+// outside the turn's own pin issued, or is served without it where its bindings
+// don't admit it. live-cell.test.mjs covers Claude's handoffs, whose signatures
+// travel without a label.
 import assert from 'node:assert/strict';
 import { afterAll, test } from 'vitest';
 import { agenticCells, fixtureCredentials, pinnedQualificationAuthority, qualificationAuthority } from './authority.mjs';
@@ -20,10 +21,13 @@ const labelled = agenticCells(authority, cells).filter((cell) => cell.scenario =
 const shared = labelled.filter((cell) => cell.hops.every(admitsSignedThinking));
 const limited = labelled.filter((cell) => !cell.hops.every(admitsSignedThinking));
 
-const replay = (cell, surface, recorded) => {
+// `inspect` may corrupt what the caller and the harness see of a turn.
+const replay = (cell, surface, recorded, inspect = () => {}) => {
+  const observed = (call) => async (...args) => { const output = await call(...args); inspect(output); return output; };
   const [job] = liveJobs([cell], { surfaces: [surface] });
   return runLiveCell(job, { authority: pinnedQualificationAuthority(authority, cell), credentials, environment: process.env,
-    timeoutMs: 60_000, maxOutputTokens: 2048, retryDelayMs: 0, consume, consumeGateway, recorded });
+    timeoutMs: 60_000, maxOutputTokens: 2048, retryDelayMs: 0,
+    consume: observed(consume), consumeGateway: observed(consumeGateway), recorded });
 };
 
 afterAll(closeConsumers);
@@ -40,17 +44,26 @@ for (const surface of SURFACES) {
   });
 
   test(`${surface} sends a host that does not admit signed thinking only an unsigned handoff`, async () => {
+    assert.ok(limited.length > 0, 'a labelled handoff with a host that does not admit signed thinking');
     for (const cell of limited) {
-      const unsigned = await replay(cell, surface, () => agentFixtures(cell));
+      // A pass means every earlier signature was left out and the caller was told.
+      const signed = await replay(cell, surface, () => agentFixtures(cell));
+      assert.equal(signed.disposition, 'passed', `${cell.key}: ${describeOutcome(signed)}`);
+      assert.equal(signed.attempts[0].turns, cell.hops.length);
+      const unsigned = await replay(cell, surface, () => agentFixtures(cell).map(({ json }) => ({ json: { ...json,
+        content: json.content.map((block) => block.type === 'thinking' ? { ...block, signature: '' } : block) } })));
       assert.equal(unsigned.disposition, 'passed', `${cell.key}: ${describeOutcome(unsigned)}`);
       assert.ok(unsigned.attempts[0].unsignedHandoffs.every((handoff) => handoff.unsignedThinking));
-      const signed = await replay(cell, surface, () => agentFixtures(cell).map(({ json }, turn) => ({ json: { ...json,
-        content: json.content.map((block) => block.type === 'thinking' ? { ...block, signature: `fixture-signature-${turn}` } : block) } })));
-      assert.equal(signed.disposition, 'sdk-failure', `${cell.key}: ${describeOutcome(signed)}`);
-      const refusing = cell.hops.findIndex((hop) => !admitsSignedThinking(hop));
-      const last = signed.attempts.at(-1);
-      assert.equal(last.deploymentId, cell.hops[refusing].deploymentId);
-      assert.equal(last.requests.length, refusing, 'the refused turn reaches no provider');
+      const unsignedHop = cell.hops.findIndex((hop) => !admitsSignedThinking(hop));
+      const earlierTurns = ({ requests }) => requests.at(-1).body.messages.filter(({ role }) => role === 'assistant');
+      for (const [corrupt, message] of [
+        [(output) => { for (const report of [output.fidelityReport, ...output.decisions ?? []]) if (report) report.degradations = []; }, /must be told that the host was sent/u],
+        [(output) => { earlierTurns(output)[0].content.unshift({ type: 'thinking', thinking: 'Kept.', signature: 'kept' }); }, /must leave out signed thinking/u],
+      ]) {
+        const failed = await replay(cell, surface, () => agentFixtures(cell), (output) => { if (earlierTurns(output).length === unsignedHop) corrupt(output); });
+        assert.equal(failed.disposition, 'qualification-failure', `${cell.key}: ${describeOutcome(failed)}`);
+        assert.match(failed.error.message, message);
+      }
     }
   });
 }

@@ -39,6 +39,10 @@
       "types": "./dist/shared/answer-report.d.ts",
       "import": "./dist/shared/answer-report.js"
     },
+    "./internal/conversation-details": {
+      "types": "./dist/shared/conversation-details.d.ts",
+      "import": "./dist/shared/conversation-details.js"
+    },
     "./internal/public-wire": {
       "types": "./dist/shared/public-wire.d.ts",
       "import": "./dist/shared/public-wire.js"

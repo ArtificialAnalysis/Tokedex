@@ -345,6 +345,19 @@ async fn execute(
             observed.lock().expect("decisions").push(json!(decision))
         }));
     }
+    if defaults["observeAnswer"] == true {
+        let answer = evidence.answer_losses.clone();
+        options.on_response_projection_report = Some(Arc::new(move |report| {
+            let mut losses = answer.lock().expect("answer losses");
+            for loss in report.degradations {
+                if loss.code.starts_with("provider.degradation.answer.") {
+                    losses.push(
+                        json!({"code": loss.code, "action": loss.action, "target": loss.target}),
+                    );
+                }
+            }
+        }));
+    }
     Ok(match call["operation"].as_str().unwrap_or("models") {
         "models" => {
             let mut seen = std::collections::BTreeSet::new();

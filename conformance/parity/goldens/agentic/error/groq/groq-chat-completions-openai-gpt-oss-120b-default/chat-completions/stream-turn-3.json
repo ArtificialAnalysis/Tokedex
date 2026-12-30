@@ -196,7 +196,8 @@
                         "id": "fc_adcb09d3-b72c-4fc9-8e3c-0460bcf8f3e7",
                         "type": "function",
                         "function": {
-                          "name": "lookup"
+                          "name": "lookup",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -444,6 +445,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "lookup"
                   },
                   "id": "fc_adcb09d3-b72c-4fc9-8e3c-0460bcf8f3e7",

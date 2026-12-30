@@ -81,6 +81,24 @@ def _encode(dialect: str, provider: str | None = None, **fields: Any) -> Json:
     return encode_request(request, deployment, load_provider_facts(), fidelity="best_effort")
 
 
+def _strict_paths(dialect: str, provider: str | None = None, **fields: Any) -> set[str]:
+    """What strict refuses."""
+    report = _analyze(dialect, "strict", provider, **fields)
+    assert report["decision"] is None
+    return {i["path"] for i in report["issues"] if i["fidelity"] == "unsupported"}
+
+
+def _left_out(dialect: str, provider: str | None = None, **fields: Any) -> list[str]:
+    """Where best effort says it left something of the conversation out, once it is sent."""
+    _encode(dialect, provider, **fields)
+    report = _analyze(dialect, "best_effort", provider, **fields)
+    return next(
+        loss["relatedPaths"]
+        for loss in report["decision"]["degradations"]
+        if loss["feature"] == "conversation detail"
+    )
+
+
 def _refused_paths(dialect: str, provider: str | None = None, **fields: Any) -> set[str]:
     """What the analysis refuses, after checking that every policy and the encoder agree."""
     found: list[set[str]] = []
@@ -167,7 +185,7 @@ def test_a_control_that_asks_for_what_happens_anyway_is_served(dialect: str, fie
             "$.providerOptions.openai.prediction",
         ),
         ({"anthropic": {"container": "fixture"}}, "$.providerOptions.anthropic"),
-        ({"google": {}}, "$.providerOptions.google"),
+        ({"google": {"cachedContent": "fixture"}}, "$.providerOptions.google"),
         ({"other": {"elsewhere": {"flag": True}}}, "$.providerOptions.other"),
         ({"other": {"xai": {"flag": True}}}, "$.providerOptions.other"),
     ],
@@ -201,17 +219,17 @@ def test_options_for_another_provider_are_refused(dialect: str, options: Json, p
     ids=["chat", "messages", "gemini", "xai"],
 )
 @pytest.mark.parametrize("detail", ["low", "high"])
-def test_a_pdf_page_resolution_is_refused_where_nothing_carries_it(
+def test_a_pdf_page_resolution_is_refused_or_left_out_where_nothing_carries_it(
     dialect: str, provider: str | None, detail: str
 ) -> None:
     part = {**PDF, "filename": "page.pdf", "detail": detail}
     fields: Json = {"input": [_user(_text("Read it."), part)]}
-    for policy in POLICIES:
-        report = _analyze(dialect, policy, provider, **fields)
-        assert report["decision"] is None
-        assert [i["path"] for i in report["issues"] if i["feature"] == "PDF detail"] == [
-            "$.input[0].content[1].detail"
-        ]
+    report = _analyze(dialect, "strict", provider, **fields)
+    assert report["decision"] is None
+    assert [i["path"] for i in report["issues"] if i["feature"] == "PDF detail"] == [
+        "$.input[0].content[1].detail"
+    ]
+    assert _left_out(dialect, provider, **fields) == ["$.input[*].content[*].detail"]
 
 
 def _shown(*images: Json) -> Json:
@@ -285,7 +303,7 @@ CALL_FEATURE = "function call metadata/replay state"
     ],
     ids=["chat", "closed-chat", "messages", "gemini"],
 )
-def test_a_replayed_calls_caller_is_refused_where_only_responses_has_it(
+def test_a_replayed_calls_caller_is_refused_or_left_out_where_only_responses_has_it(
     dialect: str, host: Json | None, features: tuple[str, str], policy: FidelityPolicy
 ) -> None:
     analysis = RequestAnalysis(
@@ -304,19 +322,23 @@ def test_a_replayed_calls_caller_is_refused_where_only_responses_has_it(
                 "model": "target",
                 "maxOutputTokens": 64,
                 "input": [_user(_text("Hi")), call, output],
-                "providerOptions": {"google": {}} if dialect == MESSAGES else {},
             }
         )
         report = analysis.analyze_request(request, policy)
+        if policy == "best_effort":
+            assert [
+                loss["relatedPaths"]
+                for loss in report["decision"]["degradations"]
+                if loss["feature"] == "conversation detail"
+            ] == [["$.input[*].caller"]]
+            continue
         assert report["decision"] is None
         refused = [
             (issue["path"], issue["feature"])
             for issue in report["issues"]
             if issue["fidelity"] == "unsupported"
         ]
-        # A refused option doesn't hide it.
-        assert refused[-1] == (f"$.input[{index + 1}]", features[index])
-        assert len(refused) == (2 if dialect == MESSAGES else 1)
+        assert refused == [(f"$.input[{index + 1}]", features[index])]
 
 
 def _replayed_by(caller: Json) -> list[Json]:
@@ -371,17 +393,19 @@ def test_a_replayed_calls_caller_reaches_a_tokedex_gateway() -> None:
 
 
 @pytest.mark.parametrize("provider", ["amazon-bedrock", "upstage", "wafer", "fixture-host"])
-def test_a_responses_host_that_does_not_document_a_replayed_calls_caller_refuses_it(
+def test_a_replayed_calls_caller_is_refused_or_left_off_a_responses_host_that_does_not_document_it(
     provider: str,
 ) -> None:
     for caller in (PROGRAM, {}, {"type": "direct", "caller_id": "caller_1"}):
         fields: Json = {"input": _replayed_by(caller)}
-        assert _refused_paths(RESPONSES, provider, **fields) == CALLER_PATHS
+        assert _strict_paths(RESPONSES, provider, **fields) == CALLER_PATHS
+        assert _left_out(RESPONSES, provider, **fields) == ["$.input[*].caller"]
 
 
-def test_xai_refuses_a_replayed_calls_caller_as_its_own() -> None:
+def test_strict_xai_refuses_a_replayed_calls_caller_as_its_own() -> None:
     fields: Json = {"input": _replayed_by(PROGRAM)}
-    assert _refused_paths(RESPONSES, "xai", **fields) == CALLER_PATHS
+    assert _strict_paths(RESPONSES, "xai", **fields) == CALLER_PATHS
+    assert _left_out(RESPONSES, "xai", **fields) == ["$.input[*].caller"]
     refused = [
         issue["code"]
         for issue in _analyze(RESPONSES, "strict", "xai", **fields)["issues"]
@@ -795,7 +819,12 @@ def test_the_note_on_a_tool_results_name_follows_the_names_that_are_lost(dialect
         {"type": "function_call_output", "callId": call_id, "name": name, "output": "done"}
         for call_id, name in (("call_1", "lookup"), ("call_2", "other"))
     ]
-    report = _analyze(dialect, "strict", input=[*calls, *results], providerOptions={"google": {}})
+    report = _analyze(
+        dialect,
+        "strict",
+        input=[*calls, *results],
+        providerOptions={"google": {"cachedContent": "fixture"}},
+    )
     assert [issue.get("code") or issue["path"] for issue in report["issues"]] == [
         "provider.degradation.openai.message_name_omitted",
         "provider.openai.tool_result_name_implied",

@@ -504,7 +504,7 @@ fn slice_replay_state_types(slice: &Value) -> Option<&'static [&'static str]> {
 
 // A public reasoning id decodes as an OpenAI reference whoever produced it;
 // the router's id prefix is what names xAI's, on any carrier.
-fn replay_state_kinds(item: &Value) -> Vec<&str> {
+pub(super) fn replay_state_kinds(item: &Value) -> Vec<&str> {
     if xai_reasoning_origin(item) {
         return vec!["xai.reasoning"];
     }

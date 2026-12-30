@@ -19,18 +19,20 @@
 //! - A named tool choice and a tool result's `status` are per-model reviewed
 //!   wire facts ([`ConverseWire`]); without them a request that needs either
 //!   is refused.
+use crate::conversation_details::{Places, analyzed, carried};
 use crate::message_name::Omits;
-use crate::request_fields::unsent_field_issues;
-use crate::request_issues::names_caller;
+use crate::request_fields::{asks_nothing, unsent_field_issues};
+use crate::request_issues::{names_caller, original_image_detail_issues};
 use crate::shared::unknown_event::carries_content;
 use crate::shared::unknown_members::{CONVERSE, UnknownMembers};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use tokedex_core::canonical_execution::image_details;
 use tokedex_core::errors::{FidelityError, FidelityPhase, RouterError};
 use tokedex_core::ir::{
     Fidelity, FidelityIssue, FidelityPolicy, FidelityReport, RawProviderUsageSnapshot,
     apply_provider_degradations, canonical_item_id_kind, create_canonical_id,
-    normalize_provider_usage, validate_canonical_value,
+    normalize_provider_usage, unsupported, validate_canonical_value,
 };
 
 pub const BEDROCK_CONVERSE: &str = "bedrock.converse";
@@ -41,6 +43,9 @@ const STRICT_TOOLS_OMITTED: (&str, &str) = (
     "Converse strict tool schemas are not carried in v1, so a call may not match the schema.",
 );
 const UNKNOWN_FIELD_OMITTED: &str = "provider.degradation.bedrock.unknown_field_omitted";
+const IMAGE_DETAIL_OMITTED: &str = "provider.degradation.bedrock.image_detail_omitted";
+const IMAGE_DETAIL_REASON: &str =
+    "Converse has no image detail level, so the provider chooses the resolution.";
 pub const PROMPT_CACHE_HINT_OMITTED: &str =
     "provider.degradation.bedrock.prompt_cache_hint_omitted";
 pub const PUBLIC_BETA_OMITTED: &str = "provider.degradation.bedrock.public_beta_omitted";
@@ -58,6 +63,7 @@ const DEGRADED: &[&str] = &[
     MESSAGE_NAME_OMITTED,
     STRICT_TOOLS_OMITTED.0,
     UNKNOWN_FIELD_OMITTED,
+    IMAGE_DETAIL_OMITTED,
     REQUEST_METADATA_OMITTED,
     CONTEXT_MANAGEMENT_NOOP,
     INSTRUCTION_HOISTED,
@@ -68,6 +74,7 @@ const CACHE_CONTROL_FEATURE: &str = "prompt_cache.breakpoint";
 const REQUEST_METADATA_FEATURE: &str = "request.metadata";
 const CONTEXT_MANAGEMENT_FEATURE: &str = "request.context_management";
 const INSTRUCTION_HOIST_FEATURE: &str = "responses.non_leading_instruction";
+const IMAGE_DETAIL_FEATURE: &str = "image.detail";
 pub const PROFILE_ID: &str = "amazon-bedrock-converse-default";
 
 /// Reviewed per-model Converse facts. Each is off unless a deployment's
@@ -121,9 +128,20 @@ pub fn profile() -> Value {
             "source": CACHE_CONTROL_FEATURE,
             "target": "provider_default",
             "reason": "Converse has no carrier for a caller-placed prompt-cache breakpoint, so every breakpoint is dropped and the provider caches as it would without one."
+        }, {
+            "code": IMAGE_DETAIL_OMITTED,
+            "when": {"all": [IMAGE_DETAIL_FEATURE]},
+            "path": "$.input",
+            "feature": "image detail",
+            "action": "omit",
+            "semantic": "operational",
+            "source": IMAGE_DETAIL_FEATURE,
+            "target": "provider_default",
+            "reason": IMAGE_DETAIL_REASON
         }, crate::message_name::degradation(MESSAGE_NAME_OMITTED, TARGET),
             crate::strict_schema::degradation(STRICT_TOOLS_OMITTED),
-            crate::unknown_fields::degradation(UNKNOWN_FIELD_OMITTED, TARGET), {
+            crate::unknown_fields::degradation(UNKNOWN_FIELD_OMITTED, TARGET),
+            crate::conversation_details::degradation("bedrock", TARGET), {
             "code": REQUEST_METADATA_OMITTED,
             "when": {"all": [REQUEST_METADATA_FEATURE]},
             "path": "$.metadata",
@@ -229,16 +247,6 @@ fn reason_for(key: &str) -> Option<&'static str> {
     })
 }
 
-fn neutral(key: &str, value: &Value) -> bool {
-    match key {
-        "serviceTier" => value == "auto",
-        "store" => *value == Value::Bool(false),
-        "truncation" => value == "disabled",
-        "logprobs" => value["enabled"] == false,
-        _ => false,
-    }
-}
-
 fn image_format(media_type: &str) -> Option<&'static str> {
     match media_type {
         "image/png" => Some("png"),
@@ -298,13 +306,6 @@ fn text_of(parts: &[Value]) -> String {
 }
 
 fn image(part: &Value, path: &str, issues: &mut Issues) -> Option<Value> {
-    if set(part, "detail") && part["detail"] != "auto" {
-        issues.add(
-            &format!("{path}.detail"),
-            "image detail",
-            "Converse has no image detail level.",
-        );
-    }
     let source = &part["source"];
     if kind(source) != "base64" {
         issues.add(
@@ -568,12 +569,6 @@ impl Builder {
     }
 }
 
-fn asks_for_something(control: &Value) -> bool {
-    control
-        .as_object()
-        .is_some_and(|members| members.values().any(|value| !value.is_null()))
-}
-
 fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
     let mut features = BTreeSet::new();
     let mut issues = Issues::default();
@@ -584,7 +579,7 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
             continue;
         }
         if UNCARRIED.contains(&key.as_str()) {
-            if !neutral(key, value) {
+            if !asks_nothing(key, value) {
                 let fallback = format!("Converse has no carrier for {key}.");
                 issues.add(
                     &format!("$.{key}"),
@@ -643,8 +638,14 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
     for key in request["providerOptions"]
         .as_object()
         .into_iter()
-        .flat_map(Map::keys)
-        .filter(|key| !(*key == "anthropic" && betas_only))
+        .flatten()
+        .filter(|(key, options)| {
+            !(*key == "anthropic" && betas_only)
+                && options
+                    .as_object()
+                    .is_none_or(|options| !options.is_empty())
+        })
+        .map(|(key, _)| key)
     {
         issues.add(
             &format!("$.providerOptions.{key}"),
@@ -666,7 +667,7 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
             "Converse has no stream obfuscation.",
         );
     }
-    if set(request, "candidateCount") && request["candidateCount"].as_f64() != Some(1.0) {
+    if !asks_nothing("candidateCount", &request["candidateCount"]) {
         issues.add(
             "$.candidateCount",
             "several candidates",
@@ -680,8 +681,7 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
             "Converse has no control over parallel tool calls.",
         );
     }
-    // A hint or a reasoning control whose every member is null asks for nothing.
-    if asks_for_something(&request["promptCache"]) {
+    if !request["promptCache"].is_null() {
         features.insert(PROMPT_CACHE_FEATURE);
         issues.coded(
             "$.promptCache",
@@ -708,6 +708,22 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
             CACHE_CONTROL_OMITTED,
         );
     }
+    issues
+        .0
+        .extend(original_image_detail_issues(request, TARGET));
+    let details: Vec<_> = image_details(request)
+        .into_iter()
+        .filter(|(_, detail)| matches!(*detail, "low" | "high"))
+        .map(|(path, _)| path)
+        .collect();
+    if !details.is_empty() {
+        features.insert(IMAGE_DETAIL_FEATURE);
+        issues.0.push(FidelityIssue {
+            code: Some(IMAGE_DETAIL_OMITTED.into()),
+            related_paths: Some(details),
+            ..unsupported("$.input", "image detail", Some(IMAGE_DETAIL_REASON))
+        });
+    }
     if let Some(names) =
         crate::message_name::issue(request, MESSAGE_NAME_OMITTED, TARGET, Omits::All)
     {
@@ -726,7 +742,7 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
             REQUEST_METADATA_OMITTED,
         );
     }
-    if set(request, "contextManagement") {
+    if !asks_nothing("contextManagement", &request["contextManagement"]) {
         features.insert(CONTEXT_MANAGEMENT_FEATURE);
         issues.coded(
             "$.contextManagement",
@@ -735,7 +751,7 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
             CONTEXT_MANAGEMENT_NOOP,
         );
     }
-    if asks_for_something(&request["reasoning"]) {
+    if !request["reasoning"].is_null() {
         issues.coded(
             "$.reasoning",
             "reasoning control",
@@ -1065,6 +1081,13 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
     (Built { body, features }, issues)
 }
 
+/// Converse refuses a past call or result in a request that declares no tools.
+const PLACES: Places = Places {
+    text_tool_results: true,
+    tool_history_needs_tools: true,
+    ..Places::none(BEDROCK_CONVERSE)
+};
+
 /// What a request needs from Converse: its fidelity report under `policy`, and
 /// the request features it uses.
 pub fn analyze(
@@ -1072,25 +1095,35 @@ pub fn analyze(
     policy: FidelityPolicy,
     wire: ConverseWire,
 ) -> (FidelityReport, BTreeSet<&'static str>) {
-    let (built, issues) = build(request, wire);
-    let issues = issues
-        .0
-        .into_iter()
-        .map(|mut issue| {
-            issue.provider_profile_id = Some(PROFILE_ID.into());
-            issue
-        })
-        .collect();
-    let features = built.features.iter().map(|name| (*name).into()).collect();
-    let report = apply_provider_degradations(&profile(), &features, issues, policy)
-        .expect("Converse's own profile is valid");
-    (report, built.features)
+    let mut used = BTreeSet::new();
+    let report = analyzed(
+        request,
+        &PLACES,
+        policy,
+        || Ok(profile()),
+        |carried| {
+            let (built, issues) = build(carried, wire);
+            let issues = issues
+                .0
+                .into_iter()
+                .map(|mut issue| {
+                    issue.provider_profile_id = Some(PROFILE_ID.into());
+                    issue
+                })
+                .collect();
+            let features = built.features.iter().map(|name| (*name).into()).collect();
+            used = built.features;
+            apply_provider_degradations(&profile(), &features, issues, policy)
+        },
+    )
+    .expect("Converse's own profile is valid");
+    (report, used)
 }
 
 /// The Converse body for a request; the model id and stream choice ride the path.
 /// What best effort drops is never sent: `analyze` refuses it or reports it dropped.
 pub fn encode(request: &Value, wire: ConverseWire) -> Result<Value, RouterError> {
-    let (built, issues) = build(request, wire);
+    let (built, issues) = build(&carried(request, &PLACES), wire);
     let refused: Vec<_> = issues
         .0
         .into_iter()

@@ -6,6 +6,7 @@ import { foreignCacheBreakpointDegradation } from '../../shared/foreign-cache-br
 import { documentCitationsDegradation } from '../../shared/anthropic-document.js';
 import { messageNameDegradation } from '../../shared/message-name.js';
 import { unknownFieldDegradation } from '../../shared/unknown-fields.js';
+import { conversationDetailDegradation } from '../../shared/conversation-details.js';
 import { strictToolDegradation } from '../../shared/strict-schema.js';
 
 // Gemini has media resolution levels of its own, not reviewed as a match for these.
@@ -51,6 +52,7 @@ export const GEMINI_PROFILE: ProviderProfile = {
     imageDetailDegradation(...IMAGE_DETAIL_OMITTED),
     messageNameDegradation(...MESSAGE_NAME_OMITTED),
     unknownFieldDegradation('provider.degradation.google.unknown_field_omitted', 'Gemini'),
+    conversationDetailDegradation('provider.degradation.google.conversation_detail_omitted', 'Gemini'),
     strictToolDegradation(...STRICT_TOOLS_OMITTED),
     foreignAnthropicBetaDegradation(
       "provider.degradation.google.public_beta_omitted",

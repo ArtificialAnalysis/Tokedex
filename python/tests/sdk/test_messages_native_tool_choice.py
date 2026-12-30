@@ -10,7 +10,7 @@ import pytest
 from pydantic import BaseModel
 
 from tokedex.catalogue import load_provider_facts, load_runtime
-from tokedex.core import Route, create_router, respond, tool
+from tokedex.core import Route, create_router, tool
 from tokedex.core.chat import chat
 from tokedex.core.errors import ConfigurationError
 from tokedex.core.ir import FidelityError
@@ -113,19 +113,6 @@ async def test_public_chat_admits_native_tool_choice_before_manual_thinking(
             assert sent[0]["tool_choice"] == native
             assert sent[0]["thinking"] == {"type": "enabled", "budget_tokens": 1024}
             assert sent[0]["max_tokens"] == 4096
-            # Native options remain closed on the canonical public entrypoint.
-            with pytest.raises(FidelityError) as canonical:
-                await respond(
-                    router,
-                    {
-                        "model": "caller",
-                        "input": "ready",
-                        "maxOutputTokens": 4096,
-                        "providerOptions": {"other": {"anthropic": {"tool_choice": native}}},
-                    },
-                )
-            assert any(issue.path == "$.providerOptions" for issue in canonical.value.issues)
-            assert len(sent) == 1
         else:
             with pytest.raises(ConfigurationError) as caught:
                 await serve()

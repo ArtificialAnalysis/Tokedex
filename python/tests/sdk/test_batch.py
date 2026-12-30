@@ -9,6 +9,7 @@ from threading import Event
 
 import httpx2
 import pytest
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex import AsyncRouter, Router
 from tokedex.core import CancelToken
@@ -199,7 +200,7 @@ async def test_batch_cancel_token_stops_dispatch_and_stream_reads() -> None:
         )
         assert isinstance(result, BatchFileResult)
         task = asyncio.create_task(result.response.aread())
-        await asyncio.wait_for(body.reading.wait(), 2)
+        await asyncio.wait_for(body.reading.wait(), HANG_LIMIT_SECONDS)
         token.abort()
         with pytest.raises(asyncio.CancelledError):
             await task
@@ -240,10 +241,10 @@ async def test_async_batch_closes_active_and_abandoned_file_reads() -> None:
         active = await client.batches.results("active")
         assert isinstance(active, BatchFileResult)
         reading = asyncio.create_task(active.response.aread())
-        await asyncio.wait_for(bodies[1].reading.wait(), 2)
-        await asyncio.wait_for(client.aclose(), 2)
+        await asyncio.wait_for(bodies[1].reading.wait(), HANG_LIMIT_SECONDS)
+        await asyncio.wait_for(client.aclose(), HANG_LIMIT_SECONDS)
         with pytest.raises(asyncio.CancelledError):
-            await asyncio.wait_for(reading, 2)
+            await asyncio.wait_for(reading, HANG_LIMIT_SECONDS)
         assert [body.closes for body in bodies] == [1, 1]
         assert not bodies[0].reading.is_set()
         assert active.response.is_closed and not transport.is_closed
@@ -440,7 +441,7 @@ def test_sync_batch_cancellation_closes_stream_and_preserves_borrowed_client() -
 
         def __iter__(self) -> Iterator[bytes]:
             reading.set()
-            assert release.wait(5)
+            assert release.wait(HANG_LIMIT_SECONDS)
             yield b"ignored\n"
 
         def close(self) -> None:
@@ -469,12 +470,12 @@ def test_sync_batch_cancellation_closes_stream_and_preserves_borrowed_client() -
             with ThreadPoolExecutor(max_workers=1) as pool:
                 pending = pool.submit(result.response.read)
                 try:
-                    assert reading.wait(5)
+                    assert reading.wait(HANG_LIMIT_SECONDS)
                     token.abort()
                 finally:
                     release.set()
                 with pytest.raises(asyncio.CancelledError):
-                    pending.result(timeout=5)
+                    pending.result(timeout=HANG_LIMIT_SECONDS)
             assert body.closed and calls == 1
         assert not transport.is_closed
 

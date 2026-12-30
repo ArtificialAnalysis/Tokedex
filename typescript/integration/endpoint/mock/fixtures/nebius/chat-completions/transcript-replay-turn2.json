@@ -448,6 +448,60 @@
       "request_parameters": {},
       "status": 200
     },
+    "thinkingmachines/Inkling-2-Small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 200006,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The project codename you mentioned earlier is violet-731.",
+              "function_call": null,
+              "reasoning_content": "The user wants recall of earlier mentioned codename. Need answer one short sentence. We can answer from context: violet-731. This is user-provided context, not secret. Final one short sentence.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_94a5cb3fd5007ebb",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 62,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "thinkingmachines/Inkling-2-Small",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "zai-org/GLM-5.3": {
       "body": {
         "choices": [

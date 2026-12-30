@@ -106,7 +106,8 @@
                         "id": "call_one",
                         "type": "function",
                         "function": {
-                          "name": "lookup"
+                          "name": "lookup",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -173,7 +174,8 @@
                         "id": "call_two",
                         "type": "function",
                         "function": {
-                          "name": "lookup"
+                          "name": "lookup",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -330,6 +332,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "lookup"
                   },
                   "id": "call_one",
@@ -391,6 +394,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "lookup"
                   },
                   "id": "call_two",

@@ -45,7 +45,8 @@ import type { KeySelection } from '../credentials/key-selection.js';
 import { receiptMember } from '../contracts/receipts.js';
 import { modelGroupProviderContext } from '../groups/model-group-scope.js';
 import { memberRefusal } from './member-request.js';
-import { preparedForSlice, publicRequestBehavior } from './slice-request.js';
+import { preparedForView, publicRequestBehavior } from './slice-request.js';
+import { historyNeeds, memberView, sliceMembers, sliceViews, type SliceView } from './slice-view.js';
 
 // A preserved native request must match the projection it was admitted
 // through, under the public model the caller addressed, and the projection of
@@ -116,36 +117,38 @@ export class MemberEligibility {
   }
 
   /**
-   * The request as one of the Group's slices admits it. A continuation is
+   * The request as some of the Group's members admit it. A continuation is
    * prepared for the member it is pinned to; any other request for the first
-   * slice that admits it, and `memberRequest` prepares it again for a member
-   * on another.
+   * slice that admits it and the most of its conversation, and `memberRequest`
+   * prepares it again for a member on another slice or one that takes less.
    */
   preparedRequest(group: CompiledPublicGroup, request: CanonicalResponseRequest, context?: RefusalContext): CanonicalResponseRequest {
     const receipt = context?.requiredServingReceipt;
     const pinned = receipt === undefined ? undefined : receiptMember(receipt).deploymentId;
     const pinnedMember = approvalOf(group).members.find((member) => member.deploymentId === pinned);
-    const slices = pinnedMember === undefined ? group.group.operations : [memberSlice(group.group, pinnedMember.binding.deployment)];
-    const refusals = new Map<CompiledGroupOperation, unknown>();
-    for (const slice of slices) {
+    const needs = historyNeeds(request);
+    const viewOf = (member: CompiledGroupMember): SliceView => memberView(group, memberSlice(group.group, member.binding.deployment), needs, member);
+    const views = pinnedMember === undefined ? group.group.operations.flatMap((slice) => sliceViews(group, slice, needs)) : [viewOf(pinnedMember)];
+    const refusals = new Map<string, unknown>();
+    for (const view of views) {
       try {
-        const prepared = preparedForSlice(group, slice, request, (refused) => this.#firstMemberRefusal(group, refused, context));
-        if (slices.length > 1) SLICE_SOURCES.set(prepared, { group, slice, request, prepared: new Map() });
+        const prepared = preparedForView(group, view, needs, request, (refused) => this.#firstMemberRefusal(group, refused, context));
+        if (views.length > 1 || needs.size > 0) SLICE_SOURCES.set(prepared, { group, view, needs, request, prepared: new Map() });
         return prepared;
       } catch (error) {
         if (!admissionRefusal(error)) throw error;
-        refusals.set(slice, error);
+        refusals.set(view.key, error);
       }
     }
-    if (slices.length === 1) throw refusals.get(slices[0]!);
+    if (views.length === 1) throw refusals.get(views[0]!.key);
     throw this.#firstMemberRefusal(group, this.orderedMembers(group).flatMap((member) => {
-      const slice = memberSlice(group.group, member.binding.deployment);
-      return refusals.has(slice) ? [{ member, error: refusals.get(slice) }] : [];
+      const { key } = viewOf(member);
+      return refusals.has(key) ? [{ member, error: refusals.get(key) }] : [];
     }), context);
   }
 
   publicRequestBehavior(group: CompiledPublicGroup, slice: CompiledGroupOperation, request: CanonicalResponseRequest, context?: RefusalContext): RequestBehaviorAdmission {
-    return publicRequestBehavior(group, slice, request, (refused) => this.#firstMemberRefusal(group, refused, context));
+    return publicRequestBehavior(group, slice, sliceMembers(group, slice), request, (refused) => this.#firstMemberRefusal(group, refused, context));
   }
 
   capableMembers(group: CompiledPublicGroup, request: CanonicalResponseRequest, pinnedDeploymentId?: string, admission?: CredentialContext, purpose: 'execute' | 'count' = 'execute', observe?: (member: CompiledGroupMember, prepared: CanonicalResponseRequest) => void): readonly CompiledGroupMember[] {

@@ -457,16 +457,6 @@ async fn a_namespace_the_target_cannot_flatten_is_refused() {
             json!([user("Find it.")]),
             "$.tools[1]",
         ),
-        // History alone names a namespace the request no longer declares.
-        (
-            json!([function("after")]),
-            json!([
-                user("Find it."),
-                {"type":"function_call","call_id":"call_a","namespace":"workspace","name":"lookup","arguments":"{}"},
-                {"type":"function_call_output","call_id":"call_a","output":"found"},
-            ]),
-            "$.tools",
-        ),
     ] {
         let error = send(
             &engine,
@@ -487,4 +477,56 @@ async fn a_namespace_the_target_cannot_flatten_is_refused() {
         );
     }
     assert!(recorded.0.lock().unwrap().is_empty());
+}
+
+/// A turn that offers a tool no longer still has its calls in the history.
+#[tokio::test]
+async fn a_past_call_to_a_tool_no_longer_declared_is_sent_as_text() {
+    for (past, texts) in [
+        (
+            json!([
+                user("Find it."),
+                {"type":"function_call","call_id":"call_a","namespace":"workspace","name":"lookup","arguments":"{}"},
+                {"type":"function_call_output","call_id":"call_a","output":"found"},
+            ]),
+            [
+                "Tool call call_a (workspace.lookup): {}",
+                "Tool result call_a: found",
+            ],
+        ),
+        (
+            json!([
+                user("Find it."),
+                {"type":"web_search_call","id":"ws_1","status":"completed","action":{"type":"search","query":"news"}},
+                user("Next."),
+            ]),
+            ["Web search", "news"],
+        ),
+    ] {
+        let tools = || Some(json!([function("after")]));
+        let (engine, recorded, _) = engine();
+        let (_, degradations) = send(
+            &engine,
+            CROSSED,
+            FidelityPolicy::BestEffort,
+            tools(),
+            past.clone(),
+        )
+        .await
+        .unwrap();
+        let codes: Vec<_> = degradations.iter().map(|loss| loss.code.as_str()).collect();
+        assert_eq!(
+            codes,
+            ["provider.degradation.openai.conversation_detail_omitted"]
+        );
+        let sent = json!(recorded.0.lock().unwrap()[0]).to_string();
+        for text in texts {
+            assert!(sent.contains(text), "{sent}");
+        }
+
+        send(&engine, CROSSED, FidelityPolicy::Strict, tools(), past)
+            .await
+            .unwrap_err();
+        assert_eq!(recorded.0.lock().unwrap().len(), 1);
+    }
 }

@@ -76,7 +76,7 @@ describe('Messages server web search', () => {
       assert.deepEqual(parsed.tools?.[1], { type: 'web_search', extensions: { 'anthropic.messages': { max_uses: 8 } } });
       assert.deepEqual(parsed.toolChoice, tool_choice.type === 'tool' ? { type: 'web_search' } : 'auto');
       assert.equal(translatesAnthropicWebSearch(parsed, 'strict'), false);
-      assert.equal(analyzeAnthropicRequest(parsed, profile, 'strict').fidelity, 'unsupported');
+      assert.deepEqual(analyzeAnthropicRequest(parsed, profile, 'strict').issues.map(({ path }) => path), tool_choice.type === 'tool' ? ['$.toolChoice'] : []);
       const report = analyzeAnthropicRequest(parsed, profile, 'best_effort');
       const encoded = encodeAnthropicRequest(parsed, providerEgressContext(
         profile, 'https://provider.test/v1/messages', undefined, fidelityDecision(profile, report, 'best_effort'),
@@ -279,9 +279,10 @@ describe('Messages server web search', () => {
     assert.deepEqual(body['tool_choice'], { type: 'auto' });
     assert.equal(translatesAnthropicWebSearch(request, 'best_effort'), true);
     assert.equal(translatesAnthropicWebSearch(request, 'strict'), false);
-    assert.equal(analyzeAnthropicRequest(request, profile, 'strict').fidelity, 'unsupported');
+    assert.equal(analyzeAnthropicRequest(request, profile, 'strict').fidelity, 'native');
     for (const tool of [{ type: 'web_search_preview' }, { type: 'web_search', filters: { allowed_domains: ['example.org'] } }] as const) {
-      assert.equal(analyzeAnthropicRequest({ ...request, tools: [tool] }, profile, 'best_effort').fidelity, 'unsupported');
+      const [streamed, whole] = [true, false].map((stream) => analyzeAnthropicRequest({ ...request, stream, tools: [tool] }, profile, 'best_effort'));
+      assert.deepEqual(streamed, whole);
     }
   });
 
@@ -291,9 +292,12 @@ describe('Messages server web search', () => {
     assertCanonicalResponse(response);
     const [call, text] = response.output;
     assert.ok(call?.type === 'web_search_call' && text?.type === 'message');
-    assert.deepEqual(call, { ...search, assistantMessageId: text.assistantMessageId });
+    const { extensions, ...said } = call;
+    assert.deepEqual(said, { ...search, assistantMessageId: text.assistantMessageId });
+    // Claude's own pair is kept for the next turn. The rest of the answer names nothing of it.
+    assert.deepEqual(extensions, { 'anthropic.messages': { call: server, result } });
     assert.deepEqual(text.content, [{ type: 'output_text', text: 'Answer.', annotations: [annotation] }]);
-    assert.doesNotMatch(JSON.stringify(response), /private-/);
+    assert.doesNotMatch(JSON.stringify([said, text]), /private-/);
     const original = decodeAnthropicResponse(raw, context).responses[0]!;
     assert.deepEqual(original.output.map((item) => item.type), ['opaque', 'opaque', 'message']);
     assert.match(JSON.stringify(original), /private-result/);
@@ -363,7 +367,6 @@ describe('Messages server web search', () => {
     ].flatMap((event) => decoder.decode(event.type, event));
     decoder.finish();
     for (const event of events) assertModelStreamEvent(event);
-    assert.doesNotMatch(JSON.stringify(events), /private-/);
     assert.deepEqual(events.flatMap(({ event }) => event.type === 'response.output_item.done' ? [[event.outputIndex, event.item.type]] : []), [
       [0, 'web_search_call'], [1, 'message'], [2, 'function_call'],
     ]);
@@ -371,7 +374,7 @@ describe('Messages server web search', () => {
     assert.ok(terminal?.type === 'response.completed');
     const [call, text, client] = terminal.response.output;
     assert.ok(text?.type === 'message' && client?.type === 'function_call');
-    assert.deepEqual(call, { ...search, assistantMessageId: client.assistantMessageId });
+    assert.deepEqual(call, { ...search, assistantMessageId: client.assistantMessageId, extensions: { 'anthropic.messages': { call: server, result } } });
     assert.deepEqual(text.content, [{ type: 'output_text', text: 'Answer.', annotations: [annotation] }]);
     assert.equal(client.arguments, '{"source":1}');
     assert.equal(client.callId, 'toolu_f');

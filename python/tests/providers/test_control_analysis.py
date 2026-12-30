@@ -19,7 +19,7 @@ Json = dict[str, Any]
             CHAT,
             "fixture-compatible",
             {
-                "background": False,
+                "background": True,
                 "providerOptions": {
                     "openai": {
                         "moderation": {},
@@ -34,7 +34,7 @@ Json = dict[str, Any]
                     "includeThoughts": True,
                     "mode": "enabled",
                 },
-                "streamOptions": {"includeUsage": True, "includeObfuscation": True},
+                "streamOptions": {"includeUsage": False, "includeObfuscation": True},
             },
             [
                 "$.background",
@@ -56,7 +56,7 @@ Json = dict[str, Any]
                 "providerOptions": {
                     "openai": {"prediction": {"type": "content", "content": "fixture"}},
                     "anthropic": {"container": "fixture"},
-                    "google": {},
+                    "google": {"cachedContent": "fixture"},
                     "other": {"fixture": {"value": True}},
                 }
             },
@@ -78,7 +78,7 @@ Json = dict[str, Any]
                     "context": "all_turns",
                     "includeThoughts": True,
                 },
-                "include": [],
+                "include": ["message.output_text.logprobs"],
                 "streamOptions": {"includeObfuscation": True},
             },
             [

@@ -110,6 +110,50 @@
       },
       "status": 200
     },
+    "GLM-5.4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "## Conversation Summary\n\n1. **Task Overview**\n   - Run `exec_command` exactly once with the command `printf AA_MATRIX_TOOL_731`.\n   - After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array because no files are changed.\n\n2. **Progress Made**\n   - Called `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`.\n   - Command succeeded and returned: `AA_MATRIX_TOOL_731`.\n   - No files were created or modified.\n   - No functions, classes, or other code were implemented.\n\n3. **Current State**\n   - The required command has completed and its output was verified.\n   - The only remaining action is to finish the task.\n\n4. **Next Steps**\n   - Call `functions.finish` with:\n     - `reason`: must include `AA_MATRIX_TOOL_731`\n     - `paths`: `[]`\n   - Do **not** run `exec_command` again.\n\n5. **Important Context**\n   - The one permitted `exec_command` call has already been used.\n   - No filesystem changes or additional testing are needed.\n   - Native compaction has now been requested, so the lengthy harmless filler does not need to be carried forward.",
+              "reasoning_content": "I need respond concise summary no tools per user. But original says after output call finish tool last step. Current user asks summary no tools, conflict? I need produce summary likely compaction mechanism. Should include next step finish with reason AA_MATRIX_TOOL_731 paths []. I should not call tools because explicit. Should mention exec called exactly once and output. No files modified. Filler retain? Summary important context perhaps user asked retain harmless filler until native compaction occurs. Now compaction requested, no need reproduce filler. Should have concise comprehensive.\n\nI must ensure summary does not itself call finish. Structure:\n\nTask Overview: Run exact command once then finish with token in reason empty paths; no file changes.\nProgress: exec_command called once cmd printf..., output AA_MATRIX_TOOL_731. No files/functions.\nCurrent State: command completed verified output; only finish remains.\nNext Steps: call functions.finish with reason containing AA_MATRIX_TOOL_731 and paths []; do not rerun exec. No TODO issues.\nImportant Context: exactly one exec used; no files; command harmless; native compaction now happening, filler no longer needed? Could say original filler request superseded by compaction summary, don't include massive filler. Should be careful: \"Retain this harmless filler until native compaction occurs\" I can note compaction requested so no need carry it forward. Good.\n\nRespond only summary.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_eccba1953d59b80d",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 550,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "GLM-5.4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Kimi-K3.1-Pro": {
       "body": {
         "choices": [

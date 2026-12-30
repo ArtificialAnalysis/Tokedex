@@ -20,6 +20,7 @@ from collections.abc import AsyncGenerator, AsyncIterable, Callable, Sequence
 from typing import cast
 
 import pytest
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex.core.capabilities import ProviderCapability
 from tokedex.core.errors import (
@@ -447,14 +448,14 @@ async def test_slow_chunk_sink_uses_a_bounded_ordered_buffer() -> None:
 
     consumer = asyncio.create_task(consume())
     try:
-        await asyncio.wait_for(sink_started.wait(), timeout=1)
+        await asyncio.wait_for(sink_started.wait(), timeout=HANG_LIMIT_SECONDS)
         await asyncio.sleep(0)
         assert 0 < len(seen) <= _EXPECTED_MAX_PENDING_SINK_CHUNKS
         assert len(seen) < total_chunks
         assert not consumer.done()
     finally:
         release.set()
-        await asyncio.wait_for(consumer, timeout=2)
+        await asyncio.wait_for(consumer, timeout=HANG_LIMIT_SECONDS)
 
     assert len(seen) == total_chunks
     assert delivered == list(range(total_chunks))
@@ -484,11 +485,11 @@ async def test_consumer_drop_drains_chunk_sink_worker_before_stream_end() -> Non
 
     close_task = asyncio.create_task(result.aclose())
     try:
-        await asyncio.wait_for(sink_started.wait(), timeout=1)
+        await asyncio.wait_for(sink_started.wait(), timeout=HANG_LIMIT_SECONDS)
         assert not close_task.done()
     finally:
         release.set()
-        await asyncio.wait_for(close_task, timeout=1)
+        await asyncio.wait_for(close_task, timeout=HANG_LIMIT_SECONDS)
 
     assert timeline == ["chunk:0", "end"]
 

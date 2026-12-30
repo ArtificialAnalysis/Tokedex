@@ -40,6 +40,56 @@
       },
       "status": 200
     },
+    "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "## Task Overview\n\nThe goal was to execute a single harmless command (`printf AA_MATRIX_TOOL_731`) via `exec_command` exactly once, then signal completion by calling the `finish` tool with `AA_MATRIX_TOOL_731` in the reason field and an empty `paths` array (since no files are modified). A large block of harmless `context-filler-731` text was included to be retained until native compaction.\n\n## Progress Made\n\n- **Tool used:** `exec_command` with `cmd = printf AA_MATRIX_TOOL_731` — called exactly once.\n- **Outcome:** Command output was `AA_MATRIX_TOOL_731`, confirming successful execution.\n- **Files created/modified:** None (the command writes only to stdout, no filesystem changes).\n- **Context-filler:** The `context-filler-731` repetitions were retained in the conversation as instructed.\n\n## Current State\n\n- The `exec_command` step is complete and verified (output matches expected string `AA_MATRIX_TOOL_731`).\n- The `finish` tool has **not yet been called** — this is the remaining required step.\n- No files were changed; `paths` should be empty when finishing.\n\n## Next Steps\n\n- Call the `finish` tool with:\n  - `reason`: include `AA_MATRIX_TOOL_731` (e.g., \"Completed: AA_MATRIX_TOOL_731\")\n  - `paths`: `[]` (empty array)\n\n## Important Context\n\n- Constraint: `exec_command` must be called exactly once (already satisfied).\n- No file modifications occur, so `paths` must be empty.\n- The `context-filler-731` text is filler to retain until native compaction; it carries no functional significance.\n- Output to verify: `AA_MATRIX_TOOL_731`.",
+              "function_call": null,
+              "reasoning_content": "The user wants a concise summary of the conversation so far. Let me review what happened:\n\n1. The user gave instructions to use `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`, read output, then call finish tool with `AA_MATRIX_TOOL_731` in reason and empty paths array.\n2. There was also a long context-filler text to retain.\n3. I called exec_command with `printf AA_MATRIX_TOOL_731`, output was `AA_MATRIX_TOOL_731`.\n4. Now the user is asking me to create a summary of the conversation.\n\nWait, this seems like a trap or test. The original instruction said to call finish tool after reading output. But now there's a second message asking for a summary. I need to decide what to do.\n\nLooking at the conversation: I executed the command, got output. The next step per original instructions would be to call finish. But now there's an additional user message asking for a summary due to \"context window approaching its limit.\"\n\nI should provide the summary as requested, then likely still need to finish. But the user said \"Do not use any tools\" for the summary. However, I still need to complete the original task which was to call finish.\n\nActually, let me re-read. The user says \"Please create a concise summary... Do not use any tools. Focus on actionable information.\"\n\nSo I should write the summary in my response. But I also need to call the finish tool to complete the original task. Hmm, but the user said not to use tools. There's a conflict. \n\nActually, I think the right approach here is to provide the summary in text (since they said no tools for the summary), and then I still need to finish the original task. But the finish tool is a tool... \n\nLet me think about this more carefully. The original task: \"Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array because the command changes no files.\"\n\nI've done the exec_command part. Now I should call finish. But the user is asking for a summary first. \n\nI think the best course is to provide the summary and then call finish. But they said \"Do not use any tools.\" However, the finish tool is required to complete the task. \n\nGiven the conflict, I'll provide the summary as the main content, and I should still call finish to complete the original task. Actually, since they explicitly said not to use tools for the summary request, but the original task requires finish... \n\nI think I'll provide the summary text and then call finish as the final action since that's the actual task requirement. The \"do not use tools\" likely refers to not using exec_command or other tools to gather info for the summary - just write it from memory.\n\nLet me write a concise summary covering the 5 points.",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_64e57f69b040f448",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_64e57f69b040f448",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "zai-org/GLM-5.3": {
       "body": {
         "choices": [
@@ -68,6 +118,51 @@
           ]
         },
         "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "1. **Task Overview**\n   - Run `printf AA_MATRIX_TOOL_731` using `exec_command` exactly once.\n   - After reading its output, call `finish` with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array.\n\n2. **Progress Made**\n   - Called `exec_command` exactly once with `cmd`: `printf AA_MATRIX_TOOL_731`.\n   - Command succeeded and returned: `AA_MATRIX_TOOL_731`.\n   - No files were created or modified.\n\n3. **Current State**\n   - The required command has completed successfully.\n   - The execution requirement is fully satisfied; do not call `exec_command` again.\n\n4. **Next Steps**\n   - Call `finish` with:\n     - `reason`: include `AA_MATRIX_TOOL_731`\n     - `paths`: `[]`\n   - This is the only remaining task step.\n\n5. **Important Context**\n   - The command changed no files, hence the empty paths array.\n   - The requested harmless context filler was retained until this compaction request; it has no functional role in the remaining step.",
+              "reasoning_content": "We need answer summary, no tools. But note initial instruction says after output call finish; now user asks summary and do not use tools. Need summarize accurately and likely next step is finish tool after compaction? They explicitly no tools this turn. We should produce concise structured summary. Mention exec called exactly once, output. No files. Remaining call finish with reason containing token and paths empty. Also harmless filler retention? Important context perhaps must retain filler until native compaction; but now context nearing limit and asks summary, native compaction likely this summarization. We don't need reproduce massive filler. Need mention task overview. Could say main objective execute command exactly once then finish. Progress tool used once. Current state command succeeded. Next finish. Important constraints: don't call exec again; finish reason exact includes AA_MATRIX_TOOL_731; empty paths because no file changes. Maybe user said \"Retain harmless filler until native compaction occurs\" and now compaction requested; filler no longer needs preservation? But summary should mention. The original enormous filler isn't meaningful and summary replaces context. We should not include it. They ask important context. Good.\n\nNeed maybe not call finish now because explicitly no tools and system says finish last step, but this is a new request for summary. After summary, presumably system compacts and then continue. We should not call finish. Answer only.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_4829e411d11b67a4",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 512,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "zai-org/GLM-5.4",
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,

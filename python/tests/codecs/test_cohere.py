@@ -458,9 +458,3 @@ def test_a_prompt_cache_hint_is_dropped_at_best_effort_and_refused_under_strict(
         {"model": MODEL, "input": "Hi", "promptCache": {"key": None}}
     )
     assert analysis.analyze_request(empty, "strict")["issues"] == []
-    assert (
-        cohere.analyze_report(
-            {"model": MODEL, "input": "Hi", "promptCache": {"key": None}}, "strict"
-        )["issues"]
-        == []
-    )

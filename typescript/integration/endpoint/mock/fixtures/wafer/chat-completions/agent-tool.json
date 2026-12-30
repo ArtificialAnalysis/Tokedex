@@ -138,6 +138,61 @@
       },
       "status": 200
     },
+    "GLM-5.4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "We need need follow exactly once exec printf, read output, then finish with token in reason paths empty. No need respond text after? Must call finish last step, likely tool output then finish. Need ensure exec command exactly `printf AA_MATRIX_TOOL_731` (without newline). Tool cmd string. Do so.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_bf6e3c3183728fb0_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_bf6e3c3183728fb0",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 82,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "GLM-5.4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Kimi-K3.1-Pro": {
       "body": {
         "choices": [

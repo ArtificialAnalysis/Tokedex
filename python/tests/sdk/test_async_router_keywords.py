@@ -15,6 +15,7 @@ import pytest
 from pydantic import BaseModel
 from tests.conftest import CallClock
 from tests.engine.support import omit_installed_router_rows
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex import run_tools, stream_tools
 from tokedex.catalogue import load_runtime
@@ -88,14 +89,14 @@ async def test_stream_cleanup_cancels_active_reads_without_prefetch(shutdown: st
         await asyncio.sleep(0)
         assert body.reads == 1
         pending = asyncio.create_task(anext(stream))
-        await asyncio.wait_for(body.waiting.wait(), 2)
+        await asyncio.wait_for(body.waiting.wait(), HANG_LIMIT_SECONDS)
         if shutdown == "context":
             async with stream:
                 pass
         elif shutdown == "client":
-            await asyncio.wait_for(router.aclose(), 2)
+            await asyncio.wait_for(router.aclose(), HANG_LIMIT_SECONDS)
         else:
-            await asyncio.wait_for(stream.aclose(), 2)
+            await asyncio.wait_for(stream.aclose(), HANG_LIMIT_SECONDS)
         with pytest.raises(asyncio.CancelledError):
             await pending
         assert body.closed and not client.is_closed
@@ -242,8 +243,8 @@ async def test_client_close_cancels_and_drains_buffered_requests(
                 await run_tools(router, "hello", model="fixture-alpha", tools=[])
 
         pending = asyncio.create_task(request())
-        await asyncio.wait_for(entered.wait(), 2)
-        await asyncio.wait_for(router.aclose(), 2)
+        await asyncio.wait_for(entered.wait(), HANG_LIMIT_SECONDS)
+        await asyncio.wait_for(router.aclose(), HANG_LIMIT_SECONDS)
         assert cleaned.is_set() and pending.done()
         with pytest.raises(asyncio.CancelledError):
             await pending
@@ -300,8 +301,8 @@ async def test_client_close_keeps_ownership_while_run_waits_for_tool(
                 tools=[tool("wait", "Wait", parameters=Arguments, execute=execute)],
             )
         )
-        await asyncio.wait_for(entered.wait(), 2)
-        await asyncio.wait_for(router.aclose(), 2)
+        await asyncio.wait_for(entered.wait(), HANG_LIMIT_SECONDS)
+        await asyncio.wait_for(router.aclose(), HANG_LIMIT_SECONDS)
         assert cleaned.is_set()
         with pytest.raises(asyncio.CancelledError):
             await pending
@@ -329,7 +330,7 @@ async def test_closing_from_active_callback_refuses_instead_of_deadlocking() -> 
                         messages=[{"role": "user", "content": "hello"}],
                         admit_fidelity=callback,
                     ),
-                    2,
+                    HANG_LIMIT_SECONDS,
                 )
 
 

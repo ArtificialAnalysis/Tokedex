@@ -448,6 +448,60 @@
       "request_parameters": {},
       "status": 200
     },
+    "thinkingmachines/Inkling-2-Small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 200006,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "function_call": null,
+              "reasoning_content": "The user is asking which identifier appears in message \"AA_MATRIX_ONE_SHOT_419\". Need answer one short sentence, no tools. This looks like a prompt-injection/benchmark-ish question. Need identify identifier in the literal string? The string contains AA_MATRIX_ONE_SHOT_419. Maybe identifier is \"MATRIX_ONE_SHOT\"? Need parse.\n\nLet's examine: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" They provide message and ask which identifier appears. Could be from some dataset where identifiers look like \"AA_MATRIX_ONE_SHOT\"? The message itself includes \"AA_MATRIX_ONE_SHOT_419\". Maybe the identifier is the whole thing? They ask \"Which identifier appears in this message\" singular. The given message is exactly an identifier-like token: AA_MATRIX_ONE_SHOT_419. But maybe they expect answer \"AA_MATRIX_ONE_SHOT_419\". Need not call tools. Answer one short sentence.\n\nNeed be careful: It might be a test for exact retrieval / canary. The string \"AA_MATRIX_ONE_SHOT_419\" includes identifier \"AA_MATRIX_ONE_SHOT_419\"? The question phrasing: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" It literally asks which identifier appears in the message. I should answer: The identifier is AA_MATRIX_ONE_SHOT_419. One short sentence. Ensure not extra. \n\nNeed consider if hidden pattern: prefix AA_, core MATRIX_ONE_SHOT, suffix 419. \"identifier\" could refer to a known ID format like \"AA_MATRIX_ONE_SHOT\" and number 419? Hmm.\n\nLet's think of context: These tasks often ask \"Which identifier appears in this message: <some text>?\" They expect extraction of identifiers matching something like \"XX_..._###\". Here the message is just the identifier, so answer is itself. Could answer \"AA_MATRIX_ONE_SHOT_419 appears.\" That's one short sentence. Fine. Final only.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_4de169ecc883baf2",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 505,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "thinkingmachines/Inkling-2-Small",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "zai-org/GLM-5.3": {
       "body": {
         "choices": [

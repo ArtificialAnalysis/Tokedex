@@ -497,41 +497,39 @@ async def test_a_namespace_the_target_cannot_flatten_is_refused(
         },
         {"type": "function_call_output", "call_id": "call_a", "output": "found"},
     ]
-    cases: list[tuple[list[Json], list[Json], str | None, str | None]] = [
+    cases: list[tuple[list[Json], str, str | None]] = [
         # A flattened name may not repeat another tool's name.
         (
             [_namespace("workspace", [_function("lookup")]), _function("workspace__lookup")],
-            [_user("Find it.")],
             "declares tool workspace__lookup twice once its namespace is flattened",
             None,
         ),
         (
             [_function("before"), _namespace("workspace", [custom])],
-            [_user("Find it.")],
             "tool 1 nests an unadmitted custom tool",
             "$.tools[1]",
         ),
         (
             [_namespace("", [_function("lookup")])],
-            [_user("Find it.")],
             "tool 0 declares an incomplete tool namespace",
             None,
         ),
-        # History alone names a namespace the request no longer declares.
-        ([_function("after")], found, None, "$.input[1]"),
     ]
     async with _engine(authority, sent, monkeypatch) as engine:
-        for tools, history, message, path in cases:
-            with pytest.raises((GatewayError, FidelityError)) as refused:
-                await _send(engine, CROSSED, "best_effort", tools, history)
-            if message is None:
-                assert isinstance(refused.value, FidelityError), refused.value
-                assert [issue.path for issue in refused.value.issues] == [path]
-            else:
-                assert isinstance(refused.value, GatewayError), refused.value
-                assert str(refused.value).endswith(message)
-                assert getattr(refused.value, "path", None) == path
-    assert sent == []
+        for tools, message, path in cases:
+            with pytest.raises(GatewayError) as refused:
+                await _send(engine, CROSSED, "best_effort", tools, [_user("Find it.")])
+            assert str(refused.value).endswith(message)
+            assert getattr(refused.value, "path", None) == path
+        # History alone names a namespace the request no longer declares.
+        with pytest.raises(FidelityError) as undeclared:
+            await _send(engine, CROSSED, "strict", [_function("after")], found)
+        assert [issue.path for issue in undeclared.value.issues] == ["$.input[1]"]
+        assert sent == []
+        _, decision = await _send(engine, CROSSED, "best_effort", [_function("after")], found)
+    assert [loss.feature for loss in decision.degradations] == ["conversation detail"]
+    assert "found" in json.dumps(sent[0]["messages"])
+    assert "tool_use" not in json.dumps(sent[0]["messages"])
 
 
 async def test_a_group_that_has_not_reviewed_flattening_refuses_the_namespace_tool(

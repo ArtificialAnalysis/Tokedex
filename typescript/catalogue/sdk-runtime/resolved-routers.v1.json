@@ -1,13 +1,13 @@
 {
   "schemaVersion": "resolved-router-sidecar.v1",
-  "revision": "sha256:3bae2d0a6251842ac7d23b99252981a654e260ef4ca454026995e7576194c9e7",
-  "contentDigest": "sha256:0ba881504ac7a689ae680edb0f9c5ac6fecda57b457db950f534aee1c0093525",
+  "revision": "sha256:2ec72a4f73393b4a95781f8bb874dd2a39b49d8a9c94cb798f76c4770a643d36",
+  "contentDigest": "sha256:f0fee55240050d63f32fc7fa622664f77f258858a6443d0cb8cd34912af775a7",
   "revisionInputs": {
-    "catalogueRevision": "sha256:f59e79816e2447345c8354c4b99acc902339f40ce04e7be63290bfc71b790f1c",
-    "configurationRevision": "sha256:5f43c357b8a55a0908646b62123a651ee40c598213aa63d2a7551ad36b32b870",
-    "configurationContentDigest": "sha256:2c0032dfdd189d9887d95f7befa5d9ec95108ce0d889acc108fb67251213dcf8",
-    "modelMetadataContentDigest": "sha256:fa9a8afa208a20793f7ec56123300f713560002d913cc9c678d01a3b4759c0ae",
-    "selectionFactsDigest": "sha256:8a1e7c6e1fcc0202f7646852b15baa3bd94047916a6af0da44a1c535efc3a6f7",
+    "catalogueRevision": "sha256:c9dae6e838ced639cdf368cabae60e80fb5d05024f55d95ec38bbde4c451f3ca",
+    "configurationRevision": "sha256:57554915f318b4e4c9283900c69151bbc7eae5e0f85db2499e2bcb04a136c98a",
+    "configurationContentDigest": "sha256:62832768dde9408962909de77ebb5208ef76bdbc279bafbf97b80a8cc4667792",
+    "modelMetadataContentDigest": "sha256:0c671f8865948fe592091cf361e04d9e9e435d84ab41be78ce989874450d5867",
+    "selectionFactsDigest": "sha256:bfd00969b19134961fc5a20258f0cd148ae799068a4956f193a6c42f49501db5",
     "routerStrategyRegistryDigest": "sha256:d8562b75e56c1c7537f076a81ceb5a38e9c96468ada999aaf0c1b0713ae8738b",
     "resolverVersion": "catalogue-own-groups.v1"
   },
@@ -15,7 +15,7 @@
     {
       "id": "aa-cheapest-30-intelligence",
       "publicModelId": "aa/cheapest-30-intelligence",
-      "routerDefinitionVersion": "sha256:12276884f905c79b2728a6c94fdeb49a56344776f1ffee4d5ab8455d9449d77b",
+      "routerDefinitionVersion": "sha256:6ae1142e9bf5b4575f7ff73aa560f0adeaff5fb2b3c86131add5b525c95d63a1",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-30-intelligence",
@@ -400,6 +400,11 @@
           },
           {
             "modelId": "aa-release:inkling-2-small",
+            "providers": [
+              "deepinfra",
+              "digitalocean",
+              "togetherai"
+            ],
             "deploymentGroups": [
               {
                 "clientDialectId": "anthropic.messages",
@@ -968,7 +973,7 @@
     {
       "id": "aa-cheapest-40-intelligence",
       "publicModelId": "aa/cheapest-40-intelligence",
-      "routerDefinitionVersion": "sha256:39f8ff8514a87f201096378600285b8151d9a62e819867b6108955a8e6abac66",
+      "routerDefinitionVersion": "sha256:0b22402fbca0e4e2fbd8317b8273ca16ac6ca46b1aaf5de88ed165ff01460bb9",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-40-intelligence",
@@ -1405,7 +1410,7 @@
     {
       "id": "aa-cheapest-50-intelligence",
       "publicModelId": "aa/cheapest-50-intelligence",
-      "routerDefinitionVersion": "sha256:8fd1ce023e9ec2b3227e8c28376f52ef1a2fd4737d062cb5ee744722206ca506",
+      "routerDefinitionVersion": "sha256:0f9c6d9c59938c76fc9aa20d7b5db587f3194e778648fde5f872abadc32d9438",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-50-intelligence",
@@ -1813,7 +1818,7 @@
     {
       "id": "aa-cost-per-task",
       "publicModelId": "aa/cheapest",
-      "routerDefinitionVersion": "sha256:6b1759b1a76de7e5a22257cce02acae51fecbf63dd8b6912725196f8f12c8b24",
+      "routerDefinitionVersion": "sha256:d79a1e371420d622e1a59ef586f106274557c00ca0c220d6111051cb53e1dc24",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cost-per-task",
@@ -2307,6 +2312,11 @@
           },
           {
             "modelId": "aa-release:inkling-2-small",
+            "providers": [
+              "deepinfra",
+              "digitalocean",
+              "togetherai"
+            ],
             "deploymentGroups": [
               {
                 "clientDialectId": "anthropic.messages",
@@ -2630,6 +2640,15 @@
           },
           {
             "modelId": "aa-release:nemotron-3-5-super-vl",
+            "providers": [
+              "bitdeer",
+              "coreweave",
+              "crusoe",
+              "deepinfra",
+              "digitalocean",
+              "nebius",
+              "togetherai"
+            ],
             "deploymentGroups": [
               {
                 "clientDialectId": "anthropic.messages",
@@ -3594,7 +3613,7 @@
     {
       "id": "aa-fastest-40-intelligence",
       "publicModelId": "aa/fastest-40-intelligence",
-      "routerDefinitionVersion": "sha256:4201d96571e8f84f1fd9c22cc50d3cd6afff4b003057a7cc74a933224fd5069b",
+      "routerDefinitionVersion": "sha256:2d2a8a05f804fffb1f3b9c31ee822de9558ba6a776e76b5771e8ffc0900496fe",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-fastest-40-intelligence",
@@ -4031,7 +4050,7 @@
     {
       "id": "aa-fastest-under-1-dollars-per-task",
       "publicModelId": "aa/fastest-under-1-dollars-per-task",
-      "routerDefinitionVersion": "sha256:aff854b6afccc2fb4eebe39f4d1c4884e8594dc301f3e07aec0969b1bc6c69fb",
+      "routerDefinitionVersion": "sha256:4b294ece7167c904550f604ed1c6202b1c71c4b63dc4eeaf1ea08dcdab02dd5d",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-fastest-under-1-dollars-per-task",
@@ -4586,6 +4605,15 @@
           },
           {
             "modelId": "aa-release:nemotron-3-5-super-vl",
+            "providers": [
+              "bitdeer",
+              "coreweave",
+              "crusoe",
+              "deepinfra",
+              "digitalocean",
+              "nebius",
+              "togetherai"
+            ],
             "deploymentGroups": [
               {
                 "clientDialectId": "anthropic.messages",
@@ -5126,7 +5154,7 @@
     {
       "id": "aa-intelligence",
       "publicModelId": "aa/most-intelligent",
-      "routerDefinitionVersion": "sha256:eab69af5e2de02de80b97c3c035941bb268449d0bc858b840f54fff37fa7c5a2",
+      "routerDefinitionVersion": "sha256:b100b84100cddafe79da12da5c3735d3bb070cd139e2103a9b097234270441a5",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-intelligence",
@@ -5620,6 +5648,11 @@
           },
           {
             "modelId": "aa-release:inkling-2-small",
+            "providers": [
+              "deepinfra",
+              "digitalocean",
+              "togetherai"
+            ],
             "deploymentGroups": [
               {
                 "clientDialectId": "anthropic.messages",
@@ -5943,6 +5976,15 @@
           },
           {
             "modelId": "aa-release:nemotron-3-5-super-vl",
+            "providers": [
+              "bitdeer",
+              "coreweave",
+              "crusoe",
+              "deepinfra",
+              "digitalocean",
+              "nebius",
+              "togetherai"
+            ],
             "deploymentGroups": [
               {
                 "clientDialectId": "anthropic.messages",
@@ -6907,7 +6949,7 @@
     {
       "id": "aa-most-intelligent-under-1-dollars-per-task",
       "publicModelId": "aa/most-intelligent-under-1-dollars-per-task",
-      "routerDefinitionVersion": "sha256:63a204e7be10bfc9bffc83c42469e0e1cc9779fbd3903bd122a97956104dacf1",
+      "routerDefinitionVersion": "sha256:54668a4bf0781de85753687f62423409138fbd25787bc08b19e8858c35900e6a",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-most-intelligent-under-1-dollars-per-task",
@@ -7462,6 +7504,15 @@
           },
           {
             "modelId": "aa-release:nemotron-3-5-super-vl",
+            "providers": [
+              "bitdeer",
+              "coreweave",
+              "crusoe",
+              "deepinfra",
+              "digitalocean",
+              "nebius",
+              "togetherai"
+            ],
             "deploymentGroups": [
               {
                 "clientDialectId": "anthropic.messages",
@@ -8002,7 +8053,7 @@
     {
       "id": "aa-most-intelligent-under-5-dollars-per-task",
       "publicModelId": "aa/most-intelligent-under-5-dollars-per-task",
-      "routerDefinitionVersion": "sha256:949739a18c8135242788f4195a13333304aad20a7e3e1ff5642fab2e05dcaecd",
+      "routerDefinitionVersion": "sha256:7cd6522a9cc66669ebcd6755d6d0b1fa24794da136ff9bf5bbcd05098e9c38a1",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-most-intelligent-under-5-dollars-per-task",
@@ -8455,6 +8506,11 @@
           },
           {
             "modelId": "aa-release:inkling-2-small",
+            "providers": [
+              "deepinfra",
+              "digitalocean",
+              "togetherai"
+            ],
             "deploymentGroups": [
               {
                 "clientDialectId": "anthropic.messages",
@@ -8778,6 +8834,15 @@
           },
           {
             "modelId": "aa-release:nemotron-3-5-super-vl",
+            "providers": [
+              "bitdeer",
+              "coreweave",
+              "crusoe",
+              "deepinfra",
+              "digitalocean",
+              "nebius",
+              "togetherai"
+            ],
             "deploymentGroups": [
               {
                 "clientDialectId": "anthropic.messages",
@@ -9677,7 +9742,7 @@
     {
       "id": "aa-time-per-task",
       "publicModelId": "aa/fastest",
-      "routerDefinitionVersion": "sha256:a861c90c8e925068b4dd34731d3760445f363806eea4731403a3b87cdeb63b0f",
+      "routerDefinitionVersion": "sha256:217f47284e05bcfd2b93d6af645c811b1ca71c9c8055c972fdab3a250879cfca",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-time-per-task",
@@ -10171,6 +10236,11 @@
           },
           {
             "modelId": "aa-release:inkling-2-small",
+            "providers": [
+              "deepinfra",
+              "digitalocean",
+              "togetherai"
+            ],
             "deploymentGroups": [
               {
                 "clientDialectId": "anthropic.messages",
@@ -10494,6 +10564,15 @@
           },
           {
             "modelId": "aa-release:nemotron-3-5-super-vl",
+            "providers": [
+              "bitdeer",
+              "coreweave",
+              "crusoe",
+              "deepinfra",
+              "digitalocean",
+              "nebius",
+              "togetherai"
+            ],
             "deploymentGroups": [
               {
                 "clientDialectId": "anthropic.messages",

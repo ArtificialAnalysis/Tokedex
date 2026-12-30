@@ -9,6 +9,7 @@ import {
   ProviderUsageAccumulator,
   canonicalJson,
   type JsonObject,
+  type JsonValue,
   type Termination,
   type CanonicalStreamEvent,
 } from '@tokedex/core/ir';
@@ -38,8 +39,12 @@ interface BlockState {
   content?: OutputContentPart;
   reasoningSignature?: string;
   citations?: unknown[];
-  /** A custom tool call's input JSON, held until its block stops. */
-  customInputJson?: string;
+  /** The input JSON of a custom tool call or of a tool Claude runs itself, held until its block stops. */
+  heldInputJson?: string;
+}
+
+function heldInput(json: string, name: string): JsonValue {
+  try { return JSON.parse(json) as JsonValue; } catch { throw new TypeError(`Anthropic tool ${name} call input is not JSON`); }
 }
 
 export interface AnthropicStreamDecoder {
@@ -57,7 +62,7 @@ export interface AnthropicStreamDecoderOptions extends AnthropicDecoderOptions {
 export function createAnthropicStreamDecoder(context: ProviderIngressContext, origin: MessagesThinkingOrigin = 'anthropic', options: AnthropicStreamDecoderOptions = {}): AnthropicStreamDecoder {
   const accumulator = new CanonicalStreamAccumulator();
   const blocks = new Map<number, BlockState>();
-  const searches = options.translateWebSearch ? new AnthropicSearches('provider', options.retainSearch) : undefined;
+  const searches = options.translateWebSearch ? new AnthropicSearches() : undefined;
   let searchInput: { block: Record<string, unknown>; json: string } | undefined;
   const activeBlocks = new Set<number>();
   let sequenceNumber = 0;
@@ -186,7 +191,7 @@ export function createAnthropicStreamDecoder(context: ProviderIngressContext, or
           contentIndex,
           item,
           ...(openingSignature !== undefined ? { reasoningSignature: openingSignature } : {}),
-          ...(custom ? { customInputJson: '' } : {}),
+          ...(custom || item.type === 'opaque' ? { heldInputJson: '' } : {}),
         };
         if (inProgress.type === 'message' && inProgress.role === 'assistant' && Array.isArray(inProgress.content) && inProgress.content[0] !== undefined) state.content = inProgress.content[0];
         if (inProgress.type === 'reasoning' && inProgress.content[0] !== undefined) state.content = inProgress.content[0];
@@ -209,14 +214,13 @@ export function createAnthropicStreamDecoder(context: ProviderIngressContext, or
         if (state.item.type === 'opaque' && state.item.nativeType === 'fallback') {
           throw new TypeError('Anthropic fallback content block must not contain deltas');
         }
-        // An opaque block's payload is provider-shaped; projecting its deltas
-        // onto canonical text or tool arguments would invent structure.
-        if (state.item.type === 'opaque') { /* carried whole at block stop */ }
         // Partial JSON cannot be cut into string deltas safely, escapes
         // included, so a custom tool's input is decoded once its block stops.
-        else if (state.customInputJson !== undefined) {
-          if (delta['type'] !== 'input_json_delta' || typeof delta['partial_json'] !== 'string') throw new TypeError('Anthropic custom tool call delta is not tool input');
-          state.customInputJson += delta['partial_json'];
+        // A server tool's call goes back to Claude as it came, so its input is
+        // held the same way.
+        if (state.heldInputJson !== undefined) {
+          if (delta['type'] === 'input_json_delta' && typeof delta['partial_json'] === 'string') state.heldInputJson += delta['partial_json'];
+          else if (state.item.type !== 'opaque') throw new TypeError('Anthropic custom tool call delta is not tool input');
         }
         else if (delta['type'] === 'text_delta' && typeof delta['text'] === 'string') out.push(emit({ type: 'response.output_text.delta', ...common(), itemId: state.item.id, outputIndex: state.outputIndex, contentIndex: state.contentIndex, delta: delta['text'] }));
         else if (delta['type'] === 'thinking_delta' && typeof delta['thinking'] === 'string') out.push(emit({ type: 'response.reasoning_text.delta', ...common(), itemId: state.item.id, outputIndex: state.outputIndex, contentIndex: 0, delta: delta['thinking'] }));
@@ -246,10 +250,9 @@ export function createAnthropicStreamDecoder(context: ProviderIngressContext, or
         const current = accumulator.current()?.output[outputIndex];
         if (current === undefined) throw new TypeError('Anthropic accumulator lost output block');
         let completedItem = current;
-        if (current.type === 'custom_tool_call' && state.customInputJson !== undefined) {
-          let parsed: unknown;
-          try { parsed = JSON.parse(state.customInputJson === '' ? '{}' : state.customInputJson); } catch { throw new TypeError(`Anthropic custom tool ${current.name} call input is not JSON`); }
-          const input = customToolInput(parsed, current.name);
+        if (current.type === 'opaque' && state.heldInputJson) completedItem = { ...current, data: { ...current.data, input: heldInput(state.heldInputJson, current.nativeType) } };
+        if (current.type === 'custom_tool_call' && state.heldInputJson !== undefined) {
+          const input = customToolInput(heldInput(state.heldInputJson || '{}', current.name), current.name);
           if (input !== '') out.push(emit({ type: 'response.custom_tool_call_input.delta', ...common(), itemId: current.id, outputIndex, delta: input }));
           out.push(emit({ type: 'response.custom_tool_call_input.done', ...common(), itemId: current.id, outputIndex, value: input }));
           const updated = accumulator.current()?.output[outputIndex];

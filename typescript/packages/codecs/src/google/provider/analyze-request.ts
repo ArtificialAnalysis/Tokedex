@@ -34,7 +34,8 @@ import {
   foreignAnthropicBetaFeature,
 } from '../../shared/foreign-anthropic-beta.js';
 import { hasForeignCacheBreakpoints, foreignCacheBreakpointIssue, foreignCacheBreakpointFeature } from '../../shared/foreign-cache-breakpoint.js';
-import { encodeContents, wholeToolResultIssues } from './request-contents.js';
+import { encodeContents, geminiPlaces, wholeToolResultIssues } from './request-contents.js';
+import { analyzedConversation } from '../../shared/conversation-details.js';
 import { geminiSystemItem } from '../../shared/passthrough.js';
 import { documentCitationFeatures, documentContextIssues, documentCitationIssues, replayedCitationIssues } from '../../shared/anthropic-document.js';
 import { imageDetailFeatures, originalImageDetailIssues, imageDetailIssues } from '../../shared/image-detail.js';
@@ -46,7 +47,7 @@ import { unsupportedPdfDetailIssues } from '../../shared/file-detail.js';
 import { omittedFileNameIssues } from '../../shared/file-name.js';
 import { duplicateToolNames } from '../../shared/tool-names.js';
 import { GEMINI_BUILT_IN_TOOLS_EXTENSION, geminiBuiltInToolEntries } from '../built-in-tools.js';
-import { unsentFieldIssues } from '../../shared/request-fields.js';
+import { asksFor, unsentFieldIssues } from '../../shared/request-fields.js';
 
 const UNSUPPORTED: readonly (keyof CanonicalResponseRequest)[] = [
   "background",
@@ -114,6 +115,15 @@ export function analyzeGeminiRequest(
   policy: FidelityPolicy = "strict",
   options: GeminiRequestOptions = {},
 ): ProviderRequestAnalysis {
+  return analyzedConversation(original, profile, policy, geminiPlaces(requestContractOf(options)), (carried) => analyzeCarriedRequest(carried, profile, policy, options));
+}
+
+function analyzeCarriedRequest(
+  original: CanonicalResponseRequest,
+  profile: ProviderProfile,
+  policy: FidelityPolicy,
+  options: GeminiRequestOptions,
+): ProviderRequestAnalysis {
   const issues: FidelityIssue[] = [];
   const requestContract = requestContractOf(options);
   const request = withGeminiSearch(original, policy, requestContract);
@@ -169,11 +179,8 @@ export function analyzeGeminiRequest(
     });
   for (const key of UNSUPPORTED)
     if (
-      request[key] != null &&
-      !(key === "store" && request.store === false) &&
-      !(key === "include" && signaturesCarryReasoning) &&
-      !(key === "truncation" && request.truncation === "disabled") &&
-      !(key === "serviceTier" && request.serviceTier === "auto")
+      asksFor(request, key) &&
+      !(key === "include" && signaturesCarryReasoning)
     )
       issues.push({
         ...(key === "promptCache"
@@ -261,17 +268,6 @@ export function analyzeGeminiRequest(
       reason:
         "Gemini has no exact carrier for Anthropic reasoning display policy.",
     });
-  if (
-    request.reasoning?.includeThoughts !== undefined &&
-    requestContract === "google.generate-content.request.v1"
-  )
-    issues.push({
-      path: "$.reasoning.includeThoughts",
-      feature: "caller-controlled thought inclusion",
-      fidelity: "unsupported",
-      reason:
-        "The v1 Google request contract reserves includeThoughts for its code-owned legacy behavior.",
-    });
   const thinkingLevels = geminiThinkingLevels(request.model, options);
   if (request.reasoning?.effort === "none")
     issues.push({
@@ -345,7 +341,7 @@ export function analyzeGeminiRequest(
   if (
     request.providerOptions?.openai !== undefined ||
     hasOtherAnthropicOptions(request) ||
-    Object.keys(request.providerOptions?.other ?? {}).some((key) => key !== "google")
+    Object.keys(request.providerOptions?.other ?? {}).some((key) => key !== "google" && key !== profile.provider)
   )
     issues.push({
       path: "$.providerOptions",
@@ -424,7 +420,7 @@ export function analyzeGeminiRequest(
     features.add("tool_calls.parallel_disabled");
   if (request.reasoning?.budgetTokens != null) features.add("reasoning.manual");
   if (request.metadata != null) features.add("request.metadata");
-  if (request.contextManagement != null) features.add("request.context_management");
+  if (asksFor(request, 'contextManagement')) features.add("request.context_management");
   for (const feature of foreignAnthropicBetaFeature(request)) features.add(feature);
   for (const feature of foreignCacheBreakpointFeature(cacheBreakpoints)) features.add(feature);
   // A named budget is an instruction, not a hint, so it stays fail-closed.

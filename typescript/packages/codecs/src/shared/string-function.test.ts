@@ -35,7 +35,7 @@ function fixture(value = JSON.stringify({ input: note }), namespace?: string) {
       yield { event: { type: 'invocation.completed', sequenceNumber: 6, result } };
     },
   };
-  return { provider: withStringFunctionTools(client), inputs };
+  return { client, provider: withStringFunctionTools(client), inputs };
 }
 
 test('a translated function preserves the custom call and result through replay', async () => {
@@ -68,6 +68,16 @@ test('a translated call keeps what made it, for the target to send or refuse', a
     { type: 'function_call', assistantMessageId: 'turn', callId: 'call', callIdSource: 'provider', name: 'save', arguments: JSON.stringify({ input: note }), caller },
     { type: 'function_call_output', callId: 'call', output: 'receipt', caller },
   ]);
+});
+
+test('a raw field on a custom tool is refused by a Responses host and left to any other codec to judge', async () => {
+  const tools = [{ type: 'custom', name: 'save', extensions: { 'openai.responses': { fixture_field: 1 } } }] as const;
+  const { client, inputs } = fixture();
+  await withStringFunctionTools(client).invoke!({ ...request, tools }, context);
+  assert.deepEqual(inputs[0]!.tools?.map((tool) => 'extensions' in tool ? tool.extensions : undefined), [tools[0].extensions]);
+  await assert.rejects(async () => withStringFunctionTools({ ...client, profile: OPENAI_RESPONSES_PROFILE }).invoke!({ ...request, tools }, context), (error) => (
+    error instanceof FidelityError && error.issues[0]?.path === '$.tools[0].extensions.openai.responses.fixture_field'));
+  assert.equal(inputs.length, 1);
 });
 
 test('custom history in instructions is translated at best effort and refused under strict', async () => {

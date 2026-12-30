@@ -1,9 +1,12 @@
 //! Reviewed capability, fidelity, and reasoning admission.
+use crate::carried_history::{TakenAsText, codec_takes_cache_marks};
 use crate::catalogue::deployment_operation;
 #[cfg(test)]
 use crate::catalogue::single_wire_operation;
 use crate::config::CustomProtocol;
-use crate::continuation::{foreign_signed_reasoning_item, foreign_signed_tool_call};
+use crate::continuation::{
+    foreign_signed_reasoning_item, foreign_signed_tool_call, replay_state_kinds,
+};
 use crate::engine::CompiledEngine;
 use crate::error::{EngineError, GatewayErrorKind, config, gateway};
 use crate::native_request::reviewed_chat_implementation;
@@ -73,7 +76,12 @@ fn seed_decision(rule: &Value) -> bool {
 /// Whether the request names at least one stop sequence.
 fn server_reasoning(request: &Value, protocol: &CustomProtocol) -> Result<(), EngineError> {
     let reasoning = &request["reasoning"];
-    for (field, value) in reasoning.as_object().into_iter().flatten() {
+    for (field, value) in reasoning
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(_, value)| !value.is_null())
+    {
         let allowed = match (protocol, field.as_str()) {
             (CustomProtocol::ChatCompletions, "effort") => value.is_string(),
             (CustomProtocol::Responses | CustomProtocol::Messages { .. }, "effort") => {
@@ -291,9 +299,10 @@ fn without_refused_controls(request: &Value, refused: &[FidelityIssue]) -> Value
 
 /// Hints one API carries and another has no field for: losing one never keeps
 /// a fallback away.
-const HINT_LOSSES: [&str; 14] = [
+const HINT_LOSSES: [&str; 15] = [
     "cache_control_omitted",
     "context_management_noop",
+    "conversation_detail_omitted",
     "image_detail_omitted",
     "message_name_omitted",
     "metadata_omitted",
@@ -308,8 +317,27 @@ const HINT_LOSSES: [&str; 14] = [
     "tool_deferral_omitted",
 ];
 
+/// How part of a conversation reaches a member that has no place for it: an
+/// earlier search or tool call as text, a later instruction in the user's turn.
+/// The words still arrive, so that never keeps a fallback away. At `$.tools`
+/// the same codes are about a tool this turn asks for. Reasoning isn't here:
+/// while a member that can read it is only busy, the turn waits for that member.
+const CONVERSATION_LOSSES: [&str; 4] = [
+    "custom_tool_as_string_function",
+    "hosted_web_search_translated",
+    "non_leading_instruction_hoisted",
+    "tool_namespace_flattened",
+];
+
+fn in_conversation(path: &str) -> bool {
+    ["$.input", "$.instructions"].iter().any(|field| {
+        path.strip_prefix(field)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('['))
+    })
+}
+
 /// What a decision loses, by path and name: a Group request's retry or fallback
-/// goes only to a member that loses the same.
+/// goes only to a member that loses nothing else.
 ///
 /// Each API has its own code for one loss, so only the code's last segment is
 /// compared. A setting left out and one sent but ignored are the same loss: the
@@ -320,7 +348,9 @@ pub(super) fn degradation_set(decision: &FidelityDecision) -> BTreeSet<(String, 
         .iter()
         .filter_map(|loss| {
             let name = loss.code.rsplit('.').next().unwrap_or_default();
-            if HINT_LOSSES.contains(&name) {
+            if HINT_LOSSES.contains(&name)
+                || CONVERSATION_LOSSES.contains(&name) && in_conversation(&loss.path)
+            {
                 return None;
             }
             let name = match loss.action {
@@ -554,6 +584,10 @@ impl CompiledEngine {
             decisions,
             signed_search,
         )?;
+        let mut as_text = TakenAsText::default();
+        if !signed_search {
+            self.searches_as_text(&mut effective, target, slice, &mut as_text);
+        }
         let best_effort = effective["fidelity"] == "best_effort";
         // Project the declaration before checking its grammar. A namespace
         // carrying valid functions can still need an explicit choice. A
@@ -564,6 +598,19 @@ impl CompiledEngine {
             slice,
             &self.inner.catalogue.facts()["toolFamilies"],
         )?;
+        let uncached = self.take_unread_cache_controls(&mut effective, target, slice)?;
+        // The member would send a custom tool as a function, which isn't approved for this caller.
+        let unapproved_custom = lowers_custom
+            && !decisions
+                .iter()
+                .any(|rule| rule["when"]["semanticFeatureId"] == "operational.custom-tool");
+        self.calls_as_text(
+            &mut effective,
+            target,
+            slice,
+            unapproved_custom,
+            &mut as_text,
+        );
         // The requested output ceiling applies before input delivery and
         // file affinity, even when no member can accept either requirement.
         if let Some(maximum) = target.deployment["limits"]["maxOutputTokens"].as_f64()
@@ -616,7 +663,12 @@ impl CompiledEngine {
         }
         let mut served_slice = slice.clone();
         served_slice["fidelityAdmission"]["degradationDecisions"] = json!(own);
-        if preserved && (search_loss.is_some() || !namespaces.degradations.is_empty()) {
+        if preserved
+            && (search_loss.is_some()
+                || !namespaces.degradations.is_empty()
+                || uncached.is_some()
+                || !as_text.is_empty())
+        {
             return Err(unsupported(
                 "$.nativePreservation",
                 "member transformation cannot preserve the admitted native request",
@@ -693,10 +745,18 @@ impl CompiledEngine {
                 return Err(config("compiled Group lacks its continuation domain"));
             }
             let include_requested = encrypted_reasoning_requested(&effective);
+            let unread = self.unread_reasoning(&effective, target, slice);
             if let Some(input) = effective["input"].as_array_mut() {
                 let before = input.len();
+                let mut index = 0;
+                let mut issued = false;
                 input.retain(|item| {
-                    !foreign(item) && !foreign_signed_reasoning_item(slice, item, include_requested)
+                    let drops = foreign(item)
+                        || foreign_signed_reasoning_item(slice, item, include_requested)
+                        || unread.contains(&index);
+                    index += 1;
+                    issued |= drops && !replay_state_kinds(item).is_empty();
+                    !drops
                 });
                 if input.len() != before {
                     if signed_search {
@@ -705,12 +765,30 @@ impl CompiledEngine {
                     let code = decision["resultContract"]["reportCode"]
                         .as_str()
                         .ok_or_else(|| config("compiled degradation lacks its report code"))?;
-                    let reason = if unsigned {
-                        "This target requires a signature on thinking blocks."
+                    let (feature, source, reason) = if unsigned {
+                        (
+                            "unsigned thinking",
+                            "reasoning",
+                            "This target requires a signature on thinking blocks.",
+                        )
                     } else if from_another_model {
-                        "The item carries reasoning state another provider or model produced, which this target cannot read or replay."
+                        (
+                            "foreign signed reasoning item",
+                            "reasoning.signed-state",
+                            "The item carries reasoning state another provider or model produced, which this target cannot read or replay.",
+                        )
+                    } else if issued {
+                        (
+                            "foreign signed reasoning item",
+                            "reasoning.signed-state",
+                            "The item carries another provider's signed reasoning state, which this target cannot read or replay.",
+                        )
                     } else {
-                        "The item carries another provider's signed reasoning state, which this target cannot read or replay."
+                        (
+                            "unsigned reasoning",
+                            "reasoning",
+                            "This target takes back only reasoning it signed.",
+                        )
                     };
                     if preserved {
                         return Err(unsupported(
@@ -724,19 +802,9 @@ impl CompiledEngine {
                         code: code.into(),
                         path: "$.input".into(),
                         related_paths: None,
-                        feature: if unsigned {
-                            "unsigned thinking"
-                        } else {
-                            "foreign signed reasoning item"
-                        }
-                        .into(),
+                        feature: feature.into(),
                         action: FidelityDegradationAction::Omit,
-                        source: if unsigned {
-                            "reasoning"
-                        } else {
-                            "reasoning.signed-state"
-                        }
-                        .into(),
+                        source: source.into(),
                         target: Some("provider_history_without_reasoning".into()),
                         reason: reason.into(),
                         provider_profile_id: None,
@@ -750,7 +818,7 @@ impl CompiledEngine {
             slice,
             group_decisions,
             best_effort,
-            preserved || native_messages,
+            self.reads_call_signatures(target, slice),
         )?;
         let (deferral_loss, beta_loss) = if operation["providerDialectId"] == "anthropic.messages" {
             (None, None)
@@ -775,12 +843,6 @@ impl CompiledEngine {
                 })
             });
         let custom_requested = lowers_custom && requests_tool_roundtrip(&effective, "custom");
-        if custom_requested || target.custom.is_none() {
-            tool_admission::refuse_custom_controls(
-                &effective,
-                operation["providerDialectId"].as_str().unwrap_or(""),
-            )?;
-        }
         let custom_loss = if custom_requested {
             let nested = effective["tools"].as_array().and_then(|tools| {
                 tools.iter().position(|tool| {
@@ -1177,6 +1239,7 @@ impl CompiledEngine {
             slice,
             native_messages,
             search_loss.is_some(),
+            decisions,
         )
         .map_err(|error| namespaces.caller_position(error))?;
         // Gemini's native codec owns the custom carrier and its signed-turn
@@ -1203,6 +1266,7 @@ impl CompiledEngine {
                 slice,
                 native_messages,
                 search_loss.is_some(),
+                decisions,
             )
             .map_err(|error| namespaces.caller_position(error))?;
         }
@@ -1259,7 +1323,7 @@ impl CompiledEngine {
                     feature: "web search history".into(),
                     source: "web_search_call".into(),
                     target: Some("assistant_text".into()),
-                    reason: "Carry visible search actions and sources without provider state."
+                    reason: "Only visible search actions and sources are carried forward, without provider state."
                         .into(),
                     ..search.clone()
                 });
@@ -1339,7 +1403,10 @@ impl CompiledEngine {
             fidelity.degradations.insert(0, loss);
             fidelity.fidelity = Fidelity::LossyTransform;
         }
-        if let Some(loss) = beta_loss {
+        for loss in [as_text.loss(slice)?, uncached, beta_loss]
+            .into_iter()
+            .flatten()
+        {
             fidelity.degradations.insert(0, loss);
             fidelity.fidelity = Fidelity::LossyTransform;
         }
@@ -1805,6 +1872,7 @@ impl CompiledEngine {
         slice: &Value,
         native_messages: bool,
         translated_search: bool,
+        decisions: &[Value],
     ) -> Result<(), EngineError> {
         let operation = deployment_operation(&target.deployment)?;
         let native_responses = target.group["clientDialectId"] == "openai.responses"
@@ -2072,6 +2140,7 @@ impl CompiledEngine {
         if target.group["clientDialectId"] == "openai.responses"
             && tokedex_codecs::input_admission::explicit_cache_requested(request)
             && !supports("conversation.explicit-cache-breakpoints")
+            && !codec_takes_cache_marks(slice, decisions, request)
         {
             return Err(unsupported(
                 "$.promptCacheBreakpoint",
@@ -2324,21 +2393,17 @@ fn input_capability(modality: tokedex_core::types::InputModality) -> &'static st
     }
 }
 
-/// Canonical tools cannot defer loading: an Anthropic target receives the
-/// preserved flag, and any other target loads every tool, the loss reported
-/// at best effort.
 /// Gemini signs the function call itself, so another target keeps the call
 /// without the signature. A Group that may drop it but was not permitted to
 /// under strict refuses
 /// naming the capability, rather than leaving its codec to refuse the path.
-/// A native Messages body keeps its own bytes, so a signed call in it is left to refuse.
 fn drop_foreign_tool_call_signatures(
     request: &mut Value,
     group: &Value,
     slice: &Value,
     decisions: &[Value],
     best_effort: bool,
-    preserved: bool,
+    reads_signatures: bool,
 ) -> Result<Option<FidelityDegradation>, EngineError> {
     let Some(decision) = decisions.iter().find(|rule| {
         rule["action"] == "omit"
@@ -2347,10 +2412,12 @@ fn drop_foreign_tool_call_signatures(
     }) else {
         return Ok(None);
     };
-    if preserved {
-        return Ok(None);
-    }
-    let signed = |item: &Value| foreign_signed_tool_call(slice, item);
+    let signed = |item: &Value| {
+        foreign_signed_tool_call(slice, item)
+            || !reads_signatures
+                && item["type"] == "function_call"
+                && item["providerState"][0]["type"] == "google.thought_signature"
+    };
     let fields = ["input", "instructions"];
     if !fields.iter().any(|field| {
         request[*field]
@@ -2469,6 +2536,9 @@ fn take_betas(
     }))
 }
 
+/// Canonical tools cannot defer loading: an Anthropic target receives the
+/// preserved flag, and any other target loads every tool, the loss reported
+/// at best effort.
 fn take_tool_deferral(
     request: &mut Value,
     decisions: &[Value],
@@ -2701,7 +2771,7 @@ mod tests {
         target.group["clientDialectId"] = json!("openai.responses");
         let plain = json!({"model":"invented","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"keep"}]}]});
         engine
-            .admit(&plain, &target, target.slice().unwrap(), false, false)
+            .admit(&plain, &target, target.slice().unwrap(), false, false, &[])
             .expect("ordinary request");
         for fidelity in ["strict", "best_effort"] {
             let mut request = plain.clone();
@@ -2717,7 +2787,7 @@ mod tests {
                     }
                 }
                 let error = engine
-                    .admit(&marked, &target, target.slice().unwrap(), false, false)
+                    .admit(&marked, &target, target.slice().unwrap(), false, false, &[])
                     .expect_err("unbound explicit cache request");
                 assert!(
                     error

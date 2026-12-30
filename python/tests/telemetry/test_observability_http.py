@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx2
 import pytest
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex.telemetry.observability import OtelExportPayload
 from tokedex.telemetry.observability_http import OtelHttpExportError, create_otel_http_drain
@@ -80,7 +81,7 @@ def _serving(status: int, location: str = "/target") -> Generator[_Collector]:
     finally:
         collector.server.shutdown()
         collector.server.server_close()
-        thread.join(timeout=5)
+        thread.join(timeout=HANG_LIMIT_SECONDS)
 
 
 def _assert_export_request(requests: list[_Request]) -> None:

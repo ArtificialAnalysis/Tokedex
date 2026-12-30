@@ -1,0 +1,312 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "earlier-turn-fallback/a-messages-client-s-search-moves-to-a-member-that-lacks-it-after-a-failure-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "alibaba, bitdeer",
+          "x-tokedex-provider-order": "alibaba, bitdeer"
+        },
+        "body": {
+          "model": "qwen/qwen4-35b-a3b",
+          "max_tokens": 64,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Search."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "server_tool_use",
+                  "id": "srvtoolu_first",
+                  "name": "web_search",
+                  "input": {
+                    "query": "ready"
+                  }
+                },
+                {
+                  "type": "web_search_tool_result",
+                  "tool_use_id": "srvtoolu_first",
+                  "content": [
+                    {
+                      "type": "web_search_result",
+                      "url": "https://example.com",
+                      "title": "Example",
+                      "encrypted_content": "U0lHTkVEQllUSEVGSVJTVA==",
+                      "page_age": "1 day"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "Found it."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.anthropic.conversation_detail_omitted\",\"action\":\"omit\",\"path\":\"$.input\",\"relatedPaths\":[\"$.input[*]\"],\"feature\":\"conversation detail\",\"source\":\"input.conversation_detail\",\"target\":\"provider_default\",\"reason\":\"This model takes no such tool, so its earlier calls and results are sent as ordinary text.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "Qwen/Qwen4-35B-A3B",
+          "x-tokedex-provider": "bitdeer",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "events": [
+          {
+            "event": "message_start",
+            "data": {
+              "type": "message_start",
+              "message": {
+                "id": "$identity-0",
+                "type": "message",
+                "role": "assistant",
+                "model": "qwen/qwen4-35b-a3b",
+                "content": [],
+                "stop_reason": null,
+                "stop_sequence": null,
+                "usage": {
+                  "input_tokens": 3,
+                  "output_tokens": 0
+                }
+              }
+            }
+          },
+          {
+            "event": "content_block_start",
+            "data": {
+              "type": "content_block_start",
+              "index": 0,
+              "content_block": {
+                "type": "text",
+                "text": "",
+                "citations": []
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "text_delta",
+                "text": "ready λ"
+              }
+            }
+          },
+          {
+            "event": "content_block_stop",
+            "data": {
+              "type": "content_block_stop",
+              "index": 0
+            }
+          },
+          {
+            "event": "message_delta",
+            "data": {
+              "type": "message_delta",
+              "delta": {
+                "stop_reason": "end_turn",
+                "stop_sequence": null
+              },
+              "usage": {
+                "input_tokens": 3,
+                "output_tokens": 2
+              }
+            }
+          },
+          {
+            "event": "message_stop",
+            "data": {
+              "type": "message_stop"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
+      "body": {
+        "model": "qwen4-35b-a3b",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Search."
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Web search (completed): {\"type\":\"search\",\"query\":\"ready\",\"urls\":[\"https://example.com\"]}"
+              },
+              {
+                "type": "text",
+                "text": "Found it."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Go on."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 64,
+        "stream": true,
+        "output_config": {
+          "effort": "xhigh"
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api-inference.bitdeer.ai/v1/messages",
+      "body": {
+        "model": "Qwen/Qwen4-35B-A3B",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Search."
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Web search (completed): {\"type\":\"search\",\"query\":\"ready\",\"urls\":[\"https://example.com\"]}"
+              },
+              {
+                "type": "text",
+                "text": "Found it."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Go on."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 64,
+        "stream": true,
+        "output_config": {
+          "effort": "xhigh"
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "message": {
+          "content": [],
+          "id": "$identity-0",
+          "model": "qwen/qwen4-35b-a3b",
+          "role": "assistant",
+          "stop_reason": null,
+          "stop_sequence": null,
+          "type": "message",
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 0
+          }
+        },
+        "type": "message_start"
+      },
+      {
+        "content_block": {
+          "citations": [],
+          "text": "",
+          "type": "text"
+        },
+        "index": 0,
+        "type": "content_block_start"
+      },
+      {
+        "delta": {
+          "text": "ready λ",
+          "type": "text_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "index": 0,
+        "type": "content_block_stop"
+      },
+      {
+        "delta": {
+          "stop_reason": "end_turn",
+          "stop_sequence": null
+        },
+        "type": "message_delta",
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      },
+      {
+        "type": "message_stop"
+      }
+    ]
+  },
+  "caseDigest": "1bb487e95b0d9a5a89dd759513c3e82613ef0d13531996885eca75026308d028"
+}

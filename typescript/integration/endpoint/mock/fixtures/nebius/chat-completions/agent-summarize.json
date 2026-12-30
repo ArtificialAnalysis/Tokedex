@@ -375,6 +375,63 @@
       "request_parameters": {},
       "status": 200
     },
+    "thinkingmachines/Inkling-2-Small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 200006,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "1. **Task Overview**\n   - The user requested: use `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`; after reading its output, call `finish` with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array because the command changes no files.\n   - The prompt included a large block of harmless “context-filler-731” text to be retained until native compaction; it is not functionally needed beyond identifying it as filler.\n\n2. **Progress Made**\n   - Called `exec_command` exactly once with `cmd`: `printf AA_MATRIX_TOOL_731`.\n   - Tool output was exactly: `AA_MATRIX_TOOL_731`.\n   - No files were created, modified, or deleted.\n   - No `finish` call has been made yet.\n\n3. **Current State**\n   - The required command has been executed and its output observed.\n   - The task is not fully complete because the required `finish` tool call has not yet been made.\n   - Constraint: do not call `exec_command` again; the user specified it be used exactly once.\n\n4. **Next Steps**\n   - Call `finish` as the last step.\n   - `finish.reason` must include `AA_MATRIX_TOOL_731`.\n   - `finish.paths` must be an empty array: `[]`.\n   - Do not include directories; no files changed.\n\n5. **Important Context**\n   - Exact command already run: `printf AA_MATRIX_TOOL_731`\n   - Exact output observed: `AA_MATRIX_TOOL_731`\n   - The large repeated `context-filler-731` block is intentional filler for compaction testing and should not be treated as task content.\n   - The completing action should be a single `finish` call, not additional shell commands.",
+              "function_call": null,
+              "reasoning_content": "The user asked for a summary. Need not use tools. Need be accurate: exec_command used exactly once with printf AA_MATRIX_TOOL_731; output AA_MATRIX_TOOL_731. Original task instructed after reading output call finish with AA_MATRIX_TOOL_731 in reason and empty paths. We have not called finish yet. Need mention compaction filler? The original included long filler retained until native compaction; summary can note it's irrelevant filler and instruction. Need not include all filler tokens. Need final answer only summary, no tools. Ensure says next steps: call finish reason containing AA_MATRIX_TOOL_731 paths empty. Also note user requested use exec_command exactly once, so should not call exec_command again. Need include that. Keep concise but comprehensive.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_0308b74128b4ab20",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 621,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "thinkingmachines/Inkling-2-Small",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "zai-org/GLM-5.3": {
       "body": {
         "choices": [

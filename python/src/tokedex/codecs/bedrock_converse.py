@@ -30,18 +30,25 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from tokedex.codecs.request_fields import unsent_field_issues
+from tokedex.codecs.conversation_details import (
+    analyzed_conversation,
+    conversation_detail_rule,
+    conversation_places,
+)
+from tokedex.codecs.request_fields import asks_for, unsent_field_issues
 from tokedex.codecs.request_issues import (
     MESSAGE_NAME_FEATURE,
     STRICT_TOOL_FEATURE,
     UNKNOWN_FIELD_FEATURE,
     UNKNOWN_FIELDS,
     holds_call_metadata,
+    image_detail_paths,
     implied_request_notes,
     item_status_issues,
     located_items,
     message_name_issues,
     names_caller,
+    original_image_detail_issues,
     raw_setting_issues,
     strict_tool_issues,
     strict_tool_rule,
@@ -63,6 +70,8 @@ from tokedex.core.ir import (
     apply_provider_degradations,
     create_canonical_id_generator,
     fidelity_decision,
+    fidelity_report,
+    merge_fidelity_reports,
 )
 
 Json = dict[str, Any]
@@ -79,6 +88,9 @@ REQUEST_METADATA_OMITTED = "provider.degradation.bedrock.request_metadata_omitte
 REQUEST_METADATA_FEATURE = "request.metadata"
 CONTEXT_MANAGEMENT_NOOP = "provider.degradation.bedrock.context_management_noop"
 CONTEXT_MANAGEMENT_FEATURE = "request.context_management"
+IMAGE_DETAIL_OMITTED = "provider.degradation.bedrock.image_detail_omitted"
+IMAGE_DETAIL_FEATURE = "image.detail"
+IMAGE_DETAIL_REASON = "Converse has no image detail level, so the provider chooses the resolution."
 MESSAGE_NAME_OMITTED = "provider.degradation.bedrock.message_name_omitted"
 INSTRUCTION_HOISTED = "provider.degradation.bedrock.non_leading_instruction_hoisted"
 INSTRUCTION_HOIST_FEATURE = "responses.non_leading_instruction"
@@ -148,6 +160,17 @@ PROFILE: Json = {
             ),
         },
         {
+            "code": IMAGE_DETAIL_OMITTED,
+            "when": {"all": [IMAGE_DETAIL_FEATURE]},
+            "path": "$.input",
+            "feature": "image detail",
+            "action": "omit",
+            "semantic": "operational",
+            "source": IMAGE_DETAIL_FEATURE,
+            "target": "provider_default",
+            "reason": IMAGE_DETAIL_REASON,
+        },
+        {
             "code": MESSAGE_NAME_OMITTED,
             "when": {"all": [MESSAGE_NAME_FEATURE]},
             "path": "$.input",
@@ -160,6 +183,9 @@ PROFILE: Json = {
         },
         strict_tool_rule(CONVERSE),
         unknown_field_rule(CONVERSE),
+        conversation_detail_rule(
+            "provider.degradation.bedrock.conversation_detail_omitted", "Converse"
+        ),
         {
             "code": REQUEST_METADATA_OMITTED,
             "when": {"all": [REQUEST_METADATA_FEATURE]},
@@ -280,11 +306,6 @@ _REASONS = {
     "logitBias": "Converse has no logit bias.",
     "serviceTier": "Converse service tiers are not carried in v1.",
 }
-_NEUTRAL: dict[str, Any] = {
-    "serviceTier": "auto",
-    "store": False,
-    "truncation": "disabled",
-}
 _CACHE_REASON = "Converse prompt caching (cachePoint) is not carried in v1."
 _IMAGE_FORMATS = {
     "image/png": "png",
@@ -328,8 +349,6 @@ def _text_of(parts: Sequence[Json]) -> str:
 
 
 def _image(part: Json, path: str, issues: _Issues) -> Json | None:
-    if part.get("detail") is not None and part["detail"] != "auto":
-        issues.add(f"{path}.detail", "image detail", "Converse has no image detail level.")
     source = part["source"]
     if source["type"] != "base64":
         issues.add(
@@ -488,10 +507,6 @@ def _has_signed(item: Json) -> bool:
     }
 
 
-def _asks_for_something(control: Json | None) -> bool:
-    return any(value is not None for value in (control or {}).values())
-
-
 def _foreign_extensions(node: Json) -> bool:
     # The shared rule names each field that only the Responses API or no API takes.
     return bool((node.get("extensions") or Json()).keys() - {"openai.responses", UNKNOWN_FIELDS})
@@ -505,9 +520,7 @@ def _build(
         if value is None:
             continue
         if key in _UNCARRIED:
-            if key == "logprobs" and value.get("enabled") is False:
-                continue
-            if key not in _NEUTRAL or value != _NEUTRAL[key]:
+            if asks_for(request, key):
                 issues.add(
                     f"$.{key}", key, _REASONS.get(key, f"Converse has no carrier for {key}.")
                 )
@@ -525,9 +538,9 @@ def _build(
     issues.extend(item_status_issues(located_items(request), CONVERSE, "bedrock"))
     provider_options: Json = request.get("providerOptions") or {}
     anthropic: Json = provider_options.get("anthropic") or {}
-    for key in provider_options:
+    for key, options in provider_options.items():
         # Anthropic betas alone are dropped, below.
-        if key == "anthropic" and not anthropic.keys() - {"betas"}:
+        if not options or (key == "anthropic" and not anthropic.keys() - {"betas"}):
             continue
         issues.add(
             f"$.providerOptions.{key}",
@@ -547,7 +560,7 @@ def _build(
             "stream obfuscation",
             "Converse has no stream obfuscation.",
         )
-    if request.get("candidateCount") is not None and request["candidateCount"] != 1:
+    if asks_for(request, "candidateCount"):
         issues.add("$.candidateCount", "several candidates", "Converse returns one candidate.")
     if request.get("parallelToolCalls") is False:
         issues.add(
@@ -555,8 +568,7 @@ def _build(
             "serial tool calls",
             "Converse has no control over parallel tool calls.",
         )
-    # A hint or a reasoning control whose every member is null asks for nothing.
-    if _asks_for_something(request.get("promptCache")):
+    if request.get("promptCache") is not None:
         features.add(PROMPT_CACHE_FEATURE)
         issues.add("$.promptCache", "promptCache", _CACHE_REASON, PROMPT_CACHE_HINT_OMITTED)
     if anthropic.get("betas"):
@@ -575,6 +587,20 @@ def _build(
             "Converse has no carrier for a caller-placed prompt-cache breakpoint.",
             CACHE_CONTROL_OMITTED,
         )
+    issues.extend(original_image_detail_issues(request, CONVERSE, PROVIDER))
+    if detailed := image_detail_paths(request):
+        features.add(IMAGE_DETAIL_FEATURE)
+        issues.extend(
+            [
+                FidelityIssue(
+                    code=IMAGE_DETAIL_OMITTED,
+                    path="$.input",
+                    related_paths=detailed,
+                    feature="image detail",
+                    reason=IMAGE_DETAIL_REASON,
+                )
+            ]
+        )
     if names := message_name_issues(request, CONVERSE):
         features.add(MESSAGE_NAME_FEATURE)
         issues.extend(names)
@@ -586,7 +612,7 @@ def _build(
             "Converse request metadata is not carried in v1.",
             REQUEST_METADATA_OMITTED,
         )
-    if request.get("contextManagement") is not None:
+    if asks_for(request, "contextManagement"):
         features.add(CONTEXT_MANAGEMENT_FEATURE)
         issues.add(
             "$.contextManagement",
@@ -594,7 +620,7 @@ def _build(
             "Converse has no context-management edits.",
             CONTEXT_MANAGEMENT_NOOP,
         )
-    if _asks_for_something(request.get("reasoning")):
+    if request.get("reasoning") is not None:
         issues.add(
             "$.reasoning",
             "reasoning control",
@@ -907,9 +933,13 @@ def analysis(
     flat_chat: bool = False,
 ) -> Json:
     """The engine's analysis shape: the issues, and the decision when the request is admissible."""
+    request, left_out = analyzed_conversation(
+        request, PROFILE, policy, conversation_places(CONVERSE, PROVIDER)
+    )
     found, features = analyze(request, wire, flat_chat=flat_chat)
     issues = [FidelityIssue.model_validate(issue) for issue in found]
     report = apply_provider_degradations(PROFILE, features, issues, policy)
+    report = merge_fidelity_reports(fidelity_report([], policy, left_out), report)
     return {
         "issues": [
             issue.model_dump(by_alias=True, exclude_unset=True) for issue in report["issues"]

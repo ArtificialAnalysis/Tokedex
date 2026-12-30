@@ -30,29 +30,116 @@
         }
       },
       "response": {
-        "status": 422,
+        "status": 200,
         "headers": {
-          "content-type": "application/json"
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "anthropic-messages--claude-fable-5-1--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.anthropic.conversation_detail_omitted\",\"path\":\"$.input\",\"feature\":\"conversation detail\",\"action\":\"omit\",\"source\":\"input.conversation_detail\",\"target\":\"provider_default\",\"reason\":\"Anthropic Messages has no field for this part of the conversation, so it is left out. Any text in it is sent as ordinary text, except reasoning.\",\"providerProfileId\":\"anthropic:messages\",\"relatedPaths\":[\"$.input[*].content[*]\"]}],\"fidelity\":\"lossy_transform\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "claude-fable-5-1",
+          "x-tokedex-provider": "anthropic",
+          "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
-          "error": {
-            "code": "unsupported",
-            "message": "request cannot be represented by this deployment without losing required state: $.input[1].content[0]",
-            "type": "invalid_request_error"
+          "id": "msg_fixture",
+          "object": "chat.completion",
+          "created": 1767225600,
+          "model": "fixture-messages",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "ready λ"
+              },
+              "finish_reason": "stop",
+              "logprobs": null
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 3,
+            "completion_tokens": 2,
+            "total_tokens": 5
           }
         }
       }
     }
   ],
-  "upstream": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body": {
+        "model": "claude-fable-5-1",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Hello",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Nope"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Again"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 128000,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
   "outcome": {
-    "accepted": false,
-    "status": 422,
-    "error": {
-      "code": "unsupported",
-      "message": "request cannot be represented by this deployment without losing required state: $.input[1].content[0]",
-      "type": "invalid_request_error"
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": "ready λ",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "msg_fixture",
+      "model": "fixture-messages",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
     }
   },
-  "caseDigest": "89d12ce9f1eb4400fa22fbdc68a7b63ae792a1e8036099cb042f8546572d02be"
+  "caseDigest": "4a6bf9ccbb01178a9546764d03c44272b4be7421e1bec55a495efab30ac22b9c"
 }

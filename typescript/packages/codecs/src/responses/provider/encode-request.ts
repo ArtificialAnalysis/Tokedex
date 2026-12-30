@@ -15,13 +15,15 @@ import {
   UNSUPPORTED_CONTROLS,
   carriesForeignContextManagement,
   carriesRefusedMetadata,
+  responsesPlaces,
   takesCaller,
 } from './analyze-request.js';
-import { assertCompiledResponsesCacheBreakpoints } from './cache-breakpoints.js';
+import { compiledCacheControls } from './cache-breakpoints.js';
 import { tool } from './request-tools.js';
 import { snake } from '../../shared/wire.js';
 import { holdsOnlyAName } from '../../shared/message-name.js';
 import { withoutCaller } from '../../shared/tool-caller.js';
+import { carriedConversation } from '../../shared/conversation-details.js';
 import { controlToWire } from './request-controls.js';
 import { mergeExtension } from '../wire-common.js';
 import { gatewaySignature } from './foreign-signatures.js';
@@ -67,8 +69,7 @@ export function encodeCompiledResponsesRequest(
   context: ProviderEgressContext,
   cachePolicy: CompiledResponsesCacheBreakpointPolicy,
 ): OpenAiResponsesBody {
-  assertCompiledResponsesCacheBreakpoints(request, cachePolicy);
-  return encodeResponsesRequestWithCachePolicy(request, context, cachePolicy);
+  return encodeResponsesRequestWithCachePolicy(compiledCacheControls(request, cachePolicy, context.fidelity.policy).request, context, cachePolicy);
 }
 
 function encodeResponsesRequestWithCachePolicy(
@@ -80,7 +81,7 @@ function encodeResponsesRequestWithCachePolicy(
 ): OpenAiResponsesBody {
   const report = analyzeResponsesRequestWithCachePolicy(asked, context.profile, context.fidelity.policy, cachePolicy, encodeItem);
   if (report.fidelity === 'unsupported') throw new FidelityError(report.issues, 'request');
-  const request = withInstructionItemsInInput(asked);
+  const request = withInstructionItemsInInput(encodeItem === inputItem ? carriedConversation(asked, context.profile, context.fidelity.policy, responsesPlaces(context.profile)) : asked);
   const result: Record<string, unknown> = {
     model: request.model,
     input: typeof request.input === 'string' ? request.input : (request.input as readonly InputItem[]).filter((item) => (item.type !== 'context_compaction' || item.encryptedContent !== undefined) && !carriesNoReasoning(item) && (encodeItem === gatewayInputItem || !holdsOnlyAName(item))).map((item, index) => encodeItem(takesCaller(context.profile) ? item : withoutCaller(item), index, context, cachePolicy, inlineFiles)),
@@ -100,8 +101,8 @@ function encodeResponsesRequestWithCachePolicy(
     if (request.promptCache.key !== undefined) result['prompt_cache_key'] = request.promptCache.key;
     if (request.promptCache.retention !== undefined) result['prompt_cache_retention'] = request.promptCache.retention;
     const promptCacheOptions: Record<string, unknown> = {};
-    if (request.promptCache.mode !== undefined) promptCacheOptions['mode'] = request.promptCache.mode;
-    if (request.promptCache.ttl !== undefined) promptCacheOptions['ttl'] = request.promptCache.ttl;
+    if (request.promptCache.mode != null) promptCacheOptions['mode'] = request.promptCache.mode;
+    if (request.promptCache.ttl != null) promptCacheOptions['ttl'] = request.promptCache.ttl;
     const options = mergeExtension(promptCacheOptions, request.promptCache, '$.promptCache');
     if (Object.keys(options).length > 0) result['prompt_cache_options'] = options;
   }

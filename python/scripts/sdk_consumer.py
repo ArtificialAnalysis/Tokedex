@@ -167,6 +167,10 @@ class SdkSession:
                 "provider_order": call_options.provider_order,
                 "on_served": call_options.on_served,
             }
+            if call_options.on_response_projection_report is not None:
+                keywords["on_response_projection_report"] = (
+                    call_options.on_response_projection_report
+                )
             if native_headers is not None:
                 keywords["extra_headers"] = native_headers
             if delivery == "parse" and resource_name == "responses":

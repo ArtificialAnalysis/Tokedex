@@ -1,5 +1,6 @@
 import {
   type CanonicalResponseRequest,
+  type OutputContentPart,
   type ProviderProfile,
   type FidelityIssue,
   type FidelityPolicy,
@@ -24,20 +25,22 @@ import {
   MESSAGE_NAME_OMITTED,
 } from './profile.js';
 import { type CompiledResponsesCacheBreakpointPolicy, inputItem, takesItemStatus } from './request-content.js';
-import { assertCompiledResponsesCacheBreakpoints } from './cache-breakpoints.js';
+import { compiledCacheControls } from './cache-breakpoints.js';
+import { withLoss } from '../../shared/approved-loss.js';
 import {
   hasOtherAnthropicOptions,
   hasForeignAnthropicBetas,
   foreignAnthropicBetaIssue,
   foreignAnthropicBetaFeature,
 } from '../../shared/foreign-anthropic-beta.js';
-import { hasForeignCacheBreakpoints, foreignCacheBreakpointIssue, foreignCacheBreakpointFeature } from '../../shared/foreign-cache-breakpoint.js';
+import { CACHE_BREAKPOINT_FEATURE, hasForeignCacheBreakpoints, foreignCacheBreakpointIssue, foreignCacheBreakpointFeature } from '../../shared/foreign-cache-breakpoint.js';
 import { foreignFileReferenceIssues } from '../../shared/file-reference.js';
 import { omittedItemStatusIssues } from '../../shared/item-status.js';
 import { inlinedErrorIssues } from '../../shared/tool-result-error.js';
 import { rawStreamIssues, unknownFieldIssues, unreadExtensionIssues } from '../../shared/unknown-fields.js';
 import { namesCaller } from '../../shared/tool-caller.js';
-import { unsentFieldIssues } from '../../shared/request-fields.js';
+import { analyzedConversation, type ConversationPlaces, EVERY_CITATION } from '../../shared/conversation-details.js';
+import { asksFor, unsentFieldIssues } from '../../shared/request-fields.js';
 import { functionSchemaTargets } from './request-tools.js';
 import { RESPONSES_TOOL_CALLER_PROVIDERS } from '../reviewed-responses-facts.generated.js';
 import { gatewaySignature, omittedTextSignatureIssues, signedItemIssues } from './foreign-signatures.js';
@@ -75,6 +78,11 @@ export function carriesRefusedMetadata(request: CanonicalResponseRequest, profil
 /** Whether this host's Responses API takes back what made a tool call. */
 export function takesCaller(profile: ProviderProfile): boolean {
   return RESPONSES_TOOL_CALLER_PROVIDERS.has(profile.provider);
+}
+
+/** What a host's Responses API has a place for in a conversation. */
+export function responsesPlaces(profile: ProviderProfile): ConversationPlaces {
+  return { dialect: 'openai.responses', toolCallers: takesCaller(profile), refusals: true, pdfDetail: true, customToolCalls: true, toolNamespaces: true, textState: true, searches: () => true, citations: EVERY_CITATION };
 }
 
 function reasoningIssues(request: CanonicalResponseRequest): FidelityIssue[] {
@@ -156,8 +164,9 @@ export function analyzeCompiledResponsesRequest(
   profile: ProviderProfile = OPENAI_RESPONSES_PROFILE,
   policy: FidelityPolicy = 'strict',
 ): ProviderRequestAnalysis {
-  assertCompiledResponsesCacheBreakpoints(request, cachePolicy);
-  return analyzeResponsesRequestWithCachePolicy(request, profile, policy, cachePolicy);
+  const { request: sent, unmarked } = compiledCacheControls(request, cachePolicy, policy);
+  const analysis = analyzeResponsesRequestWithCachePolicy(sent, profile, policy, cachePolicy);
+  return unmarked ? withLoss(analysis, profile, policy, CACHE_BREAKPOINT_FEATURE, foreignCacheBreakpointIssue('provider.degradation.openai.cache_control_omitted', 'OpenAI Responses')) : analysis;
 }
 
 export function analyzeResponsesRequestWithCachePolicy(
@@ -167,7 +176,9 @@ export function analyzeResponsesRequestWithCachePolicy(
   cachePolicy?: CompiledResponsesCacheBreakpointPolicy,
   encodeItem: typeof inputItem = inputItem,
 ): ProviderRequestAnalysis {
-  return analyzedWithInstructionItems(request, (sent) => analyzeSentRequest(sent, profile, policy, cachePolicy, encodeItem));
+  const analyze = (asked: CanonicalResponseRequest) => analyzedWithInstructionItems(asked, (sent) => analyzeSentRequest(sent, profile, policy, cachePolicy, encodeItem));
+  // Another Tokedex gateway is sent the whole conversation, for its own target to be judged by.
+  return encodeItem === inputItem ? analyzedConversation(request, profile, policy, responsesPlaces(profile), analyze) : analyze(request);
 }
 
 function analyzeSentRequest(
@@ -182,8 +193,8 @@ function analyzeSentRequest(
   if (Array.isArray(request.instructions)) issues.push({ path: '$.instructions', feature: 'item instructions beside a stored conversation or prompt', fidelity: 'unsupported',
     reason: 'The Responses API takes items only in its input, where they would follow what it stored.' });
   if (typeof request.input !== 'string' && !Array.isArray(request.input)) issues.push({ path: '$.input', feature: (request.input as { readonly type: string }).type, fidelity: 'unsupported' });
-  if (request.candidateCount != null && request.candidateCount !== 1) issues.push({ path: '$.candidateCount', feature: 'multiple candidates', fidelity: 'unsupported' });
-  for (const key of UNSUPPORTED_CONTROLS) if (request[key] != null) issues.push({ path: `$.${key}`, feature: key, fidelity: 'unsupported' });
+  if (asksFor(request, 'candidateCount')) issues.push({ path: '$.candidateCount', feature: 'multiple candidates', fidelity: 'unsupported' });
+  for (const key of UNSUPPORTED_CONTROLS) if (asksFor(request, key)) issues.push({ path: `$.${key}`, feature: key, fidelity: 'unsupported' });
   if (request.logprobs?.enabled === false && request.include?.includes('message.output_text.logprobs') === true) issues.push({ path: '$.include', feature: 'logprobs requested while disabled', fidelity: 'unsupported' });
   if (request.providerOptions?.openai?.prediction != null) issues.push({ path: '$.providerOptions.openai.prediction', feature: 'Chat prediction control', fidelity: 'unsupported' });
   if (hasOtherAnthropicOptions(request)) issues.push({ path: '$.providerOptions.anthropic', feature: 'Anthropic options on OpenAI Responses target', fidelity: 'unsupported' });
@@ -216,6 +227,9 @@ function analyzeSentRequest(
     if (namesCaller(item) && !takesCaller(profile)) {
       issues.push({ path: `$.input[${index}].caller`, feature: 'tool caller', fidelity: 'unsupported', reason: 'This host\'s Responses API has no field for what made a tool call.' });
     }
+    if (encodeItem === inputItem && item.type === 'message' && item.role === 'assistant' && Array.isArray(item.content)) (item.content as readonly OutputContentPart[]).forEach((part, partIndex) => {
+      if (part.type === 'reasoning_text') issues.push({ path: `$.input[${index}].content[${partIndex}]`, feature: 'reasoning in a message', fidelity: 'unsupported', reason: 'The Responses API takes reasoning as an item of its own, not as part of a message.' });
+    });
     try { encodeItem(item, index, undefined, cachePolicy); } catch (error) { if (error instanceof FidelityError) issues.push(...error.issues); else throw error; }
   });
   issues.push(...unsentFieldIssues(request, 'openai.responses', CONTROL_KEYS, issues));

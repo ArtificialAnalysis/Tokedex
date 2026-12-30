@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any, TypeVar
 
+from tokedex.codecs.canonical import GOOGLE, RESPONSES
+from tokedex.codecs.gemini import server_tool_kind
+from tokedex.codecs.request_issues import names_caller
 from tokedex.core._internal.json import is_array, is_object
 from tokedex.core.errors import ProviderErrorData, ServerError
 from tokedex.core.ir import (
@@ -38,6 +40,14 @@ _DECLARATIONS = {
     )
     for item in items.split()
 }
+# Any request may be answered with these.
+_ALWAYS = frozenset({"reasoning", "output_text", "refusal", "reasoning_text"})
+_BUILT_IN_TOOLS = "google.gemini.built-in-tools"
+_BUILT_IN_TOOL_OF_TYPE = {
+    "GOOGLE_SEARCH_WEB": "googleSearch",
+    "URL_CONTEXT": "urlContext",
+    "GOOGLE_MAPS": "googleMaps",
+}
 
 
 def _object(value: Any) -> Json:
@@ -51,9 +61,10 @@ def _objects(value: Any) -> list[Json]:
 def _sends_raw_tools(request: Json) -> bool:
     """Whether raw fields enable tools of the provider's own, whose items cannot be told apart."""
     options = _object(request.get("providerOptions"))
+    extensions = _object(request.get("extensions"))
     bags = [
         *_object(options.get("other")).values(),
-        *_object(request.get("extensions")).values(),
+        *(bag for name, bag in extensions.items() if name != _BUILT_IN_TOOLS),
     ]
     return bool(_object(options.get("anthropic")).get("mcpServers")) or any(
         name in _object(bag) for bag in bags for name in ("tools", "mcp_servers")
@@ -72,16 +83,53 @@ def _declared(request: Json) -> set[Any]:
     return {tool.get("type") for tool in listed}
 
 
-def _unrequested(item: Mapping[str, object], declared: set[Any]) -> bool:
-    kinds: set[Any] = {item.get("type")}
-    if item.get("type") == "opaque":
-        native = str(item.get("nativeType"))
-        if item.get("dialect") == "anthropic.messages":
-            # Claude's hosted tools have no canonical declaration: only raw fields enable them.
-            return re.search(r"_tool_(?:use|result)$", native) is not None
-        kinds = {native, _object(item.get("data")).get("type")}
-    declarations = [_DECLARATIONS[kind] for kind in kinds if kind in _DECLARATIONS]
-    return bool(declarations) and declared.isdisjoint(*declarations)
+def _gemini_tools(request: Json) -> set[str]:
+    """The tools of Gemini's own that the request enables."""
+    listed = _objects(_object(_object(request.get("extensions")).get(_BUILT_IN_TOOLS)).get("tools"))
+    for tool in _objects(request.get("tools")):
+        listed.append(_object(_object(tool.get("extensions")).get(GOOGLE)))
+    return {name for tool in listed for name in tool}
+
+
+def _asked_of_gemini(item: Mapping[str, Any], part: str, request: Json) -> bool:
+    enabled = _gemini_tools(request)
+    if part in {"executableCode", "codeExecutionResult"}:
+        return "codeExecution" in enabled
+    kind = _object(_object(item.get("data")).get(part)).get("toolType")
+    # A tool Gemini has not named yet is asked for where any of its tools is.
+    return (
+        _BUILT_IN_TOOL_OF_TYPE[kind] in enabled if kind in _BUILT_IN_TOOL_OF_TYPE else bool(enabled)
+    )
+
+
+def _requested(item: Mapping[str, Any], request: Json, declared: set[Any]) -> bool:
+    """Whether the request asked for an item, or a part of one.
+
+    Any may be answered with text, reasoning and calls to the caller's own tools.
+    """
+    kind = item.get("type")
+    if kind in _ALWAYS:
+        return True
+    if kind == "output_audio":
+        return "audio" in (request.get("modalities") or [])
+    if kind == "message":
+        content = item.get("content")
+        return not is_array(content) or all(_requested(part, request, declared) for part in content)
+    if kind in {"function_call", "custom_tool_call"}:
+        # Only a tool in a namespace has its name, and only a program of the provider's own
+        # is a call's caller.
+        return (item.get("namespace") is None or "namespace" in declared) and (
+            not names_caller(item) or "programmatic" in declared
+        )
+    if kind in {"compaction", "context_compaction"}:
+        return bool(request.get("contextManagement"))
+    kinds: set[Any] = {kind}
+    if kind == "opaque":
+        if (part := server_tool_kind(item)) is not None:
+            return _asked_of_gemini(item, part, request)
+        if item.get("dialect") == RESPONSES:
+            kinds = {item.get("nativeType"), _object(item.get("data")).get("type")}
+    return any(not declared.isdisjoint(_DECLARATIONS.get(kind, ())) for kind in kinds)
 
 
 def answer_encoding_error(
@@ -92,22 +140,23 @@ def answer_encoding_error(
 ) -> Exception:
     """The error for an answer the client API could not hold.
 
-    A tool run nobody asked for is the provider's doing, so it is an invalid provider response and
-    never the caller's mistake. Any other loss keeps its own error.
+    The caller is told of a limit of that API only for output the request asked for. Raw fields
+    may ask for any. Whatever else the provider sent is the provider's doing, so the answer is an
+    invalid provider response and never the caller's mistake.
     """
     request = request_dict(value)
     if _sends_raw_tools(request):
         return error
     declared = _declared(request)
-    if not any(_unrequested(item, declared) for item in output):
+    if all(_requested(item, request, declared) for item in output):
         return error
     failure = ServerError(
         ProviderErrorData(
             subkind="ServerError",
             provider=provider,
             model=request["model"],
-            message=f"{provider}: upstream response holds a tool run the request did not ask for",
-            client_safe_detail="response holds a tool run the request did not ask for",
+            message=f"{provider}: upstream response holds output the request did not ask for",
+            client_safe_detail="response holds output the request did not ask for",
             invalid_response=True,
         )
     )
@@ -160,4 +209,6 @@ def _output(event: CanonicalStreamEvent | ModelStreamEvent) -> list[Any]:
         return []
     if inner.item is not None:
         return [inner.item]
+    if inner.type == "response.content_part.added":
+        return [inner.part]
     return [] if inner.response is None else inner.response.output

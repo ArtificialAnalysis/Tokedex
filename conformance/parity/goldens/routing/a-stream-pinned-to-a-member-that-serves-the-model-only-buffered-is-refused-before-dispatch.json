@@ -33,17 +33,21 @@
           "error": {
             "code": "provider_not_served",
             "type": "invalid_request_error",
-            "message": "None of the requested providers (friendli-ai) can serve this request. Providers that can serve it here: amazon-bedrock, baseten, crusoe, databricks, mistral, multiverse-computing, nebius, novita, verda, zai.",
+            "message": "None of the requested providers (friendli-ai) can serve this request. Providers that can serve it here: amazon-bedrock, baseten, bitdeer, crusoe, databricks, deepinfra, mistral, multiverse-computing, nebius, novita, parasail, verda, wafer, zai.",
             "providers": [
               "amazon-bedrock",
               "baseten",
+              "bitdeer",
               "crusoe",
               "databricks",
+              "deepinfra",
               "mistral",
               "multiverse-computing",
               "nebius",
               "novita",
+              "parasail",
               "verda",
+              "wafer",
               "zai"
             ]
           }
@@ -58,17 +62,21 @@
     "error": {
       "code": "provider_not_served",
       "type": "invalid_request_error",
-      "message": "None of the requested providers (friendli-ai) can serve this request. Providers that can serve it here: amazon-bedrock, baseten, crusoe, databricks, mistral, multiverse-computing, nebius, novita, verda, zai.",
+      "message": "None of the requested providers (friendli-ai) can serve this request. Providers that can serve it here: amazon-bedrock, baseten, bitdeer, crusoe, databricks, deepinfra, mistral, multiverse-computing, nebius, novita, parasail, verda, wafer, zai.",
       "providers": [
         "amazon-bedrock",
         "baseten",
+        "bitdeer",
         "crusoe",
         "databricks",
+        "deepinfra",
         "mistral",
         "multiverse-computing",
         "nebius",
         "novita",
+        "parasail",
         "verda",
+        "wafer",
         "zai"
       ]
     }

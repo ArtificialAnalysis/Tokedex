@@ -1,639 +1,6 @@
 {
   "differences": [
     {
-      "cause": "A raw `stream` or `stream_options` is refused; TypeScript sends what the call asks for, and reports a raw `stream` that contradicts it",
-      "reason": "The call itself says whether the answer is streamed, and every client asks for the usage. Refusing the raw field by name says so.",
-      "python": "refused",
-      "rows": {
-        "openai.chat-completions on deepinfra": [
-          "raw stream_options in providerOptions.other.openai for openai.chat-completions (buffered)"
-        ]
-      }
-    },
-    {
-      "cause": "A raw `stream` or `stream_options` is refused; TypeScript sends what the call asks for, and reports a raw `stream` that contradicts it",
-      "reason": "The call itself says whether the answer is streamed, and every client asks for the usage. Refusing the raw field by name says so.",
-      "python": "refused",
-      "rust": "refused",
-      "rows": {
-        "anthropic.messages on anthropic": [
-          "raw stream in providerOptions.other.$provider for anthropic.messages (best_effort, buffered)",
-          "raw stream in providerOptions.other.anthropic for anthropic.messages (best_effort, buffered)"
-        ],
-        "anthropic.messages on anthropic, client alone": [
-          "raw stream in providerOptions.other.$provider for anthropic.messages (best_effort, buffered)",
-          "raw stream in providerOptions.other.anthropic for anthropic.messages (best_effort, buffered)"
-        ],
-        "openai.chat-completions on agnes-ng": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on agnes-ng, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on alibaba": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on alibaba, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on amazon-bedrock": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on arcee": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on arcee, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on azure": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on baseten": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on baseten, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on bitdeer": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on bitdeer, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on celeris": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on celeris, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on cerebras": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on cerebras, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on cloudflare": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on coreweave": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on coreweave, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on crusoe": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on crusoe, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on databricks": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on deepinfra": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)",
-          "raw stream in providerOptions.other.openai for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on deepinfra, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on deepseek": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on deepseek, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on digitalocean": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on digitalocean, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on fireworks": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on fireworks, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on fixture-host, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on friendli-ai": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on friendli-ai, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on gmi": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on gmi, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on groq": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on groq, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on hyperbolic": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on hyperbolic, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on kimi": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on kimi, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on liquid-ai": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on liquid-ai, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on makora": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on makora, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on meta": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on meta, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on minimax": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on minimax, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on mistral": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on mistral, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on multiverse-computing": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on multiverse-computing, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on nebius": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on nebius, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on novita": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on novita, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on openai, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)",
-          "raw stream in providerOptions.other.openai for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on parasail": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on parasail, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on reka-ai": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on reka-ai, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on sambanova": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on sambanova, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on sarvam": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on sarvam, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on siliconflow": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on siliconflow, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on stepfun": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on stepfun, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on tencent": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on tencent, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on thinking-machines": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on thinking-machines, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on togetherai": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on togetherai, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on upstage": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on upstage, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on verda": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on verda, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on vertex": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on wafer": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on wafer, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on xai, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on xiaomi": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on xiaomi, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on zai": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ],
-        "openai.chat-completions on zai, client alone": [
-          "raw stream in providerOptions.other.$provider for openai.chat-completions (best_effort, buffered)"
-        ]
-      }
-    },
-    {
-      "cause": "Chat Completions: a raw `max_tokens` is refused",
-      "reason": "The refusal names the field, and `maxOutputTokens` sends the cap under the name the host takes.",
-      "rust": "refused",
-      "rows": {
-        "openai.chat-completions on deepinfra": [
-          "raw max_tokens in providerOptions.other.$provider for openai.chat-completions",
-          "raw max_tokens in providerOptions.other.openai for openai.chat-completions"
-        ],
-        "openai.chat-completions on openai, client alone": [
-          "raw max_tokens in providerOptions.other.$provider for openai.chat-completions",
-          "raw max_tokens in providerOptions.other.openai for openai.chat-completions"
-        ]
-      }
-    },
-    {
-      "cause": "Messages: a raw `tool_choice` option is refused",
-      "reason": "The refusal names it, and `toolChoice` sends the same.",
-      "python": "refused",
-      "rows": {
-        "anthropic.messages on anthropic": [
-          "raw tool_choice in providerOptions.other.$provider for anthropic.messages",
-          "raw tool_choice in providerOptions.other.anthropic for anthropic.messages"
-        ],
-        "anthropic.messages on anthropic, client alone": [
-          "raw tool_choice in providerOptions.other.$provider for anthropic.messages",
-          "raw tool_choice in providerOptions.other.anthropic for anthropic.messages"
-        ]
-      }
-    },
-    {
-      "cause": "Groups: a raw provider option under the host's own name is sent; TypeScript takes it only under the name of the API's maker",
-      "reason": "The field reaches the provider as the caller wrote it.",
-      "python": "sent",
-      "rust": "sent",
-      "rows": {
-        "google.generate-content on vertex": [
-          "raw fixture_field in providerOptions.other.$provider for google.generate-content",
-          "raw generationConfig in providerOptions.other.$provider for google.generate-content",
-          "raw headers in providerOptions.other.$provider for google.generate-content",
-          "raw model in providerOptions.other.$provider for google.generate-content",
-          "raw safetySettings in providerOptions.other.$provider for google.generate-content",
-          "raw stream in providerOptions.other.$provider for google.generate-content",
-          "raw stream_options in providerOptions.other.$provider for google.generate-content",
-          "raw systemInstruction in providerOptions.other.$provider for google.generate-content",
-          "raw task_type in providerOptions.other.$provider for google.generate-content",
-          "raw toolConfig in providerOptions.other.$provider for google.generate-content",
-          "raw tools in providerOptions.other.$provider for google.generate-content"
-        ]
-      }
-    },
-    {
-      "cause": "Mistral client: a raw option that has a canonical setting is read as that setting",
-      "reason": "The setting reaches Mistral under Mistral's own name for it.",
-      "python": "sent",
-      "rows": {
-        "openai.chat-completions on mistral, client alone": [
-          "raw max_completion_tokens in providerOptions.other.openai for openai.chat-completions",
-          "raw seed in providerOptions.other.openai for openai.chat-completions",
-          "raw stream_options in providerOptions.other.openai for openai.chat-completions (streamed)"
-        ]
-      }
-    },
-    {
-      "cause": "Cohere: every `extensions` of the request is refused, another API's too",
-      "reason": "The refusal names the field. Cohere has no raw field of its own.",
-      "python": "refused",
-      "rust": "refused",
-      "rows": {
-        "cohere.chat on cohere": [
-          "extensions: {\"elsewhere\":{\"fixture_field\":1}}",
-          "extensions: {\"elsewhere\":{}}",
-          "raw fixture_field in extensions.anthropic.messages",
-          "raw fixture_field in extensions.google.gemini",
-          "raw fixture_field in extensions.openai.chat",
-          "raw metadata in extensions.anthropic.messages",
-          "raw metadata in extensions.google.gemini",
-          "raw metadata in extensions.openai.chat"
-        ],
-        "cohere.chat on cohere, client alone": [
-          "extensions: {\"elsewhere\":{\"fixture_field\":1}}",
-          "extensions: {\"elsewhere\":{}}",
-          "raw fixture_field in extensions.anthropic.messages",
-          "raw fixture_field in extensions.google.gemini",
-          "raw fixture_field in extensions.openai.chat",
-          "raw metadata in extensions.anthropic.messages",
-          "raw metadata in extensions.google.gemini",
-          "raw metadata in extensions.openai.chat"
-        ]
-      }
-    },
-    {
-      "cause": "Responses: a raw prompt cache field is refused by name",
-      "reason": "The canonical `promptCache` setting sends the same.",
-      "python": "refused",
-      "rust": "refused",
-      "rows": {
-        "openai.responses on amazon-bedrock": [
-          "raw prompt_cache_key in extensions.openai.responses"
-        ],
-        "openai.responses on azure": [
-          "raw prompt_cache_key in extensions.openai.responses",
-          "raw prompt_cache_options in extensions.openai.responses",
-          "raw prompt_cache_retention in extensions.openai.responses"
-        ],
-        "openai.responses on openai, client alone": [
-          "raw prompt_cache_options in extensions.openai.responses",
-          "raw prompt_cache_retention in extensions.openai.responses"
-        ],
-        "openai.responses on upstage": [
-          "raw prompt_cache_key in extensions.openai.responses"
-        ],
-        "openai.responses on wafer": [
-          "raw prompt_cache_key in extensions.openai.responses"
-        ]
-      }
-    },
-    {
-      "cause": "Responses client: `promptCache.mode` and `.ttl` are refused",
-      "reason": "The refusal names the field. A Group sends both.",
-      "rust": "refused",
-      "rows": {
-        "openai.responses on openai, client alone": [
-          "promptCache.mode: \"explicit\"",
-          "promptCache.mode: null",
-          "promptCache.ttl: \"1h\"",
-          "promptCache.ttl: null"
-        ]
-      }
-    },
-    {
-      "cause": "A setting that is null asks for nothing, where TypeScript refuses or reports it",
-      "reason": "The request is served as it would be without the setting.",
-      "python": "sent",
-      "rows": {
-        "anthropic.messages on anthropic": [
-          "reasoning.budgetTokens: null",
-          "reasoning.context: null",
-          "reasoning.effort: null",
-          "reasoning.mode: null",
-          "reasoning.summary: null"
-        ],
-        "openai.chat-completions on deepinfra": [
-          "reasoning.budgetTokens: null",
-          "reasoning.context: null",
-          "reasoning.effort: null",
-          "reasoning.mode: null",
-          "reasoning.summary: null"
-        ],
-        "openai.chat-completions on fixture-host, client alone": [
-          "promptCache.key: null (strict)",
-          "promptCache.mode: null (strict)",
-          "promptCache.retention: null (strict)",
-          "promptCache.ttl: null (strict)"
-        ],
-        "openai.chat-completions on xai, client alone": [
-          "promptCache.key: null",
-          "promptCache.mode: null",
-          "promptCache.retention: null",
-          "promptCache.ttl: null"
-        ],
-        "openai.responses on openai": [
-          "reasoning.context: null",
-          "reasoning.effort: null",
-          "reasoning.mode: null",
-          "reasoning.summary: null"
-        ]
-      }
-    },
-    {
-      "cause": "A setting that is null asks for nothing, where TypeScript refuses or reports it",
-      "reason": "The request is served as it would be without the setting.",
-      "python": "sent",
-      "rust": "sent",
-      "rows": {
-        "openai.chat-completions on fixture-host, client alone": [
-          "promptCache.key: null (best_effort)",
-          "promptCache.mode: null (best_effort)",
-          "promptCache.retention: null (best_effort)",
-          "promptCache.ttl: null (best_effort)"
-        ]
-      }
-    },
-    {
-      "cause": "A setting that is null asks for nothing, where TypeScript refuses or reports it",
-      "reason": "The request is served as it would be without the setting.",
-      "rust": "sent",
-      "rows": {
-        "openai.chat-completions on deepinfra": [
-          "providerOptions.openai.moderation: null",
-          "providerOptions.openai.prediction: null",
-          "providerOptions.openai.safetyIdentifier: null"
-        ],
-        "openai.chat-completions on xai, client alone": [
-          "providerOptions.openai.moderation: null",
-          "providerOptions.openai.prediction: null",
-          "providerOptions.openai.safetyIdentifier: null"
-        ]
-      }
-    },
-    {
-      "cause": "`candidateCount: null` is refused",
-      "reason": "The refusal names the field, and leaving it out asks for the same.",
-      "rust": "refused",
-      "rows": {
-        "anthropic.messages on anthropic": [
-          "candidateCount: null"
-        ],
-        "bedrock.converse on amazon-bedrock": [
-          "candidateCount: null"
-        ],
-        "cohere.chat on cohere": [
-          "candidateCount: null"
-        ],
-        "google.generate-content on google": [
-          "candidateCount: null"
-        ],
-        "openai.chat-completions on deepinfra": [
-          "candidateCount: null"
-        ],
-        "openai.responses on openai": [
-          "candidateCount: null"
-        ],
-        "openai.responses on xai": [
-          "candidateCount: null"
-        ]
-      }
-    },
-    {
-      "cause": "Messages: `candidateCount: 1` is accepted",
-      "reason": "One answer is what every request gets.",
-      "python": "sent",
-      "rust": "sent",
-      "rows": {
-        "anthropic.messages on anthropic": [
-          "candidateCount: 1"
-        ],
-        "anthropic.messages on anthropic, client alone": [
-          "candidateCount: 1"
-        ]
-      }
-    },
-    {
-      "cause": "Groups: more than one candidate is refused",
-      "reason": "The refusal names the field.",
-      "python": "refused",
-      "rust": "refused",
-      "rows": {
-        "google.generate-content on google": [
-          "candidateCount: 2"
-        ],
-        "openai.chat-completions on deepinfra": [
-          "candidateCount: 2"
-        ]
-      }
-    },
-    {
-      "cause": "`modalities: [\"text\"]` is accepted",
-      "reason": "Text is what the provider returns anyway.",
-      "python": "sent",
-      "rust": "sent",
-      "rows": {
-        "anthropic.messages on anthropic": [
-          "modalities: [\"text\"]"
-        ],
-        "anthropic.messages on anthropic, client alone": [
-          "modalities: [\"text\"]"
-        ],
-        "google.generate-content on google": [
-          "modalities: [\"text\"]"
-        ],
-        "google.generate-content on google, client alone": [
-          "modalities: [\"text\"]"
-        ],
-        "openai.chat-completions on deepinfra": [
-          "modalities: [\"text\"]"
-        ],
-        "openai.chat-completions on openai, client alone": [
-          "modalities: [\"text\"]"
-        ]
-      }
-    },
-    {
-      "cause": "`background: false` is accepted",
-      "reason": "No request runs in the background unless it asks to.",
-      "rust": "sent",
-      "rows": {
-        "anthropic.messages on anthropic": [
-          "background: false"
-        ],
-        "anthropic.messages on anthropic, client alone": [
-          "background: false"
-        ],
-        "google.generate-content on google": [
-          "background: false"
-        ],
-        "google.generate-content on google, client alone": [
-          "background: false"
-        ],
-        "openai.chat-completions on deepinfra": [
-          "background: false"
-        ],
-        "openai.chat-completions on openai, client alone": [
-          "background: false"
-        ]
-      }
-    },
-    {
-      "cause": "Cohere: an empty `include` or `logitBias`, and `streamOptions.includeUsage`, are accepted",
-      "reason": "The empty ones ask for nothing, and Cohere always sends the usage.",
-      "python": "sent",
-      "rust": "sent",
-      "rows": {
-        "cohere.chat on cohere": [
-          "include: []",
-          "logitBias: {}",
-          "streamOptions.includeUsage: true (buffered)"
-        ],
-        "cohere.chat on cohere, client alone": [
-          "include: []",
-          "logitBias: {}",
-          "streamOptions.includeUsage: true (buffered)"
-        ]
-      }
-    },
-    {
-      "cause": "Cohere: `truncation: \"disabled\"` and `include: [\"reasoning.encrypted_content\"]` are refused",
-      "reason": "The refusal names the field.",
-      "python": "refused",
-      "rust": "refused",
-      "rows": {
-        "cohere.chat on cohere": [
-          "include: [\"reasoning.encrypted_content\"]",
-          "truncation: \"disabled\""
-        ],
-        "cohere.chat on cohere, client alone": [
-          "include: [\"reasoning.encrypted_content\"]",
-          "truncation: \"disabled\""
-        ]
-      }
-    },
-    {
       "cause": "xAI Responses: `include` lists the same entries in another order",
       "reason": "xAI reads the list as a set.",
       "python": "sent",
@@ -680,348 +47,6 @@
       }
     },
     {
-      "cause": "Responses Groups: raw fields beside `reasoning` are sent",
-      "reason": "The field reaches the provider as the caller wrote it.",
-      "python": "sent",
-      "rows": {
-        "openai.responses on openai": [
-          "reasoning.extensions: {\"openai.responses\":{\"fixture_field\":1},\"openai.chat\":{\"fixture_field\":1},\"anthropic.messages\":{\"fixture_field\":1},\"google.gemini\":{\"fixture_field\":1}}"
-        ]
-      }
-    },
-    {
-      "cause": "Gemini client: `reasoning.includeThoughts` is sent without another reasoning setting",
-      "reason": "Gemini has the field, and gets it.",
-      "python": "sent",
-      "rows": {
-        "google.generate-content on google, client alone": [
-          "reasoning.includeThoughts: false",
-          "reasoning.includeThoughts: true"
-        ]
-      }
-    },
-    {
-      "cause": "Cohere client: `reasoning.effort: \"none\"` turns thinking off",
-      "reason": "Cohere has a setting that does exactly this.",
-      "python": "sent",
-      "rust": "sent",
-      "rows": {
-        "cohere.chat on cohere, client alone": [
-          "reasoning.effort: \"none\""
-        ]
-      }
-    },
-    {
-      "cause": "Messages client: an effort that only `providerOptions.anthropic.outputConfig` asks for is refused",
-      "reason": "The refusal names the field, and `reasoning.effort` sends the same.",
-      "python": "refused",
-      "rust": "refused",
-      "rows": {
-        "anthropic.messages on anthropic, client alone": [
-          "providerOptions.anthropic.outputConfig: {\"effort\":\"low\"}"
-        ]
-      }
-    },
-    {
-      "cause": "Chat Completions client of an unreviewed host: a prompt cache hint is left out and reported under `best_effort`",
-      "reason": "It is a hint, and the report names it.",
-      "python": "sent",
-      "rust": "sent",
-      "rows": {
-        "openai.chat-completions on fixture-host, client alone": [
-          "promptCache.key: \"stable\" (best_effort)",
-          "promptCache.retention: \"24h\" (best_effort)"
-        ]
-      }
-    },
-    {
-      "cause": "Responses Groups: raw fields on a custom tool are sent",
-      "reason": "The field reaches the provider as the caller wrote it.",
-      "rust": "sent",
-      "rows": {
-        "openai.responses on openai": [
-          "tools: custom.extensions"
-        ]
-      }
-    },
-    {
-      "cause": "Messages client: custom tools and `web_search_preview` are refused",
-      "reason": "The refusal names the tool. A Group translates both where a reviewed rule allows it.",
-      "python": "refused",
-      "rust": "refused",
-      "rows": {
-        "anthropic.messages on anthropic, client alone": [
-          "tools: custom",
-          "tools: custom.description",
-          "tools: custom.format",
-          "tools: custom.promptCacheBreakpoint",
-          "tools: web_search_preview (buffered)"
-        ]
-      }
-    },
-    {
-      "cause": "Clients: `web_search` is sent, or refused, where TypeScript decides the other way",
-      "reason": "Where it is sent, the provider runs its own web search. The refusal names the tool.",
-      "python": "sent",
-      "rows": {
-        "anthropic.messages on anthropic, client alone": [
-          "tools: web_search (strict, streamed)",
-          "tools: web_search.extensions",
-          "tools: web_search.userLocation (strict, streamed)"
-        ]
-      }
-    },
-    {
-      "cause": "Clients: `web_search` is sent, or refused, where TypeScript decides the other way",
-      "reason": "Where it is sent, the provider runs its own web search. The refusal names the tool.",
-      "python": "sent",
-      "rust": "sent",
-      "rows": {
-        "openai.responses on xai, client alone": [
-          "tools: web_search (best_effort, buffered)"
-        ]
-      }
-    },
-    {
-      "cause": "Responses: an empty tool namespace is refused",
-      "reason": "It declares no tool, and the refusal names it.",
-      "python": "refused",
-      "rows": {
-        "openai.responses on openai": [
-          "tools: namespace"
-        ],
-        "openai.responses on openai, client alone": [
-          "tools: namespace"
-        ]
-      }
-    },
-    {
-      "cause": "Cohere client: images are sent",
-      "reason": "Cohere's API takes images, and the client sends them in its form.",
-      "python": "sent",
-      "rust": "sent",
-      "rows": {
-        "cohere.chat on cohere, client alone": [
-          "input: input_image",
-          "input: input_image.detail",
-          "input: input_image.extensions (best_effort)",
-          "input: input_image.promptCacheBreakpoint (best_effort)"
-        ]
-      }
-    },
-    {
-      "cause": "OpenAI Chat Completions client: audio is sent",
-      "reason": "OpenAI's API takes it, and the client sends it in its form.",
-      "rust": "sent",
-      "rows": {
-        "openai.chat-completions on openai, client alone": [
-          "input: input_audio",
-          "input: input_audio.extensions (best_effort)",
-          "input: input_audio.format"
-        ]
-      }
-    },
-    {
-      "cause": "Messages Groups: a prompt cache breakpoint on a tool call or its result is refused",
-      "reason": "The refusal names the breakpoint. One on a content part is sent.",
-      "python": "refused",
-      "rust": "refused",
-      "rows": {
-        "anthropic.messages on anthropic": [
-          "input: function_call.promptCacheBreakpoint",
-          "input: function_call_output.promptCacheBreakpoint"
-        ]
-      }
-    },
-    {
-      "cause": "Responses Groups: a replayed web search with another API's raw fields is accepted",
-      "reason": "Only a signed Claude turn needs those fields back, and that is refused in all three.",
-      "python": "sent",
-      "rust": "sent",
-      "rows": {
-        "openai.responses on openai": [
-          "input: web_search_call with all it takes"
-        ]
-      }
-    },
-    {
-      "cause": "A `context_compaction` marker without its state is refused, or reported, where TypeScript leaves it out",
-      "reason": "It carries nothing the provider could use, and the caller is told.",
-      "python": "refused",
-      "rows": {
-        "openai.responses on xai": [
-          "input: context_compaction (best_effort)"
-        ]
-      }
-    },
-    {
-      "cause": "A `context_compaction` marker without its state is refused, or reported, where TypeScript leaves it out",
-      "reason": "It carries nothing the provider could use, and the caller is told.",
-      "python": "refused",
-      "rust": "refused",
-      "rows": {
-        "anthropic.messages on anthropic, client alone": [
-          "input: context_compaction (best_effort)"
-        ],
-        "google.generate-content on google, client alone": [
-          "input: context_compaction (best_effort)"
-        ]
-      }
-    },
-    {
-      "cause": "A `context_compaction` marker without its state is refused, or reported, where TypeScript leaves it out",
-      "reason": "It carries nothing the provider could use, and the caller is told.",
-      "python": "sent",
-      "rows": {
-        "openai.responses on xai, client alone": [
-          "input: context_compaction (best_effort)"
-        ]
-      }
-    },
-    {
-      "cause": "Clients: reasoning that another provider signed is refused; under `best_effort` TypeScript sends its text without the signature and reports that",
-      "reason": "The refusal names the item. A Group leaves it out where a reviewed rule allows it, and says so.",
-      "python": "refused",
-      "rust": "refused",
-      "rows": {
-        "openai.responses on openai, client alone": [
-          "input: reasoning.providerState (best_effort)"
-        ]
-      }
-    },
-    {
-      "cause": "Clients: reasoning that another provider signed is refused; under `best_effort` TypeScript sends its text without the signature and reports that",
-      "reason": "The refusal names the item. A Group leaves it out where a reviewed rule allows it, and says so.",
-      "rust": "refused",
-      "rows": {
-        "google.generate-content on google, client alone": [
-          "input: reasoning.providerState (best_effort)"
-        ]
-      }
-    },
-    {
-      "cause": "Gemini: replayed output media is refused",
-      "reason": "The refusal names the part.",
-      "python": "refused",
-      "rust": "refused",
-      "rows": {
-        "google.generate-content on google": [
-          "input: output_media",
-          "input: output_media.extensions (best_effort)"
-        ],
-        "google.generate-content on google, client alone": [
-          "input: output_media",
-          "input: output_media.extensions (best_effort)"
-        ]
-      }
-    },
-    {
-      "cause": "Responses and Gemini: replayed output audio and reasoning text are refused",
-      "reason": "The refusal names the part.",
-      "python": "refused",
-      "rows": {
-        "openai.responses on openai": [
-          "input: output_audio",
-          "input: output_audio.data",
-          "input: output_audio.expiresAt",
-          "input: output_audio.extensions",
-          "input: output_audio.format",
-          "input: output_audio.id",
-          "input: output_audio.providerState",
-          "input: output_audio.transcript",
-          "input: reasoning_text",
-          "input: reasoning_text.extensions",
-          "input: reasoning_text.providerState"
-        ],
-        "openai.responses on openai, client alone": [
-          "input: output_audio",
-          "input: output_audio.data",
-          "input: output_audio.expiresAt",
-          "input: output_audio.extensions",
-          "input: output_audio.format",
-          "input: output_audio.id",
-          "input: output_audio.providerState",
-          "input: output_audio.transcript",
-          "input: reasoning_text",
-          "input: reasoning_text.extensions",
-          "input: reasoning_text.providerState"
-        ],
-        "openai.responses on xai": [
-          "input: output_audio",
-          "input: output_audio.data",
-          "input: output_audio.expiresAt",
-          "input: output_audio.extensions",
-          "input: output_audio.format",
-          "input: output_audio.id",
-          "input: output_audio.transcript",
-          "input: reasoning_text",
-          "input: reasoning_text.extensions"
-        ],
-        "openai.responses on xai, client alone": [
-          "input: output_audio",
-          "input: output_audio.data",
-          "input: output_audio.expiresAt",
-          "input: output_audio.extensions",
-          "input: output_audio.format",
-          "input: output_audio.id",
-          "input: output_audio.transcript",
-          "input: reasoning_text",
-          "input: reasoning_text.extensions"
-        ]
-      }
-    },
-    {
-      "cause": "Responses and Gemini: replayed output audio and reasoning text are refused",
-      "reason": "The refusal names the part.",
-      "python": "refused",
-      "rust": "refused",
-      "rows": {
-        "google.generate-content on google": [
-          "input: reasoning_text",
-          "input: reasoning_text.extensions (best_effort)",
-          "input: reasoning_text.providerState"
-        ],
-        "google.generate-content on google, client alone": [
-          "input: reasoning_text",
-          "input: reasoning_text.extensions (best_effort)",
-          "input: reasoning_text.providerState"
-        ]
-      }
-    },
-    {
-      "cause": "Groups: the `name` on a custom tool's result is left out and reported",
-      "reason": "The call it answers carries the same name.",
-      "rust": "sent",
-      "rows": {
-        "anthropic.messages on anthropic": [
-          "input: custom_tool_call_output.name (best_effort)"
-        ],
-        "cohere.chat on cohere": [
-          "input: custom_tool_call_output.name (best_effort)"
-        ],
-        "google.generate-content on google": [
-          "input: custom_tool_call_output.name (best_effort)"
-        ],
-        "openai.chat-completions on deepinfra": [
-          "input: custom_tool_call_output.name (best_effort)"
-        ],
-        "openai.responses on openai": [
-          "input: custom_tool_call_output.name"
-        ]
-      }
-    },
-    {
-      "cause": "Responses client: a replayed computer screenshot or tool declaration keeps the `status` it came with",
-      "reason": "Responses takes the field, and it is what the provider sent.",
-      "python": "sent",
-      "rows": {
-        "openai.responses on openai, client alone": [
-          "input: assistant additional_tools with all it takes",
-          "input: computer_call_output with all it takes"
-        ]
-      }
-    },
-    {
       "cause": "The refusal names a part of the setting TypeScript names",
       "reason": "It is the more exact path.",
       "python": "refused",
@@ -1039,10 +64,6 @@
       "python": "refused",
       "rust": "refused",
       "rows": {
-        "anthropic.messages on anthropic, client alone": [
-          "tools: web_search.filters (streamed)",
-          "tools: web_search.searchContextSize (streamed)"
-        ],
         "google.generate-content on google": [
           "text.format: {\"type\":\"grammar\",\"syntax\":\"lark\",\"definition\":\"start: \\\"ready\\\"\"}",
           "text.format: {\"type\":\"python\"}"
@@ -1050,9 +71,6 @@
         "google.generate-content on google, client alone": [
           "text.format: {\"type\":\"grammar\",\"syntax\":\"lark\",\"definition\":\"start: \\\"ready\\\"\"}",
           "text.format: {\"type\":\"python\"}"
-        ],
-        "google.generate-content on vertex": [
-          "raw contents in providerOptions.other.$provider for google.generate-content"
         ]
       }
     },
@@ -1091,16 +109,6 @@
           "one name for both kinds, choice the custom tool, parallel false (best_effort)",
           "one name for both kinds, choice the function, parallel false (best_effort)"
         ],
-        "openai.chat-completions on mistral": [
-          "raw logit_bias in providerOptions.other.openai for openai.chat-completions",
-          "raw stream_options in providerOptions.other.openai for openai.chat-completions (buffered)",
-          "raw user in providerOptions.other.openai for openai.chat-completions"
-        ],
-        "openai.chat-completions on mistral, client alone": [
-          "raw logit_bias in providerOptions.other.openai for openai.chat-completions",
-          "raw stream_options in providerOptions.other.openai for openai.chat-completions (buffered)",
-          "raw user in providerOptions.other.openai for openai.chat-completions"
-        ],
         "openai.chat-completions on xiaomi": [
           "one name for both kinds, choice absent, parallel false (best_effort)",
           "one name for both kinds, choice allowed tools, parallel false (best_effort)",
@@ -1115,9 +123,6 @@
           "one name for both kinds, choice the function, parallel absent (best_effort)",
           "one name for both kinds, choice the function, parallel false (best_effort)",
           "one name for both kinds, choice the function, parallel true (best_effort)"
-        ],
-        "openai.responses on openai": [
-          "tools: namespace with all it takes"
         ],
         "openai.responses on upstage": [
           "one name for both kinds, choice absent, parallel false (best_effort)",
@@ -1136,21 +141,8 @@
       "python": "refused",
       "rust": "refused",
       "rows": {
-        "anthropic.messages on anthropic": [
-          "tools: function.promptCacheBreakpoint"
-        ],
-        "bedrock.converse on amazon-bedrock": [
-          "input: function_call.promptCacheBreakpoint (best_effort)",
-          "input: function_call_output.promptCacheBreakpoint (best_effort)"
-        ],
-        "cohere.chat on cohere": [
-          "input: refusal",
-          "input: refusal.extensions (best_effort)"
-        ],
         "cohere.chat on cohere, client alone": [
-          "input: function_call.providerState",
-          "input: refusal",
-          "input: refusal.extensions (best_effort)"
+          "input: function_call.providerState"
         ],
         "openai.chat-completions on alibaba": [
           "one name for both kinds, choice required, parallel false (strict)"
@@ -1231,32 +223,6 @@
       "reason": "The request breaks two rules, or TypeScript names a place in the request it was translating to. Each SDK names one that holds.",
       "rust": "refused",
       "rows": {
-        "anthropic.messages on anthropic": [
-          "input: custom_tool_call.promptCacheBreakpoint (best_effort)",
-          "input: custom_tool_call_output.promptCacheBreakpoint (best_effort)",
-          "tools: custom.promptCacheBreakpoint (best_effort)"
-        ],
-        "bedrock.converse on amazon-bedrock": [
-          "input: custom_tool_call.promptCacheBreakpoint (best_effort)",
-          "input: custom_tool_call_output.name (best_effort)",
-          "input: custom_tool_call_output.promptCacheBreakpoint (best_effort)",
-          "tools: custom.promptCacheBreakpoint (best_effort)"
-        ],
-        "cohere.chat on cohere": [
-          "input: custom_tool_call.promptCacheBreakpoint (best_effort)",
-          "input: custom_tool_call_output.promptCacheBreakpoint (best_effort)",
-          "tools: custom.promptCacheBreakpoint (best_effort)"
-        ],
-        "google.generate-content on google": [
-          "input: custom_tool_call.promptCacheBreakpoint (best_effort)",
-          "input: custom_tool_call_output.promptCacheBreakpoint (best_effort)",
-          "tools: custom.promptCacheBreakpoint (best_effort)"
-        ],
-        "openai.chat-completions on deepinfra": [
-          "input: custom_tool_call.promptCacheBreakpoint (best_effort)",
-          "input: custom_tool_call_output.promptCacheBreakpoint (best_effort)",
-          "tools: custom.promptCacheBreakpoint (best_effort)"
-        ],
         "openai.chat-completions on fixture-host, client alone": [
           "raw stream in providerOptions.other.$provider for openai.chat-completions (strict, buffered)"
         ],
@@ -1264,11 +230,16 @@
           "one name for both kinds, choice allowed tools, parallel absent",
           "one name for both kinds, choice allowed tools, parallel false",
           "one name for both kinds, choice allowed tools, parallel true"
-        ],
-        "openai.responses on openai": [
-          "input: custom_tool_call.promptCacheBreakpoint",
-          "input: custom_tool_call_output.promptCacheBreakpoint",
-          "tools: custom.promptCacheBreakpoint"
+        ]
+      }
+    },
+    {
+      "cause": "Claude client: the citations of its own web search go back whole",
+      "reason": "TypeScript gives the caller each citation in the form every provider shares, which has no room for Claude's own index, so it goes back without one and the caller is told.",
+      "rust": "sent",
+      "rows": {
+        "anthropic.messages on anthropic, client alone": [
+          "a web search, sent back to anthropic.messages (best_effort)"
         ]
       }
     },
@@ -1301,9 +272,7 @@
           "input: input_file.detail",
           "input: input_file.extensions (best_effort)",
           "input: input_file.filename",
-          "input: input_file.promptCacheBreakpoint",
-          "input: input_image.extensions (strict)",
-          "input: input_image.promptCacheBreakpoint (strict)"
+          "input: input_file.promptCacheBreakpoint"
         ],
         "google.generate-content on google": [
           "input: function_call.promptCacheBreakpoint (strict)",
@@ -1357,9 +326,6 @@
       "reason": "Every setting it names is refused in TypeScript too, and the request stays refused until the rest is fixed.",
       "rust": "refused",
       "rows": {
-        "anthropic.messages on alibaba": [
-          "reasoning.extensions: {\"openai.responses\":{\"fixture_field\":1},\"openai.chat\":{\"fixture_field\":1},\"anthropic.messages\":{\"fixture_field\":1},\"google.gemini\":{\"fixture_field\":1}}"
-        ],
         "anthropic.messages on anthropic": [
           "input: output_audio.extensions (strict)",
           "input: output_media.extensions (strict)",
@@ -1368,23 +334,19 @@
         "anthropic.messages on anthropic, client alone": [
           "input: output_audio.extensions (strict)",
           "input: output_media.extensions (strict)",
-          "input: reasoning_text.extensions (strict)",
-          "reasoning.extensions: {\"openai.responses\":{\"fixture_field\":1},\"openai.chat\":{\"fixture_field\":1},\"anthropic.messages\":{\"fixture_field\":1},\"google.gemini\":{\"fixture_field\":1}}",
-          "tools: custom.extensions"
+          "input: reasoning_text.extensions (strict)"
         ],
         "cohere.chat on cohere": [
           "input: output_audio.extensions (strict)",
-          "input: reasoning_text.extensions (strict)"
+          "input: reasoning_text.extensions (strict)",
+          "input: refusal.extensions (strict)"
         ],
         "cohere.chat on cohere, client alone": [
           "input: custom_tool_call.extensions (strict)",
           "input: custom_tool_call_output.extensions (strict)",
-          "input: input_audio.extensions (strict)",
-          "input: input_file.extensions (strict)",
-          "input: input_video.extensions (strict)",
           "input: output_audio.extensions (strict)",
-          "input: output_media.extensions (strict)",
-          "input: reasoning_text.extensions (strict)"
+          "input: reasoning_text.extensions (strict)",
+          "input: refusal.extensions (strict)"
         ],
         "google.generate-content on google": [
           "input: output_audio.extensions (strict)"
@@ -1406,7 +368,6 @@
         "openai.chat-completions on openai, client alone": [
           "input: custom_tool_call.extensions (strict)",
           "input: custom_tool_call_output.extensions (strict)",
-          "input: input_audio.extensions (strict)",
           "input: input_video.extensions (strict)",
           "input: output_audio.extensions (strict)",
           "input: output_media.extensions (strict)",
@@ -1415,6 +376,9 @@
         ],
         "openai.chat-completions on sambanova": [
           "input: output_audio.extensions (strict)"
+        ],
+        "openai.chat-completions on xai, client alone": [
+          "input: input_audio.extensions (strict)"
         ]
       }
     },
@@ -1423,40 +387,6 @@
       "reason": "The extra paths name the same part of the request again, or another setting that the provider cannot take.",
       "python": "refused",
       "rows": {
-        "anthropic.messages on anthropic, client alone": [
-          "one name for both kinds, choice absent, parallel absent",
-          "one name for both kinds, choice absent, parallel false",
-          "one name for both kinds, choice absent, parallel true",
-          "one name for both kinds, choice auto, parallel absent",
-          "one name for both kinds, choice auto, parallel false",
-          "one name for both kinds, choice auto, parallel true",
-          "one name for both kinds, choice none, parallel absent",
-          "one name for both kinds, choice none, parallel false",
-          "one name for both kinds, choice none, parallel true",
-          "one name for both kinds, choice required, parallel absent",
-          "one name for both kinds, choice required, parallel false",
-          "one name for both kinds, choice required, parallel true",
-          "one name for both kinds, choice the custom tool, parallel absent",
-          "one name for both kinds, choice the custom tool, parallel false",
-          "one name for both kinds, choice the custom tool, parallel true",
-          "one name for both kinds, choice the function, parallel absent",
-          "one name for both kinds, choice the function, parallel false",
-          "one name for both kinds, choice the function, parallel true"
-        ],
-        "cohere.chat on cohere": [
-          "input: refusal.extensions (strict)"
-        ],
-        "cohere.chat on cohere, client alone": [
-          "input: refusal.extensions (strict)"
-        ],
-        "google.generate-content on google": [
-          "input: output_media.extensions (strict)",
-          "input: reasoning_text.extensions (strict)"
-        ],
-        "google.generate-content on google, client alone": [
-          "input: output_media.extensions (strict)",
-          "input: reasoning_text.extensions (strict)"
-        ],
         "openai.responses on openai": [
           "input: output_text.promptCacheBreakpoint (strict)"
         ]
@@ -1554,9 +484,6 @@
       "python": "refused",
       "rows": {
         "anthropic.messages on anthropic, client alone": [
-          "one name for both kinds, choice allowed tools, parallel absent",
-          "one name for both kinds, choice allowed tools, parallel false",
-          "one name for both kinds, choice allowed tools, parallel true",
           "tools: custom.extensions"
         ]
       }
@@ -1595,8 +522,6 @@
           "an empty list, choice allowed tools, parallel absent",
           "an empty list, choice allowed tools, parallel false",
           "an empty list, choice allowed tools, parallel true",
-          "input: output_audio.providerState",
-          "input: reasoning_text.providerState",
           "no tools, choice allowed tools, parallel absent",
           "no tools, choice allowed tools, parallel false",
           "no tools, choice allowed tools, parallel true"
@@ -1605,9 +530,7 @@
           "an empty list, choice allowed tools, parallel absent",
           "an empty list, choice allowed tools, parallel false",
           "an empty list, choice allowed tools, parallel true",
-          "input: output_audio.providerState",
           "input: reasoning.providerState",
-          "input: reasoning_text.providerState",
           "no tools, choice allowed tools, parallel absent",
           "no tools, choice allowed tools, parallel false",
           "no tools, choice allowed tools, parallel true"
@@ -1632,8 +555,6 @@
           "an empty list, choice allowed tools, parallel absent",
           "an empty list, choice allowed tools, parallel false",
           "an empty list, choice allowed tools, parallel true",
-          "input: output_audio.providerState",
-          "input: reasoning_text.providerState",
           "no tools, choice allowed tools, parallel absent",
           "no tools, choice allowed tools, parallel false",
           "no tools, choice allowed tools, parallel true"
@@ -1642,8 +563,6 @@
           "an empty list, choice allowed tools, parallel absent",
           "an empty list, choice allowed tools, parallel false",
           "an empty list, choice allowed tools, parallel true",
-          "input: output_audio.providerState",
-          "input: reasoning_text.providerState",
           "no tools, choice allowed tools, parallel absent",
           "no tools, choice allowed tools, parallel false",
           "no tools, choice allowed tools, parallel true"
@@ -1666,43 +585,6 @@
           "no tools, choice allowed tools, parallel absent",
           "no tools, choice allowed tools, parallel false",
           "no tools, choice allowed tools, parallel true"
-        ]
-      }
-    },
-    {
-      "cause": "The refusal names the field, item or list that holds the setting, not the setting",
-      "reason": "The path leads to the part of the request that is refused, and the feature says what is wrong with it.",
-      "rust": "refused",
-      "rows": {
-        "anthropic.messages on anthropic": [
-          "input: custom_tool_call.promptCacheBreakpoint (strict)",
-          "input: custom_tool_call_output.name (strict)",
-          "input: custom_tool_call_output.promptCacheBreakpoint (strict)",
-          "tools: custom.promptCacheBreakpoint (strict)"
-        ],
-        "bedrock.converse on amazon-bedrock": [
-          "input: custom_tool_call.promptCacheBreakpoint (strict)",
-          "input: custom_tool_call_output.name (strict)",
-          "input: custom_tool_call_output.promptCacheBreakpoint (strict)",
-          "tools: custom.promptCacheBreakpoint (strict)"
-        ],
-        "cohere.chat on cohere": [
-          "input: custom_tool_call.promptCacheBreakpoint (strict)",
-          "input: custom_tool_call_output.name (strict)",
-          "input: custom_tool_call_output.promptCacheBreakpoint (strict)",
-          "tools: custom.promptCacheBreakpoint (strict)"
-        ],
-        "google.generate-content on google": [
-          "input: custom_tool_call.promptCacheBreakpoint (strict)",
-          "input: custom_tool_call_output.name (strict)",
-          "input: custom_tool_call_output.promptCacheBreakpoint (strict)",
-          "tools: custom.promptCacheBreakpoint (strict)"
-        ],
-        "openai.chat-completions on deepinfra": [
-          "input: custom_tool_call.promptCacheBreakpoint (strict)",
-          "input: custom_tool_call_output.name (strict)",
-          "input: custom_tool_call_output.promptCacheBreakpoint (strict)",
-          "tools: custom.promptCacheBreakpoint (strict)"
         ]
       }
     }

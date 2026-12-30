@@ -447,17 +447,20 @@ test('a router envelope never reaches an Anthropic-wire target on a continuation
   const host = gateway();
   try {
     for (const policy of ['strict', 'best_effort']) {
-      for (const signature of [envelope, 'tokedex.openai-reasoning.v1:{}']) {
-        const refused = await host.post(group, turn(signature), policy);
-        assert.equal(refused.response.status, 422, refused.wire);
-        assert.match(refused.wire, /losing required state: \$\.input/u);
-      }
-      assert.equal(host.calls.length, 0, 'refused before dispatch');
       // Bare signatures identify Claude history, even on an unlisted Messages domain.
-      const legacy = await host.post(group, turn(SIGNATURE), policy);
-      assert.equal(legacy.response.status, 422, legacy.wire);
-      assert.match(legacy.wire, /cannot replay reasoning state from another provider or model/u);
-      assert.equal(host.calls.length, 0);
+      for (const signature of [envelope, 'tokedex.openai-reasoning.v1:{}', SIGNATURE]) {
+        const calls = host.calls.length;
+        const foreign = await host.post(group, turn(signature), policy);
+        if (policy === 'strict') {
+          assert.equal(foreign.response.status, 422, foreign.wire);
+          assert.match(foreign.wire, /losing required state: \$\.input; .*cannot replay reasoning state from another provider or model/u);
+          assert.equal(host.calls.length, calls, 'refused before dispatch');
+          continue;
+        }
+        assert.equal(foreign.response.status, 200, foreign.wire);
+        assert.deepEqual(report(foreign.response, foreign.wire, false).degradations.map((entry) => entry.code), ['provider.degradation.anthropic.foreign_reasoning_state_dropped']);
+        assert.deepEqual(host.calls.at(-1)?.body['messages'], [user, { role: 'assistant', content: [{ type: 'text', text: 'Invented answer.' }] }, next]);
+      }
       for (const native of [SIGNATURE, lookalike]) {
         const issuer = gateway(WIDENED, native);
         try {

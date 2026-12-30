@@ -257,7 +257,8 @@ def test_claude_is_sent_the_location_of_a_search_and_no_control_it_lacks() -> No
         assert _refused(MESSAGES, search(**{control: value})) == [f"$.tools[0].{control}"]
     replaced = search(userLocation=location, extensions={MESSAGES: {"user_location": {}}})
     assert _refused(MESSAGES, replaced) == [
-        "$.tools[0].extensions.anthropic.messages.user_location"
+        "$.tools[0].extensions.anthropic.messages.user_location",
+        "$.tools[0]",
     ]
 
 

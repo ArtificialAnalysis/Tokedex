@@ -115,6 +115,24 @@ describe.each(Object.entries(TARGETS))('a request sent to %s', (name, target) =>
     assert.deepEqual(body, target.encode(REQUEST));
   });
 
+  // What an API does without being told, and a setting left to it, are no reason to refuse.
+  const NOTHING: Readonly<Record<string, Partial<CanonicalResponseRequest>>> = {
+    'a usual value': { background: false, candidateCount: 1, modalities: ['text'], truncation: 'disabled', include: [], logitBias: {}, contextManagement: [], logprobs: { enabled: false } },
+    'null for a whole setting': { background: null, candidateCount: null, modalities: null, promptCache: null, text: null },
+    'null inside a setting': {
+      reasoning: { effort: null, summary: null, context: null, budgetTokens: null, display: null }, promptCache: { key: null, retention: null, mode: null, ttl: null },
+      providerOptions: { openai: { moderation: null, prediction: null, safetyIdentifier: null } },
+    },
+  };
+  it.each(Object.entries(NOTHING).flatMap(([what, settings]) => Object.entries(settings).map(([setting, value]) => [setting, what, value] as const)))('serves %s with %s, under strict too', (setting, _what, value) => {
+    const request = { ...REQUEST, [setting]: value };
+    for (const policy of ['strict', 'best_effort'] as const) {
+      const asked = target.analyze(request, policy), plain = target.analyze(REQUEST, policy);
+      assert.deepEqual([asked.fidelity, asked.degradations], [plain.fidelity, plain.degradations]);
+    }
+    assert.doesNotThrow(() => target.encode(request));
+  });
+
   it('refuses no raw field of a prompt cache hint', () => {
     const hint = { retention: 'in_memory' } as const;
     const plain = target.analyze({ ...REQUEST, promptCache: hint });

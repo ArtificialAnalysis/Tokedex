@@ -604,6 +604,7 @@ fn stream_with_deadline(
         }
         let model=request.model.clone();
         let mut events = client.stream(request, deadline.context(&context));
+        let mut projection = chat::ChatProjection::default();
         let mut first = true;
         let mut thinking_signature_delivered = false;
         while let Some(event) = events.next().await {
@@ -611,7 +612,7 @@ fn stream_with_deadline(
             if event.response().is_some_and(tokedex_core::schema_failure::ended) {
                 Err(tokedex_core::schema_failure::error())?;
             }
-            if let Some(mut delta) = chat::delta(&event).map_err(|error|projection_error(&client,&model,error))? {
+            if let Some(mut delta) = projection.delta(&event).map_err(|error|projection_error(&client,&model,error))? {
                 if matches!(event.kind(), "response.completed" | "response.incomplete") {
                     if thinking_signature_delivered { delta.reasoning_signature = None; }
                 } else if matches!(&event.event, tokedex_core::ir::StreamEvent::ProviderReplayStateAdded(added)

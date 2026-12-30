@@ -59,7 +59,7 @@ export function prepareMemberRequest(group: CompiledPublicGroup, member: Compile
   }
   const bindings = operation.effectiveBehaviorBindings.filter((binding) => slice.effectiveBehaviorBindings.some((ceiling) => ceiling.behaviorContractId === binding.behaviorContractId));
   if (Array.isArray(request.input) && request.input.some((item: InputItem) => item.type === 'web_search_call'
-    && item.extensions?.['anthropic.messages'] !== undefined
+    && item.extensions?.['anthropic.messages']?.['result'] !== undefined
     && (operation.providerDialectId !== 'anthropic.messages' || (item.extensions['anthropic.messages']['deployment'] ?? member.deploymentId) !== member.deploymentId))) {
     throw signedSearchRefusal();
   }

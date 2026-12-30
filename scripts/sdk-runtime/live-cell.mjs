@@ -5,14 +5,20 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
+import { openAiCompatibleHost } from '@tokedex/openai-compatible';
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
+import { assertAccounting, unwrap } from './live-accounting.mjs';
+import { describeTiming, recordTimeout, transportClock } from './live-timing.mjs';
 import { liveDispatchAuthority } from './authority.mjs';
 import { responseText, streamText } from './fixtures.mjs';
 import { hasInsufficientBalance } from './consumer-runner.mjs';
 import { assertLiveDispatch, classifyLiveFailure, dispatchesOf, nativeFrames, redact } from './live-support.mjs';
 import { providerSignal } from './live-provider-errors.mjs';
-import { blockTypes, cutOffAtLimit, noVisibleTextWarning } from './live-no-text.mjs';
+import { blockTypes, cutOffAtLimit, replySummary } from './live-no-text.mjs';
 import { packageProvenance } from './provenance.mjs';
-import { AGENT_REMINDERS, agentDelivered, agentToolOffered, explicitLookupPrompt, agentKeys, agentMaxTurns, agentPrompt, agentReminder, agentReminderKey, agentRequest, agentTranscript, agentTurn, agentValues, chatContent, turnCell } from './live-agent.mjs';
+import { AGENT_REMINDERS, admitsSignedThinking, agentAnswered, agentChoiceMatches, agentDelivered, agentToolOffered, assertAgentReply, explicitLookupPrompt, agentKeys, agentMaxTurns, agentPrompt, agentReminder, agentReminderKey, agentRequest, agentTranscript, agentTurn, agentValues, chatContent, turnCell } from './live-agent.mjs';
+
+export { usageOutcome } from './live-accounting.mjs';
 
 export const HANDOFF_MIN_OUTPUT_TOKENS = 2048;
 /** A cell's retries by default: for a transient failure, and for a rate limit or stream error (`runLiveCell`). */
@@ -22,7 +28,7 @@ export const CAPACITY_RETRIES = 3;
 export const FACT_REPEATS = 2;
 /** The most attempts a run makes at a cell: `runLiveCell`'s by default, and the retry pass's one (live-passes.mjs). A run's cost bound counts these. */
 export function maxAttempts(cell) {
-  const repeats = ['json-schema', 'thinking-budget'].includes(cell.scenario) ? FACT_REPEATS : 0;
+  const repeats = guaranteedControl(cell) ? FACT_REPEATS : 0;
   return 1 + Math.max(TRANSIENT_RETRIES, CAPACITY_RETRIES) + repeats + 1 + repeats;
 }
 export const SURFACES = Object.freeze(['typescript', 'python', 'rust', 'gateway']);
@@ -83,6 +89,8 @@ export function nativeOperation(cell, operation) {
  */
 export const outputLimit = (cell, stated) => Math.min(stated, cell.limits?.maxOutputTokens ?? stated, Math.floor((cell.limits?.contextWindowTokens ?? Infinity) / 2));
 
+// Probe with a conflicting format. A match alone cannot establish enforcement.
+export const SCHEMA_PROMPT = 'Reply with just the plain text word hello. Do not use JSON.';
 export const SCHEMA = { type: 'object', properties: { greeting: { type: 'string' } }, required: ['greeting'], additionalProperties: false };
 
 export function honoursSchema(text) {
@@ -94,42 +102,84 @@ export function honoursSchema(text) {
 }
 
 export function sendsSchema(dialect, body) {
-  const schema = (() => {
-    switch (dialect) {
-      case 'anthropic.messages': return body?.output_config?.format?.type === 'json_schema' ? body.output_config.format.schema : undefined;
-      case 'openai.chat-completions': return body?.response_format?.type === 'json_schema' ? body.response_format.json_schema?.schema : undefined;
-      case 'openai.responses': return body?.text?.format?.type === 'json_schema' ? body.text.format.schema : undefined;
-      case 'google.generate-content': return body?.generationConfig?.responseJsonSchema ?? body?.generationConfig?.responseSchema;
-      default: return undefined;
-    }
-  })();
-  return schema?.properties?.greeting !== undefined && Array.isArray(schema.required) && schema.required.includes('greeting');
+  // Even a host that ignores the schema must receive the full constraint we are testing.
+  const strict = (format) => format?.strict === true && format.name === 'greeting' && isDeepStrictEqual(format.schema, SCHEMA);
+  switch (dialect) {
+    case 'openai.chat-completions': return body?.response_format?.type === 'json_schema' && strict(body.response_format.json_schema);
+    case 'openai.responses': return body?.text?.format?.type === 'json_schema' && strict(body.text.format);
+    case 'anthropic.messages': return body?.output_config?.format?.type === 'json_schema' && isDeepStrictEqual(body.output_config.format.schema, SCHEMA);
+    case 'google.generate-content': return body?.generationConfig?.responseMimeType === 'application/json'
+      && body.generationConfig.responseSchema === undefined && isDeepStrictEqual(body.generationConfig.responseJsonSchema, SCHEMA);
+    default: return false;
+  }
 }
 
-export const THINKING_BUDGET = 1024;
+// Exercise a manual budget on its own. An effort can change which budgets a host accepts.
+const thinkingBudget = (cell) => cell.minimumThinkingBudgetWithoutEffort ?? 1024;
 const BUDGET_PROMPT = 'How many integers from 1 to 3000 have a prime digit sum and are not divisible by 7? Work it out entirely in your reasoning and check the count a second way. Reply with the number only.';
 
-/** Whether the reviewed fact a schema or budget cell tests says the host honours the control. */
-const factHonoured = (cell) => cell.scenario === 'json-schema' ? cell.schemaHonoured : cell.thinkingBudget === 'accepted';
+function promptFor(cell) {
+  if (cell.scenario === 'thinking-budget') return BUDGET_PROMPT;
+  if (cell.scenario === 'json-schema') return SCHEMA_PROMPT;
+  return PROMPT;
+}
+
+// Undefined for ordinary calls, false for a control forwarded with a disclosed loss.
+function guaranteedControl(cell) {
+  if (cell.scenario === 'json-schema') return cell.schemaHonoured;
+  if (cell.scenario === 'thinking-budget') return cell.thinkingBudget === 'accepted';
+  return undefined;
+}
+
+function assertControlFidelity(authority, cell, report) {
+  const [code, path] = cell.scenario === 'json-schema'
+    ? ['provider.degradation.output.json_schema_unhonoured', '$.text.format.type']
+    : ['provider.degradation.reasoning.thinking_budget_unhonoured', '$.reasoning.budgetTokens'];
+  // The singleton Group can narrow best effort to strict, but only an exact control can be served that way.
+  const group = authority.deploymentGroups.find((candidate) => candidate.publicModelId === cell.alias && candidate.clientDialectId === clientDialectOf(cell));
+  const { requestModes } = singleWireOperation(group).fidelityAdmission;
+  const policy = guaranteedControl(cell) && !requestModes.includes('best_effort') ? 'strict' : 'best_effort';
+  assert.ok(requestModes.includes(policy), `the Group must admit ${policy} to serve ${cell.scenario}`);
+  assert.ok(report && Array.isArray(report.degradations), 'the caller must receive a fidelity report');
+  assert.equal(report.policy, policy, `the caller must receive the Group’s ${policy} decision`);
+  if (policy === 'strict') {
+    assert.ok(['native', 'lossless_transform'].includes(report.fidelity) && report.degradations.length === 0, 'a strict decision must be exact');
+  }
+  const loss = report.degradations.find((issue) => issue.code === code);
+  if (guaranteedControl(cell)) {
+    assert.ok(!loss, 'the caller must receive the guaranteed control without a loss');
+    return;
+  }
+  assert.ok(report.fidelity === 'lossy_transform' && loss?.path === path && loss.action === 'forward_unhonoured' && loss.target === 'unchanged',
+    `the caller must receive the best-effort disclosure for ${cell.scenario}`);
+}
 
 /** Undefined when the reply proves nothing: the model stopped short by itself, or landed between the budget and well past it. */
-export function keptToBudget(message) {
+export function keptToBudget(message, budget) {
   const output = message?.usage?.output_tokens;
   const size = (type) => (message?.content ?? []).filter((block) => block.type === type).reduce((sum, block) => sum + (block[type]?.length ?? 0), 0);
   const [thinking, text] = [size('thinking'), size('text')];
   // A host that reports no thinking count has its output split by characters.
   const tokens = message?.usage?.output_tokens_details?.thinking_tokens ?? (thinking + text === 0 ? undefined : output * thinking / (thinking + text));
   if (!Number.isFinite(tokens)) return undefined;
-  if (tokens > THINKING_BUDGET * 2) return false;
-  return tokens >= THINKING_BUDGET * 0.75 && tokens <= THINKING_BUDGET * 1.25 ? true : undefined;
+  if (tokens > budget * 2) return false;
+  return tokens >= budget * 0.75 && tokens <= budget * 1.25 ? true : undefined;
+}
+
+/** Price and validate a budget probe before any sibling cell can spend money. */
+export function budgetOutputLimit(cell, maxOutputTokens) {
+  const budget = thinkingBudget(cell);
+  const max = outputLimit(cell, Math.min(maxOutputTokens, 4 * budget));
+  assert.ok(max > 2 * budget, `${cell.deploymentId}: the thinking budget probe needs an output limit above ${2 * budget} tokens`);
+  return max;
 }
 
 /** The smallest request in the cell's client API format. */
 export function nativeRequest(cell, operation, maxOutputTokens) {
   const body = plainRequest(cell, operation, maxOutputTokens);
   if (cell.scenario === 'thinking-budget') {
-    return { ...body, messages: [{ role: 'user', content: BUDGET_PROMPT }], max_tokens: outputLimit(cell, 4 * THINKING_BUDGET),
-      thinking: { type: 'enabled', budget_tokens: THINKING_BUDGET } };
+    return { ...body, max_tokens: budgetOutputLimit(cell, maxOutputTokens),
+      thinking: { type: 'enabled', budget_tokens: thinkingBudget(cell) } };
   }
   if (cell.scenario !== 'json-schema') return body;
   switch (clientDialectOf(cell)) {
@@ -144,71 +194,83 @@ export function nativeRequest(cell, operation, maxOutputTokens) {
 function plainRequest(cell, operation, maxOutputTokens) {
   const max = outputLimit(cell, maxOutputTokens);
   const model = cell.alias;
+  const prompt = promptFor(cell);
   switch (clientDialectOf(cell)) {
-    case 'openai.responses': return { model, input: PROMPT, store: false, max_output_tokens: max };
-    case 'openai.chat-completions': return { model, messages: [{ role: 'user', content: PROMPT }], max_completion_tokens: max,
+    case 'openai.responses': return { model, input: prompt, store: false, max_output_tokens: max };
+    case 'openai.chat-completions': return { model, messages: [{ role: 'user', content: prompt }], max_completion_tokens: max,
       ...(operation === 'stream' ? { stream_options: { include_usage: true } } : {}) };
-    case 'anthropic.messages': return { model, messages: [{ role: 'user', content: PROMPT }], max_tokens: max };
-    case 'google.generate-content': return { model, contents: [{ role: 'user', parts: [{ text: PROMPT }] }], generationConfig: { maxOutputTokens: max } };
+    case 'anthropic.messages': return { model, messages: [{ role: 'user', content: prompt }], max_tokens: max };
+    case 'google.generate-content': return { model, contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: max } };
     default: throw new Error(`no client API for provider dialect ${clientDialectOf(cell)}`);
   }
 }
 
-const unwrap = (events) => (Array.isArray(events) ? events : []).map((event) => event?.data !== undefined && event?.event !== undefined
-  ? (typeof event.data === 'string' ? JSON.parse(event.data) : event.data) : event);
-
-// Count a completed reply with zero generated tokens. A missing count is different from zero.
-function tokenCounts(inputTokens, totalTokens, outputTokens) {
-  const usage = [inputTokens, totalTokens].every((v) => Number.isSafeInteger(v) && v >= 0);
-  return { usage, inputTokens, totalTokens, outputTokens };
+// Check the host's wire field even when a pin changes dialect. A reply at
+// the wrong limit cannot tell us whether the provider cut the answer short.
+function assertOutputLimit(cell, body, expected) {
+  const field = cell.dialect === 'google.generate-content' ? 'generationConfig'
+    : cell.dialect === 'anthropic.messages' ? 'max_tokens'
+      : cell.dialect === 'openai.responses' ? 'max_output_tokens'
+        : openAiCompatibleHost(cell.providerId)?.maxTokensField ?? 'max_completion_tokens';
+  for (const key of ['max_tokens', 'max_completion_tokens', 'max_output_tokens', 'generationConfig']) {
+    if (key !== field) assert.ok(body[key] === undefined, 'the provider request must not carry conflicting output limits');
+  }
+  const sent = field === 'generationConfig' ? body.generationConfig?.maxOutputTokens : body[field];
+  assert.ok(Number.isSafeInteger(expected) && expected > 0 && sent === expected,
+    cell.scenario === 'thinking-budget' ? 'the thinking budget probe must preserve the output limit'
+      : 'the provider request must preserve the output limit');
 }
 
-export function usageOutcome(dialect, streamed, result, { upstream = false } = {}) {
-  const events = streamed ? unwrap(result) : [];
+function reasoningFields(reasoning, cutOff) {
+  return { ...(reasoning ? { reasoning } : {}), ...(cutOff ? { cutOff } : {}) };
+}
+
+// Empty message wrappers can survive translation. A refusal or tool call is a different reply.
+function onlyReasoningBlocks(dialect, result, streamed) {
+  const frames = streamed ? unwrap(result) : [result];
   if (dialect === 'openai.responses') {
-    const response = streamed ? events.findLast((event) => ['response.completed', 'response.incomplete'].includes(event?.type))?.response : result;
-    const usage = response?.usage;
-    return tokenCounts(usage?.input_tokens, usage?.total_tokens ?? (usage?.input_tokens + usage?.output_tokens), usage?.output_tokens);
+    const items = streamed ? frames.flatMap((event) => event.item ? [event.item] : event.response?.output ?? []) : result.output ?? [];
+    return items.every((item) => item.type === 'reasoning' || (item.type === 'message'
+      && (item.content ?? []).every((part) => part.type === 'output_text' && !part.text)));
   }
-  if (dialect === 'openai.chat-completions') {
-    const at = events.findLastIndex((event) => event?.usage?.prompt_tokens != null && event?.usage?.completion_tokens != null);
-    const usage = streamed ? events[at]?.usage : result?.usage;
-    let output = usage?.completion_tokens;
-    const input = usage?.prompt_tokens;
-    const total = usage?.total_tokens;
-    const reasoning = usage?.completion_tokens_details?.reasoning_tokens;
-    // Some hosts report reasoning outside completion_tokens. The reported total
-    // distinguishes that convention from a completion count that includes it.
-    if (upstream && Number.isSafeInteger(reasoning) && reasoning > 0 && Number.isSafeInteger(input) && Number.isSafeInteger(output) && total != null && total !== input + output) {
-      assert.equal(total, input + output + reasoning, 'provider token counts must reconcile with the total');
-      output += reasoning;
-    }
-    const counts = tokenCounts(input, total ?? (input + output), output);
-    const finish = events.findIndex((event) => event?.choices?.[0]?.finish_reason != null);
-    return streamed ? { ...counts, usageAfterFinish: finish !== -1 && at > finish } : counts;
-  }
-  if (dialect === 'anthropic.messages') {
-    const start = streamed ? events.find((event) => event?.type === 'message_start')?.message?.usage : result?.usage;
-    const delta = events.findLast((event) => event?.type === 'message_delta')?.usage;
-    const usage = { ...start, ...delta };
-    const input = usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0);
-    const output = streamed ? delta?.output_tokens : usage.output_tokens;
-    return tokenCounts(input, input + output, output);
-  }
-  assert.equal(dialect, 'google.generate-content', `no usage reader for ${dialect}`);
-  const metadata = streamed ? events.findLast((event) => event?.usageMetadata != null)?.usageMetadata : result?.usageMetadata;
-  const input = metadata?.promptTokenCount + (metadata?.toolUsePromptTokenCount ?? 0);
-  return tokenCounts(input, metadata?.totalTokenCount, metadata?.candidatesTokenCount);
+  return blockTypes(dialect, frames, streamed).every((type) => ['thinking', 'reasoning', 'reasoning_content', 'text'].includes(type));
 }
 
-/** The visible answer and how many terminal events finished it. */
+// A length stop can also mean a full context. Only count reasoning exhaustion
+// if the provider accounts for every requested token as reasoning.
+function exhaustedByReasoning(nativeUsage, usage, limit) {
+  const { inputTokens, outputTokens, totalTokens, reasoningTokens } = nativeUsage;
+  if (!Number.isSafeInteger(outputTokens) || outputTokens <= 0 || reasoningTokens !== outputTokens || inputTokens + outputTokens !== totalTokens) return false;
+  assert.ok(usage.reasoningTokens === reasoningTokens, 'the caller must receive reasoning token usage');
+  return outputTokens === limit;
+}
+
+// Only plain reasoning has text we can compare. A summary or opaque state alone proves nothing here.
+function responsesReasoning(response) {
+  const reasoning = (response?.output ?? []).filter((item) => item.type === 'reasoning').flatMap((item) => item.content ?? [])
+    .filter((part) => part.type === 'reasoning_text').map((part) => part.text).join('');
+  const cutOff = response?.status === 'incomplete' && response.incomplete_details?.reason === 'max_output_tokens';
+  return reasoningFields(reasoning, cutOff);
+}
+
+// A final snapshot can still contain the whole answer after a stream lost deltas.
+function streamedReasoning(events) {
+  return events.filter((event) => event.type === 'response.reasoning_text.delta').map((event) => event.delta).join('');
+}
+
+/** Visible text, terminal count, plain reasoning and the output limit stop. */
 export function replyOutcome(dialect, streamed, result, { upstream = false } = {}) {
   if (dialect === 'openai.responses') {
-    if (!streamed) return { text: responseText(result), terminals: ['completed', 'incomplete'].includes(result?.status) ? 1 : 0 };
+    if (!streamed) return { text: responseText(result), terminals: ['completed', 'incomplete'].includes(result?.status) ? 1 : 0,
+      ...responsesReasoning(result) };
     const events = unwrap(result);
     const finished = events.filter((event) => ['response.completed', 'response.failed', 'response.incomplete'].includes(event?.type));
     const completed = finished.filter((event) => ['response.completed', 'response.incomplete'].includes(event.type));
-    return { text: streamText(events) || (completed[0] ? responseText(completed[0].response) : ''), terminals: finished.length === completed.length ? completed.length : 0 };
+    if (completed[0]?.response?.status === 'incomplete') {
+      assert.ok(completed[0].type === 'response.incomplete', 'an incomplete response must end with the incomplete event');
+    }
+    return { text: streamText(events) || (completed[0] ? responseText(completed[0].response) : ''), terminals: finished.length === completed.length ? completed.length : 0,
+      ...responsesReasoning(completed[0]?.response) };
   }
   if (dialect === 'openai.chat-completions') {
     const events = streamed ? unwrap(result) : [result];
@@ -226,22 +288,33 @@ export function replyOutcome(dialect, streamed, result, { upstream = false } = {
         }
         const content = chatContent(message.content);
         text += content.text;
+        // Chat hosts may send either alias (or both). Public Chat uses reasoning_content.
+        reasoning += upstream && typeof message.reasoning === 'string' ? message.reasoning : message.reasoning_content ?? '';
         reasoning += content.reasoning;
-        reasoning += message.reasoning_content ?? '';
         if (choice.finish_reason != null) {
           if (!streamed || !upstream || choice.finish_reason !== firstFinish) terminals++;
           firstFinish ??= choice.finish_reason;
         }
       }
     }
-    return { text, terminals, ...(reasoning.length > 0 ? { reasoning } : {}) };
+    return { text, terminals, ...reasoningFields(reasoning, firstFinish === 'length') };
   }
   if (dialect === 'anthropic.messages') {
-    if (!streamed) return { text: (result?.content ?? []).filter((block) => block.type === 'text').map((block) => block.text).join(''), terminals: result?.stop_reason == null ? 0 : 1 };
+    if (!streamed) {
+      const blocks = result?.content ?? [];
+      return {
+        text: blocks.filter((block) => block.type === 'text').map((block) => block.text).join(''),
+        terminals: result?.stop_reason == null ? 0 : 1,
+        ...reasoningFields(blocks.filter((block) => block.type === 'thinking').map((block) => block.thinking).join(''), result?.stop_reason === 'max_tokens'),
+      };
+    }
     const events = unwrap(result);
+    const thinking = events.map((event) => event?.type === 'content_block_start' ? event.content_block : event?.delta)
+      .filter((part) => part?.type === 'thinking' || part?.type === 'thinking_delta').map((part) => part.thinking).join('');
     return {
       text: events.filter((event) => event?.type === 'content_block_delta' && event.delta?.type === 'text_delta').map((event) => event.delta.text).join(''),
       terminals: events.filter((event) => event?.type === 'message_stop').length,
+      ...reasoningFields(thinking, events.findLast((event) => event?.type === 'message_delta')?.delta?.stop_reason === 'max_tokens'),
     };
   }
   assert.equal(dialect, 'google.generate-content', `no reply reader for ${dialect}`);
@@ -257,7 +330,8 @@ export function replyOutcome(dialect, streamed, result, { upstream = false } = {
 export function isTransient(attempt) {
   if (attempt.disposition === 'qualification-failure' || attempt.disposition === 'provider-unavailable') return false;
   if (['passed', 'blocked-missing-credential', 'harness-error', 'stale-fact'].includes(attempt.disposition)) return false;
-  if (attempt.disposition === 'timeout' || attempt.disposition === 'network-unavailable') return true;
+  if (attempt.disposition === 'timeout') return attempt.awaitingProvider === true;
+  if (attempt.disposition === 'network-unavailable') return true;
   if (unparsedGeneration(attempt)) return true;
   const status = attempt.requests?.at(-1)?.status;
   const raised = providerErrorOf(attempt.error);
@@ -417,10 +491,11 @@ export function describeOutcome(record) {
   const attempt = record.attempts?.findLast((candidate) => candidate.disposition === record.disposition) ?? record.attempts?.at(-1);
   const repeated = record.attempts?.length > 1 ? `(after ${record.attempts.length} attempts)` : undefined;
   const hop = attempt?.hop === undefined ? undefined : `hop ${attempt.hop} of ${attempt.hops}, ${attempt.providerId}`;
-  // Each surface words a timeout its own way, and only some record the request it cut short.
+  const timing = attempt?.transport?.at(-1);
+  const diagnostic = timing?.phase ? `(${describeTiming(timing)})` : undefined;
   if (record.disposition === 'timeout' && attempt?.timedOutAfterMs !== undefined) {
     return [`timeout: the call did not finish within ${seconds(attempt.timedOutAfterMs)} s`,
-      `(${hop ?? attempt.providerId ?? record.providerId}, model ${attempt.upstreamModelId ?? record.upstreamModelId})`, repeated].filter((part) => part !== undefined).join(' ');
+      `(${hop ?? attempt.providerId ?? record.providerId}, model ${attempt.upstreamModelId ?? record.upstreamModelId})`, diagnostic, repeated].filter((part) => part !== undefined).join(' ');
   }
   const request = attempt?.requests?.at(-1);
   const status = request?.status ?? record.error?.status;
@@ -430,14 +505,25 @@ export function describeOutcome(record) {
   const model = attempt?.upstreamModelId ?? record.upstreamModelId;
   const route = model && URL.canParse(request?.url) && ['provider-rejection', 'response-protocol-failure', 'network-unavailable'].includes(record.disposition) ? new URL(request.url) : undefined;
   const blocks = attempt?.blockTypes && `(blocks sent: ${attempt.blockTypes.join(', ')})`;
-  return [`${record.disposition}:`, status, reason, hop && `(${hop})`, blocks, route && `(${route.origin}${route.pathname}, model ${model})`, repeated]
+  return [`${record.disposition}:`, status, reason, diagnostic, hop && `(${hop})`, blocks, route && `(${route.origin}${route.pathname}, model ${model})`, repeated]
     .filter((part) => part !== undefined).join(' ');
 }
 
-/** Attribute a warning or a failure to the host serving the affected turn. */
+/** Record provider observations separately. liveOutcome is reserved for warnings and failures. */
 export function liveOutcome(record) {
   const last = record.attempts.at(-1);
+  const observations = record.attempts.flatMap((attempt) => attempt.observation ?? []);
+  const transport = [...record.attempts, ...(record.retryAttempts ?? [])].flatMap((attempt, index) =>
+    (attempt.transport ?? []).filter((row) => row.dispatchMs !== undefined || row.phase).map((row) => ({ attempt: index + 1, ...row })));
+  const evidence = {
+    ...(transport.length ? { liveTransport: transport } : {}),
+    ...(record.disposition === 'passed' || last?.integrationPassed ? { liveIntegration: 'passed' } : {}),
+    ...(observations.length ? { liveCapability: { control: record.control, guaranteed: record.guaranteed, observations } } : {}),
+    ...(record.attempts.some((attempt) => attempt.reasoningExhausted) ? { liveReasoningExhausted: true } : {}),
+  };
+  if (record.disposition === 'passed') return evidence;
   return {
+    ...evidence,
     liveOutcome: record.disposition, liveReason: [describeOutcome(record), record.retryNote].filter((part) => part !== undefined).join('; '),
     liveProvider: last?.providerId ?? record.providerId, liveDeployment: last?.deploymentId ?? record.deploymentId,
     ...(record.disposition === 'provider-unavailable' && last?.accountReason ? { liveAccountReason: last.accountReason } : {}),
@@ -474,9 +560,26 @@ export const errorFields = (error, secrets) => error === undefined ? undefined :
  * One call through a surface. Aborting the context's `signal` cancels it, its
  * provider request included, and refuses any call after it.
  */
-async function callSurface(surface, command, { environment, timeoutMs, consume, consumeGateway, signal }) {
+async function callSurface(surface, command, context, attempt, cell, turn = 1) {
+  const { environment, timeoutMs, consume, consumeGateway, signal } = context;
   signal?.throwIfAborted();
-  return surface === 'gateway' ? gatewayWithDeadline(consumeGateway, command, timeoutMs, signal) : consume(surface, command, environment, { signal });
+  const clock = transportClock(context.now);
+  const observed = { ...command, onTransport: clock.onTransport };
+  context.onPending?.(() => [...(attempt.transport ?? []), ...clock.finish(cell, [], turn).map((row) => ({ ...row, phase: 'cancelled' }))]);
+  let output;
+  try {
+    output = surface === 'gateway' ? await gatewayWithDeadline(consumeGateway, observed, timeoutMs, signal)
+      : await consume(surface, observed, environment, { signal });
+  } catch (error) {
+    if (!error.liveTimeout && !(error.kind === 'Network' && error.subkind === 'Timeout')) throw error;
+    // Apply the same dispatch checks to a cancelled gateway as to an SDK
+    // timeout. An outer deadline by itself proves nothing about the host.
+    output = { ok: false, requests: error.requests ?? [], error: { kind: 'Network', subkind: 'Timeout' } };
+  }
+  attempt.transport ??= [];
+  attempt.transport.push(...clock.finish(cell, output.requests ?? [], turn));
+  context.onPending?.(() => attempt.transport);
+  return output;
 }
 
 async function gatewayWithDeadline(consumeGateway, command, timeoutMs, signal) {
@@ -506,7 +609,7 @@ function thinkingBlocks(content) {
   const blocks = content.filter((block) => block.type === 'thinking' || block.type === 'redacted_thinking');
   return blocks.map((block) => {
     if (block.type === 'redacted_thinking') {
-      assert.ok(typeof block.data === 'string' && block.data.length > 0, 'a thinking block must carry a non-empty signature or redacted data');
+      assert.ok(typeof block.data === 'string' && block.data.trim().length > 0, 'a thinking block must carry a non-empty signature or redacted data');
       return block;
     }
     assert.ok(block.signature === undefined || typeof block.signature === 'string', 'a thinking signature must be a string');
@@ -516,11 +619,15 @@ function thinkingBlocks(content) {
 
 // Validate the public carrier independently of the codecs. Keep the caller's
 // transcript intact and compare the next provider request with the raw blocks.
-function handoffMatches(authority, served, blocks, received) {
+function thinkingMatches(authority, served, blocks, received) {
   const continuationDomain = served.continuationDomainId;
-  if (continuationDomain === 'anthropic.messages.conversation' || continuationDomain === 'minimax.messages.conversation')
-    return isDeepStrictEqual(blocks, received);
-  const group = authority.deploymentGroups.find((entry) => entry.groupId === served.pin.groupId);
+  if (continuationDomain === 'anthropic.messages.conversation') return isDeepStrictEqual(blocks, received);
+  if (continuationDomain === 'minimax.messages.conversation') {
+    return isDeepStrictEqual(blocks.map((block) => block.signature
+      ? { ...block, signature: 'tokedex.minimax-thinking.v1:' + JSON.stringify(block.signature) } : block), received);
+  }
+  const group = authority.deploymentGroups.find((entry) => served.pin ? entry.groupId === served.pin.groupId
+    : entry.publicModelId === served.alias && entry.clientDialectId === served.dialect);
   if (!group?.deploymentIds.includes(served.deploymentId) || blocks.length !== received.length) return false;
   const prefix = 'tokedex.messages-thinking.v1:';
   return blocks.every((block, index) => {
@@ -537,7 +644,36 @@ function handoffMatches(authority, served, blocks, received) {
   });
 }
 
+// Verify the thinking on every buffered budget reply, even when the caller
+// also received text. Opaque bytes alone cannot account for tokens.
+function budgetThinkingDelivered(authority, cell, raw, result, nativeUsage, limit) {
+  const blocks = thinkingBlocks(raw.content);
+  const received = thinkingBlocks(result.content);
+  if (blocks.length || received.length) {
+    assert.ok(thinkingMatches(authority, cell, blocks, received), 'the caller must receive the provider’s thinking blocks');
+  }
+  if (raw.stop_reason !== 'max_tokens') return false;
+  const onlyThinking = (content) => content.every((block) => block.type === 'thinking' || block.type === 'redacted_thinking'
+    || (block.type === 'text' && block.text === ''));
+  if (!onlyThinking(raw.content)) return false;
+  assert.ok(onlyThinking(result.content), 'the caller must receive only the provider’s reasoning');
+  const { usage, outputTokens, reasoningTokens } = nativeUsage;
+  if (!usage) return false;
+  const plain = blocks.some((block) => block.type === 'thinking' && block.thinking.trim());
+  if (reasoningTokens === undefined) return outputTokens === limit && plain && blocks.every((block) => block.type === 'thinking');
+  // A checked subtotal can account for the whole requested allowance even
+  // when the host reports additional output. Those extra tokens remain unexplained.
+  return reasoningTokens >= limit && reasoningTokens <= outputTokens
+    && (plain || blocks.some((block) => block.type === 'redacted_thinking'));
+}
+
 const signedThinking = (blocks) => blocks.filter((block) => block.type === 'redacted_thinking' || block.signature !== undefined);
+
+/** A host that does not take signed thinking is sent the conversation without it, and the caller is told. */
+function assertThinkingDropped(report) {
+  assert.ok(report?.policy === 'best_effort' && report.degradations?.some(({ code, action }) => code.endsWith('.foreign_reasoning_state_dropped') && action === 'omit'),
+    'the caller must be told that the host was sent the conversation without its signed thinking');
+}
 
 /**
  * One attempt at an agentic cell (live-agent.mjs): a turn per request until
@@ -557,12 +693,14 @@ async function attemptAgent(job, context) {
   const attempt = { startedAt: new Date().toISOString(), requests: [], turns: 0 };
   const started = performance.now();
   const called = new Set();
+  // Keep each call, including repeated lookups. A set of keys alone cannot
+  // prove that the next host received the result of this particular call.
+  const history = [];
   // The calls one turn may make: one on the first, and on a follow-up as many as its Group retries a deployment in place.
   const inPlace = followUpAttempts(authority, cell);
   let transcript = agentTranscript(dialect, agentPrompt(cell));
   let requests = [];
   let checking = false;
-  let calledAt = started;
   // Keep turn boundaries, including turns without thinking, to catch added or moved blocks.
   const thinkingByTurn = [];
   const unsignedHandoffs = [];
@@ -586,13 +724,12 @@ async function attemptAgent(job, context) {
       if (explicitChat) {
         input.tool_choice = agentKeys(cell).every((key) => called.has(key)) ? 'none' : { type: 'function', function: { name: 'lookup' } };
       }
-      const command = { authority, credentials, operation: nativeOperation(cell, 'create'), input, timeoutMs, captureNativeResponse: true,
+      const command = { authority, credentials, operation: nativeOperation(cell, 'create'), input, timeoutMs, captureNativeResponse: true, observeAnswer: true, observeFidelity: true,
         ...(served.pin === undefined ? {} : { providers: served.pin.providers }),
         // A turn's recorded answer, or the answers of a turn that retried in place.
         ...(fixtures === undefined ? { live: true } : { live: false, fixtures: fixtures.slice(index, index + 1).flat() }) };
       checking = false;
-      calledAt = performance.now();
-      const output = await callSurface(surface, command, context);
+      const output = await callSurface(surface, command, context, attempt, served, index + 1);
       const sent = output.requests ?? [];
       requests = dispatchesOf(served, sent);
       attempt.turns = index + 1;
@@ -603,17 +740,19 @@ async function attemptAgent(job, context) {
         assertRetriedInPlace(requests);
         for (const { body } of requests) {
           assertPromptSent(body, agentPrompt(cell));
-          if (explicitChat) assert.deepEqual(body.tool_choice, input.tool_choice, 'the provider must receive the requested tool choice on each turn');
-          assert.ok(agentToolOffered(body), 'the provider request must offer the lookup tool and its key parameter');
+          assertOutputLimit(served, body, max);
+          assert.ok(agentChoiceMatches(body, input.tool_choice), 'the provider must receive the requested tool choice on each turn');
+          assert.ok(agentToolOffered(body, served.dialect), 'the provider request must offer the lookup tool and its key parameter');
           if (cell.scenario === 'handoff') {
             const thinking = body.thinking;
             assert.ok(thinking?.type === 'adaptive' || (thinking?.type === 'enabled' && thinking.budget_tokens > 0),
               'the provider request must enable thinking for the handoff');
             const forwarded = body.messages.filter((message) => message.role === 'assistant')
               .map((message) => Array.isArray(message.content) ? signedThinking(thinkingBlocks(message.content)) : []);
-            assert.ok(isDeepStrictEqual(forwarded, thinkingByTurn), 'the router must forward the earlier signed thinking unchanged');
+            if (admitsSignedThinking(served)) assert.ok(isDeepStrictEqual(forwarded, thinkingByTurn), 'the router must forward the earlier signed thinking unchanged');
+            else assert.ok(forwarded.length === thinkingByTurn.length && forwarded.every((blocks) => blocks.length === 0), 'the router must leave out signed thinking the host does not take');
           }
-          if (called.size > 0) assert.ok(agentDelivered(cell, values, body, called), 'the router must send every tool result to the provider');
+          assert.ok(agentDelivered(cell, values, body, called, history), 'the router must send every tool result to the provider with its original call');
         }
       } catch (error) { throw Object.assign(error, { dispatchMiss: true }); }
       if (!output.ok) {
@@ -623,18 +762,19 @@ async function attemptAgent(job, context) {
         attempt.providerSignal = providerSignal(served.providerId, requests.at(-1), false, served.upstreamModelId);
         attempt.error = errorFields(output.error, secrets);
         attempt.refused = output.harnessError !== true && (output.error?.providerError ?? output.error)?.kind === 'Provider';
-        Object.assign(attempt, awaitingProvider(requests));
+        if (attempt.disposition === 'timeout') recordTimeout(attempt, requests.at(-1), timeoutMs);
+        else Object.assign(attempt, awaitingProvider(requests));
         break;
       }
       checking = true;
       assert.ok(requests.length >= 1, 'expected an upstream call per turn');
-      if (surface === 'gateway') assert.equal(output.servedDeployment, served.deploymentId, 'the gateway must report the selected deployment');
-      if (served.pin !== undefined) {
-        const providers = surface === 'gateway' ? [output.servedProvider] : (output.served ?? []).map((entry) => entry.provider);
-        assert.deepEqual(providers, [served.providerId], 'the pinned provider must serve the turn and say so once');
-      }
+      const hosts = surface === 'gateway' ? [{ provider: output.servedProvider, deployment: output.servedDeployment }] : output.served;
+      assert.ok(hosts?.length === 1 && hosts[0].provider === served.providerId && hosts[0].deployment === served.deploymentId,
+        'the expected provider and deployment must serve the turn and say so once');
       const sentTurn = requests.at(-1);
       const raw = upstreamReply(sentTurn, false);
+      assertAgentReply(served.dialect, raw, { upstream: true });
+      assertAgentReply(dialect, output.result);
       const native = agentTurn(served.dialect, raw, values);
       const turn = agentTurn(dialect, output.result, values);
       assert.ok(native.text === turn.text, 'the caller must receive the provider’s text');
@@ -642,13 +782,14 @@ async function attemptAgent(job, context) {
       for (const [offset, call] of native.calls.entries()) {
         const actual = turn.calls[offset];
         assert.ok(actual.name === call.name && isDeepStrictEqual(actual.input, call.input), 'the caller must receive the provider’s tool name and arguments');
-        if (call.id != null && (dialect === served.dialect || dialect !== 'google.generate-content' || actual.id != null)) assert.equal(actual.id, call.id, 'the caller must receive the provider’s tool call ID');
+        assert.ok(actual.id === call.id, 'the caller must receive the provider’s tool call ID');
       }
       if (cell.scenario === 'handoff') {
         const blocks = thinkingBlocks(raw.content);
-        assert.ok(handoffMatches(authority, served, blocks, thinkingBlocks(output.result.content)),
+        assert.ok(thinkingMatches(authority, served, blocks, thinkingBlocks(output.result.content)),
           'the caller must receive the provider’s signed thinking');
-        // An empty reply is retried without appending it to the transcript.
+        if (!admitsSignedThinking(served) && thinkingByTurn.some((earlier) => earlier.length > 0)) assertThinkingDropped(surface === 'gateway' ? output.fidelityReport : output.decisions?.at(-1));
+        // An early empty reply stays off the transcript when a lookup is still due.
         if (turn.calls.length > 0 || turn.text.trim()) thinkingByTurn.push(signedThinking(blocks));
         if (turn.calls.length > 0 && hop < cell.hops.length - 1 && signedThinking(blocks).length === 0) {
           // Thinking with no signature differs from a turn that skipped thinking, so the report says which.
@@ -656,8 +797,19 @@ async function attemptAgent(job, context) {
             ...(blocks.length > 0 ? { unsignedThinking: true } : {}) });
         }
       }
-      assert.equal(replyOutcome(served.dialect, false, raw).terminals, 1, 'the provider response must finish exactly once');
-      assert.equal(replyOutcome(dialect, false, output.result).terminals, 1, 'the response must finish exactly once');
+      const providerReply = replyOutcome(served.dialect, false, raw, { upstream: true });
+      const clientReply = replyOutcome(dialect, false, output.result);
+      assert.equal(providerReply.terminals, 1, 'the provider response must finish exactly once');
+      assert.equal(clientReply.terminals, 1, 'the response must finish exactly once');
+      assertAccounting({ cell: { ...served, clientDialect: dialect }, raw, output });
+      if (served.dialect === dialect && providerReply.reasoning) {
+        assert.ok(providerReply.reasoning === clientReply.reasoning, 'the caller must receive the provider’s reasoning text');
+      }
+      if (cutOffAtLimit(served.dialect, raw, served.providerId)) {
+        attempt.warning = `the provider cut off the tool exchange at the output limit on turn ${index + 1} ${replySummary(served.dialect, raw, max, native.text)}`;
+        attempt.disposition = 'provider-unavailable';
+        break;
+      }
       if (turn.calls.some((call) => call.name !== 'lookup' || !agentKeys(cell).includes(call.input?.key))) {
         attempt.warning = 'the provider returned a tool call outside the requested lookup';
         attempt.disposition = 'provider-unavailable';
@@ -665,6 +817,7 @@ async function attemptAgent(job, context) {
       }
       for (const call of turn.calls) called.add(call.input.key);
       if (turn.calls.length > 0) {
+        history.push(native.calls);
         transcript = [...transcript, ...turn.append];
         if (explicitChat) transcript.push({ role: 'user', content: explicitLookupPrompt(agentReminderKey(cell, hop, called)) });
         hop++;
@@ -674,15 +827,27 @@ async function attemptAgent(job, context) {
       const emptyAnswer = turn.text.trim() === '';
       // Give the model a reminder on the same host before reporting the exchange as unverified.
       const remind = agentReminderKey(cell, hop, called);
-      if (emptyAnswer || remind !== undefined) {
+      if (remind !== undefined) {
         if (reminders >= AGENT_REMINDERS) {
-          attempt.warning = 'the model did not complete the requested tool exchange';
+          const missing = agentKeys(cell).filter((key) => !called.has(key));
+          attempt.warning = missing.length > 0
+            ? `the model left the tool exchange incomplete on turn ${index + 1}, missing lookup for ${missing.join(', ')}`
+            : `the model ended the tool exchange before calling lookup to continue to hop ${hop + 2}`;
           attempt.disposition = 'provider-unavailable';
           break;
         }
         reminders++;
-        if (!emptyAnswer) transcript = [...transcript, ...turn.reply, agentReminder(dialect, remind)];
+        // Omit an empty assistant turn, but still tell this host which lookup is due.
+        const later = cell.scenario === 'handoff' ? agentKeys(cell).filter((key) => key !== remind && !called.has(key)) : [];
+        transcript = [...transcript, ...(emptyAnswer ? [] : turn.reply), agentReminder(dialect, remind, later)];
         continue;
+      }
+      // The final request has now carried every result to its intended host.
+      // A normal, faithfully delivered end needs no extra turn just to get prose.
+      if (!agentAnswered(served.dialect, raw)) {
+        attempt.warning = `the provider did not finish the tool exchange normally on turn ${index + 1}`;
+        attempt.disposition = 'provider-unavailable';
+        break;
       }
       if (reminders > 0) attempt.reminders = reminders;
       if (unsignedHandoffs.length > 0) attempt.unsignedHandoffs = unsignedHandoffs;
@@ -693,13 +858,11 @@ async function attemptAgent(job, context) {
     // A turn that went elsewhere than its deployment, past its dispatch bound, or on after a refusal its Group
     // does not retry in place is the engine's fault, whatever the provider answered: a hard failure. Any other
     // turn is judged by its last call, since those before it were refusals its Group retries in place.
-    attempt.disposition = error.liveTimeout ? 'timeout' : error.dispatchMiss ? 'qualification-failure'
+    attempt.disposition = error.dispatchMiss ? 'qualification-failure'
       : classifyLiveFailure(error, requests.slice(-1), { successfulInvocation: checking });
-    if (error.liveTimeout) Object.assign(attempt, awaitingProvider(dispatchesOf(turnCell(cell, hop), error.requests ?? [])));
     attempt.error = errorFields({ kind: error.kind ?? error.name, message: error.message }, secrets);
   }
   const ended = performance.now();
-  if (attempt.disposition === 'timeout') attempt.timedOutAfterMs = Math.round(ended - calledAt);
   attempt.seconds = Math.round(ended - started) / 1000;
   return attempt;
 }
@@ -718,16 +881,42 @@ export function assertPromptSent(body, prompt) {
 
 function upstreamReply(request, streamed) {
   assert.ok(request.nativeResponse?.complete, 'missing native response evidence');
-  const frames = nativeFrames(request.nativeResponse, streamed);
-  return streamed ? frames : frames[0];
+  try {
+    const frames = nativeFrames(request.nativeResponse, streamed);
+    return streamed ? frames : frames[0];
+  } catch {
+    // JSON parser diagnostics may include fragments of provider content.
+    throw new Error('the captured provider response did not parse');
+  }
 }
 
-/** Record whether one reply agrees with the reviewed fact its cell tests. A reply that proves nothing sets neither; `runLiveCell` decides on the calls together. */
-function judgeFact(attempt, agrees, finding) {
-  attempt.fact = agrees ? 'agrees' : 'disagrees';
-  if (agrees) return;
+// Only a guarantee can be contradicted. Compliance on a lossy route can be incidental.
+function observeControl(attempt, cell, raw, text, limit) {
+  if (cell.scenario === 'json-schema') {
+    const matched = honoursSchema(text);
+    if (!matched && cutOffAtLimit(cell.dialect, raw, cell.providerId)) {
+      attempt.observation = 'cut-off';
+      if (!attempt.reasoningExhausted) attempt.warning ??= `the reply was cut off at the output limit, so it cannot show whether the host follows the JSON schema ${replySummary(cell.dialect, raw, limit, text)}`;
+      return;
+    }
+    attempt.observation = attempt.warning ? 'inconclusive' : matched ? 'matched' : 'outside';
+  } else {
+    const budget = thinkingBudget(cell);
+    const kept = keptToBudget(raw, budget);
+    attempt.observation = kept === false ? 'exceeded' : kept && !attempt.warning ? 'within' : 'inconclusive';
+    if (raw.usage?.output_tokens > limit) {
+      const overBudget = kept === false ? ` and exceeded the thinking budget of ${budget}` : '';
+      attempt.warning = `the provider reported more output tokens than requested${overBudget} ${replySummary(cell.dialect, raw, limit, text)}`;
+    }
+  }
+  if (!guaranteedControl(cell) || attempt.observation === 'inconclusive') return;
+  const violated = ['outside', 'exceeded'].includes(attempt.observation);
+  attempt.fact = violated ? 'disagrees' : 'agrees';
+  if (!violated) return;
   attempt.disposition = 'stale-fact';
-  attempt.error = { kind: 'StaleFact', message: finding };
+  attempt.error = { kind: 'StaleFact', message: cell.scenario === 'json-schema'
+    ? 'the host answered outside the JSON schema its reviewed fact says it honours'
+    : 'the host thought well past a thinking budget its reviewed fact says it honours' };
 }
 
 /** The order of block types in a completed answer the client could not read: types only, never content. */
@@ -745,18 +934,20 @@ async function attemptCell(job, context) {
   const { authority, credentials, timeoutMs, maxOutputTokens } = context;
   const secrets = Object.values(credentials).filter((value) => typeof value === 'string' && value.length > 0);
   const streamed = operation === 'stream';
+  const guaranteed = guaranteedControl(cell);
+  const limit = cell.scenario === 'thinking-budget' ? budgetOutputLimit(cell, maxOutputTokens) : outputLimit(cell, maxOutputTokens);
   // `recorded` replays answers in place of providers (--replay and the tests).
   // A pinned cell calls its Group's address, pinned to the cell's provider: the SDKs take the
   // providers option, the gateway the x-tokedex-provider header (gateway-consumer.mjs).
-  const command = { authority, credentials, operation: nativeOperation(cell, operation), input: nativeRequest(cell, operation, maxOutputTokens), timeoutMs, captureNativeResponse: true,
+  const command = { authority, credentials, operation: nativeOperation(cell, operation), input: nativeRequest(cell, operation, maxOutputTokens), timeoutMs, captureNativeResponse: true, observeAnswer: true,
     ...(cell.pin === undefined ? {} : { providers: cell.pin.providers }),
     // Offline consumers and the gateway (which signs separately) can use the dispatch clock.
     ...(cell.routingTimeMs !== undefined && (surface === 'gateway' || context.recorded !== undefined)
       ? { routingTimeMs: cell.routingTimeMs } : {}),
     // An ordered cell in the caller's order: the SDKs take the providerOrder option, the gateway the x-tokedex-provider-order header.
     ...(cell.order?.providers === undefined ? {} : { providerOrder: cell.order.providers }),
-    // Strict refuses a schema these routes bind only with a loss.
-    ...(['json-schema', 'thinking-budget'].includes(cell.scenario) && !factHonoured(cell) ? { fidelity: 'best_effort', nativeHeaders: { 'x-tokedex-fidelity-policy': 'best_effort' } } : {}),
+    ...(guaranteed !== undefined ? { observeFidelity: true } : {}),
+    ...(guaranteed === false ? { fidelity: 'best_effort', nativeHeaders: { 'x-tokedex-fidelity-policy': 'best_effort' } } : {}),
     ...(context.recorded === undefined ? { live: true } : { live: false, fixtures: context.recorded(job) }) };
   const attempt = { startedAt: new Date().toISOString() };
   const started = performance.now();
@@ -766,7 +957,7 @@ async function attemptCell(job, context) {
     // The gateway has no deadline of its own here; the SDK consumers do. Its
     // deadline aborts the request, which cancels the upstream call, so a
     // retry never overlaps an attempt still running.
-    output = await callSurface(surface, command, context);
+    output = await callSurface(surface, command, context, attempt, cell);
     const sent = output.requests ?? [];
     const requests = dispatchesOf(cell, sent);
     attempt.requests = sent.map((request) => ({ url: redact(request.url, secrets), status: request.status, requestId: request.requestId,
@@ -775,10 +966,16 @@ async function attemptCell(job, context) {
       const selected = cell.order === undefined ? requests : requests.slice(0, 1);
       assertLiveDispatch(cell, selected, 1, streamed, credentials);
       for (const { body } of selected) {
-        assertPromptSent(body, cell.scenario === 'thinking-budget' ? BUDGET_PROMPT : PROMPT);
+        assertPromptSent(body, promptFor(cell));
+        assertOutputLimit(cell, body, limit);
+        if (streamed && cell.dialect === 'openai.chat-completions' && !openAiCompatibleHost(cell.providerId)?.omitStreamOptions) {
+          assert.ok(body.stream_options?.include_usage === true, 'the provider request must ask for streamed usage');
+        }
         if (cell.scenario === 'json-schema') assert.ok(sendsSchema(cell.dialect, body), 'the provider request must carry the JSON schema');
         if (cell.scenario === 'thinking-budget') {
-          assert.equal(body.thinking?.budget_tokens, THINKING_BUDGET, 'the provider request must carry the thinking budget');
+          assert.equal(body.thinking?.type, 'enabled', 'the provider request must enable the manual thinking budget');
+          assert.equal(body.thinking.budget_tokens, thinkingBudget(cell), 'the provider request must carry the thinking budget');
+          assert.equal(body.output_config?.effort, undefined, 'the thinking budget probe must not add an effort');
         }
       }
       if (!output.ok || selected.length < requests.length) Object.assign(attempt, awaitingProvider(selected));
@@ -813,6 +1010,7 @@ async function attemptCell(job, context) {
       }
     } else if (!output.ok) {
       attempt.disposition = classifyLiveFailure(providerErrorOf(output.error), requests);
+      if (attempt.disposition === 'timeout') recordTimeout(attempt, requests.at(-1), timeoutMs);
       attempt.blockTypes = refusedBlocks(attempt, cell, requests.at(-1), streamed);
       attempt.providerSignal = providerSignal(cell.providerId, requests.at(-1), streamed, cell.upstreamModelId);
       attempt.error = errorFields(output.error, secrets);
@@ -828,64 +1026,54 @@ async function attemptCell(job, context) {
         const served = surface === 'gateway' ? [output.servedProvider] : (output.served ?? []).map((entry) => entry.provider);
         assert.deepEqual(served, [cell.providerId], `the ${cell.pin === undefined ? 'first provider in the order' : 'pinned provider'} must serve the call and say so once`);
       }
-      const reply = replyOutcome(clientDialectOf(cell), streamed, output.result);
+      if (guaranteed !== undefined) assertControlFidelity(authority, cell, surface === 'gateway' ? output.fidelityReport : output.decisions?.at(-1));
+      const client = clientDialectOf(cell);
+      const reply = replyOutcome(client, streamed, output.result);
       attempt.outputTextLength = reply.text.length;
       const raw = upstreamReply(requests[0], streamed);
       const native = replyOutcome(cell.dialect, streamed, raw, { upstream: true });
       assert.ok(reply.text === native.text, 'the caller must receive the provider’s text');
-      if (native.reasoning && cell.dialect === clientDialectOf(cell)) {
-        assert.ok(native.reasoning === reply.reasoning, 'the caller must receive the provider’s reasoning text');
+      const reasoningOnly = native.text === '' && native.cutOff && native.reasoning?.trim() && client !== 'google.generate-content'
+        && onlyReasoningBlocks(cell.dialect, raw, streamed);
+      if (reasoningOnly || cell.scenario === 'thinking-budget' || (cell.dialect === 'openai.chat-completions' && (client === cell.dialect || client === 'openai.responses'))) {
+        if (native.reasoning) assert.ok(native.reasoning === reply.reasoning, 'the caller must receive the provider’s reasoning text');
+        if (native.cutOff) assert.ok(reply.cutOff, 'the caller must receive the provider’s output limit stop');
       }
       assert.equal(reply.terminals, 1, 'the response must finish exactly once');
       assert.equal(native.terminals, 1, 'the provider response must finish exactly once');
-      if (streamed && cell.dialect === 'openai.responses' && clientDialectOf(cell) === cell.dialect) {
-        assert.ok(streamText(raw) === streamText(unwrap(output.result)), 'the caller must receive the provider’s text deltas');
+      if (streamed && cell.dialect === 'openai.responses' && client === cell.dialect) {
+        const events = unwrap(output.result);
+        assert.ok(streamText(raw) === streamText(events), 'the caller must receive the provider’s text deltas');
+        if (reasoningOnly) assert.ok(streamedReasoning(raw) === streamedReasoning(events), 'the caller must receive the provider’s reasoning deltas');
       }
-      if (streamed) {
-        const usage = usageOutcome(clientDialectOf(cell), true, output.result);
-        if (usage.usageAfterFinish !== undefined) attempt.usageAfterFinish = usage.usageAfterFinish;
-        const nativeUsage = usageOutcome(cell.dialect, true, raw, { upstream: true });
-        if (nativeUsage.usage) {
-          assert.ok(usage.usage, 'the stream must report its token usage');
-          assert.equal(usage.inputTokens, nativeUsage.inputTokens, 'the stream must preserve input token usage');
-          assert.equal(usage.totalTokens, nativeUsage.totalTokens, 'the stream must preserve total token usage');
-          if (cell.dialect === clientDialectOf(cell) && nativeUsage.outputTokens != null) {
-            assert.equal(usage.outputTokens, nativeUsage.outputTokens, 'the stream must preserve generated token usage');
-          }
-        } else {
-          if (cell.dialect === 'openai.chat-completions') assert.equal(requests[0].body?.stream_options?.include_usage, true, 'the provider request must ask for streamed usage');
-          attempt.warning = 'the provider stream did not supply token usage';
-        }
+      const { usage, nativeUsage } = assertAccounting({ cell, raw, output, streamed });
+      if (usage.usageAfterFinish !== undefined) attempt.usageAfterFinish = usage.usageAfterFinish;
+      let reasoningDelivered = false;
+      if (cell.scenario === 'thinking-budget' && !streamed) {
+        reasoningDelivered = budgetThinkingDelivered(authority, cell, raw, output.result, nativeUsage, limit);
+      } else if (nativeUsage.usage && reasoningOnly && exhaustedByReasoning(nativeUsage, usage, limit)) {
+        assert.ok(onlyReasoningBlocks(client, output.result, streamed), 'the caller must receive only the provider’s reasoning');
+        reasoningDelivered = true;
       }
-      if (!native.text.trim()) attempt.warning = noVisibleTextWarning(cell.dialect, streamed ? unwrap(raw) : raw, native.text.length);
-      if (cell.scenario === 'json-schema') {
-        const honours = honoursSchema(native.text);
-        if (!honours && attempt.warning === undefined && cutOffAtLimit(cell.dialect, raw)) {
-          attempt.warning = 'the reply was cut off at the output limit, so it cannot show whether the host follows the JSON schema';
-        }
-        if (attempt.warning === undefined) judgeFact(attempt, honours === factHonoured(cell), factHonoured(cell)
-          ? 'the host answered outside the JSON schema its reviewed fact says it honours'
-          : 'the host answered in the JSON schema its reviewed fact says it ignores or has no evidence for');
+      if (reasoningDelivered && nativeUsage.outputTokens === limit) attempt.reasoningExhausted = true;
+      if (streamed && !nativeUsage.usage) attempt.warning = 'the provider stream did not supply token usage';
+      if (!native.text.trim() && !reasoningDelivered) {
+        attempt.warning ??= `the provider supplied no visible text ${replySummary(cell.dialect, streamed ? unwrap(raw) : raw, limit, native.text)}`;
       }
-      if (cell.scenario === 'thinking-budget') {
-        const kept = keptToBudget(raw);
-        // Thinking past the budget can fill the reply, so its missing text is evidence here and not an outage.
-        if (kept === false) delete attempt.warning;
-        if (kept !== undefined && attempt.warning === undefined) judgeFact(attempt, kept === factHonoured(cell), factHonoured(cell)
-          ? 'the host thought well past a thinking budget its reviewed fact says it honours'
-          : 'the host kept its reasoning to a thinking budget its reviewed fact says it ignores or has no evidence for');
+      if (guaranteed !== undefined) {
+        // A later provider finding can leave this cell unverified even though the call was faithful.
+        attempt.integrationPassed = attempt.warning === undefined;
+        observeControl(attempt, cell, raw, native.text, limit);
       }
       attempt.disposition ??= attempt.warning === undefined ? 'passed' : 'provider-unavailable';
     }
   } catch (error) {
     // A first call to any member but the first in the order is the bug an ordered cell exists to catch: a hard failure.
-    attempt.disposition = error.liveTimeout ? 'timeout' : error.dispatchMiss ? 'qualification-failure'
+    attempt.disposition = error.dispatchMiss ? 'qualification-failure'
       : classifyLiveFailure(error, dispatchesOf(cell, output?.requests ?? []), { successfulInvocation: checking });
-    if (error.liveTimeout) Object.assign(attempt, awaitingProvider(dispatchesOf(cell, error.requests ?? [])));
     attempt.error = errorFields({ kind: error.kind ?? error.name, message: error.message }, secrets);
   }
   const ended = performance.now();
-  if (attempt.disposition === 'timeout') attempt.timedOutAfterMs = Math.round(ended - started);
   attempt.seconds = Math.round(ended - started) / 1000;
   return attempt;
 }
@@ -974,7 +1162,7 @@ const failsOutright = (attempt) => !isTransient(attempt)
  * one repeat proved something and every one that did disagreed too. One that agreed
  * leaves the cell unverified, as do repeats that proved nothing, unless they failed.
  */
-function repeatedFactOutcome(cell, first, repeats) {
+function repeatedFactOutcome(first, repeats) {
   const last = repeats.at(-1);
   const finding = first.error.message;
   if (failsOutright(last)) return outcomeOf(last);
@@ -984,7 +1172,7 @@ function repeatedFactOutcome(cell, first, repeats) {
     return { disposition: 'provider-unavailable', mixedFact: true, warning: `mixed replies, with ${calls} against the reviewed fact: ${finding}` };
   }
   if (disagreed > 1) {
-    return { disposition: 'stale-fact', error: { ...first.error, message: `${finding}, on ${calls}: review the fact${factHonoured(cell) ? '' : ' as accepted'}` } };
+    return { disposition: 'stale-fact', error: { ...first.error, message: `${finding}, on ${calls}: review the fact` } };
   }
   const outcome = outcomeOf(last);
   if (!['passed', 'provider-unavailable'].includes(outcome.disposition)) return outcome;
@@ -1000,7 +1188,9 @@ function repeatedFactOutcome(cell, first, repeats) {
  */
 export async function runLiveCell(job, context) {
   const { surface, operation, cell } = job;
+  const guaranteed = guaranteedControl(cell);
   const record = { id: job.id, surface, operation, deploymentId: cell.deploymentId, providerId: cell.providerId, upstreamModelId: cell.upstreamModelId, dialect: cell.dialect,
+    ...(guaranteed === undefined ? {} : { control: cell.scenario, guaranteed }),
     ...(cell.clientDialect === undefined ? {} : { clientDialect: cell.clientDialect }) };
   const missing = missingCredentials(cell, context.credentials);
   if (missing.length > 0) return { ...record, disposition: 'blocked-missing-credential', missingCredentials: missing, attempts: [] };
@@ -1039,5 +1229,5 @@ export async function runLiveCell(job, context) {
     repeats.push(latest);
     if (latest.fact === 'agrees' || (latest.refused && latest.disposition === 'provider-unavailable') || failsOutright(latest)) break;
   }
-  return { ...record, ...repeatedFactOutcome(cell, first, repeats), attempts };
+  return { ...record, ...repeatedFactOutcome(first, repeats), attempts };
 }

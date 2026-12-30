@@ -72,9 +72,14 @@ function gatewayConfiguration(command) {
   // What the command being served sends and sees. Each provider failure the engine saw, typed (kind,
   // subkind, the client's message): the public error the gateway answers cannot tell a provider's
   // error event from a stream cut short.
-  const begin = (current) => ({ command: current, requests: [], providerFailures: [], fixtureIndex: 0 });
+  const begin = (current) => ({ command: current, requests: [], providerFailures: [], fixtureIndex: 0, pending: new Set() });
   const serving = begin(command);
-  const transport = (url, init) => dispatch(url, init, serving.command, serving.requests, () => serving.fixtureIndex++);
+  const transport = (url, init) => {
+    const { pending } = serving;
+    const read = dispatch(url, init, serving.command, serving.requests, () => serving.fixtureIndex++);
+    pending.add(read);
+    return read.finally(() => pending.delete(read));
+  };
   const credentials = command.credentials ?? {};
   const credentialNames = new Set([
     ...command.authority.deployments.map((deployment) => deployment.credentialResolverRef.reference),
@@ -159,7 +164,7 @@ export async function openGateway(command) {
 }
 
 async function serveCommand(command, send, { serve, apiKey, ownerKey }) {
-  const { requests, providerFailures } = serve(command);
+  const { requests, providerFailures, pending } = serve(command);
   try {
     const results = [];
     let previous;
@@ -221,5 +226,10 @@ async function serveCommand(command, send, { serve, apiKey, ownerKey }) {
       ...firstProviderBillingEvidence(providerFailures) };
   } catch (error) {
     return { ok: false, harnessError: true, error: { kind: error.kind ?? error.name, message: error.message }, requests };
+  } finally {
+    // Killing curl can reject the client call before the server observes the
+    // disconnect. Let the captured reads report their actual outcome before
+    // the caller snapshots transport events or starts the next command.
+    if (command.signal?.aborted) await Promise.allSettled(pending);
   }
 }

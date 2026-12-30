@@ -6,7 +6,7 @@ import json
 import re
 from typing import Any
 
-from tokedex.codecs.custom_tools import prepare_xai_custom_tools
+from tokedex.codecs.custom_tools import custom_tools_as_functions
 from tokedex.codecs.input_sources import source_parts
 from tokedex.codecs.request_issues import item_status_issues, names_caller
 from tokedex.core._internal.json import array_value, is_array, is_object, object_value
@@ -118,20 +118,10 @@ _RAW_DROPS = {
 }
 
 
-def without_raw_drops(request: Json) -> Json:
-    """The request without the raw extension fields xAI is not sent, for the checks they'd fail."""
-    extensions: Json = request.get("extensions") or Json()
-    raw = extensions.get("openai.responses")
-    if not is_object(raw):
-        return request
-    kept = {key: value for key, value in raw.items() if key not in _RAW_DROPS}
-    return {**request, "extensions": {**extensions, "openai.responses": kept}}
-
-
 def prepare_xai_request(
     request: Json, profile: Json, policy: str
 ) -> tuple[Json, set[str], list[FidelityIssue]]:
-    value = prepare_xai_custom_tools(request)
+    value = custom_tools_as_functions(request)
     features: set[str] = set()
     issues: list[FidelityIssue] = []
 
@@ -187,7 +177,7 @@ def prepare_xai_request(
         ("budgetTokens", "reasoning token budget"),
         ("includeThoughts", "Google thought-summary inclusion"),
     ):
-        if field in reasoning:
+        if reasoning.get(field) is not None:
             refuse("$.reasoning." + field, feature)
     if reasoning.get("context") is not None:
         refuse("$.reasoning.context", "reasoning context control")
@@ -247,7 +237,7 @@ def prepare_xai_request(
     if (request.get("text") or Json()).get("verbosity") is not None:
         notice(*_NOTICES["verbosity"])
     if "summary" in reasoning:
-        if reasoning["summary"] in (None, "concise"):
+        if reasoning["summary"] == "concise":
             drop("xai.reasoning_summary")
         reasoning.pop("summary")
     if request.get("truncation") == "auto":

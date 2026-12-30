@@ -268,7 +268,9 @@ export function decodeItems(value: unknown, secrets: SensitiveValueRegistry, pat
 // minted for the previous provider. They identify nothing to the next one,
 // so they go no further than the router.
 function routerIdentified(item: InputItem): InputItem {
-  if (item.type === 'item_reference' || item.type === 'reasoning' || item.id === undefined || !isRouterItemId(item.id)) return item;
+  if (item.type === 'item_reference' || item.id === undefined) return item;
+  // One with encrypted content is known by its id, whoever made that.
+  if (item.type === 'reasoning' ? !isRouterReasoningId(item.id) || item.providerState !== undefined : !isRouterItemId(item.id)) return item;
   return { ...item, idSource: 'router' };
 }
 

@@ -202,13 +202,13 @@ fn best_effort_sends_a_signed_tool_call_without_its_signature_and_reports_it_onc
 #[test]
 fn a_signature_left_off_text_is_reported_once() {
     let part = signed(json!({"type": "output_text", "text": "Looking.", "annotations": []}));
-    let thought = signed(json!({"type": "reasoning_text", "text": "A thought."}));
+    let other = signed(json!({"type": "output_text", "text": "Found.", "annotations": []}));
     let text = |id: &str, part: &Value| json!({"type": "message", "role": "assistant", "assistantMessageId": id, "content": [part]});
     let request = ask(json!([
         user(),
         text("a1", &part),
         user(),
-        text("a2", &thought)
+        text("a2", &other)
     ]));
     for policy in POLICIES {
         let report = analyze(&request, policy);

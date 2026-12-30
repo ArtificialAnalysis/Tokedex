@@ -22,6 +22,7 @@ export function customToolAsFunction(tool: Extract<ToolDefinition, { type: 'cust
       additionalProperties: false,
     },
     ...(tool.promptCacheBreakpoint !== undefined ? { promptCacheBreakpoint: tool.promptCacheBreakpoint } : {}),
+    ...(tool.extensions !== undefined ? { extensions: tool.extensions } : {}),
   };
 }
 
@@ -75,7 +76,7 @@ function unsupported(path: string, feature: string): never {
   throw new FidelityError([{ path, feature, fidelity: 'unsupported' }], 'request');
 }
 
-function lower(request: CanonicalResponseRequest, bestEffort: boolean): CanonicalResponseRequest {
+function lower(request: CanonicalResponseRequest, bestEffort: boolean, dialect: string | undefined): CanonicalResponseRequest {
   const custom = request.tools?.filter((tool) => tool.type === 'custom') ?? [];
   const items: readonly InputItem[] = [request.input, request.instructions].flatMap((field) => Array.isArray(field) ? field : []);
   const choice = request.toolChoice;
@@ -95,6 +96,9 @@ function lower(request: CanonicalResponseRequest, bestEffort: boolean): Canonica
   const tools = request.tools?.map((tool, index) => {
     if (tool.type !== 'custom') return tool;
     if (tool.format != null && tool.format['type'] !== 'text') unsupported(`$.tools[${index}].format`, 'custom tool grammar');
+    // The field was for a custom tool. The other APIs refuse one on a function too.
+    const raw = dialect === 'openai.responses' ? Object.entries(tool.extensions?.[dialect] ?? {}).find(([, value]) => value !== null) : undefined;
+    if (raw !== undefined) unsupported(`$.tools[${index}].extensions.openai.responses.${raw[0]}`, 'raw field on a custom tool sent as a function');
     return customToolAsFunction(tool);
   });
   const history = (field: 'input' | 'instructions') => !Array.isArray(request[field]) ? {} : { [field]: request[field].map((item: InputItem, index: number): InputItem => {
@@ -138,7 +142,7 @@ export function withStringFunctionTools(provider: ProviderClient): ProviderClien
     ...(analyzeRequest && { analyzeRequest: (request, policy) => {
       let wire: CanonicalResponseRequest;
       try {
-        wire = lower(request, policy === 'best_effort');
+        wire = lower(request, policy === 'best_effort', provider.profile?.dialect);
       } catch (error) {
         if (!(error instanceof FidelityError)) throw error;
         return { ...fidelityReport(error.issues, policy), features: new Set<ProviderRequestFeature>() };
@@ -146,12 +150,12 @@ export function withStringFunctionTools(provider: ProviderClient): ProviderClien
       return analyzeRequest.call(provider, wire, policy);
     } }),
     ...(invoke && { invoke: async (request, context) => {
-      const wire = lower(request, context.fidelity.policy === 'best_effort');
+      const wire = lower(request, context.fidelity.policy === 'best_effort', provider.profile?.dialect);
       const result = await invoke.call(provider, wire, context);
       return wire === request ? result : restore(request).result(result);
     } }),
     ...(streamEvents && { streamEvents: async function* (request, context) {
-      const wire = lower(request, context.fidelity.policy === 'best_effort');
+      const wire = lower(request, context.fidelity.policy === 'best_effort', provider.profile?.dialect);
       const packets = streamEvents.call(provider, wire, context);
       if (wire === request) { yield* packets; return; }
       const projection = restore(request);

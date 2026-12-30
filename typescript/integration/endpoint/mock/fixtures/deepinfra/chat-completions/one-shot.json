@@ -1899,6 +1899,44 @@
         }
       },
       "status": 200
+    },
+    "zai-org/GLM-5.4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The identifier that appears in the message is **AA_MATRIX_ONE_SHOT_419**.",
+              "name": null,
+              "reasoning_content": "The user is asking which identifier appears in the message \"AA_MATRIX_ONE_SHOT_419\". This seems like a simple question — the identifier in that message is \"AA_MATRIX_ONE_SHOT_419\" itself. Or perhaps they want me to identify the identifier within it, which is the whole string.\n\nThe instruction says: answer in one short sentence, do not call tools.\n\nSo the answer: The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b8552093bd66bd91",
+        "model": "zai-org/GLM-5.4",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

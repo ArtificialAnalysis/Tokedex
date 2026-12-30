@@ -21,7 +21,7 @@ import { REQUEST_CREDENTIALS, type CredentialContext } from '../credentials/call
 import { keyAffinity } from '../credentials/credential-pins.js';
 import type { CompiledGroupMember, CompiledPublicGroup } from '../groups/approved-groups.js';
 import { EFFORT_SELECTED_BY_ROUTER, EFFORT_NOT_SET_BY_ROUTER, carryRequestAdmission } from '../admission/request-admission-marks.js';
-import { ADMITTED_DEGRADATIONS, REQUEST_DEGRADATION_SET, degradationSetKey, candidateDegradations, degradationRefusal } from '../admission/fidelity-decisions.js';
+import { ADMITTED_DEGRADATIONS, REQUEST_DEGRADATION_SET, degradationSet, candidateDegradations, degradationRefusal } from '../admission/fidelity-decisions.js';
 import { effortSelectedByRouterIssue, EFFORT_NOT_SET_BY_ROUTER_ISSUE } from '../admission/client-profiles.js';
 import { keyScopedFailure, keyMoveFailure } from '../credentials/provider-failures.js';
 import { memberProvider, fitPreferredMembers, type MemberEligibility } from '../admission/member-eligibility.js';
@@ -272,7 +272,7 @@ export class MemberRouter {
               if (unadmitted.length > 0) return refused(degradationRefusal(unadmitted).issues);
             }
             const reported = purpose === 'execute' && scope === undefined ? REQUEST_DEGRADATION_SET.get(request) : undefined;
-            if (reported !== undefined && analysis.fidelity !== 'unsupported' && degradationSetKey(losses) !== reported) {
+            if (reported !== undefined && analysis.fidelity !== 'unsupported' && [...degradationSet(losses)].some((loss) => !reported.has(loss))) {
               return refused([{ path: '$', feature: 'compiled member fidelity report', fidelity: 'unsupported', reason: 'this member would lose something the request\'s first attempt did not' }]);
             }
             const selected = EFFORT_SELECTED_BY_ROUTER.get(input);

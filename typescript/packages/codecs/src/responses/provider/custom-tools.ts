@@ -1,7 +1,6 @@
 import { FidelityError, type CanonicalResponseRequest } from '@tokedex/core/ir';
 import { audioFormatRoundTrips } from '../../shared/audio-format.js';
 import { pathedItems } from '../../shared/pathed-items.js';
-import { namesCaller } from '../../shared/tool-caller.js';
 import { MAX_NESTED_TOOL_DEPTH } from './request-tools.js';
 import { modelItemStatus } from './output-items.js';
 
@@ -21,19 +20,22 @@ function customRecord(value: unknown, path: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+/** What a tool, a call or a part may carry besides. Whether the target takes either is its codec's to judge. */
+const JUDGED = ['promptCacheBreakpoint', 'extensions'] as const;
+
 function assertCustomToolOutputPart(value: unknown, path: string, responsesTarget: boolean): void {
   const part = customRecord(value, path);
   if (part.type === 'input_text') {
-    exactCustomFields(part, ['type', 'text'], path);
+    exactCustomFields(part, ['type', 'text', ...JUDGED], path);
     if (typeof part.text === 'string') return;
   }
   if (part.type === 'input_image') {
-    exactCustomFields(part, ['type', 'source', 'detail'], path);
+    exactCustomFields(part, ['type', 'source', 'detail', ...JUDGED], path);
     assertCustomToolBinarySource(part.source, `${path}.source`);
     return;
   }
   if (part.type === 'input_file') {
-    exactCustomFields(part, ['type', 'source', 'filename', 'detail'], path);
+    exactCustomFields(part, ['type', 'source', 'filename', 'detail', ...JUDGED], path);
     if (part.detail !== undefined) customToolFidelityError(`${path}.detail`, 'unpreserved custom tool output control');
     const source = customRecord(part.source, `${path}.source`);
     if (source.type === 'base64') customToolFidelityError(`${path}.source.mediaType`, 'unpreserved custom tool output control');
@@ -43,7 +45,7 @@ function assertCustomToolOutputPart(value: unknown, path: string, responsesTarge
     return;
   }
   if (part.type === 'input_audio') {
-    exactCustomFields(part, ['type', 'source', 'format'], path);
+    exactCustomFields(part, ['type', 'source', 'format', ...JUDGED], path);
     const source = customRecord(part.source, `${path}.source`);
     exactCustomFields(source, ['type', 'mediaType', 'data'], `${path}.source`);
     if (
@@ -92,7 +94,7 @@ function assertCustomToolFormat(value: unknown, path: string): void {
 
 function assertCompiledCustomToolDefinition(value: unknown, path: string): void {
   const record = customRecord(value, path);
-  exactCustomFields(record, ['type', 'name', 'description', 'format'], path);
+  exactCustomFields(record, ['type', 'name', 'description', 'format', ...JUDGED], path);
   if (record.type !== 'custom' || typeof record.name !== 'string') customToolFidelityError(path, 'invalid custom tool');
   if (record.description !== undefined && record.description !== null && typeof record.description !== 'string') {
     customToolFidelityError(`${path}.description`, 'invalid custom tool description');
@@ -102,7 +104,7 @@ function assertCompiledCustomToolDefinition(value: unknown, path: string): void 
 
 function assertCompiledFunctionToolDefinition(value: unknown, path: string): void {
   const record = customRecord(value, path);
-  exactCustomFields(record, ['type', 'name', 'description', 'parameters', 'strict', 'outputSchema', 'allowedCallers', 'deferLoading'], path);
+  exactCustomFields(record, ['type', 'name', 'description', 'parameters', 'strict', 'outputSchema', 'allowedCallers', 'deferLoading', ...JUDGED], path);
   if (record.type !== 'function' || typeof record.name !== 'string') customToolFidelityError(path, 'invalid nested function tool');
   if (record.description !== undefined && record.description !== null && typeof record.description !== 'string') {
     customToolFidelityError(`${path}.description`, 'invalid nested function tool description');
@@ -200,7 +202,7 @@ export function assertCompiledOpenAiResponsesNamespacedCustomTools(
     const path = `$.input[${index}]`;
     const record = customRecord(item, path);
     if (record.type === 'function_call') {
-      exactCustomFields(record, ['type', 'id', 'idSource', 'assistantMessageId', 'callId', 'callIdSource', 'name', 'arguments', 'argumentsMalformed', 'namespace', 'status', 'caller'], path);
+      exactCustomFields(record, ['type', 'id', 'idSource', 'assistantMessageId', 'callId', 'callIdSource', 'name', 'arguments', 'argumentsMalformed', 'namespace', 'status', 'caller', 'extensions'], path);
       if (
         typeof record.assistantMessageId !== 'string'
         || typeof record.callId !== 'string'
@@ -214,7 +216,7 @@ export function assertCompiledOpenAiResponsesNamespacedCustomTools(
         customToolFidelityError(`${path}.status`, 'invalid namespaced function call lifecycle status');
       }
     } else {
-      exactCustomFields(record, ['type', 'id', 'idSource', 'callId', 'output', 'name', 'namespace', 'status', 'caller', 'createdBy'], path);
+      exactCustomFields(record, ['type', 'id', 'idSource', 'callId', 'output', 'name', 'namespace', 'status', 'caller', 'createdBy', 'extensions'], path);
       if (typeof record.callId !== 'string' || typeof record.namespace !== 'string' || record.namespace.length === 0) {
         customToolFidelityError(path, 'invalid namespaced function output replay');
       }
@@ -234,7 +236,7 @@ export function assertCompiledOpenAiResponsesNamespacedCustomTools(
     if (item.type !== 'custom_tool_call' || item.namespace === undefined) continue;
     const path = `$.input[${index}]`;
     const record = customRecord(item, path);
-    exactCustomFields(record, ['type', 'id', 'idSource', 'assistantMessageId', 'callId', 'callIdSource', 'name', 'namespace', 'input', 'status', 'caller'], path);
+    exactCustomFields(record, ['type', 'id', 'idSource', 'assistantMessageId', 'callId', 'callIdSource', 'name', 'namespace', 'input', 'status', 'caller', ...JUDGED], path);
     if (typeof record.namespace !== 'string' || record.namespace.length === 0) {
       customToolFidelityError(`${path}.namespace`, 'invalid custom tool namespace');
     }
@@ -270,10 +272,9 @@ export function assertCompiledOpenAiResponsesCustomTools(
 
   for (const { item, path } of items) {
     const record = customRecord(item, path);
-    // Each Responses host is judged by whether it takes the field; no other API has one.
-    const caller = responsesTarget || !namesCaller(item) ? ['caller'] : [];
+    // Whether the target takes `caller`, a result's `name` or an unknown field is its codec's to judge.
     if (record.type === 'custom_tool_call') {
-      exactCustomFields(record, ['type', 'id', 'idSource', 'assistantMessageId', 'callId', 'callIdSource', 'name', 'namespace', 'input', 'status', ...caller], path);
+      exactCustomFields(record, ['type', 'id', 'idSource', 'assistantMessageId', 'callId', 'callIdSource', 'name', 'namespace', 'input', 'status', 'caller', ...JUDGED], path);
       // A translated tool may come back without a provider ID. Stored Responses
       // history then carries the ID the router returned to the caller.
       const translatedId = !responsesTarget && request.fidelity === 'best_effort' && record.callIdSource === 'router';
@@ -286,7 +287,7 @@ export function assertCompiledOpenAiResponsesCustomTools(
         || record.namespace !== undefined && typeof record.namespace !== 'string'
       ) customToolFidelityError(path, 'invalid custom tool call replay');
     } else {
-      exactCustomFields(record, ['type', 'id', 'idSource', 'callId', 'output', 'status', 'createdBy', ...caller], path);
+      exactCustomFields(record, ['type', 'id', 'idSource', 'callId', 'output', 'name', 'status', 'createdBy', 'caller', ...JUDGED], path);
       if (typeof record.callId !== 'string' || (typeof record.output !== 'string' && !Array.isArray(record.output))) {
         customToolFidelityError(path, 'invalid custom tool output replay');
       }

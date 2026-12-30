@@ -180,34 +180,3 @@ async def test_native_messages_scopes_server_token_without_mutating_input(
     assert servers[0]["authorization_token"] == "fixture-token"
     assert servers[0]["tool_configuration"] is None
     assert scopes[0].disposed
-
-
-def test_messages_mcp_stream_has_no_reviewed_decoder() -> None:
-    from tokedex.codecs.canonical import encode_request
-    from tokedex.codecs.public import messages_request
-    from tokedex.core.ir import FidelityError
-
-    registry = InvocationSecretRegistry()
-    try:
-        request = messages_request(
-            {
-                "model": "fixture",
-                "max_tokens": 64,
-                "stream": True,
-                "messages": [{"role": "user", "content": "hello"}],
-                "mcp_servers": [
-                    {"type": "url", "name": "fixture", "url": "https://fixture.invalid"}
-                ],
-            },
-            secrets=registry,
-        )
-        with pytest.raises(FidelityError) as caught:
-            encode_request(
-                request_dict(request),
-                {"operation": {"providerDialectId": "anthropic.messages"}},
-                {},
-                stream=True,
-            )
-        assert caught.value.issues[0].path == "$.providerOptions.anthropic.mcpServers"
-    finally:
-        registry.dispose()

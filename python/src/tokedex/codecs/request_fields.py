@@ -8,11 +8,11 @@ refused here, and one in the conversation is reported with its unknown fields.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any, NamedTuple
 
 from tokedex.core._internal.json import array_value, is_array, is_object, object_value
-from tokedex.core.ir import FidelityError, FidelityIssue
+from tokedex.core.ir import FidelityIssue
 
 Json = dict[str, Any]
 
@@ -180,28 +180,59 @@ _RAW: dict[str, tuple[str, dict[str, frozenset[str] | None]]] = {
     COHERE: (COHERE, {}),
 }
 
-# A custom tool and its calls, where a string function stands in for them.
-_CUSTOM: dict[str, frozenset[str]] = {
-    "custom": frozenset({"name", "description", "format", "promptCacheBreakpoint"}),
-    "custom_tool_call": _ITEMS["custom_tool_call"],
-    "custom_tool_call_output": _ITEMS["custom_tool_call_output"],
-}
-
 _ENCRYPTED_REASONING = ["reasoning.encrypted_content"]
 
+# What every API does anyway, so one with no field for the setting loses nothing.
+_USUAL: dict[str, Callable[[Any], bool]] = {
+    "background": lambda value: not value,
+    "candidateCount": lambda value: value == 1,
+    "contextManagement": lambda value: not value,
+    "include": lambda value: not value,
+    "logitBias": lambda value: not value,
+    "logprobs": lambda value: value.get("enabled") is False,
+    "modalities": lambda value: all(modality == "text" for modality in value),
+    "store": lambda value: not value,
+    "serviceTier": lambda value: value == "auto",
+    "truncation": lambda value: value == "disabled",
+}
 
-def _asks_nothing(field: str, value: Any) -> bool:
-    """Whether the value asks for what every provider does anyway."""
-    return (
-        value is None
-        or (field == "store" and value is False)
-        or (field == "serviceTier" and value == "auto")
-        or (field == "truncation" and value == "disabled")
-        or (field == "modalities" and value == ["text"])
-        or (field == "logprobs" and object_value(value).get("enabled") is False)
-        # Encrypted reasoning alone is reported by its own rule or note.
-        or (field == "include" and value == _ENCRYPTED_REASONING)
-    )
+
+def asks_for(request: Json, setting: str) -> bool:
+    """Whether a setting asks for anything beyond what an API does without it."""
+    value = request.get(setting)
+    usual = _USUAL.get(setting)
+    return value is not None and (usual is None or not usual(value))
+
+
+_SETTINGS = ("reasoning", "text", "promptCache", "logprobs", "streamOptions", "providerOptions")
+_OPTIONS = ("openai", "anthropic", "google")
+
+
+def _stated(holder: Json, names: tuple[str, ...]) -> Json:
+    """The settings of a holder without their null members, and without one that has no others."""
+    result = holder
+    for name in names:
+        value = holder.get(name)
+        if not is_object(value):
+            continue
+        kept = {key: member for key, member in value.items() if member is not None}
+        if kept and len(kept) == len(value):
+            continue
+        result = {key: member for key, member in result.items() if key != name}
+        if kept:
+            result[name] = kept
+    return result
+
+
+def without_null_settings(request: Json) -> Json:
+    """The request without the settings it leaves to the provider, which no API needs a field for.
+
+    Null leaves a setting to the provider, as leaving it out does.
+    """
+    options = request.get("providerOptions")
+    if is_object(options) and (stated := _stated(options, _OPTIONS)) is not options:
+        request = {**request, "providerOptions": stated}
+    return _stated(request, _SETTINGS)
 
 
 class _Node(NamedTuple):
@@ -273,15 +304,11 @@ def unsent_field_issues(request: Json, dialect: str) -> Iterator[FidelityIssue]:
         for field, value in node.items():
             if field in fields or field in _PROVENANCE or field == "extensions":
                 continue
-            if not _asks_nothing(field, value):
-                yield FidelityIssue(path=f"{path}.{field}", feature=field)
-
-
-def refuse_unsent_custom_fields(node: Json, path: str) -> None:
-    """Refuse what a custom tool, or a call of one, loses when it is sent as a function."""
-    for field, value in node.items():
-        if value is not None and field not in _CUSTOM[node["type"]] | _PROVENANCE:
-            raise FidelityError(
-                [FidelityIssue(path=f"{path}.{field}", feature="unqualified custom tool control")],
-                "request",
+            # Encrypted reasoning alone is reported by its own rule or note.
+            asked = (
+                asks_for(request, field) and (field, value) != ("include", _ENCRYPTED_REASONING)
+                if node is request
+                else value is not None
             )
+            if asked:
+                yield FidelityIssue(path=f"{path}.{field}", feature=field)

@@ -4,14 +4,14 @@ import { deploymentOperation, memberSlice } from '@tokedex/provider-configuratio
 import { assertCanonicalInput, type JsonObject, FidelityError, type CanonicalResponseRequest, type FidelityDegradation, type InputItem } from '@tokedex/core/ir';
 import type { CompiledDeploymentGroup, CompiledGroupOperation } from '@tokedex/provider-configuration';
 import { xaiReasoningOrigin } from '@tokedex/codecs/responses';
-import { omitCompiledAnthropicReasoning, hasNativeRequestEnvelope, compiledAnthropicOpenAiReasoning, withCompiledAnthropicReasoning } from '@tokedex/codecs/anthropic';
+import { omitCompiledAnthropicReasoning, hasNativeRequestEnvelope, compiledAnthropicOpenAiReasoning, withCompiledAnthropicReasoning, withoutCompiledAnthropicCallSignatures } from '@tokedex/codecs/anthropic';
 import { CHAT_REASONING_DETAILS_KEY, CHAT_REASONING_ECHO_EXTENSION, chatReasoningReplay, encryptedReasoningRequested, reasoningOrigin, sameReasoningOrigin, withReasoningOrigin, withoutReasoningOrigin, type ReasoningOrigin } from '@tokedex/codecs/openai-chat';
 import { approvedProviderHosted } from '../bindings/compiled-bindings.js';
 import type { ResponseCarrier } from './response-projection.js';
 import { CompiledGroupError, requestError } from '../groups/compiled-group-errors.js';
 import { type CompiledGroupMember, APPROVED_GROUPS, type CompiledPublicGroup } from '../groups/approved-groups.js';
 import { carryRequestAdmission } from './request-admission-marks.js';
-import { CANONICAL_REQUEST_CAPABILITIES } from './request-state.js';
+import { CANONICAL_REQUEST_CAPABILITIES, chatProviderContinuationStatePath } from './request-state.js';
 
 /** A stored turn is replayed by the Group, so it records every slice's domain, not the serving member's. */
 export function groupContinuationDomain(group: CompiledDeploymentGroup): string {
@@ -149,7 +149,7 @@ export function dropForeignReasoningState(
     // A Group that signs its own tool turns admits signed tool state, so
     // another provider's signature on a call would reach a codec that can
     // only refuse its path.
-    if (withoutForeignToolCallSignatures(slice, request) !== request) {
+    if (withoutUnreadCallSignatures(group, slice, request) !== request) {
       throw new CompiledGroupError(`Group ${group.group.groupId} does not admit requested behavior continuation.signed-tool-state`, {
         kind: 'UnsupportedRequest', publicReason: 'capability-unadmitted', publicValues: ['continuation.signed-tool-state'],
       });
@@ -161,24 +161,45 @@ export function dropForeignReasoningState(
     path: FOREIGN_REASONING_PATH, feature, action: decision.action, source, target, reason,
   });
   const degradations: FidelityDegradation[] = [];
-  let dropped = request;
-  const declared = request.input;
+  const unsigned = withoutUnreadCallSignatures(group, slice, request);
+  let dropped = unsigned;
+  const declared = unsigned.input;
   if (Array.isArray(declared)) {
     const includeRequested = encryptedReasoningRequested(request);
-    const input = declared.filter((item) => !foreignSignedReasoningItem(slice, item, includeRequested));
+    const unread = unreadReasoning(group, slice, unsigned);
+    const input = declared.filter((item) => !foreignSignedReasoningItem(slice, item, includeRequested) && !unread(item));
     if (input.length !== declared.length) {
-      dropped = omitCompiledAnthropicReasoning(request, input);
-      degradations.push(degradation('foreign signed reasoning item', 'reasoning.signed-state', 'provider_history_without_reasoning',
-        'The item carries another provider\'s signed reasoning state, which this target cannot read or replay.'));
+      dropped = omitCompiledAnthropicReasoning(unsigned, input);
+      const signed = declared.some((item) => replayStateKinds(item).length > 0 && !input.includes(item));
+      degradations.push(signed ? degradation('foreign signed reasoning item', 'reasoning.signed-state', 'provider_history_without_reasoning',
+        'The item carries another provider\'s signed reasoning state, which this target cannot read or replay.')
+        : degradation('unsigned reasoning', 'reasoning', 'provider_history_without_reasoning', 'This target takes back only reasoning it signed.'));
     }
   }
-  const unsigned = withoutForeignToolCallSignatures(slice, dropped);
-  if (unsigned !== dropped) {
-    dropped = unsigned;
+  if (unsigned !== request) {
     degradations.push(degradation('foreign signed tool call', 'continuation.signed-tool-state', 'provider_history_without_signature',
       'The tool call carries another provider\'s thought signature, which this target cannot read; the call and its output are kept.'));
   }
   return { request: dropped, degradations };
+}
+
+/** Whether a reasoning item holds state no binding of this Group admits back, whoever signed it. */
+function unreadReasoning(group: CompiledPublicGroup, slice: CompiledGroupOperation, request: CanonicalResponseRequest): (item: InputItem) => boolean {
+  const admitted = admittedCapabilities(group, slice);
+  const missing = [...CARRIED_REPLAY_CAPABILITIES, 'continuation.signed-tool-state'].filter((capabilityId) => !admitted.has(capabilityId));
+  // A signature is replayed for the calls it precedes as well as for itself.
+  const calls = (Array.isArray(request.input) ? request.input as readonly InputItem[] : []).filter((item) => item.type === 'function_call');
+  return (item) => {
+    if (item.type !== 'reasoning') return false;
+    // The projection already omits a Chat caller's own echo, and says so.
+    if (slice.providerDialectId === 'bedrock.converse' && replayStateKinds(item).length === 0) return request.extensions?.[CHAT_REASONING_ECHO_EXTENSION]?.['unsignedReasoningEcho'] !== true;
+    // Only these two take a summary with nothing beside it.
+    if (item.content.length === 0 && item.summary.some((part) => part.text !== '') && item.encryptedContent == null && replayStateKinds(item).length === 0
+      && slice.providerDialectId !== 'openai.responses' && slice.providerDialectId !== 'cohere.chat') return true;
+    const alone = { ...request, input: [item, ...calls] };
+    return missing.some((capabilityId) => (capabilityId !== 'continuation.provider-state' || slice.providerDialectId !== 'openai.chat-completions' || chatProviderContinuationStatePath(alone) !== undefined)
+      && CANONICAL_REQUEST_CAPABILITIES[capabilityId]?.(alone, slice.providerDialectId) === true);
+  };
 }
 
 /** A call signed by Google, on a target that reads no Google signature. It is a function call's only replay state. */
@@ -189,16 +210,15 @@ function foreignSignedToolCall(slice: CompiledGroupOperation, item: InputItem): 
 }
 
 /**
- * Gemini signs the function call itself. A target outside Google's
- * continuation domains cannot read that signature, so the call keeps its
- * name, arguments and output and loses only the signature. A preserved
- * native Messages body keeps its own bytes, so it is left to refuse.
+ * Gemini signs the function call itself. A target that can't read that
+ * signature is sent the call with its name, arguments and output, and loses
+ * only the signature.
  */
-function withoutForeignToolCallSignatures(slice: CompiledGroupOperation, request: CanonicalResponseRequest): CanonicalResponseRequest {
-  if (hasNativeRequestEnvelope(request)) return request;
+function withoutUnreadCallSignatures(group: CompiledPublicGroup, slice: CompiledGroupOperation, request: CanonicalResponseRequest): CanonicalResponseRequest {
+  const unread = !admittedCapabilities(group, slice).has('continuation.signed-tool-state');
   let changed = false;
   const strip = (items: readonly InputItem[]): readonly InputItem[] => items.map((item) => {
-    if (item.type !== 'function_call' || !foreignSignedToolCall(slice, item)) return item;
+    if (item.type !== 'function_call' || !(foreignSignedToolCall(slice, item) || (unread && item.providerState?.[0]?.type === 'google.thought_signature'))) return item;
     changed = true;
     const { providerState: _signature, ...call } = item;
     return call;
@@ -206,11 +226,8 @@ function withoutForeignToolCallSignatures(slice: CompiledGroupOperation, request
   const input = Array.isArray(request.input) ? strip(request.input) : undefined;
   const instructions = Array.isArray(request.instructions) ? strip(request.instructions) : undefined;
   if (!changed) return request;
-  return carryRequestAdmission(request, {
-    ...request,
-    ...(input === undefined ? {} : { input }),
-    ...(instructions === undefined ? {} : { instructions }),
-  });
+  const unsigned = input === undefined ? request : withoutCompiledAnthropicCallSignatures(request, input);
+  return carryRequestAdmission(request, instructions === undefined ? unsigned : { ...unsigned, instructions });
 }
 
 /**
@@ -229,10 +246,14 @@ function groupReasoningOrigin(group: CompiledPublicGroup, slice: CompiledGroupOp
 const CARRIED_REPLAY_CAPABILITIES = ['continuation.provider-state', 'reasoning.signed-state', 'reasoning.redacted-state'] as const;
 
 function admittedReplayCapabilities(group: CompiledPublicGroup, slice: CompiledGroupOperation): ReadonlySet<string> {
+  const admitted = admittedCapabilities(group, slice);
+  return new Set(CARRIED_REPLAY_CAPABILITIES.filter((capabilityId) => admitted.has(capabilityId)));
+}
+
+/** Every capability a binding of the Group's slice names. */
+export function admittedCapabilities(group: CompiledPublicGroup, slice: CompiledGroupOperation): ReadonlySet<string> {
   const approved = APPROVED_GROUPS.get(group);
-  return new Set(slice.effectiveBehaviorBindings
-    .map((binding) => approved?.behaviorContracts.get(binding.behaviorContractId)?.capabilityId)
-    .filter((capabilityId): capabilityId is string => capabilityId !== undefined && (CARRIED_REPLAY_CAPABILITIES as readonly string[]).includes(capabilityId)));
+  return new Set(slice.effectiveBehaviorBindings.flatMap((binding) => approved?.behaviorContracts.get(binding.behaviorContractId)?.capabilityId ?? []));
 }
 
 // Reviewed Claude emits native bytes and MiniMax has its own carrier.

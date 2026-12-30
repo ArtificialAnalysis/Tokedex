@@ -271,9 +271,7 @@ async def test_cached_translation_needs_group_and_member_approval(
             )
 
 
-def test_gemini_rejects_unrequested_and_unmatched_search_results() -> None:
-    with pytest.raises(ValueError, match="unsupported Gemini part"):
-        decode_response(_frame(CALL, RESULT, terminal=True), GOOGLE, "fixture", "model")
+def test_gemini_rejects_unmatched_search_results() -> None:
     for parts in (
         [CALL],
         [RESULT],

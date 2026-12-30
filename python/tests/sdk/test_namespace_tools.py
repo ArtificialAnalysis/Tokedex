@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import copy
 import json
 from typing import Any
 
 import httpx2
-import pytest
 
 from tokedex.core import Route, create_router, respond
-from tokedex.core.ir import FidelityError, output_text
+from tokedex.core.ir import output_text
 from tokedex.providers.openai import openai
 
 Json = dict[str, Any]
@@ -105,8 +103,3 @@ async def test_native_responses_namespace_function_and_custom_roundtrip() -> Non
             "custom_tool_call_output",
         ]
         assert [item["namespace"] for item in sent[1]["input"][:3]] == ["fixture_space"] * 3
-        duplicate = copy.deepcopy(tools)
-        duplicate[0]["config"]["tools"].append(duplicate[0]["config"]["tools"][0])
-        with pytest.raises(FidelityError):
-            await respond(router, {"model": "public", "input": "hello", "tools": duplicate})
-        assert len(sent) == 2

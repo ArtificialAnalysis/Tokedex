@@ -15,11 +15,12 @@ import {
 } from '@tokedex/core/ir';
 import { type OpenAiChatHostConventions, closedSchemaReason } from './host-conventions.js';
 import { openAiChatPassthroughBags, overriddenStreamIssues, passthroughPath } from '../../shared/passthrough.js';
-import { unsentFieldIssues } from '../../shared/request-fields.js';
+import { asksFor, unsentFieldIssues } from '../../shared/request-fields.js';
 import { MESSAGE_NAME_OMITTED, OPENAI_CHAT_PROFILE } from './profile.js';
 import { encryptedReasoningRequested, isChatReasoningEcho } from './reasoning-replay.js';
 import { promptCacheKeyCarried, promptCacheBodyCarried } from './prompt-cache-key.js';
-import { encodeMessages, omitsMessageName } from './messages.js';
+import { chatPlaces, encodeMessages, omitsMessageName } from './messages.js';
+import { analyzedConversation } from '../../shared/conversation-details.js';
 import { originalImageDetailIssues } from '../../shared/image-detail.js';
 import { omittedMessageNames } from '../../shared/message-name.js';
 import { unsupportedPdfDetailIssues } from '../../shared/file-detail.js';
@@ -98,6 +99,10 @@ export function analyzeOpenAiChatRequest(
   policy: FidelityPolicy = 'strict',
   conventions: OpenAiChatHostConventions = {},
 ): ProviderRequestAnalysis {
+  return analyzedConversation(request, profile, policy, chatPlaces(conventions), (carried) => analyzeCarriedRequest(carried, profile, policy, conventions));
+}
+
+function analyzeCarriedRequest(request: CanonicalResponseRequest, profile: ProviderProfile, policy: FidelityPolicy, conventions: OpenAiChatHostConventions): ProviderRequestAnalysis {
   const issues: FidelityIssue[] = [];
   const encryptedReasoningDisclosed = encryptedReasoningRequested(request);
   if (encryptedReasoningDisclosed) issues.push({
@@ -116,10 +121,7 @@ export function analyzeOpenAiChatRequest(
     reason: 'This Chat Completions host takes no reasoning text back, so the assistant answer is sent without it.',
   });
   for (const field of CHAT_REFUSED_CONTROLS) if (
-    request[field] != null
-    && !(field === 'store' && request.store === false)
-    && !(field === 'truncation' && request.truncation === 'disabled')
-    && !(field === 'serviceTier' && request.serviceTier === 'auto')
+    asksFor(request, field)
     && !(field === 'include' && encryptedReasoningDisclosed)
     && !(field === 'promptCache' && (promptCacheKeyCarried(request, conventions) || promptCacheBodyCarried(request, conventions)))
   ) issues.push({
@@ -261,7 +263,7 @@ export function analyzeOpenAiChatRequest(
   });
   if (request.reasoning?.includeThoughts !== undefined) issues.push({ path: '$.reasoning.includeThoughts', feature: 'Google thought-summary inclusion', fidelity: 'unsupported', reason: 'OpenAI Chat has no caller-controlled thought-summary request field.' });
   if (request.streamOptions?.includeObfuscation != null) issues.push({ path: '$.streamOptions.includeObfuscation', feature: 'stream obfuscation', fidelity: 'unsupported' });
-  if (request.streamOptions?.includeUsage != null && request.stream !== true) issues.push({ path: '$.streamOptions.includeUsage', feature: 'usage stream option on non-stream request', fidelity: 'unsupported' });
+  if (request.streamOptions?.includeUsage === false && request.stream !== true) issues.push({ path: '$.streamOptions.includeUsage', feature: 'usage stream option on non-stream request', fidelity: 'unsupported' });
   issues.push(...openAiRequestOptionIssues(request, conventions));
   if (conventions.requestFields !== undefined) issues.push(...closedSchemaIssues(request, conventions.requestFields, profile?.provider ?? 'openai'));
   // A host sent no stream_options cannot be told to leave usage out.
@@ -283,7 +285,7 @@ export function analyzeOpenAiChatRequest(
   if (unmatchedOptions.length > 0) issues.push({ path: '$.providerOptions.other', feature: `unmatched provider options: ${unmatchedOptions.join(', ')}`, fidelity: 'unsupported' });
   const features = new Set<ProviderRequestFeature>();
   if (request.metadata != null) features.add('request.metadata');
-  if (request.contextManagement != null) features.add('request.context_management');
+  if (asksFor(request, 'contextManagement')) features.add('request.context_management');
   for (const feature of documentCitationFeatures(request)) features.add(feature);
   if (request.promptCache != null && conventions.omitPromptCacheHint === true && !promptCacheKeyCarried(request, conventions)) features.add('prompt_cache.transport_hint');
   for (const feature of foreignAnthropicBetaFeature(request)) features.add(feature);

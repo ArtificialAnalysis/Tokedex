@@ -32,6 +32,10 @@ export interface AnthropicMessagesWire {
   readonly reasoningEffort?: 'ignored' | undefined;
   /** The host bounds thinking by this field and ignores `budget_tokens`, so a budget is sent in both. */
   readonly thinkingBudgetField?: 'extra_params.thinking_token_budget' | undefined;
+  /** Minimum for enabled thinking without output_config.effort. */
+  readonly minimumThinkingBudgetWithoutEffort?: number | undefined;
+  /** An effort the host accepts only without a thinking block. */
+  readonly refusedEffortWithThinking?: 'medium' | undefined;
   /**
    * Refused: the host refuses a thinking budget beside an output effort, so
    * best effort sends adaptive thinking at that effort and reports the

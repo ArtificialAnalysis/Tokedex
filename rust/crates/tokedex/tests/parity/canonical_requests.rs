@@ -1,10 +1,15 @@
 //! Every field of the SDK's own request type, through the engine and each
 //! provider client: each request in `conformance/parity/canonical-requests.v1.json`
 //! sends the provider what the TypeScript SDK sent, tells the caller the same,
-//! or is refused at the same path.
+//! or is refused at the same path. A request that has an answer in the file is
+//! sent, answered, and sent again with that answer in its history; the second
+//! request is the one compared.
 use super::*;
 use tokedex_core::canonical_execution::{ResponseCallOptions, respond, stream_response};
-use tokedex_core::ir::CanonicalResponseRequest;
+use tokedex_core::ir::{
+    CanonicalResponse, CanonicalResponseRequest, CanonicalStreamEvent, ModelStreamEvent,
+    StreamEvent,
+};
 use tokedex_core::provider::Provider;
 use tokedex_core::router::{Route, RouterConfig, TokedexRouter, create_router};
 use tokedex_core::types::InputModality;
@@ -12,9 +17,10 @@ use tokedex_engine::{CallOptions, CompiledEngine, EngineError, EngineOptions};
 
 const KEY: &str = "fixture-key";
 
-/// Refuses every request the way a provider does, and keeps what each one sent.
+/// Refuses a request the way a provider does unless it was given an answer, and keeps what each one sent.
 #[derive(Default)]
 struct Upstream {
+    answer: Mutex<Option<(&'static str, Vec<u8>)>>,
     sent: Mutex<Vec<Value>>,
 }
 
@@ -25,10 +31,13 @@ impl HttpTransport for Upstream {
         request: HttpRequest,
         _context: RequestContext,
     ) -> Result<HttpResponse, RouterError> {
-        let (status, answer) = if request.url.starts_with("https://oauth2.googleapis.com/") {
+        let (status, media, answer) = if request.url.starts_with("https://oauth2.googleapis.com/") {
             (
                 200,
-                json!({"access_token": "fixture", "expires_in": 3600, "token_type": "Bearer"}),
+                "application/json",
+                compact(
+                    &json!({"access_token": "fixture", "expires_in": 3600, "token_type": "Bearer"}),
+                ),
             )
         } else {
             let carried: Map<String, Value> = request
@@ -48,15 +57,19 @@ impl HttpTransport for Upstream {
                 sent["headers"] = Value::Object(carried);
             }
             self.sent.lock().expect("sent").push(sent);
-            (
-                400,
-                json!({"error": {"message": "stop", "type": "invalid_request_error"}}),
-            )
+            match self.answer.lock().expect("answer").take() {
+                Some((media, body)) => (200, media, body),
+                None => (
+                    400,
+                    "application/json",
+                    compact(
+                        &json!({"error": {"message": "stop", "type": "invalid_request_error"}}),
+                    ),
+                ),
+            }
         };
-        let mut response = HttpResponse::bytes(status, compact(&answer));
-        response
-            .headers
-            .insert("content-type".into(), "application/json".into());
+        let mut response = HttpResponse::bytes(status, answer);
+        response.headers.insert("content-type".into(), media.into());
         Ok(response)
     }
 }
@@ -102,6 +115,7 @@ fn provider_client(
         "cohere" => Arc::new(tokedex_cohere::cohere(tokedex_cohere::CohereOptions {
             api_key: Some(KEY.into()),
             transport: Some(transport),
+            input_modalities: modalities,
             ..Default::default()
         })?),
         "openai" => {
@@ -196,8 +210,13 @@ async fn send(
     policy: Option<FidelityPolicy>,
     streamed: bool,
     told: &Arc<Mutex<BTreeSet<String>>>,
-) -> Result<(), EngineError> {
+) -> Result<Option<CanonicalResponse>, EngineError> {
     let request = CanonicalResponseRequest::from_value(request)?;
+    let ended = |event: CanonicalStreamEvent| match event.event {
+        StreamEvent::ResponseCompleted(event) => Some(*event.response),
+        _ => None,
+    };
+    let mut answer = None;
     let told = told.clone();
     let report = move |decision: tokedex_core::ir::FidelityDecision| {
         let decision = json!(decision);
@@ -221,11 +240,11 @@ async fn send(
                 ..Default::default()
             };
             if !streamed {
-                return engine.respond(request, options, false).await.map(drop);
+                return engine.respond(request, options, false).await.map(Some);
             }
             let mut events = engine.stream(request, options, false);
             while let Some(event) = events.next().await {
-                event?;
+                answer = ended(event?).or(answer);
             }
         }
         Sdk::Client(router) => {
@@ -239,16 +258,32 @@ async fn send(
                 ..Default::default()
             };
             if !streamed {
-                respond(router, request, options).await?;
-                return Ok(());
+                let mut result = respond(router, request, options).await?;
+                return Ok(result.responses.pop());
             }
             let mut events = stream_response(router, request, options);
             while let Some(event) = events.next().await {
-                event?;
+                if let ModelStreamEvent::Response(event) = event? {
+                    answer = ended(event.event).or(answer);
+                }
             }
         }
     }
-    Ok(())
+    Ok(answer)
+}
+
+/// The provider's answer to a run, as a whole body or a stream.
+fn answered(answer: &Value, streamed: bool) -> (&'static str, Vec<u8>) {
+    match &answer["stream"] {
+        _ if !streamed => ("application/json", compact(&answer["body"])),
+        Value::String(events) => ("text/event-stream", events.clone().into()),
+        frames => (
+            "application/vnd.amazon.eventstream",
+            STANDARD
+                .decode(frames["base64"].as_str().expect("frames"))
+                .expect("frames"),
+        ),
+    }
 }
 
 /// Where a refusal says the request is wrong, by the path every canonical error names.
@@ -306,12 +341,49 @@ async fn cell(file: &Value, name: &str) -> Result<(), String> {
             }
             upstream.sent.lock().expect("sent").clear();
             let told = Arc::new(Mutex::new(BTreeSet::new()));
-            let result = send(&sdk, body, policy("call="), streamed, &told).await;
+            let mut unanswered = None;
+            if let Some(answer) = file["answers"].get(request) {
+                *upstream.answer.lock().expect("answer") = Some(answered(answer, streamed));
+                let first = send(&sdk, body.clone(), policy("call="), streamed, &told).await;
+                let asked = !upstream.sent.lock().expect("sent").is_empty();
+                *upstream.answer.lock().expect("answer") = None;
+                upstream.sent.lock().expect("sent").clear();
+                told.lock().expect("told").clear();
+                match first {
+                    Ok(Some(response)) => {
+                        if let Value::String(text) = &body["input"] {
+                            body["input"] =
+                                json!([{"type": "message", "role": "user", "content": text}]);
+                        }
+                        let input = body["input"].as_array_mut().expect("input");
+                        input.extend(response.output.iter().map(|item| json!(item)));
+                        // A caller answers only the calls it was given.
+                        let then = answer["then"].as_array().expect("then").iter();
+                        let given: Vec<Value> = then
+                            .filter(|item| {
+                                item["callId"].is_null()
+                                    || input.iter().any(|call| call["callId"] == item["callId"])
+                            })
+                            .cloned()
+                            .collect();
+                        input.extend(given);
+                    }
+                    first => {
+                        let what = if asked { "unanswered" } else { "unasked" };
+                        unanswered = Some((json!({ what: true }), format!("{first:?}")));
+                    }
+                }
+            }
+            let result = match unanswered {
+                None => send(&sdk, body.clone(), policy("call="), streamed, &told).await,
+                Some(_) => Ok(None),
+            };
             let sent = upstream.sent.lock().expect("sent").clone();
             let told = told.lock().expect("told").clone();
             let observed = match (sent.as_slice(), &result) {
+                _ if unanswered.is_some() => unanswered.as_ref().expect("no answer").0.clone(),
                 ([], Err(error)) => refusal(error),
-                ([], Ok(())) => json!({"answered": true}),
+                ([], Ok(_)) => json!({"answered": true}),
                 ([only], _) => {
                     let mut only = only.clone();
                     if !told.is_empty() {
@@ -347,6 +419,7 @@ async fn cell(file: &Value, name: &str) -> Result<(), String> {
                         "run": run,
                         "listed": instead,
                         "sdk": observed,
+                        "error": unanswered.map_or_else(|| result.err().map(|error| format!("{error:?}")), |(_, why)| Some(why)),
                         "typescript": wanted,
                     })
                     .to_string(),

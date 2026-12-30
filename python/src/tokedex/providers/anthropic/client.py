@@ -15,6 +15,7 @@ from tokedex.core.capabilities import ProviderCapability
 from tokedex.core.errors import ConfigurationError, ConfigurationErrorData
 from tokedex.core.provider import Provider, RequestContext, define_provider
 from tokedex.providers.canonical import CanonicalClient, environment_api_key, snapshot_headers
+from tokedex.providers.request_analysis import MessagesWire
 
 ApiKeyResolver = Callable[[], str | Awaitable[str]]
 RequestAuthorizer = Callable[[dict[str, Any], RequestContext], Any]
@@ -48,7 +49,7 @@ class AnthropicOptions:
     anthropic_version: str | None = None
     anthropic_beta: list[str] | None = None
     max_output_tokens: int | None = None
-    messages_wire: Mapping[str, str] | Callable[[str], Mapping[str, str]] | None = None
+    messages_wire: MessagesWire | Callable[[str], MessagesWire] | None = None
     prompt_cache_placement: Literal["automatic", "caller"] | None = None
 
 
@@ -73,7 +74,7 @@ def anthropic(
     anthropic_version: str | None = None,
     anthropic_beta: list[str] | None = None,
     max_output_tokens: int | None = None,
-    messages_wire: Mapping[str, str] | Callable[[str], Mapping[str, str]] | None = None,
+    messages_wire: MessagesWire | Callable[[str], MessagesWire] | None = None,
     prompt_cache_placement: Literal["automatic", "caller"] | None = None,
 ) -> Provider: ...
 

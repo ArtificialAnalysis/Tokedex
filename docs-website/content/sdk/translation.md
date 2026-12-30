@@ -263,6 +263,8 @@ When the Router changes a reasoning control, read the change's `reason` for an e
 
 Some hosts take a manual thinking budget but don't keep to it. The catalogue records, for each Messages host, whether it honours the budget, ignores it, or there is no evidence either way. Under `strict`, the Router sends a budget only to a host known to honour it. Under `best_effort`, it prefers those hosts. If none of them can take the request, it sends the budget unchanged to another host, and the fidelity report lists `provider.degradation.reasoning.thinking_budget_unhonoured`. Check the report before you rely on a budget to limit cost.
 
+For `z-ai/glm-5.4` on Novita, a Messages budget without `output_config.effort` must be at least 2,048 tokens. You can send 1,024 with `high` effort. Treat these budgets as unenforced. If you need a ceiling, use `strict` with a provider that honours the budget. Novita refuses `medium` effort with enabled or adaptive thinking.
+
 A Messages host can also take `output_config.effort` and ignore it. Under `strict`, the Router doesn't send an effort level to that host. Under `best_effort`, it can send a Messages caller's level unchanged, and the fidelity report lists `provider.degradation.reasoning.effort_unhonoured`.
 
 The gateway includes these details in `x-tokedex-fidelity-v1` for counts, buffered replies and the opening headers of streams. Terminal stream events keep their existing format. If your client validates the header against a fixed schema, allow the optional `reasoning` field on each change.
@@ -271,7 +273,7 @@ In embedded mode, pass [[onResponseProjectionReport|on_response_projection_repor
 
 Chat Completions and Messages keep the visible summary and answer when a Responses provider also returns encrypted reasoning. The gateway reports the omitted encrypted content in the `x-tokedex-fidelity-v1` response header. In a stream, look for the report on a Chat chunk with empty `choices`, a Messages `message_delta`, or the terminal error. If an embedded stream throws, read `responseProjectionReport` on the TypeScript error, `response_projection_report` on the Python exception, or `raw["x-tokedex-fidelity-v1"]` on the Rust provider error.
 
-If you send an assistant's `reasoning_content` back in Chat history, the selected route determines what the provider receives. Reviewed Chat hosts and xAI Responses routes can replay plain reasoning. OpenAI's own Chat API and Chat hosts that haven't been reviewed get the answer without it, and the report says so under `issues` (`provider.openai.reasoning_echo_omitted`). Other reviewed cross-dialect routes retain the assistant's answer, omit its unsigned reasoning, and report `provider.degradation.chat.reasoning_echo_omitted` at `$.messages` under both fidelity policies. When some of a model's providers can take the text back and others can't, as with MiniMax M3, Qwen4 35B A3B and GLM-5.4, `best_effort` tries the ones that can first, and `strict` uses only those. If you pin a provider that can't, `strict` refuses the request. Copilot sends the same text as `reasoning_text`, which no provider takes: the Router leaves it out and reports it with the same code. If an Anthropic or MiniMax response contains signed thinking, Chat returns the visible thinking and reports `provider.degradation.anthropic.thinking_signature_omitted` at `$.reasoning`. The gateway's buffered response header carries both observed omissions. A stream's opening header reports the history omission, and its terminal Chat chunk reports the omissions observed through completion.
+If you send an assistant's `reasoning_content` back in Chat history, the selected route determines what the provider receives. Reviewed Chat hosts and xAI Responses routes can replay plain reasoning. OpenAI's own Chat API and Chat hosts that haven't been reviewed get the answer without it, and the report says so under `issues` (`provider.openai.reasoning_echo_omitted`). Other reviewed cross-dialect routes retain the assistant's answer, omit its unsigned reasoning, and report `provider.degradation.chat.reasoning_echo_omitted` at `$.messages` under both fidelity policies. When some of a model's providers can take the text back and others can't, as with MiniMax M3, Qwen4 35B A3B and `z-ai/glm-5.4`, `best_effort` tries the ones that can first, and `strict` uses only those. If you pin a provider that can't, `strict` refuses the request. Copilot sends the same text as `reasoning_text`, which no provider takes: the Router leaves it out and reports it with the same code. If an Anthropic or MiniMax response contains signed thinking, Chat returns the visible thinking and reports `provider.degradation.anthropic.thinking_signature_omitted` at `$.reasoning`. The gateway's buffered response header carries both observed omissions. A stream's opening header reports the history omission, and its terminal Chat chunk reports the omissions observed through completion.
 
 When you switch models on Messages, the Router keeps thinking that the destination can replay. For example, two hosts of the same model can share signed thinking when they share a continuation domain. A tool call can still require its original host. A declared custom model can replay its own signed thinking only on the same provider and upstream model.
 
@@ -279,16 +281,16 @@ With `best_effort`, the Router removes an incompatible thinking block when the r
 
 Chat Completions and Responses follow the same policies when a conversation moves to another provider. With `best_effort`, the Router removes signed or encrypted reasoning that the new provider cannot read. It also removes the signature Gemini puts on a tool call in `extra_content`, and keeps the call and its result. The report lists a code such as `provider.degradation.openai.foreign_reasoning_state_dropped`, named after the API the new provider uses. Reasoning that the new provider encrypted itself goes back to it unchanged. With `strict`, the Router refuses the history before dispatch.
 
-A Responses provider client used without the Router follows the same policies for another provider's signatures. With `best_effort`, it sends a tool call without its signature and reports `provider.openai.tool_call_signature_omitted`. The TypeScript client also sends reasoning text this way and reports `provider.openai.reasoning_signature_omitted`, while Python and Rust refuse signed reasoning. With `strict`, all three refuse both.
+A Responses provider client used without the Router follows the same policies for another provider's signatures. With `best_effort`, it sends a tool call without its signature and reports `provider.openai.tool_call_signature_omitted`. It sends reasoning text the same way and reports `provider.openai.reasoning_signature_omitted`. With `strict`, it refuses both.
 
 On Responses, a function or custom tool call and its result can carry a `caller`, which says whether the model or a program made the call. The Router returns it as OpenAI sent it, buffered and streamed, so you can send the whole turn back unchanged. What happens next depends on who made the call:
 
 - **The model**, `{"type": "direct"}`. The conversation can continue on any provider. OpenAI and Azure are sent the field. Other providers are sent the call without it, under both policies and with no entry in the fidelity report, because the call means the same without it.
-- **A program**, `{"type": "program", "caller_id": "..."}`. Only OpenAI's and Azure's Responses APIs have a field for it, so the Router tries only those two. It refuses the request under both policies if neither serves the model.
+- **A program**, `{"type": "program", "caller_id": "..."}`. Only OpenAI's and Azure's Responses APIs have a field for it. Under `best_effort`, another provider is sent the call without it, and the report says so ([what an earlier turn holds](#what-an-earlier-turn-holds)). `strict` tries only those two and refuses the request if neither serves the model.
 
 The result of a function or custom tool call can also carry `created_by`, which says who made the result. You can send that back unchanged too. The Router sends the result without it to every provider, under both policies and with no entry in the fidelity report, because it changes nothing about what you ask for and OpenAI's own request has no field for it.
 
-Chat Completions and Messages have no field for `caller` either. If you use one of them with a model that OpenAI's Responses API serves, you get the model's own calls as usual, and a reply that holds a program's call is refused.
+Chat Completions and Messages have no field for `caller` either. If you use one of them with a model that OpenAI's Responses API serves, you get the model's own calls as usual. A reply that holds a program's call fails as an invalid provider response, because your request can't have asked for one.
 
 A provider can write text or reasoning after a tool call, or reasoning after text. A buffered Chat Completions message has one place each for reasoning, text and tool calls, so it can't show that order. This affects models served through a provider's Messages, Responses, Gemini or Bedrock Converse API:
 
@@ -298,7 +300,7 @@ A provider can write text or reasoning after a tool call, or reasoning after tex
 
 The Router never moves thinking that must go back to the provider in its original position, such as MiniMax's signed thinking. If that thinking follows text or a tool call, both policies refuse the reply. Use the provider's own API to keep the order.
 
-Chat Completions and Responses let you set an image's `detail`. The Router can't pass it to a model served through a provider's Messages API, such as Claude, or to Gemini. If you set `low` or `high` for one of these models, `strict` refuses the request before dispatch. `best_effort` sends the image without the setting and reports `provider.degradation.anthropic.image_detail_omitted` or `provider.degradation.google.image_detail_omitted`. If another provider of the model takes the setting, the request goes there first. Both policies refuse `original`, for these models, for xAI and for any model on another provider's Chat Completions API that hasn't been tested with it. `auto` works as usual.
+Chat Completions and Responses let you set an image's `detail`. The Router can't pass it to a model served through a provider's Messages API, such as Claude, to Gemini or to Amazon Bedrock's Converse. If you set `low` or `high` for one of these models, `strict` refuses the request before dispatch. `best_effort` sends the image without the setting and reports `provider.degradation.<provider>.image_detail_omitted`, such as `provider.degradation.anthropic.image_detail_omitted`. If another provider of the model takes the setting, the request goes there first. Both policies refuse `original`, for these models, for xAI and for any model on another provider's Chat Completions API that hasn't been tested with it. `auto` works as usual.
 
 These work the same way: `strict` refuses the request where the provider has no place for them, and `best_effort` leaves them out and reports it.
 
@@ -311,6 +313,31 @@ These work the same way: `strict` refuses the request where the provider has no 
 | A field the Router doesn't know, in a Chat Completions message, content part or tool call, or in a Responses `input` item | Chat Completions fields: every provider API. Responses fields: every provider API except Responses. | `provider.degradation.<provider>.unknown_field_omitted` |
 
 `cache_control` on a message marks the end of that message: its last tool call, or else its last content part.
+
+### What an earlier turn holds
+
+An answer can hold more than text and tool calls, and the next model may have no place for it. You didn't write that part for this model, so `best_effort` keeps the conversation going: it leaves the part out, sends any text in it as ordinary text and reports `provider.degradation.<provider>.conversation_detail_omitted`. `relatedPaths` says where each part was, with `*` for a position in a list. `strict` refuses a provider that can't take it.
+
+| An earlier turn holds | A provider with no place for it is sent |
+| --- | --- |
+| A refusal | Its text |
+| A citation of a web page | The text, with the address of the page after it. Citations of other sources are left out |
+| A web search | What was searched and the public pages it returned, as text |
+| A call to a custom tool, or to a tool in a namespace, and its result | Both as text, unless the Router can send them as a call to a [function](#custom-tools) |
+| A tool call and its result, when a Bedrock Converse request declares no tools | Both as text |
+| The program that made a tool call | The call without it |
+| An image or a file in a tool result, for an API that takes only text there | A line saying what the tool also returned |
+| `detail` on a PDF | The file without it |
+| A block that only another API has, such as a server tool's result | Nothing |
+
+A provider that has a place for the part is sent it unchanged. The Router decides this for each provider of the model, so an earlier search or tool call never limits which provider answers. The report describes the provider that answered. A tool this turn still offers is different: only a provider that can take the tool is used.
+
+If the first provider fails, the Router can move the turn to any provider that keeps at least as much of your request. It can also move to one that has no place for an earlier search, tool call or refusal, or for a system or developer message after the first turn. It returns the first provider's error if every other provider would lose something else that the first one kept:
+
+- signed or encrypted reasoning
+- a setting or a schema for this turn, such as the reasoning effort
+
+An image, a document or audio for a model that can't take it is refused under both policies, because the model would answer about something it never saw. A provider client you call without the Router, such as `cohere()`, refuses it too, before it calls the provider. If the catalogue doesn't list your model, tell the client what the model takes with [[inputModalities|input_modalities|input_modalities]].
 
 When a Chat Completions or Responses request goes to Messages, Gemini or Bedrock Converse, a system or developer message after the first turn can't stay a message of its own. `best_effort` sends it as text in the user turn beside it and reports `provider.degradation.<provider>.non_leading_instruction_hoisted`, and `strict` refuses the request.
 
@@ -326,13 +353,13 @@ Some settings are left out and lose nothing, so both policies serve them. The re
 
 What happens to a field the Router doesn't know depends on where it is:
 
-- **In the conversation**, it is left out and reported, as in the table above. The report lists where each one was, with `*` for a position in a list, such as `$.messages[*].my_field`. An assistant message's reasoning, signatures and citations are different, because the next turn can depend on them. The Router replays them or refuses the request.
+- **In the conversation**, it is left out and reported, as in the table above. The report lists where each one was, with `*` for a position in a list, such as `$.messages[*].my_field`. An assistant message's reasoning and signatures are different, because the next turn can depend on them. [Moving to another model](#fields-with-no-equivalent) says what happens to those.
 - **In a setting**, such as `tools`, `tool_choice` or `response_format`, both policies refuse the request and the error names the field, because it may ask for something you need.
 - **Anywhere in a Responses request**, a provider's own Responses API is sent the field unchanged.
 
 The same rule covers the raw fields a canonical request holds in `extensions`, under the name of the provider's own API, such as `extensions["anthropic.messages"]`. On a message, a content part, a tool call or a tool result, `best_effort` leaves out a field that API has no place for and reports it, and `strict` refuses it. On a tool or another setting, the field is sent, or refused by name under both policies.
 
-A field set to `null` asks for nothing, so it is accepted without a report. `service_tier: "auto"` leaves the tier to the provider, so no provider refuses it. Codex's `client_metadata` is a label, so other providers get the request without it.
+A setting that asks for nothing is accepted without a report: a field set to `null`, an empty list, or a value that means the same as leaving the field out. `service_tier: "auto"` leaves the tier to the provider, so no provider refuses it. Codex's `client_metadata` is a label, so other providers get the request without it.
 
 Responses takes conversation items in `instructions` as well as in `input`. They are translated the same way in both, with one exception: reasoning that only another provider can read is refused in `instructions`, even under `best_effort`.
 
@@ -367,7 +394,7 @@ A provider can add a stop reason, a stream event or a field before Tokedex knows
 | A stop reason Tokedex doesn't know | The whole reply. On the provider's own API, the reason as the provider sent it. On another API, the usual value for a finished reply: `stop` on Chat Completions, `end_turn` on Messages and `completed` on Responses | `provider.degradation.answer.stop_reason_replaced`, with the provider's reason in `source` |
 | A stop reason that says a tool was called, without the call | The rest of the reply, with the usual value for a finished one, so you never wait for a call that isn't there | `provider.degradation.answer.stop_reason_replaced` |
 | No token usage, `null` or an empty object | The reply without usage. Messages requires counts, so they read 0 | `provider.degradation.answer.usage_unknown` |
-| Content your API has no field for, such as audio in a Chat Completions reply | The rest of the reply | `provider.degradation.answer.content_omitted`, with where it was in `relatedPaths` |
+| Content your API has no field for beside text it has, such as audio in a Chat Completions reply | The rest of the reply | `provider.degradation.answer.content_omitted`, with where it was in `relatedPaths` |
 | A stream event Tokedex doesn't know | The reply without that event. A Responses stream from a Responses provider keeps it | `provider.answer.unknown_events` |
 | A field Tokedex doesn't know inside a message, a content part or a tool call | The reply without that field | `provider.answer.unknown_members`, with where it was in `relatedPaths` |
 
@@ -375,7 +402,7 @@ The first four are in `degradations`. The last two are in `issues`: nothing you 
 
 A count of 0 with `usage_unknown` in the report doesn't mean the call was free. Check for that code before you add up usage yourself.
 
-The Router still returns an error when it can't tell what the provider said, such as an unknown kind of content or a usage count below zero. A streamed Gemini GenerateContent reply has no field for the report, so in that case use the callback.
+The Router still returns an error when it can't tell what the provider said, such as an unknown kind of content or a usage count below zero. It also returns one when your API can't hold something in the answer. If your request asked for it, the error is `422` `unsupported`, and an API that has a place for it can return the answer. If it didn't, such as a call to a tool you never declared, the provider's response is invalid: the gateway returns `502` `invalid_upstream_response`, which you can retry. A streamed Gemini GenerateContent reply has no field for the report, so in that case use the callback.
 
 ## Changes best_effort makes
 
@@ -422,7 +449,13 @@ A required or named `tool_choice` goes only to a provider whose reviewed facts s
 
 To check a model, send the choice under `strict`. If the request succeeds, the provider honours it.
 
-For `z-ai/glm-5.4`, the Router skips Multiverse Computing when you set `parallel_tool_calls: false` under either policy. The provider can return several calls even with that setting. On Nebius, use a supported reasoning effort with a required or named tool choice. The provider can return text alone when reasoning is off.
+For `minimax/minimax-m3.1-flash` on DigitalOcean, let the model choose when to call a tool. If you require a particular function or need one call at a time, the Router skips DigitalOcean under both policies.
+
+With `multiverse-computing/quasar-1.2-358b`, the provider can return several tool calls even when you disable parallel calls. Chat Completions forwards the setting under `best_effort` and reports `parallel_false_unhonoured`. Under `strict`, or when you use Responses or Messages, the Router refuses the setting before dispatch. Choose another model if your application needs one call at a time.
+
+For `z-ai/glm-5.4`, Bitdeer, DeepInfra, Parasail and Wafer support `low`, `high` and `max` reasoning effort. Choose another provider if you need to turn reasoning off.
+
+The Router skips Multiverse Computing for `z-ai/glm-5.4` when you set `parallel_tool_calls: false` under either policy. The provider can return several calls even with that setting. On Nebius, use a supported reasoning effort with a required or named tool choice. The provider can return text alone when reasoning is off.
 
 :::when api=responses,chat
 
@@ -473,9 +506,9 @@ Live queries can reach the public web and incur fees. With `strict`, the Router 
 
 For a [custom model](/sdk/custom-models) on a catalogue provider, including an unlisted model, `best_effort` can send the tool if the selected API allows it. The report includes `provider.degradation.hosted_web_search_unverified` because Tokedex has no evidence that your model runs web search. An unchanged tool carries only that search warning. If the Router changes cached access to live access, it also reports `provider.degradation.responses.cached_search_as_live_search`. With `strict`, the Router refuses the request before contacting the provider.
 
-If you use an Anthropic client without the Router, a canonical `web_search` tool can carry a `userLocation`, which Claude is sent as `user_location`. In a `strict` stream, the TypeScript and Rust clients refuse web search. The client refuses `filters` and `searchContextSize` by name. To limit the domains, set `allowed_domains` or `blocked_domains` in the tool's `extensions["anthropic.messages"]`.
+If you use an Anthropic client without the Router, a canonical `web_search` tool can carry a `userLocation`, which Claude is sent as `user_location`. The client refuses `filters` and `searchContextSize` by name. To limit the domains, set `allowed_domains` or `blocked_domains` in the tool's `extensions["anthropic.messages"]`.
 
-The Rust Anthropic client returns each search as a `web_search_call` and each citation as a `provider_citation`. Send those output items back unchanged on the next turn, because they hold the encrypted results that Claude needs.
+Without the Router, the Anthropic client returns each search as a `web_search_call`, each citation as an annotation on the text it supports, and what Claude's other server tools produce, such as a fetched page, as an `opaque` item. Send those output items back unchanged on the next turn, because they hold results that Claude needs.
 
 ## Stop sequences the Router applies
 
@@ -564,6 +597,8 @@ The header does the same as the option, and a gateway reads it too. If either on
 ## Default policy
 
 With [[api-name]], the Router uses `best_effort` when you omit the policy, both embedded and through a gateway. Only approved changes are allowed. Check the fidelity report before relying on a result. The Router may omit another provider's signed reasoning history or translate a cached search into a public query that incurs a fee.
+
+If a route only supports `strict`, the report shows `strict` even when you asked for `best_effort`. The route must preserve the requested behaviour.
 
 For a [router](/sdk/models#routers) such as `aa/fastest`, set `strict` to require the same behaviour on every attempt, including fallback.
 

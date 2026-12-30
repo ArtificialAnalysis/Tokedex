@@ -1,14 +1,14 @@
 {
   "schemaVersion": "sdk-provider-facts.v1",
   "revisionInputs": {
-    "runtimeDigest": "sha256:c07dd19fb0416744bf0a9dcdbca8f9d2e0d56cbf581a9ff4a1b26a6c1971aa53",
-    "catalogueRevision": "sha256:f59e79816e2447345c8354c4b99acc902339f40ce04e7be63290bfc71b790f1c",
-    "resolvedRoutersDigest": "sha256:0ba881504ac7a689ae680edb0f9c5ac6fecda57b457db950f534aee1c0093525",
-    "reviewedSupplementDigest": "sha256:079a9ef8069e1aaa89a7e8f5ac2d93d53fa1e7085ffeb947a2e74443c27620dc",
+    "runtimeDigest": "sha256:a1f7e54bf9c8e445b3966f07340d647bd0b84e86c3e16a3df82924e249f4baa1",
+    "catalogueRevision": "sha256:c9dae6e838ced639cdf368cabae60e80fb5d05024f55d95ec38bbde4c451f3ca",
+    "resolvedRoutersDigest": "sha256:f0fee55240050d63f32fc7fa622664f77f258858a6443d0cb8cd34912af775a7",
+    "reviewedSupplementDigest": "sha256:24d5fb6c04c6ac3dd15c19b971321c147a3320bf120cf226be444dced5e82602",
     "compatibleHostsDigest": "sha256:278812e09342e05b2d7df1060b19ab341a918b44d5a71af0ac965bacae6b2a40",
     "staticAuthProfilesDigest": "sha256:e3448c1bba551d93a1dffd230181148402198e40fa8f799491f90492c3ec84e8",
     "reservedCredentialsDigest": "sha256:7f5e626afe346577f73aff8041bdea31673f22cf7c75bd2cbb16bf18e74a3b5d",
-    "protocolProfilesDigest": "sha256:21e9673eeaf5157078a3bb812cb3d95b6a15047042d2a8f1955bc17b19b023d4",
+    "protocolProfilesDigest": "sha256:45e4ecef00689942d81d6d9aaacb9a6804aa278c38120f65e9e005edb7f4bee3",
     "anthropicThinkingDigest": "sha256:391a9064da9c070b83dd830660e8e5c7858e1603d76858f0bb3f4633eb1ba1f0",
     "toolFamiliesSourceDigest": "sha256:758f9f925ce826d24541b0ca0f4192ea461d03dfc9aa7bf087e0df1f09c97395"
   },
@@ -1426,6 +1426,22 @@
           "reason": "Chat Completions has no field for this, so the conversation is sent without it."
         },
         {
+          "code": "provider.degradation.openai.conversation_detail_omitted",
+          "when": {
+            "all": [
+              "input.conversation_detail"
+            ]
+          },
+          "path": "$.input",
+          "namesRelatedPaths": true,
+          "feature": "conversation detail",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "input.conversation_detail",
+          "target": "provider_default",
+          "reason": "Chat Completions has no field for this part of the conversation, so it is left out. Any text in it is sent as ordinary text, except reasoning."
+        },
+        {
           "code": "provider.degradation.openai.request_metadata_omitted",
           "when": {
             "all": [
@@ -1643,6 +1659,22 @@
           "reason": "The Responses API has no field for this, so the conversation is sent without it."
         },
         {
+          "code": "provider.degradation.openai.conversation_detail_omitted",
+          "when": {
+            "all": [
+              "input.conversation_detail"
+            ]
+          },
+          "path": "$.input",
+          "namesRelatedPaths": true,
+          "feature": "conversation detail",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "input.conversation_detail",
+          "target": "provider_default",
+          "reason": "This host's Responses API has no field for this part of the conversation, so it is left out. Any text in it is sent as ordinary text, except reasoning."
+        },
+        {
           "code": "provider.degradation.openai.context_compaction_marker_omitted",
           "when": {
             "all": [
@@ -1855,6 +1887,22 @@
           "source": "input.unknown_field",
           "target": "provider_default",
           "reason": "Anthropic Messages has no field for this, so the conversation is sent without it."
+        },
+        {
+          "code": "provider.degradation.anthropic.conversation_detail_omitted",
+          "when": {
+            "all": [
+              "input.conversation_detail"
+            ]
+          },
+          "path": "$.input",
+          "namesRelatedPaths": true,
+          "feature": "conversation detail",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "input.conversation_detail",
+          "target": "provider_default",
+          "reason": "Anthropic Messages has no field for this part of the conversation, so it is left out. Any text in it is sent as ordinary text, except reasoning."
         },
         {
           "code": "provider.degradation.anthropic.prompt_cache_hint_omitted",
@@ -2118,6 +2166,22 @@
           "source": "input.unknown_field",
           "target": "provider_default",
           "reason": "Gemini has no field for this, so the conversation is sent without it."
+        },
+        {
+          "code": "provider.degradation.google.conversation_detail_omitted",
+          "when": {
+            "all": [
+              "input.conversation_detail"
+            ]
+          },
+          "path": "$.input",
+          "namesRelatedPaths": true,
+          "feature": "conversation detail",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "input.conversation_detail",
+          "target": "provider_default",
+          "reason": "Gemini has no field for this part of the conversation, so it is left out. Any text in it is sent as ordinary text, except reasoning."
         },
         {
           "code": "provider.degradation.google.strict_tool_schema_omitted",
@@ -2468,6 +2532,22 @@
           "source": "input.unknown_field",
           "target": "provider_default",
           "reason": "The Responses API has no field for this, so the conversation is sent without it."
+        },
+        {
+          "code": "provider.degradation.openai.conversation_detail_omitted",
+          "when": {
+            "all": [
+              "input.conversation_detail"
+            ]
+          },
+          "path": "$.input",
+          "namesRelatedPaths": true,
+          "feature": "conversation detail",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "input.conversation_detail",
+          "target": "provider_default",
+          "reason": "This host's Responses API has no field for this part of the conversation, so it is left out. Any text in it is sent as ordinary text, except reasoning."
         },
         {
           "code": "provider.degradation.openai.context_compaction_marker_omitted",
@@ -3719,6 +3799,6 @@
       "credential": "ZAI_API_KEY"
     }
   ],
-  "revision": "sha256:56910cf0dd33c3175c079560b88f6808d7cf63c9bd8fba84771b8984999f5590",
-  "contentDigest": "sha256:371e595247d9803a85ded49346e5778782aaefd22670d608971a5e24b7d09bb2"
+  "revision": "sha256:f675dd9b9425d458e697a1cc73299395778fd2d9180c3d80afa4a7842235ec84",
+  "contentDigest": "sha256:b4e0341e777999c0680e396e4b592912e11f0f265c501f3f6045e997a69b4f4f"
 }

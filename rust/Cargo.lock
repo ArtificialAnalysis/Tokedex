@@ -2079,6 +2079,7 @@ dependencies = [
  "futures",
  "regex",
  "serde_json",
+ "tokedex-catalogue",
  "tokedex-codecs",
  "tokedex-core",
  "tokio",

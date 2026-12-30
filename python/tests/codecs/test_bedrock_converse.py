@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Sequence
 from typing import Any
 
 import pytest
@@ -14,12 +15,12 @@ import pytest
 from tokedex.codecs import bedrock_converse as codec
 from tokedex.codecs.bedrock_converse import ConverseWire, StreamEndedEarly
 from tokedex.core._ir_validation import CanonicalValidationError
-from tokedex.core.ir import FidelityError, request_dict
+from tokedex.core.ir import FidelityError, FidelityPolicy, request_dict
 
 Json = dict[str, Any]
 
 MODEL = "fixture-converse-model"
-POLICIES = ("strict", "best_effort")
+POLICIES: tuple[FidelityPolicy, ...] = ("strict", "best_effort")
 TOOL: Json = {
     "type": "function",
     "name": "lookup",
@@ -36,9 +37,14 @@ def encode(value: Json, wire: ConverseWire | None = None) -> Json:
     return codec.encode(value, wire)
 
 
-def refused(value: Json, path: str, wire: ConverseWire | None = None) -> None:
-    """Refused at both fidelities, with the issue at ``path``."""
-    for policy in POLICIES:
+def refused(
+    value: Json,
+    path: str,
+    wire: ConverseWire | None = None,
+    policies: Sequence[FidelityPolicy] = POLICIES,
+) -> None:
+    """Refused at both fidelities, unless told otherwise, with the issue at ``path``."""
+    for policy in policies:
         found = codec.analysis(value, policy, wire)
         assert found["decision"] is None, (policy, path)
         assert any(issue["path"] == path and issue.get("reason") for issue in found["issues"]), (
@@ -419,7 +425,7 @@ def test_a_leading_instruction_item_is_the_system_text() -> None:
     ids=["program", "opaque"],
 )
 @pytest.mark.parametrize("field", ["instructions", "input"])
-def test_an_item_converse_has_no_place_for_is_refused_wherever_it_stands(
+def test_strict_refuses_an_item_converse_has_no_place_for_wherever_it_stands(
     field: str, item: Json
 ) -> None:
     ask = {"type": "message", "role": "user", "content": "Hi"}
@@ -427,6 +433,7 @@ def test_an_item_converse_has_no_place_for_is_refused_wherever_it_stands(
     refused(
         request([ask, *([item] if field == "input" else [])], tools=[TOOL], **value),
         f"$.{field}[1]",
+        policies=("strict",),
     )
 
 
@@ -503,7 +510,7 @@ def test_maps_tools_and_tool_choice_and_a_named_choice_needs_its_wire_fact() -> 
     assert features == {"tool_choice.named"}
 
 
-def test_refuses_tool_choice_none_and_tool_history_without_tools() -> None:
+def test_refuses_tool_choice_none_and_under_strict_tool_history_without_tools() -> None:
     refused(request("hi", tools=[TOOL], toolChoice="none"), "$.toolChoice")
     refused(request("hi", toolChoice="none"), "$.toolChoice")
     refused(
@@ -522,6 +529,7 @@ def test_refuses_tool_choice_none_and_tool_history_without_tools() -> None:
             ]
         ),
         "$.tools",
+        policies=("strict",),
     )
 
 
@@ -546,7 +554,7 @@ def _tool_history(is_error: Any = ...) -> Json:
     )
 
 
-def test_refuses_a_call_or_result_that_names_a_program_and_serves_the_models_own() -> None:
+def test_a_program_named_by_a_call_or_result_is_refused_or_left_out() -> None:
     call: Json = {"type": "function_call", "assistantMessageId": "a1", "callId": "c1"}
     call |= {"callIdSource": "provider", "name": "lookup", "arguments": "{}"}
     output: Json = {"type": "function_call_output", "callId": "c1", "output": "found"}
@@ -556,8 +564,15 @@ def test_refuses_a_call_or_result_that_names_a_program_and_serves_the_models_own
         return request([user, {**call, **called}, {**output, **answered}], tools=[TOOL])
 
     program: Json = {"caller": {"type": "program", "callerId": "prog_1"}}
-    refused(turn(program, {}), "$.input[1]")
-    refused(turn({}, program), "$.input[2].caller")
+    for value, path in (
+        (turn(program, {}), "$.input[1]"),
+        (turn({}, program), "$.input[2].caller"),
+    ):
+        refused(value, path, policies=("strict",))
+        report = codec.analysis(value, "best_effort")
+        assert [loss["feature"] for loss in report["decision"]["degradations"]] == [
+            "conversation detail"
+        ]
     direct: Json = {"caller": {"type": "direct"}}
     assert encode(turn(direct, direct)) == encode(turn({}, {}))
 
@@ -660,7 +675,7 @@ def test_refuses_reasoning_it_cannot_replay_unsigned_foreign_or_summarised() -> 
     )
 
 
-def test_refuses_another_providers_replay_state_on_assistant_text() -> None:
+def test_strict_refuses_another_providers_replay_state_on_assistant_text() -> None:
     refused(
         request(
             [
@@ -688,6 +703,7 @@ def test_refuses_another_providers_replay_state_on_assistant_text() -> None:
             ]
         ),
         "$.input[1].content[0].providerState",
+        policies=("strict",),
     )
 
 
@@ -721,7 +737,7 @@ def test_refuses_a_non_object_tool_schema_and_keeps_the_absent_schema_fallback()
     assert codec.PROFILE["functionInputSchema"]["topLevel"] == "object"
 
 
-def test_refuses_images_in_a_tool_result() -> None:
+def test_strict_refuses_images_in_a_tool_result() -> None:
     refused(
         request(
             [
@@ -752,6 +768,7 @@ def test_refuses_images_in_a_tool_result() -> None:
             tools=[TOOL],
         ),
         "$.input[2].output[0]",
+        policies=("strict",),
     )
 
 

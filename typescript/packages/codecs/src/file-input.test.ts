@@ -95,13 +95,12 @@ describe('inline file input', () => {
   });
 
 
-  it('refuses forced PDF detail on upstreams with no reviewed document detail field', () => {
+  it('leaves out PDF detail under best effort and refuses it under strict, on upstreams with no reviewed document detail field', () => {
     const part = file('application/pdf');
     for (const encode of [upstream.anthropic, upstream.chat, upstream.gemini, upstream.xai]) {
-      for (const policy of ['strict', 'best_effort'] as const) {
-        assert.throws(() => encode({ ...part, detail: 'low' }, policy), (error) => error instanceof FidelityError
-          && error.issues.some((issue) => issue.path === '$.input[0].content[0].detail' && issue.feature === 'PDF detail'));
-      }
+      assert.throws(() => encode({ ...part, detail: 'low' }, 'strict'), (error) => error instanceof FidelityError
+        && error.issues.some((issue) => issue.path === '$.input[0].content[0].detail' && issue.feature === 'PDF detail'));
+      assert.deepEqual(encode({ ...part, detail: 'low' }, 'best_effort'), encode(part));
       assert.deepEqual(encode({ ...part, detail: 'auto' }), encode(part));
     }
   });

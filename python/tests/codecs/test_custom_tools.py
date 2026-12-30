@@ -7,7 +7,7 @@ import pytest
 from tokedex.codecs.canonical import decode_response
 from tokedex.codecs.custom_tools import (
     CustomToolStreamProjection,
-    XaiCustomToolStreamProjection,
+    WholeCustomToolStreamProjection,
     restore_custom_calls,
 )
 from tokedex.core.ir import CanonicalResponse
@@ -73,7 +73,7 @@ def test_custom_call_stream_preserves_namespaced_functions(
         {"type": "response.output_item.done", "item": item},
     ]
     if standalone_xai:
-        projection = XaiCustomToolStreamProjection({"save"})
+        projection = WholeCustomToolStreamProjection({"save"})
         for index, event in enumerate(events):
             assert projection.project(event) == [{**event, "sequenceNumber": index}]
     else:

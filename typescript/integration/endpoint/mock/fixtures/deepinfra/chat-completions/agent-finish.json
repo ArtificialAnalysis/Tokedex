@@ -2247,6 +2247,53 @@
         }
       },
       "status": 200
+    },
+    "zai-org/GLM-5.4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "We need continue from summary. Need call finish tool as last step with reason AA_MATRIX_TOOL_731 and empty paths. User says got it thanks and 7 turns remaining. We should simply finish now. Need not exec again. Must use finish as last step. We have tool. Call finish commentary. Reason include token. Empty paths.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\":\"The required command was already run exactly once and returned AA_MATRIX_TOOL_731. No files were created or modified.\",\"paths\":[]}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_3ac3adc109214c84_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_3ac3adc109214c84",
+        "model": "zai-org/GLM-5.4",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

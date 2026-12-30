@@ -71,9 +71,9 @@
           {
             "data": {
               "error": {
-                "code": "unsupported",
-                "message": "response cannot be represented without losing required state",
-                "type": "invalid_request_error"
+                "code": "invalid_upstream_response",
+                "message": "upstream returned an invalid response",
+                "type": "api_error"
               }
             }
           },
@@ -129,9 +129,9 @@
     "accepted": false,
     "status": 200,
     "error": {
-      "code": "unsupported",
-      "message": "response cannot be represented without losing required state",
-      "type": "invalid_request_error"
+      "code": "invalid_upstream_response",
+      "message": "upstream returned an invalid response",
+      "type": "api_error"
     }
   },
   "caseDigest": "bc1d25ae7fc1422eeb9b6bcae2b43a2c8773cb66353221a37f6d0dea7d3e5006"

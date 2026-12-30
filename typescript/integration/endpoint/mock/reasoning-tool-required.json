@@ -45,6 +45,8 @@
   "agent-tool-turn::curl::chat-completions::moonshotai/kimi-k3.1-pro::strict",
   "agent-tool-turn::curl::chat-completions::moonshotai/kimi-k3::best_effort",
   "agent-tool-turn::curl::chat-completions::moonshotai/kimi-k3::strict",
+  "agent-tool-turn::curl::chat-completions::multiverse-computing/quasar-1.2-358b::best_effort",
+  "agent-tool-turn::curl::chat-completions::multiverse-computing/quasar-1.2-358b::strict",
   "agent-tool-turn::curl::chat-completions::nvidia/nemotron-3-super-120b-a12b::best_effort",
   "agent-tool-turn::curl::chat-completions::nvidia/nemotron-3-super-120b-a12b::strict",
   "agent-tool-turn::curl::chat-completions::nvidia/nemotron-3-ultra-550b-a55b::best_effort",

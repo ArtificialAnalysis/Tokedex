@@ -3983,6 +3983,10 @@ NativeGeminiPart: TypeAlias = Union[
     "NativeGeminiPartVariant2",
     "NativeGeminiPartVariant3",
     "NativeGeminiPartVariant4",
+    "NativeGeminiPartVariant5",
+    "NativeGeminiPartVariant6",
+    "NativeGeminiPartVariant7",
+    "NativeGeminiPartVariant8",
 ]
 
 NativeGeminiPartVariant0 = TypedDict(
@@ -4066,6 +4070,82 @@ NativeGeminiPartVariant4Functionresponse = TypedDict(
         "id": str,
         "name": Required[str],
         "response": Required["NativeReadonly"],
+    },
+    total=False,
+)
+
+NativeGeminiPartVariant5 = TypedDict(
+    "NativeGeminiPartVariant5",
+    {
+        "executableCode": Required["NativeGeminiPartVariant5Executablecode"],
+        "thoughtSignature": str,
+    },
+    total=False,
+)
+
+NativeGeminiPartVariant5Executablecode = TypedDict(
+    "NativeGeminiPartVariant5Executablecode",
+    {
+        "id": str,
+        "language": Required[str],
+        "code": Required[str],
+    },
+    total=False,
+)
+
+NativeGeminiPartVariant6 = TypedDict(
+    "NativeGeminiPartVariant6",
+    {
+        "codeExecutionResult": Required["NativeGeminiPartVariant6Codeexecutionresult"],
+        "thoughtSignature": str,
+    },
+    total=False,
+)
+
+NativeGeminiPartVariant6Codeexecutionresult = TypedDict(
+    "NativeGeminiPartVariant6Codeexecutionresult",
+    {
+        "id": str,
+        "outcome": Required[str],
+        "output": str,
+    },
+    total=False,
+)
+
+NativeGeminiPartVariant7 = TypedDict(
+    "NativeGeminiPartVariant7",
+    {
+        "toolCall": Required["NativeGeminiPartVariant7Toolcall"],
+        "thoughtSignature": str,
+    },
+    total=False,
+)
+
+NativeGeminiPartVariant7Toolcall = TypedDict(
+    "NativeGeminiPartVariant7Toolcall",
+    {
+        "id": str,
+        "toolType": Required[str],
+        "args": "NativeReadonly",
+    },
+    total=False,
+)
+
+NativeGeminiPartVariant8 = TypedDict(
+    "NativeGeminiPartVariant8",
+    {
+        "toolResponse": Required["NativeGeminiPartVariant8Toolresponse"],
+        "thoughtSignature": str,
+    },
+    total=False,
+)
+
+NativeGeminiPartVariant8Toolresponse = TypedDict(
+    "NativeGeminiPartVariant8Toolresponse",
+    {
+        "id": str,
+        "toolType": Required[str],
+        "response": "NativeReadonly",
     },
     total=False,
 )

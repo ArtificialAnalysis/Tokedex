@@ -833,7 +833,7 @@ describe('Gemini custom tools', () => {
     assert.deepEqual(report(fn('shell'), fn('shell'), custom('apply_patch')).issues, []);
   });
 
-  it('refuses a custom tool, a custom call and a custom tool choice under v1, at both fidelities', () => {
+  it('refuses a custom tool and a custom tool choice under v1 at both fidelities, and an earlier custom call under strict', () => {
     const request = {
       model: 'gemini-3.8-flash',
       tools: [{ type: 'custom' as const, name: 'apply_patch' }],
@@ -848,7 +848,8 @@ describe('Gemini custom tools', () => {
       const report = analyzeGeminiRequest(request, GEMINI_PROFILE, policy);
       assert.equal(report.fidelity, 'unsupported', policy);
       const paths = report.issues.map((issue) => issue.path);
-      for (const path of ['$.tools[0]', '$.input[1]']) assert.ok(paths.includes(path), `${policy} ${path}: ${JSON.stringify(paths)}`);
+      // Best effort sends an earlier call as text, but never leaves out a tool the caller offers.
+      for (const path of ['$.tools[0]', ...(policy === 'strict' ? ['$.input[1]'] : [])]) assert.ok(paths.includes(path), `${policy} ${path}: ${JSON.stringify(paths)}`);
       assert.ok(report.issues.some((issue) => issue.code === 'provider.fidelity.google.function_tool_required'), policy);
       assert.ok(!report.degradations?.some((entry) => entry.code === 'provider.degradation.google.thought_signature_substituted'), policy);
     }

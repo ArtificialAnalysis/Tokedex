@@ -301,11 +301,12 @@ async def test_a_translated_search_keeps_every_cache_mark_around_it(
 
 
 @pytest.mark.parametrize("streaming", [False, True])
-@pytest.mark.parametrize("on", ["call", "result"])
+@pytest.mark.parametrize("on", ["call", "result", "both"])
 async def test_a_mark_on_a_search_sent_as_text_stays_at_its_end(
     route: tuple[str, str], on: str, streaming: bool
 ) -> None:
-    call, result = (_marked(CALL), RESULT) if on == "call" else (CALL, _marked(RESULT))
+    call = CALL if on == "result" else _marked(CALL)
+    result = RESULT if on == "call" else _marked(RESULT)
     history = [USER, {"role": "assistant", "content": [call, result, TEXT]}, NEXT]
     body = await _sent(route, streaming, messages=history)
     search, answer = body["messages"][1]["content"]

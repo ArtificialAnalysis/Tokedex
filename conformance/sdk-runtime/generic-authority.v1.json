@@ -1,22 +1,22 @@
 {
   "schemaVersion": "compiled-provider-configuration.v1",
-  "revision": "sha256:d07f92a2118e53b124ca7372cf4f9712f5dcbdf4a33458ec0d07b34efdb3e896",
+  "revision": "sha256:1b8c94cfd2736f3f28a9344667bc39aeb272098059d2b5f4309f1aec489f0d1c",
   "revisionInputs": {
-    "reviewedSourceDigest": "sha256:62784c327f09efb7d730231dd9ec3e604848ccb6bb01c4fa585b14b6453194f3",
+    "reviewedSourceDigest": "sha256:2e13df018802c900fb20212eaad605dd62e7f52fe65c0571647537025a54f36c",
     "selectorDigest": "sha256:fcc3a9f61c2f3d5aebf1ebd8e56f6f8d095f901872ad9554216e151d05f80261",
-    "catalogueDigest": "sha256:32b00e9941b8b728bc188c4c0fe66735082a14e9781d8fc13eeec02a9992d52b",
-    "tenantConfigurationDigest": "sha256:60441815d5919902709d51d30df468f40959f3f07815cc876439444bb45aeef1",
-    "adapterRegistryDigest": "sha256:c7af052903a416f0cfb8ee97a03de91088c65016a1c656fdca918183a61cdaf5",
+    "catalogueDigest": "sha256:e0ba2e61cfe103f7dc6e9bbc3b68746b428bb4a3ba14e80bcae13c446cf62996",
+    "tenantConfigurationDigest": "sha256:32ea2cd1eae46a1fcd707f3458217f6092f9fbaf31138f69ae9605c538dd2855",
+    "adapterRegistryDigest": "sha256:a1c4acfa14909dd4fd1b867925e915b81e9368c405445dccab4d91cc026a276d",
     "behaviorContractRegistry": {
-      "revision": "sha256:15babb5918b7fddcc9d02b4fba9dabbf6f0240cad6b320d4879c43865526a2ba",
-      "contentDigest": "sha256:1f62eb893bbebb0251f4d0f32f52a86cd02c18f4c7bafbbba4e1751359e33ed7"
+      "revision": "sha256:5213fa98ec79be3bd03ab22b61244e6351ea44a791d3e81af03e6ea737a1079f",
+      "contentDigest": "sha256:5eef6dbef6b02f033dc644d4b34815471284932c9edd5636f6393ccbd3f3eaa3"
     },
-    "projectionContractRegistryDigest": "sha256:4866b6c9136e469f3c745fb1cc84ba0172db6050a833a4685ae8594a2ffa479a",
-    "routingStrategyRegistryDigest": "sha256:69232d76bc4507c2fa2ecaeba8040b58e628493e6b643db1742d0c98b0f14aa3",
+    "projectionContractRegistryDigest": "sha256:c0a6332c9136d9b9b335360877094551c6cade7eb88892a853a27949f8f2c765",
+    "routingStrategyRegistryDigest": "sha256:818c2f7c2e50ad74f6083eb6a7e0c8601778b42dc33ae04337586edd5b71e71f",
     "compilerContractVersion": "provider-configuration-compiler.v1",
     "schemaContractVersion": "provider-configuration-schema.v1"
   },
-  "contentDigest": "sha256:2e69ad21a9733c206808a5140cfcfe71479f742c2786d2957d6774cecd03148e",
+  "contentDigest": "sha256:bde4cbe33f9dc37cea5bf612c2b9da846892c829c6d30fb30038bd530ada8ecf",
   "tenantId": "production",
   "behaviorContractDefinitions": [
     {
@@ -979,6 +979,38 @@
                 "reportCarrierId": "fidelity-report-header"
               },
               {
+                "degradationId": "drop-conversation-detail",
+                "operationId": "chat.completions",
+                "when": {
+                  "semanticFeatureId": "operational.conversation-detail",
+                  "canonicalPath": "$.input"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.conversation_detail_omitted"
+                },
+                "clientDialectId": "anthropic.messages",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "drop-conversation-detail",
+                "operationId": "chat.completions",
+                "when": {
+                  "semanticFeatureId": "operational.conversation-detail",
+                  "canonicalPath": "$.input"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.conversation_detail_omitted"
+                },
+                "clientDialectId": "openai.responses",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
                 "degradationId": "drop-cross-dialect-cache-control",
                 "operationId": "chat.completions",
                 "when": {
@@ -992,6 +1024,22 @@
                   "reportCode": "provider.degradation.openai.cache_control_omitted"
                 },
                 "clientDialectId": "anthropic.messages",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "drop-cross-dialect-cache-control",
+                "operationId": "chat.completions",
+                "when": {
+                  "semanticFeatureId": "advisory.prompt-cache-breakpoint",
+                  "canonicalPath": "$.promptCacheBreakpoint"
+                },
+                "action": "omit",
+                "semanticClass": "advisory",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.cache_control_omitted"
+                },
+                "clientDialectId": "openai.responses",
                 "reportCarrierId": "fidelity-report-header"
               },
               {
@@ -1040,6 +1088,22 @@
                 "resultContract": {
                   "kind": "reported-degradation",
                   "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+                },
+                "clientDialectId": "openai.responses",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "drop-message-name",
+                "operationId": "chat.completions",
+                "when": {
+                  "semanticFeatureId": "operational.message-name",
+                  "canonicalPath": "$.input"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.message_name_omitted"
                 },
                 "clientDialectId": "openai.responses",
                 "reportCarrierId": "fidelity-report-header"
@@ -1240,6 +1304,38 @@
               "reportCarrierId": "fidelity-report-header"
             },
             {
+              "degradationId": "drop-conversation-detail",
+              "operationId": "chat.completions",
+              "when": {
+                "semanticFeatureId": "operational.conversation-detail",
+                "canonicalPath": "$.input"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.conversation_detail_omitted"
+              },
+              "clientDialectId": "anthropic.messages",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "drop-conversation-detail",
+              "operationId": "chat.completions",
+              "when": {
+                "semanticFeatureId": "operational.conversation-detail",
+                "canonicalPath": "$.input"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.conversation_detail_omitted"
+              },
+              "clientDialectId": "openai.responses",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
               "degradationId": "drop-cross-dialect-cache-control",
               "operationId": "chat.completions",
               "when": {
@@ -1253,6 +1349,22 @@
                 "reportCode": "provider.degradation.openai.cache_control_omitted"
               },
               "clientDialectId": "anthropic.messages",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "drop-cross-dialect-cache-control",
+              "operationId": "chat.completions",
+              "when": {
+                "semanticFeatureId": "advisory.prompt-cache-breakpoint",
+                "canonicalPath": "$.promptCacheBreakpoint"
+              },
+              "action": "omit",
+              "semanticClass": "advisory",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.cache_control_omitted"
+              },
+              "clientDialectId": "openai.responses",
               "reportCarrierId": "fidelity-report-header"
             },
             {
@@ -1301,6 +1413,22 @@
               "resultContract": {
                 "kind": "reported-degradation",
                 "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+              },
+              "clientDialectId": "openai.responses",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "drop-message-name",
+              "operationId": "chat.completions",
+              "when": {
+                "semanticFeatureId": "operational.message-name",
+                "canonicalPath": "$.input"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.message_name_omitted"
               },
               "clientDialectId": "openai.responses",
               "reportCarrierId": "fidelity-report-header"
@@ -1635,6 +1763,38 @@
                 "reportCarrierId": "fidelity-report-header"
               },
               {
+                "degradationId": "drop-conversation-detail",
+                "operationId": "chat.completions",
+                "when": {
+                  "semanticFeatureId": "operational.conversation-detail",
+                  "canonicalPath": "$.input"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.conversation_detail_omitted"
+                },
+                "clientDialectId": "anthropic.messages",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "drop-conversation-detail",
+                "operationId": "chat.completions",
+                "when": {
+                  "semanticFeatureId": "operational.conversation-detail",
+                  "canonicalPath": "$.input"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.conversation_detail_omitted"
+                },
+                "clientDialectId": "openai.responses",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
                 "degradationId": "drop-cross-dialect-cache-control",
                 "operationId": "chat.completions",
                 "when": {
@@ -1648,6 +1808,22 @@
                   "reportCode": "provider.degradation.openai.cache_control_omitted"
                 },
                 "clientDialectId": "anthropic.messages",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "drop-cross-dialect-cache-control",
+                "operationId": "chat.completions",
+                "when": {
+                  "semanticFeatureId": "advisory.prompt-cache-breakpoint",
+                  "canonicalPath": "$.promptCacheBreakpoint"
+                },
+                "action": "omit",
+                "semanticClass": "advisory",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.cache_control_omitted"
+                },
+                "clientDialectId": "openai.responses",
                 "reportCarrierId": "fidelity-report-header"
               },
               {
@@ -1696,6 +1872,22 @@
                 "resultContract": {
                   "kind": "reported-degradation",
                   "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+                },
+                "clientDialectId": "openai.responses",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "drop-message-name",
+                "operationId": "chat.completions",
+                "when": {
+                  "semanticFeatureId": "operational.message-name",
+                  "canonicalPath": "$.input"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.message_name_omitted"
                 },
                 "clientDialectId": "openai.responses",
                 "reportCarrierId": "fidelity-report-header"
@@ -1896,6 +2088,38 @@
               "reportCarrierId": "fidelity-report-header"
             },
             {
+              "degradationId": "drop-conversation-detail",
+              "operationId": "chat.completions",
+              "when": {
+                "semanticFeatureId": "operational.conversation-detail",
+                "canonicalPath": "$.input"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.conversation_detail_omitted"
+              },
+              "clientDialectId": "anthropic.messages",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "drop-conversation-detail",
+              "operationId": "chat.completions",
+              "when": {
+                "semanticFeatureId": "operational.conversation-detail",
+                "canonicalPath": "$.input"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.conversation_detail_omitted"
+              },
+              "clientDialectId": "openai.responses",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
               "degradationId": "drop-cross-dialect-cache-control",
               "operationId": "chat.completions",
               "when": {
@@ -1909,6 +2133,22 @@
                 "reportCode": "provider.degradation.openai.cache_control_omitted"
               },
               "clientDialectId": "anthropic.messages",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "drop-cross-dialect-cache-control",
+              "operationId": "chat.completions",
+              "when": {
+                "semanticFeatureId": "advisory.prompt-cache-breakpoint",
+                "canonicalPath": "$.promptCacheBreakpoint"
+              },
+              "action": "omit",
+              "semanticClass": "advisory",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.cache_control_omitted"
+              },
+              "clientDialectId": "openai.responses",
               "reportCarrierId": "fidelity-report-header"
             },
             {
@@ -1957,6 +2197,22 @@
               "resultContract": {
                 "kind": "reported-degradation",
                 "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+              },
+              "clientDialectId": "openai.responses",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "drop-message-name",
+              "operationId": "chat.completions",
+              "when": {
+                "semanticFeatureId": "operational.message-name",
+                "canonicalPath": "$.input"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.message_name_omitted"
               },
               "clientDialectId": "openai.responses",
               "reportCarrierId": "fidelity-report-header"
@@ -2496,7 +2752,8 @@
             "drop-message-name",
             "drop-strict-tool-schema",
             "drop-unknown-field",
-            "drop-cross-dialect-cache-control"
+            "drop-cross-dialect-cache-control",
+            "drop-conversation-detail"
           ],
           "reportCarriers": [
             {
@@ -3030,7 +3287,8 @@
             "drop-message-name",
             "drop-strict-tool-schema",
             "drop-unknown-field",
-            "drop-cross-dialect-cache-control"
+            "drop-cross-dialect-cache-control",
+            "drop-conversation-detail"
           ],
           "reportCarriers": [
             {
@@ -3564,7 +3822,8 @@
             "drop-message-name",
             "drop-strict-tool-schema",
             "drop-unknown-field",
-            "drop-cross-dialect-cache-control"
+            "drop-cross-dialect-cache-control",
+            "drop-conversation-detail"
           ],
           "reportCarriers": [
             {
@@ -4093,7 +4352,8 @@
           "drop-message-name",
           "drop-strict-tool-schema",
           "drop-unknown-field",
-          "drop-cross-dialect-cache-control"
+          "drop-cross-dialect-cache-control",
+          "drop-conversation-detail"
         ],
         "reportCarriers": [
           {

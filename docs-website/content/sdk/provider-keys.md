@@ -117,6 +117,20 @@ Use `moonshotai/kimi-k3.1-pro` for standard service on Wafer or Databricks. Wafe
 
 To use `qwen/qwen4-35b-a3b` on CoreWeave, set `COREWEAVE_API_KEY`. Leave the effort unset for `xhigh` or choose `none` to turn reasoning off. Choose another provider if you need a different reasoning level.
 
+Leave reasoning effort unset to use these providers with their default settings.
+
+| Model ID | Provider key | Input |
+|---|---|---|
+| `nvidia/nemotron-3.5-super-vl` | `BITDEER_API_KEY`, `CRUSOE_API_KEY` or `BASETEN_API_KEY` | Text and images |
+| `minimax/minimax-m3.1-flash` | `DIGITALOCEAN_API_KEY` | Text and images |
+| `thinkingmachines/inkling-2-small` | `NEBIUS_API_KEY` | Text and images |
+
+On Baseten, leave effort unset or choose `none` for a direct answer. Choose `high` to enable reasoning.
+
+For Inkling on Nebius, request the model by name.
+
+For `multiverse-computing/quasar-1.2-358b`, set `COMPACTIFAI_API_KEY`. Reasoning is always on. Choose `high` or leave the effort unset for `max`. Keep input and output together within 200,000 tokens because the [global endpoint](https://docs.compactif.ai/models/quasar_1_2_358b/) can route to different regions.
+
 For `z-ai/glm-5.4` on Amazon Bedrock, Mistral, Nebius or Multiverse Computing, choose `low`, `high` or `max`. The default is `max`. Bedrock requires an eligible account. Use your AWS region and a key pair for signed requests. On Mistral, put instructions in a leading system message.
 
 To use `deepseek/deepseek-v4.1-flash-1214-fast`, set `TOGETHERAI_API_KEY` or `BASETEN_API_KEY`. With both keys, the Router tries Together first and can fall back to Baseten. Omit the thinking setting to see reasoning from either provider. For the lowest supported reasoning effort, choose `low`.

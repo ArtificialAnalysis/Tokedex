@@ -18,7 +18,7 @@ export const KNOWN_GAPS: Readonly<Record<Gap, Readonly<Record<string, string>>>>
   unlikeCount: {},
 };
 
-const FOREIGN_REASONING = 'Under best effort `input` leaves out reasoning only another provider can read, and says so. Reasoning in `instructions` is part of what the caller asks the model to follow, so it is refused instead.';
+const FOREIGN_REASONING = 'Under best effort `input` leaves out reasoning only another provider or model can read, and says so. Reasoning in `instructions` is part of what the caller asks the model to follow, so it is refused instead.';
 /**
  * What the same rules find that stays as it is, with the reason. These are
  * decisions, not work to do: change one only with a decision to match.
@@ -36,7 +36,7 @@ export const DECIDED: Readonly<Partial<Record<Gap, Readonly<Record<string, { rea
       why: FOREIGN_REASONING,
     },
     'openai.responses instructions with reasoning OpenAI encrypted': {
-      where: 'chat under best_effort, messages under best_effort, fallback under best_effort, google under best_effort, bedrock.converse under best_effort, cohere.chat under best_effort',
+      where: 'chat under best_effort, responses under best_effort, messages under best_effort, fallback under best_effort, google under best_effort, bedrock.converse under best_effort, cohere.chat under best_effort',
       why: FOREIGN_REASONING,
     },
   },
@@ -48,3 +48,33 @@ export const SDK_GAPS: Readonly<Record<'typescript' | 'python' | 'rust', Readonl
   python: {},
   rust: {},
 };
+
+const UNSEEN = 'The model would answer about something it never saw, and the caller would take that for an answer about it.';
+/** Conversations best effort refuses, by a part of the refusal that says why. */
+interface RefusedHistory { readonly refusal: string; readonly why: string; readonly conversations: readonly string[] }
+/** Refusals meant to stay, because serving the conversation would mislead or harm the caller. */
+export const HISTORY_DECIDED: readonly RefusedHistory[] = [
+  {
+    refusal: 'this model does not accept image input',
+    why: UNSEEN,
+    conversations: [
+      "openai.chat-completions messages with a user's image_url", "openai.responses input with a user's input_image", 'openai.responses input with an image a function returned',
+      'openai.responses instructions with an image a function returned', "anthropic.messages messages with a user's image", 'anthropic.messages messages with an image a tool returned',
+    ],
+  },
+  {
+    refusal: 'this model does not accept document input',
+    why: UNSEEN,
+    conversations: ["openai.chat-completions messages with a user's file", "openai.responses input with a user's input_file", "anthropic.messages messages with a user's document"],
+  },
+  { refusal: 'this model does not accept audio input', why: UNSEEN, conversations: ["openai.chat-completions messages with a user's input_audio", "openai.responses input with a user's input_audio"] },
+  { refusal: 'the conversation history carries signed reasoning this model cannot take', why: FOREIGN_REASONING, conversations: ['openai.responses instructions with reasoning Claude signed'] },
+  { refusal: 'the conversation history carries provider state this model cannot take', why: FOREIGN_REASONING, conversations: ['openai.responses instructions with reasoning OpenAI encrypted'] },
+  {
+    refusal: 'request cannot be represented by this deployment without losing required state',
+    why: FOREIGN_REASONING,
+    conversations: ['openai.responses instructions with reasoning Claude signed', 'openai.responses instructions with reasoning OpenAI encrypted'],
+  },
+];
+/** Refusals not fixed yet: work to do, never a decision. */
+export const HISTORY_GAPS: readonly RefusedHistory[] = [];

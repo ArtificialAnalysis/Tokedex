@@ -1724,7 +1724,7 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
   },
   {
     family: 'empty-reasoning-replay', modes: ['embedded', 'gateway-client'],
-    test: 'a replayed reasoning item whose only summary is empty reaches a Chat host as nothing, and a summary that says something does not',
+    test: 'a replayed reasoning item whose only summary is empty reaches a Chat host as nothing, and one that says something is left out and reported',
     build: () => {
       // Kimi Code's recorded second turn: its reasoning item carries one empty summary part.
       const recorded = JSON.parse(readFileSync(new URL('../../../../../../conformance/fixtures/kimi_code_chat_second_turn_request.json', import.meta.url), 'utf8'));
@@ -1764,7 +1764,10 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
             accepted: true, fixtures: [nativeFixture(cell, streamed)], checkGateway: intact,
           })),
           { name: 'a summary that says something', cell, operation: 'responses.create', input: input('Writing the file.'),
-            accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: `$.input[${reasoningIndex}]` },
+            accepted: true, fixtures: [nativeFixture(cell, false)], checkGateway: ({ golden, upstream }: ReferenceRun) => {
+              assert.ok(!JSON.stringify(upstream[0]!.body).includes('Writing the file.'));
+              assert.match(JSON.stringify(golden.outcome), /foreign_reasoning_state_dropped/u);
+            } },
         ],
       };
     },

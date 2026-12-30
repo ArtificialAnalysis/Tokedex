@@ -1,4 +1,4 @@
-import { type CanonicalResponseRequest, type InputItem, type FidelityDegradation, type ToolDefinition, nativeRequestPreservationCapability, FidelityError } from '@tokedex/core/ir';
+import { type CanonicalResponseRequest, type InputItem, type FidelityDegradation, type ToolDefinition, type JsonObject, nativeRequestPreservationCapability, FidelityError } from '@tokedex/core/ir';
 import { bodiesByCapability, headersByCapability, fingerprint, hasCompiledAnthropicMessageEffort } from './request-state.js';
 import { type NativeObject, bad } from './wire-values.js';
 import { COMPILED_NATIVE_KEYS } from './decode-request.js';
@@ -38,6 +38,14 @@ function carriedCacheBreakpoints(request: CanonicalResponseRequest): number {
   });
   const searches = [...request.tools ?? [], ...items].flatMap((node) => cacheControlPaths(node.extensions?.['anthropic.messages'], '$'));
   return [...request.tools ?? [], ...items, ...parts].filter(isMarked).length + searches.length;
+}
+
+/** The marked searches whose result is marked too: a search is one item, so the mark at its end stands for both. */
+function sharedSearchBreakpoints(request: CanonicalResponseRequest, body: JsonObject): number {
+  const kept = new Set((Array.isArray(request.input) ? request.input as readonly InputItem[] : []).flatMap((item) => item.type === 'web_search_call' && item.extensions?.['anthropic.messages']?.['cache_control'] !== undefined ? [item.id] : []));
+  const blocks = (body.messages as readonly JsonObject[]).flatMap(({ content }) => Array.isArray(content) ? content as readonly JsonObject[] : []).filter((block) => block.cache_control != null);
+  const marked = new Set(blocks.map((block) => block.tool_use_id));
+  return blocks.filter((block) => block.type === 'server_tool_use' && typeof block.id === 'string' && kept.has(block.id) && marked.has(block.id)).length;
 }
 
 /** The node without the breakpoint a search tool or its history keeps among its Messages fields. */
@@ -148,7 +156,7 @@ export function canonicalizeCompiledAnthropicRequest(
     }
   }
   const cached = cacheControlPaths(retained.originalBody, '$');
-  if (cached.length > 0 && !(nativeSearch && carriedCacheBreakpoints(canonical) === cached.length)) {
+  if (cached.length > 0 && !(nativeSearch && carriedCacheBreakpoints(canonical) === cached.length - sharedSearchBreakpoints(canonical, retained.originalBody))) {
     const decision = approvedDrop(admission, ANTHROPIC_CACHE_CONTROL_DEGRADATION_PATH);
     if (decision === undefined) {
       throw new FidelityError(cached.map((path) => ({ path, feature: 'Anthropic prompt-cache breakpoint on a cross-dialect Group', fidelity: 'unsupported' as const })));

@@ -67,6 +67,7 @@ test('the Novita, Crusoe, Databricks, DeepInfra and Makora rows send each key to
     implementationId: 'novita.messages', providerId: 'novita', providerApiId: 'novita-messages', displayName: 'Novita',
     origin: 'https://api.novita.ai/anthropic', providerTenantId: 'novita-default', credential: 'NOVITA_API_KEY',
     authProfileId: 'novita.bearer', continuationDomainId: 'zai.messages.conversation', reportsUnhonouredControls: true,
+    streamsMessageStartWithoutStopFields: true,
   });
   assert.deepEqual(messagesHost('crusoe.messages'), {
     implementationId: 'crusoe.messages', providerId: 'crusoe', providerApiId: 'crusoe-messages', displayName: 'Crusoe',

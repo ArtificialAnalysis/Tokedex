@@ -21,6 +21,7 @@ from tests.engine.support import (
     omit_installed_router_rows,
     on_responses,
 )
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex import run_tools, stream_tools
 from tokedex.catalogue import content_digest, load_runtime, single_wire_operation
@@ -505,10 +506,10 @@ async def test_cancellation_closes_inflight_request_without_failover(authority: 
                 {"model": "fixture-fallback", "input": "hello"}, CallOptions(cancel=token)
             )
         )
-        await asyncio.wait_for(started.wait(), 2)
+        await asyncio.wait_for(started.wait(), HANG_LIMIT_SECONDS)
         token.abort()
         with pytest.raises(NetworkError) as caught:
-            await asyncio.wait_for(task, 2)
+            await asyncio.wait_for(task, HANG_LIMIT_SECONDS)
         assert caught.value.data.subkind == "Abort"
         assert closed.is_set()
 
@@ -1190,7 +1191,7 @@ async def test_response_reservation_excludes_concurrent_resume_and_releases_on_a
         request = {"model": "fixture-alpha", "input": "two", "previousResponseId": first.id}
         token = CancelToken()
         task = asyncio.create_task(engine.create(request, CallOptions(cancel=token)))
-        await asyncio.wait_for(entered.wait(), 2)
+        await asyncio.wait_for(entered.wait(), HANG_LIMIT_SECONDS)
         with pytest.raises(GatewayError, match="already being continued"):
             await engine.create(request)
         token.abort()
@@ -1796,7 +1797,7 @@ async def test_compiled_chat_include_is_native_not_a_cross_dialect_loss(
 
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
         engine = CompiledEngine(credentials={"OPENAI_API_KEY": "fixture"}, http_client=client)
-        for include in (None, ["reasoning.encrypted_content"]):
+        for include in (None, [], ["reasoning.encrypted_content"]):
             request: Json = {"model": "fixture-alpha", "input": "hi"}
             if include is not None:
                 request["include"] = include
@@ -1805,12 +1806,11 @@ async def test_compiled_chat_include_is_native_not_a_cross_dialect_loss(
             assert decision.fidelity == "native"
             assert not decision.degradations
             assert [issue.reason for issue in decision.issues or []] == (
-                [] if include is None else ["This route returns no encrypted reasoning item."]
+                ["This route returns no encrypted reasoning item."] if include else []
             )
             assert "include" not in sent[-1]
         before = len(sent)
         for include in (
-            [],
             ["unknown"],
             ["reasoning.encrypted_content"] * 2,
             ["reasoning.encrypted_content", "unknown"],
@@ -1843,12 +1843,22 @@ async def test_compiled_chat_include_is_native_not_a_cross_dialect_loss(
         if with_include:
             encrypted_request["include"] = ["reasoning.encrypted_content"]
         CanonicalResponseRequest.model_validate(encrypted_request)
-        reason = (
-            "The item carries another provider's signed reasoning state, "
-            "which this target cannot read or replay."
+        feature, source, reason = (
+            (
+                "unsigned reasoning",
+                "reasoning",
+                "This target takes back only reasoning it signed.",
+            )
+            if carrier == "encryptedContent"
+            else (
+                "foreign signed reasoning item",
+                "reasoning.signed-state",
+                "The item carries another provider's signed reasoning state, "
+                "which this target cannot read or replay.",
+            )
         )
         code = "provider.degradation.fixture.foreign_reasoning_state_dropped"
-        if carrier == "encryptedContent" or policy == "strict":
+        if policy == "strict":
             with pytest.raises(FidelityError) as caught:
                 await engine.create(encrypted_request, CallOptions(fidelity=policy))
             # Strict keeps the foreign item, so the codec refuses the state itself.
@@ -1875,9 +1885,9 @@ async def test_compiled_chat_include_is_native_not_a_cross_dialect_loss(
                 {
                     "code": code,
                     "path": "$.input",
-                    "feature": "foreign signed reasoning item",
+                    "feature": feature,
                     "action": "omit",
-                    "source": "reasoning.signed-state",
+                    "source": source,
                     "target": "provider_history_without_reasoning",
                     "reason": reason,
                 }
@@ -2899,7 +2909,7 @@ async def test_concurrent_attempts_keep_endpoint_credentials_and_error_redaction
         dispatched[current] = request
         if len(dispatched) == 2:
             both_dispatched.set()
-        await asyncio.wait_for(both_dispatched.wait(), timeout=5)
+        await asyncio.wait_for(both_dispatched.wait(), timeout=HANG_LIMIT_SECONDS)
         return httpx2.Response(
             400,
             json={"error": {"message": f"{current} fixture-auth-{current}"}},

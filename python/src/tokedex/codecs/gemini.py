@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 import re
@@ -199,6 +200,15 @@ def _items(contents: list[Json]) -> list[Json]:
                             "content": [{"type": "output_text", "annotations": [], **content}],
                         }
                     )
+            elif (kind := server_tool_part(part)) is not None:
+                _check_sent_server_tool(kind, part)
+                result.append(
+                    {
+                        **common,
+                        "id": ids.next("item"),
+                        **server_tool_item(kind, copy.deepcopy(part)),
+                    }
+                )
             else:
                 raise ValueError("model parts must contain text or a function call")
     return result
@@ -268,7 +278,6 @@ def decode_request(body: Json, model: str, stream: bool, v2: bool) -> Json:
     result: Json = {
         "model": model,
         "stream": stream,
-        "fidelity": "strict",
         "input": _items(body["contents"]),
     }
     if "systemInstruction" in body:
@@ -432,7 +441,7 @@ def _check_has_part(item: Json, path: str) -> None:
         if not holds_call_metadata(item):
             return
         feature = "function-call metadata outside Gemini functionCall"
-    elif kind in {"message", "reasoning", "web_search_call"}:
+    elif kind in {"message", "reasoning", "web_search_call"} or server_tool_kind(item):
         return
     else:
         feature = f"{kind} output"
@@ -445,6 +454,8 @@ def _parts(output: list[Json]) -> list[Json]:
         _check_has_part(item, f"$.output[{index}]")
         if item["type"] == "function_call":
             parts.append(_function(item, item["arguments"]))
+        elif server_tool_kind(item):
+            parts.append(item["data"])
         elif item["type"] == "reasoning" or item.get("role") == "assistant":
             for part in item.get("content", []):
                 if part["type"] in ("reasoning_text", "output_text"):
@@ -563,16 +574,65 @@ _PART_MEMBERS = frozenset(
         "toolCall toolResponse thought thoughtSignature videoMetadata mediaResolution"
     ).split()
 )
+# The Parts of a tool that Gemini runs itself: the members each must have, and the others it may.
+SERVER_TOOLS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "executableCode": (("language", "code"), ("id",)),
+    "codeExecutionResult": (("outcome",), ("output", "id")),
+    "toolCall": (("toolType",), ("id", "args")),
+    "toolResponse": (("toolType",), ("id", "response")),
+}
 _PAYLOAD_MEMBERS = {
     # The last two say that a call's arguments have not all arrived.
     "functionCall": frozenset({"id", "name", "args", "partialArgs", "willContinue"}),
     "inlineData": frozenset({"mimeType", "data"}),
     "fileData": frozenset({"mimeType", "fileUri"}),
-    "executableCode": frozenset({"language", "code", "id"}),
-    "codeExecutionResult": frozenset({"outcome", "output", "id"}),
-    "toolCall": frozenset({"toolType", "id", "args"}),
-    "toolResponse": frozenset({"toolType", "id", "response"}),
+    **{kind: frozenset((*required, *others)) for kind, (required, others) in SERVER_TOOLS.items()},
 }
+
+
+def server_tool_part(part: Json) -> str | None:
+    """The kind of a Part that one of Gemini's own tools added to a turn."""
+    return next((kind for kind in SERVER_TOOLS if kind in part), None)
+
+
+def server_tool_item(kind: str, part: Json) -> Json:
+    """The item that keeps such a Part. It has no canonical form, so the Part is kept whole, with
+    its signature, for a Gemini caller and for Gemini's next turn."""
+    return {"type": "opaque", "dialect": _NAMESPACE, "nativeType": kind, "data": part}
+
+
+def server_tool_kind(item: Mapping[str, Any]) -> str | None:
+    """The kind of a canonical item that holds a Part of Gemini's own tools as it came."""
+    native = item.get("nativeType")
+    held = item["type"] == "opaque" and item["dialect"] == _NAMESPACE and native in SERVER_TOOLS
+    return native if held else None
+
+
+def _check_server_tool(kind: str, body: Any) -> None:
+    if not is_object(body):
+        raise ValueError(f"Gemini {kind} must be an object")
+    required, _ = SERVER_TOOLS[kind]
+    for name in required:
+        if name not in body:
+            raise ValueError(f"Gemini {kind}.{name} is missing")
+    for name, value in body.items():
+        if name in {"args", "response"}:
+            valid = is_object(value)
+        else:
+            # Text a tool produced may be empty; a name or an id may not.
+            valid = isinstance(value, str) and (bool(value) or name in {"code", "output"})
+        if not valid:
+            raise ValueError(f"invalid Gemini {kind}.{name}")
+
+
+def _check_sent_server_tool(kind: str, part: Json) -> None:
+    """Refuse a Part a caller sends back that Gemini could not have written."""
+    signature = part.get("thoughtSignature", "none")
+    if part.keys() - {kind, "thoughtSignature"} or not isinstance(signature, str) or not signature:
+        raise ValueError("invalid Gemini part sidecar")
+    _check_server_tool(kind, part[kind])
+    if unknown := part[kind].keys() - _PAYLOAD_MEMBERS[kind]:
+        raise ValueError(f"unknown Gemini {kind}.{min(unknown)}")
 
 
 def _documented_part(raw: Json, unknown: UnknownMembers) -> Json:
@@ -612,6 +672,7 @@ def candidate_parts(
         if not is_object(raw):
             raise ValueError("Gemini candidate part must be an object")
         part = _documented_part(raw, unknown)
+        server_tool = server_tool_part(part)
         if "text" in part:
             allowed = {"text", "thought", "thoughtSignature"}
             if not isinstance(part["text"], str) or not isinstance(
@@ -620,6 +681,9 @@ def candidate_parts(
                 raise ValueError("invalid Gemini text part")
         elif translate_search and ("toolCall" in part or "toolResponse" in part):
             allowed = {"toolCall" if "toolCall" in part else "toolResponse", "thoughtSignature"}
+        elif server_tool is not None and not translate_search:
+            allowed = {server_tool, "thoughtSignature"}
+            _check_server_tool(server_tool, part[server_tool])
         elif "functionCall" in part:
             allowed = {"functionCall", "thoughtSignature"}
             call = part["functionCall"]
@@ -766,6 +830,8 @@ def stream_projector(model: str) -> Callable[[CanonicalStreamEvent], list[Json]]
         elif kind == "response.content_part.added" and raw["part"]["type"] == "output_media":
             # Media arrives whole. Text and thoughts open empty and follow as deltas.
             part = _media_part(raw["part"])
+        elif kind == "response.output_item.done" and server_tool_kind(raw["item"]):
+            part = raw["item"]["data"]
         else:
             return []
         return [{"candidates": [{"index": 0, "content": {"role": "model", "parts": [part]}}]}]

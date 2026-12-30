@@ -490,5 +490,7 @@ fn drops_a_prompt_cache_hint_at_best_effort_and_refuses_it_under_strict() {
         codec::prepare(&request(json!({}))).expect("prepares")
     );
     // A hint whose every member is null asks for nothing.
-    assert!(refused(json!({"promptCache": {"key": null}})).is_empty());
+    let null = request(json!({"promptCache": {"key": null}}));
+    let report = codec::analyze_report(&null, FidelityPolicy::Strict).expect("analyzes");
+    assert_eq!(report.fidelity, Fidelity::Native, "{report:?}");
 }

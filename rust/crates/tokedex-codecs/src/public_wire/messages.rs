@@ -1800,6 +1800,39 @@ impl MessagesRequestSnapshot {
         Ok(copy)
     }
 
+    /// The snapshot without the signature on each past tool call, the only one Messages has there:
+    /// Gemini's, which no target of a Messages body reads.
+    pub fn without_call_signatures(&self) -> Result<Self, RouterError> {
+        use tokedex_core::ir::{CanonicalInput, InputItemKind};
+        if !self.body["fallback_credit_token"].is_null() {
+            return Err(bad(
+                "$.input",
+                "signature omission changes a fallback-credit matched field",
+            ));
+        }
+        let mut copy = self.clone();
+        if let CanonicalInput::Items(items) = &mut copy.request.input {
+            for item in items {
+                if let InputItemKind::FunctionCall(call) = &mut item.item {
+                    call.provider_state = None;
+                }
+            }
+        }
+        for block in copy.body["messages"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+            .flat_map(|message| message["content"].as_array_mut().into_iter().flatten())
+        {
+            if block["type"] == "tool_use"
+                && let Some(call) = block.as_object_mut()
+            {
+                call.remove("signature");
+            }
+        }
+        Ok(copy)
+    }
+
     /// Restore syntax only when admission retained this request's meaning.
     pub fn restore(
         &self,

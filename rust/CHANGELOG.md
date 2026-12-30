@@ -5,6 +5,63 @@ This changelog tracks notable changes to the Tokedex Rust SDK. It follows
 
 ## [Unreleased]
 
+- Under best effort, a conversation reaches a provider without the parts of it
+  that the provider's API has no place for. Before, one such part refused the
+  whole request. Every text is kept, and the fidelity report says so once, with
+  `provider.degradation.<family>.conversation_detail_omitted` at `$.input` and
+  the kinds of place in `relatedPaths`. Strict still refuses each at its place.
+  - A refusal, a past web search, and a past tool call or result the API can't
+    be sent become ordinary text. A cited page's address follows the text that
+    cited it.
+  - The program that made a tool call, a PDF's page resolution, a token's
+    probabilities, another provider's own item or signature, and reasoning
+    inside a message are left out.
+  - On Converse, a tool's image is named in the result instead.
+  - This is decided for each provider of a model. An earlier web search or
+    custom tool call no longer keeps a turn that doesn't ask for the tool from
+    the providers that can't take it back, first or as a fallback.
+  - After a failure, a turn can now move to a provider that loses less than the
+    first one did, and to one that sends a later instruction as the user's
+    text.
+
+- **Breaking:** `cohere()` refuses an image for a model the catalogue lists as
+  text only before it asks Cohere, as the other provider clients do. For a
+  model the catalogue doesn't list, set `CohereOptions::input_modalities`.
+
+- **Breaking:** Reasoning written inside an assistant message is refused on
+  OpenAI's and xAI's Responses APIs under strict, and left out under best
+  effort. Both APIs reject it. Reasoning as an item of its own is unchanged.
+
+- A reasoning item with an id the SDK made up itself is sent to a Responses
+  provider without that id, which the provider would not find.
+
+- A setting whose value is null asks for nothing, on every provider API. It is
+  sent as null to OpenAI's and xAI's Responses APIs and to Messages, and left
+  out elsewhere. A null prompt cache mode or lifetime is always left out.
+  Before, some were refused.
+
+- The parts Gemini's own tools add to an answer (the code it ran, what that
+  printed, and each server-side tool call and its response) reach a Gemini
+  caller, buffered and streamed. They can be sent back, also to a Group that
+  doesn't offer the tool. Before, they failed the answer. A streamed Gemini answer now also gives a Gemini caller its images
+  and files.
+
+- Claude's other server tools and MCP, which a caller turns on with raw fields,
+  can be used from the Anthropic client without the Router, buffered and
+  streamed, and their calls and results are sent back unchanged. Before, their
+  answers failed.
+
+- An answer sent back as history gives the same next request whether it was
+  streamed or not. Claude's own search call and result, xAI's items and
+  Cohere's tool plan are kept in both.
+
+- Smaller requests that are now served on a provider client used without the
+  Router: `reasoning.includeThoughts` on its own for Gemini,
+  `reasoning.effort: "none"` for Cohere, audio for OpenAI's Chat Completions
+  API, raw fields on `reasoning`, custom tools and tool calls for Responses
+  providers, and a prompt cache hint on a Chat host nobody reviewed, which is
+  left out with `provider.degradation.openai.prompt_cache_hint_omitted`.
+
 - A conversation that another provider signed, such as Gemini's or Claude's, can
   now continue on OpenAI's own Responses models under best effort. The foreign
   signature or signed reasoning is left out, and the fidelity report says so
@@ -17,10 +74,11 @@ This changelog tracks notable changes to the Tokedex Rust SDK. It follows
   Before, it refused the tool. Each search comes back as a `web_search_call` and
   each citation as a `provider_citation`, buffered and streamed, and both are
   sent back to Claude unchanged on the next turn. As in the TypeScript SDK,
-  strict refuses web search in a stream and as the forced tool.
+  strict refuses web search as the forced tool.
 
-- A tool run the request did not ask for, such as code a provider ran on its
-  own, is an invalid provider response when the client API has no place for it.
+- Output the request did not ask for, such as code a provider ran on its own, a
+  picture or audio, is an invalid provider response when the client API has no
+  place for it. A stream fails the same way.
   Before, a Chat Completions or Messages caller got a `FidelityError`, which
   reads as a mistake in the request.
 
@@ -34,8 +92,10 @@ This changelog tracks notable changes to the Tokedex Rust SDK. It follows
     `provider.degradation.<family>.unknown_field_omitted` with the places it
     was in. Strict refuses.
   - A Responses provider is still sent what a Responses caller added, now also
-    inside messages, tool calls and their parts. A raw `stream` field is
-    refused, where before it overrode how the answer was delivered.
+    inside messages, tool calls and their parts. A raw `stream` field that
+    contradicts the call no longer overrides how the answer is delivered. Best
+    effort leaves it out with `provider.<family>.raw_stream_omitted` on Chat
+    Completions and Messages. Strict and every other API refuse it.
   - An unknown field inside an `input_audio` part is an error.
 
 - **Breaking:** Reasoning, signatures and other state that a Chat Completions
@@ -94,8 +154,8 @@ This changelog tracks notable changes to the Tokedex Rust SDK. It follows
     and Gemini too.
   - image detail `original` on Chat hosts and xAI models not reviewed for it.
   - the `caller` of a replayed tool call or result, where it names a program,
-    except on OpenAI's and Azure's Responses APIs, which are now sent it. A
-    call the model made itself (`{"type": "direct"}`) is served anywhere.
+    under strict. OpenAI's and Azure's Responses APIs are now sent it. A call
+    the model made itself (`{"type": "direct"}`) is served anywhere.
   - `prompt`, `conversation`, `background`, audio output, reasoning `context`
     and `mode`, and unknown `include` values on xAI.
   - `previousResponseId`, `store: true` and reasoning controls the API lacks,
@@ -120,8 +180,8 @@ This changelog tracks notable changes to the Tokedex Rust SDK. It follows
   `extensions["openai.chat"]`, which is now refused. On a message, a content
   part, a tool call or a tool result, best effort leaves out a raw field the API
   has no place for and reports it (`unknown_field_omitted`), and strict refuses
-  it. A raw field that would replace one already in the body is refused, as are
-  a raw `model` and `stream`. A Group refuses raw tools, tool choices and
+  it. A raw field that would replace one already in the body is refused, as is a
+  raw `model`. A Group refuses raw tools, tool choices and
   response formats, which it admits by their canonical fields.
 
 - **Breaking:** A provider client used without the Router refuses a request

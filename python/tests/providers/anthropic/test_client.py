@@ -23,6 +23,7 @@ from typing import Any, cast
 
 import httpx2
 import pytest
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex.core import (
     CancelToken,
@@ -695,7 +696,8 @@ async def test_chat_cancellation_mid_flight_classifies_as_network_abort() -> Non
         aborter = asyncio.ensure_future(abort_when_inflight())
         with pytest.raises(NetworkError) as exc:
             await asyncio.wait_for(
-                provider.chat(user_request("claude-3-5-haiku-latest", "Hi"), request_ctx), timeout=3
+                provider.chat(user_request("claude-3-5-haiku-latest", "Hi"), request_ctx),
+                timeout=HANG_LIMIT_SECONDS,
             )
         await aborter
     assert exc.value.data.subkind == "Abort"

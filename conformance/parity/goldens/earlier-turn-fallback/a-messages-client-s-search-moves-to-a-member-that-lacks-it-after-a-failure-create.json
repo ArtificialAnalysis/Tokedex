@@ -1,0 +1,222 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "earlier-turn-fallback/a-messages-client-s-search-moves-to-a-member-that-lacks-it-after-a-failure-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "alibaba, bitdeer",
+          "x-tokedex-provider-order": "alibaba, bitdeer"
+        },
+        "body": {
+          "model": "qwen/qwen4-35b-a3b",
+          "max_tokens": 64,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Search."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "server_tool_use",
+                  "id": "srvtoolu_first",
+                  "name": "web_search",
+                  "input": {
+                    "query": "ready"
+                  }
+                },
+                {
+                  "type": "web_search_tool_result",
+                  "tool_use_id": "srvtoolu_first",
+                  "content": [
+                    {
+                      "type": "web_search_result",
+                      "url": "https://example.com",
+                      "title": "Example",
+                      "encrypted_content": "U0lHTkVEQllUSEVGSVJTVA==",
+                      "page_age": "1 day"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "Found it."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.anthropic.conversation_detail_omitted\",\"action\":\"omit\",\"path\":\"$.input\",\"relatedPaths\":[\"$.input[*]\"],\"feature\":\"conversation detail\",\"source\":\"input.conversation_detail\",\"target\":\"provider_default\",\"reason\":\"This model takes no such tool, so its earlier calls and results are sent as ordinary text.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "Qwen/Qwen4-35B-A3B",
+          "x-tokedex-provider": "bitdeer",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "qwen/qwen4-35b-a3b",
+          "content": [
+            {
+              "type": "text",
+              "text": "ready λ"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
+      "body": {
+        "model": "qwen4-35b-a3b",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Search."
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Web search (completed): {\"type\":\"search\",\"query\":\"ready\",\"urls\":[\"https://example.com\"]}"
+              },
+              {
+                "type": "text",
+                "text": "Found it."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Go on."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 64,
+        "output_config": {
+          "effort": "xhigh"
+        },
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api-inference.bitdeer.ai/v1/messages",
+      "body": {
+        "model": "Qwen/Qwen4-35B-A3B",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Search."
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Web search (completed): {\"type\":\"search\",\"query\":\"ready\",\"urls\":[\"https://example.com\"]}"
+              },
+              {
+                "type": "text",
+                "text": "Found it."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Go on."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 64,
+        "output_config": {
+          "effort": "xhigh"
+        },
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "ready λ",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "qwen/qwen4-35b-a3b",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "52bdcdc449ae7d513a4524a4d866e4123a1c98ef02a65e53ff6a079cbc7d9bb0"
+}

@@ -19,6 +19,7 @@ import { RETURNED_CALLER_FAMILY } from './returned-caller-cases.fixtures.js';
 import { SWITCHED_PROVIDER_FAMILY } from './switched-provider-cases.fixtures.js';
 import { SCHEMA_FAILURE_FAMILY } from './schema-failure-cases.fixtures.js';
 import { STREAMING_ADMISSION_FAMILY } from './streaming-admission-cases.fixtures.js';
+import { EARLIER_TURN_FALLBACK_FAMILY } from './earlier-turn-fallback-cases.fixtures.js';
 import { TOOL_NAME_FAMILY } from './tool-name-cases.fixtures.js';
 import { routingFamilies } from './routing-cases.fixtures.js';
 import { providerApis } from './canonical-cells.fixtures.js';
@@ -197,7 +198,7 @@ export async function buildCorpus(): Promise<Corpus> {
       if (typeof entry.checkGateway === 'function') referenceChecks.set(id, entry.checkGateway);
     }
   }
-  for (const family of [...DIFFERENTIAL_FAMILIES, ...routing, ...BATCH_DIFFERENTIAL_FAMILIES, ...NATIVE_INTERFACE_FAMILIES, ...ECHO_FAMILIES, ...BLOCK_ORDER_FAMILIES, ...IMAGE_DETAIL_FAMILIES, REPLAYED_CALLER_FAMILY, RETURNED_CALLER_FAMILY, SWITCHED_PROVIDER_FAMILY, SCHEMA_FAILURE_FAMILY, TOOL_NAME_FAMILY]) {
+  for (const family of [...DIFFERENTIAL_FAMILIES, ...routing, ...BATCH_DIFFERENTIAL_FAMILIES, ...NATIVE_INTERFACE_FAMILIES, ...ECHO_FAMILIES, ...BLOCK_ORDER_FAMILIES, ...IMAGE_DETAIL_FAMILIES, REPLAYED_CALLER_FAMILY, RETURNED_CALLER_FAMILY, SWITCHED_PROVIDER_FAMILY, EARLIER_TURN_FALLBACK_FAMILY, SCHEMA_FAILURE_FAMILY, TOOL_NAME_FAMILY]) {
     const built = family.build(data);
     const name = `differential-${family.family}`;
     authorities.set(name, built.authority);

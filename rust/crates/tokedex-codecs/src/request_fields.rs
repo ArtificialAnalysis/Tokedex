@@ -5,7 +5,8 @@
 //! beside the canonical ones, in the `extensions` of the API's own name: one on a setting is
 //! refused here, and one in the conversation is reported with its unknown fields.
 use crate::request_issues::{CHAT, GOOGLE, MESSAGES, RESPONSES};
-use serde_json::{Value, json};
+use serde_json::{Map, Value};
+use std::borrow::Cow;
 use tokedex_core::errors::RouterError;
 use tokedex_core::ir::{FidelityIssue, unsupported};
 
@@ -156,6 +157,7 @@ fn part_fields(kind: &str) -> Option<&'static [&'static str]> {
 /// Whether the API gets a field of this part of the request. `None` where the codec sends every
 /// field it is given or refuses the part whole.
 fn sends(dialect: &str, place: &str, kind: &str, field: &str) -> Option<bool> {
+    let is_search = matches!(kind, "web_search" | "web_search_preview");
     let lists: &[&[&str]] = match place {
         "request" => match dialect {
             CHAT => &[&REQUEST, &SAMPLING, &["logitBias", "user"]],
@@ -181,7 +183,11 @@ fn sends(dialect: &str, place: &str, kind: &str, field: &str) -> Option<bool> {
             "strict",
             "promptCacheBreakpoint",
         ]],
-        "tool" if kind == "web_search" && dialect == MESSAGES => &[&["userLocation"]],
+        // Where a function that takes one string stands in for it.
+        "tool" if kind == "custom" => {
+            &[&["name", "description", "format", "promptCacheBreakpoint"]]
+        }
+        "tool" if is_search && dialect == MESSAGES => &[&["userLocation"]],
         "item" if kind.ends_with("_call") || kind.ends_with("_call_output") => {
             &[item_fields(kind)?, &CALL]
         }
@@ -211,7 +217,7 @@ fn sends_raw(dialect: &str, place: &str, kind: &str, field: &str) -> bool {
         (RESPONSES, "control", "reasoning" | "text")
         | (RESPONSES, "item" | "part", _)
         | (MESSAGES, "control", "reasoning")
-        | (MESSAGES, "tool", "web_search") => true,
+        | (MESSAGES, "tool", "web_search" | "web_search_preview") => true,
         (MESSAGES, "tool", "function") => MESSAGES_TOOL_FIELDS.contains(&field),
         // Where the Messages decoder keeps it for an item with no breakpoint field.
         (MESSAGES, "item", _) => field == "cache_control",
@@ -258,17 +264,77 @@ fn refused_whole(dialect: &str, node: &Node<'_>) -> bool {
     }
 }
 
-/// Whether the value asks for what every provider does anyway.
-fn asks_nothing(field: &str, value: &Value) -> bool {
+/// Whether the value asks for nothing beyond what an API does without it, so one with no field for
+/// the setting loses nothing.
+pub(crate) fn asks_nothing(field: &str, value: &Value) -> bool {
+    let empty = || {
+        value.as_array().is_some_and(Vec::is_empty) || value.as_object().is_some_and(Map::is_empty)
+    };
     value.is_null()
         || match field {
-            "background" => value == false,
+            "background" | "store" => value == false,
+            "candidateCount" => value == 1,
+            "contextManagement" | "include" | "logitBias" => empty(),
+            "logprobs" => value["enabled"] == false,
+            "modalities" => value
+                .as_array()
+                .is_some_and(|modalities| modalities.iter().all(|modality| modality == "text")),
             "serviceTier" => value == "auto",
             "truncation" => value == "disabled",
-            "modalities" => value == &json!(["text"]),
-            "logprobs" => value["enabled"] == false,
             _ => false,
         }
+}
+
+const SETTINGS: [&str; 6] = [
+    "reasoning",
+    "text",
+    "promptCache",
+    "logprobs",
+    "streamOptions",
+    "providerOptions",
+];
+const OPTIONS: [&str; 3] = ["openai", "anthropic", "google"];
+
+/// Takes the null members out of the setting `name`, and the setting too if it held nothing else.
+fn settle(settings: &mut Map<String, Value>, name: &str) {
+    let Some(setting) = settings.get_mut(name).and_then(Value::as_object_mut) else {
+        return;
+    };
+    setting.retain(|_, value| !value.is_null());
+    if setting.is_empty() {
+        settings.remove(name);
+    }
+}
+
+/// The request without the settings it leaves to the provider, which no API needs a field for.
+/// Null leaves a setting to the provider, as leaving it out does.
+pub(crate) fn without_null_settings(request: &Value) -> Cow<'_, Value> {
+    let unset = |setting: &Value| {
+        setting
+            .as_object()
+            .is_some_and(|setting| setting.is_empty() || setting.values().any(Value::is_null))
+    };
+    let options = &request["providerOptions"];
+    if !SETTINGS.iter().any(|name| unset(&request[*name]))
+        && !OPTIONS.iter().any(|name| unset(&options[*name]))
+    {
+        return Cow::Borrowed(request);
+    }
+    let mut request = request.clone();
+    if let Some(fields) = request.as_object_mut() {
+        if let Some(options) = fields
+            .get_mut("providerOptions")
+            .and_then(Value::as_object_mut)
+        {
+            for name in OPTIONS {
+                settle(options, name);
+            }
+        }
+        for name in SETTINGS {
+            settle(fields, name);
+        }
+    }
+    Cow::Owned(request)
 }
 
 fn nodes<'a>(request: &'a Value) -> Vec<Node<'a>> {
@@ -353,6 +419,20 @@ pub(crate) fn unsent_field_issues(request: &Value, dialect: &str) -> Vec<Fidelit
     issues
 }
 
+/// Drops the refusal of a tool's unsent field where the whole tool is refused.
+pub(crate) fn drop_repeated(issues: &mut Vec<FidelityIssue>) {
+    let whole: Vec<String> = issues
+        .iter()
+        .filter(|issue| issue.path.starts_with("$.tools[") && issue.path.ends_with(']'))
+        .map(|issue| format!("{}.", issue.path))
+        .collect();
+    issues.retain(|issue| {
+        // Only an unsent field is named by itself.
+        !(issue.path.ends_with(&format!(".{}", issue.feature))
+            && whole.iter().any(|tool| issue.path.starts_with(tool)))
+    });
+}
+
 /// Refuse what a custom tool, or a call of one, loses when it is sent as a function.
 pub fn refuse_unsent_custom_fields(node: &Value, path: &str) -> Result<(), RouterError> {
     let own: &[&str] = match node["type"].as_str() {
@@ -367,6 +447,7 @@ pub fn refuse_unsent_custom_fields(node: &Value, path: &str) -> Result<(), Route
         .find(|(field, value)| {
             let field = field.as_str();
             !value.is_null()
+                && field != "extensions"
                 && !own.contains(&field)
                 && !PROVENANCE.contains(&field)
                 && (node["type"] == "custom" || !CALL.contains(&field))

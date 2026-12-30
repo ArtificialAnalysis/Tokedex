@@ -506,7 +506,7 @@ async fn responses_factory_refuses_foreign_options_before_dispatch_and_keeps_nat
     for provider_options in [
         json!({"openai":{"prediction":{"type":"content","content":"predicted"}}}),
         json!({"anthropic":{"container":"fixture-container"}}),
-        json!({"google":{}}),
+        json!({"google":{"cachedContent":"cachedContents/fixture"}}),
         json!({"other":{"openai":{"fixtureOption":true}}}),
     ] {
         let request=CanonicalResponseRequest::from_value(json!({"model":"public","input":"hello","providerOptions":provider_options,"fidelity":"best_effort"})).unwrap();

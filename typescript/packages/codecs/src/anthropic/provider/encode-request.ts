@@ -3,7 +3,8 @@ import { type AnthropicMessagesWire, withThinkingBudgetField } from '../messages
 import type { MessagesThinkingOrigin } from '../thinking-origin.js';
 import { analyzeAnthropicRequest } from './analyze-request.js';
 import { rewriteThinking, anthropicThinking } from './thinking.js';
-import { encodeHistory } from './request-content.js';
+import { encodeHistory, MESSAGES_PLACES } from './request-content.js';
+import { carriedConversation } from '../../shared/conversation-details.js';
 import { translatesAnthropicWebSearch, encodeTool } from './custom-tools.js';
 import {
   hasSyntheticStructuredOutput,
@@ -29,7 +30,7 @@ export function encodeAnthropicRequest(
   const report = analyzeAnthropicRequest(request, profile, context.fidelity.policy, messagesWire, origin);
   if (report.fidelity === 'unsupported') throw new FidelityError(report.issues);
   // Cleared by the analysis above, so no rewrite can refuse any more.
-  request = rewriteThinking(request, messagesWire).request;
+  request = carriedConversation(rewriteThinking(request, messagesWire).request, profile, context.fidelity.policy, MESSAGES_PLACES);
   const history = encodeHistory(request, origin);
   if (messagesWire?.webSearchClient === 'cli' && translatesAnthropicWebSearch(request, context.fidelity.policy)) {
     const text = 'x-anthropic-billing-header: cc_entrypoint=cli;';

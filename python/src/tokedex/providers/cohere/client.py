@@ -29,6 +29,7 @@ from tokedex.core.provider import Provider, RequestContext, define_provider
 from tokedex.providers.canonical import (
     CanonicalClient,
     PreparedRequest,
+    call_fidelity,
     http_error,
     invalid_response,
     read_response,
@@ -65,6 +66,8 @@ class CohereOptions:
     headers: Mapping[str, str] | None = None
     http_client: httpx2.AsyncClient | None = None
     keep_raw: bool = False
+    # The input kinds a model the catalogue does not review accepts.
+    input_modalities: list[str] | None = None
 
 
 def _environment_key() -> str:
@@ -102,7 +105,12 @@ class CohereClient(CanonicalClient):
         *,
         flat_chat: bool = False,
     ) -> Json:
-        return codec.analysis(request_dict(request), policy)
+        report = codec.analysis(request_dict(request), policy)
+        refused = self._analysis.input_issues(request_dict(request))
+        if not refused:
+            return report
+        issues = [issue.model_dump(by_alias=True, exclude_unset=True) for issue in refused]
+        return {**report, "issues": [*report["issues"], *issues], "decision": None}
 
     def _url(self, model: str, stream: bool) -> str:
         return self._base_url + "/v2/chat"
@@ -115,7 +123,9 @@ class CohereClient(CanonicalClient):
         stream: bool,
         flat_chat: bool,
     ) -> PreparedRequest:
-        prepared = request_dict(request)
+        if refused := self._analysis.input_issues(request_dict(request)):
+            raise FidelityError(refused, "request")
+        prepared = codec.carried(request_dict(request), call_fidelity(request, ctx))
         issues = [
             FidelityIssue.model_validate(issue)
             for issue in codec.analyze(prepared)
@@ -213,6 +223,7 @@ def cohere(
     headers: Mapping[str, str] | None = None,
     http_client: httpx2.AsyncClient | None = None,
     keep_raw: bool = False,
+    input_modalities: list[str] | None = None,
 ) -> Provider: ...
 
 
@@ -249,6 +260,7 @@ def cohere(options: CohereOptions | None = None, /, **kwargs: Any) -> Provider:
         headers=options.headers,
         keep_raw=options.keep_raw,
         authorize=options.authorize,
+        input_modalities=options.input_modalities,
     )
     return define_provider(
         name="cohere",

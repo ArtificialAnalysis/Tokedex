@@ -1,23 +1,25 @@
 import type { CompiledGroupOperation } from '@tokedex/provider-configuration';
-import { isPublicSearchUrl } from '@tokedex/codecs/internal/public-wire';
-import { builtInToolOfPart, geminiBuiltInTools, isGeminiServerToolItem, type GeminiBuiltInTool } from '@tokedex/codecs/google';
+import { withCitedPages, searchMessage } from '@tokedex/codecs/internal/conversation-details';
+import { GEMINI_BUILT_IN_TOOLS_EXTENSION, geminiBuiltInTools, type GeminiBuiltInTool } from '@tokedex/codecs/google';
 import { declaredToolFamily, toolDeclarations } from '../contracts/tool-families.js';
-import { messagesCacheBreakpoint, validAnthropicSearchOptions } from '@tokedex/codecs/anthropic';
+import { validAnthropicSearchOptions } from '@tokedex/codecs/anthropic';
 import { SIGNED_SEARCH_RECOVERY } from '../contracts/errors.js';
-import type { CanonicalResponseRequest, FidelityDegradation, InputItem, OutputContentPart, ToolDefinition } from '@tokedex/core/ir';
+import type { CanonicalResponseRequest, FidelityDegradation, InputItem, ToolDefinition } from '@tokedex/core/ir';
 import { CompiledGroupError, unsupportedRequestError } from '../groups/compiled-group-errors.js';
 import { sameJson, type CompiledPublicGroup } from '../groups/approved-groups.js';
 import { PROJECTION_DEGRADATIONS } from './request-admission-marks.js';
 import type { FidelityAdmission } from './fidelity-decisions.js';
 
-/**
- * Whether a request enables one of Gemini's built-in tools, or replays a Part
- * one returned. Both reach Google's side of that tool, so either needs it.
- */
+/** Whether a request hands the provider raw fields that enable tools of its own. No capability is asked of the Group for those, nor for what they return. */
+export function sendsRawTools(request: CanonicalResponseRequest): boolean {
+  const { [GEMINI_BUILT_IN_TOOLS_EXTENSION]: _builtIn, ...extensions } = request.extensions ?? {};
+  return [...Object.values(request.providerOptions?.other ?? {}), ...Object.values(extensions)].some((bag) => bag?.['tools'] !== undefined || bag?.['mcp_servers'] !== undefined)
+    || (request.providerOptions?.anthropic?.mcpServers ?? []).length > 0;
+}
+
+/** Whether a request enables one of Gemini's built-in tools. A Part that an earlier run left in the conversation needs none: Gemini reads it without the tool. */
 export function requestsGeminiBuiltIn(request: CanonicalResponseRequest, tool: GeminiBuiltInTool): boolean {
-  if (geminiBuiltInTools(request).has(tool)) return true;
-  return [request.input, request.instructions].some((items) => Array.isArray(items)
-    && items.some((item) => isGeminiServerToolItem(item) && builtInToolOfPart(item) === tool));
+  return geminiBuiltInTools(request).has(tool);
 }
 
 export const TOOL_PROJECTION_PATH = '$.tools';
@@ -89,34 +91,16 @@ export function admitsTranslatedSearch(group: CompiledPublicGroup, slice: Compil
       && loss.path === TOOL_PROJECTION_PATH && admittedDegradation(own, loss)) === true);
 }
 
-// A Messages caller's cache breakpoint on the search stays at the end of its text.
-function searchText(item: Extract<InputItem, { type: 'web_search_call' }>, text: string): string | readonly OutputContentPart[] {
-  const mark = messagesCacheBreakpoint(item.extensions?.['anthropic.messages']?.['cache_control'], '$.input');
-  return mark === undefined ? text : [{ type: 'output_text', text, annotations: [], promptCacheBreakpoint: mark }];
-}
-
 // A different provider cannot resume an opaque server tool invocation. Carry
 // only completed, visible actions and cited URLs as assistant history. Never
 // turn a past search into a tool declaration or another outbound request.
 export function visibleSearchHistory(item: InputItem): InputItem {
   if (item.type === 'web_search_call') {
     if (item.status !== 'completed' && item.status !== 'failed') throw unsupportedRequestError('Unfinished web search cannot be translated', 'web-search-unsupported');
-    const { type, query, queries, url, sources } = item.action;
-    const urls = Array.isArray(sources) ? sources.flatMap((source) =>
-      typeof source === 'object' && source !== null && 'url' in source && isPublicSearchUrl(source.url) ? [source.url] : []) : [];
-    const action = {
-      type: typeof type === 'string' ? type : undefined, query: typeof query === 'string' ? query : undefined,
-      queries: Array.isArray(queries) ? queries.filter((entry) => typeof entry === 'string') : undefined,
-      url: isPublicSearchUrl(url) ? url : undefined, urls,
-    };
-    return { type: 'message', role: 'assistant', assistantMessageId: item.assistantMessageId, content: searchText(item, `Web search (${item.status}): ${JSON.stringify(action)}`) };
+    return searchMessage(item);
   }
   if (item.type !== 'message' || item.role !== 'assistant' || typeof item.content === 'string') return item;
-  return { ...item, content: item.content.map((part) => {
-    if (part.type !== 'output_text') return part;
-    const urls = part.annotations.flatMap((entry) => entry.type === 'url_citation' && isPublicSearchUrl(entry.url) && !part.text.includes(entry.url) ? [entry.url] : []);
-    return { ...part, text: [part.text, ...new Set(urls)].join('\n'), annotations: part.annotations.filter((entry) => entry.type !== 'url_citation') };
-  }) };
+  return { ...item, content: item.content.map((part) => part.type === 'output_text' ? withCitedPages(part, (entry) => entry.type !== 'url_citation') : part) };
 }
 
 export function signedSearchRefusal(): CompiledGroupError {

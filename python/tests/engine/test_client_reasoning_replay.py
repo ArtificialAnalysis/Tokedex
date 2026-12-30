@@ -16,6 +16,7 @@ from tokedex.catalogue import (
     load_runtime,
     single_wire_operation,
 )
+from tokedex.core.errors import ProviderError
 from tokedex.core.ir import CanonicalResponseRequest, FidelityDecision, FidelityError
 from tokedex.engine import GatewayError
 from tokedex.engine.runtime import CallOptions
@@ -334,7 +335,7 @@ async def test_compiled_chat_replay_custody_and_text(
             authority=authority, credentials=credential, http_client=client
         ) as router:
             decisions: list[FidelityDecision] = []
-            if mismatch or carrier == "bom-top" or foreign and policy == "strict":
+            if mismatch or (foreign or carrier == "bom-top") and policy == "strict":
                 with pytest.raises(FidelityError) as caught:
                     await router.create(
                         request, CallOptions(fidelity=policy, on_fidelity_decision=decisions.append)
@@ -362,8 +363,9 @@ async def test_compiled_chat_replay_custody_and_text(
                     request, CallOptions(fidelity=policy, on_fidelity_decision=decisions.append)
                 )
                 assert len(decisions) == 1
-                assert decisions[0].fidelity == ("lossy_transform" if foreign else "native")
-                if foreign:
+                dropped = foreign or carrier == "bom-top"
+                assert decisions[0].fidelity == ("lossy_transform" if dropped else "native")
+                if dropped:
                     assert decisions[0].degradations[0].code == (
                         "provider.degradation.openai.foreign_reasoning_state_dropped"
                     )
@@ -511,23 +513,75 @@ async def test_native_xai_reference_identity_precedes_public_state_kind(
     assert "providerState" not in json.dumps(sent)
 
 
-@pytest.mark.parametrize("policy", ["strict", "best_effort"])
+@pytest.mark.parametrize("dialect", ["openai.chat-completions", "anthropic.messages"])
+async def test_best_effort_leaves_out_reasoning_the_target_cannot_take_back(dialect: str) -> None:
+    group = next(
+        group
+        for group in load_runtime()["compiled"]["deploymentGroups"]
+        if group["enabled"]
+        and group["clientDialectId"] == "openai.responses"
+        and [wire["providerDialectId"] for wire in group["operations"]] == [dialect]
+        and len(group["deploymentIds"]) == 1
+        and any(
+            rule["degradationId"] == "drop-foreign-reasoning-replay"
+            for rule in single_wire_operation(group)["fidelityAdmission"]["degradationDecisions"]
+        )
+    )
+    reasoning: Json = {"type": "reasoning", "id": "rs_fixture", "content": [], "summary": []}
+    sealed = {**reasoning, "assistantMessageId": "one", "encryptedContent": "opaque-fixture"}
+    summary = {"type": "summary_text", "text": "summary-fixture"}
+    summarized = {**reasoning, "assistantMessageId": "two", "summary": [summary]}
+    sent: list[str] = []
+    decisions: list[FidelityDecision] = []
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request.content.decode())
+        return httpx2.Response(400, json={"error": {"message": "stop"}})
+
+    def credential(name: str) -> str | None:
+        return None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key"
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
+        async with ManagedEngine(credentials=credential, http_client=client) as router:
+            for item in (sealed, summarized):
+                request: Json = {
+                    "model": group["publicModelId"],
+                    "input": [{"type": "message", "role": "user", "content": "Continue."}, item],
+                }
+                with pytest.raises(ProviderError):
+                    await router.create(
+                        request,
+                        CallOptions(fidelity="best_effort", on_fidelity_decision=decisions.append),
+                    )
+    assert len(sent) == 2 and "Continue." in sent[0] and "Continue." in sent[1]
+    assert "opaque-fixture" not in sent[0] and "summary-fixture" not in sent[1]
+    assert [[(loss.path, loss.action) for loss in told.degradations] for told in decisions] == [
+        [("$.input", "omit")]
+    ] * 2
+
+
+REFUSED_REPLAYS = [
+    "filtered-forward",
+    "filtered-reverse",
+    "metadata-forward",
+    "metadata-reverse",
+    "input-string",
+    "input-message-array",
+    "instruction-array",
+    "independent-obfuscation",
+    "independent-combined",
+    "messages-input-string",
+    "messages-instruction-array",
+    "background",
+]
+# Best effort leaves these items out and serves the turn.
+LEFT_OUT_REPLAYS = {"filtered-forward", "filtered-reverse", "messages-input-string"}
+
+
 @pytest.mark.parametrize(
-    "case",
-    [
-        "filtered-forward",
-        "filtered-reverse",
-        "metadata-forward",
-        "metadata-reverse",
-        "input-string",
-        "input-message-array",
-        "instruction-array",
-        "independent-obfuscation",
-        "independent-combined",
-        "messages-input-string",
-        "messages-instruction-array",
-        "background",
-    ],
+    ("policy", "case"),
+    [("strict", case) for case in REFUSED_REPLAYS]
+    + [("best_effort", case) for case in REFUSED_REPLAYS if case not in LEFT_OUT_REPLAYS],
 )
 async def test_compiled_replay_diagnostics_follow_projection_fields_and_analysis_phases(
     policy: Literal["strict", "best_effort"], case: str
@@ -677,7 +731,7 @@ async def test_compiled_replay_diagnostics_follow_projection_fields_and_analysis
         async with ManagedEngine(credentials=credential, http_client=client) as router:
             # Strict keeps the foreign item a filtered case puts first or last, so
             # the Group refuses the capability it lacks before the codec runs.
-            kept = case.startswith("filtered") and policy == "strict"
+            kept = case.startswith("filtered")
             with pytest.raises(
                 GatewayError if metadata or case == "background" or kept else FidelityError
             ) as caught:

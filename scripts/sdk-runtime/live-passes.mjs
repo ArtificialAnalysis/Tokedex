@@ -69,9 +69,14 @@ export function runPasses(jobs, { run, dispatch = (job) => job.cell, concurrency
     const refused = await refusal;
     if (refused !== undefined) return { ...record, retryNote: `not retried at the end of the run: ${refused}` };
     closing ??= after(limits.finishWithinMs).then(() => pass.abort(new Error('the retry pass closed')));
-    const again = await Promise.race([closed, inTurn(job, (due) => pass.signal.aborted ? undefined : run(due, { retry: true, signal: pass.signal }))]);
-    if (again === undefined) return { ...record, retryNote: 'the retry pass at the end of the run closed before this test finished' };
-    if (again.disposition !== 'passed') return { ...record, retryNote: `retried at the end of the run: ${describeOutcome(again)}` };
+    // A cancelled native consumer may never return an output. Snapshot
+    // the last transport events without waiting for it or changing the result.
+    let pending;
+    const options = { retry: true, signal: pass.signal, onPending: (snapshot) => { pending = snapshot; } };
+    const again = await Promise.race([closed, inTurn(job, (due) => pass.signal.aborted ? undefined : run(due, options))]);
+    if (again === undefined) return { ...record, ...(pending && { retryAttempts: [{ transport: pending() }] }),
+      retryNote: 'the retry pass at the end of the run closed before this test finished' };
+    if (again.disposition !== 'passed') return { ...record, retryAttempts: again.attempts, retryNote: `retried at the end of the run: ${describeOutcome(again)}` };
     return { ...again, attempts: [...record.attempts, ...again.attempts], outage: describeOutcome(record) };
   };
   return new Map(jobs.map((job) => {

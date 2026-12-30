@@ -409,7 +409,12 @@ export type GeminiPart =
   | { readonly inlineData: { readonly mimeType: string; readonly data: string }; readonly videoMetadata?: GeminiVideoMetadata; readonly mediaResolution?: GeminiPartMediaResolution }
   | { readonly fileData: { readonly fileUri: string; readonly mimeType?: string }; readonly videoMetadata?: GeminiVideoMetadata; readonly mediaResolution?: GeminiPartMediaResolution }
   | { readonly functionCall: { readonly id?: string; readonly name: string; readonly args?: Schema }; readonly thoughtSignature?: string }
-  | { readonly functionResponse: { readonly id?: string; readonly name: string; readonly response: Schema } };
+  | { readonly functionResponse: { readonly id?: string; readonly name: string; readonly response: Schema } }
+  // What a tool that Gemini runs itself adds to an answer. The caller sends each back as it came.
+  | { readonly executableCode: { readonly id?: string; readonly language: string; readonly code: string }; readonly thoughtSignature?: string }
+  | { readonly codeExecutionResult: { readonly id?: string; readonly outcome: string; readonly output?: string }; readonly thoughtSignature?: string }
+  | { readonly toolCall: { readonly id?: string; readonly toolType: string; readonly args?: Schema }; readonly thoughtSignature?: string }
+  | { readonly toolResponse: { readonly id?: string; readonly toolType: string; readonly response?: Schema }; readonly thoughtSignature?: string };
 
 interface GeminiVideoMetadata { readonly fps?: number; readonly startOffset?: string; readonly endOffset?: string }
 type GeminiMediaResolution = 'MEDIA_RESOLUTION_UNSPECIFIED' | 'MEDIA_RESOLUTION_LOW' | 'MEDIA_RESOLUTION_MEDIUM' | 'MEDIA_RESOLUTION_HIGH' | 'MEDIA_RESOLUTION_ULTRA_HIGH';

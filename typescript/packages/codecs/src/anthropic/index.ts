@@ -48,6 +48,7 @@ export {
   compiledAnthropicOpenAiReasoning,
   withCompiledAnthropicDefaultEffort,
   withCompiledAnthropicReasoning,
+  withoutCompiledAnthropicCallSignatures,
 } from './native/reasoning.js';
 export {
   assertCompiledAnthropicRequestAdmission,
@@ -89,6 +90,5 @@ export {
 } from './provider/stream-decoder.js';
 export { effectiveAnthropicThinking } from './provider/thinking.js';
 export { validAnthropicSearchOptions } from './web-search.js';
-export { cacheControl as messagesCacheBreakpoint } from './native/cache-control.js';
 export { readAnthropicFallbackMessageObservation, readAnthropicFallbackStreamObservation, type AnthropicFallbackObservation } from './fallback-observation.js';
 export { CheckedAnthropicNativeProjection } from './fallback-projection.js';

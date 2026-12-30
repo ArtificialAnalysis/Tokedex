@@ -11,13 +11,14 @@ import type { CompiledGroupOperation } from '@tokedex/provider-configuration';
 export const ADMITTED_DEGRADATIONS = new WeakMap<object, readonly FidelityDegradation[]>();
 
 // What a Group request's first admitted attempt lost. A retry or fallback goes
-// only to a member that loses the same.
-export const REQUEST_DEGRADATION_SET = new WeakMap<object, string>();
+// only to a member that loses nothing else.
+export const REQUEST_DEGRADATION_SET = new WeakMap<object, ReadonlySet<string>>();
 
 // Hints one API carries and another has no field for: losing one never keeps a fallback away.
 const HINT_LOSSES: ReadonlySet<string> = new Set([
   'cache_control_omitted',
   'context_management_noop',
+  'conversation_detail_omitted',
   'image_detail_omitted',
   'message_name_omitted',
   'metadata_omitted',
@@ -32,17 +33,29 @@ const HINT_LOSSES: ReadonlySet<string> = new Set([
   'unknown_field_omitted',
 ]);
 
+// How part of a conversation reaches a member that has no place for it: an earlier search or tool call as text, a later
+// instruction in the user's turn. The words still arrive, so that never keeps a fallback away. At `$.tools` the same
+// codes are about a tool this turn asks for. Reasoning isn't here: while a member that can read it is only busy, the
+// turn waits for that member.
+const CONVERSATION_LOSSES: ReadonlySet<string> = new Set([
+  'custom_tool_as_string_function',
+  'hosted_web_search_translated',
+  'non_leading_instruction_hoisted',
+  'tool_namespace_flattened',
+]);
+const CONVERSATION_PATH = /^\$\.(?:input|instructions)(?:$|\[)/u;
+
 // Each API has its own code for one loss, so only the code's last segment is
 // compared. A setting left out and one sent but ignored are the same loss: the
 // host runs at its own default.
-export function degradationSetKey(degradations: readonly FidelityDegradation[]): string {
+export function degradationSet(degradations: readonly FidelityDegradation[]): ReadonlySet<string> {
   const losses = new Set<string>();
   for (const { code, path, action } of degradations) {
     const name = code.slice(code.lastIndexOf('.') + 1);
-    if (HINT_LOSSES.has(name)) continue;
+    if (HINT_LOSSES.has(name) || (CONVERSATION_LOSSES.has(name) && CONVERSATION_PATH.test(path))) continue;
     losses.add(`${path}\0${action === 'provider_default' || action === 'forward_unhonoured' ? 'unhonoured' : name}`);
   }
-  return [...losses].sort().join('\n');
+  return losses;
 }
 
 export function candidateDegradations(request: CanonicalResponseRequest, degradations: readonly FidelityDegradation[]): readonly FidelityDegradation[] {

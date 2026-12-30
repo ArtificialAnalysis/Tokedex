@@ -107,7 +107,8 @@
                         "id": "chatcmpl-tool-8732a0627db87e22",
                         "type": "function",
                         "function": {
-                          "name": "lookup"
+                          "name": "lookup",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -181,7 +182,8 @@
                         "id": "chatcmpl-tool-81e48db2647ea7f3",
                         "type": "function",
                         "function": {
-                          "name": "lookup"
+                          "name": "lookup",
+                          "arguments": ""
                         }
                       }
                     ]
@@ -373,6 +375,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "lookup"
                   },
                   "id": "chatcmpl-tool-8732a0627db87e22",
@@ -441,6 +444,7 @@
               "tool_calls": [
                 {
                   "function": {
+                    "arguments": "",
                     "name": "lookup"
                   },
                   "id": "chatcmpl-tool-81e48db2647ea7f3",

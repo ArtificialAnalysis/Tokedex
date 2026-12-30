@@ -1,6 +1,8 @@
 // What a provider's reply looked like, for warnings and failure reports.
 // The warning goes into logs and the live report. Only emit known labels and
 // counts, never provider-supplied names, free text, tool data or opaque state.
+import { openAiCompatibleHost } from '@tokedex/openai-compatible';
+
 const finishes = new Set([
   'stop', 'length', 'tool_calls', 'function_call', 'content_filter', 'error',
   'completed', 'incomplete', 'max_output_tokens',
@@ -76,11 +78,13 @@ function responses(frames, streamed) {
 function messages(frames, streamed) {
   const message = streamed ? frames.find((frame) => frame?.type === 'message_start')?.message : frames[0];
   const delta = frames.findLast((frame) => frame?.type === 'message_delta');
+  // Initial streamed output is provisional. Only report a final subtotal.
+  const output = streamed ? delta?.usage : message?.usage;
   const blocks = streamed ? frames.filter((frame) => frame?.type === 'content_block_start').map((frame) => frame.content_block) : items(message?.content);
   const types = new Set(blocks.map((block) => ['text', 'thinking', 'redacted_thinking', 'tool_use'].includes(block?.type) ? block.type : 'other'));
   return {
     reason: finish(delta?.delta?.stop_reason ?? message?.stop_reason),
-    counts: tokens(delta?.usage?.input_tokens ?? message?.usage?.input_tokens, streamed ? delta?.usage?.output_tokens : message?.usage?.output_tokens),
+    counts: tokens(delta?.usage?.input_tokens ?? message?.usage?.input_tokens, output?.output_tokens, undefined, output?.output_tokens_details?.thinking_tokens),
     shape: `content:${[...types].join('+') || 'empty'}`,
   };
 }
@@ -112,9 +116,14 @@ const readers = {
 };
 
 /** Whether a complete upstream reply stopped at its output limit or its context window, not where the model ended it. */
-export function cutOffAtLimit(dialect, reply) {
+export function cutOffAtLimit(dialect, reply, providerId) {
   const streamed = Array.isArray(reply);
-  return ['length', 'max_tokens', 'model_context_window_exceeded', 'incomplete/max_output_tokens', 'MAX_TOKENS']
+  if (dialect === 'openai.chat-completions') {
+    const frames = streamed ? reply : [reply];
+    const reason = frames.find((frame) => frame?.choices?.[0]?.finish_reason != null)?.choices[0].finish_reason;
+    return reason === 'length' || openAiCompatibleHost(providerId)?.nativeFinishReasons?.[reason] === 'length';
+  }
+  return ['max_tokens', 'model_context_window_exceeded', 'incomplete/max_output_tokens', 'MAX_TOKENS']
     .includes(readers[dialect](streamed ? reply : [reply], streamed).reason);
 }
 
@@ -153,10 +162,10 @@ export function blockTypes(dialect, frames, streamed) {
   return types.length > MAX_BLOCKS ? [...types.slice(0, MAX_BLOCKS), `${types.length - MAX_BLOCKS} more`] : types;
 }
 
-/** A single line about an already verified, complete upstream reply. */
-export function noVisibleTextWarning(dialect, reply, textLength) {
+/** Safe details of a complete upstream reply after checking the dispatch and caller's result. */
+export function replySummary(dialect, reply, limit, text) {
   const streamed = Array.isArray(reply);
   const { reason, counts, shape } = readers[dialect](streamed ? reply : [reply], streamed);
-  const text = textLength === 0 ? 'empty' : `whitespace(${textLength})`;
-  return `the provider supplied no visible text (finish=${reason} ${counts} text=${text} shape=${shape})`;
+  const visible = text.trim() ? 'present' : text.length === 0 ? 'empty' : `whitespace(${text.length})`;
+  return `(finish=${reason} limit=${count(limit)} ${counts} text=${visible} shape=${shape})`;
 }

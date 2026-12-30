@@ -22,11 +22,11 @@ test('every Chat wire discloses the exact encrypted reasoning include', () => {
   }
 });
 
-test('other and mixed includes remain unsupported, while absent include has no disclosure', () => {
-  for (const include of [[], ['reasoning.encrypted_content', 'reasoning.encrypted_content'], ['unknown'], ['message.output_text.logprobs'], ['reasoning.encrypted_content', 'message.output_text.logprobs']]) {
+test('other and mixed includes remain unsupported, while an absent or empty include has no disclosure', () => {
+  for (const include of [['reasoning.encrypted_content', 'reasoning.encrypted_content'], ['unknown'], ['message.output_text.logprobs'], ['reasoning.encrypted_content', 'message.output_text.logprobs']]) {
     const other = analyzeOpenAiChatRequest({ ...REQUEST, include }, undefined, 'strict');
     assert.equal(other.fidelity, 'unsupported');
     assert.deepEqual(other.issues.map(({ path }) => path), ['$.include']);
   }
-  assert.deepEqual(analyzeOpenAiChatRequest({ model: REQUEST.model, input: REQUEST.input }).issues, []);
+  for (const none of [{}, { include: [] }]) assert.deepEqual(analyzeOpenAiChatRequest({ model: REQUEST.model, input: REQUEST.input, ...none }).issues, []);
 });

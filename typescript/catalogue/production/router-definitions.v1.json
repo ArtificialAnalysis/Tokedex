@@ -7,6 +7,10 @@
     "aa-release:glm-5-3": "z-ai/glm-5.3",
     "aa-release:kimi-k3-1-pro": "moonshotai/kimi-k3.1-pro"
   },
+  "heldProviders": [
+    {"modelId": "aa-release:nemotron-3-5-super-vl", "providerId": "baseten", "reason": "Baseten switches reasoning on for high. Its depth and budget have not been matched to the measured variant."},
+    {"modelId": "aa-release:inkling-2-small", "providerId": "nebius", "reason": "The global endpoint reasons by default. Its default has not been matched to the public xhigh measurement."}
+  ],
   "heldModels": [
     { "modelId": "aa-release:claude-4-5-haiku", "reason": "Router membership derived before its own-cell recordings; recording follows." },
     { "modelId": "aa-release:claude-fable-5-1", "reason": "Router membership derived before its own-cell recordings; recording follows." },

@@ -126,7 +126,8 @@ function servesHandoff(authority, cell) {
  *   formats, so the loop crosses the translation too.
  * - `handoff`, one per Messages Group several Messages hosts serve on one
  *   continuation domain: turn n is pinned to the n-th host, so each host
- *   receives the earlier hosts' signed thinking and tool calls. A host whose
+ *   receives the earlier hosts' tool calls, and their signed thinking where
+ *   its bindings admit it (else the report names the loss). A host whose
  *   bindings refuse the handoff's reasoning request is not a hop.
  */
 export function agenticCells(authority, cells) {
@@ -455,7 +456,10 @@ export async function qualificationAuthority({ allResponsesControls = false, cat
         responsesAlias: responsesAlias ?? alias,
         behaviorBindings: behaviorSelections,
         limits: deployment.limits,
-        ...(deployment.native?.messagesWire?.thinkingBlock === 'accepted' ? { thinkingBudget: deployment.native.messagesWire.thinkingBudget ?? 'accepted' } : {}),
+        ...(deployment.native?.messagesWire?.thinkingBlock === 'accepted' ? {
+          thinkingBudget: deployment.native.messagesWire.thinkingBudget ?? 'accepted',
+          minimumThinkingBudgetWithoutEffort: deployment.native.messagesWire.minimumThinkingBudgetWithoutEffort,
+        } : {}),
       });
     }
   }

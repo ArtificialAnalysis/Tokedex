@@ -44,29 +44,160 @@
         }
       },
       "response": {
-        "status": 422,
+        "status": 200,
         "headers": {
-          "content-type": "application/json"
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.conversation_detail_omitted\",\"path\":\"$.input\",\"feature\":\"conversation detail\",\"action\":\"omit\",\"source\":\"input.conversation_detail\",\"target\":\"provider_default\",\"reason\":\"Chat Completions has no field for this part of the conversation, so it is left out. Any text in it is sent as ordinary text, except reasoning.\",\"providerProfileId\":\"deepinfra:openai-chat\",\"relatedPaths\":[\"$.input[*].content[*]\"]}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"deepinfra:openai-chat\"}",
+          "x-tokedex-model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "x-tokedex-provider": "deepinfra",
+          "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
-          "error": {
-            "code": "unsupported",
-            "message": "request cannot be represented by this deployment without losing required state: $.input[1].content[0]",
-            "type": "invalid_request_error"
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1,
+          "model": "fixture-chat",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "deepinfra:openai-chat",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.openai.conversation_detail_omitted",
+                "path": "$.input",
+                "feature": "conversation detail",
+                "action": "omit",
+                "source": "input.conversation_detail",
+                "target": "provider_default",
+                "reason": "Chat Completions has no field for this part of the conversation, so it is left out. Any text in it is sent as ordinary text, except reasoning.",
+                "providerProfileId": "deepinfra:openai-chat",
+                "relatedPaths": [
+                  "$.input[*].content[*]"
+                ]
+              }
+            ]
           }
         }
       }
     }
   ],
-  "upstream": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
+      "body": {
+        "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          },
+          {
+            "role": "assistant",
+            "content": "yes\nhttps://example.test"
+          },
+          {
+            "role": "user",
+            "content": "Again"
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
   "outcome": {
-    "accepted": false,
-    "status": 422,
-    "error": {
-      "code": "unsupported",
-      "message": "request cannot be represented by this deployment without losing required state: $.input[1].content[0]",
-      "type": "invalid_request_error"
+    "accepted": true,
+    "result": {
+      "created_at": 1,
+      "id": "$identity-0",
+      "model": "fixture-chat",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [
+          {
+            "action": "omit",
+            "code": "provider.degradation.openai.conversation_detail_omitted",
+            "feature": "conversation detail",
+            "path": "$.input",
+            "providerProfileId": "deepinfra:openai-chat",
+            "reason": "Chat Completions has no field for this part of the conversation, so it is left out. Any text in it is sent as ordinary text, except reasoning.",
+            "relatedPaths": [
+              "$.input[*].content[*]"
+            ],
+            "source": "input.conversation_detail",
+            "target": "provider_default"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "policy": "best_effort",
+        "providerProfileId": "deepinfra:openai-chat"
+      }
     }
   },
-  "caseDigest": "97f9fdcef9f5d3b5fd5f761a050a20cdd70e314ed84f0b7c689bdf67bb122dd4"
+  "caseDigest": "5c52d837c0ee76b3bc6bdb52abb3ec717c6a0a98865f7f52d7e2049479642526"
 }

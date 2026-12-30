@@ -204,6 +204,16 @@ function limitations({ capabilities, domains }, group, d, body, sent, headers, f
 
   const effort = requestEffort(body);
   const efforts = values('reasoning.effort');
+  // Messages and Responses can request a budget or adaptive thinking.
+  // An effort on its own does not request either control.
+  const budget = body.thinking?.type === 'enabled' ? body.thinking.budget_tokens : body.reasoning?.budget_tokens;
+  const adaptive = body.thinking?.type === 'adaptive' || body.reasoning?.mode === 'adaptive';
+  if (
+    messages && Number.isInteger(budget) &&
+    ((!effort && budget < wire?.minimumThinkingBudgetWithoutEffort) ||
+      (wire?.thinkingBudget === 'ignored' && !can('forward-unhonoured-thinking-budget')))
+  )
+    blocked('thinking budget', /\$\.reasoning\.budgetTokens\b/);
   // Leading instructions are part of the initial prompt in every API.
   // Only conversation state or tools can put this request outside the
   // reviewed default. Inspect the caller's input before translation.
@@ -232,6 +242,7 @@ function limitations({ capabilities, domains }, group, d, body, sent, headers, f
   if (
     effort &&
     (unverifiedOff ||
+      (messages && effort === wire?.refusedEffortWithThinking && (adaptive || Number.isInteger(budget))) ||
       (!efforts.includes(effort) && !unbound) ||
       (strict && effort !== 'none' && approval('approximate-reasoning-effort-manual-budget')))
   )

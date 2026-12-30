@@ -1901,6 +1901,44 @@
         }
       },
       "status": 200
+    },
+    "zai-org/GLM-5.4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Noted — the project codename is violet-731. I'll keep that in mind for the rest of our conversation. What would you like to discuss?",
+              "name": null,
+              "reasoning_content": "The user has provided some context for later in the conversation: a project codename \"violet-731\". They're asking me to acknowledge this briefly.\n\nThis is a simple request. The user just wants me to note this context for later use in the conversation. There's nothing problematic here - it's just a project codename, likely for their work context. They want me to remember it and acknowledge briefly.\n\nThe appropriate response is a brief acknowledgment. No need for lengthy response, no need to question it, no need for headers or lists. Just a short confirmation that I've noted the codename.\n\nFormat considerations: This should be very brief - one or two sentences at most. The user explicitly said \"Acknowledge briefly.\" So I should honor that request. No markdown needed, no headers, nothing elaborate.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_80f22e77278dc848",
+        "model": "zai-org/GLM-5.4",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

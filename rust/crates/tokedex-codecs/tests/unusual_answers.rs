@@ -434,15 +434,50 @@ fn answers() -> Vec<(&'static str, Value, Vec<Value>, Vec<&'static str>)> {
 }
 
 #[test]
-fn a_code_run_nobody_can_ask_for_is_refused_not_dropped() {
-    for part in [
-        json!({"executableCode":{"language":"PYTHON","code":"print(1)"}}),
-        json!({"codeExecutionResult":{"outcome":"OUTCOME_OK","output":"1"}}),
+fn a_part_of_geminis_own_tools_is_kept_whole_and_a_malformed_one_is_refused() {
+    let wire = |part: &Value| {
+        json!({"modelVersion":MODEL,"responseId":"native","candidates":[{"index":0,
+            "finishReason":"STOP","content":{"role":"model","parts":[part,{"text":"Hi."}]}}]})
+    };
+    for (kind, part) in [
+        (
+            "executableCode",
+            json!({"executableCode":{"language":"PYTHON","code":"print(1)","id":"code_1"},"thoughtSignature":"c2ln"}),
+        ),
+        (
+            "codeExecutionResult",
+            json!({"codeExecutionResult":{"outcome":"OUTCOME_OK","output":""}}),
+        ),
+        (
+            "toolCall",
+            json!({"toolCall":{"toolType":"URL_CONTEXT","id":"tool_1","args":{"urls":["https://example.com"]}}}),
+        ),
+        (
+            "toolResponse",
+            json!({"toolResponse":{"toolType":"SOMETHING_NEW","id":"tool_1","response":{}}}),
+        ),
     ] {
-        let wire = json!({"modelVersion":MODEL,"responseId":"native","candidates":[{"index":0,
-            "finishReason":"STOP","content":{"role":"model","parts":[part,{"text":"Hi."}]}}]});
-        assert!(whole(GEMINI, &wire).is_err(), "{part}");
-        assert!(streamed(GEMINI, &[wire]).is_err(), "{part}");
+        let wire = wire(&part);
+        for response in [
+            whole(GEMINI, &wire).unwrap(),
+            streamed(GEMINI, std::slice::from_ref(&wire)).unwrap().1,
+        ] {
+            let item = &response["output"][0];
+            assert_eq!(item["type"], "opaque", "{item}");
+            assert_eq!(item["dialect"], "google.gemini");
+            assert_eq!(item["nativeType"], kind);
+            assert_eq!(item["data"], part);
+            assert_eq!(response["output"][1]["content"][0]["text"], "Hi.");
+        }
+    }
+    for part in [
+        json!({"executableCode":{"code":"print(1)"}}),
+        json!({"codeExecutionResult":{"outcome":""}}),
+        json!({"toolCall":{"toolType":"URL_CONTEXT","args":"https://example.com"}}),
+        json!({"toolResponse":{"toolType":"URL_CONTEXT"},"text":"Hi."}),
+    ] {
+        assert!(whole(GEMINI, &wire(&part)).is_err(), "{part}");
+        assert!(streamed(GEMINI, &[wire(&part)]).is_err(), "{part}");
     }
 }
 

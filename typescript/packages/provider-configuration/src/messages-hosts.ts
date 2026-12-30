@@ -190,6 +190,7 @@ const HOST_ROWS = Object.freeze([
   }),
   // Novita documents an Anthropic-compatible Messages API under /anthropic, with
   // its key as a bearer token (https://novita.ai/docs/guides/llm-anthropic-compatibility).
+  // Its message_start omits both stop fields (probed 2026-12-29).
   Object.freeze({
     implementationId: 'novita.messages',
     providerId: 'novita',
@@ -201,6 +202,7 @@ const HOST_ROWS = Object.freeze([
     authProfileId: 'novita.bearer',
     continuationDomainId: 'zai.messages.conversation',
     reportsUnhonouredControls: true,
+    streamsMessageStartWithoutStopFields: true,
   }),
   // Crusoe's managed inference answers /v1/messages beside its Chat route, on the
   // same host and bearer key. Its docs don't list the route, so a model joins

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "parity-case.v1",
   "id": "empty-reasoning-replay/recorded-second-turn-create",
-  "source": "a replayed reasoning item whose only summary is empty reaches a Chat host as nothing, and a summary that says something does not > recorded second turn create",
+  "source": "a replayed reasoning item whose only summary is empty reaches a Chat host as nothing, and one that says something is left out and reported > recorded second turn create",
   "authority": "differential-empty-reasoning-replay",
   "credentials": {
     "DASHSCOPE_API_KEY": "obvious-offline-fixture-key"

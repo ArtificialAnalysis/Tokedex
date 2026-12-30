@@ -7,6 +7,7 @@
   "credentials": {
     "AGNES_API_KEY": "obvious-offline-fixture-key",
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
     "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
     "MINIMAX_API_KEY": "obvious-offline-fixture-key",
     "NOVITA_API_KEY": "obvious-offline-fixture-key",

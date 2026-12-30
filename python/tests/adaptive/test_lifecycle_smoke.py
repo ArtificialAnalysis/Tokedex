@@ -8,6 +8,7 @@ from typing import Any, cast
 
 import pytest
 from pydantic import SecretStr
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex.adaptive.config import ADAPTIVE_CONFIG_NAMES, load_config
 from tokedex.adaptive.lifecycle import (
@@ -911,7 +912,7 @@ async def test_client_cancellation_does_not_interrupt_canonical_result_fence() -
             ),
         )
     )
-    await asyncio.wait_for(started.wait(), timeout=1.0)
+    await asyncio.wait_for(started.wait(), timeout=HANG_LIMIT_SECONDS)
     task.cancel()
     await asyncio.sleep(0)
     release.set()

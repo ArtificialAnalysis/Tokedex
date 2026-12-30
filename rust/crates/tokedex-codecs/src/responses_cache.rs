@@ -1,8 +1,10 @@
 //! The native Responses cache carrier exists only under a compiled operation grant.
 use crate::canonical::unsupported;
 use serde_json::{Value, json};
+use std::borrow::Cow;
 use tokedex_catalogue::Catalogue;
 use tokedex_core::errors::RouterError;
+use tokedex_core::ir::FidelityPolicy;
 const CONTRACT: &str = "behavior.openai.responses.explicit-cache-breakpoints.v1";
 const RAW_KEYS: [&str; 4] = [
     "prompt_cache_breakpoint",
@@ -121,15 +123,11 @@ fn part(
     value: &Value,
     path: &str,
     placement: &str,
-    policy: Option<&Value>,
+    policy: &Value,
     count: &mut u64,
 ) -> Result<(), RouterError> {
     extensions(value, path)?;
     let Some(marker) = value.get("promptCacheBreakpoint") else {
-        return Ok(());
-    };
-    let Some(policy) = policy else {
-        // A public codec has no native carrier; profile fidelity owns its omission.
         return Ok(());
     };
     let fields = marker.as_object().ok_or_else(|| {
@@ -176,7 +174,7 @@ fn part(
     *count += 1;
     Ok(())
 }
-pub fn validate(request: &Value, policy: Option<&Value>) -> Result<(), RouterError> {
+fn validate(request: &Value, policy: &Value) -> Result<(), RouterError> {
     extensions(request, "$")?;
     tools(&request["tools"], "$.tools", 0)?;
     let mut count = 0;
@@ -216,21 +214,15 @@ pub fn validate(request: &Value, policy: Option<&Value>) -> Result<(), RouterErr
             )?;
         }
     }
-    if let Some(policy) = policy
-        && count > policy["maxBreakpoints"].as_u64().unwrap_or(0)
-    {
+    if count > policy["maxBreakpoints"].as_u64().unwrap_or(0) {
         return Err(unsupported(
             "$.input",
             "too many Responses cache breakpoints",
         ));
     }
     let cache = &request["promptCache"];
-    let controls = cache
-        .as_object()
-        .is_some_and(|values| values.contains_key("mode") || values.contains_key("ttl"));
-    if (count > 0 || controls)
-        && policy
-            .is_none_or(|policy| cache["mode"] != policy["mode"] || cache["ttl"] != policy["ttl"])
+    let controls = !cache["mode"].is_null() || !cache["ttl"].is_null();
+    if (count > 0 || controls) && (cache["mode"] != policy["mode"] || cache["ttl"] != policy["ttl"])
     {
         return Err(unsupported(
             "$.promptCache",
@@ -239,6 +231,50 @@ pub fn validate(request: &Value, policy: Option<&Value>) -> Result<(), RouterErr
     }
     Ok(())
 }
+
+/// The request as a compiled Responses route takes its cache controls. A mark only asks for
+/// caching, so best effort sends a request whose marks this route refuses without any of them.
+/// The second value is then true, for the report.
+pub fn sent<'a>(
+    request: &'a Value,
+    policy: Option<&Value>,
+    fidelity: FidelityPolicy,
+) -> Result<(Cow<'a, Value>, bool), RouterError> {
+    let Some(policy) = policy else {
+        return Ok((Cow::Borrowed(request), false));
+    };
+    match validate(request, policy) {
+        Ok(()) => return Ok((Cow::Borrowed(request), false)),
+        Err(error) if fidelity != FidelityPolicy::BestEffort => return Err(error),
+        Err(_) => {}
+    }
+    let mut unmarked = request.clone();
+    crate::foreign_cache::remove_breakpoints(&mut unmarked);
+    if let Some(cache) = unmarked
+        .get_mut("promptCache")
+        .and_then(Value::as_object_mut)
+    {
+        cache.remove("mode");
+        cache.remove("ttl");
+    }
+    // An answer's text has no typed mark, so a caller's mark on one arrives as a raw field.
+    let input = unmarked["input"].as_array_mut().into_iter().flatten();
+    for part in input
+        .filter(|item| item["type"] == "message" && item["role"] == "assistant")
+        .flat_map(|item| item["content"].as_array_mut().into_iter().flatten())
+    {
+        if let Some(raw) = part
+            .pointer_mut("/extensions/openai.responses")
+            .and_then(Value::as_object_mut)
+        {
+            raw.remove("prompt_cache_breakpoint");
+        }
+    }
+    // Whatever is still refused was no mark.
+    validate(&unmarked, policy)?;
+    Ok((Cow::Owned(unmarked), true))
+}
+
 pub fn attach(part: &Value, output: &mut Value, policy: Option<&Value>) {
     if part.get("promptCacheBreakpoint").is_some()
         && let Some(policy) = policy

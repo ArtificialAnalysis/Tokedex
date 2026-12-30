@@ -18,6 +18,8 @@ export type ShadowRouterDefinition = Pick<ModelGroup, 'modelGroupId' | 'publicMo
    * a held model is reported as an exclusion, never ranked.
    */
   readonly heldModels?: readonly { readonly modelId: string; readonly reason: string }[];
+  /** Provider restrictions for individual models apply only to router dispatch. */
+  readonly memberProviders?: Readonly<Record<string, readonly string[]>>;
   /** The reviewed address to use when multiple public Groups serve a release on the same dialect. */
   readonly preferredAddresses?: Readonly<Record<string, string>>;
 };
@@ -204,10 +206,11 @@ export function resolveShadowRouterPool(input: {
     if (Object.keys(lacking).length > 0) exclude(modelId, 'capability', Object.keys(lacking), { lackingCapabilities: lacking });
     const deploymentGroups = dialects.flatMap((dialect, index) => bound[index] === undefined || conflicting.includes(dialect) || dialect in lacking ? []
       : [{ clientDialectId: dialect, groupId: bound[index].groupId }]);
-    return deploymentGroups.length === 0 ? [] : [{ modelId, deploymentGroups }];
+    const providers = definition.memberProviders?.[modelId];
+    return deploymentGroups.length === 0 ? [] : [{ modelId, deploymentGroups, ...(providers && { providers: [...providers] }) }];
   });
   if (members.length === 0) return { state: 'unavailable', code: 'no-candidates', diagnostics: ['No qualifying own Groups on any required dialect'], ambiguities, exclusions };
-  const { clientDialectIds: _dialects, capabilities: _capabilities, heldModels: _held, preferredAddresses: _addresses, strategyRef, ...policy } = definition;
+  const { clientDialectIds: _dialects, capabilities: _capabilities, heldModels: _held, preferredAddresses: _addresses, memberProviders: _providers, strategyRef, ...policy } = definition;
   const capacity = modelGroupAttemptBudgetMaximum(strategy.maximumNativeAttempts, dialects.map((dialect) => members.flatMap((member) =>
     member.deploymentGroups.filter((entry) => entry.clientDialectId === dialect).map((entry) => groups.get(entry.groupId)!.totalNativeAttemptCeiling)))
     .filter((ceilings) => ceilings.length > 0));

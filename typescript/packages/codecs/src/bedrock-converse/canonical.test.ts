@@ -33,8 +33,8 @@ const request = (input: CanonicalResponseRequest['input'], rest: Partial<Canonic
 const tool = { type: 'function', name: 'lookup', description: 'Find a fixture', parameters: { type: 'object', properties: { q: { type: 'string' } } } } as const;
 
 // Refused at both fidelities, with the issue at `path`.
-function refused(value: CanonicalResponseRequest, path: string, wire: ConverseWire = {}): void {
-  for (const policy of POLICIES) {
+function refused(value: CanonicalResponseRequest, path: string, wire: ConverseWire = {}, policies: readonly FidelityPolicy[] = POLICIES): void {
+  for (const policy of policies) {
     const report = analyzeConverseRequest(value, BEDROCK_CONVERSE_PROFILE, policy, wire);
     assert.equal(report.fidelity, 'unsupported', `${policy} ${path}`);
     assert.ok(report.issues.some((issue) => issue.path === path && issue.reason !== undefined), `${policy}: ${JSON.stringify(report.issues)}`);
@@ -181,14 +181,14 @@ describe('Converse request encoding', () => {
   });
 
 
-  it('refuses tool choice none with or without tools, and tool history without tools', () => {
+  it('refuses tool choice none with or without tools, and tool history without tools under strict', () => {
     refused(request('hi', { tools: [tool], toolChoice: 'none' }), '$.toolChoice');
     refused(request('hi', { toolChoice: 'none' }), '$.toolChoice');
     refused(request([
       { type: 'message', role: 'user', content: 'go' },
       { type: 'function_call', assistantMessageId: 'am_1', callId: 'c1', callIdSource: 'provider', name: 'lookup', arguments: '{}' },
       { type: 'function_call_output', callId: 'c1', output: 'ok' },
-    ]), '$.tools');
+    ]), '$.tools', {}, ['strict']);
   });
 
   it('sends a tool result status only for an error, and only where the model takes it', () => {
@@ -232,12 +232,12 @@ describe('Converse request encoding', () => {
 });
 
 describe('Converse request refusals from review', () => {
-  it('refuses another provider\'s replay state on assistant text instead of sending plain text', () => {
+  it('refuses another provider\'s replay state on assistant text under strict instead of sending plain text', () => {
     refused(request([
       { type: 'message', role: 'user', content: 'a' },
       { type: 'message', role: 'assistant', assistantMessageId: 'am_1', content: [{ type: 'output_text', text: 'x', annotations: [], providerState: [{ type: 'google.thought_signature', signature: 'U0lH', encoding: 'base64' }] }] },
       { type: 'message', role: 'user', content: 'b' },
-    ]), '$.input[1].content[0].providerState');
+    ]), '$.input[1].content[0].providerState', {}, ['strict']);
   });
 
   it('refuses a tool input schema whose top level is not an object, and keeps the absent-schema fallback', () => {
@@ -250,12 +250,12 @@ describe('Converse request refusals from review', () => {
     assert.equal(BEDROCK_CONVERSE_PROFILE.functionInputSchema?.topLevel, 'object');
   });
 
-  it('refuses images in a tool result', () => {
+  it('refuses images in a tool result under strict', () => {
     refused(request([
       { type: 'message', role: 'user', content: 'go' },
       { type: 'function_call', assistantMessageId: 'am_1', callId: 'c1', callIdSource: 'provider', name: 'lookup', arguments: '{}' },
       { type: 'function_call_output', callId: 'c1', output: [{ type: 'input_image', source: { type: 'base64', mediaType: 'image/png', data: 'iVBORw0K' } }] },
-    ], { tools: [tool] }), '$.input[2].output[0]');
+    ], { tools: [tool] }), '$.input[2].output[0]', {}, ['strict']);
   });
 
   it('never resolves an inherited key: an image media type or a stop reason named like an Object member', () => {

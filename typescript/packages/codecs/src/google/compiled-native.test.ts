@@ -18,6 +18,7 @@ describe('compiled native Google GenerateContent codec', () => {
     }, { publicModelId: 'gemini-3.1-pro-preview', stream: true });
     assert.equal(request.model, 'gemini-3.1-pro-preview');
     assert.equal(request.stream, true);
+    assert.equal(request.fidelity, undefined, 'the wire carries no caller fidelity policy');
     assert.deepEqual(request.input, [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'hello' }] }]);
     assert.throws(() => decodeCompiledGoogleGenerateContentRequest({ model: 'wrong', contents: [{ parts: [{ text: 'hello' }] }] }, { publicModelId: 'admitted', stream: false }), /not installed/);
     assert.throws(() => decodeCompiledGoogleGenerateContentRequest({ contents: [{ parts: [{ text: 'hello' }] }], cachedContent: 'cachedContents/one' }, { publicModelId: 'admitted', stream: false }), /not installed/);
@@ -73,6 +74,7 @@ describe('compiled native Google GenerateContent codec', () => {
     };
     const ingress = { publicModelId: 'fixture-model' };
     const expected = decodeCompiledGoogleGenerateContentRequest(request, { ...ingress, stream: false }, 'google.generate-content.request.v2');
+    assert.equal(expected.fidelity, undefined);
     for (const model of [undefined, 'models/fixture-model', 'fixture-model']) {
       const nested = model === undefined ? request : { model, ...request };
       assert.deepEqual(decodeCompiledGoogleCountTokensRequest({ generateContentRequest: nested }, ingress, 'google.generate-content.request.v2'), expected, String(model));

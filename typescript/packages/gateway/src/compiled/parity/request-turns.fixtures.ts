@@ -136,6 +136,9 @@ export const responseInputs: Readonly<Record<string, readonly ResponseItem[]>> =
   ...Object.fromEntries(Object.entries(responseParts).map(([kind, part]) => [`a user's ${kind}`, [{ role: 'user', content: [{ type: 'input_text', text: 'Reply ready.' }, part] }]])),
   'a hosted search': [asked('Search.'), { type: 'web_search_call', id: 'ws_1', status: 'completed', action: { type: 'search', query: 'ready', ...UNLISTED } },
     { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Done.' }] }, asked('Go on.')],
+  "a summary of the router's own reasoning": [asked('Think.'), { type: 'reasoning', id: 'rs_tokedex_0123456789abcdef0123456789abcdef', summary: [{ type: 'summary_text', text: 'A thought.' }] },
+    { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Done.' }] }, asked('Go on.')],
+  'reasoning in a message': [asked('Think.'), { type: 'message', role: 'assistant', content: [{ type: 'reasoning_text', text: 'A thought.' }, { type: 'output_text', text: 'Done.' }] }, asked('Go on.')],
   "reasoning's unknown field": [asked('Think.'), { type: 'reasoning', id: 'rs_fixture', summary: [{ type: 'summary_text', text: 'A thought.' }], ...UNLISTED }, { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Done.' }] }, asked('Go on.')],
   'a function call a program made': [asked('Look it up.'), { type: 'function_call', call_id: 'call_1', name: 'lookup', arguments: '{"key":"a"}', ...program },
     { type: 'function_call_output', call_id: 'call_1', output: 'found', ...program }],
@@ -150,4 +153,8 @@ export const geminiTurns: Readonly<Record<string, readonly GeminiContent[]>> = {
   'a signed function call': [{ role: 'user', parts: [{ text: 'Look it up.' }] },
     { role: 'model', parts: [{ functionCall: { id: 'call_1', name: 'lookup', args: { key: 'a' } }, thoughtSignature: SIGNATURE }] },
     { role: 'user', parts: [{ functionResponse: { id: 'call_1', name: 'lookup', response: { output: 'found' } } }] }],
+  'code Gemini ran and a search it made': [{ role: 'user', parts: [{ text: 'Work it out.' }] },
+    { role: 'model', parts: [{ executableCode: { language: 'PYTHON', code: 'print(1)' } }, { codeExecutionResult: { outcome: 'OUTCOME_OK', output: '1' } },
+      { toolCall: { id: 'search_1', toolType: 'GOOGLE_SEARCH_WEB', args: { queries: ['ready'] } } }, { toolResponse: { id: 'search_1', toolType: 'GOOGLE_SEARCH_WEB', response: {} } }, { text: 'ready' }] },
+    { role: 'user', parts: [{ text: 'Go on.' }] }],
 };

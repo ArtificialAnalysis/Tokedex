@@ -1,4 +1,5 @@
-import { FidelityError, type CanonicalResponseRequest, type InputContentPart, type InputItem } from '@tokedex/core/ir';
+import { FidelityError, type CanonicalResponseRequest, type FidelityPolicy, type InputContentPart, type InputItem } from '@tokedex/core/ir';
+import { withoutCacheBreakpoints } from '../../shared/foreign-cache-breakpoint.js';
 import { MAX_NESTED_TOOL_DEPTH } from './request-tools.js';
 import { type CompiledResponsesCacheBreakpointPolicy, responsesImageFile } from './request-content.js';
 
@@ -114,7 +115,7 @@ export function assertCompiledResponsesCacheBreakpoints(
   // Cache controls reach the upstream whether or not any breakpoint marks the
   // input, so they face the same admission in both cases.
   const declaresControls = promptCache !== undefined && promptCache !== null
-    && (promptCache.mode !== undefined || promptCache.ttl !== undefined);
+    && (promptCache.mode != null || promptCache.ttl != null);
   if (count === 0 && !declaresControls) return;
   if (
     promptCache === undefined
@@ -124,4 +125,38 @@ export function assertCompiledResponsesCacheBreakpoints(
   ) {
     throw cacheFidelityError('$.promptCache', 'unadmitted Responses cache controls');
   }
+}
+
+/** An answer's text has no typed mark, so a caller's mark on one arrives as a raw field of its part. */
+function withoutRawMarks(request: CanonicalResponseRequest): CanonicalResponseRequest {
+  if (!Array.isArray(request.input)) return request;
+  const input = (request.input as readonly InputItem[]).map((item): InputItem => {
+    if (item.type !== 'message' || item.role !== 'assistant' || typeof item.content === 'string') return item;
+    return { ...item, content: item.content.map((part) => {
+      const raw = part.extensions?.['openai.responses'];
+      if (raw === undefined || !Object.hasOwn(raw, 'prompt_cache_breakpoint')) return part;
+      const { prompt_cache_breakpoint: _mark, ...rest } = raw;
+      return { ...part, extensions: { ...part.extensions, 'openai.responses': rest } };
+    }) };
+  });
+  return { ...request, input };
+}
+
+/**
+ * The request as a compiled Responses route takes its cache controls. A mark
+ * only asks for caching, so best effort sends a request whose marks this route
+ * refuses without any of them; `unmarked` is then true for the report.
+ */
+export function compiledCacheControls(request: CanonicalResponseRequest, policy: CompiledResponsesCacheBreakpointPolicy, fidelity: FidelityPolicy): { readonly request: CanonicalResponseRequest; readonly unmarked: boolean } {
+  try {
+    assertCompiledResponsesCacheBreakpoints(request, policy);
+    return { request, unmarked: false };
+  } catch (error) {
+    if (fidelity !== 'best_effort' || !(error instanceof FidelityError)) throw error;
+  }
+  const { mode: _mode, ttl: _ttl, ...promptCache } = request.promptCache ?? {};
+  const unmarked = { ...withoutRawMarks(withoutCacheBreakpoints(request)), ...(request.promptCache == null ? {} : { promptCache }) };
+  // Whatever is still refused was no mark.
+  assertCompiledResponsesCacheBreakpoints(unmarked, policy);
+  return { request: unmarked, unmarked: true };
 }

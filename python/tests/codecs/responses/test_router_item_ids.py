@@ -56,6 +56,23 @@ def test_sends_openai_the_ids_it_issued_and_none_the_router_minted_for_another_p
     assert [item.get("id") for item in body["input"]] == [None, None, None, None, OPENAI_CALL, None]
 
 
+def test_a_reasoning_id_is_the_routers_unless_encrypted_content_came_with_it() -> None:
+    minted = "rs_tokedex_35aaf2e30a1b4601a9cee810e2bc85c0"
+    reasoning = {"type": "reasoning", "summary": [{"type": "summary_text", "text": "Thought."}]}
+    request = responses_request(
+        {
+            "model": "fixture-model",
+            "input": [
+                {"type": "message", "role": "user", "content": "Go on."},
+                {**reasoning, "id": minted},
+                {**reasoning, "id": minted, "encrypted_content": "sealed"},
+                {**reasoning, "id": OPENAI_CALL},
+            ],
+        }
+    )
+    assert [item.get("idSource") for item in request["input"][1:]] == ["router", None, None]
+
+
 def test_keeps_a_namespaced_tool_round_trip_admissible_when_its_ids_are_the_routers() -> None:
     from tokedex.engine.tool_admission import admit_namespaced_responses_tools
 

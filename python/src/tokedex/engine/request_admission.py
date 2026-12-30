@@ -2,28 +2,35 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence, Set
+from collections.abc import Callable, Sequence, Set
 from typing import Any
 
 from tokedex.catalogue import canonical_json
 from tokedex.codecs.anthropic.thinking_origin import native_thinking_origin
 from tokedex.codecs.canonical import (
     CHAT,
+    COHERE,
+    CONVERSE,
     GOOGLE,
     MESSAGES,
     RESPONSES,
     chat_inlined_text_file,
-    chat_reasoning_include_issues,
     chat_reasoning_replay,
-    encrypted_reasoning_requested,
     file_name_issues,
+    has_summary_text,
     items,
     refuse,
 )
 from tokedex.codecs.hosted_search import UNSUPPORTED_SEARCH, has_nested_search
 from tokedex.codecs.input_sources import input_requirements, source_parts
+from tokedex.codecs.openai_chat.assistant_history import CHAT_INGRESS
+from tokedex.codecs.request_issues import (
+    chat_reasoning_include_issues,
+    encrypted_reasoning_requested,
+)
 from tokedex.codecs.responses_cache import foreign_breakpoints
-from tokedex.core._internal.json import is_array, is_object
+from tokedex.codecs.xai import xai_reasoning_origin
+from tokedex.core._internal.json import is_array, is_object, object_value
 from tokedex.core.ir import FidelityDegradation, FidelityError, FidelityIssue
 from tokedex.engine.errors import GatewayError
 
@@ -65,7 +72,42 @@ def admit_replay_capabilities(
                     "compiled public group: Group request has "
                     "incoherent provider continuation metadata",
                 )
-    replay_capabilities = {
+    for capability, requested_replay in _replay_needs(input_items).items():
+        if (capability, provider_dialect) == ("continuation.provider-state", CHAT):
+            # Chat has its own check below, which knows what its codec can replay.
+            continue
+        if requested_replay and capability not in capabilities:
+            raise GatewayError(
+                "UnsupportedRequest",
+                f"compiled public group: Group {group_id} "
+                f"does not admit requested behavior {capability}",
+            )
+    if provider_dialect == CHAT:
+        for item, path in positioned:
+            if _unreplayable_on_chat(item, request):
+                raise FidelityError(
+                    [
+                        FidelityIssue(
+                            path=f"{path}.encryptedContent",
+                            feature="encrypted reasoning history",
+                            reason="This route cannot replay encrypted reasoning history.",
+                        )
+                    ],
+                    "request",
+                )
+
+
+def _unreplayable_on_chat(item: Json, request: Json) -> bool:
+    return (
+        item["type"] == "reasoning"
+        and bool(item.get("encryptedContent"))
+        and chat_reasoning_replay(item, encrypted_reasoning_requested(request)) is None
+    )
+
+
+def _replay_needs(input_items: list[Json]) -> dict[str, bool]:
+    """The replay capabilities a conversation asks a Group for, by whether it asks for each."""
+    return {
         "reasoning.signed-state": any(
             state["type"] in SIGNED_REASONING_STATES and isinstance(state.get("signature"), str)
             for item in input_items
@@ -96,42 +138,57 @@ def admit_replay_capabilities(
             for item in input_items
         )
         and any(item["type"] in {"function_call", "function_call_output"} for item in input_items),
-        "continuation.provider-state": provider_dialect != CHAT
-        and any(
+        "continuation.provider-state": any(
             bool(item.get("encryptedContent"))
             or any(state["type"] == "xai.reasoning" for state in item.get("providerState", []))
             for item in input_items
             if item["type"] == "reasoning"
         ),
     }
-    for capability, requested_replay in replay_capabilities.items():
-        if requested_replay and capability not in capabilities:
-            raise GatewayError(
-                "UnsupportedRequest",
-                f"compiled public group: Group {group_id} "
-                f"does not admit requested behavior {capability}",
+
+
+def unread_reasoning(
+    request: Json, provider_dialect: str, capabilities: Set[str]
+) -> Callable[[Json], bool]:
+    """Whether a reasoning item holds state this member doesn't admit back, whoever signed it."""
+    # A signature is replayed for the calls it precedes as well as for itself. A call's own
+    # signature counts for nothing here: a member that can't read it is sent the call without it.
+    calls = [
+        {"type": "function_call"} for item in items(request) if item["type"] == "function_call"
+    ]
+    chat: Json = object_value(request.get("extensions")).get(CHAT_INGRESS) or Json()
+
+    def unread(item: Json) -> bool:
+        if item["type"] != "reasoning":
+            return False
+        unsigned = not item.get("providerState") and not xai_reasoning_origin(item)
+        if provider_dialect == CONVERSE and unsigned:
+            # The projection already omits a Chat caller's own echo, and says so.
+            return chat.get("unsignedReasoningEcho") is not True
+        # Only these two take a summary with nothing beside it.
+        if (
+            unsigned
+            and not item["content"]
+            and has_summary_text(item)
+            and item.get("encryptedContent") is None
+            and provider_dialect not in {RESPONSES, COHERE}
+        ):
+            return True
+        return any(
+            needed
+            and capability not in capabilities
+            and (
+                (capability, provider_dialect) != ("continuation.provider-state", CHAT)
+                or _unreplayable_on_chat(item, request)
             )
-    if provider_dialect == CHAT:
-        for item, path in positioned:
-            if (
-                item["type"] == "reasoning"
-                and item.get("encryptedContent")
-                and chat_reasoning_replay(item, encrypted_reasoning_requested(request)) is None
-            ):
-                raise FidelityError(
-                    [
-                        FidelityIssue(
-                            path=f"{path}.encryptedContent",
-                            feature="encrypted reasoning history",
-                            reason="This route cannot replay encrypted reasoning history.",
-                        )
-                    ],
-                    "request",
-                )
+            for capability, needed in _replay_needs([item, *calls]).items()
+        )
+
+    return unread
 
 
 def required_input_capabilities(
-    request: Json, client_dialect: str, provider_dialect: str
+    request: Json, client_dialect: str, provider_dialect: str, *, codec_takes_marks: bool = False
 ) -> dict[str, str]:
     """Collect history, cache and multimodal requirements with their diagnostic paths."""
     required: dict[str, str] = {}
@@ -143,9 +200,16 @@ def required_input_capabilities(
         or request.get("conversation") is not None
     ):
         required["conversation.history"] = "$.input"
-    if client_dialect == RESPONSES and (
-        foreign_breakpoints(request)
-        or any(key in (request.get("promptCache") or {}) for key in ("mode", "ttl"))
+    if (
+        client_dialect == RESPONSES
+        and not codec_takes_marks
+        and (
+            foreign_breakpoints(request)
+            or any(
+                object_value(request.get("promptCache")).get(key) is not None
+                for key in ("mode", "ttl")
+            )
+        )
     ):
         required["conversation.explicit-cache-breakpoints"] = "$.promptCacheBreakpoint"
     for part, path in source_parts(request):

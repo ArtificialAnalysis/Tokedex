@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 from collections.abc import AsyncIterator, Callable
 from typing import Any
@@ -10,6 +11,7 @@ from typing import Any
 import httpx2
 import pytest
 
+from tokedex.catalogue import load_runtime
 from tokedex.core import (
     CancelToken,
     ChatRequest,
@@ -18,7 +20,7 @@ from tokedex.core import (
     RequestContext,
     UserMessage,
 )
-from tokedex.core.ir import CanonicalResponseRequest
+from tokedex.core.ir import CanonicalResponseRequest, FidelityError
 from tokedex.providers.cohere import cohere
 from tokedex.providers.error_body import MAX_ERROR_BODY_BYTES
 
@@ -369,3 +371,134 @@ def test_the_direct_client_says_what_cohere_is_never_sent(
     assert [entry["code"] for entry in decision["degradations"]] == [
         f"provider.degradation.cohere.{loss}"
     ]
+
+
+def reviewed_model() -> Any:
+    """A deployment the catalogue serves on Cohere's own API."""
+    return next(
+        deployment
+        for deployment in load_runtime()["compiled"]["deployments"]
+        if deployment["providerId"] == "cohere"
+    )
+
+
+def image_request(model: str) -> CanonicalResponseRequest:
+    image = {"type": "base64", "mediaType": "image/png", "data": "iVBORw0KGgo="}
+    content = [{"type": "input_text", "text": "Look."}, {"type": "input_image", "source": image}]
+    return CanonicalResponseRequest.model_validate(
+        {"model": model, "input": [{"type": "message", "role": "user", "content": content}]}
+    )
+
+
+TEXT_ONLY = reviewed_model()["upstreamModelId"]
+TEXT_ONLY_API = reviewed_model()["providerApiId"]
+
+
+@pytest.mark.parametrize("streamed", [False, True])
+@pytest.mark.parametrize(
+    ("model", "declared", "reason"),
+    [
+        (
+            TEXT_ONLY,
+            None,
+            f"the catalogue does not admit image input for {TEXT_ONLY} on {TEXT_ONLY_API}",
+        ),
+        # What the caller declares never overrides what the catalogue reviewed.
+        (
+            TEXT_ONLY,
+            ["image"],
+            f"the catalogue does not admit image input for {TEXT_ONLY} on {TEXT_ONLY_API}",
+        ),
+        (
+            MODEL,
+            None,
+            f"{MODEL} has no reviewed input authority; declare input_modalities on the client "
+            "to send it image input",
+        ),
+        (
+            MODEL,
+            [],
+            f"{MODEL} has no reviewed input authority, and this client's input_modalities "
+            "do not declare image input",
+        ),
+    ],
+)
+async def test_refuses_an_image_the_model_does_not_take_before_asking_cohere(
+    model: str, declared: list[str] | None, reason: str, streamed: bool
+) -> None:
+    client, calls = recording(lambda _: ok())
+    provider = lanes(api_key=KEY, http_client=client, input_modalities=declared)
+    request = image_request(model)
+    with pytest.raises(FidelityError) as caught:
+        if streamed:
+            async for _ in provider.stream_events(request, ctx()):
+                pass
+        else:
+            await provider.invoke(request, ctx())
+    refused = [
+        (issue.code, issue.path, issue.feature, issue.reason) for issue in caught.value.issues
+    ]
+    assert refused == [
+        ("provider.image_input.unsupported", "$.input[0].content[1]", "image input", reason)
+    ]
+    assert calls == []
+    analysis = provider.analyze_request(request)
+    assert [(issue["path"], issue["reason"]) for issue in analysis["issues"]] == [
+        ("$.input[0].content[1]", reason)
+    ]
+    assert analysis["decision"] is None
+
+
+@pytest.mark.parametrize("reviewed", [False, True])
+async def test_sends_an_image_to_a_model_that_takes_one(
+    monkeypatch: pytest.MonkeyPatch, reviewed: bool
+) -> None:
+    client, calls = recording(lambda _: ok())
+    if reviewed:
+        # The catalogue may serve no Cohere model that takes images, so review one as doing so.
+        runtime = copy.deepcopy(load_runtime())
+        vision = next(
+            row["behaviorContractId"]
+            for row in runtime["compiled"]["behaviorContractDefinitions"]
+            if row["capabilityId"] == "input.image"
+        )
+        for deployment in runtime["compiled"]["deployments"]:
+            if deployment["upstreamModelId"] == TEXT_ONLY:
+                for operation in deployment["operations"]:
+                    operation["effectiveBehaviorBindings"].append({"behaviorContractId": vision})
+        monkeypatch.setattr("tokedex.providers.request_analysis.load_runtime", lambda: runtime)
+        provider = lanes(api_key=KEY, http_client=client)
+    else:
+        provider = lanes(api_key=KEY, http_client=client, input_modalities=["image"])
+    request = image_request(TEXT_ONLY if reviewed else MODEL)
+    assert provider.analyze_request(request)["issues"] == []
+    await provider.invoke(request, ctx())
+    sent = json.loads(calls[0].content)["messages"][0]["content"]
+    assert [part["type"] for part in sent] == ["text", "image_url"]
+
+
+async def test_refuses_each_kind_of_attachment_once_for_a_model_that_reads_text() -> None:
+    client, calls = recording(lambda _: ok())
+    kinds = {"file": "application/pdf", "audio": "audio/wav", "image": "image/png"}
+    content = [
+        {"type": f"input_{kind}", "source": {"type": "base64", "mediaType": mime, "data": "AAAA"}}
+        for kind, mime in kinds.items()
+        for _ in range(2)
+    ]
+    request = CanonicalResponseRequest.model_validate(
+        {"model": TEXT_ONLY, "input": [{"type": "message", "role": "user", "content": content}]}
+    )
+    with pytest.raises(FidelityError) as caught:
+        await lanes(api_key=KEY, http_client=client).invoke(request, ctx())
+    assert [(issue.path, issue.feature) for issue in caught.value.issues] == [
+        ("$.input[0].content[4]", "image input"),
+        ("$.input[0].content[0]", "document input"),
+        ("$.input[0].content[2]", "audio input"),
+    ]
+    assert calls == []
+
+
+def test_input_modalities_must_be_distinct_known_kinds() -> None:
+    for wrong in (["image", "image"], ["picture"]):
+        with pytest.raises(ConfigurationError):
+            cohere(api_key=KEY, input_modalities=wrong)

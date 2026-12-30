@@ -253,16 +253,28 @@ async fn a_breakpoint_on_a_tool_call_or_its_result_reaches_anthropic_and_is_told
 }
 
 #[tokio::test]
-async fn a_tool_call_gemini_signed_is_refused_from_messages_history_before_dispatch() {
+async fn a_tool_call_gemini_signed_is_sent_without_the_signature_under_best_effort() {
     let (engine, recorded) = fixture();
     let signature = json!({"signature": "U0lHTkVE"});
     for model in ["fixture-native", "fixture-crossed"] {
-        for fidelity in ["strict", "best_effort"] {
-            let signed = history(model, signature.clone(), json!({}));
-            let result = send_body(&engine, &signed, Some(fidelity)).await;
-            assert!(result.is_err(), "{model} {fidelity}");
-        }
+        recorded.0.lock().unwrap().clear();
+        let signed = history(model, signature.clone(), json!({}));
+        let strict = send_body(&engine, &signed, Some("strict")).await;
+        assert!(strict.is_err(), "{model}");
         assert_eq!(recorded.0.lock().unwrap().len(), 0, "{model}");
+
+        let decision = send_body(&engine, &signed, Some("best_effort"))
+            .await
+            .unwrap();
+        assert!(
+            decision.degradations.iter().any(|loss| {
+                loss.source == "continuation.signed-tool-state" && loss.path == "$.input"
+            }),
+            "{model}: {decision:?}"
+        );
+        let sent = recorded.0.lock().unwrap();
+        assert_eq!(sent.len(), 1, "{model}");
+        assert!(!sent[0].to_string().contains("U0lHTkVE"), "{model}");
     }
 }
 

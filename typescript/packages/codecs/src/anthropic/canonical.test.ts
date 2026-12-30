@@ -2,6 +2,7 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 
 import type {
+  OutputItem,
   ModelStreamEvent,
   ProviderIngressContext,
   WireExtensions,
@@ -306,6 +307,29 @@ describe('Anthropic fallback stream lifecycle', () => {
       assert.doesNotThrow(() => decode('message_stop', { type: 'message_stop' }));
     });
   }
+});
+
+describe('a block Claude streams that no other API has', () => {
+  const inputDelta = (partial_json: string) => ({ type: 'input_json_delta', partial_json });
+  it.each([
+    ['a server tool with its input in pieces', { type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_fetch', input: {} }, [inputDelta(''), inputDelta('{"url":"https://exa'), inputDelta('mple.test/\\u00e9"}')], { input: { url: 'https://example.test/é' } }],
+    ['a server tool with no input', { type: 'mcp_tool_use', id: 'mcptoolu_1', name: 'list', server_name: 'docs', input: {} }, [], {}],
+    ['a result', { type: 'web_fetch_tool_result', tool_use_id: 'srvtoolu_1', content: { type: 'web_fetch_tool_result_error', error_code: 'unavailable' } }, [], {}],
+  ])('%s is the block a whole answer holds', (_name, opened, deltas, added) => {
+    const decoder = createAnthropicStreamDecoder(context());
+    const usage = { input_tokens: 2, output_tokens: 3 };
+    const message = { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-fixture', content: [], stop_reason: null, stop_sequence: null, usage };
+    decoder.decode('message_start', { type: 'message_start', message });
+    decoder.decode('content_block_start', { type: 'content_block_start', index: 0, content_block: opened });
+    for (const delta of deltas) decoder.decode('content_block_delta', { type: 'content_block_delta', index: 0, delta });
+    decoder.decode('content_block_stop', { type: 'content_block_stop', index: 0 });
+    decoder.decode('message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 3 } });
+    const [streamed] = decoder.decode('message_stop', { type: 'message_stop' }).flatMap(({ event }) => event.type === 'response.completed' ? [event.response] : []);
+    const whole = decodeAnthropicResponse({ ...message, content: [{ ...opened, ...added }], stop_reason: 'end_turn' }, context());
+    const blocks = (output: readonly OutputItem[] = []) => output.map((item) => item.type === 'opaque' ? item.data : item);
+    assert.deepEqual(blocks(whole.responses[0]?.output), [{ ...opened, ...added }]);
+    assert.deepEqual(blocks(streamed?.output), [{ ...opened, ...added }]);
+  });
 });
 
 describe('Anthropic internal beta usage metadata', () => {

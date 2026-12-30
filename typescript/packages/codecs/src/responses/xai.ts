@@ -40,6 +40,7 @@ import { inputParts } from '../shared/input-parts.js';
 import { originalImageDetailIssues } from '../shared/image-detail.js';
 import { rawSettingIssues } from '../shared/unknown-fields.js';
 import { namesCaller, withoutCaller } from '../shared/tool-caller.js';
+import { analyzedConversation, carriedConversation, type ConversationPlaces, EVERY_CITATION } from '../shared/conversation-details.js';
 
 // xAI serves the OpenAI Responses wire with its own differences, observed
 // directly against api.x.ai: it rejects custom and namespace tools (a custom
@@ -275,7 +276,7 @@ interface Prepared {
  * any other provider's state removed and reported, and encrypted reasoning
  * always asked for, since some models return it unasked.
  */
-export function prepareXaiResponsesRequest(request: CanonicalResponseRequest): Prepared {
+export function prepareXaiResponsesRequest(request: CanonicalResponseRequest, policy: FidelityPolicy): Prepared {
   const issues: FidelityIssue[] = [];
   const features = new Set<ProviderRequestFeature>();
   const drop = (entry: Drop): void => {
@@ -304,7 +305,7 @@ export function prepareXaiResponsesRequest(request: CanonicalResponseRequest): P
   });
   const toolNames = new Set<string>();
   (request.tools ?? []).forEach((tool, index) => {
-    if (tool.type === 'web_search' && request.fidelity === 'best_effort' && Object.keys(tool).length === 1
+    if (tool.type === 'web_search' && policy === 'best_effort' && Object.keys(tool).length === 1
       && (request.toolChoice == null || request.toolChoice === 'auto')) return;
     if (tool.type !== 'function' && tool.type !== 'custom') {
       issues.push(refusal(`$.tools[${index}]`, `${tool.type} tool`, 'xAI Responses here serves functions, translated custom tools and automatic web search at best effort.'));
@@ -385,7 +386,7 @@ export function prepareXaiResponsesRequest(request: CanonicalResponseRequest): P
   if (request.maxOutputTokens != null) notice(NOTICES.maxOutputTokens);
   if (request.text?.verbosity != null) notice(NOTICES.verbosity);
   if (request.reasoning != null) {
-    if (request.reasoning.summary === 'concise' || request.reasoning.summary === null) drop(DROPS.summary);
+    if (request.reasoning.summary === 'concise') drop(DROPS.summary);
     const { summary: _summary, ...reasoning } = request.reasoning;
     next.reasoning = reasoning;
   }
@@ -416,16 +417,19 @@ export function prepareXaiResponsesRequest(request: CanonicalResponseRequest): P
   return { request: next, issues, features };
 }
 
+// xAI takes messages, reasoning and tool calls back, and none of its own searches.
+const PLACES: ConversationPlaces = { dialect: 'xai.responses', refusals: true, customToolCalls: true, toolNamespaces: true, textState: true, citations: EVERY_CITATION };
+
 export function analyzeXaiResponsesRequest(
   request: CanonicalResponseRequest,
   profile: ProviderProfile = XAI_RESPONSES_PROFILE,
   policy: FidelityPolicy = 'strict',
 ): ProviderRequestAnalysis {
-  return analyzedWithInstructionItems(request, (sent) => analyzeSentXaiRequest(sent, profile, policy));
+  return analyzedConversation(request, profile, policy, PLACES, (carried) => analyzedWithInstructionItems(carried, (sent) => analyzeSentXaiRequest(sent, profile, policy)));
 }
 
 function analyzeSentXaiRequest(request: CanonicalResponseRequest, profile: ProviderProfile, policy: FidelityPolicy): ProviderRequestAnalysis {
-  const prepared = prepareXaiResponsesRequest(request);
+  const prepared = prepareXaiResponsesRequest(request, policy);
   const issues = [
     ...prepared.issues.map((issue) => issue.fidelity === 'native' ? { ...issue, providerProfileId: profile.id } : issue),
     ...originalImageDetailIssues(request, 'xAI Responses'),
@@ -451,7 +455,7 @@ function analyzeSentXaiRequest(request: CanonicalResponseRequest, profile: Provi
 export function encodeXaiResponsesRequest(request: CanonicalResponseRequest, context: ProviderEgressContext): OpenAiResponsesBody {
   const report = analyzeXaiResponsesRequest(request, context.profile, context.fidelity.policy);
   if (report.fidelity === 'unsupported') throw new FidelityError(report.issues, 'request');
-  return encodeResponsesRequest(prepareXaiResponsesRequest(withInstructionItemsInInput(request)).request, context, 'base64-with-mime-type');
+  return encodeResponsesRequest(prepareXaiResponsesRequest(withInstructionItemsInInput(carriedConversation(request, context.profile, context.fidelity.policy, PLACES)), context.fidelity.policy).request, context, 'base64-with-mime-type');
 }
 
 /** Whether the request asked for encrypted reasoning, which xAI returns either way. */

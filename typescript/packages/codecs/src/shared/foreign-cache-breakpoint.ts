@@ -58,21 +58,31 @@ export function hasForeignCacheBreakpoints(request: CanonicalResponseRequest, op
     || items.some((item) => (item.type === 'additional_tools' || item.type === 'tool_search_output') && toolsCarryBreakpoint(item.tools));
 }
 
-const APPLICATION_DATA_KEYS = new Set(['parameters', 'arguments']);
+// The lists a breakpoint can be in. Anything else may be the caller's own data, a schema with a property of that name included.
+const MARKED_LISTS = ['content', 'output', 'tools'] as const;
 
 function stripBreakpoints(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stripBreakpoints);
   if (typeof value !== 'object' || value === null) return value;
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter(([key]) => key !== 'promptCacheBreakpoint')
-    .map(([key, member]) => [key, APPLICATION_DATA_KEYS.has(key) ? member : stripBreakpoints(member)] as const);
-  return Object.fromEntries(entries);
+  const { promptCacheBreakpoint: _mark, ...rest } = value as Record<string, unknown>;
+  for (const key of MARKED_LISTS) if (Array.isArray(rest[key])) rest[key] = stripBreakpoints(rest[key]);
+  // A namespace keeps its tools in its configuration.
+  const config = rest['config'];
+  if (typeof config === 'object' && config !== null && Array.isArray((config as Record<string, unknown>)['tools'])) {
+    rest['config'] = { ...config, tools: stripBreakpoints((config as Record<string, unknown>)['tools']) };
+  }
+  return rest;
 }
 
 /** The request without its breakpoints or prompt-cache hint, leaving a caller's own schemas and arguments as they are. */
 export function withoutCacheBreakpoints(request: CanonicalResponseRequest): CanonicalResponseRequest {
   const { promptCache: _promptCache, ...rest } = request;
-  return stripBreakpoints(rest) as CanonicalResponseRequest;
+  return {
+    ...rest,
+    ...(Array.isArray(rest.instructions) ? { instructions: stripBreakpoints(rest.instructions) as typeof rest.instructions } : {}),
+    ...(Array.isArray(rest.input) ? { input: stripBreakpoints(rest.input) as typeof rest.input } : {}),
+    ...(Array.isArray(rest.tools) ? { tools: stripBreakpoints(rest.tools) as typeof rest.tools } : {}),
+  };
 }
 
 /**
@@ -110,6 +120,9 @@ export function foreignCacheBreakpointIssue(code: ProviderDegradationRule['code'
     reason: `${target} has no carrier for a caller-placed prompt-cache breakpoint.`,
   };
 }
+
+/** The one feature a dropped breakpoint raises. */
+export const CACHE_BREAKPOINT_FEATURE = FEATURE;
 
 export function foreignCacheBreakpointFeature(present: boolean): readonly string[] {
   return present ? [FEATURE] : [];

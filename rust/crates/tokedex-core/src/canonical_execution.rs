@@ -1643,7 +1643,9 @@ pub fn canonical_request_features(
         "prompt_cache.transport_hint",
     );
     add(
-        !value["contextManagement"].is_null(),
+        value["contextManagement"]
+            .as_array()
+            .is_some_and(|edits| !edits.is_empty()),
         "request.context_management",
     );
     add(

@@ -227,7 +227,7 @@ export function openAiCompatible(opts: OpenAiCompatibleOptions): ProviderClient 
   const declared = declaredInputModalities(opts.inputModalities, 'openAiCompatible()');
   const declaredPolicy = declared !== undefined ? { declared } : {};
   if (opts.reviewedHost === undefined) {
-    return createOpenAiCompatibleClient(opts, {}, undefined, { providerDialectId: 'openai.chat-completions', other: opts.name ?? DEFAULT_NAME, ...declaredPolicy, unreviewed: 'encoder' });
+    return createOpenAiCompatibleClient(opts, { omitPromptCacheHint: true }, undefined, { providerDialectId: 'openai.chat-completions', other: opts.name ?? DEFAULT_NAME, ...declaredPolicy, unreviewed: 'encoder' });
   }
   const host = openAiCompatibleHost(opts.reviewedHost);
   if (host === undefined) {

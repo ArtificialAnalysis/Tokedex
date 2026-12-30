@@ -5,6 +5,7 @@ use tokedex_cohere::{ApiKey, CohereOptions, cohere};
 use tokedex_core::errors::{ProviderErrorSubkind, RouterError};
 use tokedex_core::ir::CanonicalResponseRequest;
 use tokedex_core::provider::{Provider, RequestContext};
+use tokedex_core::types::InputModality;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -365,4 +366,108 @@ async fn an_http_error_echoing_the_sent_values_carries_none_of_them() {
     for sent in [KEY, "tenant-header-value"] {
         assert!(!text.contains(sent), "a sent value survived: {text}");
     }
+}
+
+fn image_request(model: &str) -> CanonicalResponseRequest {
+    request(
+        json!({"model": model, "input": [{"type": "message", "role": "user", "content": [
+        {"type": "input_text", "text": "Look."},
+        {"type": "input_image", "source": {"type": "base64", "mediaType": "image/png", "data": "iVBORw0KGgo="}}]}]}),
+    )
+}
+
+#[tokio::test]
+async fn an_image_the_model_does_not_take_is_refused_before_cohere_is_asked() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(reply("Hi", json!([]), "COMPLETE")))
+        .expect(0)
+        .mount(&server)
+        .await;
+    let catalogue = tokedex_catalogue::Catalogue::bundled().unwrap();
+    let reviewed = catalogue.compiled()["deployments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|deployment| deployment["providerId"] == "cohere")
+        .expect("a reviewed Cohere model");
+    let text_only = reviewed["upstreamModelId"].as_str().unwrap();
+    let from_catalogue = format!(
+        "the catalogue does not admit image input for {text_only} on {}",
+        reviewed["providerApiId"].as_str().unwrap()
+    );
+    for (model, declared, reason) in [
+        (text_only, None, from_catalogue.clone()),
+        // What the caller declares never overrides what the catalogue reviewed.
+        (text_only, Some(vec![InputModality::Image]), from_catalogue),
+        (
+            MODEL,
+            None,
+            format!(
+                "{MODEL} has no reviewed input authority; declare input_modalities on the client to send it image input"
+            ),
+        ),
+        (
+            MODEL,
+            Some(vec![]),
+            format!(
+                "{MODEL} has no reviewed input authority, and this client's input_modalities do not declare image input"
+            ),
+        ),
+    ] {
+        let provider = cohere(CohereOptions {
+            input_modalities: declared,
+            ..options(&server)
+        })
+        .unwrap();
+        let client = provider.canonical_client().unwrap();
+        let expected = json!([{"code": "provider.image_input.unsupported", "path": "$.input[0].content[1]",
+            "feature": "image input", "fidelity": "unsupported", "reason": reason}]);
+        let analysis = (client.analyze.as_ref().unwrap())(
+            &serde_json::to_value(image_request(model)).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(serde_json::to_value(&analysis.issues).unwrap(), expected);
+        let answered = client
+            .respond(image_request(model), RequestContext::new())
+            .await
+            .map(|_| ());
+        let streamed = client
+            .stream(image_request(model), RequestContext::new())
+            .next()
+            .await
+            .expect("the refusal")
+            .map(|_| ());
+        for refused in [answered, streamed] {
+            let Err(RouterError::FidelityError(error)) = refused else {
+                panic!("{model}: {refused:?}");
+            };
+            assert_eq!(serde_json::to_value(&error.issues).unwrap(), expected);
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_image_reaches_a_model_its_caller_declares_takes_one() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v2/chat"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(reply("Hi", json!([]), "COMPLETE")))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let provider = cohere(CohereOptions {
+        input_modalities: Some(vec![InputModality::Image]),
+        ..options(&server)
+    })
+    .unwrap();
+    provider
+        .canonical_client()
+        .unwrap()
+        .respond(image_request(MODEL), RequestContext::new())
+        .await
+        .unwrap();
+    let sent = &server.received_requests().await.unwrap()[0];
+    let body: Value = serde_json::from_slice(&sent.body).unwrap();
+    assert_eq!(body["messages"][0]["content"][1]["type"], "image_url");
 }

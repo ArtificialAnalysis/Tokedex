@@ -13,3 +13,6 @@ console.log((await chat(router, 'Hello!')).text);
 `cohere()` reads `COHERE_API_KEY` unless you pass `apiKey`. The wire translation lives in
 `@tokedex/codecs/cohere`. Reasoning models think by a token budget: set `reasoning.budgetTokens`
 (or effort `none` to turn thinking off). A named effort level is refused.
+
+An image for a model the catalogue lists as text only is refused before Cohere is asked. For a model
+the catalogue doesn't list, say what it takes: `cohere({ inputModalities: ['image'] })`.

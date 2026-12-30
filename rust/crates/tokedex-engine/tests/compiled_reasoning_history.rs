@@ -206,6 +206,8 @@ impl HttpTransport for Replay {
     ) -> Result<HttpResponse, RouterError> {
         let response = if request.url.ends_with("/responses") {
             json!({"id":"fixture-native","status":"completed","output":[]})
+        } else if request.url.ends_with("/messages") {
+            json!({"id":"fixture-native","type":"message","role":"assistant","model":"fixture","content":[{"type":"text","text":"ready"}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}})
         } else {
             json!({"id":"fixture-native","choices":[{"index":0,"message":{"role":"assistant","content":"ready"},"finish_reason":"stop"}]})
         };
@@ -297,7 +299,7 @@ async fn native_xai_reference_identity_precedes_public_state_kind() {
 }
 
 #[tokio::test]
-async fn chat_first_mismatch_and_bom_envelope_custody_precede_dispatch() {
+async fn chat_refuses_an_envelope_that_contradicts_its_text_and_leaves_out_one_it_cannot_read() {
     let catalogue = Catalogue::bundled().unwrap();
     let group = catalogue.compiled()["deploymentGroups"]
         .as_array()
@@ -357,7 +359,7 @@ async fn chat_first_mismatch_and_bom_envelope_custody_precede_dispatch() {
                 on_fidelity_decision: Some(Arc::new(move |decision| observed.lock().unwrap().push(decision))),
                 ..Default::default()
             }).respond(CanonicalResponseRequest::from_value(json!({"model":group["publicModelId"],"fidelity":policy,"include":["reasoning.encrypted_content"],"input":input})).unwrap()).await;
-            if carrier == "bom-state" && policy == "best_effort" {
+            if bom && policy == "best_effort" {
                 result.unwrap();
                 assert_eq!(replay.0.lock().unwrap().len(), before + 1);
                 assert_eq!(
@@ -374,9 +376,8 @@ async fn chat_first_mismatch_and_bom_envelope_custody_precede_dispatch() {
                 let error = result.unwrap_err();
                 // Strict keeps a foreign item, so the codec refuses its encrypted
                 // history as it refuses a top-level carrier's.
-                let history = bom || carrier == "bom-state";
                 let path = "$.input[1].encryptedContent";
-                let feature = if history {
+                let feature = if bom {
                     "encrypted reasoning history"
                 } else {
                     "reasoning encrypted content mismatch"
@@ -392,7 +393,7 @@ async fn chat_first_mismatch_and_bom_envelope_custody_precede_dispatch() {
                     panic!("expected fidelity error")
                 };
                 let mut issue = json!({"path":path,"feature":feature,"fidelity":"unsupported"});
-                if history {
+                if bom {
                     issue["reason"] =
                         json!("This route cannot replay encrypted reasoning history.");
                 }
@@ -536,6 +537,10 @@ async fn compiled_chat_reasoning_history_matches_declared_omission_and_public_di
     .unwrap();
     let reason = "The item carries another provider's signed reasoning state, which this target cannot read or replay.";
     let loss = json!({"code":rule["resultContract"]["reportCode"],"path":"$.input","feature":"foreign signed reasoning item","action":"omit","source":"reasoning.signed-state","target":"provider_history_without_reasoning","reason":reason});
+    let mut unsigned_loss = loss.clone();
+    unsigned_loss["feature"] = json!("unsigned reasoning");
+    unsigned_loss["source"] = json!("reasoning");
+    unsigned_loss["reason"] = json!("This target takes back only reasoning it signed.");
     for carrier in [
         "top", "xai", "openai", "signed", "none", "dual", "visible", "plain", "mismatch",
     ] {
@@ -592,7 +597,10 @@ async fn compiled_chat_reasoning_history_matches_declared_omission_and_public_di
                     })
                     .respond(CanonicalResponseRequest::from_value(request).unwrap())
                     .await;
-                let foreign = matches!(carrier, "xai" | "openai" | "signed" | "dual")
+                // Best effort leaves out whatever this route could not send back.
+                let unread = policy == "best_effort" && carrier == "top";
+                let foreign = unread
+                    || matches!(carrier, "xai" | "openai" | "signed" | "dual")
                     || matches!(carrier, "plain" | "mismatch") && !include;
                 let mismatch = carrier == "mismatch" && include;
                 if foreign && policy == "strict" {
@@ -626,7 +634,7 @@ async fn compiled_chat_reasoning_history_matches_declared_omission_and_public_di
                     }
                     assert_eq!(replay.0.lock().unwrap().len(), before);
                     assert!(decisions.lock().unwrap().is_empty());
-                } else if carrier == "top" || mismatch {
+                } else if carrier == "top" && !unread || mismatch {
                     let error = result.unwrap_err();
                     let (path, feature, reason) = if carrier == "top" {
                         (
@@ -677,7 +685,13 @@ async fn compiled_chat_reasoning_history_matches_declared_omission_and_public_di
                     );
                     assert_eq!(
                         decision["degradations"],
-                        if foreign { json!([loss]) } else { json!([]) }
+                        if unread {
+                            json!([unsigned_loss])
+                        } else if foreign {
+                            json!([loss])
+                        } else {
+                            json!([])
+                        }
                     );
                     let issues = decision.get("issues").cloned().unwrap_or(json!([]));
                     assert_eq!(
@@ -762,6 +776,8 @@ async fn compiled_replay_diagnostics_preserve_projection_and_analysis_phase_orde
                         && group["clientDialectId"] == "openai.responses"
                         && group["operations"][0]["providerDialectId"] == dialect
                         && group["deploymentIds"].as_array().unwrap().len() == 1
+                        // An Azure address needs the caller's own resource name.
+                        && !group["deploymentIds"][0].as_str().unwrap().starts_with("azure-")
                         && (!metadata
                             || group["operations"][0]["continuationDomainId"]
                                 == "xai.responses.conversation")
@@ -857,7 +873,7 @@ async fn compiled_replay_diagnostics_preserve_projection_and_analysis_phase_orde
             let decisions = Arc::new(Mutex::new(Vec::new()));
             let observed = decisions.clone();
             let before = replay.0.lock().unwrap().len();
-            let error = router
+            let result = router
                 .with_options(RequestOptions {
                     on_fidelity_decision: Some(Arc::new(move |decision| {
                         observed.lock().unwrap().push(decision)
@@ -865,8 +881,27 @@ async fn compiled_replay_diagnostics_preserve_projection_and_analysis_phase_orde
                     ..Default::default()
                 })
                 .respond(CanonicalResponseRequest::from_value(request).unwrap())
-                .await
-                .unwrap_err();
+                .await;
+            if policy == "best_effort" && !metadata && case != "background" {
+                // Reasoning the target cannot read is left out, so only the settings beside it
+                // are left to refuse. An envelope that contradicts its text is still refused, and so
+                // is reasoning a caller put in the instructions.
+                expected.retain(|issue| {
+                    case.ends_with("instruction-array")
+                        || issue["feature"] != "encrypted reasoning history"
+                            && issue["feature"] != "OpenAI reasoning-summary replay"
+                });
+                if expected.is_empty() {
+                    result.unwrap_or_else(|error| panic!("{case}: {error}"));
+                    assert_eq!(decisions.lock().unwrap().len(), 1, "{case}");
+                    let sent = replay.0.lock().unwrap().last().unwrap().to_string();
+                    for left_out in ["thought", "summary", "fixture\""] {
+                        assert!(!sent.contains(left_out), "{case}: {sent}");
+                    }
+                    continue;
+                }
+            }
+            let error = result.unwrap_err();
             if case == "background" {
                 assert_eq!(
                     error.to_string(),

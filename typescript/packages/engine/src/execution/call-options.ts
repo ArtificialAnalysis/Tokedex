@@ -29,7 +29,7 @@ import { reportCustomSearch } from '../admission/tool-projection.js';
 import {
   ADMITTED_DEGRADATIONS,
   REQUEST_DEGRADATION_SET,
-  degradationSetKey,
+  degradationSet,
   assertFidelity,
   callerAdmitted,
   decisionWithProjectionDrops,
@@ -251,7 +251,7 @@ export class CallOptions {
           attempted?.providerDialectId === 'anthropic.messages' ? member?.binding.deployment : undefined);
         const servingOperation = candidateMember?.binding.deployment.operations.find((operation) => operation.operationId === attempted?.operationId);
         assertFidelity(root, merged, servingOperation === undefined ? undefined : memberFidelityAdmission(servingOperation.fidelityAdmission, retryGroup.group.projectionContract.fidelityCeiling));
-        if (scope === undefined && !REQUEST_DEGRADATION_SET.has(request)) REQUEST_DEGRADATION_SET.set(request, degradationSetKey(merged.degradations));
+        if (scope === undefined && !REQUEST_DEGRADATION_SET.has(request)) REQUEST_DEGRADATION_SET.set(request, degradationSet(merged.degradations));
         const reported = member !== undefined && attempted !== undefined && approvedProviderHosted(member.binding)
           ? reportCustomSearch(merged, attempted.providerDialectId)
           : merged;

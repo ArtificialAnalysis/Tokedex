@@ -31,6 +31,7 @@ export function createScenarioConsumer(configuration, createClient) {
   const requests = [];
   const lifecycle = [];
   const decisions = [];
+  const answerLosses = [];
   const admissions = [];
   const served = [];
   let toolExecutions = 0;
@@ -64,6 +65,11 @@ export function createScenarioConsumer(configuration, createClient) {
         ...((step.providerOrder ?? input.providerOrder) === undefined ? {} : { providerOrder: step.providerOrder ?? input.providerOrder }),
         onServed: ({ provider, upstreamModel, deployment }) => served.push({ provider, upstreamModel, deployment }),
         ...(step.observeFidelity === true || input.observeFidelity === true ? { onFidelityDecision: (decision) => decisions.push(structuredClone(decision)) } : {}),
+        ...(input.observeAnswer === true ? { onResponseProjectionReport: ({ degradations }) => {
+          for (const { code, action, target } of degradations) {
+            if (code.startsWith('provider.degradation.answer.')) answerLosses.push({ code, action, target });
+          }
+        } } : {}),
         ...(admission === undefined ? {} : { admitFidelity: async (offered) => {
           const observation = { decision: structuredClone(offered), dispatches: requests.length };
           admissions.push(observation);
@@ -104,7 +110,8 @@ export function createScenarioConsumer(configuration, createClient) {
       return result;
     };
     const result = input.calls === undefined ? await invoke(input) : await (async () => { const results = []; for (const step of input.calls) results.push(await invoke(step)); return results; })();
-    return { ok: true, result, requests, lifecycle, decisions, admissions, toolExecutions, served };
+    return { ok: true, result, requests, lifecycle, decisions, admissions, toolExecutions, served,
+      ...(input.observeAnswer === true ? { answerLosses } : {}) };
   } catch (error) {
     const data = error.data ?? error;
     const projectionReport = error.responseProjectionReport ?? error.body?.['x-tokedex-fidelity-v1'];
@@ -163,19 +170,34 @@ export async function dispatch(source, init, input, requests, nextFixture) {
     const body = mediaType === 'application/json' && request.body !== null ? await request.clone().json() : null;
     const fields = input.live ? ['anthropic-beta', 'content-type'] : ['anthropic-beta', 'content-type', 'x-session-affinity', 'x-grok-conv-id'];
     const recorded = { method: request.method, url: request.url, body, headerNames: [...request.headers.keys()].sort(), headers: Object.fromEntries(fields.flatMap((key) => request.headers.has(key) ? [[key, request.headers.get(key)]] : [])) };
-    requests.push(recorded);
+    const index = requests.push(recorded) - 1;
+    const progress = input.captureNativeResponse === true ? input.onTransport : undefined;
+    progress?.('dispatch', index);
     const response = await dispatchResponse(request, input, recorded, nextFixture);
     if (input.captureNativeResponse !== true) return response;
+    progress?.('response', index);
     const captured = { status: response.status, headers: Object.fromEntries(['content-type', 'x-request-id', 'request-id'].flatMap((name) => response.headers.has(name) ? [[name, response.headers.get(name)]] : [])), text: '', complete: false };
     recorded.nativeResponse = captured;
     const chunks = [];
     let size = 0;
-    // Diagnostic capture buffers decoded protocol bytes; its timing is not a streaming qualification.
-    if (response.body !== null) for await (const chunk of response.body) {
-      size += chunk.byteLength;
-      if (size > 16 * 1024 * 1024) throw new Error('native capture exceeds byte limit');
-      chunks.push(chunk);
+    // Capture buffers the whole body before returning it to the caller. Only
+    // this loop waits on upstream bytes, even when the caller is streaming.
+    if (response.body !== null) {
+      progress?.('waiting', index);
+      try {
+        for await (const chunk of response.body) {
+          if (chunk.byteLength) progress?.('progress', index);
+          size += chunk.byteLength;
+          if (size > 16 * 1024 * 1024) throw new Error('native capture exceeds byte limit');
+          chunks.push(chunk);
+          progress?.('waiting', index);
+        }
+      } catch (error) {
+        progress?.('interrupted', index);
+        throw error;
+      }
     }
+    progress?.('complete', index);
     const bytes = Buffer.concat(chunks);
     if (response.headers.get('content-type')?.includes('application/vnd.amazon.eventstream')) captured.base64 = bytes.toString('base64');
     else captured.text = bytes.toString('utf8');

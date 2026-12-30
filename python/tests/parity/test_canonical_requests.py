@@ -3,6 +3,9 @@
 Each request in ``conformance/parity/canonical-requests.v1.json`` sends the provider
 what the TypeScript SDK sent, tells the caller the same, or is refused at the same
 path. A row that ``differs`` for Python is a recorded difference, and must still differ.
+
+A request named in ``answers`` takes two turns. The provider answers the first, whole or
+as a stream, and the row is about the second, which sends the SDK's own output back.
 """
 
 from __future__ import annotations
@@ -18,7 +21,12 @@ import httpx2
 import pytest
 
 from tokedex.core import ResponseCallOptions, Route, create_router, respond, stream_response
-from tokedex.core.ir import CanonicalResponseRequest, FidelityDecision, FidelityError
+from tokedex.core.ir import (
+    CanonicalResponseRequest,
+    FidelityDecision,
+    FidelityError,
+    OutputItem,
+)
 from tokedex.engine.runtime import CallOptions, CompiledEngine, ContinuationOptions
 from tokedex.providers.anthropic import anthropic
 from tokedex.providers.cohere import cohere
@@ -30,7 +38,7 @@ from . import test_parity as parity
 
 FILE = cast(dict[str, Any], parity.read_json(parity.CORPUS / "canonical-requests.v1.json"))
 KEY = "fixture-key"
-OUTCOME = ("sent", "headers", "told", "refused", "crashed")
+OUTCOME = ("sent", "headers", "told", "refused", "crashed", "unasked", "unanswered")
 HEADERS = [
     name
     for name in cast(Any, parity.RULES)["upstreamRequest"]["headerValues"]
@@ -58,12 +66,15 @@ CREDENTIALS = {
 
 def provider_client(cell: dict[str, Any], http_client: httpx2.AsyncClient) -> Any:
     client = cell["client"]
-    common: dict[str, Any] = {"api_key": KEY, "http_client": http_client}
-    if client["factory"] == "cohere":
-        return cohere(**common)
-    common["input_modalities"] = ["image", "file", "audio", "video"]
+    common: dict[str, Any] = {
+        "api_key": KEY,
+        "http_client": http_client,
+        "input_modalities": ["image", "file", "audio", "video"],
+    }
     api = "responses" if cell["api"] == "openai.responses" else "chat_completions"
     match client["factory"]:
+        case "cohere":
+            return cohere(**common)
         case "openai":
             return openai(**common, api=api)
         case "xai":
@@ -81,7 +92,8 @@ def provider_client(cell: dict[str, Any], http_client: httpx2.AsyncClient) -> An
             )
 
 
-Send = Callable[[dict[str, Any], Any, bool], Awaitable[None]]
+# The items of the answer, or None when a stream ends without one.
+Send = Callable[[dict[str, Any], Any, bool], Awaitable[list[OutputItem] | None]]
 
 
 @asynccontextmanager
@@ -94,14 +106,19 @@ async def opened(
             routes=[Route(provider=provider_client(cell, client), model=cell["model"])]
         )
 
-        async def alone(request: dict[str, Any], policy: Any, streamed: bool) -> None:
+        async def alone(
+            request: dict[str, Any], policy: Any, streamed: bool
+        ) -> list[OutputItem] | None:
             canonical = CanonicalResponseRequest.model_validate(request)
             options = ResponseCallOptions(fidelity=policy, admit_fidelity=report)
             if not streamed:
-                await respond(core, canonical, options)
-                return
-            async for _event in stream_response(core, canonical, options):
-                pass
+                result = await respond(core, canonical, options)
+                return result.responses[0].output
+            output = None
+            async for view in stream_response(core, canonical, options):
+                if view.event.type == "response.completed" and view.event.response is not None:
+                    output = view.event.response.output
+            return output
 
         yield alone
         return
@@ -113,13 +130,17 @@ async def opened(
         continuation=ContinuationOptions(owner_key=FILE["ownerKey"]),
     )
 
-    async def served(request: dict[str, Any], policy: Any, streamed: bool) -> None:
+    async def served(
+        request: dict[str, Any], policy: Any, streamed: bool
+    ) -> list[OutputItem] | None:
         options = CallOptions(fidelity=policy, on_fidelity_decision=report)
         if not streamed:
-            await engine.create(request, options)
-            return
-        async for _event in engine.stream(request, options):
-            pass
+            return (await engine.create(request, options)).output
+        output = None
+        async for event in engine.stream(request, options):
+            if event.type == "response.completed" and event.response is not None:
+                output = event.response.output
+        return output
 
     try:
         yield served
@@ -143,10 +164,11 @@ def refusal(error: BaseException) -> dict[str, Any]:
 
 
 class Upstream:
-    """Refuses every request the way a provider does, and keeps what each one sent."""
+    """Keeps what each request sent, and refuses every one that has no answer waiting."""
 
     def __init__(self) -> None:
         self.sent: list[dict[str, Any]] = []
+        self.answers: list[httpx2.Response] = []
 
     async def answer(self, request: httpx2.Request) -> httpx2.Response:
         if request.url.host == "oauth2.googleapis.com":
@@ -155,8 +177,21 @@ class Upstream:
         carried = {name: request.headers[name] for name in HEADERS if name in request.headers}
         body = json.loads(await request.aread())
         self.sent.append({"sent": body, **({"headers": carried} if carried else {})})
+        if self.answers:
+            return self.answers.pop()
         error = {"message": "stop", "type": "invalid_request_error"}
         return httpx2.Response(400, json={"error": error})
+
+
+def answered(answer: dict[str, Any], stream: bool) -> httpx2.Response:
+    """A provider's answer, whole or as the stream its API sends."""
+    if not stream:
+        return httpx2.Response(200, json=answer["body"])
+    said = answer["stream"]
+    framed = not isinstance(said, str)
+    kind = "application/vnd.amazon.eventstream" if framed else "text/event-stream"
+    content = base64.b64decode(said["base64"]) if framed else said.encode()
+    return httpx2.Response(200, headers={"content-type": kind}, content=content)
 
 
 def addressed(cell: dict[str, Any], row: dict[str, Any], policies: dict[str, str]) -> Any:
@@ -177,8 +212,30 @@ async def test_every_request_is_sent_reported_or_refused_as_typescript_does(name
         losses = (*decision.degradations, *(decision.issues or ()))
         told.update(f"{loss.path} {loss.code}" for loss in losses)
 
-    async def observe(send: Send, request: dict[str, Any], policy: str | None, stream: bool) -> Any:
+    async def observe(
+        send: Send,
+        request: dict[str, Any],
+        policy: str | None,
+        stream: bool,
+        answer: dict[str, Any] | None,
+    ) -> Any:
         upstream.sent.clear()
+        if answer is not None:
+            upstream.answers = [answered(answer, stream)]
+            try:
+                output = await send(request, policy, stream)
+            except Exception:  # noqa: BLE001 - only whether the caller got the answer matters
+                output = None
+            upstream.answers.clear()
+            if not upstream.sent:
+                return {"unasked": True}
+            if output is None:
+                return {"unanswered": True}
+            upstream.sent.clear()
+            # A caller answers only the calls it was given.
+            given = {item.get("callId") for item in output} | {None}
+            then = [item for item in answer["then"] if item.get("callId") in given]
+            request = {**request, "input": [*request["input"], *output, *then]}
         told.clear()
         try:
             await send(request, policy, stream)
@@ -201,7 +258,9 @@ async def test_every_request_is_sent_reported_or_refused_as_typescript_does(name
                 policies = dict(part.split("=") for part in run.split() if "=" in part)
                 stream = run.endswith("stream")
                 request = addressed(cell, row, policies)
-                observed = await observe(send, request, policies.get("call"), stream)
+                observed = await observe(
+                    send, request, policies.get("call"), stream, FILE["answers"].get(row["request"])
+                )
                 expected = {key: row[key] for key in OUTCOME if key in row}
                 if stream and "sent" in expected:
                     expected["sent"] = {**cell["stream"], **expected["sent"]}

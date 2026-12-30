@@ -930,6 +930,10 @@ WireGeminiPart: TypeAlias = Union[
     "WireGeminiPartVariant2",
     "WireGeminiPartVariant3",
     "WireGeminiPartVariant4",
+    "WireGeminiPartVariant5",
+    "WireGeminiPartVariant6",
+    "WireGeminiPartVariant7",
+    "WireGeminiPartVariant8",
 ]
 
 
@@ -1021,6 +1025,66 @@ class WireGeminiPartVariant4Functionresponse(WireModel):
     id: Union[str, None] = None
     name: str
     response: WireReadonly
+
+
+class WireGeminiPartVariant5(WireModel):
+    """Generated native GeminiPartVariant5 value."""
+
+    executableCode: WireGeminiPartVariant5Executablecode
+    thoughtSignature: Union[str, None] = None
+
+
+class WireGeminiPartVariant5Executablecode(WireModel):
+    """Generated native GeminiPartVariant5Executablecode value."""
+
+    id: Union[str, None] = None
+    language: str
+    code: str
+
+
+class WireGeminiPartVariant6(WireModel):
+    """Generated native GeminiPartVariant6 value."""
+
+    codeExecutionResult: WireGeminiPartVariant6Codeexecutionresult
+    thoughtSignature: Union[str, None] = None
+
+
+class WireGeminiPartVariant6Codeexecutionresult(WireModel):
+    """Generated native GeminiPartVariant6Codeexecutionresult value."""
+
+    id: Union[str, None] = None
+    outcome: str
+    output: Union[str, None] = None
+
+
+class WireGeminiPartVariant7(WireModel):
+    """Generated native GeminiPartVariant7 value."""
+
+    toolCall: WireGeminiPartVariant7Toolcall
+    thoughtSignature: Union[str, None] = None
+
+
+class WireGeminiPartVariant7Toolcall(WireModel):
+    """Generated native GeminiPartVariant7Toolcall value."""
+
+    id: Union[str, None] = None
+    toolType: str
+    args: Union[WireReadonly, None] = None
+
+
+class WireGeminiPartVariant8(WireModel):
+    """Generated native GeminiPartVariant8 value."""
+
+    toolResponse: WireGeminiPartVariant8Toolresponse
+    thoughtSignature: Union[str, None] = None
+
+
+class WireGeminiPartVariant8Toolresponse(WireModel):
+    """Generated native GeminiPartVariant8Toolresponse value."""
+
+    id: Union[str, None] = None
+    toolType: str
+    response: Union[WireReadonly, None] = None
 
 
 class Message(WireModel):
@@ -2125,6 +2189,22 @@ WireGeminiPartVariant3Functioncall.model_rebuild()
 WireGeminiPartVariant4.model_rebuild()
 
 WireGeminiPartVariant4Functionresponse.model_rebuild()
+
+WireGeminiPartVariant5.model_rebuild()
+
+WireGeminiPartVariant5Executablecode.model_rebuild()
+
+WireGeminiPartVariant6.model_rebuild()
+
+WireGeminiPartVariant6Codeexecutionresult.model_rebuild()
+
+WireGeminiPartVariant7.model_rebuild()
+
+WireGeminiPartVariant7Toolcall.model_rebuild()
+
+WireGeminiPartVariant8.model_rebuild()
+
+WireGeminiPartVariant8Toolresponse.model_rebuild()
 
 Message.model_rebuild()
 

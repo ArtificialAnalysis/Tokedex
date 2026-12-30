@@ -26,12 +26,14 @@ from tokedex.codecs.public import (
     chat_completions_response,
     messages_response,
     responses_event,
+    responses_public_item,
 )
 from tokedex.codecs.shared.answer_report import AnswerReport, answer_report, reports_answer
 from tokedex.core.ir import (
     CanonicalResponse,
     CanonicalStreamEvent,
     FidelityDecision,
+    FidelityError,
     ModelStreamEvent,
 )
 
@@ -412,7 +414,7 @@ _GEMINI: Json = {
 }
 
 
-def test_a_code_run_nobody_can_ask_for_is_refused_not_dropped() -> None:
+def test_a_code_run_is_kept_as_gemini_sent_it() -> None:
     parts = [
         {"executableCode": {"language": "PYTHON", "code": "print(1)"}},
         {"codeExecutionResult": {"outcome": "OUTCOME_OK", "output": "1"}},
@@ -420,10 +422,80 @@ def test_a_code_run_nobody_can_ask_for_is_refused_not_dropped() -> None:
     for part in parts:
         content = {"role": "model", "parts": [part, {"text": "Hi."}]}
         wire = {**_GEMINI, "candidates": [{"index": 0, "finishReason": "STOP", "content": content}]}
-        with pytest.raises(ValueError):
-            _whole(GOOGLE, wire)
-        with pytest.raises(ValueError):
-            _streamed(GOOGLE, [wire])
+        for answer in (_whole(GOOGLE, wire), _streamed(GOOGLE, [wire])):
+            kept = [item for item in answer.model_dump(by_alias=True)["output"] if "data" in item]
+            assert [(item["type"], item["data"]) for item in kept] == [("opaque", part)]
+
+
+# Blocks of tools that Claude's side runs, with the input their call streams.
+CLAUDE_TOOLS: list[list[tuple[Json, Json]]] = [
+    [
+        (
+            {"type": "server_tool_use", "id": "srvtoolu_1", "name": "bash_code_execution"},
+            {"command": "ls"},
+        ),
+        (
+            {
+                "type": "bash_code_execution_tool_result",
+                "tool_use_id": "srvtoolu_1",
+                "content": {"type": "bash_code_execution_result", "stdout": "a", "content": []},
+            },
+            {},
+        ),
+    ],
+    [
+        (
+            {"type": "mcp_tool_use", "id": "mcptoolu_1", "name": "find", "server_name": "files"},
+            {"query": "a", "deep": {"b": [1]}},
+        ),
+        (
+            {"type": "mcp_tool_result", "tool_use_id": "mcptoolu_1", "is_error": False},
+            {},
+        ),
+    ],
+]
+
+
+@pytest.mark.parametrize("blocks", CLAUDE_TOOLS)
+def test_a_block_claude_must_get_back_is_the_same_whole_and_streamed(
+    blocks: list[tuple[Json, Json]],
+) -> None:
+    whole = [{**block, "input": value} if value else block for block, value in blocks]
+    frames = _message_frames()
+    said: list[Json] = []
+    for index, (block, value) in enumerate(blocks, start=1):
+        text = json.dumps(value)
+        opened: Json = {**block, "input": Json()} if value else block
+        said.append({"type": "content_block_start", "index": index, "content_block": opened})
+        for part in (text[:5], text[5:]) if value else ():
+            delta = {"type": "input_json_delta", "partial_json": part}
+            said.append({"type": "content_block_delta", "index": index, "delta": delta})
+        said.append({"type": "content_block_stop", "index": index})
+    wire = _message(content=[{"type": "text", "text": "Hi."}, *whole])
+    for answer in (
+        _whole(MESSAGES, wire),
+        _streamed(MESSAGES, [*frames[:-2], *said, *frames[-2:]]),
+    ):
+        kept = [item for item in answer.model_dump(by_alias=True)["output"] if "data" in item]
+        assert [(item["type"], item["data"]) for item in kept] == [
+            ("opaque", block) for block in whole
+        ]
+
+
+@pytest.mark.parametrize("modality", ["image", "file"])
+def test_media_in_an_answer_is_refused_by_name_for_a_responses_caller(modality: str) -> None:
+    media = {
+        "type": "output_media",
+        "modality": modality,
+        "source": {"type": "base64", "mediaType": "image/png", "data": "iVBORw=="},
+    }
+    item = {"type": "message", "id": "m", "role": "assistant", "content": [media]}
+    added = {"type": "response.content_part.added", "sequenceNumber": 1, "responseId": "r"}
+    event = {**added, "itemId": "m", "outputIndex": 0, "contentIndex": 0, "part": media}
+    with pytest.raises(FidelityError, match="output_media"):
+        responses_public_item(item)
+    with pytest.raises(FidelityError, match="output_media"):
+        responses_event(CanonicalStreamEvent.model_validate(event), MODEL)
 
 
 _TOKENS: Json = {"input_tokens": 3, "output_tokens": 2, **EXTRA}

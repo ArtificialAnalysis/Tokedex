@@ -56,6 +56,19 @@ def test_a_call_the_model_made_itself_is_served() -> None:
     assert stream_projector("m")(_added(item)) == []
 
 
+@pytest.mark.parametrize("kind", ["executableCode", "codeExecutionResult", "toolCall"])
+def test_a_part_of_geminis_own_tools_is_given_as_it_came(kind: str) -> None:
+    part = {kind: {"id": "tool_1"}, "thoughtSignature": "c2lnbmVk"}
+    held = {"type": "opaque", "dialect": "google.gemini", "nativeType": kind, "data": part}
+    item = {**held, "id": "item_1"}
+    candidate = encode_response(_answer(item), "m")["candidates"][0]
+    assert candidate["content"]["parts"] == [part]
+    done = _added(item).model_copy(update={"type": "response.output_item.done"})
+    assert [
+        frame["candidates"][0]["content"]["parts"] for frame in stream_projector("m")(done)
+    ] == [[part]]
+
+
 @pytest.mark.parametrize(
     ("item", "feature"),
     [

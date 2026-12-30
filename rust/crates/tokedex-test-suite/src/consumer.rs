@@ -66,6 +66,26 @@ struct RecordedTransport {
     requests: Arc<Mutex<Vec<Value>>>,
     live: bool,
     capture_native_response: bool,
+    transport_progress: bool,
+}
+
+// The parent keeps the command's monotonic clock. Flush even if the request
+// never returns a result. No request or response data crosses this channel.
+fn progress(phase: &str, index: usize) {
+    println!("{}", json!({"transportProgress":phase,"index":index}));
+    std::io::Write::flush(&mut io::stdout()).expect("flush transport progress");
+}
+
+// The SDK can drop a pending read at the deadline, without the transport
+// returning an error. Stop accounting for upstream time on both paths.
+struct PendingCapture(Option<usize>);
+
+impl Drop for PendingCapture {
+    fn drop(&mut self) {
+        if let Some(index) = self.0 {
+            progress("interrupted", index);
+        }
+    }
 }
 
 fn native_call_id(value: &Value) -> Option<Value> {
@@ -124,13 +144,16 @@ impl HttpTransport for RecordedTransport {
             records.push(json!({"method":format!("{:?}",request.method).to_ascii_uppercase(),"url":request.url,"body":request.body,"headerNames":request.headers.keys().collect::<Vec<_>>(),"headers":headers}));
             index
         };
+        if self.transport_progress {
+            progress("dispatch", index);
+        }
         if self.live {
             let response = tokedex_core::transport::ReqwestTransport::default()
                 .send(request, _context)
                 .await?;
             {
                 let mut records = self.requests.lock().expect("requests");
-                if let Some(record) = records.last_mut() {
+                if let Some(record) = records.get_mut(index) {
                     record["status"] = json!(response.status);
                     record["requestId"] = response
                         .headers
@@ -206,7 +229,7 @@ impl HttpTransport for RecordedTransport {
 impl RecordedTransport {
     async fn capture(
         &self,
-        response: HttpResponse,
+        mut response: HttpResponse,
         index: usize,
     ) -> Result<HttpResponse, RouterError> {
         if !self.capture_native_response {
@@ -214,8 +237,26 @@ impl RecordedTransport {
         }
         let status = response.status;
         let headers = response.headers.clone();
-        // Diagnostic capture buffers decoded protocol bytes, not stream timing.
+        // Capture buffers the whole body before returning it to the SDK.
+        if self.transport_progress {
+            // Keep the status even if the deadline drops the pending read.
+            self.requests.lock().expect("requests")[index]["nativeResponse"] =
+                json!({"status":status, "complete":false});
+            progress("response", index);
+            response.body = Box::pin(futures::stream::unfold(response.body, move |mut body| async move {
+                progress("waiting", index);
+                let chunk = body.next().await?;
+                if chunk.as_ref().is_ok_and(|bytes| !bytes.is_empty()) {
+                    progress("progress", index);
+                }
+                Some((chunk, body))
+            }));
+        }
+        let mut pending = PendingCapture(self.transport_progress.then_some(index));
         let bytes = response.collect("native-capture", "native-capture").await?;
+        if let Some(index) = pending.0.take() {
+            progress("complete", index);
+        }
         let mut capture = $crate::captured_body(&bytes, headers.get("content-type"));
         capture["status"] = json!(status);
         capture["headers"] = json!(headers.iter().filter(|(name,_)| matches!(name.as_str(), "content-type" | "x-request-id" | "request-id")).collect::<BTreeMap<_,_>>());
@@ -267,6 +308,7 @@ fn lookup_tool(
 #[derive(Default)]
 struct Decisions {
     observed: Arc<Mutex<Vec<Value>>>,
+    answer_losses: Arc<Mutex<Vec<Value>>>,
     /// The providers `on_served` named, in order.
     served: Arc<Mutex<Vec<Value>>>,
     admitted: Arc<Mutex<Vec<Value>>>,
@@ -344,6 +386,7 @@ async fn run(input: Value) -> Value {
         requests: requests.clone(),
         live: input["live"] == true,
         capture_native_response: input["captureNativeResponse"] == true,
+        transport_progress: input["transportProgress"] == true,
     });
     evidence.transport = Some(transport.clone());
     if input["live"] != true {
@@ -404,6 +447,11 @@ async fn run(input: Value) -> Value {
                     output["decisions"] = json!(std::mem::take(
                         &mut *evidence.observed.lock().expect("decisions")
                     ));
+                    if input["observeAnswer"] == true {
+                        output["answerLosses"] = json!(std::mem::take(
+                            &mut *evidence.answer_losses.lock().expect("answer losses")
+                        ));
+                    }
                     output["served"] =
                         json!(std::mem::take(&mut *evidence.served.lock().expect("served")));
                     output["admissions"] = json!(std::mem::take(
@@ -531,6 +579,9 @@ async fn run(input: Value) -> Value {
     output["requests"] = json!(*requests.lock().expect("requests"));
     output["lifecycle"] = json!(*lifecycle.lock().expect("events"));
     output["decisions"] = json!(*evidence.observed.lock().expect("decisions"));
+    if input["observeAnswer"] == true {
+        output["answerLosses"] = json!(*evidence.answer_losses.lock().expect("answer losses"));
+    }
     output["served"] = json!(*evidence.served.lock().expect("served"));
     output["admissions"] = json!(*evidence.admitted.lock().expect("admissions"));
     output["toolExecutions"] = json!(evidence.tools.load(Ordering::SeqCst));

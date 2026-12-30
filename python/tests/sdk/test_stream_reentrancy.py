@@ -12,6 +12,7 @@ from typing import Literal
 
 import httpx2
 import pytest
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex import AsyncRouter, RouterCustomModel
 from tokedex.core.errors import NetworkError
@@ -253,10 +254,11 @@ def test_stream_reentrancy_and_external_cleanup(scenario: str) -> None:
     # asyncio.wait_for also waits for cancellation cleanup, so it cannot bound
     # the ownership cycle this test detects. A subprocess can always be stopped.
     result = subprocess.run(
-        [sys.executable, str(Path(__file__).resolve()), scenario],
+        [sys.executable, "-m", "tests.sdk.test_stream_reentrancy", scenario],
+        cwd=Path(__file__).parents[2],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_LIMIT_SECONDS,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -277,10 +279,11 @@ def test_stream_reentrancy_and_external_cleanup(scenario: str) -> None:
 )
 def test_stream_reentrancy_with_eager_tasks(scenario: str) -> None:
     result = subprocess.run(
-        [sys.executable, str(Path(__file__).resolve()), scenario, "eager"],
+        [sys.executable, "-m", "tests.sdk.test_stream_reentrancy", scenario, "eager"],
+        cwd=Path(__file__).parents[2],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_LIMIT_SECONDS,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 

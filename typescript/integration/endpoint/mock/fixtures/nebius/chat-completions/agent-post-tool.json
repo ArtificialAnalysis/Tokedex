@@ -354,6 +354,60 @@
       "request_parameters": {},
       "status": 200
     },
+    "thinkingmachines/Inkling-2-Small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 200006,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "AA_MATRIX_TOOL_731 — 97 is prime.",
+              "function_call": null,
+              "reasoning_content": "We need now final reply. We used shell once and stdout was AA_MATRIX_TOOL_731. Need include marker and statement that 97 is prime. Ensure no extra false. We can say: AA_MATRIX_TOOL_731 — 97 is prime. Maybe mention 97 has no divisors other than 1 and itself (not divisible by primes <= sqrt(97) ~9.8: 2,3,5,7). But user only asks marker and statement. Keep concise.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9cab2dcc4a2b7e5a",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 130,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "thinkingmachines/Inkling-2-Small",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "zai-org/GLM-5.3": {
       "body": {
         "choices": [

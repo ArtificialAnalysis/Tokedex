@@ -49,7 +49,15 @@ export function routeMembers(t, mode, effort, eligible, ranking) {
       }
     }
   }
+  // A provider held out of a router still serves its named Group. Keep an
+  // isolated refusal for it, and never expect it as a fallback destination.
+  const limits = new Map(t.router.models?.map(({ modelId, providers }) => [modelId, providers]));
   const ordered = eligible.flatMap((g) => g.members.filter((member) => {
+    const providers = limits.get(member.modelId);
+    if (providers && !providers.includes(member.providerId)) {
+      unavailable.add(member);
+      return false;
+    }
     if (!effort) return true;
     const candidate = t.pool.find((p) => p.members.includes(member));
     const supported = candidate.memberEfforts.get(member);

@@ -222,7 +222,7 @@ When several providers serve a model, a request tries them in provider order (ch
 
 Gateway answers agents often meet:
 
-- **`422` `unsupported` after a conversation moves to another provider's model.** The new model cannot read the earlier model's reasoning. Send `x-tokedex-fidelity-policy: best_effort` to drop that reasoning, or start a new session. An OpenAI model on OpenAI Responses or a recent Claude model on Anthropic Messages refuses it even then.
+- **`422` `unsupported` after a conversation moves to another provider's model.** The new model cannot read the earlier model's reasoning. Send `x-tokedex-fidelity-policy: best_effort` to drop that reasoning, or start a new session.
 - **`422` naming `$.headers.anthropic-beta`.** The request allows only providers that refuse one of its `anthropic-beta` values, such as Amazon Bedrock with `advanced-tool-use-2025-11-20`. Allow another provider or leave the value out.
 - **A cancelled stream's cost.** It is charged its input plus its whole output allowance, so send `max_tokens` on long-running streams you may cancel.
 

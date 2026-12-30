@@ -75,7 +75,7 @@ fn history_in_instructions_opens_the_conversation_and_is_refused_where_it_was_wr
 }
 
 #[test]
-fn a_call_the_model_made_itself_loses_nothing_and_one_a_program_made_is_refused() {
+fn a_call_the_model_made_itself_loses_nothing_and_one_a_program_made_loses_its_caller() {
     let called = |caller: Value| {
         request(
             json!([
@@ -94,8 +94,12 @@ fn a_call_the_model_made_itself_loses_nothing_and_one_a_program_made_is_refused(
     }
     body(&direct, ConverseWire::default());
     let program = called(json!({"type": "program", "callerId": "prog_1"}));
-    refused(&program, "$.input[1]");
-    refused(&program, "$.input[2].caller");
+    for path in ["$.input[1]", "$.input[2].caller"] {
+        assert_eq!(
+            left_out(&program, path),
+            body(&direct, ConverseWire::default())
+        );
+    }
 }
 
 // Refused at both fidelities, with the issue at `path`.
@@ -135,6 +139,35 @@ fn refused_with(value: &Value, path: &str, wire: ConverseWire) {
 #[track_caller]
 fn refused(value: &Value, path: &str) {
     refused_with(value, path, ConverseWire::default());
+}
+
+/// Strict refuses it at `path`. Best effort sends the conversation without it and says so once.
+#[track_caller]
+fn left_out(value: &Value, path: &str) -> Value {
+    let wire = ConverseWire::default();
+    let (report, _) = analyze(value, FidelityPolicy::Strict, wire);
+    assert_eq!(report.fidelity, Fidelity::Unsupported, "{path}");
+    assert!(
+        report.issues.iter().any(|issue| issue.path == path),
+        "{:?}",
+        report.issues
+    );
+    let (report, _) = analyze(value, FidelityPolicy::BestEffort, wire);
+    let codes: Vec<_> = report
+        .degradations
+        .iter()
+        .map(|loss| (loss.path.as_str(), loss.code.as_str()))
+        .collect();
+    assert_eq!(
+        codes,
+        [(
+            "$.input",
+            "provider.degradation.bedrock.conversation_detail_omitted"
+        )]
+    );
+    let mut value = value.clone();
+    value["fidelity"] = json!("best_effort");
+    body(&value, wire)
 }
 
 fn buffered() -> Value {
@@ -531,7 +564,7 @@ fn maps_tools_and_tool_choice_and_a_named_choice_needs_its_reviewed_wire_fact() 
 }
 
 #[test]
-fn refuses_tool_choice_none_with_or_without_tools_and_tool_history_without_tools() {
+fn refuses_tool_choice_none_and_sends_tool_history_without_tools_as_text() {
     refused(
         &request(
             json!("hi"),
@@ -543,7 +576,7 @@ fn refuses_tool_choice_none_with_or_without_tools_and_tool_history_without_tools
         &request(json!("hi"), json!({"toolChoice": "none"})),
         "$.toolChoice",
     );
-    refused(
+    let sent = left_out(
         &request(
             json!([
                 {"type": "message", "role": "user", "content": "go"},
@@ -554,10 +587,18 @@ fn refuses_tool_choice_none_with_or_without_tools_and_tool_history_without_tools
         ),
         "$.tools",
     );
+    assert_eq!(
+        sent["messages"][1]["content"],
+        json!([{"text": "Tool call c1 (lookup): {}"}])
+    );
+    assert_eq!(
+        sent["messages"][2]["content"],
+        json!([{"text": "Tool result c1: ok"}])
+    );
 }
 
 #[test]
-fn refuses_a_call_or_result_that_names_a_program_and_serves_the_models_own() {
+fn leaves_out_the_program_a_call_or_result_names_and_serves_the_models_own() {
     let turn = |called: Option<&Value>, answered: Option<&Value>| {
         let mut call = json!({"type": "function_call", "assistantMessageId": "a1", "callId": "c1", "callIdSource": "provider", "name": "lookup", "arguments": "{}"});
         let mut output = json!({"type": "function_call_output", "callId": "c1", "output": "found"});
@@ -570,8 +611,13 @@ fn refuses_a_call_or_result_that_names_a_program_and_serves_the_models_own() {
         request(json!([user, call, output]), json!({"tools": [tool()]}))
     };
     let program = json!({"type": "program", "callerId": "prog_1"});
-    refused(&turn(Some(&program), None), "$.input[1]");
-    refused(&turn(None, Some(&program)), "$.input[2].caller");
+    let plain = body(&turn(None, None), ConverseWire::default());
+    for (called, path) in [
+        (turn(Some(&program), None), "$.input[1]"),
+        (turn(None, Some(&program)), "$.input[2].caller"),
+    ] {
+        assert_eq!(left_out(&called, path), plain);
+    }
     let direct = json!({"type": "direct"});
     assert_eq!(
         body(&turn(Some(&direct), Some(&direct)), NAMED),
@@ -674,8 +720,8 @@ fn refuses_reasoning_it_cannot_replay_unsigned_foreign_or_summarised() {
 }
 
 #[test]
-fn refuses_another_providers_replay_state_on_assistant_text_instead_of_sending_plain_text() {
-    refused(
+fn another_providers_replay_state_on_assistant_text_is_left_out_and_reported() {
+    let sent = left_out(
         &request(
             json!([
                 {"type": "message", "role": "user", "content": "a"},
@@ -686,6 +732,7 @@ fn refuses_another_providers_replay_state_on_assistant_text_instead_of_sending_p
         ),
         "$.input[1].content[0].providerState",
     );
+    assert_eq!(sent["messages"][1]["content"], json!([{"text": "x"}]));
 }
 
 #[test]
@@ -726,8 +773,8 @@ fn refuses_a_tool_input_schema_whose_top_level_is_not_an_object_and_keeps_the_ab
 }
 
 #[test]
-fn refuses_images_in_a_tool_result() {
-    refused(
+fn an_image_in_a_tool_result_is_named_in_its_place() {
+    let sent = left_out(
         &request(
             json!([
                 {"type": "message", "role": "user", "content": "go"},
@@ -737,6 +784,11 @@ fn refuses_images_in_a_tool_result() {
             json!({"tools": [tool()]}),
         ),
         "$.input[2].output[0]",
+    );
+    let result = &sent["messages"][2]["content"][0]["toolResult"]["content"];
+    assert_eq!(
+        result,
+        &json!([{"text": "[The tool also returned image content that this model can't be sent in a tool result.]"}])
     );
 }
 

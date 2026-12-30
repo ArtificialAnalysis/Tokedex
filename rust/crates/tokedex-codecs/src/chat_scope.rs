@@ -14,12 +14,9 @@ pub(crate) type Bag<'a> = (&'static str, &'a str, &'a Map<String, Value>);
 /// The raw provider fields beside the canonical request, in the order they are sent.
 pub(crate) fn bags<'a>(request: &'a Value, dialect: &'a str, host: &'a str) -> Vec<Bag<'a>> {
     let extension = crate::request_fields::raw_namespace(dialect);
-    option_names(request, dialect, host)
-        .into_iter()
-        .map(|name| {
-            let fields = &request["providerOptions"]["other"][name];
-            ("providerOptions.other", name, fields)
-        })
+    let name = option_name(request, dialect, host);
+    let own = &request["providerOptions"]["other"][name];
+    std::iter::once(("providerOptions.other", name, own))
         // A Chat host is sent no raw field from there: each is refused by name.
         .chain(
             (dialect != CHAT).then(|| ("extensions", extension, &request["extensions"][extension])),
@@ -60,27 +57,25 @@ pub fn refuse_raw_chat_controls(request: &Value, host: &str) -> Result<(), Route
     .into())
 }
 
-/// Whose raw options a host reads: those under its own name, and those of the API it serves.
-fn option_names<'a>(request: &Value, dialect: &str, host: &'a str) -> Vec<&'a str> {
+/// The name a host's raw options go by. Chat and Gemini have several hosts: each reads those under
+/// its own name, or without any the API maker's.
+fn option_name<'a>(request: &Value, dialect: &str, host: &'a str) -> &'a str {
     match dialect {
-        CHAT => vec![chat_bag_namespace(request, host)],
-        "anthropic.messages" => vec!["anthropic"],
-        "google.generate-content" if host != "google" => vec!["google", host],
-        _ => vec![host],
+        CHAT => chat_bag_namespace(request, host),
+        "anthropic.messages" => "anthropic",
+        "google.generate-content" => host_bag_namespace(request, host, "google"),
+        _ => host,
     }
 }
 
 /// The namespace of the one Chat bag the projection spreads: the host's own, else openai's.
 pub(crate) fn chat_bag_namespace<'a>(request: &Value, host: &'a str) -> &'a str {
-    if request
-        .pointer("/providerOptions/other")
-        .and_then(|v| v.get(host))
-        .is_some_and(|v| !v.is_null())
-    {
-        host
-    } else {
-        "openai"
-    }
+    host_bag_namespace(request, host, "openai")
+}
+
+fn host_bag_namespace<'a>(request: &Value, host: &'a str, maker: &'a str) -> &'a str {
+    let own = &request["providerOptions"]["other"][host];
+    if own.is_null() { maker } else { host }
 }
 
 pub(crate) fn winning<'a>(
@@ -136,9 +131,7 @@ fn without_bags(request: &Value, dialect: &str, host: &str) -> Value {
         if dialect == CHAT {
             other.clear();
         }
-        for name in option_names(request, dialect, host) {
-            other.remove(name);
-        }
+        other.remove(option_name(request, dialect, host));
     }
     if dialect != CHAT
         && let Some(extensions) = clean.get_mut("extensions").and_then(Value::as_object_mut)

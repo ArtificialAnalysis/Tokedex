@@ -896,13 +896,16 @@ test('only a Messages host row that streams message_start without stop fields ge
   assert.ok(manifest !== undefined);
   assert.ok(MESSAGES_HOSTS.some((host) => host.streamsMessageStartWithoutStopFields === true), 'a row with the fact is exercised');
   assert.ok(MESSAGES_HOSTS.some((host) => host.streamsMessageStartWithoutStopFields !== true), 'a row without the fact is exercised');
-  // A text answer whose message_start has no stop_reason or stop_sequence, as Alibaba streams it.
+  // Novita omits both opening stop fields and sends unsigned thinking before the answer.
   const sse = [
-    { type: 'message_start', message: { id: 'msg_fixture', type: 'message', role: 'assistant', model: 'fixture', content: [], usage: { input_tokens: 1, output_tokens: 0 } } },
-    { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
-    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'ok' } },
+    { type: 'message_start', message: { id: 'msg_fixture', type: 'message', role: 'assistant', model: 'fixture', content: [], usage: { input_tokens: 18, output_tokens: 0 } } },
+    { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'fixture' } },
     { type: 'content_block_stop', index: 0 },
-    { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 1 } },
+    { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'ok' } },
+    { type: 'content_block_stop', index: 1 },
+    { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { input_tokens: 20, output_tokens: 72, output_tokens_details: { thinking_tokens: 55 } } },
     { type: 'message_stop' },
   ].map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('');
   for (const host of MESSAGES_HOSTS) {
@@ -941,7 +944,11 @@ test('only a Messages host row that streams message_start without stop fields ge
       )) types.push(event.event.type);
       return types;
     };
-    if (host.streamsMessageStartWithoutStopFields === true) assert.ok((await drain()).includes('response.completed'), host.implementationId);
+    if (host.streamsMessageStartWithoutStopFields === true) {
+      const types = await drain();
+      assert.deepEqual(types.filter((type) => ['response.reasoning_text.delta', 'response.output_text.delta', 'response.completed'].includes(type)),
+        ['response.reasoning_text.delta', 'response.output_text.delta', 'response.completed'], host.implementationId);
+    }
     else await assert.rejects(drain(), Error, host.implementationId);
   }
 });

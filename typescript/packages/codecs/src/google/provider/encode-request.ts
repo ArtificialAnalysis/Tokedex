@@ -8,7 +8,8 @@ import {
 } from './request-options.js';
 import { analyzeGeminiRequest } from './analyze-request.js';
 import { withGeminiSearch } from '../translated-search.js';
-import { encodeContents } from './request-contents.js';
+import { encodeContents, geminiPlaces } from './request-contents.js';
+import { carriedConversation } from '../../shared/conversation-details.js';
 import { GOOGLE_SERIAL_TOOL_INSTRUCTION, encodeTools, customToolsCarried, geminiAllowedFunctionNames, builtInBagProblem } from './tools.js';
 import { geminiPassthroughBags } from '../../shared/passthrough.js';
 import { GEMINI_BUILT_IN_TOOLS_EXTENSION } from '../built-in-tools.js';
@@ -26,7 +27,8 @@ export function encodeGeminiRequest(
     options,
   );
   if (report.fidelity === "unsupported") throw new FidelityError(report.issues);
-  const request = withGeminiSearch(original, context.fidelity.policy, requestContractOf(options));
+  const requestContract = requestContractOf(options);
+  const request = withGeminiSearch(carriedConversation(original, profile, context.fidelity.policy, geminiPlaces(requestContract)), context.fidelity.policy, requestContract);
   const content = encodeContents(
     request,
     context.fidelity.policy,
@@ -47,7 +49,6 @@ export function encodeGeminiRequest(
         ],
       }
     : content.systemInstruction;
-  const requestContract = requestContractOf(options);
   // The v1 contract spells a level in capitals; v2 sends the effort's own name.
   const level = (effort: string | number) =>
     requestContract === "google.generate-content.request.v2" || typeof effort === "number"
@@ -69,9 +70,9 @@ export function encodeGeminiRequest(
     : {
         ...(explicitThinking ?? {}),
         ...(requestContract === "google.generate-content.request.v1"
-          ? explicitThinking === undefined || disabledThinking
+          ? disabledThinking
             ? {}
-            : { includeThoughts: true }
+            : { includeThoughts: request.reasoning?.includeThoughts ?? true }
           : request.reasoning?.includeThoughts === undefined
             ? {}
             : { includeThoughts: request.reasoning.includeThoughts }),
@@ -174,10 +175,10 @@ export function encodeGeminiRequest(
       : {}),
   };
   // Provider-native top-level knobs with no canonical home ride the residual
-  // `other.google` lane, then the `google.gemini` extension, each
+  // lane of the host, then the `google.gemini` extension, each
   // shallow-merged onto the wire body. Only the Chat lane lets one replace a
   // field written before it; everywhere else that collision is refused.
-  for (const { location, namespace, values } of geminiPassthroughBags(request)) {
+  for (const { location, namespace, values } of geminiPassthroughBags(request, context.profile.provider)) {
     for (const key of Object.keys(values))
       if (key in result && options.passthroughWins !== true)
         throw new FidelityError([

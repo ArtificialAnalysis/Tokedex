@@ -1,11 +1,11 @@
 import { requestsFileInput, requestsImageInput, requestsMediaInput } from '@tokedex/codecs/internal/input-modalities';
 import type { CompiledGroupOperation } from '@tokedex/provider-configuration';
-import { builtInToolOfPart, geminiBuiltInTools, isGeminiServerToolItem, type GeminiBuiltInTool } from '@tokedex/codecs/google';
+import { geminiBuiltInTools, type GeminiBuiltInTool } from '@tokedex/codecs/google';
 import { TOOL_FAMILIES, admitsToolControl, assertToolFamilyReplay, chosenToolFamily, declaredToolFamily, inputToolFamily, nativeInputTypes, nestedLookupSearch, requestedRegistryCapability, toolDeclarations, unnestableTool, type ToolDeclaration } from '../contracts/tool-families.js';
 import { hasCompiledAnthropicMessageEffort } from '@tokedex/codecs/anthropic';
 import type { GatewayError } from '../contracts/errors.js';
 import { chatReasoningReplay, encryptedReasoningRequested } from '@tokedex/codecs/openai-chat';
-import { continuationLookupReferences, FidelityError, type CanonicalResponseRequest } from '@tokedex/core/ir';
+import { continuationLookupReferences, FidelityError, type CanonicalResponseRequest, type WireExtensions } from '@tokedex/core/ir';
 import { CompiledGroupError, unsupportedRequestError, unsupportedToolControl, unsupportedDeclarationError, inputModalityRefusal } from '../groups/compiled-group-errors.js';
 import type { CompiledPublicGroup } from '../groups/approved-groups.js';
 import { requestsGeminiBuiltIn, namedSearch, admitsTranslatedSearch } from './hosted-search.js';
@@ -78,7 +78,7 @@ export function chatProviderContinuationStatePath(request: CanonicalResponseRequ
 function hasExplicitCacheBreakpoints(request: CanonicalResponseRequest): boolean {
   const promptCache = request.promptCache;
   if (promptCache !== undefined && promptCache !== null
-    && (promptCache.mode !== undefined || promptCache.ttl !== undefined)) return true;
+    && (promptCache.mode != null || promptCache.ttl != null)) return true;
   return inputItems(request).some((item) => {
     const parts = item.type === 'message' && Array.isArray(item.content)
       ? item.content
@@ -162,6 +162,9 @@ function requestedToolFamily(request: CanonicalResponseRequest, family: 'functio
   return choice.type === family;
 }
 
+/** The narrower authority of a Responses route to search a cache and take back earlier searches. */
+export const CACHED_WEB_SEARCH = 'tools.cached-web-search';
+
 export function sameProtocolTarget(group: CompiledPublicGroup, slice: CompiledGroupOperation): boolean {
   return slice.providerDialectId === group.group.clientDialectId;
 }
@@ -178,22 +181,13 @@ const GEMINI_BUILT_IN_CAPABILITIES: Readonly<Record<GeminiBuiltInTool, string>> 
 };
 
 /**
- * The refusal of a Gemini built-in tool, declared or replayed, whose
- * capability the Group does not bind. It names the tool, as the caller wrote
- * it, rather than the capability.
+ * The refusal of a Gemini built-in tool whose capability the Group does not
+ * bind. It names the tool, as the caller wrote it, rather than the capability.
  */
 function unboundGeminiBuiltInRefusal(group: CompiledPublicGroup, request: CanonicalResponseRequest): CompiledGroupError | undefined {
-  const unbound = (tool: GeminiBuiltInTool | undefined) => tool !== undefined && !group.group.capabilities.includes(GEMINI_BUILT_IN_CAPABILITIES[tool]);
-  const declared = [...geminiBuiltInTools(request)].find(unbound);
-  if (declared !== undefined) {
-    return unsupportedToolControl(`Group request enables Gemini ${declared} without ${GEMINI_BUILT_IN_CAPABILITIES[declared]}`, '$.tools', declared);
-  }
-  for (const item of Array.isArray(request.input) ? request.input : []) {
-    if (isGeminiServerToolItem(item) && unbound(builtInToolOfPart(item))) {
-      return unsupportedToolControl(`Group request replays a Gemini ${item.nativeType} Part without its tool's capability`, '$.contents', item.nativeType);
-    }
-  }
-  return undefined;
+  const declared = [...geminiBuiltInTools(request)].find((tool) => !group.group.capabilities.includes(GEMINI_BUILT_IN_CAPABILITIES[tool]));
+  return declared === undefined ? undefined
+    : unsupportedToolControl(`Group request enables Gemini ${declared} without ${GEMINI_BUILT_IN_CAPABILITIES[declared]}`, '$.tools', declared);
 }
 
 export function assertRoundtripToolControls(group: CompiledPublicGroup, slice: CompiledGroupOperation, request: CanonicalResponseRequest): void {
@@ -255,6 +249,11 @@ export function assertRoundtripToolControls(group: CompiledPublicGroup, slice: C
 /** Whether a request asks for a capability; a few depend on the Group's provider dialect. */
 type CanonicalRequestCapability = ((request: CanonicalResponseRequest, providerDialectId?: string) => boolean) & { readonly refusal?: (group: CompiledPublicGroup, slice: CompiledGroupOperation, request: CanonicalResponseRequest) => GatewayError };
 
+// The raw fields that set how a model reasons. Any other raw field beside
+// `reasoning` is its codec's to send or refuse.
+const RAW_REASONING_CONTROLS = ['effort', 'mode', 'summary', 'context', 'budget_tokens'] as const;
+const setsReasoning = (raw: WireExtensions): boolean => Object.values(raw).some((bag) => RAW_REASONING_CONTROLS.some((field) => bag?.[field] !== undefined));
+
 export const CANONICAL_REQUEST_CAPABILITIES: Readonly<Record<string, CanonicalRequestCapability>> = {
   'reasoning.per-message-effort': hasCompiledAnthropicMessageEffort,
   ...Object.fromEntries(TOOL_FAMILIES.flatMap(({ capabilityId, bindingControls }) => capabilityId === undefined || bindingControls.length === 0 ? [] : [[
@@ -299,8 +298,9 @@ export const CANONICAL_REQUEST_CAPABILITIES: Readonly<Record<string, CanonicalRe
   // the target projection owns its reviewed omission, including when member
   // admission rechecks the prepared request after mode has been dropped.
   'reasoning.control': (request: CanonicalResponseRequest) => request.reasoning !== undefined && request.reasoning !== null
-    && Object.entries(request.reasoning).some(([key, value]) => key !== 'display' && value !== undefined),
-  'reasoning.include-thoughts': (request: CanonicalResponseRequest) => request.reasoning?.includeThoughts !== undefined,
+    && Object.entries(request.reasoning).some(([key, value]) => key !== 'display' && value !== undefined && value !== null
+      && (key !== 'extensions' || setsReasoning(request.reasoning!.extensions!))),
+  'reasoning.include-thoughts': (request: CanonicalResponseRequest) => request.reasoning?.includeThoughts != null,
   // These are typed-item replay obligations, not synthetic caller controls.
   // The selected native projection/codec validates its exact state family.
   'reasoning.signed-state': hasSignedReasoningState,

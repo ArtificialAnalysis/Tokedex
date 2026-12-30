@@ -111,11 +111,11 @@ async def test_responses_foreign_edits_and_reasoning_require_truthful_admission(
             routes=[Route(openai(api_key="fixture", http_client=client), "upstream")]
         )
         controls: list[Json] = [
-            {"reasoning": {"budgetTokens": None}},
+            {"reasoning": {"budgetTokens": 1024}},
             {"reasoning": {"includeThoughts": False}},
             {"reasoning": {"mode": "manual"}},
             {"providerOptions": {"openai": {"prediction": {"type": "content", "content": "x"}}}},
-            {"providerOptions": {"google": {}}},
+            {"providerOptions": {"google": {"cachedContent": "fixture"}}},
             {"input": [{"type": "compaction_trigger", "payload": {"type": "message"}}]},
         ]
         for control in controls:

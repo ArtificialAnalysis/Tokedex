@@ -720,13 +720,15 @@ def _router_identified(item: Json) -> Json:
     minted for the previous provider. They identify nothing to the next one, so
     they go no further than the router."""
     item_id = item.get("id")
-    if (
-        item.get("type") in {"item_reference", "reasoning"}
-        or not isinstance(item_id, str)
-        or not re.fullmatch(_ROUTER_ITEM_ID, item_id)
-    ):
+    if item.get("type") == "item_reference" or not isinstance(item_id, str):
         return item
-    return {**item, "idSource": "router"}
+    pattern = _ROUTER_ITEM_ID
+    if item.get("type") == "reasoning":
+        # One with encrypted content is known by its id, whoever made that.
+        if item.get("providerState") is not None:
+            return item
+        pattern = _ROUTER_REASONING_ID
+    return {**item, "idSource": "router"} if re.fullmatch(pattern, item_id) else item
 
 
 def responses_request(body: Json, secrets: InvocationSecretRegistry | None = None) -> Json:
@@ -800,8 +802,6 @@ def responses_request(body: Json, secrets: InvocationSecretRegistry | None = Non
                 else {"mode", "budget_tokens", "context", "effort", "summary"}
             )
             native = body[key]
-            if key == "reasoning" and native.keys() - allowed:
-                raise ValueError("unsupported Responses reasoning field")
             result[key] = _extension(
                 _keys({k: v for k, v in native.items() if k in allowed}), native, allowed
             )
@@ -1073,6 +1073,23 @@ def _omit_foreign_thinking(body: Json, expected: Json, admitted: Json) -> None:
     body["messages"] = messages
 
 
+def _omit_call_signatures(body: Json, expected: Json) -> None:
+    """Leave out the signatures of past calls, which the admitted history no longer holds."""
+    if body.get("fallback_credit_token") is not None:
+        refuse("$.input", "signature omission changes a fallback-credit matched field")
+    expected["input"] = [
+        {key: child for key, child in item.items() if key != "providerState"}
+        if item["type"] == "function_call"
+        else item
+        for item in expected["input"]
+    ]
+    for message in body["messages"]:
+        content = message["content"]
+        for block in array_value(content) if is_array(content) else []:
+            if block["type"] == "tool_use":
+                block.pop("signature", None)
+
+
 class NativeMessagesControls(NamedTuple):
     """What a native Messages request asks for that its canonical form does not hold."""
 
@@ -1105,6 +1122,27 @@ _CANONICAL_FIELDS = frozenset(
         "mcp_servers",
     }
 )
+
+
+def _shared_search_breakpoints(request: Json, body: Json) -> int:
+    """The marked searches whose result is marked too, where one mark at the end stands for both."""
+    pairs = [
+        item["extensions"]["anthropic.messages"]
+        for item in array_value(request["input"])
+        if item["type"] == "web_search_call" and "extensions" in item
+    ]
+    joined = {pair["call"]["id"] for pair in pairs if "cache_control" not in pair["call"]}
+    marked = [
+        block
+        for message in body["messages"]
+        if is_array(message["content"])
+        for block in message["content"]
+        if block.get("cache_control") is not None
+    ]
+    results = {block.get("tool_use_id") for block in marked}
+    return sum(
+        block["type"] == "server_tool_use" and block["id"] in joined & results for block in marked
+    )
 
 
 def _cache_control_paths(value: Any, path: str) -> Iterator[str]:
@@ -1252,7 +1290,8 @@ class _MessagesRequest(CanonicalResponseRequest):
             if tool.get("defer_loading") is True
         ]
         placed = self.controls().cache_controls
-        if len(placed) != carried_breakpoints(self._public_canonical):
+        shared = _shared_search_breakpoints(self._public_canonical, self._asked_body)
+        if len(placed) - shared != carried_breakpoints(self._public_canonical):
             issues += [
                 FidelityIssue(
                     path=path,
@@ -1306,6 +1345,7 @@ class _MessagesRequest(CanonicalResponseRequest):
         stream: bool,
         stop_emulated: bool = False,
         replay_types: tuple[str, ...] | None = None,
+        unsigned_calls: bool = False,
     ) -> Json | None:
         if deployment["operation"]["providerDialectId"] != MESSAGES:
             return None
@@ -1317,6 +1357,8 @@ class _MessagesRequest(CanonicalResponseRequest):
         body = copy.deepcopy(self._public_body)
         if replay_types is not None:
             _omit_foreign_thinking(body, expected, admitted)
+        if unsigned_calls:
+            _omit_call_signatures(body, expected)
         actual = {key: child for key, child in admitted.items() if key not in unsent}
         stated = (
             None
@@ -1427,6 +1469,7 @@ def native_messages_body(
     stream: bool,
     stop_emulated: bool = False,
     replay_types: tuple[str, ...] | None = None,
+    unsigned_calls: bool = False,
 ) -> Json | None:
     """Reuse checked native syntax only while it expresses the admitted request.
 
@@ -1440,6 +1483,7 @@ def native_messages_body(
             stream=stream,
             stop_emulated=stop_emulated,
             replay_types=replay_types,
+            unsigned_calls=unsigned_calls,
         )
         if isinstance(value, _MessagesRequest)
         else None
@@ -2181,6 +2225,9 @@ def responses_public_item(item: Json, *, encrypted_reasoning_requested: bool = F
         return {**item["data"], "type": item["nativeType"], "id": item["id"]}
     if item["type"] not in {"message", "reasoning"}:
         return _tool_item(item)
+    if item["type"] == "message" and is_array(item.get("content")):
+        for index, part in enumerate(array_value(item["content"])):
+            _refuse_responses_media(part, f"$.output.content[{index}]")
     wire: Json = _keys(item, wire=True)
     states = item.get("providerState", [])
     if item["type"] == "reasoning" and isinstance(wire.get("encrypted_content"), str):
@@ -2209,6 +2256,12 @@ def responses_public_item(item: Json, *, encrypted_reasoning_requested: bool = F
     ):
         wire["encrypted_content"] = _NO_REPLAY_STATE_MARKER
     return wire
+
+
+def _refuse_responses_media(part: Json, path: str) -> None:
+    """Responses has no part for an image or a file in an answer's message."""
+    if part["type"] == "output_media":
+        refuse_output(path, "output_media")
 
 
 def responses_history_text(part: Json) -> Json:
@@ -2585,6 +2638,8 @@ def responses_event(
         wire["item"] = responses_public_item(
             raw["item"], encrypted_reasoning_requested=encrypted_reasoning_requested
         )
+    if is_object(raw.get("part")):
+        _refuse_responses_media(raw["part"], "$.event.part")
     if kind.startswith("response.output_text.") and kind.endswith((".delta", ".done")):
         wire.setdefault("logprobs", [])
     if "summary_text" in kind:

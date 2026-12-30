@@ -36,15 +36,34 @@ fn issues(
     } else {
         model
     };
-    let operations = catalogue.compiled()["deployments"]
+    let reviewed = catalogue.compiled()["deployments"]
         .as_array()
         .into_iter()
         .flatten()
         .filter(|deployment| {
             deployment["providerId"] == provider && deployment["upstreamModelId"] == model
         })
-        .flat_map(|deployment| deployment["operations"].as_array().into_iter().flatten())
-        .filter(|operation| operation["providerDialectId"] == dialect)
+        .flat_map(|deployment| {
+            let operations = deployment["operations"].as_array().into_iter().flatten();
+            operations.map(move |operation| (deployment, operation))
+        })
+        .filter(|(_, operation)| operation["providerDialectId"] == dialect)
+        .collect::<Vec<_>>();
+    let provider_api = reviewed
+        .first()
+        .and_then(|(deployment, _)| deployment["providerApiId"].as_str());
+    let reason = |feature: &str| match provider_api {
+        Some(api) => format!("the catalogue does not admit {feature} for {model} on {api}"),
+        None if declared.is_some() => format!(
+            "{model} has no reviewed input authority, and this client's input_modalities do not declare {feature}"
+        ),
+        None => format!(
+            "{model} has no reviewed input authority; declare input_modalities on the client to send it {feature}"
+        ),
+    };
+    let operations = reviewed
+        .into_iter()
+        .map(|(_, operation)| operation)
         .collect::<Vec<_>>();
     let encoder_decides = operations.is_empty() && declared.is_none() && !refuse_unreviewed;
     let accepted = if operations.is_empty() {
@@ -226,13 +245,8 @@ fn issues(
                     InputModality::Audio => ("provider.audio_input.unsupported", "audio input"),
                     InputModality::Video => ("provider.video_input.unsupported", "video input"),
                 };
-                let mut issue = tokedex_core::ir::unsupported(
-                    &path,
-                    feature,
-                    Some(
-                        "the model's reviewed input authority or explicit inputModalities does not admit this input",
-                    ),
-                );
+                let mut issue =
+                    tokedex_core::ir::unsupported(&path, feature, Some(&reason(feature)));
                 issue.code = Some(code.into());
                 result.push(issue);
             }
@@ -263,7 +277,7 @@ pub fn bind(
     {
         return Err(RouterError::Configuration {
             subkind: ConfigurationErrorSubkind::InvalidConfig,
-            message: "inputModalities must contain distinct kinds".into(),
+            message: "input_modalities must contain distinct kinds".into(),
             source: None,
         });
     }
@@ -581,8 +595,8 @@ fn part_kinds(part: &Value, dialect: &str) -> BTreeSet<InputModality> {
 /// Whether a Responses caller chose cache placement or its lifetime.
 /// Ignore ordinary affinity keys and markers inside user tool schemas.
 pub fn explicit_cache_requested(request: &Value) -> bool {
-    request["promptCache"].get("mode").is_some()
-        || request["promptCache"].get("ttl").is_some()
+    !request["promptCache"]["mode"].is_null()
+        || !request["promptCache"]["ttl"].is_null()
         || crate::foreign_cache::present(request, true)
 }
 

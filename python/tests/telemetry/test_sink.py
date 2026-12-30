@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx2
 import pytest
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex.core import ChatRequest, ChatResponse, RequestContext, Usage, define_provider
 from tokedex.core.errors import NetworkErrorData, ProviderErrorData
@@ -178,7 +179,7 @@ def _serving(collector: _LoopbackCollector) -> Generator[_LoopbackCollector]:
     finally:
         collector.server.shutdown()
         collector.server.server_close()
-        thread.join(timeout=5)
+        thread.join(timeout=HANG_LIMIT_SECONDS)
 
 
 @pytest.fixture(params=[301, 302, 303, 307, 308])

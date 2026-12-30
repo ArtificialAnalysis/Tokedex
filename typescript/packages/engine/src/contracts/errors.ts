@@ -298,7 +298,8 @@ function upstreamErrorIdentifiers(body: string | undefined): { readonly param?: 
 
 const MAX_NAMED_FIELDS = 5;
 const MAX_FIELD_PATH_CHARS = 128;
-const UNKNOWN_FIELD_OMITTED = /^provider\.degradation\.[a-z_]+\.unknown_field_omitted$/u;
+// Both are reported at the input, the one path a decision can name.
+const PLACED_IN_CONVERSATION = /^provider\.degradation\.[a-z_]+\.(?:unknown_field|conversation_detail)_omitted$/u;
 
 /**
  * The canonical request paths a strict-fidelity refusal could not carry, for
@@ -310,7 +311,7 @@ export function refusedRequestFields(error: FidelityError): readonly string[] {
   const paths = [...new Set(error.issues.flatMap((issue) => {
     // An unavailable continuation target names the item it leased; the fields it could not encode say why.
     if (issue.code === 'router.continuation.affinity_unavailable') return [issue.path, ...issue.relatedPaths ?? []];
-    return UNKNOWN_FIELD_OMITTED.test(issue.code ?? '') ? issue.relatedPaths ?? [] : [issue.path];
+    return PLACED_IN_CONVERSATION.test(issue.code ?? '') ? issue.relatedPaths ?? [] : [issue.path];
   }).filter((path) => path !== ''))];
   const named = paths.slice(0, MAX_NAMED_FIELDS).map((path) => path.length > MAX_FIELD_PATH_CHARS ? `${path.slice(0, MAX_FIELD_PATH_CHARS)}…` : path);
   return paths.length > MAX_NAMED_FIELDS ? [...named, `and ${paths.length - MAX_NAMED_FIELDS} more`] : named;

@@ -16,6 +16,7 @@ from typing import Any, cast
 
 import httpx2
 import pytest
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 from tokedex.core import (
     CancelToken,
@@ -477,7 +478,9 @@ async def test_chat_cancellation_mid_flight_classifies_as_network_abort() -> Non
 
         aborter = asyncio.ensure_future(abort_when_inflight())
         with pytest.raises(NetworkError) as exc:
-            await asyncio.wait_for(provider.chat(basic_request(), request_ctx), timeout=3)
+            await asyncio.wait_for(
+                provider.chat(basic_request(), request_ctx), timeout=HANG_LIMIT_SECONDS
+            )
         await aborter
     assert exc.value.data.subkind == "Abort"
 
@@ -547,7 +550,7 @@ async def test_stream_cancellation_while_blocked_on_slow_chunk() -> None:
                 break
             await asyncio.sleep(0.005)
         request_ctx.cancel.abort()
-        await asyncio.wait_for(task, timeout=3)
+        await asyncio.wait_for(task, timeout=HANG_LIMIT_SECONDS)
 
     assert len(seen) == 1
     assert isinstance(terminal, NetworkError)

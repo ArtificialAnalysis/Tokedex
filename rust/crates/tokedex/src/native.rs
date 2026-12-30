@@ -9,7 +9,7 @@ use tokedex_codecs::public_wire as codecs;
 use tokedex_core::ir::{
     CanonicalResponseRequest, CanonicalStreamEvent, FidelityDecision, ModelStreamEvent,
 };
-use tokedex_engine::RequestedTools;
+use tokedex_engine::RequestedOutput;
 
 /// Tell the caller what the answer they read leaves out or reads differently.
 fn report_projection(options: &RequestOptions, report: &FidelityDecision) {
@@ -258,7 +258,7 @@ fn stream<T: Send + 'static>(
     let engine = engine.clone();
     Box::pin(async_stream::try_stream! {
         let input = input?;
-        let asked = RequestedTools::observe(&input, &mut options);
+        let asked = RequestedOutput::observe(&input, &mut options);
         let mut events = engine.stream_with_fidelity(input, options, false);
         while let Some(event) = events.next().await {
             let projected = event.map_err(Error::from).and_then(|mut event| {
@@ -317,7 +317,7 @@ impl ResponsesResource<'_> {
         let egress = responses_egress(&input);
         let mut call = options(self.router, "openai.responses")?;
         let request = crate::secrets::bind(request_body(&input, false)?, &mut call)?;
-        let asked = RequestedTools::observe(&request, &mut call);
+        let asked = RequestedOutput::observe(&request, &mut call);
         let (response, fidelity) = engine.respond_with_fidelity(request, call, false).await?;
         let mut response = codecs::encode_responses_response_with(&response, &model, egress)
             .map_err(|error| asked.encoding_error(error, &response.output))?;
@@ -547,7 +547,7 @@ impl MessagesResource<'_> {
             .messages_request
             .clone()
             .expect("Messages preparation retains syntax");
-        let asked = RequestedTools::observe(&request, &mut options);
+        let asked = RequestedOutput::observe(&request, &mut options);
         let (response, report) = engine
             .respond_with_fidelity(request, options, false)
             .await?;
@@ -632,7 +632,7 @@ impl ChatCompletionsResource<'_> {
         let model = input.model.clone();
         let request = request(&input, false, codecs::decode_chat_request)?;
         let mut call = options(self.router, "openai.chat-completions")?;
-        let asked = RequestedTools::observe(&request, &mut call);
+        let asked = RequestedOutput::observe(&request, &mut call);
         let (response, fidelity) = engine.respond_with_fidelity(request, call, false).await?;
         let mut wire = codecs::encode_chat_response(&response, &model)
             .map_err(|error| asked.encoding_error(error, &response.output))?;
@@ -735,7 +735,7 @@ impl GenerateContentResource<'_> {
         let contract = engine.gemini_contract(model)?;
         let request = codecs::decode_gemini_request(&body, model, false, &contract)?;
         let mut call = options(self.router, "google.generate-content")?;
-        let asked = RequestedTools::observe(&request, &mut call);
+        let asked = RequestedOutput::observe(&request, &mut call);
         let response = engine.respond_invocation(request, call).await?;
         if let Some(report) = &response.fidelity {
             report_projection(&self.router.options, report);
@@ -780,7 +780,7 @@ impl GenerateContentResource<'_> {
         Box::pin(async_stream::try_stream! {
             let mut projector=codecs::GeminiInvocationProjector::default();
             let (request, mut options) = (request?, options?);
-            let asked = RequestedTools::observe(&request, &mut options);
+            let asked = RequestedOutput::observe(&request, &mut options);
             let mut events=engine.stream_invocation(request,options);
             while let Some(event)=events.next().await{
                 let event = event?;

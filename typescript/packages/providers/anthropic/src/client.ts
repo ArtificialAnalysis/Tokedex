@@ -591,7 +591,7 @@ function createAnthropicClient(opts: AnthropicOptions, requestGuard?: CompiledRe
         raw,
         providerIngressContext(profile, request.model, anthropicCustomToolNames(request)),
         thinkingOrigin,
-        { retainSearch: requestGuard !== undefined, translateWebSearch: translatesAnthropicWebSearch(request, ctx.fidelity.policy) },
+        { translateWebSearch: translatesAnthropicWebSearch(request, ctx.fidelity.policy) },
       ), apiKey.secrets);
     } catch (error) {
       throw malformedCanonicalResponse(request.model, error);
@@ -616,7 +616,7 @@ function createAnthropicClient(opts: AnthropicOptions, requestGuard?: CompiledRe
       thinkingOrigin,
       {
         host: streamHost,
-        retainSearch: requestGuard !== undefined, translateWebSearch: translatesAnthropicWebSearch(request, ctx.fidelity.policy),
+        translateWebSearch: translatesAnthropicWebSearch(request, ctx.fidelity.policy),
         ...(ctx.observeUsage === undefined ? {} : { onUsage: ctx.observeUsage }),
       },
     );

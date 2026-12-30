@@ -23,7 +23,7 @@ import { excludesProvider, assertProviderConfinement } from '../groups/provider-
 import { REQUEST_CREDENTIALS, type RefusalContext, type CredentialContext } from '../credentials/call-context.js';
 import { sameCredentialPin } from '../credentials/credential-pins.js';
 import { type CompiledPublicGroup, approvalOf } from '../groups/approved-groups.js';
-import { carryRequestAdmission } from '../admission/request-admission-marks.js';
+import { carryRequestAdmission, SLICE_SOURCES } from '../admission/request-admission-marks.js';
 import { assertProviderContinuationMetadata, assertRoundtripToolControls } from '../admission/request-state.js';
 import { groupReplayRetentionMs } from '../admission/replay-state.js';
 import { lossPointReplay, assertedRequest } from '../admission/behaviour-admission.js';
@@ -239,6 +239,8 @@ export class CallAdmission {
     // would mistake the private native history for caller-authored input.
     const slice = singleWireOperation(root.group);
     const request = carryRequestAdmission(custody.request, assertedRequest(root, slice, custody.request));
+    // Preparing it again for another member would lose the history custody restored.
+    SLICE_SOURCES.delete(request);
     assertProviderContinuationMetadata(request);
     assertRoundtripToolControls(root, slice, request);
     this.#eligibility.publicRequestBehavior(root, slice, request, context);

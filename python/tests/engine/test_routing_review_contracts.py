@@ -271,11 +271,13 @@ async def test_namespaced_history_is_flattened_only_with_its_declaration_and_rep
         ]
     # A same-protocol Group flattens a namespace it reviews, and history only alongside one.
     allowed = declared and approved and policy == "best_effort"
+    # Best effort sends an earlier call of a tool this turn doesn't offer as text.
+    as_text = not declared and not approved and policy == "best_effort"
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
         async with ManagedEngine(
             credentials={"OPENAI_API_KEY": "fixture"}, http_client=client, observer=observed.append
         ) as router:
-            if allowed:
+            if allowed or as_text:
                 await _invoke(router, request, policy, stream)
             elif declared and approved:
                 with pytest.raises(GatewayError) as strict:
@@ -289,7 +291,10 @@ async def test_namespaced_history_is_flattened_only_with_its_declaration_and_rep
                 assert [issue.path for issue in caught.value.issues] == [
                     "$.tools[0]" if declared else "$.input[0]"
                 ]
-    assert len(sent) == (1 if allowed else 0)
+    assert len(sent) == (1 if allowed or as_text else 0)
+    if as_text:
+        assert {item.get("type", "message") for item in sent[0]["input"]} == {"message"}
+        assert "found" in json.dumps(sent[0]["input"])
     if allowed:
         assert sent[0]["tools"][0]["name"] == "workspace__lookup"
         assert sent[0]["input"][0]["name"] == "workspace__lookup"

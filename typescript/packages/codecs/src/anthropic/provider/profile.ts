@@ -3,6 +3,7 @@ import { REASONING_EFFORTS } from '@tokedex/core';
 import { imageDetailDegradation } from '../../shared/image-detail.js';
 import { messageNameDegradation } from '../../shared/message-name.js';
 import { unknownFieldDegradation } from '../../shared/unknown-fields.js';
+import { conversationDetailDegradation } from '../../shared/conversation-details.js';
 import { ADAPTIVE_MANUAL_BUDGET_DEGRADATION, OUTPUT_EFFORT_OMITTED_DEGRADATION, THINKING_BUDGET_OMITTED_DEGRADATION } from './thinking.js';
 
 export const MESSAGE_NAME_OMITTED = ['provider.degradation.anthropic.message_name_omitted', 'Anthropic Messages'] as const;
@@ -79,6 +80,7 @@ export const ANTHROPIC_MESSAGES_PROFILE: ProviderProfile = {
     imageDetailDegradation(...IMAGE_DETAIL_OMITTED),
     messageNameDegradation(...MESSAGE_NAME_OMITTED),
     unknownFieldDegradation('provider.degradation.anthropic.unknown_field_omitted', 'Anthropic Messages'),
+    conversationDetailDegradation('provider.degradation.anthropic.conversation_detail_omitted', 'Anthropic Messages'),
     {
       code: 'provider.degradation.anthropic.prompt_cache_hint_omitted',
       when: { all: ['prompt_cache.transport_hint'] },

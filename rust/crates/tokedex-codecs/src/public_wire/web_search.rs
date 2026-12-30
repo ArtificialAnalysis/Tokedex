@@ -141,88 +141,30 @@ pub fn refuse_hosted_search(body: &Value) -> Result<(), RouterError> {
     Ok(())
 }
 
-/// The cache marker on the Messages blocks a past search was replayed as.
+/// The cache marker on a past search, or on the Messages blocks it was replayed as.
 pub fn history_marker(item: &Value) -> Option<&Value> {
-    let pair = &item["extensions"]["anthropic.messages"];
-    ["result", "call"]
-        .iter()
-        .find_map(|block| super::messages::cache_marker(&pair[*block]))
-}
-
-/// Whether both Messages blocks of a past search are marked. The one text it becomes keeps one
-/// marker, so the other has nowhere to go.
-pub fn history_marked_twice(item: &Value) -> bool {
-    let pair = &item["extensions"]["anthropic.messages"];
-    ["call", "result"]
-        .iter()
-        .all(|block| super::messages::cache_marker(&pair[*block]).is_some())
+    let own = &item["extensions"]["anthropic.messages"];
+    [own, &own["result"], &own["call"]]
+        .into_iter()
+        .find_map(super::messages::cache_marker)
 }
 
 /// Preserve completed actions as visible text, without a resumable provider identifier.
 pub fn visible_history(item: &mut Value) -> Result<(), RouterError> {
-    use crate::search_results::public_url;
-    use serde_json::json;
     if item["type"] == "web_search_call" {
-        let status = item["status"]
-            .as_str()
-            .filter(|s| matches!(*s, "completed" | "failed"))
-            .ok_or_else(|| crate::canonical::unsupported("$.input", UNSUPPORTED_SEARCH))?;
-        let action = &item["action"];
-        let mut fields = vec![];
-        for key in ["type", "query"] {
-            if action[key].is_string() {
-                fields.push(format!(r#""{key}":{}"#, action[key]));
-            }
+        if !matches!(item["status"].as_str(), Some("completed" | "failed")) {
+            return Err(crate::canonical::unsupported("$.input", UNSUPPORTED_SEARCH));
         }
-        if let Some(values) = action["queries"].as_array() {
-            let queries = values.iter().filter_map(Value::as_str).collect::<Vec<_>>();
-            fields.push(format!(r#""queries":{}"#, json!(queries)));
-        }
-        if public_url(&action["url"]).is_some() {
-            fields.push(format!(r#""url":{}"#, action["url"]));
-        }
-        let urls = action["sources"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|s| public_url(&s["url"]))
-            .collect::<Vec<_>>();
-        fields.push(format!(r#""urls":{}"#, json!(urls)));
-        let mut visible = json!({"type":"message","role":"assistant","content":format!("Web search ({status}): {{{}}}",fields.join(","))});
-        if let Some(group) = item.get("assistantMessageId") {
-            visible["assistantMessageId"] = group.clone();
-        }
-        // The text stands where both blocks did, so it takes the later one's cache marker.
-        if let Some(marker) = history_marker(item) {
-            visible["extensions"]["anthropic.messages"]["cache_control"] = marker.clone();
-        }
-        *item = visible;
+        *item = crate::conversation_details::search_message(item);
     } else if item["role"] == "assistant" && item["type"] == "message" {
         for part in item
             .get_mut("content")
             .and_then(Value::as_array_mut)
             .into_iter()
             .flatten()
+            .filter(|part| part["type"] == "output_text")
         {
-            if part["type"] != "output_text" {
-                continue;
-            }
-            let mut text = part["text"].as_str().unwrap_or("").to_owned();
-            if let Some(entries) = part.get_mut("annotations").and_then(Value::as_array_mut) {
-                entries.retain(|a| {
-                    if a["type"] != "url_citation" {
-                        return true;
-                    }
-                    if let Some(url) = public_url(&a["url"])
-                        && !text.contains(url)
-                    {
-                        text.push('\n');
-                        text.push_str(url);
-                    }
-                    false
-                });
-            }
-            part["text"] = json!(text);
+            crate::conversation_details::cite_pages(part, |entry| entry["type"] != "url_citation");
         }
     }
     Ok(())

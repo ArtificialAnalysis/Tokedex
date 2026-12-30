@@ -425,7 +425,7 @@ export function decodeCompiledGoogleGenerateContentRequest(
     });
   })();
   return {
-    model: ingress.publicModelId, input, stream: ingress.stream, fidelity: 'strict',
+    model: ingress.publicModelId, input, stream: ingress.stream,
     ...(instructions === undefined ? {} : { instructions }),
     ...(tools.functions === undefined ? {} : { tools: tools.functions }),
     ...(toolChoice === undefined ? {} : { toolChoice }),

@@ -118,15 +118,23 @@ async def test_custom_history_is_one_approximation_in_input_or_instructions(
 
 @pytest.mark.parametrize("policy", ["strict", "best_effort"])
 @pytest.mark.parametrize("item", [0, 1])
-async def test_a_custom_calls_caller_is_refused_where_only_responses_has_it(
+async def test_a_custom_calls_caller_is_left_out_and_reported_where_only_responses_has_it(
     monkeypatch: pytest.MonkeyPatch, policy: FidelityPolicy, item: int
 ) -> None:
     history: list[Json] = copy.deepcopy(HISTORY)
     history[item]["caller"] = {"type": "program", "caller_id": "caller_1"}
     refused: list[FidelityError] = []
-    assert await _send(monkeypatch, {"input": [USER, *history]}, policy, refused) == (0, [])
-    assert [(issue.path, issue.feature) for issue in refused[0].issues] == [
-        (f"$.input[{item + 1}].caller", "unqualified custom tool control")
+    calls, decisions = await _send(monkeypatch, {"input": [USER, *history]}, policy, refused)
+    if policy == "strict":
+        assert calls == 0
+        assert [(issue.path, issue.feature) for issue in refused[0].issues] == [
+            ("$.input[1]", "custom tool")
+        ]
+        return
+    assert calls == 1
+    assert [(loss.feature, loss.related_paths) for loss in decisions[-1].degradations] == [
+        ("custom tool", ["$.tools"]),
+        ("conversation detail", ["$.input[*].caller"]),
     ]
 
 

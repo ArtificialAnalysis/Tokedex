@@ -11,6 +11,7 @@ from typing import Any, cast
 import httpx2
 import pytest
 from tests.engine.support import ManagedEngine, omit_installed_router_rows
+from tests.hang_limit import HANG_LIMIT_SECONDS
 
 import tokedex.sdk as sdk
 from tokedex.catalogue import load_runtime, single_wire_operation
@@ -318,6 +319,40 @@ def _follow_up(first: CanonicalResponse, continuation_kind: str) -> Json:
     }
 
 
+@pytest.mark.parametrize("carried", [True, False])
+async def test_a_follow_up_answers_only_calls_that_are_held_or_in_its_conversation(
+    compiled_runtime: Json, carried: bool
+) -> None:
+    sent: list[Json] = []
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json=_completion(tool=len(sent) == 1))
+
+    earlier = {
+        "type": "function_call",
+        "assistantMessageId": "earlier",
+        "callId": "call_earlier",
+        "callIdSource": "provider",
+        "name": "lookup",
+        "arguments": "{}",
+    }
+    result = {"type": "function_call_output", "callId": "call_earlier", "output": "found"}
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
+        async with ManagedEngine(
+            credentials={"OPENAI_API_KEY": "fixture-key"}, http_client=client
+        ) as router:
+            first = await router.create({"model": "fixture-alpha", "input": "one"}, CallOptions())
+            request = _follow_up(first, "tool")
+            request["input"] = [*([earlier] if carried else []), result, *request["input"]]
+            if carried:
+                assert output_text(await router.create(request, CallOptions())) == "answer"
+            else:
+                with pytest.raises(GatewayError, match="answers no call"):
+                    await router.create(request, CallOptions())
+    assert len(sent) == (2 if carried else 1)
+
+
 @pytest.mark.parametrize("continuation_kind", ["stored", "tool"])
 @pytest.mark.parametrize("streaming", [False, True])
 async def test_compiled_continuation_survives_credential_rotation(
@@ -492,7 +527,7 @@ async def test_resume_reservation_stays_owned_past_original_ttl_and_releases_on_
                 await anext(stream)
             else:
                 task = asyncio.create_task(router.create(request, CallOptions(cancel=cancel)))
-            await asyncio.wait_for(entered.wait(), 2)
+            await asyncio.wait_for(entered.wait(), HANG_LIMIT_SECONDS)
             for _ in range(3):
                 await clock.advance(110)
             with pytest.raises(GatewayError, match="already being continued"):
@@ -504,7 +539,7 @@ async def test_resume_reservation_stays_owned_past_original_ttl_and_releases_on_
             elif task is not None:
                 cancel.abort()
                 with pytest.raises(NetworkError):
-                    await asyncio.wait_for(task, 2)
+                    await asyncio.wait_for(task, HANG_LIMIT_SECONDS)
         assert closed.is_set()
         await router.create(request, CallOptions())
     assert calls == 3
@@ -611,7 +646,7 @@ async def test_lost_reservation_aborts_inflight_http_without_aborting_caller_tok
         caller = CancelToken()
         task = asyncio.create_task(router.create(request, CallOptions(cancel=caller)))
         try:
-            await asyncio.wait_for(entered.wait(), 2)
+            await asyncio.wait_for(entered.wait(), HANG_LIMIT_SECONDS)
             await clock.advance(110)
             assert task.done(), "lost reservation must stop the active provider call"
             with pytest.raises(GatewayError, match="reservation was lost"):
@@ -623,7 +658,7 @@ async def test_lost_reservation_aborts_inflight_http_without_aborting_caller_tok
             if not task.done():
                 caller.abort()
                 with pytest.raises(NetworkError):
-                    await asyncio.wait_for(task, 2)
+                    await asyncio.wait_for(task, HANG_LIMIT_SECONDS)
     assert calls == 3
     assert all(future.done() for _, future in clock.sleepers)
 

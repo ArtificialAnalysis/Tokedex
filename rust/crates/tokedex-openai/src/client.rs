@@ -321,7 +321,7 @@ mod tests {
     // ── happy path (port of client.test.ts) ─────────────────────────────────
 
     #[tokio::test]
-    async fn prompt_cache_scope_covers_responses_defaults_and_raw_extension_refusal() {
+    async fn prompt_cache_scope_covers_responses_defaults_and_raw_fields() {
         use futures::StreamExt;
         for defaults in [false, true] {
             for streaming in [false, true] {
@@ -369,13 +369,7 @@ mod tests {
                             .unwrap_err()
                     };
                     let calls = server.received_requests().await.unwrap();
-                    if !defaults {
-                        assert!(
-                            matches!(error, RouterError::FidelityError { .. }),
-                            "{error}"
-                        );
-                        assert_eq!(calls.len(), before);
-                    } else if scope.is_none() {
+                    if scope.is_none() {
                         assert!(
                             matches!(error, RouterError::Configuration { .. }),
                             "{error}"
@@ -387,11 +381,9 @@ mod tests {
                         keys.push(body["prompt_cache_key"].clone());
                     }
                 }
-                if defaults {
-                    assert_eq!(keys[0].as_str().unwrap().len(), 64);
-                    assert_eq!(keys[0], keys[1]);
-                    assert_ne!(keys[0], keys[2]);
-                }
+                assert_eq!(keys[0].as_str().unwrap().len(), 64);
+                assert_eq!(keys[0], keys[1]);
+                assert_ne!(keys[0], keys[2]);
             }
         }
     }

@@ -153,6 +153,48 @@ describe('SDK assistant replay projection', () => {
     assert.deepEqual(decodeChatSdkRequest({ model: 'gpt-test', messages: [terminal.assistant] }).input, terminal?.assistant?.replay?.items);
   });
 
+  it('keeps opening Chat arguments separate from replays, signatures and completion-only arguments', () => {
+    const projector = createChatSdkStreamProjector();
+    const project = (event: CanonicalStreamEvent) => projector.project({ responseIndex: 0, inputIndex: 0, candidateIndex: 0, event });
+    const first = { responseId: 'resp', outputIndex: 0, itemId: 'a' };
+    const second = { responseId: 'resp', outputIndex: 1, itemId: 'b' };
+    const item = { type: 'function_call', assistantMessageId: 'am', status: 'in_progress', callIdSource: 'provider', name: 'lookup' } as const;
+    const prefix = '{"key":';
+    assert.deepEqual(project({ type: 'response.output_item.added', ...first, sequenceNumber: 0,
+      item: { ...item, id: 'a', callId: 'call_a', arguments: '' } }),
+    [{ toolCallDelta: { index: 0, id: 'call_a', name: 'lookup', argumentsChunk: '' } }]);
+    assert.deepEqual(project({ type: 'response.output_item.added', ...second, sequenceNumber: 1,
+      item: { ...item, id: 'b', callId: 'call_b', arguments: prefix } }),
+    [{ toolCallDelta: { index: 1, id: 'call_b', name: 'lookup', argumentsChunk: prefix } }]);
+    assert.deepEqual(project({ type: 'response.provider_replay_state.added', ...first, sequenceNumber: 2,
+      state: { type: 'google.thought_signature', encoding: 'base64', signature: 'sig' } }),
+    [{ toolCallDelta: { index: 0, signature: 'sig' } }]);
+    assert.deepEqual(project({ type: 'response.function_call_arguments.delta', ...second, sequenceNumber: 3, delta: prefix }), []);
+    assert.deepEqual(project({ type: 'response.function_call_arguments.done', ...first, sequenceNumber: 4, name: 'lookup', value: '{}' }),
+      [{ toolCallDelta: { index: 0, argumentsChunk: '{}' } }]);
+    assert.deepEqual(project({ type: 'response.function_call_arguments.delta', ...second, sequenceNumber: 5, delta: '"value"}' }),
+      [{ toolCallDelta: { index: 1, argumentsChunk: '"value"}' } }]);
+  });
+
+  it('suppresses a split replay of complete Chat arguments while forwarding a nested object', () => {
+    const fragments = (opening: string, parts: string[]) => {
+      const projector = createChatSdkStreamProjector();
+      const call = { responseId: 'resp', outputIndex: 0, itemId: 'a' };
+      const events: CanonicalStreamEvent[] = [
+        { type: 'response.output_item.added', ...call, sequenceNumber: 0, item: {
+          type: 'function_call', id: 'a', assistantMessageId: 'am', status: 'in_progress',
+          callId: 'call_a', callIdSource: 'provider', name: 'lookup', arguments: opening,
+        } },
+        ...parts.map((delta, i) => ({ type: 'response.function_call_arguments.delta' as const, ...call, sequenceNumber: i + 1, delta })),
+      ];
+      return events.flatMap((event) => projector.project({ responseIndex: 0, inputIndex: 0, candidateIndex: 0, event }))
+        .map((delta) => delta.toolCallDelta?.argumentsChunk);
+    };
+    assert.deepEqual(fragments('{"x":1}', ['{', '"x":', '1}']), ['{"x":1}']);
+    assert.deepEqual(fragments('{"x":1}', ['{', '', '"x":1}']), ['{"x":1}', '']);
+    assert.deepEqual(fragments('{"x":', ['{', '"y":1}}']), ['{"x":', '{', '"y":1}}']);
+  });
+
   it('admits signed output text in both SDK stream projectors and carries the signature only in canonical replay', () => {
     const wrap = (event: CanonicalStreamEvent): ModelStreamEvent => ({ responseIndex: 0, inputIndex: 0, candidateIndex: 0, event });
     const item = { type: 'message' as const, id: 'message_stream_state', assistantMessageId: 'am_stream_state', status: 'in_progress' as const, role: 'assistant' as const, content: [] };

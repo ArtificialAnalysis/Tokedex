@@ -25,24 +25,17 @@ export const ANSWER_DECISIONS: Readonly<Record<string, string>> = {
   "an undescribed answer from Claude's own fallback":
     'Refused, not served with a report. When Claude itself retries with another model, the answer decides what the caller pays for each attempt, so all of it is checked against the documented form.',
   'a code run':
-    "Python and Rust refuse Gemini's code execution tool before they call Gemini, so they never get its answer. The gateway serves both. An SDK that takes the tool must also give the caller the code and what it printed.",
+    "Python and Rust refuse Gemini's code execution tool before they call Gemini, so they never get its answer or send it back. The gateway serves both.",
 };
 
 /** Answers a Python or Rust caller never gets, because its SDK refuses to ask for them. Each is a decision above. */
 export const SDK_NEVER_ASKS: Readonly<Record<string, readonly ('python' | 'rust')[]>> = {
   'a code run': ['python', 'rust'],
+  'a code run, sent back': ['python', 'rust'],
 };
-
-/**
- * A Gemini caller of the gateway is given a tool run it did not ask for, as Gemini sent it. Python and Rust
- * have no place for one, so they raise the same provider error every other client API gets.
- */
-const UNREQUESTED_ON_GEMINI = Object.fromEntries([
-  'a code run nobody asked for', 'a server-side search nobody asked for', 'a server-side tool nobody has named',
-].map((kind) => [kind, 'google.generate-content on gemini']));
 
 /** Answers the Python and Rust SDKs give the caller differently, by kind. */
 export const SDK_ANSWER_GAPS: Readonly<Record<'python' | 'rust', Readonly<Record<string, string>>>> = {
-  python: UNREQUESTED_ON_GEMINI,
-  rust: UNREQUESTED_ON_GEMINI,
+  python: {},
+  rust: {},
 };
